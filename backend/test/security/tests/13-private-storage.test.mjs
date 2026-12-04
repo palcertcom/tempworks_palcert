@@ -85,14 +85,16 @@ secTest('DOCC-STATIC-PUBLIC-01', { area: 'storage', sec: ['SEC-16'], title: 'pub
   assert.ok(post.status === 404, `POST to the static route must be refused, got ${post.status}`);
 });
 
-decisionProbe('BD46-PERSONAL-IMAGE-STATIC', {
-  area: 'storage', decision: 'BD-46', sec: ['SEC-16'],
-  title: 'profile photos (personal images) and the anonymous static route',
-  alternatives: { 'public-read (current)': 'served anonymously (UI uses plain <img>)', private: 'not served; needs an authorised image route' },
-}, async (ctx) => {
-  const r = await api('GET', ids.FILE_PERSONAL_PHOTO, { noPrefix: true });
-  ctx.note(`HTTP ${r.status}`);
-  return `HTTP ${r.status}; served: ${r.status === 200}`;
+// BD-46 (approved 2026-12-04): personal images are private — the anonymous
+// static route does not serve them (was decision probe BD46-PERSONAL-IMAGE-STATIC).
+secTest('BD46-PERSONAL-IMAGE-STATIC-01', { area: 'storage', sec: ['SEC-16'], title: 'profile photos and avatars (new and historical paths) are not served by the anonymous static route' }, async () => {
+  for (const path of [ids.FILE_PERSONAL_PHOTO, ids.FILE_EMP_PHOTO_A4, ids.FILE_AVATAR_A_HR, ids.FILE_AVATAR_LEGACY, ids.FILE_DRAFT_PHOTO]) {
+    need(path, 'personal image fixture path missing');
+    for (const m of ['GET', 'HEAD']) {
+      const r = await api(m, path, { noPrefix: true });
+      violation('FILES_REQUIRE_AUTHORIZATION', r.status === 404 && bytes(r).subarray(0, 4).toString('hex') !== '89504e47', `${m} ${path.split('/').slice(0, 3).join('/')}…: HTTP ${r.status}`, { status: r.status });
+    }
+  }
 });
 
 // ── REV-026: authorised document file route ─────────────────────────────────
@@ -438,31 +440,28 @@ secTest('DOCC-PUBLIC-PHOTO-01', { area: 'documents', sec: ['SEC-15'], title: 'th
   }
 });
 
-// ── REV-028: tenant-scope compatibility matrix (decision BD-01) ─────────────
-decisionProbe('BD01-DOC-SCOPE-MATRIX', {
-  area: 'documents', decision: 'BD-01', sec: ['SEC-11', 'SEC-05'],
-  title: 'document list vs by-id scope for platform, tenant "System Admin", multi-membership, explicit filter and All Tenants',
-  alternatives: {
-    'legacy-role-name (current default)': 'tenant "System Admin" list honours ?tenantId of another tenant while by-id paths deny it',
-    'platform-admin (DOCUMENT_LIST_OVERRIDE_AUTHORITY=platform-admin)': 'only PlatformAdmin overrides; list and by-id agree',
-  },
-}, async (ctx) => {
-  const row = async (who, tok, path, label) => {
-    const r = await api('GET', path, { token: tok });
-    const v = path.includes('?') ? containsId(listOf(r), ids[label]) : (r.status < 300);
-    return `${who} ${path.replace(/[0-9a-f-]{36}/g, '…')} → ${r.status}${path.includes('?') ? ` ${label} listed: ${v}` : ''}`;
-  };
+// ── REV-028: tenant-scope compatibility matrix (BD-01 / BD-05 approved) ─────
+// Was decision probe BD01-DOC-SCOPE-MATRIX. With BD-01 and BD-05 decided the
+// list and by-id paths must agree for every principal: platform authority
+// only from PlatformAdmin, a selection only narrows, a foreign selection is
+// rejected (403) and never silently replaced.
+secTest('BD01-DOC-SCOPE-MATRIX-01', { area: 'documents', sec: ['SEC-11', 'SEC-05'], title: 'document list and by-id scope agree for platform, tenant System Admin, multi-membership, explicit filter and All Tenants' }, async (ctx) => {
+  const listed = async (tok, path, label) => { const r = await api('GET', path, { token: tok }); return { r, has: containsId(listOf(r), ids[label]) }; };
   const p = await P(); const sa = await tokenFor('U_A_SYSADMIN'); const multi = await tokenFor('U_MULTI'); const a = await A();
-  const lines = [
-    await row('platform (All Tenants)', p, '/documents?limit=500&search=D_B1', 'D_B1'),
-    await row('platform (filter B)', p, `/documents?limit=500&search=D_B1&tenantId=${ids.T_B}`, 'D_B1'),
-    await row('platform by-id (authorised cross-tenant)', p, `/documents/${ids.D_B1}`),
-    await row('tenant System Admin (filter B)', sa, `/documents?limit=500&search=D_B1&tenantId=${ids.T_B}`, 'D_B1'),
-    await row('tenant System Admin by-id', sa, `/documents/${ids.D_B1}`),
-    await row('multi-membership (tenant A selected)', multi, '/documents?limit=500&search=D_B1', 'D_B1'),
-    await row('tenant HR (filter B ignored)', a, `/documents?limit=500&search=D_B1&tenantId=${ids.T_B}`, 'D_B1'),
-    await row('tenant HR by-id (unauthorised cross-tenant)', a, `/documents/${ids.D_B1}`),
-  ];
-  for (const l of lines) ctx.note(l);
-  return lines.join(' | ');
+  const bad = [];
+  const check = (cond, what) => { ctx.note(`${cond ? 'ok ' : 'BAD'} ${what}`); if (!cond) bad.push(what); };
+  const pf = await listed(p, `/documents?limit=500&search=D_B1&tenantId=${ids.T_B}`, 'D_B1');
+  check(pf.r.status === 200 && pf.has, 'platform, tenant B selected: D_B1 listed');
+  check((await api('GET', `/documents/${ids.D_B1}`, { token: p })).status === 200, 'platform by-id D_B1 allowed');
+  const saf = await listed(sa, `/documents?limit=500&search=D_B1&tenantId=${ids.T_B}`, 'D_B1');
+  check(saf.r.status === 403 && !saf.has, 'tenant System Admin, tenant B selected: 403, nothing listed');
+  check([403, 404].includes((await api('GET', `/documents/${ids.D_B1}`, { token: sa })).status), 'tenant System Admin by-id D_B1 denied');
+  const m = await listed(multi, '/documents?limit=500&search=D_B1', 'D_B1');
+  check(m.r.status === 200 && !m.has, 'multi-membership (tenant A selected): D_B1 not listed');
+  const hf = await listed(a, `/documents?limit=500&search=D_B1&tenantId=${ids.T_B}`, 'D_B1');
+  check(hf.r.status === 403 && !hf.has, 'tenant HR, tenant B selected: 403, nothing listed');
+  check([403, 404].includes((await api('GET', `/documents/${ids.D_B1}`, { token: a })).status), 'tenant HR by-id D_B1 denied');
+  const own = await listed(a, '/documents?limit=500&search=D_A1', 'D_A1');
+  check(own.r.status === 200 && own.has, 'tenant HR All Tenants: own document listed');
+  violation('LIST_BYID_SCOPE_AGREE', bad.length === 0, `scope matrix disagreements: ${bad.join('; ')}`, { bad });
 });

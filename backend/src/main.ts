@@ -12,6 +12,7 @@ import { resolvePoolSsl } from '../prisma/pg-ssl';
 import { ConfigModule } from '@nestjs/config';
 import { AuthConfigError, getAuthConfig } from './auth/auth-config';
 import { isStaticallyServable } from './common/storage/storage-asset-policy';
+import { ConfidentialLocatorInterceptor } from './common/interceptors/confidential-locator.interceptor';
 
 // Same TLS policy as every other database connection (prisma/pg-ssl.ts).
 const resolveStartupSsl = resolvePoolSsl;
@@ -697,6 +698,11 @@ async function bootstrap() {
   // envelope so the frontend can render a localized error.
   app.useGlobalFilters(new I18nExceptionFilter());
 
+  // Phase 1.2 (BD-47): no confidential storage locator (fileUrl / photoUrl /
+  // avatarUrl or any confidential storage URL) leaves the API in a JSON body;
+  // hasFile / hasPhoto / hasAvatar replace them. Public logos/branding stay.
+  app.useGlobalInterceptors(new ConfidentialLocatorInterceptor());
+
   // Global validation. The custom `exceptionFactory` produces a coded
   // envelope `{ code: 'VALIDATION.FAILED', fields: [...] }` that the
   // I18nExceptionFilter forwards verbatim, so the frontend can render
@@ -720,10 +726,12 @@ async function bootstrap() {
   if ((process.env.UPLOAD_STORAGE_DRIVER || 'local') !== 'spaces') {
     mkdirSync(join(process.cwd(), 'uploads', 'avatars'), { recursive: true });
   }
-  // Phase 1.1-C (REV-026 / SEC-16): the static route is UNAUTHENTICATED, so
-  // it serves only public assets (logos, branding) and, pending BD-46,
-  // personal images. Confidential and unrecognised files under ./uploads
-  // (documents, attachments, any historical flat file) answer 404 here.
+  // Phase 1.1-C (REV-026 / SEC-16) and Phase 1.2 (BD-46): the static route is
+  // UNAUTHENTICATED, so it serves only approved public assets (logos,
+  // branding). Personal images (photos, avatars, including historical
+  // `uploads/avatars` paths), confidential and unrecognised files under
+  // ./uploads answer 404 here; personal images are served by the
+  // authenticated image routes (doc 32).
   // Authorised API routes read them through StorageService.readStoredFile.
   // No dotfiles, no directory index, no redirects; responses cannot run
   // script (sandboxing CSP, nosniff).

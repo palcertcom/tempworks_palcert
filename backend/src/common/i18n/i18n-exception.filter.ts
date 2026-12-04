@@ -7,6 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { redactLocatorsInText, sanitizeLocators } from '../storage/confidential-locators';
 
 /**
  * Coded error envelope thrown by the backend.
@@ -109,6 +110,9 @@ export class I18nExceptionFilter implements ExceptionFilter {
       }
     }
 
+    // Phase 1.2 (BD-47): an error body never echoes a storage locator.
+    message = redactLocatorsInText(message);
+    if (params) params = sanitizeLocators(params);
     response.status(status).json({
       statusCode: status,
       error: errorLabel,

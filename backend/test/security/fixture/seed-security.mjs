@@ -57,6 +57,9 @@ export async function seedSecurityFixture(url, creds) {
     await agency('AG_A1', 'A', 'Secfix Agency A1 (tenant A home)', true);
     await agency('AG_A2', 'A', 'Secfix Agency A2 (tenant A partner agency)', false);
     await agency('AG_B1', 'B', 'Secfix Agency B1 (tenant B home)', true);
+    // Phase 1.2 (BD-05): an agency outside every tenant, home of a principal
+    // without a selected tenant (mutation-tenant tests).
+    await agency('AG_NONE', 'NONE', 'Secfix Agency without tenant', false);
 
     // ── Phase 1.1-C capability roles (REV-027): purpose-limited custom roles.
     //    SECFIX Attendance Clerk — attendance:read only (no documents:read).
@@ -98,6 +101,8 @@ export async function seedSecurityFixture(url, creds) {
       ['U_DIFFROLE',    'HR Manager',         'AG_A1', ['A:ACTIVE', 'B:ACTIVE:Read Only']], // HR Manager in A, Read Only in B
       ['U_PA_SUPPORT',  'System Admin',       'AG_A1', ['A:ACTIVE'], {}, 'SUPPORT'],          // PlatformAdmin SUPPORT (read-only across tenants)
       ['U_PA_OPERATOR', 'System Admin',       'AG_A1', ['A:ACTIVE'], {}, 'OPERATOR'],         // PlatformAdmin OPERATOR
+      ['U_PA_NOTENANT', 'System Admin',       'AG_NONE', [], {}, 'OPERATOR'],               // PlatformAdmin without a selected tenant
+      ['U_SUSPENDED_B', 'HR Manager',         'AG_A1', ['A:ACTIVE', 'B:SUSPENDED:HR Manager']], // tenant-B membership SUSPENDED (role kept)
     ];
     ids.EMAIL = {};
     for (const [label, role, ag, memberships, extra = {}, paLevel = null] of users) {
@@ -216,6 +221,8 @@ export async function seedSecurityFixture(url, creds) {
       await document(`D_${t}_RB_RESTORE`, { tenant: t, owner: t === 'A' ? 'E_A1' : 'E_B1', deletedAt: new Date(NOW - DAY), deletedBy: ids[`U_${t}_HR`] });
       await document(`D_${t}_RB_HARD`, { tenant: t, owner: t === 'A' ? 'E_A1' : 'E_B1', deletedAt: new Date(NOW - DAY), deletedBy: ids[`U_${t}_HR`] });
     }
+    // Phase 1.2 (BD-01): own-tenant delete by the tenant administrator (positive control).
+    await document('D_A_SA_DELETE', { tenant: 'A', owner: 'E_A1' });
     await document('D_A_LIVE_HARD', { tenant: 'A', owner: 'E_A1' }); // live (not deleted) — hard-delete must refuse
     // Storage-path probes (stored path values; see SEC-02 (iii))
     await document('D_A_TRAVERSAL', { tenant: 'A', owner: 'E_A1', fileUrl: '/uploads/../secfix-outside-canary.txt' });
@@ -414,6 +421,37 @@ export async function seedSecurityFixture(url, creds) {
     await prisma.applicant.update({ where: { id: ids.AP_A_CAND }, data: { photoUrl } });
     ids.FILE_PUBLIC_LOGO = logoUrl;
     ids.FILE_PERSONAL_PHOTO = photoUrl;
+
+    // Phase 1.2 (BD-46): private personal images of every kind, a historical
+    // avatar path, and a photo locator that points at a confidential document
+    // (the image route must refuse it whatever the row says).
+    const empPhotoA = place(`employees/${ids.E_A4}/photos/secfix-emp-a4.png`, PNG);
+    await prisma.employee.update({ where: { id: ids.E_A4 }, data: { photoUrl: empPhotoA } });
+    const empPhotoB = place(`employees/${ids.E_B1}/photos/secfix-emp-b1.png`, PNG);
+    await prisma.employee.update({ where: { id: ids.E_B1 }, data: { photoUrl: empPhotoB } });
+    const avatarA = place(`users/${ids.U_A_HR}/avatars/secfix-avatar.png`, PNG);
+    await prisma.user.update({ where: { id: ids.U_A_HR }, data: { photoUrl: avatarA } });
+    const avatarB = place(`users/${ids.U_B_HR}/avatars/secfix-avatar.png`, PNG);
+    await prisma.user.update({ where: { id: ids.U_B_HR }, data: { photoUrl: avatarB } });
+    const legacyAvatar = place('avatars/secfix-legacy-avatar.png', PNG);
+    await prisma.user.update({ where: { id: ids.U_A_RECRUITER }, data: { photoUrl: legacyAvatar } });
+    const notAnImage = place('documents/secfix/e_a2_photo_points_at_document.pdf', pdf('E_A2_FAKE_PHOTO'));
+    await prisma.employee.update({ where: { id: ids.E_A2 }, data: { photoUrl: notAnImage } });
+    const draftPhoto = place(`application-drafts/${id('DRAFT_A_HR')}/photo/secfix-draft.png`, PNG);
+    const draftDoc = place(`application-drafts/${ids.DRAFT_A_HR}/docs/secfix-draft-doc.pdf`, pdf('DRAFT_DOC_A'));
+    await prisma.applicationDraft.create({ data: { id: ids.DRAFT_A_HR, createdById: ids.U_A_HR, photoUrl: draftPhoto,
+      documents: [{ id: 'secfix-draft-doc-1', name: 'secfix draft doc.pdf', typeName: 'Other', url: draftDoc, mimeType: 'application/pdf', fileSize: 64, uploadedAt: new Date(NOW).toISOString() }] } });
+    Object.assign(ids, { FILE_EMP_PHOTO_A4: empPhotoA, FILE_EMP_PHOTO_B1: empPhotoB, FILE_AVATAR_A_HR: avatarA, FILE_AVATAR_LEGACY: legacyAvatar, FILE_DRAFT_PHOTO: draftPhoto, FILE_DRAFT_DOC: draftDoc });
+
+    // Phase 1.2 (BD-10): an employee SHARED with the partner agency (E_A4 →
+    // AG_A2, canView) has a document, an attendance record with an attachment
+    // and a contract linked to that document. Sharing the employee must not
+    // share any of them.
+    await document('D_A4_SHARED', { tenant: 'A', owner: 'E_A4', fileUrl: place('documents/secfix/d_a4_shared.pdf', pdf('D_A4_SHARED')) });
+    await attendance('AT_A4', 'E_A4', 'A', 21);
+    await document('D_A4_ATT', { tenant: 'A', owner: 'AT_A4', ownerType: 'ATTENDANCE', fileUrl: place('documents/secfix/d_a4_att.pdf', pdf('D_A4_ATT')) });
+    await prisma.employmentContract.create({ data: { id: id('C_A4_SHARED'), employeeId: ids.E_A4, startDate: new Date(Date.UTC(2026, 0, 5)), documentId: ids.D_A4_SHARED, tenantId: ids.T_A, createdById: ids.U_A_HR } });
+    bump('phase12Fixtures', 12);
 
     // Attachment owners and attachments in both tenants.
     for (const t of ['A', 'B']) {

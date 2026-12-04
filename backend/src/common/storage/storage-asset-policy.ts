@@ -14,13 +14,13 @@
  *                   Stored PRIVATE. Served only through authenticated,
  *                   authorised API routes (never by a public URL, never by
  *                   the static /uploads route).
- *   personal-image  profile photographs and user avatars. They are personal
- *                   data, but the UI renders them with plain <img> tags that
- *                   cannot carry the Bearer session. They keep the current
- *                   public-read model in this phase. The target class and
- *                   display mechanism are business decision BD-46 (doc 24
- *                   §4). This remains an open part of SEC-16 and is not
- *                   claimed resolved.
+ *   personal-image  profile photographs (employee, applicant, candidate,
+ *                   application-draft) and user avatars, including the
+ *                   historical local `avatars/` path. Personal data (BD-46,
+ *                   approved 2026-12-04): stored PRIVATE, never served by the
+ *                   static route, retrieved only through authenticated,
+ *                   authorised image routes (the SPA renders them from Blob
+ *                   URLs and shows a placeholder when unavailable).
  *   public-asset    intentionally public branding: agency logos and tenant /
  *                   system branding (shown before sign-in). Public-read by
  *                   design.
@@ -86,15 +86,21 @@ export function classifyStorageKey(key: string): StorageAssetClass {
   return 'confidential';
 }
 
-/** The object ACL written for a class. Confidential objects are private. */
+/**
+ * The object ACL written for a NEW object of a class. Only approved public
+ * assets (logos, branding) are public-read; confidential documents and
+ * personal images (BD-46) are private. Existing objects are not touched:
+ * no production ACL is changed by this code (doc 32).
+ */
 export function aclForClass(cls: StorageAssetClass): 'private' | 'public-read' {
-  return cls === 'confidential' ? 'private' : 'public-read';
+  return cls === 'public-asset' ? 'public-read' : 'private';
 }
 
 /**
  * Whether the unauthenticated static `/uploads/<path>` route may serve
- * `path`. Only public assets and (pending BD-46) personal images are
- * served there. Confidential and unrecognised files are not, whatever their
+ * `path`. Only approved public assets (logos, branding) are served there.
+ * Confidential documents, personal images (BD-46: including historical
+ * avatar and photo paths) and unrecognised files are not, whatever their
  * name: authorised API routes read them through StorageService.readStoredFile.
  */
 export function isStaticallyServable(relPath: string): boolean {
@@ -102,5 +108,5 @@ export function isStaticallyServable(relPath: string): boolean {
   try { p = decodeURIComponent(relPath ?? ''); } catch { return false; }
   p = p.replace(/^\/+/, '');
   if (!wellFormed(p)) return false;
-  return classifyStorageKey(p) !== 'confidential';
+  return classifyStorageKey(p) === 'public-asset';
 }
