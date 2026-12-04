@@ -11,6 +11,26 @@
 
 This document describes **how** the baseline is produced. The results are in `10`, the dependency triage in `11` and the role/tenant matrix in `12`.
 
+## 0. Phase 1.0-R changes (independent review REV-009 … REV-014)
+
+Phase 1.0-R replaced parts of the infrastructure described below. Where a later section disagrees with this one, **this section is authoritative**; full rationale and evidence are in `13`.
+
+| Area | Phase 1.0 | Phase 1.0-R |
+|---|---|---|
+| Database server | Shared local cluster, administered through a `psql` command prefix (`SECFIX_ADMIN_PSQL`) | **Dedicated, disposable instance** created by `initdb` in `.work/pg/data` for every build: `listen_addresses = '127.0.0.1'`, port 54329, no Unix socket, `pg_hba` = one `host … 127.0.0.1/32 scram-sha-256` line, generated admin role `secfix_admin`. Identity (system id, data dir, port, token) recorded and verified on **every** admin connection (`lib/pg-instance.mjs`). The prefix/override hooks were removed. |
+| Destructive operations | By approved name | Only on databases carrying this instance's marker comment **and** marker-table token; the fixture role is only altered if marked; superuser roles never; inherited `PG*` variables scrubbed; exclusive lock (`lib/lock.mjs`) against concurrent builds/runs |
+| Network | Egress guard in the server | Guard in server, tests and self-tests: non-loopback TCP/UDP/DNS blocked, `listen()` forced to 127.0.0.1; server sockets verified from `/proc`; child environments allow-listed and re-validated (`assertSafeChildEnv`) |
+| Fixture integrity | Every folder migration recorded as applied | Failed migrations recorded only with verified postconditions; areas qualified or blocked; status `ok` / `qualified` / `degraded` / `failed` (`fixture/postconditions.mjs`, `15`) |
+| Outcomes | PASS / XFAIL / FAIL / XPASS / SETUP_ERROR / OBSERVED | adds **INFRA_ERROR** (5xx, 429, malformed, network) and **BLOCKED** (area blocked by the fixture); XFAIL only for a matching `SecurityViolation` (`lib/classify.mjs`, `13` §3) |
+| Expectations | `sec`, `reason`, `basis`, `added` | adds `invariant`, `signature`, `evidence`; 79 entries (`expectations.mjs`) |
+| Runner | Exit code from outcome counts only | Manifest (`manifest.mjs`, 175 ids) reconciled by id; node exit/signal/timeout honoured; cleanup in `finally` and on signals; self-tests run first (`lib/reconcile.mjs`, `lib/run-node-tests.mjs`, `13` §7) |
+| Self-tests | 3 `GUARD-*` tests in the suite | `selftest/classify`, `selftest/runner`, `selftest/db-safety` (pure + LIVE) plus 5 `GUARD-*` tests in the suite |
+| Tests | 142 in 8 files | **175 in 10 files** (adds `07-workflow-approvals-legacy`, `08-coverage-gaps`) |
+
+**Runner sequence (`run.mjs`):** lock → environment checks → manifest check → pure self-tests → fixture build (child inherits the lock) → fixture status → database identity → LIVE database-safety self-tests → server start (loopback asserted) → `node --test` (own process group, timeout) → post-run qualification checks → reconciliation → evidence → cleanup. Exit codes: `0` all checks passed and every outcome is PASS, XFAIL or OBSERVED; `1` otherwise; `2` a safety guard refused.
+
+**Requirement:** when run as root, the instance runs as the `postgres` OS user, which must be able to traverse the checkout's parent directories. Otherwise the build refuses (exit 2) and names the first inaccessible directory. Directory permissions outside the fixture are never changed.
+
 ## 1. What Phase 1.0 adds
 
 | Path | Purpose |
@@ -26,7 +46,7 @@ This document describes **how** the baseline is produced. The results are in `10
 | `backend/test/security/fixture/build.mjs` | Builds the fixture: Modes A, B and C (§2) |
 | `backend/test/security/fixture/seed-security.mjs` | Deterministic two-tenant security seed (§2.3) |
 | `backend/test/security/expectations.mjs` | Declared expected failures, each tied to a SEC id (§5) |
-| `backend/test/security/tests/*.test.mjs` | 142 tests in 8 files (§6) |
+| `backend/test/security/tests/*.test.mjs` | 142 tests in 8 files (§6); **175 in 10 files after Phase 1.0-R** |
 | `backend/test/security/run.mjs` | One-command runner: rebuild fixture → start server → run suite → aggregate evidence |
 | `backend/test/security/.gitignore` | Keeps `.work/` (generated credentials, logs, evidence) out of git |
 
@@ -95,6 +115,8 @@ All ids are derived from labels (`detId(label)`, SHA-256 → UUID v4 layout), so
 
 ## 3. Fail-closed database safety guard
 
+> Phase 1.0-R: superseded in part by §0 (dedicated instance, identity verification, markers, lock). Checks 1–5 below still apply, with the host restricted to `127.0.0.1` and the port to the instance port.
+
 The guard (`lib/safety.mjs`) is **independent of the application's own environment classification** (`saas/tenancy/env-safety`). This matters because the server is started with `NODE_ENV=production`, which the application itself would classify as production. Every fixture step and every test connection must pass all of these checks; any doubt exits with code 2:
 
 1. URL protocol `postgres:`/`postgresql:`; host literally `127.0.0.1`, `::1` or `localhost`; no `host`/`hostaddr`/TLS-file parameters.
@@ -132,6 +154,8 @@ The results in `10` hold for this configuration. Where production may differ (BD
 | `TENANT_PRISMA_PILOT_ENABLED` | unset | All results are pilot-OFF |
 
 ## 5. Outcome accounting
+
+> Phase 1.0-R: the outcome set, the classification order and the expectation format were extended (§0, `13` §3). The runner exit rule below is replaced by the manifest reconciliation in `13` §7.
 
 Every test asserts the **secure** (or explicitly specified) behaviour. Assertions are never weakened to obtain a pass.
 
@@ -182,7 +206,11 @@ The raw counts of every run before and after these entries existed are reported 
 | `05-notifications.test.mjs` | 10 | Own list; cross list; mark-read (single, bulk); delete; fan-out same tenant; fan-out cross tenant; recipients follow the document owner; preference mass-assignment; BD-08 probe |
 | `06-modules.test.mjs` | 32 | Attendance (create/read/update/delete cross, invalid date); recycle bin (list, related, restore, hard delete, live-document guard); compliance (alerts, expiring, employee, alert update); profile notes; audit logs; reports; RBAC baseline; BD-01 probes |
 | `90-jwt-secrets.test.mjs` | 2 | Server start without JWT secrets; token signed with the public default secret |
-| **Total** | **142** | 131 security tests + 11 decision probes |
+| **Total (Phase 1.0)** | **142** | 131 security tests + 11 decision probes |
+| `00-safety-guard.test.mjs` (1.0-R) | 5 | adds `GUARD-OVERRIDE-01`, `GUARD-EGRESS-01` |
+| `07-workflow-approvals-legacy.test.mjs` (1.0-R) | 21 | approval invariants (REV-012), SEC-09 L7/L10/L11, L12 probes |
+| `08-coverage-gaps.test.mjs` (1.0-R) | 12 | saved-report run, attendance bulk-apply, static uploads, mass-assignment with positive controls, BD-07 probe |
+| **Total (Phase 1.0-R)** | **175** | 159 security tests + 16 decision probes (one Phase 1.0 probe, `BD31-STAGE-APPROVAL-BYPASS`, became `WF-APPROVAL-GATE-ADVANCE-01` + `BD31-REQUIRES-APPROVAL-NO-APPROVERS`) |
 
 Positive and negative cases: every module has at least one same-tenant positive test next to its cross-tenant negative tests, so a denial cannot come from a broken fixture.
 
@@ -203,13 +231,15 @@ npm run build
 ```
 
 ```bash
-node test/security/run.mjs
+env -i PATH="$PATH" HOME="$HOME" node test/security/run.mjs
 ```
 
-- `run.mjs` rebuilds the fixture every time (≈ 35 s) because the tests mutate it; `--no-rebuild` reuses it.
+- Phase 1.0-R: PostgreSQL **server binaries** (`/usr/lib/postgresql/<version>/bin`: `initdb`, `pg_ctl`, `postgres`, `pg_controldata`, `pg_dump`) are required; no running cluster and no superuser access to an existing cluster is needed or used.
+- `env -i` is recommended: the runner refuses shells that carry production-like variables, and scrubs `PG*` variables.
+- `run.mjs` rebuilds a new instance and fixture every time, because the tests mutate it. `--keep-db` leaves the instance running after the run for inspection. (`--no-rebuild` and `SECFIX_ADMIN_PSQL` were removed in Phase 1.0-R.)
 - To build the fixture only: `node test/security/fixture/build.mjs`.
-- If the cluster is administered differently, set `SECFIX_ADMIN_PSQL` to a psql command prefix that connects as a superuser (used only for `CREATE/ALTER ROLE tw_secfix` and `DROP/CREATE DATABASE tw_secfix_*`).
-- Ports: `SECFIX_PORT` (default 39123), `SECFIX_PORT_NOSECRET` (39125), `SECFIX_CANARY_PORT` (39124).
+- Ports: `SECFIX_PORT` (default 39123), `SECFIX_PORT_NOSECRET` (39125), `SECFIX_CANARY_PORT` (39124), `SECFIX_PG_PORT` (54329).
+- Self-tests alone: `node test/security/selftest/*.selftest.mjs` via `node --test` with `SECFIX_SELFTEST=1` (the LIVE database tests additionally need `SECFIX_LIVE=1` and a built instance).
 
 **Outputs** (all in the git-ignored `backend/test/security/.work/`):
 
@@ -236,11 +266,16 @@ node test/security/run.mjs
 | Clean-checkout reproduction | `git clone` of the branch at the test commit → `npm ci` (exit 0) → `npm run build` (exit 0) → `node test/security/run.mjs` — result in `10` §2 |
 | Secret scan | Every generated secret value searched in `backend/test/security` (outside `.work`) and in all `.work` evidence and logs: **0 occurrences** |
 | Tracked files outside `backend/test/security` and `docs/` | Unchanged (`git status`); `backend/reports` untouched |
+| **Phase 1.0-R** full suite on a fresh instance (R-2) and from a clean clone (R-4) | 175/175 reconciled; 80 PASS / 79 XFAIL / 16 OBSERVED; 0 FAIL / XPASS / SETUP_ERROR / INFRA_ERROR / BLOCKED; `node --test` 0; runner 0; R-2 vs R-4: 0 differences (`13` §2) |
+| **Phase 1.0-R** self-tests | pure 69 pass / 0 fail (4 LIVE skipped by design); LIVE 10 pass / 0 fail |
+| **Phase 1.0-R** secret scan | All generated secret values searched in every changed/new file and all evidence: 0 occurrences (only the fixed synthetic `*.test` admin address matches, which is not a secret) |
 
 ## 9. Limitations
 
 - **Mode B is not a pure `migrate deploy` build** (Mode A proves that is impossible today). It is the repository's documented recipe. Real production databases evolved through history that cannot be replayed here; objects created by historical manual steps could still differ.
-- The `saas_phase249` migration and the `finance_transaction_types` startup DDL error mean a fresh install depends on non-idempotent steps (`10` §6).
+- The `saas_phase249` migration and the `finance_transaction_types` startup DDL error mean a fresh install depends on non-idempotent steps (`10` §6). Phase 1.0-R: the migration is no longer recorded as applied; attendance results are **qualified**; backlog in `15`.
+- Phase 1.0-R: the egress guard covers Node processes started with `--require`; non-Node binaries and native sockets are bounded only by configuration and the container's network policy (`13` §4).
+- Phase 1.0-R: SEC-09 L10 is latent (route shadowed) and `POST /attendance/bulk` rejects every body (BD-42); neither can be exercised end to end (`12` §7).
 - Results hold for the configuration in §4.1. Production values (BD-02) are still unknown.
 - Notification fan-out is observed through in-app rows. E-mail delivery is blocked by the egress guard (no e-mail attempt was observed in the final runs).
 - Storage is the local driver. The Spaces (S3) driver was not exercised: it would need external access.

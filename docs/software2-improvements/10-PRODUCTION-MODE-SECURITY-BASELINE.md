@@ -11,6 +11,21 @@
 
 **Reading rule (REV-004).** This document lists **code defects confirmed by reproduction** in a production-like configuration. It does **not** identify the root cause of the TempWorks/KLC incident (TW-025). That root cause stays **NOT_YET_VERIFIED** until the facts in `04` §3.3 (BD-04) and the production configuration values (BD-02) are known. A reproduced defect proves that the path *can* leak; it does not prove that it *did* leak in the reported case.
 
+## 0. Phase 1.0-R update (supersedes the counts below)
+
+The independent review of Phase 1.0 (REV-009 … REV-014) led to a corrected runner, defect-specific expected failures, a dedicated database instance and additional tests. The **current** baseline is in `13` §1:
+
+| Measure | Phase 1.0 (run 6, below) | **Phase 1.0-R (current)** |
+|---|---|---|
+| Tests (manifest, reconciled by id) | 142 (no manifest) | **175 / 175** |
+| PASS / XFAIL / OBSERVED | 66 / 65 / 11 | **80 / 79 / 16** |
+| FAIL / XPASS / SETUP_ERROR / INFRA_ERROR / BLOCKED | 0 / 0 / 0 / – / – | **0 / 0 / 0 / 0 / 0** |
+| Distinct SEC findings behind the XFAIL tests | 23 | **27** (adds SEC-16, SEC-21, SEC-33, SEC-34) |
+| Fixture | Mode B; one failed migration recorded as applied | Mode B, status **`qualified`** (failed migration **not** recorded as applied; attendance qualified, `15`) |
+| `node --test` / runner exit | 0 / 0 (runner ignored the node exit code) | **0 / 0** (fail-closed runner) |
+
+The sections below keep the Phase 1.0 tables for traceability. Where they disagree with `13`, `13` is authoritative. In particular: §6 MIG-02 handling (now `15` §3), §7 coverage (now `12` §7), the SEC-27 mechanism (reduced to its class; plan in `14`), and SEC-09 L10 (latent, not reproducible over HTTP).
+
 ## 1. Summary
 
 | Measure | Result |
@@ -25,10 +40,10 @@
 | Blocked outbound connection attempts | **0** |
 | Skipped tests | **0** |
 
-The exit code is 0 because every outcome matches a **declared** expectation, not because the application is secure. 65 tests demonstrate real defects. Each one is an entry in `expectations.mjs`, tied to a SEC id in `04`.
+The exit code is 0 because every outcome matches a **declared** expectation, not because the application is secure. 65 **tests** reproduce declared defects. This is a test count, **not** a vulnerability count: the 65 tests map to **23 distinct SEC findings** in `04`, because several tests exercise one defect through different endpoints or actors. Each test has an entry in `expectations.mjs` tied to its SEC id.
 
 Headline results:
-1. **A new critical finding (SEC-27).** `POST /auth/refresh` does not verify the refresh token's signature or expiry. It compares the token to a bcrypt hash, and bcrypt only reads the first 72 bytes, which here are the JWT header plus the start of the user id. Knowing a user's id is enough to obtain a full session for that user. Reproduced twice (`AUTH-REFRESH-FORGED-01`, `AUTH-REFRESH-PREFIX-01`).
+1. **A new critical finding (SEC-27).** `POST /auth/refresh` uses claims from the refresh token before verifying it cryptographically, and its stored comparison does not bind the full token. A session for another user can be obtained without that user's credentials. Reproduced twice (`AUTH-REFRESH-FORGED-01`, `AUTH-REFRESH-PREFIX-01`). Mechanism details are intentionally not published; the remediation proposal is `14`.
 2. **Both Phase 0 critical findings reproduced.**
    - SEC-01: tenant and membership injection at login. Conditional on `TENANT_LOGIN_REQUIRED` being unset in production.
    - SEC-02: cross-tenant document PATCH, mass-assignment, and server-side file read and SSRF through a stored `fileUrl`. Phase 0 did not execute the file read; Phase 1.0 did, against a fixture canary file and a loopback canary server.
@@ -297,7 +312,7 @@ Notation:
 
 | SEC | Sev. (`04`) | Reproduced paths | Tests | Condition |
 |---|---|---|---|---|
-| **SEC-27** (new) | **Critical** | Forged refresh token accepted; full session for the victim user | `AUTH-REFRESH-FORGED-01`, `AUTH-REFRESH-PREFIX-01` | None (unconditional) |
+| **SEC-27** (new) | **Critical** | Refresh token not issued by the server accepted; session for another user | `AUTH-REFRESH-FORGED-01`, `AUTH-REFRESH-PREFIX-01` | None (unconditional) |
 | SEC-01 | Critical (cond.) | Client `tenantId`/`membershipId` accepted at legacy login; tenant-B document read with injected tenant | `AUTH-LOGIN-TENANT-INJECT-01/02`, `AUTH-LOGIN-MEMBERSHIP-INJECT-01` | `TENANT_LOGIN_REQUIRED` unset (BD-02) |
 | SEC-02 | Critical | (i) cross-tenant PATCH; (ii) mass-assignment of tenant/owner, status/verification, `fileUrl`, audit/`deletedAt`; (iii) stored path outside `uploads/` read into ZIP and served; stored `http://` URL fetched by the server (SSRF) | `DOC-PATCH-CROSS-01`, `DOC-META-*` (4), `DOC-STORAGE-TRAVERSAL-01/02`, `DOC-STORAGE-SSRF-01/02` | `documents:update` holder |
 | SEC-23 | Low (cond.) → **effectively Critical if the condition holds** | Production server **starts** without JWT secrets; a token signed with the public default secret is accepted | `AUTH-JWT-BOOT-01`, `AUTH-JWT-DEFAULT-FORGE-01` | JWT secrets unset in production (BD-02) |
@@ -372,7 +387,7 @@ These are **not** application security defects. They affect the reliability of f
 | ID | Finding | Evidence | Impact | Proposed handling |
 |---|---|---|---|---|
 | **MIG-01** | `prisma migrate deploy` cannot build a schema from an empty database. The first folder migration, `profile_notes`, fails with `P3018` / `42P01 relation "users" does not exist`. The folder migrations are incremental patches on top of a `db push` base. | `evidence/A-migrate-deploy-empty.txt`; `09` §2.1 | A fresh environment cannot be built by the production command alone. The DR drill relies on the `db push` + hand-written SQL + `resolve --applied` recipe. | Document the recipe as the only supported fresh-install path. A baseline migration needs product-owner approval (schema-process change). |
-| **MIG-02** | `saas_phase249_attendance_locked_period_tenant` is not idempotent: `relation "attendance_locked_periods_tenant_year_month_key" already exists` when run after the base schema | `evidence/B3-exec-saas_phase249_attendance_locked_period_tenant.txt` | The repository recipe marks it applied without running it; any environment where it was *executed* twice would fail | `IF NOT EXISTS` guards in a future migration review (not now) |
+| **MIG-02** | `saas_phase249_attendance_locked_period_tenant` is not idempotent: `relation "attendance_locked_periods_tenant_year_month_key" already exists` when run after the base schema | `evidence/B3-exec-saas_phase249_attendance_locked_period_tenant.txt` | The repository recipe marks it applied without running it; any environment where it was *executed* twice would fail | **Phase 1.0-R:** no longer recorded as applied; postconditions checked (4/5 hold, the partial NULL-tenant index is missing); attendance results qualified; root cause and proposed forward fix in `15` §3–§4 (MRB-02) |
 | **FIX-01** | Startup DDL logs `null value in column "updatedAt" of relation "finance_transaction_types" violates not-null constraint` on a fresh database; the server still starts | `.work/B5-server-bootstrap.log` | Default finance transaction types may be missing on fresh installs (TW-026 area) | Verify on a production-shaped clone before Phase 6 |
 | **FIX-02** | `schema.prisma` disagrees with the production-shaped schema (C vs B: +615/−10 lines). For example `employees_email_key` and `employees_employeeNumber_key` are global in `schema.prisma` and per-tenant in production. | `evidence/schema-diff-C-vs-B.diff` | Any `db push`-based test (including Phase 0 E-4) tests a different database; `prisma migrate diff` cannot be trusted as a drift signal | Every test fixture must use Mode B (`09` §2.2). Reconciling `schema.prisma` is a separate, approved item. |
 | **FIX-03** | `drift-heal` applied 120/120 statements on a freshly built database | `.work/B5-server-bootstrap.log` | Part of the production schema exists only through boot-time DDL | Already reflected in the Mode B recipe |
@@ -390,25 +405,27 @@ These are **not** application security defects. They affect the reliability of f
 | SEC-05 | Yes | Reproduced, except delete (BD-01 probe) |
 | SEC-06 | Yes | Reproduced |
 | SEC-07 | Yes | Reproduced; related/preview secure |
-| SEC-08 | Partly | `/reports/preview` reproduced; `/reports/:id/run` not tested |
-| SEC-09 | Partly | L1–L6, L8, L9 reproduced; **L7, L10, L11, L12 not tested** |
-| SEC-10 | Partly | Create reproduced; `bulk` and `bulk-apply` not tested |
+| SEC-08 | Yes (1.0-R) | `/reports/preview` reproduced; saved-report run returns foreign rows (`REP-RUN-CROSS-DATA-01`); running another tenant's report is refused (`REP-RUN-IDOR-01`) |
+| SEC-09 | Yes (1.0-R) | L1–L9 and L11 reproduced; **L10 latent** (route shadowed, tripwire `WF-PICKER-ROUTE-01`); L12 as decision probes (BD-01, BD-06) |
+| SEC-10 | Yes (1.0-R) | Create and `bulk-apply` reproduced; `POST /attendance/bulk` rejects every body (BD-42), **not testable** |
 | SEC-11 | As decision probes | `BD01-*` (behaviour recorded; verdict depends on BD-01) |
 | SEC-12 | Yes | Reproduced, including revocation (new aspect) |
 | SEC-13 | As decision probes | `BD09-*` (inconsistency confirmed) |
 | SEC-14 | Yes | Reproduced |
 | SEC-15 | Yes | Reproduced (attach to applicant); photo overwrite not tested |
-| SEC-16 | No | Design issue (public-read objects); not testable with the local driver |
+| SEC-16 | Partly (1.0-R) | Static `/uploads` served without authentication: reproduced (`DOC-STORAGE-STATIC-UNAUTH-01`). Public-read cloud objects: not testable with the local driver |
 | SEC-17 | Indirectly | Visible in the effective role matrix (`12` §2); no behaviour change tested |
 | SEC-18 | Yes | Reproduced |
 | SEC-19 | Partly | Tenant gates secure; role gap shown (`BD-ROLE-READONLY-NOTE`) |
 | SEC-20 | As decision probe | `BD01-LOG-DELETE-CROSS`; HR Manager denied (`RBAC-HR-LOGDELETE-01`) |
-| SEC-21 | No | Static class (about 60 bodies); covered for documents (SEC-02) and notifications (SEC-25) only |
+| SEC-21 | Partly (1.0-R) | `deletedAt` on `PATCH /employees/:id` reproduced; `tenantId` stripped on employees and workflows; documents (SEC-02), notifications (SEC-25). The remaining ~55 bodies are static only (`12` §7) |
 | SEC-22 | Yes | Reproduced |
 | SEC-23 | Yes | Reproduced (boot without secrets; default-secret forgery) |
 | SEC-24 | Yes | Reproduced (live-document guard) |
 | SEC-25 | Yes | Reproduced, with higher impact than assessed in Phase 0 |
 | SEC-26 | No | Informational |
+| SEC-27 … SEC-32 | Yes | Reproduced (Phase 1.0) |
+| SEC-33, SEC-34 | Yes (1.0-R) | Reproduced (`13` §5) |
 
 ## 8. Release-blocking status (REV-007)
 
@@ -417,7 +434,7 @@ The criteria are defined in `04` §7. Applied to this baseline:
 | Criterion | Status |
 |---|---|
 | Open **Critical** findings | **3 unconditional or likely**: SEC-27, SEC-02, and SEC-01 (conditional; blocking until BD-02 confirms `TENANT_LOGIN_REQUIRED=true` in writing, and the code fix is required regardless). SEC-23 is treated as Critical until BD-02 confirms the secrets are set. |
-| Open **High** tenant-isolation findings | SEC-04, SEC-05, SEC-06, SEC-07, SEC-08 (cond.), SEC-09, SEC-10, SEC-28; SEC-11 pending BD-01 |
+| Open **High** tenant-isolation findings | SEC-04, SEC-05, SEC-06, SEC-07, SEC-08 (cond.), SEC-09, SEC-10, SEC-28, SEC-33 (1.0-R); SEC-11 pending BD-01 |
 | Release of any Software 2 functional work | **Blocked** until the Critical findings are fixed and their tests are PASS, and each High finding is fixed or carries a written, time-limited risk acceptance by the product owner (`04` §7) |
 
 ## 9. Proposed Phase 1.1 scope (proposal only; requires review and product-owner authorization)
@@ -426,7 +443,7 @@ Ordered by risk. Each slice is small and turns specific XFAIL tests into PASS wi
 
 | Slice | Content | Tests that must turn PASS | Needs approval of |
 |---|---|---|---|
-| 1.1-a | **SEC-27**: verify the refresh token's signature and expiry with the refresh secret before any hash comparison, and compare a full-length digest of the token rather than a 72-byte bcrypt prefix. **SEC-23**: refuse to boot in production without JWT secrets. | `AUTH-REFRESH-FORGED-01`, `AUTH-REFRESH-PREFIX-01`, `AUTH-JWT-BOOT-01`, `AUTH-JWT-DEFAULT-FORGE-01` | BD-11 (stored refresh tokens become invalid; one forced re-login) |
+| 1.1-a | **SEC-27**: verify every token cryptographically before any claim is used, bind the full token with a keyed digest, rotate atomically, handle replay and revocation (detailed proposal: `14`). **SEC-23**: refuse to boot in production without strong, distinct JWT secrets. | `AUTH-REFRESH-FORGED-01`, `AUTH-REFRESH-PREFIX-01`, `AUTH-JWT-BOOT-01`, `AUTH-JWT-DEFAULT-FORGE-01` | BD-11 (stored refresh tokens become invalid; one forced re-login) |
 | 1.1-b | **SEC-02**: explicit `UpdateDocumentDto` whitelist; storage-root containment and no arbitrary fetch in `fetchDocumentBuffer`. **SEC-01**: real login DTO, tenant derived server-side. | `DOC-META-*`, `DOC-STORAGE-*`, `AUTH-LOGIN-*-INJECT-*` | — |
 | 1.1-c | **SEC-12**: carry and re-validate tenant and membership through refresh, switch and 2FA; reject revoked memberships | `AUTH-REFRESH-PRESERVE-01`, `AUTH-SWITCH-REFRESH-01`, `AUTH-2FA-PRESERVE-01`, `AUTH-REVOKE-*` | BD-11 |
 | 1.1-d | Document caller threading (**SEC-05, SEC-14, SEC-18, SEC-31**) using the existing helpers | `DOC-*-CROSS-01` (XFAIL ones), `DOC-UPLOAD-CROSS-01`, `DOC-CONTRACT-*-CROSS-01` | BD-01 for the delete path |

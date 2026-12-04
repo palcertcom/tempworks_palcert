@@ -126,3 +126,57 @@ Additional decision-dependent observations, outside BD-01…BD-10:
 3. Decide whether Read Only and agency users may write profile notes (SEC-19), and whether note deletion is author-only (BD-32).
 4. Decide whether Finance should read documents, and Read Only should bulk-download documents (§3 rows granted only by role lists).
 5. Decide BD-06 before any workflow-scoping fix, because the fix differs between the two alternatives.
+
+## 7. Coverage matrix (Phase 1.0-R, REV-013)
+
+Source: `.work/evidence/test-results.json` of the final run (`13` §1). Counts are **tests tagged** with the SEC id. A test can carry several tags, so the counts do not add up to 175. Status vocabulary:
+- **reproduced**: at least one XFAIL;
+- **secure here**: tested, PASS only;
+- **latent**: defective code that is not reachable over HTTP in this build;
+- **probe**: business decision pending, OBSERVED only;
+- **static only**: no HTTP test, with the reason given;
+- **not testable**: the endpoint cannot be exercised end to end.
+
+**Missing tests stay listed here. They are never dropped.**
+
+| SEC | Tagged tests PASS / XFAIL / OBSERVED | Status | Not covered (and why) |
+|---|---|---|---|
+| SEC-01 | 4 / 3 / 0 | reproduced (conditional on BD-02) | — |
+| SEC-02 | 1 / 9 / 0 | reproduced | — |
+| SEC-03 | 1 / 0 / 0 | indirect (systemic cause); `GUARD-PILOT-01` proves pilot OFF | not a single endpoint |
+| SEC-04 | 7 / 4 / 0 | reproduced (search, `driversOnly`) | — |
+| SEC-05 | 9 / 6 / 1 | reproduced; delete = probe (BD-01) | — |
+| SEC-06 | 5 / 3 / 1 | reproduced | e-mail channel (egress blocked; in-app rows only) |
+| SEC-07 | 10 / 8 / 1 | reproduced | — |
+| SEC-08 | 3 / 2 / 0 | reproduced (`/reports/preview`, saved-report run) | `TENANT_SAFE_REPORTS_ENABLED=true` path (production value unknown, BD-02); data sources other than `documents` |
+| SEC-09 L1–L6, L8, L9 | (part of 12 / 20 / 5) | reproduced (Phase 1.0) | — |
+| SEC-09 L7 | 1 / 3 / 0 | reproduced (read, approve, remove) | — |
+| SEC-09 **L10** | 1 / 0 / 1 | **latent**: `GET /workflows/unassigned-candidates` is shadowed by `GET /workflows/:id` (FUNC-01). Tripwire `WF-PICKER-ROUTE-01`. | The search-widening check cannot run. **Tests to activate when the route becomes reachable:** (a) own-tenant positive control: picker without search lists `AP_A_CAND5`, not `AP_B_CAND5`; (b) `?search=Secfixson` must still exclude `AP_B_CAND5` (`NO_FOREIGN_DATA`) |
+| SEC-09 L11 | 1 / 3 / 0 | reproduced (people, timeline, overview) | — |
+| SEC-09 L12 | 0 / 0 / 2 | probe (BD-01, BD-06) | verdict depends on the decisions |
+| SEC-10 | 5 / 2 / 1 | reproduced (create, bulk-apply) | **`POST /attendance/bulk`: not testable.** Every body is rejected with 400 because its DTO has no validators and the whitelist strips `records` (probe `BD42-ATT-BULK-UPSERT`; decision BD-42) |
+| SEC-11 | 1 / 0 / 5 | probe (BD-01) | — |
+| SEC-12 | 2 / 6 / 0 | reproduced | — |
+| SEC-13 | 0 / 0 / 3 | probe (BD-09) | — |
+| SEC-14 | 1 / 1 / 0 | reproduced | — |
+| SEC-15 | 0 / 1 / 0 | reproduced (attach to an applicant) | **photo overwrite path not tested**: it was not in the REV-013 list and has no test yet; it is testable in the fixture and is proposed for the Phase 1.1 storage slice |
+| SEC-16 | 1 / 1 / 0 | reproduced (static `/uploads` without auth) | **public-read cloud objects: not testable** (local storage driver; external storage is out of bounds) |
+| SEC-17 | 2 / 0 / 1 | probe `BD07-PERMISSION-REVOKE`: OR semantics confirmed (`200` after revoking `logs:read`) | verdict depends on BD-07 |
+| SEC-18 | 1 / 2 / 0 | reproduced | — |
+| SEC-19 | 4 / 0 / 1 | tenant gates secure; role gap = probe | — |
+| SEC-20 | 2 / 1 / 1 | reproduced (`LOG-*`); cross-tenant delete = probe (BD-01) | — |
+| SEC-21 | 3 / 1 / 1 | reproduced (`deletedAt` on employees); `tenantId` stripped (employees, workflows) | **about 55 other unvalidated `@Body()` parameters: static only.** The class is listed in `04` (SEC-21); each body needs a tailored probe with a positive control. Proposed for the Phase 1.1 static guard (`04` §6 step 1) rather than one HTTP test per body |
+| SEC-22 | 0 / 1 / 0 | reproduced | — |
+| SEC-23 | 0 / 2 / 0 | reproduced | 2FA code generation (`Math.random()`): static only (not observable over HTTP) |
+| SEC-24 | 1 / 1 / 0 | reproduced (live-document guard) | storage purge and contract references: static only |
+| SEC-25 | 0 / 1 / 0 | reproduced | — |
+| SEC-26 | — | static only (informational) | — |
+| SEC-27 | 0 / 2 / 0 | reproduced | plan in `14` |
+| SEC-28 | 1 / 2 / 1 (+ tests tagged SEC-09) | reproduced | — |
+| SEC-29 … SEC-32 | (tagged under SEC-06/07/20 and the document tests) | reproduced (Phase 1.0) | — |
+| SEC-33 | 0 / 1 / 0 | reproduced (approval bypass via progress PATCH) | — |
+| SEC-34 | 0 / 1 / 0 | reproduced (foreign approver configuration) | — |
+
+**Modules outside the suite** (no HTTP test at all; listed so the gap stays visible): vehicles, finance (including TW-026 bulk transactions), job ads, agencies administration, applicants (except the public upload of SEC-15), backups, platform-admin management, i18n administration. The Phase 0 audit (`03`) covers them statically.
+
+**Approval tests (REV-012)** are listed in `13` §5. Two PASS results in this matrix are qualified there: `WF-APPROVE-CROSS-01` (denied by the approver-list check, not by a tenant check) and `EMP-UPDATE-CROSS-01` (denied by the agency edit-grant gate, which also blocks same-tenant edits without a grant).
