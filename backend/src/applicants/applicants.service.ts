@@ -152,6 +152,31 @@ export function missingEmergencyContactError(missing: string[], applicantId: str
   });
 }
 
+/**
+ * Phase 2 Package E (REV-048 / SEC-21): columns and relations of an
+ * applicant that only the server sets. The public application form and the
+ * staff create route take an unvalidated body (`any` / an intersection type),
+ * so they spread it into `applicant.create`; these keys are removed first so
+ * a client can never choose the record id, its owner, creator, approval,
+ * conversion or deletion state, its tenant, or write related rows (nested
+ * Prisma relation input).
+ */
+const APPLICANT_SERVER_OWNED_KEYS = [
+  'id', 'leadNumber', 'candidateNumber', 'candidateConvertedAt', 'employeeConvertedAt', 'convertedToEmployeeId',
+  'createdById', 'source', 'createdAt', 'updatedAt', 'deletedAt', 'deletedBy', 'deletionReason',
+  'currentWorkflowStageId', 'ownerUserId', 'approvalStatus', 'approvedById', 'approvedAt', 'rejectionReason',
+  'tenantId', 'photoUrl',
+  // relations (nested create / connect / update)
+  'jobAd', 'jobType', 'agency', 'currentWorkflowStage', 'createdBy', 'owner', 'financialProfile',
+  'agencyHistory', 'workflowAssignments', 'deleteRequests',
+] as const;
+
+export function stripApplicantServerOwned<T extends Record<string, any>>(body: T): T {
+  const out: Record<string, any> = { ...(body ?? {}) };
+  for (const k of APPLICANT_SERVER_OWNED_KEYS) delete out[k];
+  return out as T;
+}
+
 @Injectable()
 export class ApplicantsService {
   constructor(
@@ -512,7 +537,8 @@ export class ApplicantsService {
 
     const applicant = await this.legacyPrisma.applicant.create({ // @tenant-reviewed: phase229-pilot-scope (tenant from scope.tenantData; jobAd tenant authoritative when present)
       data: {
-        ...dto,
+        // Phase 2 Package E (REV-048): server-owned columns / relations are dropped.
+        ...stripApplicantServerOwned(dto as any),
         citizenship,
         nationality,
         leadNumber,
@@ -751,7 +777,9 @@ export class ApplicantsService {
     // Strip any client-sent tenantId: a public request must NEVER decide
     // its own tenant ownership (spoofing guard). Tenant is derived
     // server-side from the Job Ad (authoritative) or the resolved agency.
-    const { applicationNotes, applicationData, recaptchaToken: _token, tenantId: _ignoredTenantId, ...coreData } = dto as any;
+    const { applicationNotes, applicationData, recaptchaToken: _token, tenantId: _ignoredTenantId, ...rawCore } = dto as any;
+    // Phase 2 Package E (REV-048): server-owned columns / relations never come from the public body.
+    const coreData = stripApplicantServerOwned(rawCore);
 
     // Derive backward-compat fields from rich applicationData if present
     const appData = applicationData ?? {};

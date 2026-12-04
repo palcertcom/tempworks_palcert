@@ -1,0 +1,428 @@
+{
+  "_comment": "Phase 2 Package E (REV-048): unvalidated @Body parameters on mutation routes that existed at the Phase 2 baseline. A new entry needs a reviewed reason; prefer a class DTO. The guard fails on any unsafe body missing here and on any stale entry. Triage method: each body followed into the service (read-only review, 2026-12-04). A source-pattern check does not replace behavioural authorization tests.",
+  "exceptions": [
+    {
+      "file": "src/agencies/agencies.controller.ts",
+      "controller": "AgenciesController",
+      "method": "bulkAssignUnassignedTenant",
+      "param": "body",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). agencies.service.ts:372 reads only body.tenantId (trimmed, tenant looked up, SUPER checked), then agency.updateMany at :390"
+    },
+    {
+      "file": "src/agencies/agencies.controller.ts",
+      "controller": "AgenciesController",
+      "method": "setPermissionOverride",
+      "param": "dto",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). agencies.service.ts:540 upsert uses only permission/allow; types not checked, permission not checked against the catalogue"
+    },
+    {
+      "file": "src/applicants/applicants.controller.ts",
+      "controller": "ApplicantsController",
+      "method": "publicSubmit",
+      "param": "dto",
+      "mitigation": "ALLOWLIST",
+      "public": true,
+      "reason": "FIXED in Phase 2 Package E: server-owned applicant columns and relations are stripped before the spread (stripApplicantServerOwned); probe MASS-PUBLIC-APPLICANT-01. Previously: applicants.service.ts:754 removes only tenantId; :795 ...coreData into applicant.create: id, createdById, ownerUserId, approvalStatus, deletedAt"
+    },
+    {
+      "file": "src/applicants/applicants.controller.ts",
+      "controller": "ApplicantsController",
+      "method": "create",
+      "param": "dto",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "FIXED in Phase 2 Package E: server-owned applicant columns and relations are stripped before the spread (stripApplicantServerOwned); probe MASS-STAFF-APPLICANT-01. Previously: applicants.service.ts:515 ...dto into applicant.create (only tenantId deleted at :491): id, ownerUserId, deletedAt, convertedToEmployeeId"
+    },
+    {
+      "file": "src/applicants/applicants.controller.ts",
+      "controller": "ApplicantsController",
+      "method": "assignOwner",
+      "param": "body",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). applicants.controller.ts:162 passes only body.ownerUserId; applicants.service.ts:868 checks it is an active user before writing"
+    },
+    {
+      "file": "src/applicants/applicants.controller.ts",
+      "controller": "ApplicantsController",
+      "method": "reviewDeleteRequest",
+      "param": "dto",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). applicants.service.ts:1854 writes only status/reviewNotes; status not enum-checked at runtime (any non-APPROVED value is handled as a reject)"
+    },
+    {
+      "file": "src/backup/backup.controller.ts",
+      "controller": "BackupController",
+      "method": "directDownload",
+      "param": "body",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). backup.service.ts:603 reads only body.kind, checked against ['DATABASE','FILES']; nothing persisted from body"
+    },
+    {
+      "file": "src/backup/backup.controller.ts",
+      "controller": "BackupController",
+      "method": "runStoragePurge",
+      "param": "body",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). backup.controller.ts:101-102 reads only graceHours: typeof number and >=0, else undefined; passed to purge.runPurge"
+    },
+    {
+      "file": "src/company-profiles/company-profiles.controller.ts",
+      "controller": "CompanyProfilesController",
+      "method": "create",
+      "param": "body",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). company-profiles.service.ts:68 pickProfileFields (:144) typed allowlist; tenantId split off at :74 and gated; :91 ...rest holds only picked fields"
+    },
+    {
+      "file": "src/company-profiles/company-profiles.controller.ts",
+      "controller": "CompanyProfilesController",
+      "method": "update",
+      "param": "body",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). company-profiles.service.ts:97 pickProfileFields allowlist; tenantId handled on its own; :117 ...rest holds only picked fields"
+    },
+    {
+      "file": "src/contracts/contracts-admin.controller.ts",
+      "controller": "ContractsAdminController",
+      "method": "setDocumentTypes",
+      "param": "body",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). contracts.service.ts:615 keeps only trimmed string ids and saves them as a JSON setting; a non-array body makes .filter throw (500)"
+    },
+    {
+      "file": "src/employees/employees.controller.ts",
+      "controller": "EmployeesController",
+      "method": "grantAgencyAccess",
+      "param": "dto",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). employees.controller.ts:155-158 picks agencyId/notes/canView/canEdit; employees.service.ts:371 upsert of named fields (types unchecked)"
+    },
+    {
+      "file": "src/employees/employees.controller.ts",
+      "controller": "EmployeesController",
+      "method": "updateAgencyAccess",
+      "param": "dto",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). employees.service.ts:391-404 reads only canView/canEdit/notes into employeeAgencyAccess.update"
+    },
+    {
+      "file": "src/employees/employees.controller.ts",
+      "controller": "EmployeesController",
+      "method": "setProfileLock",
+      "param": "body",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). employees.controller.ts:295 passes only !!body.locked to the service"
+    },
+    {
+      "file": "src/finance/finance.controller.ts",
+      "controller": "FinanceController",
+      "method": "addDeduction",
+      "param": "dto",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). finance.service.ts:596-625 checks amount with Number() and parses the date; deduction create uses named fields only"
+    },
+    {
+      "file": "src/notifications/notifications-admin.controller.ts",
+      "controller": "NotificationsAdminController",
+      "method": "setDigestSchedule",
+      "param": "body",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). controller passes hour/minute/timezone; document-digest.cron.ts:166-178 integer range checks and Intl timezone check"
+    },
+    {
+      "file": "src/notifications/notifications-admin.controller.ts",
+      "controller": "NotificationsAdminController",
+      "method": "setRoleDefaults",
+      "param": "data",
+      "mitigation": "OTHER",
+      "public": false,
+      "reason": "Pre-existing: partially checked (see evidence); follow-up to a class DTO. notifications.service.ts:795 keeps only known event keys, but notification-events.ts:328 spreads raw channel objects into roles JSON"
+    },
+    {
+      "file": "src/notifications/notifications-admin.controller.ts",
+      "controller": "NotificationsAdminController",
+      "method": "announceMaintenance",
+      "param": "body",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). notifications-admin.controller.ts:162 passes named fields to notifyAllUsers; tenantId/priority are unvalidated strings (OPERATOR only)"
+    },
+    {
+      "file": "src/notifications/notifications-admin.controller.ts",
+      "controller": "NotificationsAdminController",
+      "method": "announceAuditAlert",
+      "param": "body",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). notifications-admin.controller.ts:193 passes named fields to notifyAllUsers; entityType/entityId/priority are unvalidated strings"
+    },
+    {
+      "file": "src/notifications/notifications-admin.controller.ts",
+      "controller": "NotificationsAdminController",
+      "method": "announceBulkJobResult",
+      "param": "body",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). notifications-admin.controller.ts:226 passes named fields (title/message/jobId/success/priority) to notifyAllUsers"
+    },
+    {
+      "file": "src/notifications/notifications-admin.controller.ts",
+      "controller": "NotificationsAdminController",
+      "method": "announceVersionUpdate",
+      "param": "body",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). notifications-admin.controller.ts:259 passes only tenantId/message/priority to versionWatcher.broadcast"
+    },
+    {
+      "file": "src/notifications/notifications.controller.ts",
+      "controller": "NotificationsController",
+      "method": "bulkDelete",
+      "param": "body",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). notifications.service.ts:537 uses ids only in where {id in, userId, deletedAt:null}; data is fixed to {deletedAt: now}"
+    },
+    {
+      "file": "src/notifications/notifications.controller.ts",
+      "controller": "NotificationsController",
+      "method": "bulkMarkRead",
+      "param": "body",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). notifications.service.ts:509 uses ids only in a where scoped to the caller's userId; data is fixed to {isRead:true}"
+    },
+    {
+      "file": "src/notifications/notifications.controller.ts",
+      "controller": "NotificationsController",
+      "method": "bulkMarkUnread",
+      "param": "body",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). notifications.service.ts:524 uses ids only in a where scoped to the caller's userId; data is fixed to {isRead:false}"
+    },
+    {
+      "file": "src/notifications/notifications.controller.ts",
+      "controller": "NotificationsController",
+      "method": "updatePreferences",
+      "param": "data",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). notifications.service.ts:584 parseNotificationPreferencesPayload: strict allowlist of event keys, boolean channels, typed fields; else 400"
+    },
+    {
+      "file": "src/notifications/notifications.controller.ts",
+      "controller": "NotificationsController",
+      "method": "updatePreferencesPut",
+      "param": "data",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). Same service as PATCH: notifications.service.ts:584 parseNotificationPreferencesPayload strict allowlist"
+    },
+    {
+      "file": "src/pipeline/pipeline.controller.ts",
+      "controller": "WorkflowController",
+      "method": "updateWorkflow",
+      "param": "dto",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). pipeline.service.ts:557-561 writes only name/description/isDefault/isPublic/color; raw dto goes to the audit log at :566"
+    },
+    {
+      "file": "src/pipeline/pipeline.controller.ts",
+      "controller": "WorkflowController",
+      "method": "copyWorkflow",
+      "param": "body",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). pipeline.controller.ts:128 passes only {name}; pipeline.service.ts:443 name?.trim() (a non-string name throws, 500)"
+    },
+    {
+      "file": "src/pipeline/pipeline.controller.ts",
+      "controller": "WorkflowController",
+      "method": "updateStage",
+      "param": "dto",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). pipeline.service.ts:757 pickStageFields allowlist (workflow-access.policy.ts:240); user lists checked as tenant members"
+    },
+    {
+      "file": "src/pipeline/pipeline.controller.ts",
+      "controller": "WorkflowController",
+      "method": "assignCandidatesBulk",
+      "param": "dto",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). pipeline.service.ts:1094-1115 candidateIds checked (array, max 500); each assignCandidate gets named fields only"
+    },
+    {
+      "file": "src/pipeline/pipeline.controller.ts",
+      "controller": "WorkflowController",
+      "method": "toggleFlag",
+      "param": "body",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). pipeline.controller.ts:343 passes !!flagged and reason; pipeline.service.ts:1783-1784 updates only flagged/flagReason"
+    },
+    {
+      "file": "src/roles/roles.controller.ts",
+      "controller": "RolesController",
+      "method": "update",
+      "param": "dto",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). roles.service.ts:105 writes name/description only; :95 deletes perms before unchecked permissionIds is used (bad type = perms wiped)"
+    },
+    {
+      "file": "src/settings/settings.controller.ts",
+      "controller": "SettingsController",
+      "method": "updateVehicleSetting",
+      "param": "body",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). settings.service.ts:91-100 key checked against allowlist; values filtered to trimmed strings and saved as a JSON setting"
+    },
+    {
+      "file": "src/settings/settings.controller.ts",
+      "controller": "SettingsController",
+      "method": "createTransactionType",
+      "param": "dto",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). settings.service.ts:425-433 create uses only name/sortOrder/isActive (sortOrder/isActive types unchecked)"
+    },
+    {
+      "file": "src/settings/settings.controller.ts",
+      "controller": "SettingsController",
+      "method": "updateTransactionType",
+      "param": "dto",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). settings.service.ts:455-457 builds data from named fields only; raw dto stored as audit changes"
+    },
+    {
+      "file": "src/settings/settings.controller.ts",
+      "controller": "SettingsController",
+      "method": "createWorkHistoryEventType",
+      "param": "dto",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). settings.service.ts:488-500 create uses only value/label/sortOrder/isActive"
+    },
+    {
+      "file": "src/settings/settings.controller.ts",
+      "controller": "SettingsController",
+      "method": "updateWorkHistoryEventType",
+      "param": "dto",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). settings.service.ts:520-523 builds data from named fields only; raw dto stored as audit changes"
+    },
+    {
+      "file": "src/settings/settings.controller.ts",
+      "controller": "SettingsController",
+      "method": "createWorkflowStage",
+      "param": "dto",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). settings.service.ts:631-638 named fields (name/description/color/category/requirements*); order set by the server"
+    },
+    {
+      "file": "src/settings/settings.controller.ts",
+      "controller": "SettingsController",
+      "method": "reorderWorkflowStages",
+      "param": "body",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). settings.service.ts:682 takes id/order from each item into update data {order}; orders not checked as an array"
+    },
+    {
+      "file": "src/settings/settings.controller.ts",
+      "controller": "SettingsController",
+      "method": "updateWorkflowStage",
+      "param": "dto",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "FIXED in Phase 2 Package E: only the template's editable scalar fields are written; probe MASS-STAGE-TEMPLATE-01. Previously: settings.service.ts:654 stageTemplate.update data: dto: id, isActive, createdAt, nested applicantsCurrent/employeeStages writes"
+    },
+    {
+      "file": "src/settings/settings.controller.ts",
+      "controller": "SettingsController",
+      "method": "updateSystemInfo",
+      "param": "data",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). settings.service.ts:731 keys filtered to SYSTEM_INFO_KEYS; value types unchecked; raw data stored in the audit log"
+    },
+    {
+      "file": "src/tenants/tenant-members.controller.ts",
+      "controller": "TenantMembersController",
+      "method": "grant",
+      "param": "body",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). tenants.service.ts:463-485 reads only body.userId; tenant/user existence checked; membership data built by the server"
+    },
+    {
+      "file": "src/tenants/tenant-members.controller.ts",
+      "controller": "TenantMembersController",
+      "method": "setRole",
+      "param": "body",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). controller checks roleId is string|null; tenants.service.ts:445 looks up the role and creates membershipRole with role.id"
+    },
+    {
+      "file": "src/users/users.controller.ts",
+      "controller": "UsersController",
+      "method": "bulkImport",
+      "param": "dto",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). users.service.ts:928-945 named fields, but roleId/agencyId unchecked (no System Admin/tenant guard as in create:312)"
+    },
+    {
+      "file": "src/users/users.controller.ts",
+      "controller": "UsersController",
+      "method": "setPlatformAdminLevel",
+      "param": "body",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). users.service.ts:694 level checked against the enum list; actor must be SUPER; reason is a free string"
+    },
+    {
+      "file": "src/users/users.controller.ts",
+      "controller": "UsersController",
+      "method": "setManagerOverride",
+      "param": "dto",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). users.service.ts:1111-1113 copies each flag only if typeof boolean"
+    },
+    {
+      "file": "src/users/users.controller.ts",
+      "controller": "UsersController",
+      "method": "setPermission",
+      "param": "dto",
+      "mitigation": "ALLOWLIST",
+      "public": false,
+      "reason": "Pre-existing: the service reads named fields only (no raw spread into a write). users.service.ts:798 upsert uses only permission/granted; permission not checked vs catalogue, granted type unchecked"
+    }
+  ]
+}

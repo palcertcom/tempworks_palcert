@@ -651,7 +651,13 @@ export class SettingsService {
   async updateWorkflowStage(id: string, dto: any, actorId?: string) {
     const stage = await this.prisma.stageTemplate.findUnique({ where: { id } });
     if (!stage) throw new NotFoundException('Workflow stage not found');
-    const updated = await this.prisma.stageTemplate.update({ where: { id }, data: dto });
+    // Phase 2 Package E (REV-048 / SEC-21): only the template's editable
+    // scalar fields; never its id, timestamps or nested relation writes.
+    const data: Record<string, any> = {};
+    for (const k of ['name', 'description', 'color', 'category', 'isActive', 'order', 'requirementsDocuments', 'requirementsActions', 'requirementsApprovals']) {
+      if (dto && Object.prototype.hasOwnProperty.call(dto, k) && dto[k] !== undefined) data[k] = dto[k];
+    }
+    const updated = await this.prisma.stageTemplate.update({ where: { id }, data });
     await this.auditLog.log({
       userId: actorId,
       action: 'UPDATE',
