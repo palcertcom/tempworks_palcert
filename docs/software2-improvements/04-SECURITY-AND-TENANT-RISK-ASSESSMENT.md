@@ -206,7 +206,7 @@ REV findings of the Phase 1.2 authorization:
 - REV-034: CLOSED_IN_CODE.
 - REV-035: CLOSED_IN_CODE, with BD-30 / BD-32 pending.
 - REV-036: CLOSED_IN_CODE; limits documented.
-- **REV-037: not defined** by the authorization or any delivered review. It is mapped to A9 / SEC-16 (`27` §2.5).
+- REV-037: **Confidential File References = BD-47** (corrected in Phase 1.3 by REV-044; the Phase 1.2 statement "not defined" was wrong). CLOSED_IN_CODE together with REV-040 (`27` §2.5, `34` §3).
 
 ### 4.1 Workflow-specific (TW-024) summary
 

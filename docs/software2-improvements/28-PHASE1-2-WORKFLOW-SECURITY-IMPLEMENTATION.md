@@ -5,7 +5,7 @@
 | Scope | Package B of the Phase 1.2 authorization. Findings SEC-09, SEC-28, SEC-33, SEC-34, REV-035, and the workflow portions of SEC-07, SEC-17, SEC-21 and SEC-22. Requirement TW-024 (secure foundations); related TW-015 – TW-018 |
 | Branch | `claude/tempworks-software2-improvements` (PR #1 stays draft, open, unmerged) |
 | Not done | No deployment, no production access, no migration, no Prisma schema change, no backfill, no new runtime dependency |
-| Related | `29` (path matrix), `30` (test results), `31` (BD-01/03/05/10), `12` (role and tenant matrix), `04` (risk register), `27` (storage corrections, REV-033 – REV-037) |
+| Related | `29` (path matrix), `30` (test results), `31` (BD-01/03/05/10), `12` (role and tenant matrix), `04` (risk register), `27` (storage corrections, REV-033 – REV-037; REV-037 = Confidential File References = BD-47, corrected by REV-044) |
 
 ## 1. Problem
 

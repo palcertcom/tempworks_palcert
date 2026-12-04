@@ -230,7 +230,7 @@ Status columns:
 | REV-034 | Public upload concurrency | `27` §2.2 | CLOSED_IN_CODE |
 | REV-035 | Notes and attachments | `28` §7, §7.1; `29` §4 | CLOSED_IN_CODE; BD-30 / BD-32 pending |
 | REV-036 | Bulk download revalidation | `27` §2.4 | CLOSED_IN_CODE; per-instance limits documented |
-| REV-037 | — | `27` §2.5 | **Not defined** by the authorization; mapped to A9 / SEC-16 |
+| REV-037 | Confidential File References = BD-47 | `27` §2.5 (corrected by REV-044), `32`, `34` §3 | CLOSED_IN_CODE with REV-040 (Phase 1.2 "not defined" statement withdrawn) |
 | REV-028 | List vs by-id authority | BD-01 implemented | CLOSED_IN_CODE (switch removed) |
 | SEC-16 | Isolated object-storage verification | `27` §3 | Emulator 7/7; production: **release blocker** |
 | Tests and gates | Full suite, builds, contracts, SaaS validation, static checks, workflow DB harnesses | `30` | 358 / 336 PASS / 11 XFAIL / 0 FAIL / 0 XPASS / 11 OBSERVED |

@@ -15,7 +15,7 @@
 | REV-034 | Public application upload: capability, lifecycle, atomic limits, content check, cleanup | **CLOSED_IN_CODE** | Needs a deployment (not authorised) |
 | REV-035 | Workflow and profile notes and their attachments | **CLOSED_IN_CODE** for tenant scope, action permission and lifecycle; privacy and author semantics stay pending (BD-30 / BD-32) | Needs a deployment |
 | REV-036 | Bulk ZIP: authorisation and locator re-decided before each read | **CLOSED_IN_CODE**; the documented limits remain (§4) | Needs a deployment |
-| REV-037 | **Not defined.** See §2.5 | — | — |
+| REV-037 | Confidential File References (= BD-47 confidential response protection). See §2.5 (corrected in Phase 1.3, REV-044) | **CLOSED_IN_CODE** (Phase 1.2 `32` + Phase 1.3 REV-040 completion, `34` §3) | Needs a deployment; historical objects follow SEC-16 |
 | SEC-16 | Private object storage | **PARTIALLY_REMEDIATED**: closed in code and verified against an isolated local S3 emulator; historical production objects not converted | Needs the separately authorised conversion of `24` §5, a deployment and an operational verification |
 
 ## 2. Corrections
@@ -56,7 +56,11 @@
 - The existing limits are unchanged: document count, total bytes, per-file bytes and concurrent builds per instance.
 - Tests: a documents-bulk component self-test with forced interleavings, plus the bulk tests of `02` / `13`.
 
-### 2.5 REV-037: not defined
+### 2.5 REV-037: Confidential File References (corrected by REV-044)
+
+> **Phase 1.3 correction (REV-044).** The original text of this section (kept below, struck through in meaning) stated that REV-037 was undefined. The Phase 1.3 independent review identified it: **REV-037 = Confidential File References**, i.e. the requirement that no API response returns a confidential storage locator. That requirement is **BD-47** (`32`). Its Phase 1.2 implementation is `32` §3; the remaining response shapes (nested data, free text, audit records, unknown hosts, exports, error payloads, validated logo fields) were completed in Phase 1.3 as REV-040 (`34` §3, tests `REV040-*`). Status: **CLOSED_IN_CODE**, consistent with REV-040. Production closure follows SEC-16 (historical objects, deployment). The mapping to A9 / SEC-16 below is withdrawn.
+
+_Original Phase 1.2 text (superseded):_
 
 The Phase 1.2 authorization asks Package A to "address independent review findings REV-033 through REV-037". It defines REV-033, REV-034, REV-035 and REV-036 through its requirements A6, A7, B7 and A8.
 - **No requirement, review note or earlier document defines REV-037.** No finding of that number exists in this repository's documentation or in the review material delivered to this branch.
