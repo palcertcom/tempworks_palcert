@@ -41,10 +41,10 @@ export const EXPECTED_FAILURES = Object.freeze({
   // SEC-07, SEC-14, SEC-18, SEC-31) were REMOVED after their invariants passed
   // in the full run (XPASS, then PASS once removed). SEC-15 and SEC-16 remain.
   // See docs/software2-improvements/21.
-  'DOC-PUBLIC-UPLOAD-01': x('SEC-15', 'PUBLIC_UPLOAD_REQUIRES_APPLICATION_TOKEN', { status: [201], details: { created: 1 } },
-    'documents.controller.ts:134-160; documents.service.ts:651-801', 'public upload attaches files to any applicant UUID'),
-  'DOC-STORAGE-STATIC-UNAUTH-01': x('SEC-16', 'FILES_REQUIRE_AUTHORIZATION', { status: [200] },
-    'main.ts:705 express.static(/uploads)', 'local /uploads is served statically without authentication', 'phase0-static'),
+  // Phase 1.1-C: DOC-PUBLIC-UPLOAD-01 (SEC-15) and DOC-STORAGE-STATIC-UNAUTH-01
+  // (the LOCAL static part of SEC-16) were REMOVED after both XPASSed in the
+  // full run. SEC-16 itself stays OPEN (historical public-read remote objects,
+  // personal images BD-46, fileUrl in responses BD-47). See doc 25.
 
   // ── Employees ───────────────────────────────────────────────────────────
   'EMP-SEARCH-SCOPE-01': x('SEC-04', 'SCOPE_NOT_WIDENED', { includes: { extra: ['E_B1', 'E_B2', 'E_B3', 'E_NULL'] } },

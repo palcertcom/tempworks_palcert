@@ -205,7 +205,12 @@ decisionProbe('BD01-SYSADMIN-TENANT-OVERRIDE', {
 });
 
 // ── Reports ────────────────────────────────────────────────────────────────
-const REPORT_BODY = { dataSource: 'documents', columns: [{ columnName: 'name', displayName: 'Name' }, { columnName: 'status', displayName: 'Status' }] };
+// Phase 1.1-C: the preview returns at most 50 rows (REPORTS_PREVIEW_LIMIT);
+// the probe filters on the two marker rows so fixture growth cannot push
+// them out of the window (which would turn SAME into a FAIL and CROSS into
+// a spurious XPASS). The cross-tenant invariant is unchanged.
+const REPORT_BODY = { dataSource: 'documents', columns: [{ columnName: 'name', displayName: 'Name' }, { columnName: 'status', displayName: 'Status' }],
+  filters: [{ fieldName: 'name', operator: 'in', value: 'SECFIX D_A1,SECFIX D_B1', valueType: 'string' }] };
 secTest('REP-PREVIEW-SAME-01', { area: 'reports', sec: ['SEC-08'], title: 'report preview over documents returns own-tenant rows' }, async () => {
   const r = await api('POST', '/reports/preview', { token: await A(), body: REPORT_BODY });
   assertOk(r, 'POST /reports/preview');

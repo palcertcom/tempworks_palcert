@@ -58,6 +58,19 @@ export async function seedSecurityFixture(url, creds) {
     await agency('AG_A2', 'A', 'Secfix Agency A2 (tenant A partner agency)', false);
     await agency('AG_B1', 'B', 'Secfix Agency B1 (tenant B home)', true);
 
+    // ── Phase 1.1-C capability roles (REV-027): purpose-limited custom roles.
+    //    SECFIX Attendance Clerk — attendance:read only (no documents:read).
+    //    SECFIX Employee Reader  — employees:read only (no documents:read).
+    for (const [name, perms] of [['SECFIX Attendance Clerk', ['attendance:read']], ['SECFIX Employee Reader', ['employees:read']]]) {
+      const role = await prisma.role.create({ data: { name } });
+      roles[name] = role.id;
+      for (const pn of perms) {
+        const perm = await prisma.permission.findUnique({ where: { name: pn } });
+        if (!perm) throw new Error(`canonical seed permission "${pn}" missing`);
+        await prisma.rolePermission.create({ data: { roleId: role.id, permissionId: perm.id } });
+      }
+    }
+
     // ── Users ──────────────────────────────────────────────────────────────
     const pwHash = await bcrypt.hash(creds.SECFIX_USER_PASSWORD, 10);
     const users = [
@@ -76,6 +89,8 @@ export async function seedSecurityFixture(url, creds) {
       ['U_B_RECRUITER', 'Recruiter',          'AG_B1', ['B:ACTIVE']],
       ['U_B_SYSADMIN',  'System Admin',       'AG_B1', ['B:ACTIVE']],
       ['U_A_NOMEMBER',  'HR Manager',         'AG_A1', ['B:REMOVED']],  // home agency in A, only a REMOVED membership in B
+      ['U_A_ATTCLERK',  'SECFIX Attendance Clerk', 'AG_A1', ['A:ACTIVE']], // Phase 1.1-C: attendance-only principal
+      ['U_A_EMPREADER', 'SECFIX Employee Reader',  'AG_A1', ['A:ACTIVE']], // Phase 1.1-C: employees:read only
     ];
     ids.EMAIL = {};
     for (const [label, role, ag, memberships, extra = {}] of users) {
@@ -328,6 +343,87 @@ export async function seedSecurityFixture(url, creds) {
       await prisma.complianceAlert.create({ data: { id: id(label), entityType: 'EMPLOYEE', entityId: ids[emp], documentId: ids[doc], alertType: 'DOCUMENT_EXPIRING', message: `secfix alert ${label}`, tenantId: ids[`T_${tenant}`] } });
       bump('complianceAlerts');
     }
+
+    // ── Phase 1.1-C: private storage, capabilities, contract links, bulk limits
+    // Every file below is synthetic. Paths follow the server-built key
+    // formats (StorageService.buildKey) so the static allow-list and the
+    // inventory classify them as they would classify real objects.
+    const place = (rel, content) => {
+      const abs = join(SERVER_CWD, 'uploads', rel);
+      mkdirSync(join(abs, '..'), { recursive: true });
+      writeFileSync(abs, content);
+      return `/uploads/${rel}`;
+    };
+    const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000' + '1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082', 'hex');
+    await employee('E_C_A', 'A', 'AG_A1');   // dedicated owner of the 1.1-C document rows
+    await employee('E_C_A2', 'A', 'AG_A1');  // second same-tenant employee (contract-link mismatch)
+    const pdf = (label) => `%PDF-1.4\n% secfix synthetic placeholder ${label}\n%%EOF\n`;
+    // New confidential key format, historical /uploads/secfix format (D_A1)
+    // and a historical bare key: all readable through the authorised route.
+    await document('D_C_NEWKEY', { tenant: 'A', owner: 'E_C_A', fileUrl: place('documents/secfix/d_c_newkey.pdf', pdf('D_C_NEWKEY')) });
+    place('documents/secfix/d_c_barekey.pdf', pdf('D_C_BAREKEY'));
+    await document('D_C_BAREKEY', { tenant: 'A', owner: 'E_C_A', fileUrl: 'documents/secfix/d_c_barekey.pdf' });
+    await document('D_C_B_NEWKEY', { tenant: 'B', owner: 'E_B1', fileUrl: place('documents/secfix/d_c_b_newkey.pdf', pdf('D_C_B_NEWKEY')) });
+    // Active-content file: must never be served inline or as text/html.
+    await document('D_C_HTML', { tenant: 'A', owner: 'E_C_A', mimeType: 'text/html', fileUrl: place('documents/secfix/d_c_html.html', '<html><body>secfix active content D_C_HTML</body></html>') });
+    // Attendance documents (owner = attendance record).
+    await document('D_C_ATT_A', { tenant: 'A', owner: 'AT_A1', ownerType: 'ATTENDANCE', fileUrl: place('documents/secfix/d_c_att_a.pdf', pdf('D_C_ATT_A')) });
+    await document('D_C_ATT_B', { tenant: 'B', owner: 'AT_B1', ownerType: 'ATTENDANCE', fileUrl: place('documents/secfix/d_c_att_b.pdf', pdf('D_C_ATT_B')) });
+    // Mutation victims for the capability tests.
+    await document('D_C_CAP_V', { tenant: 'A', owner: 'E_C_A', fileUrl: place('documents/secfix/d_c_cap_v.pdf', pdf('D_C_CAP_V')) });
+    // Bulk-limit cases (suite server: 20 files, 100 000 B per file, 200 000 B total).
+    await document('D_C_BULK_BIG1', { tenant: 'A', owner: 'E_C_A', fileSize: 120000, fileUrl: place('documents/secfix/d_c_bulk_big1.pdf', pdf('D_C_BULK_BIG1')) });
+    await document('D_C_BULK_BIG2', { tenant: 'A', owner: 'E_C_A', fileSize: 120000, fileUrl: place('documents/secfix/d_c_bulk_big2.pdf', pdf('D_C_BULK_BIG2')) });
+    await document('D_C_BULK_HUGEFILE', { tenant: 'A', owner: 'E_C_A', fileSize: 150000, fileUrl: place('documents/secfix/d_c_bulk_huge.pdf', pdf('D_C_BULK_HUGEFILE')) });
+    // Stored size understates the real file: the limit must hold on the bytes read.
+    await document('D_C_BULK_LIAR', { tenant: 'A', owner: 'E_C_A', fileSize: 64, fileUrl: place('documents/secfix/d_c_bulk_liar.pdf', Buffer.alloc(110000, 0x41)) });
+    // Duplicate reference: two rows share one stored object (inventory MULTI_REFERENCED).
+    await document('D_C_DUP', { tenant: 'A', owner: 'E_C_A', fileUrl: '/uploads/documents/secfix/d_c_newkey.pdf' });
+    // A row whose file does not exist (inventory MISSING_LOCAL; route 404).
+    await document('D_C_MISSING', { tenant: 'A', owner: 'E_C_A', fileUrl: '/uploads/documents/secfix/d_c_does_not_exist.pdf' });
+
+    // Attendance record whose tenant (A) disagrees with its employee's (B):
+    // its document must not be authorised for either tenant (REV-029).
+    await attendance('AT_C_SPLIT', 'E_B1', 'A', 20);
+    await document('D_C_ATT_SPLIT', { tenant: 'A', owner: 'AT_C_SPLIT', ownerType: 'ATTENDANCE', fileUrl: place('documents/secfix/d_c_att_split.pdf', pdf('D_C_ATT_SPLIT')) });
+    // REV-032: restore vs permanent delete of one soft-deleted document.
+    await document('D_C_RACE_RB', { tenant: 'A', owner: 'E_C_A', deletedAt: new Date(NOW - DAY), deletedBy: ids.U_A_HR, fileUrl: place('documents/secfix/d_c_race_rb.pdf', pdf('D_C_RACE_RB')) });
+    // REV-032: file access after the owner moves to another tenant.
+    await employee('E_C_MOVE', 'A', 'AG_A1');
+    await document('D_C_MOVE', { tenant: 'A', owner: 'E_C_MOVE', fileUrl: place('documents/secfix/d_c_move.pdf', pdf('D_C_MOVE')) });
+
+    // Public assets and personal images (served by the static route).
+    const logoUrl = place(`agencies/${ids.AG_A1}/logos/secfix-logo.png`, PNG);
+    await prisma.agency.update({ where: { id: ids.AG_A1 }, data: { logoUrl } });
+    const photoUrl = place(`applicants/${ids.AP_A_CAND}/photos/secfix-photo.png`, PNG);
+    await prisma.applicant.update({ where: { id: ids.AP_A_CAND }, data: { photoUrl } });
+    ids.FILE_PUBLIC_LOGO = logoUrl;
+    ids.FILE_PERSONAL_PHOTO = photoUrl;
+
+    // Attachment owners and attachments in both tenants.
+    for (const t of ['A', 'B']) {
+      const emp = t === 'A' ? 'E_C_A' : 'E_B1';
+      const by = ids[`U_${t}_HR`];
+      const tenantId = ids[`T_${t}`];
+      await prisma.financialRecord.create({ data: { id: id(`FR_C_${t}`), entityType: 'EMPLOYEE', entityId: ids[emp], transactionDate: new Date(NOW - DAY), transactionType: 'ADVANCE', tenantId, createdById: by } });
+      await prisma.financialRecordAttachment.create({ data: { id: id(`FRA_C_${t}`), financialRecordId: ids[`FR_C_${t}`], name: `secfix finance ${t}.pdf`, mimeType: 'application/pdf', tenantId, uploadedById: by, fileUrl: place(`finance/secfix/fra_c_${t.toLowerCase()}.pdf`, pdf(`FRA_C_${t}`)) } });
+      await prisma.vehicle.create({ data: { id: id(`VH_C_${t}`), registrationNumber: `SECFIX-C-${t}`, make: 'Fixture', model: 'Synthetic', tenantId, createdById: by } });
+      await prisma.vehicleDocument.create({ data: { id: id(`VD_C_${t}`), vehicleId: ids[`VH_C_${t}`], name: `secfix vehicle ${t}`, documentType: 'REGISTRATION', fileName: `vehicle-${t}.pdf`, tenantId, uploadedById: by, fileUrl: place(`vehicles/secfix/vd_c_${t.toLowerCase()}.pdf`, pdf(`VD_C_${t}`)) } });
+      await prisma.employeeWorkHistory.create({ data: { id: id(`WH_C_${t}`), employeeId: ids[emp], date: new Date(NOW - DAY), eventType: 'NOTE', tenantId, createdById: by } });
+      await prisma.employeeWorkHistoryAttachment.create({ data: { id: id(`WHA_C_${t}`), workHistoryId: ids[`WH_C_${t}`], name: `secfix work history ${t}.pdf`, mimeType: 'application/pdf', tenantId, uploadedById: by, fileUrl: place(`employees/${ids[emp]}/work-history/wha_c_${t.toLowerCase()}.pdf`, pdf(`WHA_C_${t}`)) } });
+      await prisma.profileNoteAttachment.create({ data: { id: id(`PNA_C_${t}`), noteId: ids[`PN_${t}1`], fileName: `secfix note ${t}.pdf`, fileSize: 64, mimeType: 'application/pdf', fileUrl: place(`profile-notes/secfix/pna_c_${t.toLowerCase()}.pdf`, pdf(`PNA_C_${t}`)) } });
+      bump('phase11cAttachments', 4);
+    }
+
+    // Employment contracts with existing (historical) link states (REV-030).
+    const contract = async (label, emp, doc, startDay) => {
+      await prisma.employmentContract.create({ data: { id: id(label), employeeId: ids[emp], startDate: new Date(Date.UTC(2026, 0, startDay)), documentId: doc ? ids[doc] : null, tenantId: ids.T_A, createdById: ids.U_A_HR } });
+      bump('contracts');
+    };
+    await contract('C_C_OK', 'E_C_A', 'D_C_NEWKEY', 1);                 // valid link
+    await contract('C_C_OTHER_EMP', 'E_C_A2', 'D_C_NEWKEY', 2);         // same tenant, document of another employee
+    await contract('C_C_FOREIGN', 'E_C_A', 'D_C_B_NEWKEY', 3);          // document of another tenant
+    await contract('C_C_DELETED', 'E_A1', 'D_A_DELETED', 4);            // soft-deleted document
 
     ids.__counts = counts;
     writeFileSync(IDS_FILE, JSON.stringify(ids, null, 2));

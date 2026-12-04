@@ -53,6 +53,11 @@ export function serverEnv({ port, db = 'main', extra = {} } = {}) {
     NODE_OPTIONS: `--require ${GUARD}`,
     SECFIX_EGRESS_LOG: EGRESS_LOG,
     SECFIX_EGRESS_ROLE: 'server',
+    // Phase 1.1-C (REV-031): test-scale bulk archive limits so the limit
+    // tests can reach them with small synthetic files.
+    DOCUMENT_BULK_MAX_FILES: '20',
+    DOCUMENT_BULK_MAX_FILE_BYTES: '100000',
+    DOCUMENT_BULK_MAX_TOTAL_BYTES: '200000',
     ...extra,
   };
   // `extra: { KEY: undefined }` removes a variable (used by the JWT-secret test).
