@@ -21,11 +21,14 @@ import { BackupService } from './backup.service';
 import { BackupScheduleService } from './backup-schedule.service';
 import { StoragePurgeService } from '../common/storage/storage-purge.service';
 import { CreateBackupDto, ListBackupsDto, RestoreBackupDto } from './dto/backup.dto';
+import { PlatformOnly } from '../auth/tenant-authority';
 
 @ApiTags('Backup')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('System Admin')
+// Phase 1.2 (BD-01): a database backup/restore covers EVERY tenant — platform SUPER only.
+@PlatformOnly('SUPER')
 @Controller('backup')
 export class BackupController {
   constructor(

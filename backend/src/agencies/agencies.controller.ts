@@ -14,6 +14,7 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { PlatformOnly } from '../auth/tenant-authority';
 
 @ApiTags('Agencies')
 @ApiBearerAuth('access-token')
@@ -96,6 +97,8 @@ export class AgenciesController {
 
   @Post('bulk-assign-unassigned-tenant')
   @Roles('System Admin')
+  // Phase 1.2 (BD-01, BD-03): assigns agencies to a tenant — platform SUPER only.
+  @PlatformOnly('SUPER')
   @RequirePermission('agencies:update')
   @ApiOperation({
     summary:
@@ -115,7 +118,8 @@ export class AgenciesController {
   @Roles('System Admin', 'HR Manager')
   @RequirePermission('agencies:manage-permissions')
   @ApiOperation({ summary: 'List permission overrides applied to every user of this agency' })
-  listPermissionOverrides(@Param('id') id: string) {
+  async listPermissionOverrides(@Param('id') id: string, @CurrentUser() user: any) {
+    await this.agenciesService.assertAgencyReachable(user, id);
     return this.agenciesService.listPermissionOverrides(id);
   }
 
@@ -123,11 +127,12 @@ export class AgenciesController {
   @Roles('System Admin')
   @RequirePermission('agencies:manage-permissions')
   @ApiOperation({ summary: 'Grant or revoke a permission for every user of this agency. Body: { permission, allow }' })
-  setPermissionOverride(
+  async setPermissionOverride(
     @Param('id') id: string,
     @Body() dto: { permission: string; allow: boolean },
     @CurrentUser() user: any,
   ) {
+    await this.agenciesService.assertAgencyReachable(user, id);
     return this.agenciesService.setPermissionOverride(id, dto.permission, dto.allow, user?.id);
   }
 
@@ -135,11 +140,12 @@ export class AgenciesController {
   @Roles('System Admin')
   @RequirePermission('agencies:manage-permissions')
   @ApiOperation({ summary: 'Remove an agency-wide permission override so the agency falls back to role defaults' })
-  removePermissionOverride(
+  async removePermissionOverride(
     @Param('id') id: string,
     @Param('permission') permission: string,
     @CurrentUser() user: any,
   ) {
+    await this.agenciesService.assertAgencyReachable(user, id);
     return this.agenciesService.removePermissionOverride(id, permission, user?.id);
   }
 
@@ -163,7 +169,8 @@ export class AgenciesController {
   @RequirePermission('agencies:delete')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Soft delete agency' })
-  remove(@Param('id') id: string, @CurrentUser() user: any) {
+  async remove(@Param('id') id: string, @CurrentUser() user: any) {
+    await this.agenciesService.assertAgencyReachable(user, id);
     return this.agenciesService.remove(id, user?.id);
   }
 
@@ -172,7 +179,8 @@ export class AgenciesController {
   @RequirePermission('agencies:update')
   @ApiOperation({ summary: 'Set the manager for an agency' })
   @ApiParam({ name: 'id', description: 'Agency UUID' })
-  setManager(@Param('id') id: string, @Body('userId') userId: string, @CurrentUser() user: any) {
+  async setManager(@Param('id') id: string, @Body('userId') userId: string, @CurrentUser() user: any) {
+    await this.agenciesService.assertAgencyReachable(user, id);
     return this.agenciesService.setManager(id, userId, user?.id);
   }
 }

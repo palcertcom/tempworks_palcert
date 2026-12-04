@@ -16,6 +16,7 @@ import { ListDeletedDto } from './dto/list-deleted.dto';
 import { RestoreDto } from './dto/restore.dto';
 import { HardDeleteDto } from './dto/hard-delete.dto';
 import { ExecuteCleanupDto } from './dto/cleanup.dto';
+import { PlatformOnly } from '../auth/tenant-authority';
 
 @ApiTags('Recycle Bin')
 @ApiBearerAuth()
@@ -99,6 +100,8 @@ export class RecycleBinController {
 
   @Get('cleanup/preview')
   @Roles('System Admin')
+  // Phase 1.2 (BD-01): the cleanup covers EVERY tenant's data.
+  @PlatformOnly('SUPER')
   @RequirePermission('recycle-bin:read')
   @ApiOperation({ summary: 'Preview the database cleanup — shows counts of records that will be removed' })
   cleanupPreview() {
@@ -107,6 +110,8 @@ export class RecycleBinController {
 
   @Post('cleanup/execute')
   @Roles('System Admin')
+  // Phase 1.2 (BD-01): removes EVERY tenant's business data.
+  @PlatformOnly('SUPER')
   @RequirePermission('recycle-bin:create')
   @ApiOperation({
     summary: 'Execute database cleanup/reset — removes all business data while preserving admin users',

@@ -8,6 +8,7 @@ import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
 import { getPilotScope } from '../saas/prisma/tenant-pilot-scope';
 import { isTenantScopedEntity } from './tenant-scope-map';
 import { DocumentAccessPolicy, DocumentCaller, actorIdOf } from '../documents/document-access.policy';
+import { assertRecycleRecordReachable } from './recycle-tenant-scope';
 
 export interface RestoreResult {
   success: boolean;
@@ -42,7 +43,11 @@ export class RestoreService {
 
   /** Tenant ownership pre-check. Returns true iff the pilot is inactive
    *  OR the entity is global OR the record exists for the active tenant. */
-  private async assertTenantOwnership(entityType: string, id: string): Promise<void> {
+  private async assertTenantOwnership(entityType: string, id: string, caller: DocumentCaller): Promise<void> {
+    // Phase 1.2 (BD-01/BD-05): caller-based scope, independent of the pilot
+    // (recycle-tenant-scope.ts). The pilot predicate still applies on top
+    // where the pilot is active.
+    await assertRecycleRecordReachable(this.legacyPrisma, entityType, id, caller);
     const scope = getPilotScope(this.pilot, 'recycle-bin');
     if (!scope.active || !isTenantScopedEntity(entityType)) return;
     const t = scope.tenantWhere();
@@ -52,6 +57,7 @@ export class RestoreService {
     });
     if (!probe) throw new NotFoundException(`Record not found in current tenant`);
   }
+
 
   private modelOf(entityType: string): string {
     return ({
@@ -82,7 +88,7 @@ export class RestoreService {
     // off OR the entity is global. When the pilot is active and the
     // entity belongs to another tenant, raises NotFoundException
     // before any per-entity branch runs.
-    await this.assertTenantOwnership(entityType, id);
+    await this.assertTenantOwnership(entityType, id, caller);
     // Phase 1.1-B — restoring a person WITH related records re-activates
     // their documents: the person must be in the caller's tenant
     // (owner-authoritative document rule; prevents indirect document

@@ -5,6 +5,7 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { ContractsService } from './contracts.service';
+import { PlatformOnly } from '../auth/tenant-authority';
 
 /**
  * Admin config for the Documents ↔ Contracts integration: which
@@ -41,6 +42,8 @@ export class ContractsAdminController {
    */
   @Post('run-status-sweep')
   @Roles('System Admin')
+  // Phase 1.2 (BD-01): the sweep terminates employees in EVERY tenant.
+  @PlatformOnly('OPERATOR')
   @RequirePermission('employees:update')
   @ApiOperation({ summary: 'Run the auto-terminate-on-contract-end sweep now' })
   runStatusSweep() {

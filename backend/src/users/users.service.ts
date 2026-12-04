@@ -13,6 +13,7 @@ import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UpdatePreferencesDto } from './dto/update-preferences.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { PaginatedResponse } from '../common/dto/pagination-response.dto';
+import { canReachTenantRecord } from '../auth/tenant-authority';
 
 // Fields that only System Admin / HR Manager can change
 const ADMIN_ONLY_FIELDS: (keyof UpdateUserDto)[] = [
@@ -142,10 +143,13 @@ export class UsersService {
       // Hide approved users whose allowManagerView override was
       // turned off by a Tempworks admin. Pending users and those
       // with allowManagerView=true (the default) stay visible.
-      where.OR = [
-        { approvalStatus: { not: 'APPROVED' } as any },
-        { allowManagerView: true },
-      ];
+      // Phase 1.2: AND-ed so a search cannot replace the visibility rule.
+      where.AND = [...(where.AND ?? []), {
+        OR: [
+          { approvalStatus: { not: 'APPROVED' } as any },
+          { allowManagerView: true },
+        ],
+      }];
     } else {
       if (callerRole !== 'System Admin') {
         where.AND = [{ role: { name: { not: 'System Admin' } } }];
@@ -1045,6 +1049,23 @@ export class UsersService {
     });
     const { passwordHash, refreshToken, ...result } = user as any;
     return result;
+  }
+
+  /**
+   * Phase 1.2 (BD-01/BD-03) — by-id user administration reaches only users
+   * whose home tenant is the caller's selected tenant (a platform principal
+   * whose level covers the request reaches every tenant). The "System Admin"
+   * role is a tenant administrator. A foreign user answers 404, like a
+   * missing one.
+   */
+  async assertUserReachable(caller: any, id: string): Promise<void> {
+    const target = await this.prisma.user.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true, agency: { select: { tenantId: true } } },
+    });
+    if (!target || !canReachTenantRecord(caller, (target as any).agency?.tenantId ?? null)) {
+      throw new NotFoundException({ code: 'USER.NOT_FOUND', message: 'User not found' });
+    }
   }
 
   async setManagerOverride(

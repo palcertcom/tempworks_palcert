@@ -10,6 +10,7 @@ import { CreateAgencyDto } from './dto/create-agency.dto';
 import { UpdateAgencyDto } from './dto/update-agency.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { PaginatedResponse } from '../common/dto/pagination-response.dto';
+import { canReachTenantRecord } from '../auth/tenant-authority';
 
 /**
  * Phase 2.35 — Agencies reads-first TenantPrisma pilot.
@@ -402,6 +403,20 @@ export class AgenciesService {
       } catch { /* best-effort audit */ }
     }
     return { updated: result.count, tenantId: trimmed };
+  }
+
+  /**
+   * Phase 1.2 (BD-01/BD-03) — by-id agency administration reaches only
+   * agencies of the caller's selected tenant (platform principals: every
+   * tenant). 404 for a foreign agency, like a missing one.
+   */
+  async assertAgencyReachable(caller: any, id: string): Promise<void> {
+    const a = await this.legacyPrisma.agency.findFirst({ // @tenant-reviewed: phase12-tenant-authority
+      where: { id, deletedAt: null }, select: { tenantId: true },
+    });
+    if (!a || !canReachTenantRecord(caller, a.tenantId ?? null)) {
+      throw new NotFoundException(`Agency ${id} not found`);
+    }
   }
 
   async remove(id: string, deletedById?: string) {

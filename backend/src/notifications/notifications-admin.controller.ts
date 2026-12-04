@@ -7,6 +7,7 @@ import { NotificationsService } from './notifications.service';
 import { VersionWatcherService } from './version-watcher.service';
 import { DocumentDigestCron } from './document-digest.cron';
 import { NOTIF_EVENTS } from './notification-events';
+import { PlatformOnly } from '../auth/tenant-authority';
 
 /**
  * Stage 7 — admin entry points for the SYSTEM_* events.
@@ -32,6 +33,9 @@ import { NOTIF_EVENTS } from './notification-events';
  */
 @Controller('notifications/admin')
 @UseGuards(JwtAuthGuard, RolesGuard)
+// Phase 1.2 (BD-01): digests, role defaults and broadcasts are platform-wide;
+// the 'System Admin' role name is a tenant administrator and no longer enough.
+@PlatformOnly('OPERATOR')
 export class NotificationsAdminController {
   constructor(
     private readonly notifications: NotificationsService,
@@ -42,10 +46,9 @@ export class NotificationsAdminController {
 
   // ── Daily document digest — manual triggers + schedule (SUPER user) ──────
   //
-  // The @Roles('System Admin') gate here is the platform-SUPER gate used
-  // by every other admin endpoint in this controller (isPlatformAuthority
-  // treats 'System Admin' / agencyIsSystem as SUPER). The frontend only
-  // renders these controls when the same predicate holds.
+  // Phase 1.2 (BD-01): the class-level @PlatformOnly('OPERATOR') gate is the
+  // platform gate for every endpoint here (a PlatformAdmin row, level
+  // respected); the @Roles('System Admin') lines below no longer suffice.
 
   /**
    * "Send Me" — run the document digest for the calling user only.

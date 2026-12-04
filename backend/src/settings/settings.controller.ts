@@ -19,6 +19,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
+import { PlatformOnly, hasPlatformLevel } from '../auth/tenant-authority';
 
 @ApiTags('Settings')
 @ApiBearerAuth('access-token')
@@ -34,12 +35,16 @@ export class SettingsController {
   @ApiOperation({ summary: 'Get system settings (grouped by category)' })
   @ApiQuery({ name: 'includePrivate', required: false })
   findAll(@Query('includePrivate') includePrivate?: boolean, @CurrentUser() user?: any) {
-    const isAdmin = user?.role === 'System Admin';
-    return this.settingsService.findAll(isAdmin && !!includePrivate);
+    // Phase 1.2 (BD-01): private system settings are platform configuration;
+    // the tenant "System Admin" role name no longer reveals them.
+    const isPlatform = hasPlatformLevel(user, 'SUPPORT');
+    return this.settingsService.findAll(isPlatform && !!includePrivate);
   }
 
   @Patch()
   @Roles('System Admin')
+  // Phase 1.2 (BD-01): system settings are global.
+  @PlatformOnly('OPERATOR')
   @RequirePermission('settings:update')
   @ApiOperation({ summary: 'Batch update settings' })
   batchUpdate(@Body() dto: BatchUpdateSettingsDto, @CurrentUser() user: any) {
@@ -64,6 +69,8 @@ export class SettingsController {
 
   @Patch('vehicle/:key')
   @Roles('System Admin')
+  // Phase 1.2 (BD-01): vehicle lookup lists are global.
+  @PlatformOnly('OPERATOR')
   @RequirePermission('settings:update')
   @ApiOperation({ summary: 'Update one vehicle lookup list (e.g. statuses, fuelTypes, bodyTypes)' })
   @ApiParam({ name: 'key' })
@@ -261,6 +268,8 @@ export class SettingsController {
 
   @Post('workflow-stages')
   @Roles('System Admin')
+  // Phase 1.2 (BD-01): global workflow stage templates (BD-06 pending: no new semantics).
+  @PlatformOnly('OPERATOR')
   @RequirePermission('settings:create')
   @ApiOperation({ summary: 'Create a workflow stage' })
   createWorkflowStage(@Body() dto: any, @CurrentUser() user: any) {
@@ -269,6 +278,8 @@ export class SettingsController {
 
   @Patch('workflow-stages/reorder')
   @Roles('System Admin')
+  // Phase 1.2 (BD-01): global workflow stage templates.
+  @PlatformOnly('OPERATOR')
   @RequirePermission('settings:update')
   @ApiOperation({ summary: 'Bulk reorder workflow stages' })
   reorderWorkflowStages(@Body() body: { orders: { id: string; order: number }[] }, @CurrentUser() user: any) {
@@ -277,6 +288,8 @@ export class SettingsController {
 
   @Patch('workflow-stages/:id')
   @Roles('System Admin')
+  // Phase 1.2 (BD-01): global workflow stage templates.
+  @PlatformOnly('OPERATOR')
   @RequirePermission('settings:update')
   @ApiOperation({ summary: 'Update a workflow stage' })
   @ApiParam({ name: 'id' })
@@ -286,6 +299,8 @@ export class SettingsController {
 
   @Delete('workflow-stages/:id')
   @Roles('System Admin')
+  // Phase 1.2 (BD-01): global workflow stage templates.
+  @PlatformOnly('SUPER')
   @RequirePermission('settings:delete')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Delete a workflow stage' })
@@ -326,6 +341,8 @@ export class SettingsController {
 
   @Post('branding/logo')
   @Roles('System Admin')
+  // Phase 1.2 (BD-01): the system (default) logo is global.
+  @PlatformOnly('OPERATOR')
   @RequirePermission('settings:create')
   @ApiOperation({ summary: 'Upload company logo' })
   @ApiConsumes('multipart/form-data')
@@ -354,6 +371,8 @@ export class SettingsController {
 
   @Patch('system-info')
   @Roles('System Admin')
+  // Phase 1.2 (BD-01): system information is global.
+  @PlatformOnly('OPERATOR')
   @RequirePermission('settings:update')
   @ApiOperation({ summary: 'Update system information settings' })
   updateSystemInfo(@Body() data: Record<string, string>, @CurrentUser() user: any) {

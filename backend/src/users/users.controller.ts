@@ -216,11 +216,13 @@ export class UsersController {
       'Grant or revoke the owning Agency Manager\'s ability to edit/delete an approved user. ' +
       'System Admin only. Body: { allowManagerEdit?: boolean, allowManagerDelete?: boolean }',
   })
-  setManagerOverride(
+  async setManagerOverride(
     @Param('id') id: string,
     @Body() dto: { allowManagerView?: boolean; allowManagerEdit?: boolean; allowManagerDelete?: boolean },
     @CurrentUser('id') actorId: string,
+    @CurrentUser() caller: any,
   ) {
+    await this.usersService.assertUserReachable(caller, id);
     return this.usersService.setManagerOverride(id, dto ?? {}, actorId);
   }
 
@@ -230,7 +232,8 @@ export class UsersController {
   @Roles('System Admin', 'HR Manager')
   @RequirePermission('users:read')
   @ApiOperation({ summary: 'Generate a fresh activation link for a PENDING/INACTIVE user' })
-  getActivationLink(@Param('id') id: string) {
+  async getActivationLink(@Param('id') id: string, @CurrentUser() caller: any) {
+    await this.usersService.assertUserReachable(caller, id);
     return this.usersService.getActivationLink(id);
   }
 
@@ -240,7 +243,8 @@ export class UsersController {
   @Roles('System Admin', 'HR Manager')
   @RequirePermission('users:read')
   @ApiOperation({ summary: 'Get user role permissions + overrides' })
-  getUserPermissions(@Param('id') id: string) {
+  async getUserPermissions(@Param('id') id: string, @CurrentUser() caller: any) {
+    await this.usersService.assertUserReachable(caller, id);
     return this.usersService.getUserPermissions(id);
   }
 
@@ -248,11 +252,13 @@ export class UsersController {
   @Roles('System Admin')
   @RequirePermission('users:create')
   @ApiOperation({ summary: 'Grant or revoke a permission override for a user' })
-  setPermission(
+  async setPermission(
     @Param('id') id: string,
     @Body() dto: { permission: string; granted: boolean },
     @CurrentUser('id') actorId: string,
+    @CurrentUser() caller: any,
   ) {
+    await this.usersService.assertUserReachable(caller, id);
     return this.usersService.setPermissionOverride(id, dto.permission, dto.granted, actorId);
   }
 
@@ -260,11 +266,13 @@ export class UsersController {
   @Roles('System Admin')
   @RequirePermission('users:delete')
   @ApiOperation({ summary: 'Remove a permission override for a user' })
-  removePermission(
+  async removePermission(
     @Param('id') id: string,
     @Param('permission') permission: string,
     @CurrentUser('id') actorId: string,
+    @CurrentUser() caller: any,
   ) {
+    await this.usersService.assertUserReachable(caller, id);
     return this.usersService.removePermissionOverride(id, permission, actorId);
   }
 }

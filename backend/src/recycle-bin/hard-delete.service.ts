@@ -8,6 +8,7 @@ import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
 import { getPilotScope } from '../saas/prisma/tenant-pilot-scope';
 import { isTenantScopedEntity } from './tenant-scope-map';
 import { DocumentAccessPolicy, DocumentCaller, actorIdOf } from '../documents/document-access.policy';
+import { assertRecycleRecordReachable } from './recycle-tenant-scope';
 
 export interface HardDeleteResult {
   success: boolean;
@@ -16,6 +17,14 @@ export interface HardDeleteResult {
   deleted: Record<string, number>;
   warnings: string[];
 }
+
+const MODEL: Record<string, string> = {
+  APPLICANT: 'applicant', EMPLOYEE: 'employee', AGENCY: 'agency',
+  DOCUMENT: 'document', FINANCIAL_RECORD: 'financialRecord',
+  JOB_AD: 'jobAd', NOTIFICATION: 'notification',
+  VEHICLE: 'vehicle', VEHICLE_DOCUMENT: 'vehicleDocument',
+  MAINTENANCE_RECORD: 'maintenanceRecord',
+};
 
 @Injectable()
 export class HardDeleteService {
@@ -36,24 +45,21 @@ export class HardDeleteService {
   }
 
   /** Tenant-ownership pre-check. Same contract as RestoreService. */
-  private async assertTenantOwnership(entityType: string, id: string): Promise<void> {
+  private async assertTenantOwnership(entityType: string, id: string, caller: DocumentCaller): Promise<void> {
+    // Phase 1.2 (BD-01/BD-05): caller-based scope, independent of the pilot
+    // (recycle-tenant-scope.ts). The pilot predicate still applies on top
+    // where the pilot is active.
+    await assertRecycleRecordReachable(this.legacyPrisma, entityType, id, caller, { hardDelete: true });
     const scope = getPilotScope(this.pilot, 'recycle-bin');
     if (!scope.active || !isTenantScopedEntity(entityType)) return;
     const t = scope.tenantWhere();
-    const map: Record<string, string> = {
-      APPLICANT: 'applicant', EMPLOYEE: 'employee', AGENCY: 'agency',
-      DOCUMENT: 'document', FINANCIAL_RECORD: 'financialRecord',
-      JOB_AD: 'jobAd', NOTIFICATION: 'notification',
-      VEHICLE: 'vehicle', VEHICLE_DOCUMENT: 'vehicleDocument',
-      MAINTENANCE_RECORD: 'maintenanceRecord',
-    };
-    const model = map[entityType] ?? entityType.toLowerCase();
-    const probe = await (this.prisma as any)[model].findFirst({
+    const probe = await (this.prisma as any)[MODEL[entityType] ?? entityType.toLowerCase()].findFirst({
       where: { id, ...t },
       select: { id: true },
     });
     if (!probe) throw new NotFoundException(`Record not found in current tenant`);
   }
+
 
   async execute(entityType: string, id: string, caller: DocumentCaller, reason?: string): Promise<HardDeleteResult> {
     const actorId = actorIdOf(caller) as string;
@@ -63,7 +69,7 @@ export class HardDeleteService {
     }
 
     // Phase 2.11 — refuse hard-delete on a foreign-tenant record.
-    await this.assertTenantOwnership(entityType, id);
+    await this.assertTenantOwnership(entityType, id, caller);
     // Phase 1.1-B — permanently deleting a person also destroys their
     // documents: the person must be in the caller's tenant (owner rule).
     if (entityType === 'APPLICANT' || entityType === 'EMPLOYEE') {
