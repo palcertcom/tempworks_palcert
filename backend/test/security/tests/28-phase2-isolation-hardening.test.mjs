@@ -205,3 +205,68 @@ secTest('ISO-JOBBOARD-PUBLIC-01', { area: 'job-ads', sec: ['REV-047'], title: 't
   const tl = await api('GET', `/public/tenants/${ids.T_A}/jobs?limit=200`);
   if (tl.status < 300) violation('NO_FOREIGN_DATA', !raw(tl).includes('P2E JOB B'), 'a tenant board lists another tenant\'s ad');
 });
+
+// ── REV-048 unsafe mutation bodies found by the guard (SEC-21) ─────────────
+// The guard (scripts/ci/mutation-body-guard.mjs) inventories every
+// unvalidated body; the three that spread the raw body into a database write
+// were fixed and are probed here. The other inventoried bodies read named
+// fields only (see the inventory).
+
+const SERVER_OWNED_PROBE = () => ({
+  id: randomUUID(), ownerUserId: ids.U_A_HR, createdById: ids.U_A_HR, deletedAt: '2026-01-01T00:00:00.000Z',
+  deletedBy: ids.U_A_HR, approvalStatus: 'REJECTED', convertedToEmployeeId: ids.E_A1, candidateNumber: 'P2E-FORGED',
+  photoUrl: '/uploads/forged.png', tenantId: ids.T_B,
+});
+
+async function applicantByEmail(email) {
+  return one(`SELECT id, "firstName", "ownerUserId", "createdById", "deletedAt", "deletedBy", "approvalStatus"::text AS "approvalStatus",
+      "convertedToEmployeeId", "candidateNumber", "photoUrl", "tenantId", source FROM applicants WHERE email = $1`, [email]);
+}
+
+secTest('MASS-PUBLIC-APPLICANT-01', { area: 'applicants', sec: ['REV-048', 'SEC-21'], title: 'public application: server-owned applicant fields in the body are ignored' }, async () => {
+  const email = `p2e.public.${randomUUID().slice(0, 8)}@phase2.test`;
+  const forged = SERVER_OWNED_PROBE();
+  const r = await api('POST', '/applicants/public/submit', { body: {
+    firstName: 'Ottilie', lastName: 'Publicform', email, phone: '+000 0000 0481', nationality: 'Testland', ...forged,
+  } });
+  assert.ok(r.status >= 200 && r.status < 300, `positive control: public submit HTTP ${r.status}`);
+  const row = await applicantByEmail(email);
+  assert.equal(row?.firstName, 'Ottilie', 'positive control: the applicant was created from the body');
+  const written = ['ownerUserId', 'createdById', 'deletedAt', 'deletedBy', 'convertedToEmployeeId', 'photoUrl'].filter((k) => row[k] !== null);
+  if (row.id === forged.id) written.push('id');
+  if (row.approvalStatus === 'REJECTED') written.push('approvalStatus');
+  if (row.candidateNumber === 'P2E-FORGED') written.push('candidateNumber');
+  if (row.tenantId === ids.T_B) written.push('tenantId');
+  assert.equal(row.source, 'SELF_APPLIED');
+  violation('FIELD_NOT_WRITABLE', written.length === 0, `public body wrote server-owned fields: ${written.join(', ')}`, { status: r.status, changed: written });
+});
+
+secTest('MASS-STAFF-APPLICANT-01', { area: 'applicants', sec: ['REV-048', 'SEC-21'], title: 'staff applicant create: server-owned applicant fields in the body are ignored' }, async () => {
+  const email = `p2e.staff.${randomUUID().slice(0, 8)}@phase2.test`;
+  const forged = SERVER_OWNED_PROBE();
+  const r = await api('POST', '/applicants', { token: await A(), body: {
+    firstName: 'Ottilie', lastName: 'Staffform', email, phone: '+000 0000 0482', nationality: 'Testland', ...forged,
+  } });
+  assertOk(r, 'positive control: staff create');
+  const row = await applicantByEmail(email);
+  assert.equal(row?.firstName, 'Ottilie', 'positive control: the applicant was created from the body');
+  assert.equal(row.createdById, ids.U_A_SYSADMIN, 'creator is the caller');
+  assert.equal(row.tenantId, ids.T_A, 'tenant is the caller\'s');
+  const written = ['ownerUserId', 'deletedAt', 'deletedBy', 'convertedToEmployeeId', 'photoUrl'].filter((k) => row[k] !== null);
+  if (row.id === forged.id) written.push('id');
+  if (row.approvalStatus === 'REJECTED') written.push('approvalStatus');
+  if (row.candidateNumber === 'P2E-FORGED') written.push('candidateNumber');
+  violation('FIELD_NOT_WRITABLE', written.length === 0, `staff body wrote server-owned fields: ${written.join(', ')}`, { status: r.status, changed: written });
+});
+
+secTest('MASS-STAGE-TEMPLATE-01', { area: 'settings', sec: ['REV-048', 'SEC-21'], title: 'workflow stage template PATCH writes only its editable fields' }, async () => {
+  const before = await one(`SELECT id, "createdAt" FROM stage_templates WHERE id = $1`, [ids.ST_SECFIX]);
+  need(before, 'ST_SECFIX stage template missing');
+  const r = await api('PATCH', `/settings/workflow-stages/${ids.ST_SECFIX}`, { token: await tokenFor('U_PLATFORM'), body: {
+    description: 'P2E stage edit', createdAt: '2001-01-01T00:00:00.000Z', applicantsCurrent: { connect: [{ id: randomUUID() }] },
+  } });
+  const after = await one(`SELECT description, "createdAt" FROM stage_templates WHERE id = $1`, [ids.ST_SECFIX]);
+  assertOk(r, 'positive control: platform operator edits a stage template');
+  assert.equal(after.description, 'P2E stage edit', 'positive control: editable field written');
+  violation('FIELD_NOT_WRITABLE', String(after.createdAt) === String(before.createdAt), 'createdAt written through PATCH', { status: r.status, changed: ['createdAt'] });
+});
