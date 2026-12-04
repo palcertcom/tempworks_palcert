@@ -30,7 +30,7 @@ import { autoLoadEnv, formatDatabaseUrlMissingMessage } from './../phase1/reconc
 import { PrismaService } from '../../../src/prisma/prisma.service';
 import { PlatformAdminAccessService } from '../../../src/saas/platform-admin/platform-admin-access.service';
 import { JwtStrategy } from '../../../src/auth/strategies/jwt.strategy';
-import { harnessAuthConfig } from './harness-auth-config';
+import { harnessAuthConfig, harnessSessionPayload } from './harness-auth-config';
 
 autoLoadEnv(__filename);
 
@@ -131,19 +131,19 @@ async function main(): Promise<void> {
 
     // Phase 3.9 — `Agency.isSystem` column dropped; uLegacy now stamps false
     // because it has no PlatformAdmin row.
-    const r1 = await strategy.validate({ sub: ID.uLegacy });
+    const r1 = await strategy.validate(await harnessSessionPayload(prisma, ID.uLegacy));
     out.push({ name: '1. legacy user (no PlatformAdmin) stamps agencyIsSystem=false (Phase 3.9 supersedes legacy)',
       ok: r1.agencyIsSystem === false, detail: `agencyIsSystem=${r1.agencyIsSystem}` });
 
-    const r2 = await strategy.validate({ sub: ID.uNewOnly });
+    const r2 = await strategy.validate(await harnessSessionPayload(prisma, ID.uNewOnly));
     out.push({ name: '2. PlatformAdmin-only user stamps agencyIsSystem=true',
       ok: r2.agencyIsSystem === true, detail: `agencyIsSystem=${r2.agencyIsSystem}` });
 
-    const r3 = await strategy.validate({ sub: ID.uBoth });
+    const r3 = await strategy.validate(await harnessSessionPayload(prisma, ID.uBoth));
     out.push({ name: '3. user with both signals stamps true',
       ok: r3.agencyIsSystem === true, detail: `agencyIsSystem=${r3.agencyIsSystem}` });
 
-    const r4 = await strategy.validate({ sub: ID.uNeither });
+    const r4 = await strategy.validate(await harnessSessionPayload(prisma, ID.uNeither));
     out.push({ name: '4. user with neither signal stamps false',
       ok: r4.agencyIsSystem === false, detail: `agencyIsSystem=${r4.agencyIsSystem}` });
 
@@ -153,15 +153,15 @@ async function main(): Promise<void> {
     const legacyOnlyAccess = new PlatformAdminAccessService(prisma);
     const legacyStrategy = new JwtStrategy(prisma, legacyOnlyAccess, harnessAuthConfig());
     process.env.PLATFORM_ADMIN_DUAL_READ_ENABLED = 'true';
-    const r5 = await legacyStrategy.validate({ sub: ID.uNewOnly });
-    const r5b = await legacyStrategy.validate({ sub: ID.uLegacy });
+    const r5 = await legacyStrategy.validate(await harnessSessionPayload(prisma, ID.uNewOnly));
+    const r5b = await legacyStrategy.validate(await harnessSessionPayload(prisma, ID.uLegacy));
     out.push({ name: '5. PLATFORM_ADMIN_DUAL_READ_ENABLED flag inert under Phase 3.9',
       ok: r5.agencyIsSystem === true && r5b.agencyIsSystem === false,
       detail: `uNewOnly=${r5.agencyIsSystem} uLegacy=${r5b.agencyIsSystem}` });
 
     // 6 — inactive user: existing UnauthorizedException preserved
     let inactiveBlocked = false;
-    try { await strategy.validate({ sub: ID.uInactive }); }
+    try { await strategy.validate(await harnessSessionPayload(prisma, ID.uInactive)); }
     catch (err: any) {
       inactiveBlocked = err?.response?.code === 'AUTH.ACCOUNT_STATUS' || /inactive|status/i.test(err?.message ?? '');
     }

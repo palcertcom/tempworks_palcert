@@ -176,19 +176,26 @@ async function main(): Promise<void> {
     } catch { memOk = false; }
     out.push({ name: '7. /auth/me lists both tenant memberships', ok: memOk, detail: memOk ? 'A+B present' : 'missing' });
 
-    // 8 — switchTenant issues a new JWT for B (assuming session for A)
+    // 8 — switchTenant issues a new JWT for B from a current session in A.
+    // Phase 1.1-B: a switch requires the caller's current session id (as the
+    // HTTP endpoint passes it from the verified access token) and starts a
+    // new session; the session is opened through the supported login path.
     let switchOk = false;
+    let switchedSid: string | undefined;
     try {
-      const sw = await auth.switchTenant(ID.userMulti, ID.tenantB);
+      const sessA: any = await auth.loginV2({ company: 'p317-tenant-a', email: 'p317-multi@e.com', password: PASSWORD });
+      const sidA = (jwt.decode(sessA.accessToken) as any)?.sid;
+      const sw = await auth.switchTenant(ID.userMulti, ID.tenantB, undefined, sidA);
       const decoded: any = jwt.decode(sw.accessToken);
-      switchOk = decoded?.tenantId === ID.tenantB;
+      switchedSid = decoded?.sid;
+      switchOk = decoded?.tenantId === ID.tenantB && !!switchedSid && switchedSid !== sidA;
     } catch { switchOk = false; }
     out.push({ name: '8. switchTenant issues a tenant-B-bound JWT', ok: switchOk, detail: switchOk ? 'rebound' : 'failed' });
 
     // 9 — switchTenant rejects when no membership
     let switchRejectOk = false;
     try {
-      await auth.switchTenant(ID.userMulti, ID.tenantC);
+      await auth.switchTenant(ID.userMulti, ID.tenantC, undefined, switchedSid);
     } catch (err: any) {
       switchRejectOk = err?.response?.code === 'AUTH.TENANT_MEMBERSHIP_REQUIRED';
     }

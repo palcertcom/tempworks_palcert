@@ -24,7 +24,7 @@ import { autoLoadEnv, formatDatabaseUrlMissingMessage } from './../phase1/reconc
 import { PrismaService } from '../../../src/prisma/prisma.service';
 import { PlatformAdminAccessService } from '../../../src/saas/platform-admin/platform-admin-access.service';
 import { JwtStrategy } from '../../../src/auth/strategies/jwt.strategy';
-import { harnessAuthConfig } from './harness-auth-config';
+import { harnessAuthConfig, harnessSessionPayload } from './harness-auth-config';
 
 autoLoadEnv(__filename);
 
@@ -125,12 +125,12 @@ async function main(): Promise<void> {
     const svc = new PlatformAdminAccessService(prisma);
     const strategy = new JwtStrategy(prisma, svc, harnessAuthConfig());
     delete process.env.PLATFORM_ADMIN_LEGACY_AGENCY_FALLBACK;
-    const rNone = await strategy.validate({ sub: ID.uNone });
+    const rNone = await strategy.validate(await harnessSessionPayload(prisma, ID.uNone));
     out.push({ name: '5. PLATFORM_ADMIN_LEGACY_AGENCY_FALLBACK is inert (column gone)',
       ok: rNone.agencyIsSystem === false, detail: `uNone.agencyIsSystem=${rNone.agencyIsSystem}` });
 
     // 6 — output still includes agencyIsSystem
-    const rPa = await strategy.validate({ sub: ID.uPa });
+    const rPa = await strategy.validate(await harnessSessionPayload(prisma, ID.uPa));
     out.push({ name: '6. JwtStrategy output still includes agencyIsSystem',
       ok: 'agencyIsSystem' in rPa, detail: `keys=${Object.keys(rPa).join(',')}` });
 

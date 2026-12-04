@@ -29,7 +29,7 @@ import { autoLoadEnv, formatDatabaseUrlMissingMessage } from './../phase1/reconc
 import { PrismaService } from '../../../src/prisma/prisma.service';
 import { PlatformAdminAccessService } from '../../../src/saas/platform-admin/platform-admin-access.service';
 import { JwtStrategy } from '../../../src/auth/strategies/jwt.strategy';
-import { harnessAuthConfig } from './harness-auth-config';
+import { harnessAuthConfig, harnessSessionPayload } from './harness-auth-config';
 
 autoLoadEnv(__filename);
 
@@ -205,7 +205,7 @@ async function main(): Promise<void> {
 
     // 14 — JWT payload shape preserved via JwtStrategy
     const strategy = new JwtStrategy(prisma, access, harnessAuthConfig());
-    const jwt = await strategy.validate({ sub: ID.uA });
+    const jwt = await strategy.validate(await harnessSessionPayload(prisma, ID.uA));
     const expectedKeys = ['agencyId','agencyIsSystem','email','firstName','id','lastName','role','roleId'];
     out.push({ name: '14. JWT payload shape preserved (8 keys)',
       ok: JSON.stringify(Object.keys(jwt).sort()) === JSON.stringify(expectedKeys),
