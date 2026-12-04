@@ -19,6 +19,7 @@ import {
   ATTENDANCE_STATUSES,
 } from './dto/attendance.dto';
 import { v4 as uuidv4 } from 'uuid';
+import { hasPlatformAuthority, recordTenantOf, sessionTenantRecordWhere } from '../auth/tenant-authority';
 
 // ── Calculation rules (Phase 3 #29) ───────────────────────────────────────────
 
@@ -222,40 +223,68 @@ export class AttendanceService {
     return { tenantId: t };
   }
 
-  /** Mutation parent gate. Loads the employee through the pilot
-   *  client with `tenantWhere()` so cross-tenant ids raise 404 when
-   *  the pilot is active. Legacy mode (`tenantWhere() === {}`) reduces
-   *  to a plain by-id lookup — byte-identical to pre-2.47. */
-  private async findEmployeeForMutationOrFail(employeeId: string) {
+  /**
+   * Phase 1.3 (SEC-10) — THE attendance mutation gate, checked before every
+   * write (create / upsert, bulk upsert, bulk apply, update, delete / clear,
+   * attachment delete, month reset):
+   *   - a caller is required (no anonymous / internal bypass);
+   *   - the employee exists, is not deleted and belongs to the caller's
+   *     SESSION tenant (own stamp, else its agency's) — independent of the
+   *     tenant pilot; a platform principal whose level covers the operation
+   *     is exempt (BD-01: PlatformAdmin row, level respected);
+   *   - a non-platform caller may mutate only employees of its own agency
+   *     (the pre-existing Phase 2B rule, now applied to EVERY write path,
+   *     not only update / delete).
+   * A foreign or unknown employee is the same 404 (no existence oracle).
+   * Returns the employee with its tenant for the record stamp.
+   */
+  private async findEmployeeForMutationOrFail(employeeId: string, caller?: any) {
+    if (!caller) throw new ForbiddenException({ code: 'ATTENDANCE.CALLER_REQUIRED', message: 'An authenticated caller is required' });
+    const platform = hasPlatformAuthority(caller);
+    const tenantPredicate = platform ? null : sessionTenantRecordWhere({ tenantId: caller.tenantId, agencyIsSystem: false });
+    if (!platform && !tenantPredicate) {
+      throw new ForbiddenException({ code: 'TENANT.MUTATION_TENANT_REQUIRED', message: 'Select a tenant before changing attendance' });
+    }
     const t = this.scope().tenantWhere();
-    const e = await this.prisma.employee.findFirst({ // @tenant-reviewed: phase247-attendance-mutation-scope (parent gate; reduces to by-id lookup with flag off)
-      where: { id: employeeId, deletedAt: null, ...t },
-      select: { id: true, firstName: true, lastName: true, employeeNumber: true },
+    const e = await this.legacyPrisma.employee.findFirst({ // @tenant-reviewed: phase13-attendance-mutation-gate (session tenant predicate, pilot-independent)
+      where: { id: employeeId, deletedAt: null, ...t, ...(tenantPredicate ? { AND: [tenantPredicate] } : {}) },
+      select: { id: true, firstName: true, lastName: true, employeeNumber: true, agencyId: true, tenantId: true, agency: { select: { tenantId: true } } },
     });
-    if (!e) throw new NotFoundException(`Employee ${employeeId} not found`);
-    return e;
+    if (!e) throw new NotFoundException({ code: 'EMPLOYEE.NOT_FOUND', message: `Employee ${employeeId} not found`, params: { id: employeeId } });
+    if (!platform && caller.agencyId && e.agencyId !== caller.agencyId) {
+      throw new ForbiddenException('You can only edit attendance for employees in your own agency');
+    }
+    const { agency, agencyId, tenantId, ...pub } = e as any;
+    return { ...pub, ownerTenantId: recordTenantOf(e as any) } as { id: string; firstName: string; lastName: string; employeeNumber: string | null; ownerTenantId: string | null };
   }
 
-  /** Mutation parent gate for an existing AttendanceRecord by id. */
+  /** Mutation parent gate for an existing AttendanceRecord by id: the
+   *  record exists and its EMPLOYEE passes the mutation gate above. */
   private async findRecordForMutationOrFail(id: string, caller?: any) {
     const t = this.scope().tenantWhere();
-    const r = await (this.prisma as any).attendanceRecord.findFirst({ // @tenant-reviewed: phase247-attendance-mutation-scope (parent gate)
-      where: { id, ...t, ...this.callerTenantWhere(caller) },
+    const r = await (this.legacyPrisma as any).attendanceRecord.findFirst({ // @tenant-reviewed: phase13-attendance-mutation-gate (employee gate below)
+      where: { id, ...t },
     });
     if (!r) throw new NotFoundException(`Attendance record ${id} not found`);
-    // Phase 2B (#36) — external agency users (Agency Manager etc.) may
-    // only mutate attendance for employees in their OWN agency. SUPER
-    // and System Admin (agencyIsSystem) keep the global view.
-    if (caller && !caller.agencyIsSystem && caller.agencyId) {
-      const emp = await this.prisma.employee.findUnique({
-        where: { id: r.employeeId },
-        select: { agencyId: true },
-      });
-      if (!emp || emp.agencyId !== caller.agencyId) {
-        throw new ForbiddenException('You can only edit attendance for employees in your own agency');
-      }
+    try {
+      await this.findEmployeeForMutationOrFail(r.employeeId, caller);
+    } catch (err) {
+      if (err instanceof NotFoundException) throw new NotFoundException(`Attendance record ${id} not found`);
+      throw err;
     }
     return r;
+  }
+
+  /** Phase 1.3 (SEC-22): a real calendar date in strict YYYY-MM-DD form
+   *  (Feb 30, month 13, day 00 … are refused instead of rolled over). */
+  private static strictDate(value: unknown, field = 'date'): Date {
+    const s = typeof value === 'string' ? value : '';
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    const d = m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
+    if (!m || !d || d.getUTCFullYear() !== +m[1] || d.getUTCMonth() !== +m[2] - 1 || d.getUTCDate() !== +m[3]) {
+      throw new BadRequestException({ code: 'ATTENDANCE.DATE_INVALID', message: `${field} must be a valid calendar date (YYYY-MM-DD)`, params: { field, value: s.slice(0, 32) } });
+    }
+    return d;
   }
 
   // ── List employees with attendance stats ─────────────────────────────────────
@@ -533,19 +562,12 @@ export class AttendanceService {
 
   // ── Upsert single record ─────────────────────────────────────────────────────
 
-  async upsertRecord(dto: UpsertAttendanceDto, actorId?: string) {
-    // Validate employee through the pilot parent gate (legacy when flag off).
-    const employee = await this.findEmployeeForMutationOrFail(dto.employeeId);
+  async upsertRecord(dto: UpsertAttendanceDto, actorId?: string, caller?: any) {
+    // Phase 1.3 (SEC-10): tenant + agency gate before any write.
+    const { ownerTenantId, ...employee } = await this.findEmployeeForMutationOrFail(dto.employeeId, caller);
 
-    // Validate date format
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dto.date)) {
-      throw new BadRequestException('date must be in YYYY-MM-DD format');
-    }
-
-    const date = new Date(dto.date + 'T00:00:00.000Z');
-    if (isNaN(date.getTime())) {
-      throw new BadRequestException(`Invalid date: ${dto.date}`);
-    }
+    // Phase 1.3 (SEC-22): strict calendar date (no Feb-30 roll-over).
+    const date = AttendanceService.strictDate(dto.date);
 
     // Refuse writes into a locked month (employee-specific OR legacy global).
     await this.assertPeriodUnlocked(dto.date, dto.employeeId);
@@ -590,7 +612,10 @@ export class AttendanceService {
     );
 
     const id = uuidv4();
-    const tenantData = this.scope().tenantData(); // @tenant-reviewed: phase248-attendance-mutation-pilot (stamps tenantId on create when pilot active)
+    // Phase 1.3 (SEC-10): a new record is attributed to its employee's tenant
+    // (pilot stamp when active, else the employee's owner tenant).
+    const pilotTenantData = this.scope().tenantData(); // @tenant-reviewed: phase248-attendance-mutation-pilot (stamps tenantId on create when pilot active)
+    const tenantData = Object.keys(pilotTenantData).length ? pilotTenantData : (ownerTenantId ? { tenantId: ownerTenantId } : {});
 
     const record = await (this.legacyPrisma as any).attendanceRecord.upsert({ // @tenant-reviewed: phase248-attendance-mutation-pilot (tenantData stamped via pilot scope)
       where: {
@@ -641,9 +666,17 @@ export class AttendanceService {
 
   // ── Bulk upsert ──────────────────────────────────────────────────────────────
 
-  async bulkUpsert(dto: BulkUpsertAttendanceDto, actorId?: string) {
+  async bulkUpsert(dto: BulkUpsertAttendanceDto, actorId?: string, caller?: any) {
     if (!dto.records || dto.records.length === 0) {
       throw new BadRequestException('records array must not be empty');
+    }
+    // Phase 1.3 (SEC-10 / SEC-22): validate the WHOLE request before any
+    // write — every employee passes the mutation gate and every date is a
+    // real calendar date. One foreign employee (a mixed-tenant bulk) or one
+    // invalid date refuses the request; nothing is written.
+    for (const rec of dto.records) AttendanceService.strictDate(rec?.date);
+    for (const employeeId of [...new Set(dto.records.map((r) => r?.employeeId))]) {
+      await this.findEmployeeForMutationOrFail(employeeId, caller);
     }
 
     let created = 0;
@@ -660,7 +693,7 @@ export class AttendanceService {
             select: { id: true },
           });
 
-          await this.upsertRecord(rec, actorId);
+          await this.upsertRecord(rec, actorId, caller);
 
           if (existing) {
             updated++;
@@ -849,16 +882,8 @@ export class AttendanceService {
       throw new BadRequestException({ code: 'ATTENDANCE.MONTH_INVALID', message: 'month must be between 1 and 12' });
     }
 
-    // Tenant/agency-scoped employee lookup. A caller who cannot see this
-    // employee can never reset their attendance — same as the read path.
-    const tenantWhere = this.scope().tenantWhere();
-    const employee = await this.prisma.employee.findFirst({ // @tenant-reviewed: phase248-attendance-reset-scope
-      where: { id: employeeId, deletedAt: null, ...tenantWhere, ...this.callerTenantWhere(caller) },
-      select: { id: true, firstName: true, lastName: true, employeeNumber: true, agencyId: true },
-    });
-    if (!employee) {
-      throw new NotFoundException({ code: 'EMPLOYEE.NOT_FOUND', message: `Employee ${employeeId} not found`, params: { id: employeeId } });
-    }
+    // Phase 1.3 (SEC-10): the same mutation gate as every other write.
+    const employee = await this.findEmployeeForMutationOrFail(employeeId, caller);
 
     if (await this.isPeriodLocked(year, month, employeeId)) {
       throw new BadRequestException({
@@ -1239,9 +1264,19 @@ export class AttendanceService {
     // Resolve selected company export profile (renders in the header).
     let companyProfile: any = null;
     if (dto.companyProfileId) {
-      companyProfile = await (this.prisma as any).companyExportProfile.findUnique({
-        where: { id: dto.companyProfileId },
+      companyProfile = await (this.prisma as any).companyExportProfile.findFirst({
+        where: { id: dto.companyProfileId, deletedAt: null },
       });
+      // Phase 1.3 (SEC-10): a tenant caller may only render its own tenant's
+      // profile (the same rule as GET /company-profiles/:id). A foreign or
+      // unknown profile is not found; platform principals keep any profile.
+      if (companyProfile && !hasPlatformAuthority(caller)) {
+        const own = (caller?.tenantId ?? '').toString();
+        if (!own || companyProfile.tenantId !== own) companyProfile = null;
+      }
+      if (!companyProfile) {
+        throw new NotFoundException({ code: 'COMPANY_PROFILE.NOT_FOUND', message: 'Company profile not found' });
+      }
     }
 
     const exportTenantWhere = this.scope().tenantWhere(); // @tenant-reviewed: phase248-attendance-export-scope
@@ -1811,18 +1846,21 @@ export class AttendanceService {
    * overwriteExisting flag (skips dates with existing records when
    * false). Returns per-date outcomes so the UI can render a summary.
    */
-  async bulkApply(dto: BulkApplyAttendanceDto, actorId?: string) {
-    // Bulk parent gate (legacy when flag off; tenant-scoped when pilot active).
-    await this.findEmployeeForMutationOrFail(dto.employeeId);
+  async bulkApply(dto: BulkApplyAttendanceDto, actorId?: string, caller?: any) {
+    // Phase 1.3 (SEC-10): tenant + agency gate before any write.
+    await this.findEmployeeForMutationOrFail(dto.employeeId, caller);
 
-    // Expand the target date set.
+    // Expand the target date set. Phase 1.3 (SEC-22): every date must be a
+    // real calendar date — an invalid one refuses the request (it was
+    // silently dropped or rolled over before).
     let dates: string[] = [];
     if (Array.isArray(dto.dates) && dto.dates.length > 0) {
-      dates = [...new Set(dto.dates)].filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d));
+      for (const d of dto.dates) AttendanceService.strictDate(d, 'dates');
+      dates = [...new Set(dto.dates)];
     } else if (dto.dateFrom && dto.dateTo) {
-      const from = new Date(dto.dateFrom + 'T00:00:00.000Z');
-      const to   = new Date(dto.dateTo   + 'T00:00:00.000Z');
-      if (isNaN(from.getTime()) || isNaN(to.getTime()) || from > to) {
+      const from = AttendanceService.strictDate(dto.dateFrom, 'dateFrom');
+      const to   = AttendanceService.strictDate(dto.dateTo, 'dateTo');
+      if (from > to) {
         throw new BadRequestException('Invalid dateFrom / dateTo range');
       }
       for (let d = new Date(from); d <= to; d.setUTCDate(d.getUTCDate() + 1)) {
@@ -1867,7 +1905,7 @@ export class AttendanceService {
           breakIn:  dto.breakIn,
           breakOut: dto.breakOut,
           notes:    dto.notes,
-        } as any, actorId);
+        } as any, actorId, caller);
         results.push({ date: dateStr, outcome: existing ? 'updated' : 'created' });
       } catch (err: any) {
         results.push({ date: dateStr, outcome: 'error', error: err?.message ?? 'Unknown error' });

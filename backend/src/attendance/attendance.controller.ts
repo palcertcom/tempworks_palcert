@@ -90,7 +90,7 @@ export class AttendanceController {
   @RequirePermission('attendance:create')
   @ApiOperation({ summary: 'Create or update an attendance record (upsert by employee + date)' })
   upsert(@Body() dto: UpsertAttendanceDto, @Request() req: any) {
-    return this.attendanceService.upsertRecord(dto, req.user?.id);
+    return this.attendanceService.upsertRecord(dto, req.user?.id, req.user); // Phase 1.3 (SEC-10)
   }
 
   // POST /attendance/bulk — bulk upsert (raw list of rows)
@@ -99,7 +99,7 @@ export class AttendanceController {
   @RequirePermission('attendance:create')
   @ApiOperation({ summary: 'Bulk upsert attendance records' })
   bulkUpsert(@Body() dto: BulkUpsertAttendanceDto, @Request() req: any) {
-    return this.attendanceService.bulkUpsert(dto, req.user?.id);
+    return this.attendanceService.bulkUpsert(dto, req.user?.id, req.user); // Phase 1.3 (SEC-10)
   }
 
   // POST /attendance/bulk-apply — apply one template (status +
@@ -109,7 +109,7 @@ export class AttendanceController {
   @RequirePermission('attendance:create')
   @ApiOperation({ summary: 'Apply one status + time template to many dates for a single employee' })
   bulkApply(@Body() dto: BulkApplyAttendanceDto, @Request() req: any) {
-    return this.attendanceService.bulkApply(dto, req.user?.id);
+    return this.attendanceService.bulkApply(dto, req.user?.id, req.user); // Phase 1.3 (SEC-10)
   }
 
   // ── Payroll lock management ────────────────────────────────────────────────
