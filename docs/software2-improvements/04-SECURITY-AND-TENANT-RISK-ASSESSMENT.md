@@ -1,0 +1,182 @@
+# 04 — Security and Tenant Risk Assessment
+
+| Item | Value |
+|---|---|
+| Inspected commit | `63527e88f8b4b93c02cddeb78912b69be2028526` |
+| Scope | Authentication, authorization (RBAC), tenant isolation, document access paths, workflow/pipeline, notifications, attendance/finance bulk paths, input validation, file storage, dependencies |
+| Method | Static code review with file:line evidence. An in-memory probe ran the compiled controllers through the real global `ValidationPipe`. The existing tenant scanners and DB harnesses ran on a disposable local fixture (`07`). `npm audit` was run. |
+| Not done | No test against production. No HTTP exploitation against a running deployment. No production configuration or data was inspected. |
+| Disclosure rule | This document names vulnerability classes, code locations and preconditions. It deliberately contains no ready-to-use exploit payloads. |
+
+## 1. Executive summary
+
+1. **Tenant isolation in production relies on incomplete per-endpoint checks.**
+   - The SaaS tenant-enforcement layer (the Prisma "pilot", `getPilotScope().tenantWhere()`) is hard-disabled when the runtime is classified as production (`saas/tenancy/env-safety`). In production it returns `{}`.
+   - Production protection was retrofitted per endpoint (`activeTenantWhere(caller)`, entity-tenant gates such as `isSameTenantAsCaller`). The retrofit is **incomplete**: many service methods are called without the caller, and the "no caller" branch is treated as an internal call and allowed.
+2. **Two critical findings:**
+   - **SEC-01**: the legacy login accepts a client-supplied tenant without a membership check. This is exploitable only if `TENANT_LOGIN_REQUIRED` is not `true` in production.
+   - **SEC-02**: `PATCH /documents/:id` accepts an unvalidated body that is spread into the database update. That allows cross-tenant writes, mass-assignment of tenant/owner/status fields, and, via `fileUrl`, server-side file read or SSRF through the file-streaming path.
+3. **Nine high findings:**
+   - SEC-03: the systemic pilot gap.
+   - SEC-04: employee search drops the agency scope.
+   - SEC-05: by-id document mutations are not tenant-checked.
+   - SEC-06: document notifications are broadcast to all tenants.
+   - SEC-07: unscoped document read endpoints.
+   - SEC-08: the legacy report engine has no tenant predicate (conditional).
+   - SEC-09: workflow/pipeline cross-tenant reads and mutations (TW-024).
+   - SEC-10: attendance create/bulk without a tenant check.
+   - SEC-11: the "System Admin" role name acts as platform authority (business-dependent).
+4. **TW-025 ("KLC documents visible in TempWorks").** All three hypotheses have supporting code paths:
+   - (b) a selected-tenant filter defect is a **confirmed bug** (session tenant drift, document tenant drift);
+   - (c) real cross-tenant vulnerabilities are **confirmed bugs**;
+   - (a) authorized cross-tenant access applies only if the reporter is a platform admin or a "System Admin". The data model has no master-tenant concept.
+   
+   The root cause of the **specific** customer report is **NOT_YET_VERIFIED**; the data needed is in §3.3.
+5. **Not every finding is a code bug alone.** SEC-01, SEC-08 and SEC-23 depend on production configuration values that are not known. SEC-11 depends on a business decision.
+
+**Recommendation:** treat Phase 1 as a security release. Fix SEC-01, SEC-02 and the high findings before any functional phase. Add production-mode (pilot OFF) two-tenant tests, because the existing harnesses only test pilot-ON mode (I-2).
+
+## 2. Tenancy model as actually implemented
+
+| Concept | Implementation | Production behaviour |
+|---|---|---|
+| Tenant | `Tenant`. Users belong via `TenantMembership` (status `ACTIVE`/`SUSPENDED`/…) and a home `Agency.tenantId` | — |
+| Session tenant | JWT `tenantId` (and `membershipId`). Fallback: `user.agency.tenantId` (`jwt.strategy.ts:127`) | Drifts after refresh and after 2FA (SEC-12) |
+| Prisma pilot scope | `TenantPrismaService` / `getPilotScope().tenantWhere()` / ALS | `{}` (inert): requires `TENANT_PRISMA_PILOT_ENABLED` and a SAFE_CLONE/SAFE_STAGING classification |
+| Per-endpoint retrofit | `activeTenantWhere(caller)`, `callerTenantWhere`, `isSameTenantAsCaller`, `resolveEntityTenantId`, `findByEntity`, `buildSuperUserTenantWhere*` | Applied to some list, detail and file paths; missing on by-id mutations, several reads, workflow, attendance create/bulk, recycle bin, notifications |
+| Platform authority | `isPlatformAuthority` = `PlatformAdmin` row **or** role name "System Admin" (`super-user-tenant-filter.ts:30-37`); `RolesGuard` bypass for role name "System Admin" (`roles.guard.ts:45`) | A tenant-level "System Admin" can pass `?tenantId=<other>`; only the tenant's existence is checked |
+| Document tenant | `Document.tenantId`: nullable, denormalised, no FK, no consistency constraint with the owner | List/KPIs filter on `Document.tenantId`; detail/file/by-entity gate on the owner's tenant (two different notions, SEC-13) |
+| Master tenant | Not modelled | Any "TempWorks sees KLC" behaviour is either platform authority, a defect, or a vulnerability |
+
+## 3. TW-025 classification: "KLC documents visible while working in TempWorks"
+
+### 3.1 Paths validated
+
+The full table of 25 document-related paths is in `02` TW-025 §2.2 (D1–D25). It covers listing, searching, KPIs, detail/preview, file bytes, bulk ZIP, by-entity, employee documents, editing, approval, renewal, archiving, deletion, upload (authenticated and public), expiring lists, compliance, dashboard, reports, notifications, digest, recycle bin, hard delete, the doc-type permission matrix, and workflow document reads.
+
+| Path group | Production tenant scoping | Classification |
+|---|---|---|
+| List / search / KPIs (D1–D3) | `Document.tenantId = session tenant` for non-platform users; platform "All" = session tenant only | Correct in principle, but affected by tenant drift (SEC-12, SEC-13) |
+| Detail / file / bulk / by-entity (D4–D7) | Entity-tenant gate; passes when the owner tenant is NULL or the caller has no tenant | Partially implemented (L-3) |
+| Employee documents, compliance, certifications via the employees module (D8) | **None** | Confirmed bug (SEC-07) |
+| Edit / approve / renew / archive / unarchive / delete (D9–D13) | **None** (`findOne(id)` called without the caller) | Confirmed bug (SEC-02, SEC-05) |
+| Upload: authenticated (D14) / public (D15) | By-id only / none | Confirmed bug (SEC-14, SEC-15) |
+| Expiring list, compliance endpoints (D16–D17) | **None** | Confirmed bug (SEC-07) |
+| Dashboard (D18) | Owner-or-document-tenant OR predicate | Partially implemented; counts drifted documents |
+| Reports (D19) | **None** in the legacy engine unless `TENANT_SAFE_REPORTS_ENABLED=true` | Confirmed bug, conditional (SEC-08) |
+| Notifications (D20) | **None**: recipients are SA/HRM/CO in every tenant | Confirmed bug (SEC-06) |
+| Digest (D21) | Owner tenant, recipient's home tenant | Mostly correct |
+| Recycle bin, hard delete (D22–D23) | **None** | Confirmed bug (SEC-07, SEC-24) |
+| Workflow document reads (D25) | **None** | Confirmed bug (SEC-09) |
+
+### 3.2 Verdict per hypothesis
+
+| Hypothesis | Verdict | Basis |
+|---|---|---|
+| (a) Authorized master-tenant / multi-tenant access | **BUSINESS_CLARIFICATION_REQUIRED** | Possible only if the reporter is a PlatformAdmin or holds the "System Admin" role (role-name authority), or is a multi-membership user who switched tenants. No master-tenant model exists. |
+| (b) Selected-tenant filter defect | **CONFIRMED_BUG** | Session tenant drift after token refresh (≤ 15 min) and after 2FA login. "All Tenants" means the session tenant on Documents but all tenants on Employees. `Document.tenantId` drifts from the owner on reassignment, renew, public upload and the caller fallback. |
+| (c) Actual cross-tenant vulnerability | **CONFIRMED_BUG** | SEC-01, SEC-02, SEC-05, SEC-06, SEC-07, SEC-08, SEC-09 code paths |
+
+### 3.3 Data needed to identify the root cause of the specific report (NOT_YET_VERIFIED)
+
+The product owner or operations team should provide (read-only, without sharing secrets):
+1. The reporter's user ID and role name, whether a `PlatformAdmin` row exists for them, their `TenantMembership` rows and their home agency's tenant.
+2. The IDs of the KLC documents that were seen. For each: `documents.tenantId` compared with the owner entity's `tenantId`.
+3. The screen where they were seen (Documents list, dashboard, notification bell or email, report, workflow page).
+4. These production configuration values: `NODE_ENV`, `TENANT_LOGIN_REQUIRED`, `TENANT_SAFE_REPORTS_ENABLED`, `TENANT_PRISMA_PILOT_ENABLED`. Values only, never secrets.
+
+## 4. Consolidated security register
+
+Severity reflects production behaviour at the baseline commit. "Cond." = depends on an unknown production configuration value. All entries are **VERIFIED by code reading** unless the Proof column says otherwise. Original audit IDs (C-*, H-*, M-*, L-*, I-*, X-*, AD-*, B*, L1–L12) are cross-referenced so the detail in `02` can be found.
+
+| ID | Sev. | Finding | Evidence (file:line @ 63527e8) | Preconditions | Proof | Fix phase |
+|---|---|---|---|---|---|---|
+| SEC-01 (C-1) | **Critical** (cond.) | Legacy `POST /auth/login` copies client-supplied `tenantId`/`membershipId` into the JWT without checking membership. All tenant gates then treat the caller as a member of that tenant. | `auth.controller.ts:43-61` (intersection body type ⇒ not validated); `auth.service.ts:221-224, 465, 476-480`; `jwt.strategy.ts:127` | Valid account without 2FA; `TENANT_LOGIN_REQUIRED !== 'true'` in production (unknown); the target tenant's UUID | Static, plus an in-process probe: the `tenantId` key survives the validation pipe | 1 |
+| SEC-02 (C-2) | **Critical** | `PATCH /documents/:id`: the body is typed `Partial<CreateDocumentDto>`, so it is not validated, and it is spread into `document.update`. This allows: (i) a cross-tenant write by ID; (ii) mass-assignment of `tenantId`, `entityType`/`entityId`, `status`, verification and audit fields, `deletedAt`/`archivedAt`; (iii) setting `fileUrl`, which `fetchDocumentBuffer` resolves as a local path without a traversal check, or fetches over HTTP. That gives server-side file read and SSRF through `GET /documents/:id/file`. It also provides an uncontrolled "un-approve" path (TW-009). | `documents.controller.ts:235-241`; `documents.service.ts:990-1052` (L1010 spread, L1023 only `docId` removed); `documents.service.ts:92-107, 553-575` | `documents:update` (HR Manager and Compliance Officer by default) | Static, plus an in-process probe: `name`, `status`, `tenantId`, `fileUrl`, `entityId` survive the pipe. File read **not executed**. | 1 |
+| SEC-03 | High (systemic) | The pilot scope is inert in production. Every method that relies only on `scope().tenantWhere()`, `workflowReadWhere()` or `tenantWhereFor()` is unscoped. | `saas/tenancy/env-safety`; `pipeline.service.ts:158-195`; `recycle-bin.service.ts:165-168` | Production classification | Static, plus harness design (I-2) | 1 |
+| SEC-04 (X-1) | High | `EmployeesService.findAll`: when `search` is present, `where.OR = [...]` **overwrites** the external-actor scope `where.OR = [{agencyId}, {id in grants}]`. `driversOnly` widens the result further. | `employees.service.ts:109-150` (L120 vs L126, ~L145) | Any tenant user who types in the employee search box | Static | 1 |
+| SEC-05 (H-2) | High | Document by-ID mutations (verify, update, renew, archive, unarchive, delete) never pass the caller, so the tenant gate returns "allowed" | `documents.service.ts:190-196` ("no caller ⇒ allow"); controller passes only `user.id` (`documents.controller.ts:214,230,240,251,260,271`) | Holder of `documents:update`/`create`/`delete`; the document UUID | Static | 1 |
+| SEC-06 (H-1) | High | Document notifications (upload, verify, reject, expiry, renew) go to every ACTIVE System Admin/HR Manager/Compliance Officer **in every tenant**, in-app and by email. The text includes document and person names. | `notifications.service.ts:62-68, 89-92, 1522-1595`; callers `documents.service.ts:926,960,1228,1248,1376` | Production classification (`narrowingTenantId()` = null) | Static | 1 |
+| SEC-07 (H-3) | High | Unscoped document reads: `GET /documents/expiring`; `/compliance/*` (including a mutating `GET generate-alerts`); `/employees/:id/documents\|compliance\|certifications`; recycle-bin list, counts, related and restore | `documents.service.ts:1516-1525`; `compliance.service.ts:56-260`; `employees.service.ts:666-725`; `recycle-bin.service.ts`, `restore.service.ts:37-45` | Authenticated user with the read permission; entity UUID for the employee paths | Static | 1 |
+| SEC-08 (H-4) | High (cond.) | Legacy report engine (`/reports/preview`, `/reports/:id/run`) has no tenant predicate on document sources | `reports.service.ts:43-57, 175-480, 792-801, 1320-1450` | `TENANT_SAFE_REPORTS_ENABLED` not `true` (default false); `reports:*` + `documents:read` | Static; `saas:phase2-reports-validate`: 0/25 sources READY | 1 |
+| SEC-09 (TW-024 L1–L12) | High | Workflow/pipeline: list of all tenants' workflows (L1); by-ID board, candidates and stats with PII (L2); stage details unscoped even with the pilot on (L3); notes add/delete without tenant or author checks (L4–L5); assignment hard delete (L6); legacy employee workflow (L7); cross-workflow stage reorder (L8); new assignments stamped `tenantId NULL` (L9); the unassigned-candidates picker's search overwrites its tenant clause (L10); legacy `/workflow` counts and lists (L11) | `pipeline.service.ts:199-216, 218-226, 440-448, 665-683, 750, 825-886, 993-1035, 1092-1200, 1202-1287, 1538-1552, 1651-1700, 1902-1929`; `workflow.service.ts:73-134, 240-371` | `workflow:read` (all roles, including Read Only); write roles for the mutations | Static. The fixture harnesses `phase261`/`phase262` pass, but only in pilot-ON mode. | 1 |
+| SEC-10 (B2) | High | Attendance create, upsert, bulk-apply and bulk paths do not thread the caller and apply no agency or tenant check in production | `attendance.controller.ts:92,101,111`; `attendance.service.ts:229-237` | `attendance:create`; an employee UUID | Static | 1 |
+| SEC-11 (H-5, X-4, AD-7) | High (business-dependent) | The role **name** "System Admin" is treated as platform authority: `RolesGuard` bypass and cross-tenant `?tenantId=` override on documents, dashboard, employees and workflows; it can also edit global settings (digest schedule, document types) | `roles.guard.ts:45`; `super-user-tenant-filter.ts:30-37, 74-90` | Customer tenants have users with the "System Admin" role (unknown) | Static | 1 (after decision BD-01) |
+| SEC-12 (M-1) | Medium | Session tenant drift: `refreshTokens` drops `tenantId`/`membershipId`; 2FA login drops the selected tenant; the frontend does not refresh `current_user` after a token refresh | `auth.service.ts:~569, 424`; `jwt.strategy.ts:127`; `src/app/services/api.ts:177-195`; `Topbar.tsx:412-418` | Multi-membership user | Static | 1 |
+| SEC-13 (M-2, L-3) | Medium | `Document.tenantId` drifts from the owner's tenant: reassignment does not cascade; `create` falls back to the caller tenant; `renew`/public upload write NULL. List and detail use different tenant notions. The gate passes when the owner tenant is NULL. | `documents.service.ts:190-226, 870-872, 1318, 1341`; `saas/platform-admin/super-tenant-edit.ts:39-76` | Data condition | Static (data volume NOT_YET_VERIFIED) | 1 (code) + data backfill |
+| SEC-14 (M-3) | Medium | Authenticated upload into another tenant's entity (`assertEntityOwnedByActiveTenant` is pilot-only) | `documents.service.ts:228-275, 805-986` | `documents:create`; a foreign entity UUID | Static | 1 |
+| SEC-15 (M-4) | Medium | Public upload endpoint (`@Public`) can attach documents to, or overwrite the photo of, **any** applicant UUID. Documents are created with `tenantId NULL`. With the local storage driver, a crafted `entityId` reaches path joining. | `documents.controller.ts:134-160`; `documents.service.ts:651-801` (L670-688); `storage.service.ts:179` | No authentication; an applicant UUID | Static | 1 |
+| SEC-16 (M-5) | Medium | Files are stored `public-read`; raw `fileUrl` is returned to clients; local `/uploads` is served statically without auth; `SignedUrlService` is unused. ADR-006 is not implemented. | `storage.service.ts:163,175`; `main.ts:705`; `DocumentPreview.tsx:177-205` | A leaked URL | Static | 3 (design) / 1 (stop returning `fileUrl` where feasible) |
+| SEC-17 (M-6) | Medium | `@Roles` and `@RequirePermission` are OR-combined, so revoking a permission from a built-in role is ineffective | `roles.guard.ts:47` | — | Static | 1 (decision on semantics) |
+| SEC-18 | Medium | Contracts `documentId` (create/update) is accepted as-is (`@IsUUID` only), with no check of owner, type or tenant. This lets a contract link to any document (IDOR). | `contracts/dto/contract.dto.ts:25-28, 52-56`; `contracts.service.ts:110, 214` | `contracts` write permission | Static | 1 |
+| SEC-19 | Medium | `/profile-notes` controller has no `@Roles`/`@RequirePermission`: any authenticated user (including Read Only and agency users) can create, update or delete notes for any profile in their tenant, or for NULL-tenant profiles. There is no author check. | `profile-notes.controller.ts:17, 156-190` | Authenticated | Static | 1 |
+| SEC-20 | Medium | `DELETE /logs` and `DELETE /logs/:id`: `clearLogs`/`deleteOne` have no tenant filter, so a tenant-level System Admin can soft-delete other tenants' audit logs | `logs.controller.ts:58-83`; `logs.service.ts:242-260` | "System Admin" role + `logs:delete` | Static | 1 |
+| SEC-21 (I-3) | Medium | About 60 `@Body()` parameters typed `Partial<…>`, as intersections, inline objects or `any` are neither validated nor whitelisted. The premise of `dto-tenant-whitelist-check.mjs` is therefore incomplete. | grep of `*.controller.ts`; probe | Varies by endpoint | Static, plus probe for 2 endpoints | 1 (mutation routes) / later (rest) |
+| SEC-22 (B3) | Medium | Attendance lock bypass via overflow dates: an invalid date like Feb 30 passes validation, the lock is checked for February, and the row is stored in March | `attendance.service.ts:540-551, 1821, 1846-1856` | `attendance:create` | Static, plus a Node date check | 1 |
+| SEC-23 (L-1, L-2) | Low (cond.) | JWT secrets fall back to hard-coded defaults with no boot assertion; 2FA codes are generated with `Math.random()` | `jwt.strategy.ts:40`; `auth.service.ts:353, 1159, 1163` | Production secret not set (unknown) | Static | 1 |
+| SEC-24 | Low | `HardDeleteService.execute` does not require `deletedAt` (it can hard-delete live or archived documents through the API), does not purge storage, and does not null out contract references | `recycle-bin/hard-delete.service.ts:20-25, 52-80, 132-160` | "System Admin" + `recycle-bin:delete` | Static | 1 (deletedAt guard) / 3 (purge, retention) |
+| SEC-25 (AD-8) | Low | `updatePreferences` passes arbitrary non-matrix keys into `notificationPreference.update` (mass-assignment on the user's own row) | `notifications.service.ts:606-611` | Authenticated | Static (impact not tested) | 1 |
+| SEC-26 | Info | (a) `GET` public job-type counts are unauthenticated. (b) The tracked root `.env` holds only public `VITE_*` client values. (c) Some historical docs and seed scripts contain **localhost development** passwords for synthetic fixture accounts. No production secret was found in tracked files. (d) The doc-type permission matrix is never enforced (I-1). | `git ls-files`; `backend/.env.example`; `documents.service.ts:1529-1546` | — | Static | Backlog |
+
+### 4.1 Workflow-specific (TW-024) summary
+
+The 12 workflow/pipeline paths (L1–L12) are detailed in `02` § TW-024 and its security addendum. Shared templates (`Workflow.tenantId NULL`) must stay readable and usable by every tenant (decision BD-06), while tenant-specific configuration and candidate execution (assignments, progress, approvals, notes) must be scoped to the owning tenant. Today neither distinction is enforced in production.
+
+### 4.2 Dependency vulnerabilities (`npm audit`, baseline)
+
+| Package set | Critical | High | Moderate | Low | Notes |
+|---|---|---|---|---|---|
+| Root (frontend) | 0 | 2 | 1 | 0 | `lodash` (`_.template`), `react-router` (vendored turbo-stream deserialization) |
+| `backend/` | 2 | 27 | 13 | 1 | Critical: `cross-spawn` (Windows batch-file command injection; low relevance on Linux containers), `proxy-addr` (IP spoofing via IPv4-mapped IPv6 trust subnet). Highs include `@nestjs/platform-express`, `body-parser`, `multer`, `nodemailer`, `path-to-regexp`, `js-yaml`, `prisma` toolchain, `adm-zip`, `tmp` |
+
+Dependency upgrades are **not** part of the functional requirements. The governance rules forbid unnecessary dependency changes and unrelated refactoring. The recommendation is a separate, product-owner-approved maintenance item (BD-14). In Phase 1, assess only `proxy-addr` (whether `trust proxy` is configured) and `multer`/`body-parser` (upload paths). Raw output: `07` §5.
+
+## 5. Production configuration unknowns
+
+| Value | Why it matters | Findings affected |
+|---|---|---|
+| `NODE_ENV` / runtime classification | Determines whether the pilot is inert (assumed: production ⇒ inert) | SEC-03, SEC-06, SEC-07, SEC-09 |
+| `TENANT_LOGIN_REQUIRED` | If not `true`, the legacy login with tenant injection is reachable | SEC-01 |
+| `TENANT_SAFE_REPORTS_ENABLED` | If not `true`, the legacy report engine is used | SEC-08 |
+| `TENANT_PRISMA_PILOT_ENABLED` | Pilot activation (only effective in SAFE environments) | SEC-03 |
+| `JWT_SECRET` / `JWT_REFRESH_SECRET` set | Defaults are hard-coded | SEC-23 |
+| Storage driver (Spaces vs local) | Local driver path joining and static `/uploads` | SEC-02, SEC-15, SEC-16 |
+| Whether the API sits behind a proxy (`trust proxy`) | `proxy-addr` advisory relevance | §4.2 |
+
+The product owner or operations team is asked to confirm these values (not secrets) before Phase 1 is finalised (BD-02).
+
+## 6. Recommended Phase 1 remediation order
+
+Each step comes with production-mode tests (`06` §3). Steps 1–4 have no schema change.
+
+1. **Validation and mass-assignment:**
+   - Introduce `UpdateDocumentDto` (an explicit whitelist).
+   - Type `/auth/login` with a real DTO class that ignores tenant fields.
+   - Add a static guard that fails on non-class `@Body()` types on mutation routes (extend `scripts/dto-tenant-whitelist-check.mjs`).
+   - Harden `fetchDocumentBuffer` (storage-root prefix check, host allow-list, no arbitrary fetch).
+2. **Authentication:**
+   - Resolve the tenant server-side at login.
+   - Carry and re-validate `tenantId`/`membershipId` in the refresh token and through 2FA.
+   - Refresh `current_user` after a token refresh.
+   - Assert on boot that JWT secrets are set (production only).
+   - Use a CSPRNG for 2FA codes.
+3. **Caller threading and one document access helper:** `assertDocumentAccess(doc, caller, action)` for findOne, file, bulk, update, verify, renew, archive, unarchive, remove, upload, contracts `documentId` and the employees-module document endpoints. Internal callers pass an explicit system principal; the "no caller ⇒ allow" branch is removed.
+4. **Production-mode scoping** using the existing helpers (`activeTenantWhere`, `callerTenantWhere`, `buildSuperUserTenantWhere*`), with no new framework, for:
+   - workflow/pipeline (L1–L12, with the global-template rule);
+   - the employee search scope (SEC-04);
+   - recycle bin;
+   - compliance;
+   - expiring documents;
+   - attendance create/bulk;
+   - logs delete;
+   - profile-notes RBAC;
+   - notification recipient scoping by the owner's tenant;
+   - the legacy reports engine (tenant clause, or refuse non-ready sources).
+5. **Data consistency:**
+   - A **read-only dry-run report** of `documents.tenantId` vs the owner's tenant mismatches.
+   - The backfill script itself (idempotent, dry-run by default) is prepared but is run on production only by operations after approval.
+   - Stamp the tenant on `renew`, public upload and new assignments.
+   - Cascade the tenant when an entity is reassigned.
+6. **Deferred to a business decision:** "System Admin" semantics (SEC-11), master-tenant expectations, `@Roles` OR semantics (SEC-17), and what "All Tenants" means.
+
+Every step must keep platform-admin behaviour working. The step-3 change will reveal internal callers that relied on "no caller ⇒ allow"; these are enumerated and converted first (for example contracts sync and license autofill).

@@ -1,0 +1,94 @@
+# 08 — Open Business Decisions
+
+These decisions belong to the product owner. Each entry states:
+- the question;
+- the options found in the current code;
+- the implementer's **recommendation** (a proposal only, not a decision);
+- the phase whose work it blocks.
+
+When a decision is made, record the answer, the date and the decision-maker in the "Decision" column. `PROGRESS.md` links to these IDs.
+
+Status legend:
+- **Open:** not decided yet.
+- **Decided:** answered by the product owner.
+- **Superseded:** replaced by a later decision.
+
+## 1. Cross-cutting decisions (block Phase 1 design)
+
+| ID | Question | Current behaviour (verified) | Recommendation | Blocks | Status / Decision |
+|---|---|---|---|---|---|
+| BD-01 | Is the **"System Admin" role** a platform-wide (cross-tenant) role or a tenant administrator role? | The role name bypasses `RolesGuard`, is treated as platform authority for `?tenantId=` overrides (documents, dashboard, employees, workflows), and may edit global settings (SEC-11, AD-7) | Tenant administrator. Make platform authority depend only on `PlatformAdmin` (ADR-005). Keep the existing PlatformAdmin bypass. | Phase 1 (SEC-11), TW-010, TW-024, TW-025 | Open |
+| BD-02 | Confirm these production configuration **values** (not secrets): `NODE_ENV`, `TENANT_LOGIN_REQUIRED`, `TENANT_SAFE_REPORTS_ENABLED`, `TENANT_PRISMA_PILOT_ENABLED`, that `JWT_SECRET` and `JWT_REFRESH_SECRET` are set, the storage driver, whether `trust proxy` is configured | Unknown to the implementer | Operations confirms them in writing | Severity of SEC-01, SEC-08, SEC-23; Phase 1 priorities | Open |
+| BD-03 | Should TempWorks act as a **master tenant** over KLC (or any tenant over another)? If so: read-only or full access? Documents only, or all modules? | Not modelled; no master-tenant concept exists | No master tenant. Cross-tenant access only through PlatformAdmin, with audit logging. | TW-025, Phase 1 | Open |
+| BD-04 | Provide the facts of the **TW-025 report**: reporter user ID and role, PlatformAdmin row or not, memberships, home tenant, document IDs seen, screen used (see `04` §3.3) | — | Operations collects these read-only | Root cause of TW-025 (NOT_YET_VERIFIED) | Open |
+| BD-05 | What does **"All Tenants"** mean, and for whom? | Documents: the session tenant only, even for platform users. Employees: all tenants for platform users. Non-platform multi-membership users have no "all my tenants" view. | Platform users: truly all tenants. Multi-membership users: one tenant at a time (current intent) unless BD-10 says otherwise. | TW-010, TW-025, Phase 1 | Open |
+| BD-06 | **Global workflow templates** (`Workflow.tenantId NULL`): real shared templates or legacy data? Can tenants assign candidates directly to a global template, or must they copy it first? Should the platform tenant filter include global templates? | All workflows are visible to all tenants in production (L1) | Global templates are readable by all and copied into the tenant before use. Execution (assignments, progress, notes) is always tenant-stamped. | TW-024 (Phase 1), TW-020 | Open |
+| BD-07 | Should `@Roles(...)` and `@RequirePermission(...)` be **AND** (a permission revocation takes effect) or stay **OR**? | OR: revoking a permission from a built-in role has no effect (SEC-17) | Introduce AND semantics behind a flag after a permission audit; keep OR until then | Phase 1 (decision only) | Open |
+| BD-08 | **Notification recipients across tenants:** should TempWorks HQ staff receive notifications or digests about customer tenants? What should happen to historical cross-tenant notification rows? | All SA/HRM/CO users in every tenant receive document notifications (SEC-06) | Only members of the document owner's tenant (plus PlatformAdmin if opted in). Leave historical rows as they are; do not delete records. | Phase 1 | Open |
+| BD-09 | Approve the **document tenant backfill**: set `documents.tenantId` to the owner's tenant after a dry-run report; triage rows whose owner tenant is NULL | Drift exists in code paths; data volume unknown | Dry-run report first, reviewed by the product owner. Operations then runs the idempotent update; production is never touched by the implementer. | Phase 1 data step | Open |
+| BD-10 | Should platform **SUPPORT**-level admins have cross-tenant document read access? Should employees shared through `EmployeeAgencyAccess` expose their documents to the grantee tenant? | SUPPORT can read; shared employees' documents are hidden by `findByEntity` | SUPPORT read-only with audit; keep shared employees' documents hidden unless requested | Phase 1 | Open |
+| BD-11 | Is a **one-time forced re-login** acceptable when refresh tokens start carrying and re-validating the tenant? | — | Yes; announce it to users | Phase 1 | Open |
+| BD-12 | When should **private file storage and signed URLs** (ADR-006, accepted but not implemented) be delivered? Existing objects would need re-ACL. | Objects are `public-read` (SEC-16) | Design in Phase 3 together with TW-004 (preview proxy). In Phase 1, stop exposing `fileUrl` where the authenticated proxy already exists. | Phase 3 | Open |
+| BD-13 | **Feature-flag policy** for behaviour that could block in-flight work (for example enforcing required documents at stage transitions, stricter tenant filters on NULL-tenant data) | — | Default-off flags per tenant for workflow enforcement; security fixes are not flagged | Phases 1–4 | Open |
+| BD-14 | Schedule a separate **dependency maintenance** item for the `npm audit` findings (backend: 2 critical, 27 high) | Not in the functional scope | A separate, approved maintenance PR after Phase 1. Phase 1 only assesses `proxy-addr`, `multer` and `body-parser` exposure. | Maintenance | Open |
+
+## 2. Requirement-specific decisions
+
+### Documents and compliance
+
+| ID | Req. | Question | Recommendation | Blocks | Status |
+|---|---|---|---|---|---|
+| BD-15 | TW-001 | Should the main search box also match owner names, or only the dedicated "Owner" field? Include owners of type agency, user or attendance? Include documents of soft-deleted owners? | Main box matches document fields **and** owner full name (server-side); employees and applicants only; exclude deleted owners | Phase 2 | Open |
+| BD-16 | TW-001, TW-014 | Should search ignore diacritics (Slovak, German, Turkish names)? This needs the PostgreSQL `unaccent` extension (a migration). | Not in the first pass; revisit if users report misses | Phase 2 | Open |
+| BD-17 | TW-002 | Should the current "Applicant" option be narrowed to leads, with a separate "Candidate" option added? Add Agency, User or Attendance options? | "Applicant" = lead tier, "Candidate" = candidate tier; no other new options | Phase 3 | Open |
+| BD-18 | TW-003 | Should the return context survive a page refresh or shared link (URL parameter), or only in-session (router state)? Which profiles (Employee, Applicant, Candidate, Attendance)? Should list filters be preserved? | URL parameter validated against `/dashboard/*`; Employee, Applicant and Candidate profiles; filters preserved later | Phase 3 | Open |
+| BD-19 | TW-004 | Side-by-side or modal preview? Mobile layout? Allow replacing the file from the edit page? | Side-by-side on desktop, collapsible on mobile; file replacement stays in Renew; authenticated proxy | Phase 3 | Open |
+| BD-20 | TW-005 | Which sources define "mandatory" (current stage, earlier stages, job ad, job type, `DocumentType.required`)? Do REJECTED or EXPIRED documents count as missing, and does PENDING count as present? Which procurement states exist and who may set them? Should missing documents create alerts or notifications? | One resolver: the union of the current workflow stage's required documents and the job ad / job type. VERIFIED (and not expired) = satisfied, PENDING = "in review", everything else = missing (red). Procurement states REQUESTED / APPLIED / IN_PROGRESS / RECEIVED / CANCELLED. | Phase 3 | Open |
+| BD-21 | TW-006 | Which document type(s) count as termination documents? Do they require approval? Should manual contracts without a file show as a missing document? Surface work-history attachments too? | A dedicated "Contract termination" type; approval as for other documents; yes to the missing-file indicator | Phase 2/3 | Open |
+| BD-22 | TW-007 | Is a document valid through the end of its expiry date, and in which time zone? Count documents of soft-deleted owners? Include vehicle documents? Count REJECTED expired documents? | Valid through the end of the day in Europe/Bratislava; exclude archived documents and deleted owners; vehicles separate; count REJECTED | Phase 2 | Open |
+| BD-23 | TW-008 | Retention rules per document type and jurisdiction, legal hold, who may hard-delete, whether archived documents may be deleted directly, and whether restoring a superseded original re-archives the renewal | No hard deletion until a retention policy is defined; restore only by authorized roles with an audit row | Phase 3 | Open |
+| BD-24 | TW-009 | Who may revert an approval (System Admin, HR Manager, the original approver), within what time window? Is REJECTED revertible? Does a revert reopen alerts or roll back workflow auto-advance? Should a dedicated `documents:revert-verification` permission exist? | New permission (HR Manager and tenant administrator); reason mandatory; no time window; workflow auto-advance is **not** rolled back automatically (it is flagged for manual review) | Phase 3 | Open |
+
+### Employees and applicants
+
+| ID | Req. | Question | Recommendation | Blocks | Status |
+|---|---|---|---|---|---|
+| BD-25 | TW-010 | Does "All Tenants" apply to non-platform multi-tenant members (see BD-05)? Should Clear/Reset return to Active or to All? Should KPI cards follow the filters? Persist the last-used filter? | Reset → Active; KPI cards stay global; no persistence in the first pass | Phase 2 | Open |
+| BD-26 | TW-011 | Keep ON_LEAVE, ONBOARDING and PENDING in the filter? How do users find INACTIVE employees (only via "All")? Apply the same list to the Employee Document Explorer? May the Edit form still set INACTIVE? | Keep ON_LEAVE, ONBOARDING and PENDING; INACTIVE only via "All"; same list in the Explorer; Edit form unchanged | Phase 2 | Open |
+| BD-27 | TW-012 | Remove the emergency section from the initial application, or make it optional? Also relax the staff "Add Applicant" form? At which stage must it become mandatory (candidate, conversion, onboarding, first contract)? | Hide it on the public form, optional on the staff form; required at conversion to employee | Phase 2 | Open |
+| BD-28 | TW-013 | Should job categories become tenant-scoped (they are global today)? Backfill existing employees from their applicant record? Multi-select filter? A "No category" option? Reconcile `JobAd.category` (free text) with `JobType`? | Keep global; run the backfill after a dry-run; single-select plus "No category"; reconcile later | Phase 2 | Open |
+| BD-29 | TW-014 | Should search also cover employee number, phone and nationality? Order results by relevance? | Include employee number and email (as today); no relevance ordering | Phase 2 | Open |
+
+### Workflow, notes and appointments
+
+| ID | Req. | Question | Recommendation | Blocks | Status |
+|---|---|---|---|---|---|
+| BD-30 | TW-015 | Which page is the "main workflow page": the board `/workflows/:id`, the stage page, or the list? How many notes? Include profile notes and earlier-stage notes? What does `isPrivate` mean (author only, or internal vs agency)? | The board; 3 latest notes plus "view all"; include all stages; private = author and tenant administrators | Phase 4 | Open |
+| BD-31 | TW-016 | Does required-document completeness mean "uploaded" or "verified"? May users skip stages or move backwards? Is "approval not required" defined by the flag or by having approvers? Who may complete a stage (the responsible user only, or any write role)? Is the legacy employee workflow in scope? | Verified; no skipping from the main page (backward moves stay on the profile page); the flag is authoritative and approvers without the flag are rejected at save; any write role; legacy employee workflow out of scope | Phase 4 | Open |
+| BD-32 | TW-017 | One note store or a federated view? Stage-tagging of notes created on the profile? Who sees private notes? Edit window and rights? Surface approval notes as notes? | Single store (`ProfileNote` with optional source stage/progress), additive migration with an idempotent backfill | Phase 4 | Open |
+| BD-33 | TW-018 | Move notes on conversion, or federate them? Who may see pre-hire notes on the employee profile (for example medical or legal categories)? Rehire and recycle-bin restore in scope? | Move (re-link, never delete) inside the conversion transaction; category-based visibility later | Phase 4 | Open |
+| BD-34 | TW-019 | Recurrence? Multiple assignees? Time zone? Email or in-app only? Overdue escalation? | One assignee, no recurrence, Europe/Bratislava, in-app plus email according to preferences, no escalation in v1 | Phase 6 | Open |
+| BD-35 | TW-020 | Calendar view needed? Link appointments to workflow stages? Employees too? ICS/email invites? Relation to the existing `Visa.appointmentDate`? | List view, candidates and employees, no ICS in v1; keep the Visa field read-only and show it alongside | Phase 6 | Open |
+
+### Notifications
+
+| ID | Req. | Question | Recommendation | Blocks | Status |
+|---|---|---|---|---|---|
+| BD-36 | TW-021 | Which events are "applicable" (scheduled reminders only, or event-driven ones too; email only, or in-app too)? Suppress or defer? Which time zone (tenant, recipient, or Europe/Bratislava)? Public holidays? Monday send hour? Exempt events (security, transactional, maintenance)? Per tenant or platform-wide? Who may change it? | Defer scheduled and digest emails to Monday 08:00 Europe/Bratislava; in-app rows still created; transactional and security emails exempt; platform-wide setting; holidays later | Phase 5 | Open |
+| BD-37 | TW-022 | Intervals global, per tenant, or per document type (and precedence over `renewalPeriodDays`)? Maximum number of tiers and allowed range? Post-expiry repeats? Who is an "authorized admin"? Contract tiers configurable too? | Global default plus an optional per-document-type override; at most 6 tiers between 1 and 365 days; PlatformAdmin and tenant administrator (per BD-01) | Phase 5 | Open |
+| BD-38 | TW-023 | Should muting suppress only notifications, or also compliance alerts and dashboard counts? Auto-expiry of a mute (for example until the next renewal)? Who may mute, and is a reason mandatory? On archive, auto-resolve open alerts and dismiss unread notifications? Treat `DocumentType.trackExpiry=false` as a type-level mute? | Notifications only; the mute clears on renewal; HR Manager and up, with a mandatory reason; archiving resolves alerts; honour `trackExpiry` | Phase 5 | Open |
+
+### Attendance and transactions
+
+| ID | Req. | Question | Recommendation | Blocks | Status |
+|---|---|---|---|---|---|
+| BD-39 | TW-026 | Does TW-026 mean finance transactions in bulk, attendance leave types in bulk, or both? | **Must be answered first.** The implementer's reading: non-attendance **finance** transactions (deductions, bonuses, advances) for many employees at once. | Phase 6 | Open |
+| BD-40 | TW-026 | All-or-nothing, or partial success with a per-row report? Which entity types? Where is the selection made? Same amount for everyone, or per row (CSV)? | All-or-nothing transaction with a preview; employees only; selection from the employee list; same amount, CSV later | Phase 6 | Open |
+| BD-41 | TW-026 | Should finance transactions respect attendance payroll locks or get their own period lock? Should legacy global attendance locks block writes again? Should transaction types become tenant-scoped? | Respect the payroll lock for the same month; per-employee lock model kept; types stay global for now | Phase 6 | Open |
+| BD-42 | TW-026 | New permission `finance:bulk-create`, or reuse `finance:create`? Notifications for a bulk run? Remove or fix the unused `POST /attendance/bulk`? Skip public holidays in bulk-apply? | New permission; one summary audit row and no notification; fix `POST /attendance/bulk` validation (keep the endpoint); holidays later | Phase 2 (bulk fix) / 6 | Open |
+
+## 3. Decision log
+
+| Date | ID | Decision | Decided by | Notes |
+|---|---|---|---|---|
+| — | — | (no decisions recorded yet) | — | — |
