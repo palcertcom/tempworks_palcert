@@ -218,5 +218,11 @@
   },
   "log": {
     "NOT_FOUND": "Günlük kaydı bulunamadı."
+  },
+  "note": {
+    "NOT_FOUND": "Not bulunamadı.",
+    "OWNER_NOT_FOUND": "Profil bulunamadı.",
+    "ATTACHMENT_NOT_FOUND": "Ek bulunamadı.",
+    "ACTION_NOT_PERMITTED": "Bu profildeki notları değiştirme yetkiniz yok."
   }
 }

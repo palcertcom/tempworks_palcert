@@ -218,5 +218,11 @@
   },
   "log": {
     "NOT_FOUND": "The log entry was not found."
+  },
+  "note": {
+    "NOT_FOUND": "The note was not found.",
+    "OWNER_NOT_FOUND": "The profile was not found.",
+    "ATTACHMENT_NOT_FOUND": "The attachment was not found.",
+    "ACTION_NOT_PERMITTED": "You are not permitted to change notes on this profile."
   }
 }

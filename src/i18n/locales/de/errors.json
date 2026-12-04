@@ -218,5 +218,11 @@
   },
   "log": {
     "NOT_FOUND": "Der Protokolleintrag wurde nicht gefunden."
+  },
+  "note": {
+    "NOT_FOUND": "Die Notiz wurde nicht gefunden.",
+    "OWNER_NOT_FOUND": "Das Profil wurde nicht gefunden.",
+    "ATTACHMENT_NOT_FOUND": "Der Anhang wurde nicht gefunden.",
+    "ACTION_NOT_PERMITTED": "Sie dürfen Notizen zu diesem Profil nicht ändern."
   }
 }

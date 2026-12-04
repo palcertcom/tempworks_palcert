@@ -218,5 +218,11 @@
   },
   "log": {
     "NOT_FOUND": "Záznam denníka sa nenašiel."
+  },
+  "note": {
+    "NOT_FOUND": "Poznámka sa nenašla.",
+    "OWNER_NOT_FOUND": "Profil sa nenašiel.",
+    "ATTACHMENT_NOT_FOUND": "Príloha sa nenašla.",
+    "ACTION_NOT_PERMITTED": "Nemáte oprávnenie meniť poznámky tohto profilu."
   }
 }
