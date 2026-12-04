@@ -10,10 +10,27 @@ Baseline: `63527e88f8b4b93c02cddeb78912b69be2028526`. This plan defines how each
 | `backend/src/saas/__validation__/*` (`saas:validate`) | Feature flags, ALS, RLS, registry, jobs, reports scaffolding | Passing |
 | Scanners (`saas:scan*`, `saas:schema-lint`) | Unscoped Prisma usage (390), raw SQL (53), annotations (22) | Report-only except `--strict` |
 | ~30 DB harnesses (`backend/scripts/saas/phase2/*`) | Pilot-ON isolation, equivalence and mutation per module | **Pilot-ON only**; 20 of 29 failing on the fixture (`07` §6); they write tracked report files |
-| Unit / e2e tests | — | **None exist.** `@nestjs/testing`, `ts-node` and `typescript` are available in `backend/`; jest, vitest and supertest are not installed. |
+| **Phase 1.0 production-mode security suite** (`backend/test/security/**`, added in Phase 1.0) | 142 HTTP tests against the compiled app, **pilot OFF**, on a production-shaped synthetic fixture; expected-failure accounting (`09`, `10`) | Covers the paths in `09` §6 only. Runs with `node test/security/run.mjs`; no npm script and no new dependency were added. |
+| Unit / e2e tests (other than the suite above) | — | **None exist.** `@nestjs/testing`, `ts-node` and `typescript` are available in `backend/`; jest, vitest and supertest are not installed. |
 | Frontend type check / lint | — | No frontend `tsconfig.json`; no lint configuration |
 
 ## 2. Test infrastructure proposal (requires product-owner approval in Phase 1)
+
+> **Phase 1.0 status.** Items 2–5 are implemented for the security suite, with these deviations, all documented in `09`:
+> - Item 2: the suite starts the **compiled production entry point** as a separate process (`node dist/src/main.js`), not an in-process Nest module. This exercises the real bootstrap, global pipes, guards and throttler.
+> - Item 3: the database guard is **independent** of the application's own `classifyRuntimeEnv` (`09` §3), because the server under test is classified as production. Approved database names are `tw_secfix_*`.
+> - Item 4: `prisma migrate deploy` **cannot** build a schema from an empty database (MIG-01, `10` §6). The fixture therefore uses the repository's documented fresh-database recipe, followed by the real `migrate deploy`, the real boot (DDL + heal) and the canonical seed (Mode B, `09` §2.2). `db push` is used only as a labelled diagnostic.
+>
+> Item 1 (unit tests) and item 6 (frontend) are not started.
+
+**Pilot-ON vs pilot-OFF (REV-002).** Two kinds of isolation tests exist and must never be reported together:
+
+| Suite | Configuration | What a PASS means |
+|---|---|---|
+| `backend/scripts/saas/phase2/*` harnesses | Pilot **ON**, SAFE classification forced | The Prisma pilot scope would isolate tenants **if it were enabled**; says nothing about production today |
+| `backend/test/security/**` (Phase 1.0) | Pilot **OFF**, `NODE_ENV=production` | Production behaviour at this commit, under the configuration assumptions in `09` §4.1 |
+
+A security fix is accepted on the pilot-OFF suite. Pilot-ON harness results are reported separately and never count as evidence for production.
 
 The aim is the smallest addition that gives repeatable behavioural tests **without new runtime dependencies**:
 
@@ -73,7 +90,7 @@ Fixture: tenants **A** and **B**, plus legacy NULL-tenant rows. Users:
 
 | Phase | Acceptance evidence required |
 |---|---|
-| 1 | Tenant isolation suite (§3.1) green in production mode; validation suite (§3.2) green; SEC items scheduled for Phase 1 closed or deferred in writing; dry-run data report delivered (fixture) and the backfill script reviewed |
+| 1 | Tenant isolation suite (§3.1) green in production mode (the Phase 1.0 suite: runner exit 0, with the XFAIL entries of each fixed SEC turned into PASS); release-blocking criteria of `04` §7 met; validation suite (§3.2) green; SEC items scheduled for Phase 1 closed or deferred in writing; dry-run data report delivered (fixture) and the backfill script reviewed |
 | 2 | Per requirement: acceptance criteria from `02` demonstrated by automated tests; UI changes shown with screenshots in the PR (all 6 locales for new strings; RTL check for `ar`) |
 | 3 | As above, plus migration up/down tested on the fixture; no file duplication for TW-006 (the same storage key is referenced); restore/delete audit rows present |
 | 4 | Transition guard matrix tests (no approvers / ANY / ALL / min approvals / required documents); conversion preserves notes (count, author, timestamps); atomicity on failure |

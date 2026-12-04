@@ -6,6 +6,7 @@
 | Scope | Authentication, authorization (RBAC), tenant isolation, document access paths, workflow/pipeline, notifications, attendance/finance bulk paths, input validation, file storage, dependencies |
 | Method | Static code review with file:line evidence. An in-memory probe ran the compiled controllers through the real global `ValidationPipe`. The existing tenant scanners and DB harnesses ran on a disposable local fixture (`07`). `npm audit` was run. |
 | Not done | No test against production. No HTTP exploitation against a running deployment. No production configuration or data was inspected. |
+| Phase 1.0 update | Findings were reproduced over HTTP against the compiled application in production mode (pilot OFF) on a synthetic local fixture (`09`, `10`). SEC-27 … SEC-32 were added. §1 item 4 and §3.2 now separate confirmed code defects from the unverified incident root cause (REV-004). §7 defines release-blocking criteria (REV-007). |
 | Disclosure rule | This document names vulnerability classes, code locations and preconditions. It deliberately contains no ready-to-use exploit payloads. |
 
 ## 1. Executive summary
@@ -13,7 +14,8 @@
 1. **Tenant isolation in production relies on incomplete per-endpoint checks.**
    - The SaaS tenant-enforcement layer (the Prisma "pilot", `getPilotScope().tenantWhere()`) is hard-disabled when the runtime is classified as production (`saas/tenancy/env-safety`). In production it returns `{}`.
    - Production protection was retrofitted per endpoint (`activeTenantWhere(caller)`, entity-tenant gates such as `isSameTenantAsCaller`). The retrofit is **incomplete**: many service methods are called without the caller, and the "no caller" branch is treated as an internal call and allowed.
-2. **Two critical findings:**
+2. **Three critical findings** (SEC-27 added in Phase 1.0):
+   - **SEC-27**: the refresh endpoint does not verify the refresh token, and its bcrypt comparison reads only the first 72 bytes. A token forged from a user's id yields a full session for that user. Unconditional.
    - **SEC-01**: the legacy login accepts a client-supplied tenant without a membership check. This is exploitable only if `TENANT_LOGIN_REQUIRED` is not `true` in production.
    - **SEC-02**: `PATCH /documents/:id` accepts an unvalidated body that is spread into the database update. That allows cross-tenant writes, mass-assignment of tenant/owner/status fields, and, via `fileUrl`, server-side file read or SSRF through the file-streaming path.
 3. **Nine high findings:**
@@ -26,12 +28,9 @@
    - SEC-09: workflow/pipeline cross-tenant reads and mutations (TW-024).
    - SEC-10: attendance create/bulk without a tenant check.
    - SEC-11: the "System Admin" role name acts as platform authority (business-dependent).
-4. **TW-025 ("KLC documents visible in TempWorks").** All three hypotheses have supporting code paths:
-   - (b) a selected-tenant filter defect is a **confirmed bug** (session tenant drift, document tenant drift);
-   - (c) real cross-tenant vulnerabilities are **confirmed bugs**;
-   - (a) authorized cross-tenant access applies only if the reporter is a platform admin or a "System Admin". The data model has no master-tenant concept.
-   
-   The root cause of the **specific** customer report is **NOT_YET_VERIFIED**; the data needed is in §3.3.
+4. **TW-025 ("KLC documents visible in TempWorks").** Two separate statements are made, and they must not be merged (REV-004):
+   - **Confirmed code defects.** The code contains paths that can show one tenant's documents to another tenant: session and document tenant drift (hypothesis (b)) and real cross-tenant vulnerabilities (hypothesis (c)). Phase 1.0 reproduced them over HTTP in production mode (`10` §4.1).
+   - **Root cause of the reported incident: NOT_YET_VERIFIED.** No evidence links any of these defects to the specific customer report. Hypothesis (a), authorized access by a platform admin or a "System Admin" role holder, is equally open. The data needed is in §3.3 (BD-04). The data model has no master-tenant concept.
 5. **Not every finding is a code bug alone.** SEC-01, SEC-08 and SEC-23 depend on production configuration values that are not known. SEC-11 depends on a business decision.
 
 **Recommendation:** treat Phase 1 as a security release. Fix SEC-01, SEC-02 and the high findings before any functional phase. Add production-mode (pilot OFF) two-tenant tests, because the existing harnesses only test pilot-ON mode (I-2).
@@ -71,11 +70,13 @@ The full table of 25 document-related paths is in `02` TW-025 §2.2 (D1–D25). 
 
 ### 3.2 Verdict per hypothesis
 
-| Hypothesis | Verdict | Basis |
+Each verdict below is about the **code**: whether a path exists that produces the reported symptom. It is not a verdict about the **cause of the reported incident**, which stays NOT_YET_VERIFIED for every hypothesis until the §3.3 data is available.
+
+| Hypothesis | Verdict (code) | Basis |
 |---|---|---|
 | (a) Authorized master-tenant / multi-tenant access | **BUSINESS_CLARIFICATION_REQUIRED** | Possible only if the reporter is a PlatformAdmin or holds the "System Admin" role (role-name authority), or is a multi-membership user who switched tenants. No master-tenant model exists. |
-| (b) Selected-tenant filter defect | **CONFIRMED_BUG** | Session tenant drift after token refresh (≤ 15 min) and after 2FA login. "All Tenants" means the session tenant on Documents but all tenants on Employees. `Document.tenantId` drifts from the owner on reassignment, renew, public upload and the caller fallback. |
-| (c) Actual cross-tenant vulnerability | **CONFIRMED_BUG** | SEC-01, SEC-02, SEC-05, SEC-06, SEC-07, SEC-08, SEC-09 code paths |
+| (b) Selected-tenant filter defect | **CONFIRMED_BUG** in code (reproduced: `10` §4.1, SEC-12); incident link NOT_YET_VERIFIED | Session tenant drift after token refresh (≤ 15 min) and after 2FA login. "All Tenants" means the session tenant on Documents but all tenants on Employees. `Document.tenantId` drifts from the owner on reassignment, renew, public upload and the caller fallback. |
+| (c) Actual cross-tenant vulnerability | **CONFIRMED_BUG** in code (reproduced: `10` §4.1); incident link NOT_YET_VERIFIED | SEC-01, SEC-02, SEC-05, SEC-06, SEC-07, SEC-08, SEC-09 code paths |
 
 ### 3.3 Data needed to identify the root cause of the specific report (NOT_YET_VERIFIED)
 
@@ -99,7 +100,7 @@ Severity reflects production behaviour at the baseline commit. "Cond." = depends
 | SEC-06 (H-1) | High | Document notifications (upload, verify, reject, expiry, renew) go to every ACTIVE System Admin/HR Manager/Compliance Officer **in every tenant**, in-app and by email. The text includes document and person names. | `notifications.service.ts:62-68, 89-92, 1522-1595`; callers `documents.service.ts:926,960,1228,1248,1376` | Production classification (`narrowingTenantId()` = null) | Static | 1 |
 | SEC-07 (H-3) | High | Unscoped document reads: `GET /documents/expiring`; `/compliance/*` (including a mutating `GET generate-alerts`); `/employees/:id/documents\|compliance\|certifications`; recycle-bin list, counts, related and restore | `documents.service.ts:1516-1525`; `compliance.service.ts:56-260`; `employees.service.ts:666-725`; `recycle-bin.service.ts`, `restore.service.ts:37-45` | Authenticated user with the read permission; entity UUID for the employee paths | Static | 1 |
 | SEC-08 (H-4) | High (cond.) | Legacy report engine (`/reports/preview`, `/reports/:id/run`) has no tenant predicate on document sources | `reports.service.ts:43-57, 175-480, 792-801, 1320-1450` | `TENANT_SAFE_REPORTS_ENABLED` not `true` (default false); `reports:*` + `documents:read` | Static; `saas:phase2-reports-validate`: 0/25 sources READY | 1 |
-| SEC-09 (TW-024 L1–L12) | High | Workflow/pipeline: list of all tenants' workflows (L1); by-ID board, candidates and stats with PII (L2); stage details unscoped even with the pilot on (L3); notes add/delete without tenant or author checks (L4–L5); assignment hard delete (L6); legacy employee workflow (L7); cross-workflow stage reorder (L8); new assignments stamped `tenantId NULL` (L9); the unassigned-candidates picker's search overwrites its tenant clause (L10); legacy `/workflow` counts and lists (L11) | `pipeline.service.ts:199-216, 218-226, 440-448, 665-683, 750, 825-886, 993-1035, 1092-1200, 1202-1287, 1538-1552, 1651-1700, 1902-1929`; `workflow.service.ts:73-134, 240-371` | `workflow:read` (all roles, including Read Only); write roles for the mutations | Static. The fixture harnesses `phase261`/`phase262` pass, but only in pilot-ON mode. | 1 |
+| SEC-09 (TW-024 L1–L12) | High | Workflow/pipeline: list of all tenants' workflows (L1); by-ID board, candidates and stats with PII (L2); stage details unscoped even with the pilot on (L3); candidate assignments returned without a tenant gate, including private notes (L4); notes add/delete without tenant or author checks (L5); assignment hard delete (L6); legacy employee workflow (L7); cross-workflow stage reorder (L8); new assignments stamped `tenantId NULL` (L9); the unassigned-candidates picker's search overwrites its tenant clause (L10); legacy `/workflow` counts and lists (L11) | `pipeline.service.ts:199-216, 218-226, 440-448, 665-683, 750, 825-886, 993-1035, 1092-1200, 1202-1287, 1538-1552, 1651-1700, 1902-1929`; `workflow.service.ts:73-134, 240-371` | `workflow:read` (all roles, including Read Only); write roles for the mutations | Static. The fixture harnesses `phase261`/`phase262` pass, but only in pilot-ON mode. | 1 |
 | SEC-10 (B2) | High | Attendance create, upsert, bulk-apply and bulk paths do not thread the caller and apply no agency or tenant check in production | `attendance.controller.ts:92,101,111`; `attendance.service.ts:229-237` | `attendance:create`; an employee UUID | Static | 1 |
 | SEC-11 (H-5, X-4, AD-7) | High (business-dependent) | The role **name** "System Admin" is treated as platform authority: `RolesGuard` bypass and cross-tenant `?tenantId=` override on documents, dashboard, employees and workflows; it can also edit global settings (digest schedule, document types) | `roles.guard.ts:45`; `super-user-tenant-filter.ts:30-37, 74-90` | Customer tenants have users with the "System Admin" role (unknown) | Static | 1 (after decision BD-01) |
 | SEC-12 (M-1) | Medium | Session tenant drift: `refreshTokens` drops `tenantId`/`membershipId`; 2FA login drops the selected tenant; the frontend does not refresh `current_user` after a token refresh | `auth.service.ts:~569, 424`; `jwt.strategy.ts:127`; `src/app/services/api.ts:177-195`; `Topbar.tsx:412-418` | Multi-membership user | Static | 1 |
@@ -117,6 +118,16 @@ Severity reflects production behaviour at the baseline commit. "Cond." = depends
 | SEC-24 | Low | `HardDeleteService.execute` does not require `deletedAt` (it can hard-delete live or archived documents through the API), does not purge storage, and does not null out contract references | `recycle-bin/hard-delete.service.ts:20-25, 52-80, 132-160` | "System Admin" + `recycle-bin:delete` | Static | 1 (deletedAt guard) / 3 (purge, retention) |
 | SEC-25 (AD-8) | Low | `updatePreferences` passes arbitrary non-matrix keys into `notificationPreference.update` (mass-assignment on the user's own row) | `notifications.service.ts:606-611` | Authenticated | Static (impact not tested) | 1 |
 | SEC-26 | Info | (a) `GET` public job-type counts are unauthenticated. (b) The tracked root `.env` holds only public `VITE_*` client values. (c) Some historical docs and seed scripts contain **localhost development** passwords for synthetic fixture accounts. No production secret was found in tracked files. (d) The doc-type permission matrix is never enforced (I-1). | `git ls-files`; `backend/.env.example`; `documents.service.ts:1529-1546` | — | Static | Backlog |
+| **SEC-27** | **Critical** | `POST /auth/refresh` decodes the refresh token without verifying its signature or expiry, then compares it with the stored bcrypt hash. bcrypt reads only the first 72 bytes, which for these tokens are the JWT header and the start of the payload (`{"sub":"<user id…`). A token built from a user's id therefore matches the stored hash and returns a full session for that user. | `auth.controller.ts:115-117` (`jwtService.decode`, no verify); `auth.service.ts:554-566` (`bcrypt.compare` of the whole token); `bcryptjs` 72-byte input limit | The victim's user id (UUIDs appear in API responses and URLs) and an existing stored refresh hash (any user who has logged in) | **Reproduced over HTTP** (`AUTH-REFRESH-FORGED-01`, `AUTH-REFRESH-PREFIX-01`); no exploit payload is published here | 1 (first) |
+| **SEC-28** | High | Cross-tenant workflow **mutations** beyond L1–L12: assigning a candidate, advancing an assignment, flagging progress, renaming a stage and renaming a workflow of another tenant | `pipeline.service.ts` `assignCandidate` (:685), `advanceToStage` (:1289), `toggleProgressFlag` (:1556), `updateStage` (:580), `updateWorkflow` (:388) | Workflow write role; target UUIDs | Reproduced (`WF-ASSIGN/ADVANCE/FLAG/STAGE-UPDATE/UPDATE-CROSS-01`) | 1 |
+| **SEC-29** | Medium | `PATCH /notifications/:id/read` marks any user's notification read (IDOR); the bulk variants are scoped | `notifications.controller.ts:91`; `notifications.service.ts:440` `markAsRead(notificationId)` (no user filter) | Authenticated; notification UUID | Reproduced (`NOTIF-READ-CROSS-01`) | 1 |
+| **SEC-30** | Medium | `GET /logs` lists other tenants' audit entries (read counterpart of SEC-20) | `logs.controller.ts:18-20`; `logs.service.ts:115` `findAll` | `logs:read` (most roles) | Reproduced (`LOG-LIST-CROSS-01`) | 1 |
+| **SEC-31** | Medium | `GET /employees/:employeeId/contracts` returns another tenant's employee's contracts | `contracts.controller.ts:21,25-27`; `contracts.service.ts:82` `list(employeeId)` | Contracts read role | Reproduced (`DOC-CONTRACT-LIST-CROSS-01`) | 1 |
+| **SEC-32** | Medium | `PATCH /compliance/alerts/:id` updates another tenant's compliance alert | `compliance.controller.ts:69-71`; `compliance.service.ts:128` `updateAlert` | Compliance update role | Reproduced (`COMP-ALERT-UPDATE-CROSS-01`) | 1 |
+
+**Phase 1.0 reproduction status.** The HTTP outcome of every entry (reproduced, secure, decision probe, or not tested) is in `10` §7. Two severity re-assessments are **proposed**, not applied, pending review:
+- SEC-25: Low → Medium. The mass-assignment re-points the caller's preference row to another user (`NOTIF-PREFS-MASS-01`).
+- SEC-23: treat as Critical until BD-02 confirms the JWT secrets are set. The server boots without them, and a token signed with the public default is accepted (`AUTH-JWT-*`).
 
 ### 4.1 Workflow-specific (TW-024) summary
 
@@ -129,7 +140,7 @@ The 12 workflow/pipeline paths (L1–L12) are detailed in `02` § TW-024 and its
 | Root (frontend) | 0 | 2 | 1 | 0 | `lodash` (`_.template`), `react-router` (vendored turbo-stream deserialization) |
 | `backend/` | 2 | 27 | 13 | 1 | Critical: `cross-spawn` (Windows batch-file command injection; low relevance on Linux containers), `proxy-addr` (IP spoofing via IPv4-mapped IPv6 trust subnet). Highs include `@nestjs/platform-express`, `body-parser`, `multer`, `nodemailer`, `path-to-regexp`, `js-yaml`, `prisma` toolchain, `adm-zip`, `tmp` |
 
-Dependency upgrades are **not** part of the functional requirements. The governance rules forbid unnecessary dependency changes and unrelated refactoring. The recommendation is a separate, product-owner-approved maintenance item (BD-14). In Phase 1, assess only `proxy-addr` (whether `trust proxy` is configured) and `multer`/`body-parser` (upload paths). Raw output: `07` §5.
+Dependency upgrades are **not** part of the functional requirements. The governance rules forbid unnecessary dependency changes and unrelated refactoring. The recommendation is a separate, product-owner-approved maintenance item (BD-14). In Phase 1, assess only `proxy-addr` (whether `trust proxy` is configured) and `multer`/`body-parser` (upload paths). Raw output: `07` §5. The full register (runtime vs dev, direct vs transitive, exposure per package) is in `11`.
 
 ## 5. Production configuration unknowns
 
@@ -148,6 +159,8 @@ The product owner or operations team is asked to confirm these values (not secre
 ## 6. Recommended Phase 1 remediation order
 
 Each step comes with production-mode tests (`06` §3). Steps 1–4 have no schema change.
+
+0. **Refresh-token verification (SEC-27, added in Phase 1.0).** Verify the token's signature and expiry with the refresh secret before any comparison. Compare a full-length digest instead of a bcrypt hash of the token. Assert at boot that the JWT secrets are set (SEC-23). This is the first fix of Phase 1.1 (`10` §9).
 
 1. **Validation and mass-assignment:**
    - Introduce `UpdateDocumentDto` (an explicit whitelist).
@@ -180,3 +193,17 @@ Each step comes with production-mode tests (`06` §3). Steps 1–4 have no schem
 6. **Deferred to a business decision:** "System Admin" semantics (SEC-11), master-tenant expectations, `@Roles` OR semantics (SEC-17), and what "All Tenants" means.
 
 Every step must keep platform-admin behaviour working. The step-3 change will reveal internal callers that relied on "no caller ⇒ allow"; these are enumerated and converted first (for example contracts sync and license autofill).
+
+## 7. Security release-blocking criteria (REV-007)
+
+These criteria apply to every release of Software 2 work, from the first Phase 1.1 slice onwards. They cannot be relaxed at the implementer's or reviewer's discretion. Only the product owner can accept a risk, and only in the way described in rule 3.
+
+1. **Critical findings are never deferred.** A release is blocked while any Critical finding (today: SEC-01, SEC-02, SEC-27; SEC-23 until BD-02 confirms the secrets) is open in the released code. A finding counts as closed only when its Phase 1.0 tests are PASS in the production-mode suite on the release commit.
+2. **Conditional Criticals stay blocking** until the condition is confirmed in writing (BD-02). Even then, the code fix stays in scope, because configuration can change.
+3. **High findings** block a release unless the product owner signs a written risk acceptance. It must name the finding, the reason, the compensating control and an expiry date not later than the next release. It is recorded in `08` §3 and `PROGRESS.md`. An expired acceptance blocks again.
+4. **The suite is the gate.** On the release commit, `node test/security/run.mjs` must exit 0. There may be no FAIL, XPASS or SETUP_ERROR, and every previously-PASS test must still pass.
+5. **Expectation entries are removed only with their fix.** An `expectations.mjs` entry is removed in the same change that turns its test into a PASS. An XPASS without a fix is investigated; the entry is never deleted to make the run green.
+6. **No test is weakened or skipped** to obtain a release (governance rule, `00`). A test may change only with a documented reason reviewed independently.
+7. **New findings default to blocking.** A defect found during implementation is registered here and in the suite before release. It is classified by these rules, not by convenience.
+8. **Schema changes** (any phase) are released only after the migration has been applied to a production-shaped fixture (Mode B, `09` §2.2), and the suite has run on it. MIG-01 and MIG-02 (`10` §6) must not be made worse.
+

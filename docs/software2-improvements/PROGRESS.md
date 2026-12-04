@@ -4,7 +4,7 @@
 |---|---|
 | Baseline | `63527e88f8b4b93c02cddeb78912b69be2028526` |
 | Branch | `claude/tempworks-software2-improvements` |
-| Current phase | **Phase 0 complete; awaiting independent review and product-owner authorization for Phase 1** |
+| Current phase | **Phase 1.0 (security test infrastructure) delivered; stopped. Awaiting independent review of the actual changes and product-owner authorization before any Phase 1.1 work.** |
 | Last updated | 2026-12-04 |
 
 Status columns:
@@ -18,8 +18,9 @@ Status columns:
 
 | Phase | Scope | Status | Commits | PR | Review | PO approval |
 |---|---|---|---|---|---|---|
-| 0 | Repository audit and requirements validation | **Done (documentation only)** | Phase 0 docs commit (this branch) | Draft PR to `main` | Not reviewed | Pending |
-| 1 | Security and tenant isolation | Not started (not authorized) | — | — | — | Pending |
+| 0 | Repository audit and requirements validation | **Done (documentation only)** | `14e0fa5` | Draft PR #1 to `main` | Conditional GO (independent review) | Pending |
+| 1.0 | Production-like security test infrastructure (no application change) | **Done; stopped** | `24313c0`, `117c7b2`, `6b6ae88`, docs commits (§5) | Draft PR #1 (same branch) | Not reviewed | Pending |
+| 1.1+ | Security and tenant-isolation fixes | Not started (**not authorized**) | — | — | — | Pending |
 | 2 | Core bug fixes | Not started | — | — | — | Pending |
 | 3 | Document management | Not started | — | — | — | Pending |
 | 4 | Workflow and notes | Not started | — | — | — | Pending |
@@ -54,40 +55,48 @@ Status columns:
 | TW-021 | Weekend Notification Restrictions | `NEW_FEATURE_REQUIRED` | 5 | BD-36 | Not started | — | — | Not reviewed | Pending |
 | TW-022 | Expiry Notification Periods | `PARTIALLY_IMPLEMENTED` | 5 | BD-37 | Not started | — | — | Not reviewed | Pending |
 | TW-023 | Document-Level Notification Controls | `PARTIALLY_IMPLEMENTED` | 5 (AD-1 fix in 2) | BD-38 | Not started | — | — | Not reviewed | Pending |
-| TW-024 | Workflow Tenant Scope | `CONFIRMED_BUG` | 1 | BD-01, BD-06 | Not started | — | — | Not reviewed | Pending |
-| TW-025 | Document Tenant Scope | `CONFIRMED_BUG` | 1 | BD-01…BD-05, BD-08…BD-11 | Not started | — | — | Not reviewed | Pending |
+| TW-024 | Workflow Tenant Scope | `CONFIRMED_BUG` | 1 | BD-01, BD-06 | Not started (baseline tests only) | — | Phase 1.0: 14 workflow defects reproduced as XFAIL (`10` §3.4) | Not reviewed | Pending |
+| TW-025 | Document Tenant Scope | `CONFIRMED_BUG` (code); incident root cause NOT_YET_VERIFIED | 1 | BD-01…BD-05, BD-08…BD-11 | Not started (baseline tests only) | — | Phase 1.0: document-path defects reproduced (`10` §4.1); root cause not established (`10` §4.3) | Not reviewed | Pending |
 | TW-026 | Bulk Non-Attendance Transactions | `BUSINESS_CLARIFICATION_REQUIRED` | 6 (bugs in 2 / security gating in 1) | BD-39…BD-42 | Not started | — | — | Not reviewed | Pending |
 
 ## 3. Security register tracker (from `04` §4)
 
 | ID | Severity | Target phase | Status | Commits | Test evidence | Review |
 |---|---|---|---|---|---|---|
-| SEC-01 | Critical (cond.) | 1 | Open | — | — | Not reviewed |
-| SEC-02 | Critical | 1 | Open | — | — | Not reviewed |
-| SEC-03 | High | 1 | Open | — | — | Not reviewed |
-| SEC-04 | High | 1 | Open | — | — | Not reviewed |
-| SEC-05 | High | 1 | Open | — | — | Not reviewed |
-| SEC-06 | High | 1 | Open | — | — | Not reviewed |
-| SEC-07 | High | 1 | Open | — | — | Not reviewed |
-| SEC-08 | High (cond.) | 1 | Open | — | — | Not reviewed |
-| SEC-09 | High | 1 | Open | — | — | Not reviewed |
-| SEC-10 | High | 1 | Open | — | — | Not reviewed |
-| SEC-11 | High (business) | 1 (after BD-01) | Open | — | — | Not reviewed |
-| SEC-12 | Medium | 1 | Open | — | — | Not reviewed |
-| SEC-13 | Medium | 1 + data | Open | — | — | Not reviewed |
-| SEC-14 | Medium | 1 | Open | — | — | Not reviewed |
-| SEC-15 | Medium | 1 | Open | — | — | Not reviewed |
-| SEC-16 | Medium | 3 (design) / 1 (partial) | Open | — | — | Not reviewed |
-| SEC-17 | Medium | 1 (after BD-07) | Open | — | — | Not reviewed |
-| SEC-18 | Medium | 1 | Open | — | — | Not reviewed |
-| SEC-19 | Medium | 1 | Open | — | — | Not reviewed |
-| SEC-20 | Medium | 1 | Open | — | — | Not reviewed |
-| SEC-21 | Medium | 1 (mutation routes) | Open | — | — | Not reviewed |
-| SEC-22 | Medium | 1 | Open | — | — | Not reviewed |
-| SEC-23 | Low (cond.) | 1 | Open | — | — | Not reviewed |
-| SEC-24 | Low | 1 / 3 | Open | — | — | Not reviewed |
-| SEC-25 | Low | 1 | Open | — | — | Not reviewed |
-| SEC-26 | Info | Backlog | Open | — | — | Not reviewed |
+| SEC-01 | Critical (cond.) | 1 | Open | — | Phase 1.0 baseline: XFAIL ×3 (cond.) | Not reviewed |
+| SEC-02 | Critical | 1 | Open | — | Phase 1.0 baseline: XFAIL ×9 | Not reviewed |
+| SEC-03 | High | 1 | Open | — | Phase 1.0 baseline: indirect | Not reviewed |
+| SEC-04 | High | 1 | Open | — | Phase 1.0 baseline: XFAIL ×4 | Not reviewed |
+| SEC-05 | High | 1 | Open | — | Phase 1.0 baseline: XFAIL ×6 | Not reviewed |
+| SEC-06 | High | 1 | Open | — | Phase 1.0 baseline: XFAIL ×2 | Not reviewed |
+| SEC-07 | High | 1 | Open | — | Phase 1.0 baseline: XFAIL ×8 | Not reviewed |
+| SEC-08 | High (cond.) | 1 | Open | — | Phase 1.0 baseline: XFAIL ×1 (cond.) | Not reviewed |
+| SEC-09 | High | 1 | Open | — | Phase 1.0 baseline: XFAIL ×9 (L1–L6, L8, L9) | Not reviewed |
+| SEC-10 | High | 1 | Open | — | Phase 1.0 baseline: XFAIL ×1 | Not reviewed |
+| SEC-11 | High (business) | 1 (after BD-01) | Open | — | Phase 1.0 baseline: OBSERVED (BD-01 probes) | Not reviewed |
+| SEC-12 | Medium | 1 | Open | — | Phase 1.0 baseline: XFAIL ×5 | Not reviewed |
+| SEC-13 | Medium | 1 + data | Open | — | Phase 1.0 baseline: OBSERVED (BD-09 probes) | Not reviewed |
+| SEC-14 | Medium | 1 | Open | — | Phase 1.0 baseline: XFAIL ×1 | Not reviewed |
+| SEC-15 | Medium | 1 | Open | — | Phase 1.0 baseline: XFAIL ×1 | Not reviewed |
+| SEC-16 | Medium | 3 (design) / 1 (partial) | Open | — | Phase 1.0 baseline: not tested | Not reviewed |
+| SEC-17 | Medium | 1 (after BD-07) | Open | — | Phase 1.0 baseline: `12` §3 | Not reviewed |
+| SEC-18 | Medium | 1 | Open | — | Phase 1.0 baseline: XFAIL ×1 | Not reviewed |
+| SEC-19 | Medium | 1 | Open | — | Phase 1.0 baseline: OBSERVED (role probe); tenant gates PASS | Not reviewed |
+| SEC-20 | Medium | 1 | Open | — | Phase 1.0 baseline: OBSERVED (BD-01 probe) | Not reviewed |
+| SEC-21 | Medium | 1 (mutation routes) | Open | — | Phase 1.0 baseline: partly (SEC-02, SEC-25) | Not reviewed |
+| SEC-22 | Medium | 1 | Open | — | Phase 1.0 baseline: XFAIL ×1 | Not reviewed |
+| SEC-23 | Low (cond.) | 1 | Open | — | Phase 1.0 baseline: XFAIL ×2 (cond.) | Not reviewed |
+| SEC-24 | Low | 1 / 3 | Open | — | Phase 1.0 baseline: XFAIL ×1 | Not reviewed |
+| SEC-25 | Low | 1 | Open | — | Phase 1.0 baseline: XFAIL ×1 | Not reviewed |
+| SEC-26 | Info | Backlog | Open | — | Phase 1.0 baseline: not tested | Not reviewed |
+| **SEC-27** | **Critical** (new) | 1.1 (first) | Open | — | Phase 1.0 baseline: XFAIL ×2 | Not reviewed |
+| SEC-28 | High (new) | 1 | Open | — | Phase 1.0 baseline: XFAIL ×5 | Not reviewed |
+| SEC-29 | Medium (new) | 1 | Open | — | Phase 1.0 baseline: XFAIL ×1 | Not reviewed |
+| SEC-30 | Medium (new) | 1 | Open | — | Phase 1.0 baseline: XFAIL ×1 | Not reviewed |
+| SEC-31 | Medium (new) | 1 | Open | — | Phase 1.0 baseline: XFAIL ×1 | Not reviewed |
+| SEC-32 | Medium (new) | 1 | Open | — | Phase 1.0 baseline: XFAIL ×1 | Not reviewed |
+
+"Open" means the defect is still in the code. Test evidence counts refer to `10` (run 6); a fix closes an entry only when its XFAIL tests become PASS (`04` §7).
 
 ## 4. Phase 0 evidence log
 
@@ -105,8 +114,44 @@ Status columns:
 | 2026-12-04 | GitHub Actions: runs refused (billing) | `07` §7 E-1 | Blocked |
 | 2026-12-04 | Tracked `backend/reports/**` restored after the harness runs; Phase 0 commit contains documentation only | `git status` | Yes |
 
-## 5. Change log
+## 5. Phase 1.0 evidence log
+
+| Date | Activity | Evidence | Executed? |
+|---|---|---|---|
+| 2026-12-04 | Fixture Mode A: `prisma migrate deploy` on an empty DB → exit 1, blocked at `profile_notes` (P3018 / 42P01) | `09` §2.1, `10` §6 MIG-01 | Yes |
+| 2026-12-04 | Fixture Mode B (production-shaped): recipe + real `migrate deploy` (0) + real boot (heal 120/120) + canonical seed + security seed | `09` §2.2 | Yes |
+| 2026-12-04 | Fixture Mode C (`db push`, diagnostic only) and schema diff C vs B: +615/−10 lines | `09` §2.2, `10` §6 FIX-02 | Yes |
+| 2026-12-04 | Production-mode HTTP suite, pilot OFF, runs 1–6. Final: 142 tests, 66 PASS, 65 XFAIL, 11 OBSERVED, 0 FAIL/XPASS/SETUP_ERROR; `node --test` exit 0; runner exit 0; 0 blocked egress attempts | `10` §1–§2 | Yes |
+| 2026-12-04 | Clean-checkout reproduction (`git clone`, `npm ci` 0, `npm run build` 0, runner 0): identical 142 outcomes | `10` §2 | Yes |
+| 2026-12-04 | `npm audit` full and runtime trees, root and backend; register of 72 entries; no dependency changed | `11` | Yes |
+| 2026-12-04 | Effective role/permission matrix read from the fixture DB; route role lists read from controllers | `12` | Yes |
+| 2026-12-04 | Secret scan of test code and all evidence for every generated secret: 0 occurrences | `09` §8 | Yes |
+| 2026-12-04 | `backend/reports/**` and all application code unchanged | `git status` | Yes |
+
+## 6. Review items (independent review of Phase 0, CONDITIONAL GO)
+
+| Item | Requirement | Where addressed |
+|---|---|---|
+| REV-001 | `db push` vs production migration path | `09` §2, `10` §6, `07` (E-4 note), `06` §2 |
+| REV-002 | Pilot-ON vs pilot-OFF tests | `09` §4, `06` §2 |
+| REV-003 | Reproducible commands and sanitized evidence | `09` §7–§8, `10` §2 |
+| REV-004 | Confirmed code defects vs unverified incident root cause | `04` §1 item 4 and §3.2, `10` §4 |
+| REV-005 | Dependency triage register, no upgrades | `11` |
+| REV-006 | TW-026 decision reference | Erratum below |
+| REV-007 | Explicit release-blocking criteria | `04` §7, `10` §8 |
+| REV-008 | Role/permission compatibility matrix, no role changes | `12` |
+
+**Erratum (REV-006).** The Phase 0 chat summary named **BD-26** as the decision blocking TW-026. That was wrong: TW-026 is blocked by **BD-39 … BD-42** (BD-39 first: finance transactions vs attendance leave types), as the delivery documents (`08` §2, this file §2) already state. BD-26 belongs to TW-011 (employee status filter). No delivery document contained the wrong reference, so no document text changed.
+
+## 7. Change log
 
 | Date | Commit | Description |
 |---|---|---|
-| 2026-12-04 | (Phase 0 commit) | Phase 0 documentation set `docs/software2-improvements/` (00–08, PROGRESS) |
+| 2026-12-04 | `14e0fa5` | Phase 0 documentation set `docs/software2-improvements/` (00–08, PROGRESS) |
+| 2026-12-04 | `24313c0` | Phase 1.0: fail-closed local fixture and harness libraries (`backend/test/security/lib`, `fixture`) |
+| 2026-12-04 | `117c7b2` | Phase 1.0: production-mode HTTP security suite, expectations and runner |
+| 2026-12-04 | `6b6ae88` | Phase 1.0: positive controls for three absence probes (outcomes unchanged) |
+| 2026-12-04 | `6feca4a` | Docs `09` (infrastructure) and `10` (baseline) |
+| 2026-12-04 | `0f7180a` | Doc `11` (dependency triage) |
+| 2026-12-04 | `0039fc5`, `99eee53` | Doc `12` (role and tenant access matrix) |
+| 2026-12-04 | (this commit) | Updates to `04` (SEC-27…32, REV-004 wording, §7 release criteria), `06`, `07`, PROGRESS |

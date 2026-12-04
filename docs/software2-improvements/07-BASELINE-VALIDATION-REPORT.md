@@ -6,7 +6,7 @@
 | Date | 2026-12-04 |
 | Environment | Isolated cloud container, Linux, Node v22.23.5, npm 10.9.9 |
 | Dependencies | `npm install` in the repository root and in `backend/` (exit 0 for both) |
-| Database | Disposable local PostgreSQL 16 cluster: role `tw_fixture`, database `tempworks_fixture`, **synthetic data only**. The schema was created with `prisma db push` from `schema.prisma` (**not** the production migration path, see §6). It was seeded with the repository's own `npm run seed` and `npm run seed:dummy`. It was stopped at the end of Phase 0. |
+| Database | Disposable local PostgreSQL 16 cluster: role `tw_fixture`, database `tempworks_fixture`, **synthetic data only**. The schema was created with `prisma db push` from `schema.prisma` (**not** the production migration path, see §6). It was seeded with the repository's own `npm run seed` and `npm run seed:dummy`. It was stopped at the end of Phase 0. **REV-001 note:** `db push` is *schema creation*, not validation of the production migration path. Phase 1.0 validated that path separately (it fails on an empty database, MIG-01) and built a production-shaped fixture (`09` §2, `10` §6). |
 | Production access | **None.** No production URL, credential or database was used. |
 | Side effects | Several scanners and harnesses rewrite tracked files under `backend/reports/saas/**`. After every run these were restored with `git checkout -- backend/reports`; the Phase 0 commit contains no such changes. |
 
@@ -157,9 +157,9 @@ These harnesses refuse to run unless the database URL classifies as SAFE (`local
 | E-1 | GitHub Actions runs refused (billing/spending limit). The only workflow (`backend-image.yml`) is manual. | No CI evidence; the Docker image verification script was not run | Product owner to restore Actions billing, or accept local evidence; consider a PR-triggered lint/build/check workflow later (requires approval) |
 | E-2 | No production configuration values available | Severity of SEC-01, SEC-08 and SEC-23 is conditional | BD-02 |
 | E-3 | No production data access (by rule) | TW-025 root cause, `Document.tenantId` drift volume, lock data state: NOT_YET_VERIFIED | BD-04, BD-09 (read-only dry-run reports run by operations) |
-| E-4 | Fixture schema created via `prisma db push`, not via `migrate deploy` + `healAdditiveDrift` | Some harness crashes (FK and type mismatches) may not reproduce on a production-shaped schema | Phase 1: build the fixture through the production path (migrate deploy + boot heal) for harness runs |
+| E-4 | Fixture schema created via `prisma db push`, not via `migrate deploy` + `healAdditiveDrift` | Some harness crashes (FK and type mismatches) may not reproduce on a production-shaped schema | Phase 1: build the fixture through the production path (migrate deploy + boot heal) for harness runs. **Phase 1.0:** done for the security suite (Mode B, `09` §2.2). `migrate deploy` alone fails from empty (MIG-01). The `db push` schema differs from the production-shaped one by +615/−10 schema lines (FIX-02). The Phase 0 harness crashes have **not** been re-run on Mode B (out of Phase 1.0 scope). |
 | E-5 | No unit/e2e framework; no frontend type check; no lint config | New behaviour cannot be regression-tested with existing tooling | `06` §2 proposes a minimal test setup (needs approval: it adds dev dependencies) |
-| E-6 | Live HTTP probe `saas:phase2-diagnostics` needs a deployed instance and a JWT | Not executed | Phase 1 e2e against a locally booted app on the fixture |
+| E-6 | Live HTTP probe `saas:phase2-diagnostics` needs a deployed instance and a JWT | Not executed | Phase 1 e2e against a locally booted app on the fixture. **Phase 1.0:** done by the production-mode suite (`10`); the deployed-instance probe is still not run (no deployment access, by rule). |
 | E-7 | Docker image verification (`backend/scripts/ci/verify-production-image.sh`) not executed | Container build not validated in Phase 0 | Run when CI is available, or locally in a later phase |
 
 ## 8. Reproduction commands (fixture only)
