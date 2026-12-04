@@ -17,6 +17,7 @@ const ALL_ROLES = ['System Admin', 'HR Manager', 'Compliance Officer', 'Recruite
 const WRITE_ROLES = ['System Admin', 'HR Manager'];
 const ADMIN_ROLES = ['System Admin', 'HR Manager'];
 
+import { documentPrincipal } from '../documents/document-access.policy';
 @ApiTags('Employees')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -132,8 +133,8 @@ export class EmployeesController {
   @Roles(...ALL_ROLES)
   @RequirePermission('employees:read')
   @ApiOperation({ summary: 'Get employee documents (active by default; ?archived=archived|all for history)' })
-  getDocuments(@Param('id') id: string, @Query('archived') archived?: string) {
-    return this.employeesService.getDocuments(id, archived);
+  getDocuments(@Param('id') id: string, @Query('archived') archived: string | undefined, @CurrentUser() user: any) {
+    return this.employeesService.getDocuments(id, archived, user, documentPrincipal(user));
   }
 
   @Get(':id/workflow')
@@ -146,13 +147,17 @@ export class EmployeesController {
   @Roles(...ALL_ROLES)
   @RequirePermission('employees:read')
   @ApiOperation({ summary: 'Get employee compliance status' })
-  getCompliance(@Param('id') id: string) { return this.employeesService.getCompliance(id); }
+  getCompliance(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.employeesService.getCompliance(id, user, documentPrincipal(user));
+  }
 
   @Get(':id/certifications')
   @Roles(...ALL_ROLES)
   @RequirePermission('employees:read')
   @ApiOperation({ summary: 'Get employee certifications' })
-  getCertifications(@Param('id') id: string) { return this.employeesService.getCertifications(id); }
+  getCertifications(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.employeesService.getCertifications(id, user, documentPrincipal(user));
+  }
 
   @Get(':id/training')
   @Roles(...ALL_ROLES)

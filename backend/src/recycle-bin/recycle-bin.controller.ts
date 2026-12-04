@@ -7,6 +7,7 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { documentPrincipal } from '../documents/document-access.policy';
 import { RecycleBinService } from './recycle-bin.service';
 import { RestoreService } from './restore.service';
 import { HardDeleteService } from './hard-delete.service';
@@ -34,16 +35,16 @@ export class RecycleBinController {
   @Roles('System Admin', 'HR Manager', 'Compliance Officer')
   @RequirePermission('recycle-bin:read')
   @ApiOperation({ summary: 'List soft-deleted records across all (or a single) entity type' })
-  findAll(@Query() filter: ListDeletedDto) {
-    return this.recycleBin.findAll(filter);
+  findAll(@Query() filter: ListDeletedDto, @CurrentUser() user: any) {
+    return this.recycleBin.findAll(filter, documentPrincipal(user));
   }
 
   @Get('counts')
   @Roles('System Admin', 'HR Manager', 'Compliance Officer')
   @RequirePermission('recycle-bin:read')
   @ApiOperation({ summary: 'Return count of deleted records per entity type' })
-  getCounts() {
-    return this.recycleBin.getEntityCounts();
+  getCounts(@CurrentUser() user: any) {
+    return this.recycleBin.getEntityCounts(documentPrincipal(user));
   }
 
   // ── Record detail ─────────────────────────────────────────────────────────
@@ -52,16 +53,16 @@ export class RecycleBinController {
   @Roles('System Admin', 'HR Manager', 'Compliance Officer')
   @RequirePermission('recycle-bin:read')
   @ApiOperation({ summary: 'Get related soft-deleted records for a deleted entity' })
-  getRelated(@Param('entityType') entityType: string, @Param('id') id: string) {
-    return this.recycleBin.getRelatedDeletedData(entityType.toUpperCase(), id);
+  getRelated(@Param('entityType') entityType: string, @Param('id') id: string, @CurrentUser() user: any) {
+    return this.recycleBin.getRelatedDeletedData(entityType.toUpperCase(), id, documentPrincipal(user));
   }
 
   @Get(':entityType/:id/preview-hard-delete')
   @Roles('System Admin', 'HR Manager', 'Compliance Officer')
   @RequirePermission('recycle-bin:read')
   @ApiOperation({ summary: 'Preview what will be permanently deleted' })
-  previewHardDelete(@Param('entityType') entityType: string, @Param('id') id: string) {
-    return this.recycleBin.previewHardDelete(entityType.toUpperCase(), id);
+  previewHardDelete(@Param('entityType') entityType: string, @Param('id') id: string, @CurrentUser() user: any) {
+    return this.recycleBin.previewHardDelete(entityType.toUpperCase(), id, documentPrincipal(user));
   }
 
   // ── Restore ───────────────────────────────────────────────────────────────
@@ -76,7 +77,7 @@ export class RecycleBinController {
     @Body() dto: RestoreDto,
     @CurrentUser() user: any,
   ) {
-    return this.restore.restore(entityType.toUpperCase(), id, user?.id, dto.withRelated ?? false, dto.reason);
+    return this.restore.restore(entityType.toUpperCase(), id, documentPrincipal(user), dto.withRelated ?? false, dto.reason);
   }
 
   // ── Hard Delete ───────────────────────────────────────────────────────────
@@ -91,7 +92,7 @@ export class RecycleBinController {
     @Body() dto: HardDeleteDto,
     @CurrentUser() user: any,
   ) {
-    return this.hardDelete.execute(entityType.toUpperCase(), id, user?.id, dto.reason);
+    return this.hardDelete.execute(entityType.toUpperCase(), id, documentPrincipal(user), dto.reason);
   }
 
   // ── Database Cleanup ──────────────────────────────────────────────────────

@@ -39,6 +39,7 @@ import { DocumentIdService } from '../../../src/documents/document-id.service';
 import {
   TenantContext, withRequestContext, newRequestId,
 } from '../../../src/saas/context/als';
+import { harnessDocumentCaller } from '../harness-document-caller';
 
 autoLoadEnv(__filename);
 
@@ -118,7 +119,7 @@ async function main(): Promise<void> {
           TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
           await svc.create(
             { name: 'cross-tenant-attempt', documentTypeId: DOC_TYPE_ID, entityType: 'EMPLOYEE', entityId: TENANT_B_EMP_ID } as any,
-            fileFixture, SYS_USER_ID,
+            fileFixture, harnessDocumentCaller(SYS_USER_ID),
           );
         });
         leaked = true;
@@ -144,7 +145,7 @@ async function main(): Promise<void> {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
         return svc.create(
           { name: 'iso-doc-A', documentTypeId: DOC_TYPE_ID, entityType: 'EMPLOYEE', entityId: TENANT_A_EMP_ID } as any,
-          fileFixture, SYS_USER_ID,
+          fileFixture, harnessDocumentCaller(SYS_USER_ID),
         );
       });
       createdIds.push(created.id);
@@ -171,24 +172,24 @@ async function main(): Promise<void> {
 
       let upL = false; try { await withRequestContext({ requestId: newRequestId() }, async () => {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-        await svc.update(TENANT_B_DOC_ID, { notes: 'A-trying-to-update-B' }, SYS_USER_ID);
+        await svc.update(TENANT_B_DOC_ID, { notes: 'A-trying-to-update-B' }, harnessDocumentCaller(SYS_USER_ID));
       }); upL = true; } catch { upL = false; }
 
       let veL = false; try { await withRequestContext({ requestId: newRequestId() }, async () => {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-        await svc.verify(TENANT_B_DOC_ID, { action: 'VERIFY' as any }, SYS_USER_ID);
+        await svc.verify(TENANT_B_DOC_ID, { action: 'VERIFY' as any }, harnessDocumentCaller(SYS_USER_ID));
       }); veL = true; } catch { veL = false; }
 
       const renewUploadsBefore = counters.uploads;
       let reL = false; try { await withRequestContext({ requestId: newRequestId() }, async () => {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-        await svc.renew(TENANT_B_DOC_ID, { name: 'A-renew-B' } as any, fileFixture, SYS_USER_ID);
+        await svc.renew(TENANT_B_DOC_ID, { name: 'A-renew-B' } as any, fileFixture, harnessDocumentCaller(SYS_USER_ID));
       }); reL = true; } catch { reL = false; }
       const renewUploadDelta = counters.uploads - renewUploadsBefore;
 
       let rmL = false; try { await withRequestContext({ requestId: newRequestId() }, async () => {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-        await svc.remove(TENANT_B_DOC_ID, SYS_USER_ID);
+        await svc.remove(TENANT_B_DOC_ID, harnessDocumentCaller(SYS_USER_ID));
       }); rmL = true; } catch { rmL = false; }
 
       const after: any = await (prisma as any).document.findUnique({ where: { id: TENANT_B_DOC_ID } });
@@ -224,7 +225,7 @@ async function main(): Promise<void> {
     try {
       const expiring = await withRequestContext({ requestId: newRequestId() }, async () => {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-        return svc.getExpiringDocuments(365);
+        return svc.getExpiringDocuments(365, harnessDocumentCaller());
       });
       const ids = expiring.map((d: any) => d.id);
       out.push({
@@ -245,7 +246,7 @@ async function main(): Promise<void> {
       const before: any = await (prisma as any).document.findUnique({ where: { id: TENANT_B_DOC_ID } });
       let mutated = false;
       try {
-        const u = await svc.update(TENANT_B_DOC_ID, { notes: 'legacy-no-tenant-gate' }, SYS_USER_ID);
+        const u = await svc.update(TENANT_B_DOC_ID, { notes: 'legacy-no-tenant-gate' }, harnessDocumentCaller(SYS_USER_ID));
         mutated = (u as any).notes === 'legacy-no-tenant-gate';
       } catch { mutated = false; }
       if (mutated && before) {

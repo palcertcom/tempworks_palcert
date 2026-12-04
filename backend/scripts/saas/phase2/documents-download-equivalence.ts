@@ -32,6 +32,7 @@ import { TenantAuditLogService } from '../../../src/saas/audit/tenant-audit-log.
 import { DocumentsService } from '../../../src/documents/documents.service';
 import { DocumentIdService } from '../../../src/documents/document-id.service';
 import { TenantContext, withRequestContext, newRequestId } from '../../../src/saas/context/als';
+import { harnessDocumentCaller } from '../harness-document-caller';
 
 autoLoadEnv(__filename);
 
@@ -107,7 +108,7 @@ async function main(): Promise<void> {
     const counters = { uploads: 0, downloads: 0 };
     const svc = makeService(prisma, pilot, counters);
     try {
-      const r = await svc.readDocumentBytes(TENANT_A_DOC_ID_1);
+      const r = await svc.readDocumentBytes(TENANT_A_DOC_ID_1, harnessDocumentCaller());
       const shape = Buffer.isBuffer(r.buffer) && typeof r.mimeType === 'string' && typeof r.name === 'string';
       return { shape, downloads: counters.downloads };
     } finally { (svc as any).__restoreFetch?.(); await prisma.$disconnect(); }
@@ -121,7 +122,7 @@ async function main(): Promise<void> {
     try {
       return await withRequestContext({ requestId: newRequestId() }, async () => {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-        const r = await svc.readDocumentBytes(TENANT_A_DOC_ID_1);
+        const r = await svc.readDocumentBytes(TENANT_A_DOC_ID_1, harnessDocumentCaller());
         const shape = Buffer.isBuffer(r.buffer) && typeof r.mimeType === 'string' && typeof r.name === 'string';
         return { shape, downloads: counters.downloads };
       });
@@ -148,7 +149,7 @@ async function main(): Promise<void> {
     const counters = { uploads: 0, downloads: 0 };
     const svc = makeService(prisma, pilot, counters);
     try {
-      const buf = await svc.createBulkDownloadArchive([TENANT_A_DOC_ID_1, TENANT_A_DOC_ID_2]);
+      const buf = await svc.createBulkDownloadArchive([TENANT_A_DOC_ID_1, TENANT_A_DOC_ID_2], harnessDocumentCaller());
       const zip = new AdmZip(buf);
       return { entries: zip.getEntries().length, downloads: counters.downloads };
     } finally { (svc as any).__restoreFetch?.(); await prisma.$disconnect(); }
@@ -162,7 +163,7 @@ async function main(): Promise<void> {
     try {
       return await withRequestContext({ requestId: newRequestId() }, async () => {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-        const buf = await svc.createBulkDownloadArchive([TENANT_A_DOC_ID_1, TENANT_A_DOC_ID_2]);
+        const buf = await svc.createBulkDownloadArchive([TENANT_A_DOC_ID_1, TENANT_A_DOC_ID_2], harnessDocumentCaller());
         const zip = new AdmZip(buf);
         return { entries: zip.getEntries().length, downloads: counters.downloads };
       });
@@ -187,7 +188,7 @@ async function main(): Promise<void> {
     const flags = new FeatureFlagsService();
     const pilot = new PilotPrismaAccessor(prisma, new TenantPrismaService(prisma, flags), flags);
     const svc = makeService(prisma, pilot, { uploads: 0, downloads: 0 });
-    try { await svc.readDocumentBytes('00000000-0000-0000-0000-deaddeaddead'); }
+    try { await svc.readDocumentBytes('00000000-0000-0000-0000-deaddeaddead', harnessDocumentCaller()); }
     catch (e) { lErr = (e as Error).constructor.name; }
     finally { (svc as any).__restoreFetch?.(); await prisma.$disconnect(); }
   });
@@ -199,7 +200,7 @@ async function main(): Promise<void> {
     try {
       await withRequestContext({ requestId: newRequestId() }, async () => {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-        await svc.readDocumentBytes('00000000-0000-0000-0000-deaddeaddead');
+        await svc.readDocumentBytes('00000000-0000-0000-0000-deaddeaddead', harnessDocumentCaller());
       });
     } catch (e) { pErr = (e as Error).constructor.name; }
     finally { (svc as any).__restoreFetch?.(); await prisma.$disconnect(); }
@@ -218,7 +219,7 @@ async function main(): Promise<void> {
     const counters = { uploads: 0, downloads: 0 };
     const svc = makeService(prisma, pilot, counters);
     try {
-      const buf = await svc.createBulkDownloadArchive([]);
+      const buf = await svc.createBulkDownloadArchive([], harnessDocumentCaller());
       const zip = new AdmZip(buf);
       return { entries: zip.getEntries().length, downloads: counters.downloads };
     } finally { (svc as any).__restoreFetch?.(); await prisma.$disconnect(); }
@@ -232,7 +233,7 @@ async function main(): Promise<void> {
     try {
       return await withRequestContext({ requestId: newRequestId() }, async () => {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-        const buf = await svc.createBulkDownloadArchive([]);
+        const buf = await svc.createBulkDownloadArchive([], harnessDocumentCaller());
         const zip = new AdmZip(buf);
         return { entries: zip.getEntries().length, downloads: counters.downloads };
       });

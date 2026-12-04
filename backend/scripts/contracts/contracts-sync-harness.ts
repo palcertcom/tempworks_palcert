@@ -18,6 +18,7 @@
 /* eslint-disable no-console */
 import { ContractsService } from '../../src/contracts/contracts.service';
 import { decodeUploadFilename } from '../../src/common/storage/multer.config';
+import { harnessDocumentCaller } from '../saas/harness-document-caller';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -108,6 +109,22 @@ function makeService(fix: Fixture) {
       findUnique: async (_q: any) => (fix.settingValue != null ? { value: fix.settingValue } : null),
     },
     auditLog: { create: async () => undefined },
+    // Phase 1.1-B — the central document policy reads owner/document facts
+    // with raw SQL. Minimal in-memory answer for the two queries it issues
+    // against this stub (employee owner tenant, document facts).
+    $queryRaw: async (q: any) => {
+      const sql: string = (q?.strings ?? []).join('?');
+      const id = q?.values?.[0];
+      if (/FROM "employees"/.test(sql) && !/FROM "documents"/.test(sql)) {
+        const e = fix.employees.find(x => x.id === id);
+        return e ? [{ t: null }] : [];
+      }
+      if (/FROM "documents" WHERE "id"/.test(sql)) {
+        const d = fix.documents.find(x => x.id === id);
+        return d ? [{ id: d.id, entityType: d.entityType, entityId: d.entityId, tenantId: d.tenantId, deletedAt: d.deletedAt }] : [];
+      }
+      throw new Error(`harness $queryRaw: unexpected query ${sql.slice(0, 80)}`);
+    },
   };
   // Pilot inactive → legacy behaviour (scope.tenantWhere()/tenantData() = {}).
   const pilot: any = {
@@ -134,7 +151,7 @@ async function main() {
       ],
     };
     const { svc } = makeService(fix);
-    const list = await svc.list('e1');
+    const list = await svc.list('e1', harnessDocumentCaller());
     check('list: chronological (oldest first)', list[0].id === 'c1' && list[1].id === 'c2' && list[2].id === 'c3');
     check('status: past end → ENDED', list[0].status === 'ENDED', list[0].status);
     check('status: spanning now → ACTIVE', list[1].status === 'ACTIVE', list[1].status);

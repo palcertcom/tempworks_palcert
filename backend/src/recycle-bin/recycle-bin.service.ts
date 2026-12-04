@@ -5,6 +5,7 @@ import { PaginatedResponse } from '../common/dto/pagination-response.dto';
 import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
 import { getPilotScope, PilotScope } from '../saas/prisma/tenant-pilot-scope';
 import { isTenantScopedEntity } from './tenant-scope-map';
+import { DocumentAccessPolicy, DocumentCaller } from '../documents/document-access.policy';
 
 // ── Deletion policy registry ──────────────────────────────────────────────────
 // Defines what operations are permitted per entity type.
@@ -149,7 +150,17 @@ export class RecycleBinService {
   constructor(
     private legacyPrisma: PrismaService,
     private pilot: PilotPrismaAccessor,
-  ) {}
+  ) {
+    this.documentAccess = new DocumentAccessPolicy(legacyPrisma);
+  }
+
+  /**
+   * Phase 1.1-B (SEC-07) — recycle-bin DOCUMENT rows follow the central
+   * document policy (owner-authoritative tenant scope) in every mode. The
+   * other entity types keep their existing (pilot) scoping: they are not
+   * document paths (SEC-03 / SEC-07 remain open for them, doc 22).
+   */
+  private readonly documentAccess: DocumentAccessPolicy;
 
   /** Pilot-aware Prisma surface for tenant-scoped reads/writes. */
   private get prisma(): PrismaService {
@@ -169,14 +180,15 @@ export class RecycleBinService {
 
   // ── Public API ──────────────────────────────────────────────────────────────
 
-  async findAll(filter: ListDeletedDto): Promise<PaginatedResponse<DeletedRecord>> {
+  async findAll(filter: ListDeletedDto, caller: DocumentCaller): Promise<PaginatedResponse<DeletedRecord>> {
     const { page = 1, limit = 20, sortOrder = 'desc', entityType } = filter;
+    const docScope = await this.documentAccess.listScope(caller);
 
     let records: DeletedRecord[] = [];
 
     if (entityType) {
       // Single entity type — paginate properly
-      return this.findByEntityType(entityType, filter);
+      return this.findByEntityType(entityType, filter, docScope);
     }
 
     // All entity types — load up to 50 per type and combine. Each
@@ -197,7 +209,7 @@ export class RecycleBinService {
       safeList(this.getDeletedEmployees(filter, 50)),
       safeList(this.getDeletedUsers(filter, 50)),
       safeList(this.getDeletedAgencies(filter, 50)),
-      safeList(this.getDeletedDocuments(filter, 50)),
+      safeList(this.getDeletedDocuments(filter, 50, docScope)),
       safeList(this.getDeletedDocumentTypes(filter, 50)),
       safeList(this.getDeletedJobAds(filter, 50)),
       safeList(this.getDeletedJobTypes(filter, 50)),
@@ -254,7 +266,8 @@ export class RecycleBinService {
     return PaginatedResponse.create(data, total, Number(page), Number(limit));
   }
 
-  async getEntityCounts(): Promise<Record<string, number>> {
+  async getEntityCounts(caller: DocumentCaller): Promise<Record<string, number>> {
+    const docScope = await this.documentAccess.listScope(caller);
     // Each count is wrapped so that a missing table/column on a fresh
     // deploy (Prisma P2021/P2022) reports zero instead of crashing the
     // whole listing.
@@ -272,7 +285,7 @@ export class RecycleBinService {
       safeCount(this.prisma.employee.count({ where: { deletedAt: { not: null }, ...this.tenantWhereFor('EMPLOYEE') } })),  // @tenant-reviewed: phase211-pilot-scope
       safeCount(this.prisma.user.count({ where: { deletedAt: { not: null } } })), // @tenant-reviewed: phase211-global (User has no tenantId)
       safeCount(this.prisma.agency.count({ where: { deletedAt: { not: null }, ...this.tenantWhereFor('AGENCY') } })),     // @tenant-reviewed: phase211-pilot-scope
-      safeCount(this.prisma.document.count({ where: { deletedAt: { not: null }, ...this.tenantWhereFor('DOCUMENT') } })), // @tenant-reviewed: phase211-pilot-scope
+      safeCount(this.prisma.document.count({ where: { deletedAt: { not: null }, ...this.tenantWhereFor('DOCUMENT'), AND: [docScope] } })),
       safeCount(this.prisma.documentType.count({ where: { deletedAt: { not: null } } })), // @tenant-reviewed: phase211-global (DocumentType is global catalog)
       safeCount(this.prisma.jobAd.count({ where: { deletedAt: { not: null }, ...this.tenantWhereFor('JOB_AD') } })),       // @tenant-reviewed: phase211-pilot-scope
       safeCount(this.prisma.jobType.count({ where: { deletedAt: { not: null } } })),
@@ -311,7 +324,7 @@ export class RecycleBinService {
     };
   }
 
-  async getRelatedDeletedData(entityType: string, id: string): Promise<{
+  async getRelatedDeletedData(entityType: string, id: string, caller: DocumentCaller): Promise<{
     relatedRecords: DeletedRecord[];
     summary: Record<string, number>;
   }> {
@@ -321,8 +334,9 @@ export class RecycleBinService {
     if (entityType === 'APPLICANT' || entityType === 'EMPLOYEE') {
       const entityTypeEnum = entityType === 'APPLICANT' ? 'APPLICANT' : 'EMPLOYEE';
 
-      const docs = await this.prisma.document.findMany({ // @tenant-reviewed: phase211-pilot-scope
-        where: { entityId: id, entityType: entityTypeEnum as any, deletedAt: { not: null }, ...this.tenantWhereFor('DOCUMENT') },
+      const docScope = await this.documentAccess.listScope(caller);
+      const docs = await this.prisma.document.findMany({
+        where: { entityId: id, entityType: entityTypeEnum as any, deletedAt: { not: null }, ...this.tenantWhereFor('DOCUMENT'), AND: [docScope] },
         include: { documentType: { select: { name: true } }, uploadedBy: { select: { firstName: true, lastName: true } } },
       });
       const financials = await this.prisma.financialRecord.findMany({ // @tenant-reviewed: phase211-pilot-scope
@@ -361,7 +375,7 @@ export class RecycleBinService {
     };
   }
 
-  async previewHardDelete(entityType: string, id: string): Promise<{
+  async previewHardDelete(entityType: string, id: string, caller: DocumentCaller): Promise<{
     canDelete: boolean;
     blockedReason?: string;
     willDelete: Record<string, number>;
@@ -423,6 +437,8 @@ export class RecycleBinService {
         break;
       }
       case 'DOCUMENT': {
+        // Phase 1.1-B — a foreign document is "not found"; a live one cannot be previewed for permanent deletion.
+        await this.documentAccess.authorize(caller, id, 'hard-delete');
         willDelete.complianceAlerts = await this.prisma.complianceAlert.count({ where: { documentId: id } }); // @tenant-reviewed: phase211-pilot-scope (or global; spread is tenantWhereFor)
         willDelete.document = 1;
         break;
@@ -517,7 +533,7 @@ export class RecycleBinService {
 
   // ── Entity-type queries ─────────────────────────────────────────────────────
 
-  private async findByEntityType(entityType: string, filter: ListDeletedDto): Promise<PaginatedResponse<DeletedRecord>> {
+  private async findByEntityType(entityType: string, filter: ListDeletedDto, docScope: Record<string, any>): Promise<PaginatedResponse<DeletedRecord>> {
     const { page = 1, limit = 20, sortOrder = 'desc' } = filter;
     const skip = (Number(page) - 1) * Number(limit);
 
@@ -562,9 +578,9 @@ export class RecycleBinService {
         break;
       }
       case 'DOCUMENT': {
-        const where = this.buildDocumentWhere(filter);
+        const where = this.buildDocumentWhere(filter, docScope);
         [data, total] = await Promise.all([
-          this.prisma.document.findMany({ // @tenant-reviewed: phase211-pilot-scope (or global; spread is tenantWhereFor)
+          this.prisma.document.findMany({
             where, orderBy: { deletedAt: sortOrder }, skip, take: Number(limit),
             include: { documentType: { select: { name: true } }, uploadedBy: { select: { firstName: true, lastName: true } } },
           }).then(rs => rs.map(r => this.mapDocument(r))),
@@ -715,8 +731,8 @@ export class RecycleBinService {
     return rs.map(r => this.mapAgency(r));
   }
 
-  private async getDeletedDocuments(f: ListDeletedDto, max: number) {
-    const where = this.buildDocumentWhere(f);
+  private async getDeletedDocuments(f: ListDeletedDto, max: number, docScope: Record<string, any>) {
+    const where = this.buildDocumentWhere(f, docScope);
     const rs = await this.prisma.document.findMany({ // @tenant-reviewed: phase211-pilot-scope (or global; spread is tenantWhereFor)
       where, orderBy: { deletedAt: 'desc' }, take: max,
       include: { documentType: { select: { name: true } }, uploadedBy: { select: { firstName: true, lastName: true } } },
@@ -893,7 +909,7 @@ export class RecycleBinService {
     return { ...w, ...this.tenantWhereFor('AGENCY') };
   }
 
-  private buildDocumentWhere(f: ListDeletedDto) {
+  private buildDocumentWhere(f: ListDeletedDto, docScope: Record<string, any>) {
     const w = this.baseDeletedWhere(f);
     if (f.search) {
       w.OR = [
@@ -902,7 +918,7 @@ export class RecycleBinService {
         { documentNumber: { contains: f.search, mode: 'insensitive' } },
       ];
     }
-    return { ...w, ...this.tenantWhereFor('DOCUMENT') };
+    return { ...w, ...this.tenantWhereFor('DOCUMENT'), AND: [docScope] };
   }
 
   private buildDocumentTypeWhere(f: ListDeletedDto) {

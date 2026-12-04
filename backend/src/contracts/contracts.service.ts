@@ -5,6 +5,7 @@ import { getPilotScope, PilotScope } from '../saas/prisma/tenant-pilot-scope';
 import { CreateContractDto, UpdateContractDto } from './dto/contract.dto';
 import { DocumentsService } from '../documents/documents.service';
 import { decodeUploadFilename } from '../common/storage/multer.config';
+import { DocumentAccessPolicy, DocumentCaller, actorIdOf } from '../documents/document-access.policy';
 
 /**
  * Employment Contracts — first-class contract records for an employee.
@@ -43,7 +44,12 @@ export class ContractsService {
     // Optional keeps harness scripts that build ContractsService
     // directly working.
     @Optional() @Inject(forwardRef(() => DocumentsService)) private documents?: DocumentsService,
-  ) {}
+  ) {
+    this.access = new DocumentAccessPolicy(legacyPrisma);
+  }
+
+  /** Phase 1.1-B — the central document access policy (employee owner gate, document links). */
+  private readonly access: DocumentAccessPolicy;
 
   private get prisma(): PrismaService {
     return this.pilot.client();
@@ -69,19 +75,47 @@ export class ContractsService {
     return 'ACTIVE';
   }
 
-  private async assertEmployeeExists(employeeId: string, scope: PilotScope): Promise<void> {
-    const emp = await this.prisma.employee.findFirst({ // @tenant-reviewed: contracts-pilot-scope (parent gate)
+  /**
+   * Phase 1.1-B (SEC-18, SEC-31 — contract attachments) — the employee must
+   * exist, be live and belong to the caller's selected tenant (platform:
+   * any), decided by the central document policy in every mode (the pilot
+   * predicate alone is inert in production).
+   */
+  private async assertEmployeeAccess(employeeId: string, scope: PilotScope, caller: DocumentCaller): Promise<void> {
+    const emp = await this.prisma.employee.findFirst({
       where: { id: employeeId, deletedAt: null, ...scope.tenantWhere() },
       select: { id: true },
     });
     if (!emp) throw new NotFoundException(`Employee ${employeeId} not found`);
+    try {
+      await this.access.assertCanAttach(caller, 'EMPLOYEE', employeeId);
+    } catch {
+      throw new NotFoundException(`Employee ${employeeId} not found`);
+    }
+  }
+
+  /**
+   * SEC-18 — a contract may only link a live document that the caller may
+   * read AND that belongs to the same employee. Anything else is refused;
+   * a foreign document is reported as not found.
+   */
+  private async assertLinkableDocument(caller: DocumentCaller, employeeId: string, documentId: string | null | undefined): Promise<void> {
+    if (!documentId) return;
+    const { doc } = await this.access.authorize(caller, documentId, 'link');
+    if (doc.entityType !== 'EMPLOYEE' || doc.entityId !== employeeId) {
+      throw new BadRequestException({
+        code: 'CONTRACT.DOCUMENT_NOT_LINKABLE',
+        message: 'The document does not belong to this employee',
+        params: { documentId },
+      });
+    }
   }
 
   /** Chronological timeline — oldest contract first so the sequence
    *  reads top-to-bottom as the employment history unfolds. */
-  async list(employeeId: string) {
+  async list(employeeId: string, caller: DocumentCaller) {
     const scope = this.scope();
-    await this.assertEmployeeExists(employeeId, scope);
+    await this.assertEmployeeAccess(employeeId, scope, caller);
     const rows = await (this.prisma as any).employmentContract.findMany({ // @tenant-reviewed: contracts-pilot-scope
       where: { employeeId, deletedAt: null, ...scope.tenantWhere() },
       orderBy: [{ startDate: 'asc' }, { createdAt: 'asc' }],
@@ -95,9 +129,11 @@ export class ContractsService {
     }));
   }
 
-  async create(employeeId: string, dto: CreateContractDto, actorId?: string) {
+  async create(employeeId: string, dto: CreateContractDto, caller: DocumentCaller) {
+    const actorId = actorIdOf(caller);
     const scope = this.scope();
-    await this.assertEmployeeExists(employeeId, scope);
+    await this.assertEmployeeAccess(employeeId, scope, caller);
+    await this.assertLinkableDocument(caller, employeeId, dto.documentId);
     const start = new Date(dto.startDate);
     const end = dto.endDate ? new Date(dto.endDate) : null;
     const entry = await (this.prisma as any).employmentContract.create({ // @tenant-reviewed: contracts-pilot-scope
@@ -149,7 +185,7 @@ export class ContractsService {
    *  return the created document id. */
   private async uploadContractDocument(
     employeeId: string, file: Express.Multer.File,
-    startDate: string, endDate: string | null | undefined, actorId?: string,
+    startDate: string, endDate: string | null | undefined, caller: DocumentCaller,
   ): Promise<string> {
     if (!this.documents) {
       throw new BadRequestException('Document upload is not available in this context.');
@@ -165,8 +201,7 @@ export class ContractsService {
         expiryDate: endDate || undefined,
       } as any,
       file,
-      actorId ?? '',
-      undefined,
+      caller,
       { skipContractSync: true }, // we link the contract explicitly below
     );
     return (doc as any).id as string;
@@ -174,19 +209,20 @@ export class ContractsService {
 
   /** Add a contract AND attach its uploaded document in one step. */
   async createWithDocument(
-    employeeId: string, dto: CreateContractDto, file: Express.Multer.File, actorId?: string,
+    employeeId: string, dto: CreateContractDto, file: Express.Multer.File, caller: DocumentCaller,
   ) {
     const scope = this.scope();
-    await this.assertEmployeeExists(employeeId, scope);
-    const documentId = await this.uploadContractDocument(employeeId, file, dto.startDate, dto.endDate, actorId);
-    return this.create(employeeId, { ...dto, documentId }, actorId);
+    await this.assertEmployeeAccess(employeeId, scope, caller);
+    const documentId = await this.uploadContractDocument(employeeId, file, dto.startDate, dto.endDate, caller);
+    return this.create(employeeId, { ...dto, documentId }, caller);
   }
 
   /** Update a contract; when a file is provided, upload it and relink. */
   async updateWithDocument(
-    employeeId: string, contractId: string, dto: UpdateContractDto, file: Express.Multer.File, actorId?: string,
+    employeeId: string, contractId: string, dto: UpdateContractDto, file: Express.Multer.File, caller: DocumentCaller,
   ) {
     const scope = this.scope();
+    await this.assertEmployeeAccess(employeeId, scope, caller);
     const existing = await (this.prisma as any).employmentContract.findFirst({ // @tenant-reviewed: contracts-pilot-scope
       where: { id: contractId, employeeId, deletedAt: null, ...scope.tenantWhere() },
       select: { id: true },
@@ -195,12 +231,15 @@ export class ContractsService {
     const startForDoc = dto.startDate ?? (await (this.prisma as any).employmentContract.findUnique({
       where: { id: contractId }, select: { startDate: true },
     }))?.startDate?.toISOString?.() ?? new Date().toISOString();
-    const documentId = await this.uploadContractDocument(employeeId, file, startForDoc, dto.endDate, actorId);
-    return this.update(employeeId, contractId, { ...dto, documentId }, actorId);
+    const documentId = await this.uploadContractDocument(employeeId, file, startForDoc, dto.endDate, caller);
+    return this.update(employeeId, contractId, { ...dto, documentId }, caller);
   }
 
-  async update(employeeId: string, contractId: string, dto: UpdateContractDto, actorId?: string) {
+  async update(employeeId: string, contractId: string, dto: UpdateContractDto, caller: DocumentCaller) {
+    const actorId = actorIdOf(caller);
     const scope = this.scope();
+    await this.assertEmployeeAccess(employeeId, scope, caller);
+    if (dto.documentId) await this.assertLinkableDocument(caller, employeeId, dto.documentId);
     const existing = await (this.prisma as any).employmentContract.findFirst({ // @tenant-reviewed: contracts-pilot-scope
       where: { id: contractId, employeeId, deletedAt: null, ...scope.tenantWhere() },
     });
@@ -225,8 +264,10 @@ export class ContractsService {
     return updated;
   }
 
-  async remove(employeeId: string, contractId: string, actorId?: string) {
+  async remove(employeeId: string, contractId: string, caller: DocumentCaller) {
+    const actorId = actorIdOf(caller);
     const scope = this.scope();
+    await this.assertEmployeeAccess(employeeId, scope, caller);
     const existing = await (this.prisma as any).employmentContract.findFirst({ // @tenant-reviewed: contracts-pilot-scope
       where: { id: contractId, employeeId, deletedAt: null, ...scope.tenantWhere() },
     });

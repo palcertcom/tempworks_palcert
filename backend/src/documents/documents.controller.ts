@@ -1,7 +1,7 @@
 import {
   Controller, Get, Post, Body, Patch, Param, Delete,
   Query, UseGuards, HttpCode, HttpStatus, UseInterceptors,
-  UploadedFile, BadRequestException, Res,
+  UploadedFile, BadRequestException, Res, Req, ParseUUIDPipe,
 } from '@nestjs/common';
 import { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -22,6 +22,30 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
+import { documentPrincipal } from './document-access.policy';
+import {
+  BulkDownloadDto, DOCUMENT_EDITABLE_FIELDS, DocTypePermissionDto, UpdateDocumentMetadataDto,
+} from './dto/update-document-metadata.dto';
+
+/**
+ * Phase 1.1-B (SEC-02) — PATCH /documents/:id accepts ONLY the allow-listed
+ * metadata fields. The global ValidationPipe strips unknown keys silently;
+ * for this route an attempt to set a protected field (owner, tenant,
+ * status, verification, file, archive, deletion or audit fields) is
+ * rejected explicitly so it can never look like it succeeded.
+ */
+function rejectProtectedDocumentFields(rawBody: unknown): void {
+  if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) return;
+  const allowed = new Set<string>(DOCUMENT_EDITABLE_FIELDS);
+  const refused = Object.keys(rawBody as Record<string, unknown>).filter((k) => !allowed.has(k));
+  if (refused.length) {
+    throw new BadRequestException({
+      code: 'DOCUMENT.FIELD_NOT_EDITABLE',
+      message: `These fields cannot be changed here: ${refused.join(', ')}`,
+      params: { fields: refused.join(', ') },
+    });
+  }
+}
 
 const fileInterceptor = (_optional = false) =>
   FileInterceptor('file', memoryUpload({
@@ -43,15 +67,15 @@ export class DocumentsController {
   @RequirePermission('documents:read')
   @ApiOperation({ summary: 'Get all documents (filterable, sortable, paginated)' })
   findAll(@Query() filter: FilterDocumentsDto, @CurrentUser() user: any) {
-    return this.documentsService.findAll(filter, user);
+    return this.documentsService.findAll(filter, documentPrincipal(user));
   }
 
   @Get('expiring')
   @Roles('System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Read Only')
   @RequirePermission('documents:read')
   @ApiOperation({ summary: 'Get documents expiring within N days' })
-  getExpiring(@Query('days') days?: number) {
-    return this.documentsService.getExpiringDocuments(days || 30);
+  getExpiring(@Query('days') days: number | undefined, @CurrentUser() user: any) {
+    return this.documentsService.getExpiringDocuments(days || 30, documentPrincipal(user));
   }
 
   @Get('kpis')
@@ -59,7 +83,7 @@ export class DocumentsController {
   @RequirePermission('documents:read')
   @ApiOperation({ summary: 'KPI counters (valid / expiringSoon / expired / pending) for the same scope as findAll' })
   getKpis(@Query() filter: FilterDocumentsDto, @CurrentUser() user: any) {
-    return this.documentsService.getKpis(filter, user);
+    return this.documentsService.getKpis(filter, documentPrincipal(user));
   }
 
   @Get('entity/:entityType/:entityId')
@@ -75,7 +99,7 @@ export class DocumentsController {
     @Query('archived') archived: string | undefined,
     @CurrentUser() user: any,
   ) {
-    return this.documentsService.findByEntity(entityType, entityId, { ...pagination, archived } as any, user);
+    return this.documentsService.findByEntity(entityType, entityId, { ...pagination, archived } as any, documentPrincipal(user));
   }
 
   @Get(':id')
@@ -85,7 +109,7 @@ export class DocumentsController {
   @RequirePermission('documents:read', 'attendance:read')
   @ApiOperation({ summary: 'Get document by internal UUID' })
   findOne(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.documentsService.findOne(id, user);
+    return this.documentsService.findOne(id, documentPrincipal(user));
   }
 
   // ── File proxy ─────────────────────────────────────────────────────────────
@@ -101,7 +125,7 @@ export class DocumentsController {
   @RequirePermission('documents:read', 'attendance:read')
   @ApiOperation({ summary: 'Stream the document file bytes (CORS-safe proxy)' })
   async streamFile(@Param('id') id: string, @Res() res: Response, @CurrentUser() user: any) {
-    const { buffer, mimeType, name } = await this.documentsService.readDocumentBytes(id, user);
+    const { buffer, mimeType, name } = await this.documentsService.readDocumentBytes(id, documentPrincipal(user));
     res.setHeader('Content-Type', mimeType || 'application/octet-stream');
     res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(name)}"`);
     res.setHeader('Content-Length', buffer.length);
@@ -115,9 +139,8 @@ export class DocumentsController {
   @RequirePermission('documents:create')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Download multiple documents as a structured ZIP archive' })
-  async bulkDownload(@Body() dto: { ids: string[] }, @Res() res: Response, @CurrentUser() user: any) {
-    if (!dto.ids?.length) { res.status(400).json({ message: 'No document IDs provided' }); return; }
-    const buffer = await this.documentsService.createBulkDownloadArchive(dto.ids, user);
+  async bulkDownload(@Body() dto: BulkDownloadDto, @Res() res: Response, @CurrentUser() user: any) {
+    const buffer = await this.documentsService.createBulkDownloadArchive(dto.ids, documentPrincipal(user));
     res.setHeader('Content-Type', 'application/zip');
     res.setHeader('Content-Disposition', `attachment; filename="documents_${Date.now()}.zip"`);
     res.setHeader('Content-Length', buffer.length);
@@ -191,7 +214,7 @@ export class DocumentsController {
     @CurrentUser() user: any,
   ) {
     if (!file) throw new BadRequestException({ code: 'GENERIC.FILE_REQUIRED', message: 'File is required' });
-    return this.documentsService.create(dto, file, user.id, user?.tenantId);
+    return this.documentsService.create(dto, file, documentPrincipal(user));
   }
 
   // ── Renew ──────────────────────────────────────────────────────────────────
@@ -211,7 +234,7 @@ export class DocumentsController {
     @Body() dto: RenewDocumentDto,
     @CurrentUser() user: any,
   ) {
-    return this.documentsService.renew(id, dto, file, user.id);
+    return this.documentsService.renew(id, dto, file, documentPrincipal(user));
   }
 
   // ── Verify / reject ────────────────────────────────────────────────────────
@@ -227,7 +250,7 @@ export class DocumentsController {
   @RequirePermission('documents:update')
   @ApiOperation({ summary: 'Verify (approve) or reject a document' })
   verify(@Param('id') id: string, @Body() dto: VerifyDocumentDto, @CurrentUser() user: any) {
-    return this.documentsService.verify(id, dto, user.id);
+    return this.documentsService.verify(id, dto, documentPrincipal(user));
   }
 
   // ── Update metadata ────────────────────────────────────────────────────────
@@ -236,8 +259,9 @@ export class DocumentsController {
   @Roles('System Admin', 'HR Manager', 'Compliance Officer')
   @RequirePermission('documents:update')
   @ApiOperation({ summary: 'Update document metadata' })
-  update(@Param('id') id: string, @Body() dto: Partial<CreateDocumentDto>, @CurrentUser() user: any) {
-    return this.documentsService.update(id, dto, user?.id);
+  update(@Param('id') id: string, @Body() dto: UpdateDocumentMetadataDto, @Req() req: any, @CurrentUser() user: any) {
+    rejectProtectedDocumentFields(req?.body);
+    return this.documentsService.update(id, dto, documentPrincipal(user));
   }
 
   // ── Archive (manual "No longer valid") ─────────────────────────────────────
@@ -248,7 +272,7 @@ export class DocumentsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Archive a document ("No longer valid") — keeps it in history, hides it from active views' })
   archive(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.documentsService.archive(id, user?.id);
+    return this.documentsService.archive(id, documentPrincipal(user));
   }
 
   @Post(':id/unarchive')
@@ -257,7 +281,7 @@ export class DocumentsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Restore an archived document to the active set' })
   unarchive(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.documentsService.unarchive(id, user?.id);
+    return this.documentsService.unarchive(id, documentPrincipal(user));
   }
 
   // ── Delete ─────────────────────────────────────────────────────────────────
@@ -268,7 +292,7 @@ export class DocumentsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Soft-delete a document (System Admin only)' })
   remove(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.documentsService.remove(id, user?.id);
+    return this.documentsService.remove(id, documentPrincipal(user));
   }
 
   // ── Document-type permission matrix ───────────────────────────────────────
@@ -286,9 +310,9 @@ export class DocumentsController {
   @RequirePermission('documents:create')
   @ApiOperation({ summary: 'Set permissions for a role on a specific document type' })
   upsertDocTypePermission(
-    @Param('documentTypeId') documentTypeId: string,
-    @Param('roleId') roleId: string,
-    @Body() body: { canUpload?: boolean; canView?: boolean; canEdit?: boolean; canDelete?: boolean; canRenew?: boolean },
+    @Param('documentTypeId', new ParseUUIDPipe()) documentTypeId: string,
+    @Param('roleId', new ParseUUIDPipe()) roleId: string,
+    @Body() body: DocTypePermissionDto,
   ) {
     return this.documentsService.upsertDocTypePermission(documentTypeId, roleId, body);
   }

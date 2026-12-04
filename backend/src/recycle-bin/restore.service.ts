@@ -7,6 +7,7 @@ import { ENTITY_POLICIES } from './recycle-bin.service';
 import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
 import { getPilotScope } from '../saas/prisma/tenant-pilot-scope';
 import { isTenantScopedEntity } from './tenant-scope-map';
+import { DocumentAccessPolicy, DocumentCaller, actorIdOf } from '../documents/document-access.policy';
 
 export interface RestoreResult {
   success: boolean;
@@ -23,7 +24,12 @@ export class RestoreService {
     private legacyPrisma: PrismaService,
     private auditLog: AuditLogService,
     private pilot: PilotPrismaAccessor,
-  ) {}
+  ) {
+    this.documentAccess = new DocumentAccessPolicy(legacyPrisma);
+  }
+
+  /** Phase 1.1-B (SEC-07) — documents are restored only through the central document policy. */
+  private readonly documentAccess: DocumentAccessPolicy;
 
   /** Pilot-aware client used for the initial ownership probe. The
    *  subsequent transaction always uses `legacyPrisma.$transaction` so
@@ -59,7 +65,8 @@ export class RestoreService {
 
   // ── Main restore entry point ────────────────────────────────────────────────
 
-  async restore(entityType: string, id: string, actorId: string, withRelated: boolean, reason?: string): Promise<RestoreResult> {
+  async restore(entityType: string, id: string, caller: DocumentCaller, withRelated: boolean, reason?: string): Promise<RestoreResult> {
+    const actorId = actorIdOf(caller) as string;
     const policy = ENTITY_POLICIES[entityType];
     if (!policy) {
       throw new BadRequestException(`Unknown entity type: ${entityType}`);
@@ -76,13 +83,22 @@ export class RestoreService {
     // entity belongs to another tenant, raises NotFoundException
     // before any per-entity branch runs.
     await this.assertTenantOwnership(entityType, id);
+    // Phase 1.1-B — restoring a person WITH related records re-activates
+    // their documents: the person must be in the caller's tenant
+    // (owner-authoritative document rule; prevents indirect document
+    // access through the related entity).
+    if (withRelated && (entityType === 'APPLICANT' || entityType === 'EMPLOYEE')) {
+      await this.documentAccess.assertCanAttach(caller, entityType, id).catch(() => {
+        throw new NotFoundException('Record not found in current tenant');
+      });
+    }
 
     switch (entityType) {
       case 'APPLICANT':   return this.restoreApplicant(id, actorId, withRelated, reason);
       case 'EMPLOYEE':    return this.restoreEmployee(id, actorId, withRelated, reason);
       case 'USER':        return this.restoreUser(id, actorId, reason);
       case 'AGENCY':      return this.restoreAgency(id, actorId, reason);
-      case 'DOCUMENT':    return this.restoreDocument(id, actorId, reason);
+      case 'DOCUMENT':    return this.restoreDocument(id, caller, reason);
       case 'DOCUMENT_TYPE': return this.restoreDocumentType(id, actorId, reason);
       case 'JOB_AD':      return this.restoreJobAd(id, actorId, reason);
       case 'JOB_TYPE':    return this.restoreJobType(id, actorId, reason);
@@ -234,19 +250,29 @@ export class RestoreService {
     return { success: true, entityType: 'AGENCY', id, restored: { agency: 1 }, skipped: {}, warnings: [] };
   }
 
-  private async restoreDocument(id: string, actorId: string, reason?: string): Promise<RestoreResult> {
-    const record = await this.legacyPrisma.document.findUnique({ where: { id } }); // @tenant-reviewed: phase211-pilot-scope (ownership pre-checked)
-    if (!record) throw new NotFoundException(`Document ${id} not found`);
-    if (!record.deletedAt) throw new ConflictException('Document is not deleted');
+  private async restoreDocument(id: string, caller: DocumentCaller, reason?: string): Promise<RestoreResult> {
+    const actorId = actorIdOf(caller) as string;
+    // Phase 1.1-B (SEC-07) — decided and written under one lock; a foreign
+    // document is "not found"; a live one is a conflict (unchanged message).
+    const record = await this.documentAccess.withLockedDocument(caller, id, 'restore', async (tx) => {
+      const r = await tx.document.updateMany({
+        where: { id, deletedAt: { not: null } },
+        data: { deletedAt: null, deletedBy: null, deletionReason: null },
+      });
+      if (r.count !== 1) throw new ConflictException('Document is not deleted');
+      return tx.document.findUnique({ where: { id }, select: { entityType: true, entityId: true } });
+    }).catch((err) => {
+      if (err instanceof ConflictException) throw new ConflictException('Document is not deleted');
+      throw err;
+    });
 
     // Verify the parent entity still exists
-    const parentExists = await this.checkParentEntityExists(record.entityType as string, record.entityId);
+    const parentExists = await this.checkParentEntityExists(record!.entityType as string, record!.entityId);
     const warnings: string[] = [];
     if (!parentExists) {
-      warnings.push(`Parent entity (${record.entityType} ${record.entityId}) is soft-deleted or no longer exists.`);
+      warnings.push(`Parent entity (${record!.entityType} ${record!.entityId}) is soft-deleted or no longer exists.`);
     }
 
-    await this.legacyPrisma.document.update({ where: { id }, data: { deletedAt: null, deletedBy: null, deletionReason: null } }); // @tenant-reviewed: phase211-pilot-scope (ownership pre-checked)
     await this.logRestore('DOCUMENT', id, actorId, { document: 1 }, reason).catch(() => {});
     return { success: true, entityType: 'DOCUMENT', id, restored: { document: 1 }, skipped: {}, warnings };
   }

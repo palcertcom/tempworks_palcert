@@ -10,6 +10,7 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { documentPrincipal } from '../documents/document-access.policy';
 
 @ApiTags('Compliance')
 @ApiBearerAuth('access-token')
@@ -22,8 +23,8 @@ export class ComplianceController {
   @Roles('System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Finance', 'Read Only')
   @RequirePermission('compliance:read')
   @ApiOperation({ summary: 'Get compliance dashboard summary' })
-  getDashboard() {
-    return this.complianceService.getDashboard();
+  getDashboard(@CurrentUser() user: any) {
+    return this.complianceService.getDashboard(documentPrincipal(user));
   }
 
   @Get('alerts')
@@ -34,10 +35,11 @@ export class ComplianceController {
   @ApiQuery({ name: 'severity', required: false })
   getAlerts(
     @Query() pagination: PaginationDto,
-    @Query('status') status?: string,
-    @Query('severity') severity?: string,
+    @Query('status') status: string | undefined,
+    @Query('severity') severity: string | undefined,
+    @CurrentUser() user: any,
   ) {
-    return this.complianceService.getAlerts(pagination, status, severity);
+    return this.complianceService.getAlerts(pagination, status, severity, documentPrincipal(user));
   }
 
   @Get('expiring-documents')
@@ -45,8 +47,8 @@ export class ComplianceController {
   @RequirePermission('compliance:read')
   @ApiOperation({ summary: 'Get documents expiring within N days' })
   @ApiQuery({ name: 'days', required: false, description: 'Days threshold (default 30)' })
-  getExpiringDocuments(@Query('days') days?: number) {
-    return this.complianceService.getExpiringDocuments(days || 30);
+  getExpiringDocuments(@Query('days') days: number | undefined, @CurrentUser() user: any) {
+    return this.complianceService.getExpiringDocuments(days || 30, documentPrincipal(user));
   }
 
   @Get('employees/:id')
@@ -54,16 +56,16 @@ export class ComplianceController {
   @RequirePermission('compliance:read')
   @ApiOperation({ summary: 'Get compliance status for a specific employee' })
   @ApiParam({ name: 'id', description: 'Employee UUID' })
-  getEmployeeCompliance(@Param('id') id: string) {
-    return this.complianceService.getEmployeeCompliance(id);
+  getEmployeeCompliance(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.complianceService.getEmployeeCompliance(id, documentPrincipal(user));
   }
 
   @Get('generate-alerts')
   @Roles('System Admin', 'HR Manager', 'Compliance Officer')
   @RequirePermission('compliance:read')
   @ApiOperation({ summary: 'Scan and generate new compliance alerts (admin)' })
-  generateAlerts() {
-    return this.complianceService.generateAlerts();
+  generateAlerts(@CurrentUser() user: any) {
+    return this.complianceService.generateAlerts(documentPrincipal(user));
   }
 
   @Patch('alerts/:id')
@@ -72,6 +74,6 @@ export class ComplianceController {
   @ApiOperation({ summary: 'Update a compliance alert (acknowledge/resolve/dismiss)' })
   @ApiParam({ name: 'id', description: 'ComplianceAlert UUID' })
   updateAlert(@Param('id') id: string, @Body() dto: UpdateAlertDto, @CurrentUser() user: any) {
-    return this.complianceService.updateAlert(id, dto, user?.id);
+    return this.complianceService.updateAlert(id, dto, documentPrincipal(user));
   }
 }

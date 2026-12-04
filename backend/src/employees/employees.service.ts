@@ -12,6 +12,7 @@ import { PaginationDto } from '../common/dto/pagination.dto';
 import { PaginatedResponse } from '../common/dto/pagination-response.dto';
 import * as ExcelJS from 'exceljs';
 import { tServer, ServerLocale } from '../common/i18n/server-translate';
+import { DocumentAccessPolicy, DocumentCaller } from '../documents/document-access.policy';
 
 /**
  * Phase 2.33 — Employees reads-first TenantPrisma pilot.
@@ -38,7 +39,32 @@ export class EmployeesService {
     private storage: StorageService,
     private pilot: PilotPrismaAccessor,
     @Optional() private notifications?: NotificationsService,
-  ) {}
+  ) {
+    this.documentAccess = new DocumentAccessPolicy(legacyPrisma);
+  }
+
+  /** Phase 1.1-B (SEC-07) — document sub-resources decide through the central document policy. */
+  private readonly documentAccess: DocumentAccessPolicy;
+
+  /**
+   * Phase 1.1-B (SEC-07) — gate for /employees/:id/documents|compliance|
+   * certifications. The employee's tenant must be the caller's selected
+   * tenant (platform: any) — the same owner-authoritative rule as the
+   * document endpoints, independent of the inert pilot scope. The existing
+   * agency-actor rules of findOne() still apply on top. Returns the extra
+   * Document predicate for a legacy owner without a tenant.
+   */
+  private async documentOwnerScope(id: string, actor: any, caller: DocumentCaller): Promise<Record<string, any>> {
+    await this.findOne(id, actor);
+    const owner = await this.documentAccess.ownerOf(this.legacyPrisma, 'EMPLOYEE', id);
+    if (caller.kind === 'user' && !caller.platform) {
+      if (!owner.exists || (owner.tenantId && owner.tenantId !== caller.selectedTenantId)) {
+        throw new NotFoundException('Employee not found');
+      }
+      if (!owner.tenantId) return { tenantId: caller.selectedTenantId };
+    }
+    return {};
+  }
 
   /** Same staff group used by the applicants module — HR Manager runs
    *  status transitions; Recruiter wants to know their hires went on
@@ -663,8 +689,8 @@ export class EmployeesService {
     return updated;
   }
 
-  async getDocuments(id: string, archived?: string) {
-    await this.findOne(id);
+  async getDocuments(id: string, archived: string | undefined, actor: any, caller: DocumentCaller) {
+    const column = await this.documentOwnerScope(id, actor, caller);
     // Archive view: default hides archived ("No longer valid") docs so
     // the profile Documents tab shows only the active set. 'archived'
     // shows only archived; 'all' shows both.
@@ -686,6 +712,7 @@ export class EmployeesService {
       where: {
         deletedAt: null,
         ...archivedPredicate,
+        ...column,
         OR: [
           { entityType: 'EMPLOYEE', entityId: id },
           ...(attendanceIds.length
@@ -707,19 +734,19 @@ export class EmployeesService {
     });
   }
 
-  async getCompliance(id: string) {
-    await this.findOne(id);
+  async getCompliance(id: string, actor: any, caller: DocumentCaller) {
+    const column = await this.documentOwnerScope(id, actor, caller);
     const [docs, alerts] = await Promise.all([
-      this.prisma.document.findMany({ where: { entityType: 'EMPLOYEE', entityId: id, deletedAt: null }, include: { documentType: true } }), // @tenant-reviewed: phase233-pilot-scope-precheck
+      this.prisma.document.findMany({ where: { entityType: 'EMPLOYEE', entityId: id, deletedAt: null, ...column }, include: { documentType: true } }),
       this.prisma.complianceAlert.findMany({ where: { entityType: 'EMPLOYEE', entityId: id }, orderBy: { severity: 'desc' } }),               // @tenant-reviewed: phase233-pilot-scope-precheck
     ]);
     return { documents: docs, alerts };
   }
 
-  async getCertifications(id: string) {
-    await this.findOne(id);
-    return this.prisma.document.findMany({ // @tenant-reviewed: phase233-pilot-scope-precheck
-      where: { entityType: 'EMPLOYEE', entityId: id, deletedAt: null, documentType: { category: 'certification' } },
+  async getCertifications(id: string, actor: any, caller: DocumentCaller) {
+    const column = await this.documentOwnerScope(id, actor, caller);
+    return this.prisma.document.findMany({
+      where: { entityType: 'EMPLOYEE', entityId: id, deletedAt: null, ...column, documentType: { category: 'certification' } },
       include: { documentType: true },
       orderBy: { createdAt: 'desc' },
     });

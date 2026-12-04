@@ -11,6 +11,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { ContractsService } from './contracts.service';
 import { CreateContractDto, UpdateContractDto } from './dto/contract.dto';
+import { documentPrincipal } from '../documents/document-access.policy';
 
 const READ_ROLES  = ['System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Finance'];
 const WRITE_ROLES = ['System Admin', 'HR Manager', 'Recruiter'];
@@ -27,8 +28,8 @@ export class ContractsController {
   @RequirePermission('employees:read')
   @ApiOperation({ summary: 'List an employee\'s contracts as a chronological timeline (oldest first)' })
   @ApiParam({ name: 'employeeId' })
-  list(@Param('employeeId') employeeId: string) {
-    return this.service.list(employeeId);
+  list(@Param('employeeId') employeeId: string, @Request() req: any) {
+    return this.service.list(employeeId, documentPrincipal(req.user));
   }
 
   @Post()
@@ -36,7 +37,7 @@ export class ContractsController {
   @RequirePermission('employees:update')
   @ApiOperation({ summary: 'Add a contract record for an employee' })
   create(@Param('employeeId') employeeId: string, @Body() dto: CreateContractDto, @Request() req: any) {
-    return this.service.create(employeeId, dto, req.user?.id);
+    return this.service.create(employeeId, dto, documentPrincipal(req.user));
   }
 
   @Post('with-document')
@@ -52,7 +53,7 @@ export class ContractsController {
     @Request() req: any,
   ) {
     if (!file) throw new BadRequestException('No document file provided');
-    return this.service.createWithDocument(employeeId, dto, file, req.user?.id);
+    return this.service.createWithDocument(employeeId, dto, file, documentPrincipal(req.user));
   }
 
   @Patch(':contractId')
@@ -65,7 +66,7 @@ export class ContractsController {
     @Body() dto: UpdateContractDto,
     @Request() req: any,
   ) {
-    return this.service.update(employeeId, contractId, dto, req.user?.id);
+    return this.service.update(employeeId, contractId, dto, documentPrincipal(req.user));
   }
 
   @Patch(':contractId/with-document')
@@ -82,7 +83,7 @@ export class ContractsController {
     @Request() req: any,
   ) {
     if (!file) throw new BadRequestException('No document file provided');
-    return this.service.updateWithDocument(employeeId, contractId, dto, file, req.user?.id);
+    return this.service.updateWithDocument(employeeId, contractId, dto, file, documentPrincipal(req.user));
   }
 
   @Delete(':contractId')
@@ -95,6 +96,6 @@ export class ContractsController {
     @Param('contractId') contractId: string,
     @Request() req: any,
   ) {
-    return this.service.remove(employeeId, contractId, req.user?.id);
+    return this.service.remove(employeeId, contractId, documentPrincipal(req.user));
   }
 }

@@ -1,4 +1,4 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import type { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
@@ -10,6 +10,9 @@ import { FeatureFlagsService } from '../saas/feature-flags/feature-flags.service
 import { UpdateAlertDto } from './dto/update-alert.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { PaginatedResponse } from '../common/dto/pagination-response.dto';
+import {
+  DocumentAccessPolicy, DocumentCaller, internalDocumentPrincipal,
+} from '../documents/document-access.policy';
 
 /**
  * Compliance dashboard + alert management.
@@ -41,7 +44,33 @@ export class ComplianceService {
      * a NotificationsService unless they exercise the coupling.
      */
     @Optional() private notifications?: NotificationsService,
-  ) {}
+  ) {
+    this.access = new DocumentAccessPolicy(legacyPrisma);
+  }
+
+  /** Phase 1.1-B (SEC-07) — the central document access policy. */
+  private readonly access: DocumentAccessPolicy;
+
+  /**
+   * Phase 1.1-B (SEC-07) — compliance views follow the documents they are
+   * about: a document-linked alert is visible iff its document is in the
+   * caller's document list scope; an alert without a document falls back
+   * to its own tenant column. Historical alerts were stamped NULL (pilot
+   * off), so scoping on the alert column alone would hide them all.
+   */
+  private async docScope(caller: DocumentCaller): Promise<Record<string, any>> {
+    return this.access.listScope(caller);
+  }
+
+  private async alertScope(caller: DocumentCaller): Promise<Record<string, any>> {
+    const docScope = await this.docScope(caller);
+    if (!Object.keys(docScope).length) return {};
+    const tenant = caller.kind === 'user' ? caller.selectedTenantId : null;
+    return { OR: [
+      { documentId: { not: null }, document: { is: docScope } },
+      { documentId: null, tenantId: tenant },
+    ] };
+  }
 
   private readonly logger = new Logger('ComplianceService');
 
@@ -53,9 +82,14 @@ export class ComplianceService {
     return getPilotScope(this.pilot, 'compliance');
   }
 
-  async getDashboard() {
+  async getDashboard(caller: DocumentCaller) {
     const scope = this.scope();
-    const t = scope.tenantWhere();
+    const t: any = { ...scope.tenantWhere() };
+    const ds = await this.docScope(caller);
+    const as = await this.alertScope(caller);
+    // Alert counts carry the alert scope, document counts the document scope.
+    const ta: any = { ...t, AND: [as] };
+    const td: any = { ...t, AND: [ds] };
     const now = new Date();
     const thirtyDays = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
     const sevenDays = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
@@ -67,25 +101,25 @@ export class ComplianceService {
       byStatus,
       recentAlerts,
     ] = await Promise.all([
-      this.prisma.complianceAlert.count({ where: { ...t } }), // @tenant-reviewed: phase28-pilot-scope
-      this.prisma.complianceAlert.count({ where: { status: 'OPEN', ...t } }),                        // @tenant-reviewed: phase28-pilot-scope
-      this.prisma.complianceAlert.count({ where: { status: 'OPEN', severity: 'CRITICAL', ...t } }),  // @tenant-reviewed: phase28-pilot-scope
-      this.prisma.complianceAlert.count({ where: { status: 'RESOLVED', ...t } }),                    // @tenant-reviewed: phase28-pilot-scope
+      this.prisma.complianceAlert.count({ where: { ...ta } }), // @tenant-reviewed: phase28-pilot-scope
+      this.prisma.complianceAlert.count({ where: { status: 'OPEN', ...ta } }),                        // @tenant-reviewed: phase28-pilot-scope
+      this.prisma.complianceAlert.count({ where: { status: 'OPEN', severity: 'CRITICAL', ...ta } }),  // @tenant-reviewed: phase28-pilot-scope
+      this.prisma.complianceAlert.count({ where: { status: 'RESOLVED', ...ta } }),                    // @tenant-reviewed: phase28-pilot-scope
       this.prisma.document.count({ // @tenant-reviewed: phase28-pilot-scope
-        where: { deletedAt: null, archivedAt: null, expiryDate: { gte: now, lte: thirtyDays }, ...t },
+        where: { deletedAt: null, archivedAt: null, expiryDate: { gte: now, lte: thirtyDays }, ...td },
       }),
       this.prisma.document.count({ // @tenant-reviewed: phase28-pilot-scope
-        where: { deletedAt: null, archivedAt: null, expiryDate: { lt: now }, status: { not: 'EXPIRED' }, ...t },
+        where: { deletedAt: null, archivedAt: null, expiryDate: { lt: now }, status: { not: 'EXPIRED' }, ...td },
       }),
-      this.prisma.document.count({ where: { deletedAt: null, archivedAt: null, expiryDate: { gte: now, lte: thirtyDays }, ...t } }), // @tenant-reviewed: phase28-pilot-scope
-      this.prisma.document.count({ where: { deletedAt: null, archivedAt: null, expiryDate: { gte: now, lte: sevenDays },  ...t } }), // @tenant-reviewed: phase28-pilot-scope
+      this.prisma.document.count({ where: { deletedAt: null, archivedAt: null, expiryDate: { gte: now, lte: thirtyDays }, ...td } }), // @tenant-reviewed: phase28-pilot-scope
+      this.prisma.document.count({ where: { deletedAt: null, archivedAt: null, expiryDate: { gte: now, lte: sevenDays },  ...td } }), // @tenant-reviewed: phase28-pilot-scope
       this.prisma.complianceAlert.groupBy({ // @tenant-reviewed: phase28-pilot-scope
         by: ['status'],
-        where: { ...t },
+        where: { ...ta },
         _count: { id: true },
       }),
       this.prisma.complianceAlert.findMany({ // @tenant-reviewed: phase28-pilot-scope
-        where: { status: { in: ['OPEN', 'ACKNOWLEDGED'] }, ...t },
+        where: { status: { in: ['OPEN', 'ACKNOWLEDGED'] }, ...ta },
         orderBy: [{ severity: 'desc' }, { createdAt: 'desc' }],
         take: 10,
         include: { document: { include: { documentType: true } } },
@@ -100,10 +134,10 @@ export class ComplianceService {
     };
   }
 
-  async getAlerts(pagination: PaginationDto, status?: string, severity?: string) {
+  async getAlerts(pagination: PaginationDto, status: string | undefined, severity: string | undefined, caller: DocumentCaller) {
     const scope = this.scope();
     const { page = 1, limit = 10 } = pagination;
-    const where: any = { ...scope.tenantWhere() };
+    const where: any = { ...scope.tenantWhere(), AND: [await this.alertScope(caller)] };
     if (status) where.status = status;
     if (severity) where.severity = severity;
     if (pagination.search) {
@@ -125,37 +159,23 @@ export class ComplianceService {
     return PaginatedResponse.create(items, total, page, limit);
   }
 
-  async updateAlert(id: string, dto: UpdateAlertDto, userId?: string) {
+  async updateAlert(id: string, dto: UpdateAlertDto, caller: DocumentCaller) {
+    const userId = caller.kind === 'user' ? caller.userId : undefined;
     const scope = this.scope();
-    const updateData: any = { ...dto };
+    const updateData: any = {};
+    if (dto.status !== undefined) updateData.status = dto.status;
+    if (dto.notes !== undefined) updateData.notes = dto.notes;
     if (dto.status === 'RESOLVED') {
       updateData.resolvedAt = new Date();
       updateData.resolvedById = userId;
     }
-    // Pre-check: when pilot is active, ensure the alert belongs to the
-    // active tenant before mutating. In legacy mode `scope.tenantWhere()`
-    // returns `{}` so the pre-check matches by `id` alone — same as
-    // before this PR.
-    const existing = await this.prisma.complianceAlert.findFirst({ // @tenant-reviewed: phase28-pilot-scope
-      where: { id, ...scope.tenantWhere() },
+    // Phase 1.1-B — the alert must be in the caller's compliance scope
+    // (through its document) in every mode; a foreign alert is "not found".
+    const existing = await this.legacyPrisma.complianceAlert.findFirst({
+      where: { id, ...scope.tenantWhere(), AND: [await this.alertScope(caller)] },
       select: { id: true },
     });
-    if (!existing) {
-      // In legacy mode `findFirst({ where: { id } })` returning null is
-      // the same NotFound the original `update` would have thrown via
-      // Prisma's P2025; preserve the same observable behaviour by
-      // letting the subsequent update raise.
-      if (!scope.active) {
-        return this.prisma.complianceAlert.update({ // @tenant-reviewed: phase28-pilot-scope (legacy fallback to preserve P2025)
-          where: { id },
-          data: updateData,
-          include: { document: true },
-        });
-      }
-      // Pilot mode: cross-tenant id presents as an "alert not found"
-      // — surface the same Prisma error as a missing id would.
-      throw new (require('@nestjs/common').NotFoundException)('Compliance alert not found');
-    }
+    if (!existing) throw new NotFoundException({ code: 'COMPLIANCE.ALERT_NOT_FOUND', message: 'Compliance alert not found', params: { id } });
     const alert = await this.prisma.complianceAlert.update({ // @tenant-reviewed: phase28-pilot-scope
       where: { id },
       data: updateData,
@@ -175,16 +195,27 @@ export class ComplianceService {
     return alert;
   }
 
-  async getEmployeeCompliance(employeeId: string) {
+  async getEmployeeCompliance(employeeId: string, caller: DocumentCaller) {
     const scope = this.scope();
     const t = scope.tenantWhere();
+    // Phase 1.1-B (SEC-07) — owner gate: the employee must belong to the
+    // caller's selected tenant (platform: any). A legacy employee without a
+    // tenant shows only documents whose own tenant column matches.
+    const owner = await this.access.ownerOf(this.legacyPrisma, 'EMPLOYEE', employeeId);
+    let column: any = {};
+    if (caller.kind === 'user' && !caller.platform) {
+      if (!owner.exists || (owner.tenantId && owner.tenantId !== caller.selectedTenantId)) {
+        throw new NotFoundException('Employee not found');
+      }
+      if (!owner.tenantId) column = { tenantId: caller.selectedTenantId };
+    }
     const [employee, documents, workPermits, visas, alerts] = await Promise.all([
       this.prisma.employee.findUnique({ // @tenant-reviewed: phase28-pilot-scope (id is unique key; tenant pre-filtered via scope below)
         where: { id: employeeId, deletedAt: null, ...t } as any,
         select: { id: true, firstName: true, lastName: true, email: true, status: true },
       }),
       this.prisma.document.findMany({ // @tenant-reviewed: phase28-pilot-scope
-        where: { entityType: 'EMPLOYEE', entityId: employeeId, deletedAt: null, archivedAt: null, ...t },
+        where: { entityType: 'EMPLOYEE', entityId: employeeId, deletedAt: null, archivedAt: null, ...t, ...column },
         include: { documentType: true },
         orderBy: { expiryDate: 'asc' },
       }),
@@ -214,8 +245,10 @@ export class ComplianceService {
     return { employee, documents: documentsWithStatus, workPermits, visas, openAlerts: alerts };
   }
 
-  async getExpiringDocuments(days = 30) {
+  async getExpiringDocuments(days: number, caller: DocumentCaller) {
     const scope = this.scope();
+    const ds = await this.docScope(caller);
+    days = Math.min(Math.max(Math.trunc(Number(days) || 30), 1), 3650);
     const threshold = new Date();
     threshold.setDate(threshold.getDate() + days);
     return this.prisma.document.findMany({ // @tenant-reviewed: phase28-pilot-scope
@@ -225,6 +258,7 @@ export class ComplianceService {
         status: { notIn: ['REJECTED'] },
         expiryDate: { not: null, lte: threshold, gte: new Date() },
         ...scope.tenantWhere(),
+        AND: [ds],
       },
       include: {
         documentType: true,
@@ -234,7 +268,7 @@ export class ComplianceService {
     });
   }
 
-  async generateAlerts() {
+  async generateAlerts(caller: DocumentCaller) {
     // Scan all documents for expiry and create alerts as needed.
     // Window is per-document-type: DocumentType.renewalPeriodDays carries
     // the operator's chosen notification lead time (e.g. passport=90,
@@ -259,6 +293,9 @@ export class ComplianceService {
         archivedAt: null,
         expiryDate: { not: null, lte: farFuture, gte: now },
         ...scope.tenantWhere(),
+        // Phase 1.1-B (SEC-07) — the on-demand scan only touches the
+        // caller's documents (it used to scan every tenant).
+        AND: [await this.docScope(caller)],
       },
       include: { documentType: { select: { id: true, renewalPeriodDays: true } } },
     });
@@ -285,6 +322,8 @@ export class ComplianceService {
             status: 'OPEN',
             dueDate: doc.expiryDate,
             ...scope.tenantData(),
+            // Stamp the alert with its document's tenant (was NULL with the pilot off).
+            tenantId: doc.tenantId ?? (scope.tenantData() as any).tenantId ?? null,
           },
         });
         created++;
@@ -335,7 +374,8 @@ export class ComplianceService {
         status: 'ACTIVE',
         region: 'eu',
       });
-      const r = await this.generateAlerts();
+      // Explicit internal principal: the tenant comes from the ALS frame above.
+      const r = await this.generateAlerts(internalDocumentPrincipal('compliance-scheduler'));
       // Phase 2.43 — optional, gated, tenant-safe notification coupling.
       // Runs INSIDE the same ALS frame so notifications carry tenantId.
       // Failure here is captured but never rolls back compliance alert
