@@ -15,6 +15,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { PlatformOnly } from '../auth/tenant-authority';
+import { requireMutationTenant } from '../auth/tenant-authority';
 
 @ApiTags('Agencies')
 @ApiBearerAuth('access-token')
@@ -80,6 +81,8 @@ export class AgenciesController {
   @RequirePermission('agencies:create')
   @ApiOperation({ summary: 'Create a new agency' })
   create(@Body() dto: CreateAgencyDto, @CurrentUser() user: any) {
+    // Phase 1.2 (BD-05): the new record belongs to the caller's selected tenant; none selected → 403.
+    requireMutationTenant(user);
     return this.agenciesService.create(dto, user?.id, user?.role, user?.tenantId);
   }
 

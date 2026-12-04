@@ -20,13 +20,19 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
+import { canReachTenantRecord, requireMutationTenant } from '../auth/tenant-authority';
+import { StorageService } from '../common/storage/storage.service';
+import { imageNotFound, sendPersonalImage } from '../common/storage/personal-image';
 
 @ApiTags('Applicants')
 @ApiBearerAuth('access-token')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('applicants')
 export class ApplicantsController {
-  constructor(private readonly applicantsService: ApplicantsService) {}
+  constructor(
+    private readonly applicantsService: ApplicantsService,
+    private readonly storage: StorageService,
+  ) {}
 
   // ── List ──────────────────────────────────────────────────────────────────────
 
@@ -35,7 +41,7 @@ export class ApplicantsController {
   @RequirePermission('applicants:read')
   @ApiOperation({ summary: 'Get all applicants (tier/status/agency filters; agency users see only Candidates in their agency)' })
   findAll(@Query() filter: FilterApplicantsDto, @CurrentUser() user: any) {
-    return this.applicantsService.findAll(filter, { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem });
+    return this.applicantsService.findAll(filter, { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem, tenantId: user?.tenantId });
   }
 
   // ── Single ────────────────────────────────────────────────────────────────────
@@ -47,6 +53,23 @@ export class ApplicantsController {
   @ApiParam({ name: 'id', description: 'Applicant UUID' })
   findOne(@Param('id') id: string, @CurrentUser() user: any) {
     return this.applicantsService.findOne(id, { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem });
+  }
+
+  // Phase 1.2 (BD-46): applicant / candidate photo, private. Same
+  // authorisation as viewing the applicant, then the image-only reader.
+  @Get(':id/photo')
+  @Roles('System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Agency Manager', 'Agency User', 'Finance', 'Read Only')
+  @RequirePermission('applicants:read')
+  @ApiOperation({ summary: 'Applicant / candidate photo (private image bytes)' })
+  async photo(@Param('id') id: string, @CurrentUser() user: any, @Res() res: Response) {
+    let app: any;
+    try {
+      app = await this.applicantsService.findOne(id, { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem });
+    } catch {
+      throw imageNotFound();
+    }
+    if (!canReachTenantRecord(user, app?.tenantId ?? null)) throw imageNotFound();
+    await sendPersonalImage(res, this.storage, app?.photoUrl ?? null, 'applicant photo');
   }
 
   // ── Public Submit ─────────────────────────────────────────────────────────────
@@ -65,6 +88,8 @@ export class ApplicantsController {
   @RequirePermission('applicants:create')
   @ApiOperation({ summary: 'Create a new applicant (defaults tier=LEAD; agency users forced into own agency)' })
   create(@Body() dto: CreateApplicantDto & { tier?: string }, @CurrentUser() user: any) {
+    // Phase 1.2 (BD-05): the new record belongs to the caller's selected tenant; none selected → 403.
+    requireMutationTenant(user);
     return this.applicantsService.create(dto, user?.id, { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem, tenantId: user?.tenantId });
   }
 

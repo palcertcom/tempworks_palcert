@@ -1,4 +1,7 @@
-import { Controller, Get, Post, Body, Patch, Put, Param, Delete, Query, UseGuards, UploadedFile, UseInterceptors, BadRequestException } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Put, Param, Delete, Query, UseGuards, UploadedFile, UseInterceptors, BadRequestException, Res } from '@nestjs/common';
+import type { Response } from 'express';
+import { StorageService } from '../common/storage/storage.service';
+import { sendPersonalImage } from '../common/storage/personal-image';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryUpload, IMAGE_MIME } from '../common/storage/multer.config';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery, ApiConsumes } from '@nestjs/swagger';
@@ -19,7 +22,10 @@ import { RequirePermission } from '../auth/decorators/require-permission.decorat
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('users')
 export class UsersController {
-  constructor(private usersService: UsersService) {}
+  constructor(
+    private usersService: UsersService,
+    private readonly storage: StorageService,
+  ) {}
 
   // ── Bulk operations (must be defined before :id routes) ─────────────────────
 
@@ -150,6 +156,15 @@ export class UsersController {
   }
 
   // ── Photo upload ──────────────────────────────────────────────────────────────
+
+  // Phase 1.2 (BD-46): user avatars are private. The caller's own avatar and
+  // avatars of users in the caller's tenant; image-only safe reader.
+  @Get(':id/avatar')
+  @ApiOperation({ summary: 'User avatar (private image bytes)' })
+  async avatar(@Param('id') id: string, @CurrentUser() caller: any, @Res() res: Response) {
+    const locator = await this.usersService.avatarLocatorFor(caller, id);
+    await sendPersonalImage(res, this.storage, locator, 'user avatar');
+  }
 
   // Any logged-in user can upload their own photo
   @Post('me/photo')

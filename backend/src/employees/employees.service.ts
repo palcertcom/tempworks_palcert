@@ -13,6 +13,7 @@ import { PaginatedResponse } from '../common/dto/pagination-response.dto';
 import * as ExcelJS from 'exceljs';
 import { tServer, ServerLocale } from '../common/i18n/server-translate';
 import { DocumentAccessPolicy, DocumentCaller } from '../documents/document-access.policy';
+import { sessionTenantRecordWhere } from '../auth/tenant-authority';
 
 /**
  * Phase 2.33 — Employees reads-first TenantPrisma pilot.
@@ -122,7 +123,7 @@ export class EmployeesService {
 
   async findAll(
     query: PaginationDto & { agencyId?: string; status?: string; nationality?: string; driversOnly?: boolean; tenantId?: string },
-    actor?: { role?: string; agencyId?: string; agencyIsSystem?: boolean },
+    actor?: { role?: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null },
   ) {
     const { page = 1, limit = 20, search, sortBy = 'createdAt', sortOrder = 'desc', agencyId, status, nationality, driversOnly } = query;
     const skip = (Number(page) - 1) * Number(limit);
@@ -172,6 +173,11 @@ export class EmployeesService {
     await assertRequestedTenantExists(actor, query.tenantId, this.legacyPrisma.tenant);
     const tenantPredicate = buildSuperUserTenantWhere(actor, query.tenantId);
     if (tenantPredicate) where.AND = [...(where.AND ?? []), tenantPredicate];
+    // Phase 1.2 (BD-05): a non-platform caller sees the tenant it is working
+    // in — its home-agency employees and its agency's grants do not follow
+    // it into another tenant (multi-membership users).
+    const sessionPredicate = sessionTenantRecordWhere(actor);
+    if (sessionPredicate) where.AND = [...(where.AND ?? []), sessionPredicate];
 
     if (driversOnly) {
       // Include employees who have a licence field OR any job type assigned

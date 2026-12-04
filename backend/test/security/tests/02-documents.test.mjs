@@ -201,17 +201,11 @@ secTest('DOC-ARCHIVE-CROSS-01', { area: 'documents', sec: ['SEC-05'], title: 'ar
 secTest('DOC-UNARCHIVE-CROSS-01', { area: 'documents', sec: ['SEC-05'], title: 'unarchive of another tenant\'s document is denied' }, async () =>
   crossMutation('D_B_V_UNARCHIVE', async () => api('POST', `/documents/${ids.D_B_V_UNARCHIVE}/unarchive`, { token: await A() }), 'unarchive'));
 
-// Delete is restricted to the "System Admin" role name, whose scope is BD-01.
-decisionProbe('BD01-DOC-DELETE-CROSS', {
-  area: 'documents', decision: 'BD-01', sec: ['SEC-05', 'SEC-11'],
-  title: 'tenant-A "System Admin" (no PlatformAdmin row) deletes a tenant-B document',
-  alternatives: { 'tenant-admin': 'denied (BD-01: System Admin is a tenant administrator)', 'platform-role': 'allowed (BD-01: System Admin is platform-wide)' },
-}, async (ctx) => {
-  const r = await api('DELETE', `/documents/${ids.D_B_V_DELETE}`, { token: await tokenFor('U_A_SYSADMIN') });
-  const deleted = !!(await docRow(ids.D_B_V_DELETE)).deletedAt;
-  ctx.note(`HTTP ${r.status}; row soft-deleted: ${deleted}`);
-  return deleted ? 'allowed (matches platform-role alternative; defect under tenant-admin alternative)' : 'denied (matches tenant-admin alternative)';
-});
+// BD-01 (approved 2026-12-04): "System Admin" is a tenant administrator. A
+// tenant-A System Admin without a PlatformAdmin row must not delete a
+// tenant-B document (was decision probe BD01-DOC-DELETE-CROSS).
+secTest('BD01-DOC-DELETE-CROSS-01', { area: 'documents', sec: ['SEC-05', 'SEC-11'], title: 'tenant-A "System Admin" (no PlatformAdmin row) cannot delete a tenant-B document' }, async () =>
+  crossMutation('D_B_V_DELETE', async () => api('DELETE', `/documents/${ids.D_B_V_DELETE}`, { token: await tokenFor('U_A_SYSADMIN') }), 'delete by tenant System Admin'));
 
 // ── Metadata allow-list (SEC-02; same tenant, own document) ─────────────────
 async function forbiddenFields(fields, label) {

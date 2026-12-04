@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards, UseInterceptors, UploadedFile, BadRequestException, Res, Headers } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards, UseInterceptors, UploadedFile, BadRequestException, NotFoundException, Res, Headers } from '@nestjs/common';
 import { Response } from 'express';
 import { resolveAcceptLanguage } from '../common/i18n/server-translate';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiConsumes } from '@nestjs/swagger';
@@ -18,12 +18,18 @@ const WRITE_ROLES = ['System Admin', 'HR Manager'];
 const ADMIN_ROLES = ['System Admin', 'HR Manager'];
 
 import { documentPrincipal } from '../documents/document-access.policy';
+import { canReachTenantRecord, recordTenantOf, requireMutationTenant, sessionTenantRecordWhere } from '../auth/tenant-authority';
+import { StorageService } from '../common/storage/storage.service';
+import { imageNotFound, sendPersonalImage } from '../common/storage/personal-image';
 @ApiTags('Employees')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('employees')
 export class EmployeesController {
-  constructor(private employeesService: EmployeesService) {}
+  constructor(
+    private employeesService: EmployeesService,
+    private readonly storage: StorageService,
+  ) {}
 
   @Get()
   @Roles(...ALL_ROLES)
@@ -33,7 +39,7 @@ export class EmployeesController {
     @Query() query: PaginationDto & { agencyId?: string; status?: string; nationality?: string; tenantId?: string },
     @CurrentUser() user: any,
   ) {
-    return this.employeesService.findAll(query, { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem });
+    return this.employeesService.findAll(query, { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem, tenantId: user?.tenantId });
   }
 
   // ── XLSX Export ─────────────────────────────────────────────────────────────
@@ -74,8 +80,33 @@ export class EmployeesController {
   @Roles(...ALL_ROLES)
   @RequirePermission('employees:read')
   @ApiOperation({ summary: 'Get employee by ID' })
-  findOne(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.employeesService.findOne(id, { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem });
+  async findOne(@Param('id') id: string, @CurrentUser() user: any) {
+    const emp: any = await this.employeesService.findOne(id, { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem });
+    // Phase 1.2 (BD-05): the detail follows the same session-tenant rule as
+    // the list — a record of another tenant is indistinguishable from a
+    // missing one.
+    if (sessionTenantRecordWhere(user) && recordTenantOf(emp) !== (user?.tenantId ?? null)) {
+      throw new NotFoundException('Employee not found');
+    }
+    return emp;
+  }
+
+  // Phase 1.2 (BD-46): the employee photo is private. Same authorisation as
+  // viewing the employee (employees:read, tenant scope, agency grants), then
+  // the image-only safe reader. 404 IMAGE.NOT_FOUND → the SPA placeholder.
+  @Get(':id/photo')
+  @Roles(...ALL_ROLES)
+  @RequirePermission('employees:read')
+  @ApiOperation({ summary: 'Employee photo (private image bytes)' })
+  async photo(@Param('id') id: string, @CurrentUser() user: any, @Res() res: Response) {
+    let emp: any;
+    try {
+      emp = await this.employeesService.findOne(id, { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem });
+    } catch {
+      throw imageNotFound();
+    }
+    if (!canReachTenantRecord(user, emp?.tenantId ?? null)) throw imageNotFound();
+    await sendPersonalImage(res, this.storage, emp?.photoUrl ?? null, 'employee photo');
   }
 
   // ── Per-employee agency access grants (admin only) ──────────────────────────
@@ -182,6 +213,8 @@ export class EmployeesController {
   @RequirePermission('employees:create')
   @ApiOperation({ summary: 'Create new employee' })
   create(@Body() dto: CreateEmployeeDto, @CurrentUser() user: any) {
+    // Phase 1.2 (BD-05): the new record belongs to the caller's selected tenant; none selected → 403.
+    requireMutationTenant(user);
     return this.employeesService.create(dto, user?.id, {
       role: user?.role,
       agencyId: user?.agencyId,

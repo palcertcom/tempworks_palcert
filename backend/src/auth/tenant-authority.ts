@@ -252,3 +252,48 @@ export function canReachTenantRecord(
   const own = (caller?.tenantId ?? '').toString().trim();
   return !!own && (recordTenantId ?? null) === own;
 }
+
+/**
+ * BD-05 — the session-tenant predicate for agency-owned records (models
+ * with `tenantId` and an `agency` relation: Employee, Applicant). A
+ * non-platform caller sees only records of the tenant it is working in —
+ * its home-agency visibility and its agency's sharing grants do not follow
+ * it into another tenant ("a role held in one tenant does not grant
+ * permissions in another"). A record with no tenantId belongs to its
+ * agency's tenant. Platform authority and callers without a selected tenant
+ * (unscoped legacy users, BD-45 pending) are returned null: their existing
+ * scoping is unchanged. Matches the pilot tenant predicate (pilot on), so
+ * the pilot-off and pilot-on views agree.
+ */
+export function sessionTenantRecordWhere(
+  caller: { agencyIsSystem?: boolean; tenantId?: string | null } | null | undefined,
+): { OR: Array<Record<string, unknown>> } | null {
+  if (hasPlatformAuthority(caller)) return null;
+  const own = (caller?.tenantId ?? '').toString().trim();
+  if (!own) return null;
+  return { OR: [{ tenantId: own }, { tenantId: null, agency: { tenantId: own } }] };
+}
+
+/** The tenant a tenant-owned record belongs to (own stamp, else its agency's). */
+export function recordTenantOf(rec: { tenantId?: string | null; agency?: { tenantId?: string | null } | null } | null | undefined): string | null {
+  return rec?.tenantId ?? rec?.agency?.tenantId ?? null;
+}
+
+/**
+ * BD-05 — a mutation that creates a tenant-owned record must have an
+ * explicit, unambiguous tenant: the caller's selected (session) tenant. A
+ * request body never supplies it, and a principal without a selected tenant
+ * (a platform principal that has not entered a tenant, or a legacy user
+ * without a home tenant) cannot create one — the record would otherwise be
+ * written without a tenant. Returns the tenant id.
+ */
+export function requireMutationTenant(caller: { tenantId?: string | null } | null | undefined): string {
+  const own = (caller?.tenantId ?? '').toString().trim();
+  if (!own) {
+    throw new ForbiddenException({
+      code: 'TENANT.MUTATION_TENANT_REQUIRED',
+      message: 'Select a tenant before creating records',
+    });
+  }
+  return own;
+}

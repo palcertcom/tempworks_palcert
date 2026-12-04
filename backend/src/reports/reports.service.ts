@@ -20,6 +20,7 @@ import {
   CreateReportDto, UpdateReportDto, RunReportDto, ExportFormat,
   ReportFilterDto, ReportColumnDto, ReportSortingDto,
 } from './dto/report.dto';
+import { sessionTenantRecordWhere } from '../auth/tenant-authority';
 
 // ─── Phase 3 Reports Hardening — Phase A ──────────────────────────────────────
 // Limits enforced server-side regardless of what the client sends.
@@ -1543,14 +1544,27 @@ export class ReportsService {
     // inside a non-system agency — sees only the subset of employees
     // explicitly granted via EmployeeAgencyAccess. Tempworks-root
     // users keep the global view.
-    const employeeScope: any = { deletedAt: null, ...tenantFilter };
+    // Phase 1.2 (BD-05): same session-tenant predicate as the employees list
+    // (own stamp, or the agency's tenant for an unstamped row).
+    const sessionEmpPredicate = sessionTenantRecordWhere(actor as any);
+    const employeeScope: any = sessionEmpPredicate
+      ? { deletedAt: null, AND: [sessionEmpPredicate] }
+      : { deletedAt: null, ...tenantFilter };
     if (isExternalActor) {
       const grants = await this.prisma.employeeAgencyAccess.findMany({
         where: { agencyId: actor!.agencyId!, canView: true },
         select: { employeeId: true },
       });
       const allowedIds = grants.map((g: { employeeId: string }) => g.employeeId);
-      employeeScope.id = { in: allowedIds.length ? allowedIds : [''] };
+      // Phase 1.2 (BD-05): list and KPI must agree. The employees list shows
+      // an agency-side caller its own agency's employees PLUS granted ones
+      // (EmployeesService.findAll); the card counted only the grants.
+      employeeScope.AND = [...(employeeScope.AND ?? []), {
+        OR: [
+          { agencyId: actor!.agencyId! },
+          ...(allowedIds.length ? [{ id: { in: allowedIds } }] : []),
+        ],
+      }];
     }
 
     const [

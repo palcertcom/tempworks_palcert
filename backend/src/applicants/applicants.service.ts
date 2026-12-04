@@ -335,7 +335,7 @@ export class ApplicantsService {
 
   // ── List ──────────────────────────────────────────────────────────────────────
 
-  async findAll(filter: FilterApplicantsDto, actor?: { role: string; agencyId?: string; agencyIsSystem?: boolean }) {
+  async findAll(filter: FilterApplicantsDto, actor?: { role: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null }) {
     const { page = 1, limit = 20, search, sortBy = 'createdAt', sortOrder = 'desc',
             tier, status, agencyId, nationality, jobTypeId } = filter;
     const skip = (Number(page) - 1) * Number(limit);

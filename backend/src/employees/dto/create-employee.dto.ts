@@ -24,7 +24,8 @@ export class CreateEmployeeDto {
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(0) yearsExperience?: number;
   @ApiPropertyOptional({ description: 'JobType UUID' }) @IsOptional() @IsString() jobTypeId?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() agencyId?: string;
-  @ApiPropertyOptional() @IsOptional() @IsString() photoUrl?: string;
+  // Phase 1.2 (BD-46): photoUrl is server-owned (written only by the photo
+  // upload paths); a client can no longer point it at another stored object.
   @ApiProperty() @IsString() addressLine1: string;
   @ApiPropertyOptional() @IsOptional() @IsString() addressLine2?: string;
   @ApiProperty() @IsString() city: string;

@@ -265,7 +265,11 @@ export class LogsService {
     const log = await this.prisma.auditLog.findFirst({ where: { id, deletedAt: null } });
     // Phase 1.2 (BD-01): a tenant administrator deletes only its own tenant's
     // entries; another tenant's entry is reported like a missing one.
-    if (!log || !canReachTenantRecord(caller, (log as any).tenantId ?? null)) return { message: 'Not found' };
+    // Missing and foreign entries answer the same 404 (they used to answer 200
+    // "Not found", which made a refused delete look successful).
+    if (!log || !canReachTenantRecord(caller, (log as any).tenantId ?? null)) {
+      throw new NotFoundException({ code: 'LOG.NOT_FOUND', message: 'Log entry not found' });
+    }
     await this.prisma.auditLog.update({ where: { id }, data: { deletedAt: new Date() } });
     return { message: 'Log entry deleted' };
   }

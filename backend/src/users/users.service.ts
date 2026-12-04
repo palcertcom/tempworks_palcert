@@ -14,6 +14,7 @@ import { UpdatePreferencesDto } from './dto/update-preferences.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { PaginatedResponse } from '../common/dto/pagination-response.dto';
 import { canReachTenantRecord } from '../auth/tenant-authority';
+import { imageNotFound } from '../common/storage/personal-image';
 
 // Fields that only System Admin / HR Manager can change
 const ADMIN_ONLY_FIELDS: (keyof UpdateUserDto)[] = [
@@ -1058,6 +1059,32 @@ export class UsersService {
    * role is a tenant administrator. A foreign user answers 404, like a
    * missing one.
    */
+  /**
+   * Phase 1.2 (BD-46): the stored avatar locator of `id`, for the
+   * authenticated avatar route. Visible to the user itself and to principals
+   * of the same tenant (the user's home tenant, or an ACTIVE membership of
+   * the caller's selected tenant); platform principals reach every tenant.
+   * Anything else is the generic image 404.
+   */
+  async avatarLocatorFor(caller: any, id: string): Promise<string | null> {
+    const target = await this.prisma.user.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true, photoUrl: true, agency: { select: { tenantId: true } } },
+    });
+    if (!target) throw imageNotFound();
+    if (caller?.id === target.id) return (target as any).photoUrl ?? null;
+    if (canReachTenantRecord(caller, (target as any).agency?.tenantId ?? null)) return (target as any).photoUrl ?? null;
+    const own = (caller?.tenantId ?? '').toString();
+    if (own) {
+      const m = await this.prisma.tenantMembership.findFirst({
+        where: { userId: target.id, tenantId: own, status: 'ACTIVE' as any },
+        select: { id: true },
+      });
+      if (m) return (target as any).photoUrl ?? null;
+    }
+    throw imageNotFound();
+  }
+
   async assertUserReachable(caller: any, id: string): Promise<void> {
     const target = await this.prisma.user.findFirst({
       where: { id, deletedAt: null },

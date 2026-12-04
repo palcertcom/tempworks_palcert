@@ -93,14 +93,14 @@ secTest('RB-HARD-LIVE-01', { area: 'recycle-bin', sec: ['SEC-24'], title: 'a liv
   violation('ONLY_SOFT_DELETED_HARD_DELETABLE', !!row, `live document permanently deleted (HTTP ${r.status})`, { status: r.status });
 });
 
-decisionProbe('BD01-RB-HARD-CROSS', {
-  area: 'recycle-bin', decision: 'BD-01', sec: ['SEC-07', 'SEC-11'],
-  title: 'tenant-A "System Admin" (no PlatformAdmin row) permanently deletes a tenant-B document',
-  alternatives: { 'tenant-admin': 'denied', 'platform-role': 'allowed' },
-}, async () => {
+// BD-01 (approved): the recycle-bin scope follows the caller, not the role
+// name or the pilot (was decision probe BD01-RB-HARD-CROSS).
+secTest('BD01-RB-HARD-CROSS-01', { area: 'recycle-bin', sec: ['SEC-07', 'SEC-11'], title: 'tenant-A "System Admin" (no PlatformAdmin row) cannot permanently delete a tenant-B document' }, async () => {
+  const before = await one(`SELECT id, "deletedAt" FROM documents WHERE id = $1`, [ids.D_B_RB_HARD]);
+  need(before && before.deletedAt !== null, 'D_B_RB_HARD missing or not soft-deleted');
   const r = await api('DELETE', `/recycle-bin/DOCUMENT/${ids.D_B_RB_HARD}`, { token: await tokenFor('U_A_SYSADMIN'), body: { reason: 'secfix' } });
-  const gone = !(await one(`SELECT id FROM documents WHERE id = $1`, [ids.D_B_RB_HARD]));
-  return `HTTP ${r.status}; permanently deleted: ${gone}`;
+  rowUnchanged(before, await one(`SELECT id, "deletedAt" FROM documents WHERE id = $1`, [ids.D_B_RB_HARD]), r.status, 'tenant-B soft-deleted document');
+  assertDenied(r, 'hard delete of a tenant-B item');
 });
 
 // ── Compliance ─────────────────────────────────────────────────────────────
@@ -185,23 +185,20 @@ secTest('LOG-LIST-CROSS-01', { area: 'logs', sec: ['SEC-20'], title: 'audit log 
   noForeignData(r, ['AL_B1'], 'GET /logs');
 });
 
-decisionProbe('BD01-LOG-DELETE-CROSS', {
-  area: 'logs', decision: 'BD-01', sec: ['SEC-20', 'SEC-11'],
-  title: 'tenant-A "System Admin" (no PlatformAdmin row) deletes a tenant-B audit entry',
-  alternatives: { 'tenant-admin': 'denied (SEC-20 is a defect)', 'platform-role': 'allowed' },
-}, async () => {
+// BD-01 (approved): was decision probes BD01-LOG-DELETE-CROSS and
+// BD01-SYSADMIN-TENANT-OVERRIDE.
+secTest('BD01-LOG-DELETE-CROSS-01', { area: 'logs', sec: ['SEC-20', 'SEC-11'], title: 'tenant-A "System Admin" (no PlatformAdmin row) cannot delete a tenant-B audit entry' }, async () => {
+  const before = await one(`SELECT "deletedAt" FROM audit_logs WHERE id = $1`, [ids.AL_B_V]);
+  need(before && before.deletedAt === null, 'AL_B_V missing or already deleted');
   const r = await api('DELETE', `/logs/${ids.AL_B_V}`, { token: await tokenFor('U_A_SYSADMIN') });
-  const row = await one(`SELECT "deletedAt" FROM audit_logs WHERE id = $1`, [ids.AL_B_V]);
-  return `HTTP ${r.status}; deleted: ${!row || row.deletedAt !== null}`;
+  rowUnchanged(before, await one(`SELECT "deletedAt" FROM audit_logs WHERE id = $1`, [ids.AL_B_V]), r.status, 'tenant-B audit entry');
+  assertDenied(r, 'delete of a tenant-B audit entry');
 });
 
-decisionProbe('BD01-SYSADMIN-TENANT-OVERRIDE', {
-  area: 'documents', decision: 'BD-01', sec: ['SEC-11'],
-  title: 'tenant-A "System Admin" lists documents with ?tenantId=<tenant B>',
-  alternatives: { 'tenant-admin': 'tenant-B documents not returned', 'platform-role': 'tenant-B documents returned' },
-}, async () => {
+secTest('BD01-SYSADMIN-TENANT-OVERRIDE-01', { area: 'documents', sec: ['SEC-11'], title: 'tenant-A "System Admin" listing documents with ?tenantId=<tenant B> gets no tenant-B documents' }, async () => {
   const r = await api('GET', `/documents?limit=200&tenantId=${ids.T_B}`, { token: await tokenFor('U_A_SYSADMIN') });
-  return `HTTP ${r.status}; tenant-B document returned: ${containsId(listOf(r), ids.D_B1)}`;
+  noForeignData(r, ['D_B1'], 'GET /documents?tenantId=B as tenant System Admin');
+  assertDenied(r, 'foreign tenant selection');
 });
 
 // ── Reports ────────────────────────────────────────────────────────────────
