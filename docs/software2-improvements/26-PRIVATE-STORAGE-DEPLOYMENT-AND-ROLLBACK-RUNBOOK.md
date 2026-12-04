@@ -1,18 +1,19 @@
-# 26 — Private Storage Deployment and Rollback Runbook (Phase 1.1-C)
+# 26 — Private Storage Deployment and Recovery Runbook (Phase 1.1-C, corrected in Phase 1.2 for REV-033)
 
 | Field | Value |
 |---|---|
 | Applies to | The Phase 1.1-C changes on `claude/tempworks-software2-improvements` (`23`) |
 | Status | **Prepared, not executed.** Nothing has been deployed. Deployment requires independent review and explicit product-owner authorisation. |
-| Related | `18` (auth deployment and rollback; still applies), `23`, `24`, `25` |
+| Correction | Phase 1.2 (REV-033): §5 no longer offers `public-read` or a return to unauthenticated `/uploads` as a rollback. See §5 and §7. |
+| Related | `18` (auth deployment and rollback; still applies), `23`, `24`, `25`, `27` (final corrections), `32` (personal-image and response policy) |
 
 ## 1. Pre-deployment checklist
 
 | # | Check | Owner |
 |---|---|---|
 | 1 | Independent review of Phase 1.1-C completed; product owner authorises deployment | Product owner |
-| 2 | BD-01 decided (REV-028 release blocker) or the release explicitly accepts the documented inconsistency | Product owner |
-| 3 | BD-46 (personal images) and BD-47 (`fileUrl` in responses) decided or explicitly deferred | Product owner |
+| 2 | BD-01 / BD-03 / BD-05 decided (approved 2026-12-04, product owner) and implemented (Phase 1.2, `31`) | Engineering |
+| 3 | BD-46 (personal images private) and BD-47 (no locators in responses) decided (approved 2026-12-04, product owner) and implemented (Phase 1.2, `32`) | Engineering |
 | 4 | Full regression on the release commit: security suite (0 FAIL, 0 XPASS, 0 INFRA/SETUP errors), builds, `tsc`, static checks, SaaS validation, contracts harness (`25`) | Engineering |
 | 5 | Synthetic S3 verification on an isolated bucket (`24` §6) | Operations |
 | 6 | Bulk limits sized for the instance memory (`DOCUMENT_BULK_*`, `23` §7) | Operations |
@@ -50,18 +51,35 @@ Recommended order:
 
 See `23` §12. Most visible: direct `/uploads/<confidential path>` links return 404; external clients must use the authorised routes; contracts may show "document unavailable" for historically inconsistent links.
 
-## 5. Rollback
+## 5. Recovery (never to an unauthenticated or vulnerable path — REV-033)
+
+**Rule.** A problem after deployment is never answered by re-exposing confidential files. Two actions are **not recovery options** and this runbook does not describe them:
+
+- changing object ACLs to `public-read` (or any other public grant) on confidential documents or personal images;
+- returning to a build that serves confidential paths from unauthenticated static `/uploads`, or to any build without the complete authorised-file and tenant-authority remediation (it would reopen SEC-16, SEC-02, SEC-05, SEC-14 and the BD-05 cross-tenant paths).
+
+An operational release gate **cannot be waived merely to accept known unauthorized cross-tenant data exposure.** Accepting such exposure is not a recovery decision; it would need the same explicit security sign-off as shipping a known Critical finding, and this document provides no such path.
+
+The safe options, in order of preference:
+
+| # | Option | When | Notes |
+|---|---|---|---|
+| 1 | **Roll forward**: fix on top of the deployed remediation and redeploy | Default for any defect in the new routes | Backend and frontend stay on builds that both contain the remediation |
+| 2 | **Previously reviewed secure build**: return to an earlier release that already contains the complete authorised-file, private-storage and tenant-authority remediation and has passed independent review | Only once such a reviewed release exists | **No such release exists today** (nothing of Phase 1.1-C / 1.2 has been released). Until one does, this option is unavailable. |
+| 3 | **Coordinated backend + frontend recovery**: redeploy the matching pair of the same reviewed build | When only one side was deployed or the pair is mismatched | Never pair a new frontend with an old backend or the reverse (§2) |
+| 4 | **Maintenance mode**: take the affected function (or the application) offline | When none of the above is possible in time | Files stay private; availability is reduced, confidentiality is not |
+
+Configuration-level adjustments that **do not** weaken access control remain available:
 
 | Situation | Action | Effect |
 |---|---|---|
-| Authorised file routes fail | Roll back backend **and** frontend together to the previous release | Previous behaviour: static `/uploads` serves files again (SEC-16 re-opened); objects uploaded private in the meantime are **not** readable through their public URL — the previous frontend opens `fileUrl` directly, so those files fail to open until the ACL is changed. |
-| Private uploads must be readable by the previous release | `PutObjectAcl ACL=public-read` on objects uploaded since the deployment (list them with the inventory, `CURRENT_BASE` + `confidential`, filtered by creation date) | Re-exposes those objects; product-owner decision |
-| Bulk limits too strict | Raise `DOCUMENT_BULK_*` (no redeploy of code; restart) | — |
-| Public apply uploads refused | Check the frontend is the new build; `PUBLIC_APPLICATION_UPLOAD_TTL_MS` | — |
-| Capability issues for a custom role | Grant the documented permission (`23` §3) through the role or an agency override | No code change |
-| REV-028 switch causes problems | Unset `DOCUMENT_LIST_OVERRIDE_AUTHORITY` | Back to legacy list override |
+| Bulk limits too strict | Raise `DOCUMENT_BULK_*` (restart, no code change) | — |
+| Public apply uploads refused | Check the frontend is the new build; `PUBLIC_APPLICATION_UPLOAD_TTL_MS`, `PUBLIC_APPLICATION_MAX_UPLOADS` | — |
+| Capability issues for a custom role | Grant the documented permission (`23` §3) through the role or an agency override | No code change; the grant is an explicit authorisation decision |
 
-No database rollback is needed: Phase 1.1-C has no migration and does not rewrite rows.
+**Removed (Phase 1.2):** the former `DOCUMENT_LIST_OVERRIDE_AUTHORITY` switch no longer exists. No environment variable restores a role-name or override-based platform authority (BD-01).
+
+No database rollback is needed: Phase 1.1-C and Phase 1.2 have no migration and do not rewrite rows.
 
 ## 6. Monitoring after deployment
 
@@ -70,3 +88,13 @@ No database rollback is needed: Phase 1.1-C has no migration and does not rewrit
 - `403 DOCUMENT.PUBLIC_UPLOAD_NOT_AUTHORIZED` (stale apply pages, expired tokens).
 - `413/429 DOCUMENT.BULK_*` (limits sizing).
 - Server log `stored file refused (<reason>)` (historical locators the reader rejects; compare with the inventory `UNRECOGNIZED` list).
+
+## 7. Phase 1.2 correction record (REV-033)
+
+| Item | Before | After |
+|---|---|---|
+| §5 row "Authorised file routes fail" | Roll back to the previous release; static `/uploads` serves files again (SEC-16 re-opened) | Removed. Roll forward, a previously reviewed secure build (none exists yet), coordinated recovery or maintenance mode |
+| §5 row "Private uploads must be readable by the previous release" | `PutObjectAcl ACL=public-read` on new uploads | Removed. Re-exposing confidential objects is not a recovery option |
+| §5 row "REV-028 switch" | Unset `DOCUMENT_LIST_OVERRIDE_AUTHORITY` | Removed with the switch (BD-01) |
+| `24` §7 "Rollback of a conversion" | `public-read` on converted keys | Corrected the same way (`24` §7) |
+| `24` §6 step 2 / §8 | Profile photos public-read (BD-46 pending) | Personal images are private (BD-46 approved); only logos and branding are public |

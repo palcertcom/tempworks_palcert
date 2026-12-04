@@ -42,7 +42,7 @@
 | Application-draft documents | `application-drafts/<id>/docs/…` | confidential | moved into Documents on submit (existing flow) |
 | Agency logos | `agencies/<id>/logos/…` | public-asset | static / public URL (unchanged) |
 | Tenant / system branding | `tenants/<id>/branding/…`, `settings/branding/…` | public-asset | static / public URL (unchanged) |
-| User avatars, employee / applicant / draft photos | `users/<id>/avatars/…`, `employees/<id>/photos/…`, `applicants/<id>/photos/…`, `application-drafts/<id>/photo/…`, legacy `avatars/…` | personal-image | static / public URL (unchanged; **BD-46**) |
+| User avatars, employee / applicant / draft photos | `users/<id>/avatars/…`, `employees/<id>/photos/…`, `applicants/<id>/photos/…`, `application-drafts/<id>/photo/…`, legacy `avatars/…` | personal-image | static / public URL (unchanged; **BD-46**) — *superseded in Phase 1.2: private, authenticated image routes (`32`)* |
 | Anything else (unknown, malformed) | — | **confidential** (fail closed) | authorised routes only |
 
 The class is derived **only** from the server-built object key (`backend/src/common/storage/storage-asset-policy.ts`, `classifyStorageKey`). No request field or header can choose it, so a client cannot select visibility.
@@ -68,7 +68,7 @@ The class is derived **only** from the server-built object key (`backend/src/com
 
 1. **Historical remote objects are still `public-read`.** Objects uploaded to Spaces before this phase keep their ACL; anyone holding an old URL can still fetch them **directly from the bucket**. Converting them is a production operation (`24` §5, `26` §4). Not done.
 2. **Document API responses still contain `fileUrl`** for authorised callers (contracts no longer do). For a historical public object that string is still a working URL until conversion. Removing the field from responses is BD-47 (`08`).
-3. **Personal images** (avatars, profile photos) remain public-read and statically served — BD-46.
+3. **Personal images** (avatars, profile photos) remain public-read and statically served — BD-46. *Superseded in Phase 1.2 (BD-46 approved 2026-12-04): private, not statically served, authenticated image routes; see `32`.*
 4. The S3 path (private ACL on upload, read by key) is verified by code review and build only; no isolated object store was available. `24` §6 describes the synthetic S3 verification an operator must run before release.
 
 ## 3. REV-027 — action-specific capabilities

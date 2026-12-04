@@ -86,7 +86,7 @@ Steps:
 
 1. **Inventory (read-only).** Run the tool against a read replica or a production snapshot restored into an isolated environment, with authorisation, `--allow-remote --ids`. Keep the JSON as the change record.
 2. **Remote verification on an isolated copy.** With `--remote-check --confirm-non-production` against an isolated copy of the bucket (never the production bucket), confirm the ACL state of the `CONFIDENTIAL_PUBLIC_LOCATION` set and rehearse the conversion there.
-3. **Conversion list.** From the inventory: every reference with class `confidential` and format `CURRENT_BASE` or `LEGACY_BASE`. De-duplicate `MULTI_REFERENCED` objects. Exclude `public-asset`; exclude `personal-image` until BD-46 is decided.
+3. **Conversion list.** From the inventory: every reference with class `confidential` and format `CURRENT_BASE` or `LEGACY_BASE`. De-duplicate `MULTI_REFERENCED` objects. Exclude `public-asset`. `personal-image` is **included** (BD-46 approved 2026-12-04: personal images are private) — the conversion itself remains a separately authorised production operation, not part of Phase 1.2.
 4. **Convert in batches.** For each object key: `PutObjectAcl` with `ACL=private` (no copy, no move, no rename — the key and every stored locator stay valid). Small batches (e.g. 500), with a pause and a spot check between batches.
 5. **Verify each batch.** Anonymous `GET` of the public URL must return 403; the authorised route must still return the bytes for a sample of rows; re-run the inventory in remote-check mode on the batch.
 6. **Bucket policy.** Confirm no bucket policy grants anonymous read on confidential prefixes (`documents/`, `finance/`, `vehicles/`, `profile-notes/`, `employees/*/work-history/`, `application-drafts/*/docs/`). CDN caches of formerly public objects must be purged.
@@ -99,16 +99,16 @@ Local driver deployments: no conversion is needed — the static route no longer
 This environment has no isolated object store. Before release, an operator must, on an **isolated, non-production** bucket:
 
 1. upload a confidential document through the API and confirm the object ACL is private (`GetObjectAcl`) and the public URL returns 403;
-2. upload a logo and a profile photo and confirm they are public-read;
+2. upload a logo and confirm it is public-read; upload a profile photo and confirm it is **private** (BD-46, approved 2026-12-04) and readable only through the authenticated image route;
 3. read the document through `GET /documents/:id/file` (bytes, `no-store`);
 4. run the inventory with `--remote-check --confirm-non-production` and check `REMOTE_PUBLIC_CONFIDENTIAL = 0` for the new upload.
 
-## 7. Rollback of a conversion
+## 7. Recovery after a conversion (corrected in Phase 1.2, REV-033)
 
-`PutObjectAcl ACL=public-read` on the converted keys restores the previous state (keys and rows were never changed). Rolling back re-exposes the objects; do it only if the authorised routes fail and the product owner accepts the exposure. See `26` §5.
+A conversion is **not** rolled back by making objects public again: `PutObjectAcl ACL=public-read` on converted (confidential) keys is not a recovery option. Keys and rows are never changed by a conversion, so the authorised routes keep serving the objects whatever their ACL. If the authorised routes fail, apply `26` §5: roll forward, a previously reviewed secure build (none exists yet), coordinated backend/frontend recovery, or maintenance mode. An operational release gate cannot be waived merely to accept known unauthorized cross-tenant data exposure.
 
 ## 8. Residual limits
 
 - Links already copied out of the system (e-mails, exports, browser history) keep working for unconverted objects until step 4.
 - Signed URLs are not used, so there is nothing to revoke beyond the session; an authorised download already completed cannot be recalled.
-- Personal images stay public-read (BD-46).
+- Personal images are private (BD-46, approved 2026-12-04): new uploads are written private and served only through the authenticated image routes; static serving of personal-image paths is blocked. Historical personal-image objects uploaded `public-read` to Spaces keep that ACL until the separately authorised conversion of §5 (no production ACL change in Phase 1.2).
