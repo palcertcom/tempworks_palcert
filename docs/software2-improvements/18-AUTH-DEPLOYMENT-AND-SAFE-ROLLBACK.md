@@ -1,8 +1,8 @@
-# 18 — Authentication Deployment, Session Migration and Safe Rollback (Phase 1.1-A)
+# 18 — Authentication Deployment, Session Migration and Safe Rollback (Phase 1.1-A, corrected in Phase 1.1-B)
 
 | Item | Value |
 |---|---|
-| Phase | 1.1-A (authentication and session security) |
+| Phase | 1.1-A (authentication and session security); corrected in Phase 1.1-B Package A (REV-020 … REV-025, see `19`) |
 | Status | **Procedure only. Nothing in this document was executed against production, staging or any real environment.** Transition behaviour was tested only on the synthetic local fixture (`17` §4). |
 | Decisions | BD-11 approved (one-time forced reauthentication at a future authorized deployment). BD-43 approved (Option A: one stored refresh credential per user, no schema change). **BD-02 open: production configuration is unverified; this is a deployment gate.** |
 | Authorization | Approval of reauthentication does **not** authorize a deployment. A deployment requires a separate, explicit product-owner authorization after the independent review. |
@@ -37,10 +37,12 @@ Store them as **encrypted** secrets in the hosting platform (App Platform: type 
 |---|---|
 | Any session opened before the deployment | **Ends once.** Old access tokens lack the new `typ`/`aud`/`sid` claims and are rejected (401). The old refresh token is rejected as well (old format; the stored value is a bcrypt hash, which is never accepted). The frontend sends the user to `/login`. Users sign in again, completing 2FA if enabled. |
 | Open browser tabs | The next API call from each tab leads to `/login`. Unsaved form input in a tab can be lost; schedule the deployment outside working hours and announce it. |
-| Normal use afterwards | Unchanged. Access tokens are refreshed silently; the selected tenant is kept across refresh, tenant switch and 2FA. |
+| Normal use afterwards | Unchanged. Access tokens are refreshed silently; the selected tenant is kept across refresh and 2FA. |
+| Tenant switch (Phase 1.1-B, REV-022) | The switch starts a **new session** for the target tenant; the previous tenant session's access and refresh tokens stop working at once. Other open tabs of the same browser **reload** so that no page keeps showing or acting on the previous tenant's data (unsaved input in those tabs can be lost). A request started in the previous tenant is never re-sent in the new one (REV-021). |
+| Sign-out or sign-in as another user in one tab | Other tabs go to the login page (sign-out) or reload (other user). |
 | Two devices or browsers (Option A) | Only **one** session per user. Signing in on device B ends device A's session **immediately**. Before this change device A was signed out at its next refresh, within one access-token lifetime. Tabs of one browser share a session and are not affected. |
 | Password change | Every other session ends; the device that changed the password stays signed in (the server returns a fresh session). |
-| Password reset, logout, deactivation, deletion | The session ends immediately (refresh and access tokens). |
+| Password reset, logout, deactivation, deletion | The session ends immediately (refresh and access tokens). A logout ends only the session that sent it: a delayed logout from an older session never ends a newer login (REV-024). |
 | Membership removed or suspended, or tenant suspended | Requests in that tenant are rejected immediately (401) and refresh is rejected. The user signs in again into a tenant where they still have an active membership. There is no silent move to another tenant. |
 
 ## 3. Is credential clearing needed?
@@ -66,17 +68,21 @@ Clearing the old bcrypt values (`UPDATE users SET "refreshToken" = NULL WHERE "r
    - Successful `LOGIN` audit entries resume.
 7. **Close-out.** Record the deployed commit and the observations in PROGRESS.
 
-## 5. Rollback (never to the vulnerable path, REV-016)
+## 5. Rollback (never to the vulnerable path, REV-016; boundary corrected by REV-025)
+
+**Rollback boundary.** A build is a safe rollback target only if it contains the **complete approved authentication remediation**: Phase 1.1-A **and** the Phase 1.1-B Package A corrections (REV-020 … REV-024), and has passed independent review. An individual commit of this work (for example the first refresh-token fix) is **not** a rollback target: intermediate commits fix some session races but not others (tenant-switch session, 2FA consumption, session-scoped logout, request replay across tenants).
+
+**No safe rollback target exists today.** No build containing the complete remediation has been reviewed and released. Until one has, the only allowed responses to a problem after deployment are **roll-forward** (a fix on top of the complete remediation) or **maintenance mode**.
 
 | Problem | Allowed action | Not allowed |
 |---|---|---|
 | Server refuses to start (configuration) | Correct the secret(s) and restart | Removing or weakening the check; adding a bypass flag; reintroducing defaults |
-| Functional defect in the new authentication code | **Roll forward** with a fix on top of Phase 1.1-A; or roll back to an **earlier build that already contains the Phase 1.1-A authentication code** | Redeploying any build before `e9d6db9` (it contains SEC-27, SEC-01 and SEC-23) |
-| No safe build is available | Maintenance mode (take the service offline) until a fix is deployed | Running the pre-1.1-A build "temporarily" |
+| Functional defect in the new authentication code | **Roll forward** with a fix on top of the complete remediation. Once a reviewed release containing the complete remediation exists, rolling back **to that release** is also allowed | Redeploying any build that lacks part of the approved remediation (any pre-1.1-A build, or any intermediate commit of Phase 1.1-A/1.1-B) |
+| No safe build is available | Maintenance mode (take the service offline) until a fix is deployed | Running an older or intermediate build "temporarily" |
 
-There is **no runtime switch** that reopens the old refresh path. A rollback to a pre-1.1-A build would reopen a Critical vulnerability that lets one user obtain another user's session. It needs the same explicit security sign-off as any decision to ship a known Critical finding. This document does not provide such a path.
+There is **no runtime switch** that reopens an old session path. A rollback to a build without the complete remediation would reopen known session vulnerabilities (in the worst case, a Critical one that lets one user obtain another user's session). It needs the same explicit security sign-off as any decision to ship a known Critical finding. This document does not provide such a path.
 
-A rollback between two Phase 1.1-A builds is safe: the token format and the stored credential format are the same.
+A rollback between two reviewed releases that both contain the complete remediation is safe: the token format and the stored credential format are the same.
 
 ## 6. Secret rotation
 
@@ -101,6 +107,9 @@ Each check is done with test accounts only.
 - [ ] Login with company (login-v2) into a second tenant works and binds that tenant.
 - [ ] After the access token expires, or after 15 minutes, the session continues and the tenant is unchanged.
 - [ ] Switch tenant works; after a refresh the switched tenant is kept.
+- [ ] After a switch, a second tab of the same browser reloads into the new tenant; the previous tenant session is no longer accepted.
+- [ ] Logout in one tab sends the other tabs to `/login`; a new sign-in in one tab is not ended by a logout sent earlier from an old tab.
+- [ ] 2FA: a code can be used once; after five wrong codes the challenge is closed; "resend" is refused after several requests in a short time.
 - [ ] 2FA login into a non-home tenant keeps that tenant after verification, and after "resend code".
 - [ ] Logout: the old tab is redirected to `/login` at its next request.
 - [ ] Password change: the user stays signed in; a second browser is signed out.
@@ -117,5 +126,7 @@ These limitations are accepted with Option A; they are not claimed as solved.
 - **A stolen, still-current refresh token** can be used once by whoever presents it first. The other party is then rejected at its next refresh and must sign in again; the audit log shows the rejection. Detection is by monitoring, not automatic.
 - **Access tokens** are checked on every request against the current session id and the current tenant membership and status. A revocation therefore takes effect at the next request, not at token expiry. Within one session, an access token stays valid until it expires even after the session's refresh token is rotated.
 - **No key ids**, so secret rotation has no grace period (§6).
+- **Rate limiting (Phase 1.1-B, REV-023).** Abuse of login and 2FA is limited per account (login lockout after `MAX_LOGIN_ATTEMPTS`; five code checks per 2FA login, not reset by "resend"; at most five 2FA challenges per account in 15 minutes). The per-IP limit is the existing global throttler only (100 requests/min per route and client address, in-memory, per server instance). It is **not** distributed across instances, and its client address is `req.ip` without a configured trusted proxy, so behind the platform load balancer it may count all users as one client. Endpoint-specific per-IP limits were deliberately **not** tightened for that reason: with an unverified proxy configuration a tight limit could lock every user out. Verifying the proxy configuration (`trust proxy`) and a shared rate-limit store is a deployment item (`08`, BD-44).
+- **Unscoped legacy sessions.** A user whose agency was never assigned to a tenant receives a session without a tenant (as before). It is recorded in the audit log (`LOGIN`, `scope: unscoped-legacy-agency`) and ends as soon as the agency gets a tenant (no silent re-scoping). Whether such sessions should be refused altogether is a business decision (`08`, BD-45).
 
 A per-session table (Option B in `14`) would remove the first three limitations. It needs a schema change and a separate authorization.

@@ -94,3 +94,10 @@ Status legend:
 | — | — | (no decisions recorded yet) | — | — |
 
 **BD-43 (session model, introduced in `14` §6): Approved** in the Phase 1.1-A authorization. Option A keeps one stored refresh credential per user with no schema change. Its limitations are in `18` §8.
+
+### Added in Phase 1.1-B (Package A, authentication corrections; see `19`)
+
+| ID | Req. | Question | Recommendation | Blocks | Status |
+|---|---|---|---|---|---|
+| BD-44 | Security (REV-023) | Production rate limiting: is the API behind a proxy/load balancer whose client address must be trusted (`trust proxy`), and should the throttler use a store shared by all instances? Only then can endpoint-specific per-IP limits for login, 2FA, password reset and refresh be tightened safely. | Verify the platform's proxy chain and set `trust proxy` to exactly that; add a shared throttler store; then add per-endpoint limits (for example login 10/min, 2FA verify 10/min, 2FA resend 3/min, forgot/reset password 5/min per client address). Until then only the per-account controls of Phase 1.1-B apply. | Production deployment (operations) | Open |
+| BD-45 | Security (SEC-01/SEC-12) | Users whose agency has no tenant (legacy, pre-backfill) still receive a session without a tenant. Should such sessions be refused, and should the remaining agencies be assigned to tenants first? | Run the read-only count (`19` §6) in production; assign the remaining agencies through the existing backfill procedure; then refuse unscoped sessions (a one-line change in `session-scope.ts`). | Phase 1.1-C or later | Open |
