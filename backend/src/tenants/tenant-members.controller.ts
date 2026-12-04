@@ -1,5 +1,5 @@
 import {
-  Controller, Get, Post, Delete, Body, Param, Req, UseGuards, ForbiddenException,
+  Controller, Get, Post, Put, Delete, Body, Param, Req, UseGuards, ForbiddenException, BadRequestException,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -46,31 +46,16 @@ export class TenantMembersController {
     }).catch(() => null);
     if (pa?.level === 'SUPER') return 'SUPER';
 
-    // Tenant System Admin path: caller must hold the "System Admin" role
-    // AND already be an ACTIVE member of the target tenant. The tenant
-    // role today is global (User.roleId) — once we move roles into
-    // MembershipRole this check becomes "role within this tenant".
+    // Tenant System Admin path (Phase 1.2, BD-01/BD-05): the caller must
+    // hold the "System Admin" role IN the target tenant — i.e. the session
+    // is bound to that tenant (the role on req.user is the role of the
+    // selected tenant, never one held in another tenant). JwtStrategy has
+    // already re-validated that session's tenant and membership.
     const callerRole = req?.user?.role;
     if (callerRole !== 'System Admin') {
       throw new ForbiddenException({ code: 'TENANT.NOT_PLATFORM_ADMIN_OR_TENANT_ADMIN' });
     }
-    const membership = await (this.prisma as any).tenantMembership.findUnique({
-      where: { userId_tenantId: { userId: callerId, tenantId } },
-      select: { status: true },
-    }).catch(() => null);
-    // Fallback for first-time System Admin in their primary tenant:
-    // accept the legacy agency.tenantId pin so a tenant admin who has
-    // not yet logged in via /auth/login-v2 once (the auto-backfill path)
-    // can still manage their tenant.
-    let allowed = membership?.status === 'ACTIVE';
-    if (!allowed) {
-      const user = await (this.prisma as any).user.findUnique({
-        where: { id: callerId },
-        select: { agency: { select: { tenantId: true } } },
-      }).catch(() => null);
-      allowed = user?.agency?.tenantId === tenantId;
-    }
-    if (!allowed) {
+    if ((req?.user?.tenantId ?? null) !== tenantId) {
       throw new ForbiddenException({ code: 'TENANT.NOT_A_MEMBER' });
     }
     return 'TENANT_ADMIN';
@@ -105,5 +90,20 @@ export class TenantMembersController {
   ) {
     await this.assertCanManage(req, id);
     return this.tenants.revokeMembership(id, userId, actorId);
+  }
+
+  @Put(':userId/role')
+  @ApiOperation({ summary: 'Set the role a member holds in this tenant (SUPER or in-tenant System Admin). Body: { roleId: string | null }' })
+  async setRole(
+    @Param('id') id: string,
+    @Param('userId') userId: string,
+    @Body() body: { roleId?: string | null },
+    @CurrentUser('id') actorId: string,
+    @Req() req: any,
+  ) {
+    await this.assertCanManage(req, id);
+    const roleId = body?.roleId ?? null;
+    if (roleId !== null && typeof roleId !== 'string') throw new BadRequestException({ code: 'ROLE.INVALID' });
+    return this.tenants.setMembershipRole(id, userId, roleId || null, actorId);
   }
 }

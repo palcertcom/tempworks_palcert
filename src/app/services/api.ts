@@ -2669,7 +2669,17 @@ export const tenantsApi = {
       joinedAt: string | null; invitedAt: string | null;
       user: { id: string; email: string; firstName: string; lastName: string; status: string } | null;
       platformAdminLevel: 'SUPPORT' | 'OPERATOR' | 'SUPER' | null;
+      /** Phase 1.2 (BD-05): role held in THIS tenant. */
+      isHomeTenant?: boolean;
+      homeRole?: { id: string; name: string } | null;
+      tenantRole?: { id: string; name: string | null } | null;
     }>>(`/tenants/${id}/memberships`),
+  // Phase 1.2 (BD-05) — the role a member holds in this tenant (null clears it).
+  setMembershipRole: (id: string, userId: string, roleId: string | null) =>
+    apiFetch<{ membershipId: string; tenantRole: { id: string; name: string } | null }>(
+      `/tenants/${id}/memberships/${userId}/role`,
+      { method: 'PUT', body: JSON.stringify({ roleId }) },
+    ),
   grantMembership:  (id: string, userId: string) =>
     apiFetch<{ id: string; status: string }>(
       `/tenants/${id}/memberships`,

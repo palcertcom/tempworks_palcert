@@ -5549,7 +5549,15 @@
     "toastArchived": "Kiracı arşivlendi",
     "toastActivated": "Kiracı etkinleştirildi",
     "toastRestored": "Kiracı geri yüklendi",
-    "toastDeleted": "Kiracı silindi"
+    "toastDeleted": "Kiracı silindi",
+    "members": {
+      "cols": {
+        "tenantRole": "Bu kiracıdaki rol"
+      },
+      "homeRole": "Ana rol: {{role}}",
+      "noTenantRole": "Rol yok (yalnızca erişim)",
+      "toastRoleSet": "Kiracı rolü güncellendi"
+    }
   },
   "tenantFilter": {
     "tenant": "Kiracı",

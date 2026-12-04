@@ -5549,7 +5549,15 @@
     "toastArchived": "Mandant archiviert",
     "toastActivated": "Mandant aktiviert",
     "toastRestored": "Mandant wiederhergestellt",
-    "toastDeleted": "Mandant gelöscht"
+    "toastDeleted": "Mandant gelöscht",
+    "members": {
+      "cols": {
+        "tenantRole": "Rolle in diesem Mandanten"
+      },
+      "homeRole": "Stammrolle: {{role}}",
+      "noTenantRole": "Keine Rolle (nur Zugang)",
+      "toastRoleSet": "Mandantenrolle aktualisiert"
+    }
   },
   "tenantFilter": {
     "tenant": "Mandant",

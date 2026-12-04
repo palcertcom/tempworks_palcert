@@ -367,6 +367,36 @@ export class TenantsService {
       orderBy: { joinedAt: 'desc' },
     });
     const userIds = rows.map((r: any) => r.userId);
+    // Phase 1.2 (BD-05): the tenant-specific role of each membership, and
+    // whether this tenant is the user's home tenant (where the user's own
+    // role applies). A foreign membership without a tenant role grants
+    // entry only (tenant-authority.ts).
+    const membershipIds = rows.map((r: any) => r.id);
+    const [membershipRoles, homeRows] = await Promise.all([
+      membershipIds.length
+        ? (this.prisma as any).membershipRole.findMany({
+            where: { membershipId: { in: membershipIds } }, select: { membershipId: true, roleId: true },
+          })
+        : [],
+      userIds.length
+        ? (this.prisma as any).user.findMany({
+            where: { id: { in: userIds } },
+            select: { id: true, role: { select: { id: true, name: true } }, agency: { select: { tenantId: true } } },
+          })
+        : [],
+    ]);
+    const roleIds = [...new Set<string>(membershipRoles.map((m: any) => m.roleId))];
+    const roleRows = roleIds.length
+      ? await (this.prisma as any).role.findMany({ where: { id: { in: roleIds } }, select: { id: true, name: true } })
+      : [];
+    const roleName = new Map<string, string>(roleRows.map((r: any) => [r.id, r.name]));
+    const tenantRoleBy = new Map<string, any[]>();
+    for (const m of membershipRoles) {
+      const list = tenantRoleBy.get(m.membershipId) ?? [];
+      list.push({ id: m.roleId, name: roleName.get(m.roleId) ?? null });
+      tenantRoleBy.set(m.membershipId, list);
+    }
+    const homeBy = new Map<string, any>(homeRows.map((u: any) => [u.id, u]));
     const [users, platformAdmins] = await Promise.all([
       userIds.length
         ? (this.prisma as any).user.findMany({
@@ -390,7 +420,44 @@ export class TenantsService {
       // can hide the revoke action for SUPER users (only another SUPER
       // can remove them; the backend re-checks this on revoke).
       platformAdminLevel: paById.get(r.userId) ?? null,
+      // Phase 1.2 (BD-05)
+      isHomeTenant: homeBy.get(r.userId)?.agency?.tenantId === tenantId,
+      homeRole: homeBy.get(r.userId)?.agency?.tenantId === tenantId ? (homeBy.get(r.userId)?.role ?? null) : null,
+      tenantRole: (tenantRoleBy.get(r.id) ?? [])[0] ?? null,
     }));
+  }
+
+  /**
+   * Phase 1.2 (BD-05) — assign (or clear, roleId = null) the role a member
+   * holds IN THIS TENANT. Stored in the existing MembershipRole table (no
+   * schema change). One role per membership; a tenant role replaces any
+   * previous one. Granting platform authority is NOT possible here
+   * (PlatformAdmin rows are managed separately by a platform SUPER).
+   */
+  async setMembershipRole(tenantId: string, userId: string, roleId: string | null, actorId: string) {
+    const membership = await (this.prisma as any).tenantMembership.findUnique({
+      where: { userId_tenantId: { userId, tenantId } },
+      select: { id: true, status: true },
+    });
+    if (!membership) throw new NotFoundException({ code: 'TENANT.MEMBERSHIP_NOT_FOUND' });
+    let role: { id: string; name: string } | null = null;
+    if (roleId) {
+      role = await (this.prisma as any).role.findFirst({ where: { id: roleId, deletedAt: null }, select: { id: true, name: true } });
+      if (!role) throw new NotFoundException({ code: 'ROLE.NOT_FOUND', message: 'Role not found' });
+    }
+    const previous = await (this.prisma as any).membershipRole.findMany({
+      where: { membershipId: membership.id }, select: { roleId: true },
+    });
+    await (this.prisma as any).$transaction(async (tx: any) => {
+      await tx.membershipRole.deleteMany({ where: { membershipId: membership.id } });
+      if (role) await tx.membershipRole.create({ data: { membershipId: membership.id, roleId: role.id } });
+    });
+    await this.emitAudit({
+      actorId, action: 'TENANT_MEMBERSHIP_ROLE_SET', tenantId,
+      previous: { userId, roleIds: previous.map((p: any) => p.roleId) },
+      next: { userId, membershipId: membership.id, roleId: role?.id ?? null, roleName: role?.name ?? null },
+    });
+    return { membershipId: membership.id, tenantRole: role };
   }
 
   async grantMembership(tenantId: string, userId: string, actorId: string) {

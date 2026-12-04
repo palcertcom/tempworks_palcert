@@ -5599,7 +5599,15 @@
     "toastArchived": "Тенант архивирован",
     "toastActivated": "Тенант активирован",
     "toastRestored": "Тенант восстановлен",
-    "toastDeleted": "Тенант удалён"
+    "toastDeleted": "Тенант удалён",
+    "members": {
+      "cols": {
+        "tenantRole": "Роль в этом арендаторе"
+      },
+      "homeRole": "Основная роль: {{role}}",
+      "noTenantRole": "Без роли (только доступ)",
+      "toastRoleSet": "Роль в арендаторе обновлена"
+    }
   },
   "tenantFilter": {
     "tenant": "Тенант",

@@ -5595,7 +5595,15 @@
     "toastArchived": "Nájomca archivovaný",
     "toastActivated": "Nájomca aktivovaný",
     "toastRestored": "Nájomca obnovený",
-    "toastDeleted": "Nájomca vymazaný"
+    "toastDeleted": "Nájomca vymazaný",
+    "members": {
+      "cols": {
+        "tenantRole": "Rola v tomto nájomcovi"
+      },
+      "homeRole": "Domovská rola: {{role}}",
+      "noTenantRole": "Bez roly (iba prístup)",
+      "toastRoleSet": "Rola nájomcu bola aktualizovaná"
+    }
   },
   "tenantFilter": {
     "tenant": "Nájomca",

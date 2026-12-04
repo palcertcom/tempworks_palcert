@@ -5577,7 +5577,15 @@
     "toastArchived": "Tenant archived",
     "toastActivated": "Tenant activated",
     "toastRestored": "Tenant restored",
-    "toastDeleted": "Tenant deleted"
+    "toastDeleted": "Tenant deleted",
+    "members": {
+      "cols": {
+        "tenantRole": "Role in this tenant"
+      },
+      "homeRole": "Home role: {{role}}",
+      "noTenantRole": "No role (access only)",
+      "toastRoleSet": "Tenant role updated"
+    }
   },
   "tenantFilter": {
     "tenant": "Tenant",

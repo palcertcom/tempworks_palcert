@@ -82,7 +82,9 @@ export async function seedSecurityFixture(url, creds) {
       ['U_A_FINANCE',   'Finance',            'AG_A1', ['A:ACTIVE']],
       ['U_A_SYSADMIN',  'System Admin',       'AG_A1', ['A:ACTIVE']],   // role NAME only — no PlatformAdmin row
       ['U_A_AGENCY',    'Agency Manager',     'AG_A2', ['A:ACTIVE']],   // partner-agency (external actor) user
-      ['U_MULTI',       'HR Manager',         'AG_A1', ['A:ACTIVE', 'B:ACTIVE']],
+      // Phase 1.2 (BD-05): a role held in tenant B must be assigned FOR tenant B
+      // (MembershipRole); the home role never travels into another tenant.
+      ['U_MULTI',       'HR Manager',         'AG_A1', ['A:ACTIVE', 'B:ACTIVE:HR Manager']],
       ['U_REVOKE',      'HR Manager',         'AG_A1', ['A:ACTIVE', 'B:ACTIVE']], // B membership is revoked during a test
       ['U_2FA',         'HR Manager',         'AG_A1', ['A:ACTIVE', 'B:ACTIVE'], { twoFactorEnabled: true }],
       ['U_B_HR',        'HR Manager',         'AG_B1', ['B:ACTIVE']],
@@ -91,9 +93,14 @@ export async function seedSecurityFixture(url, creds) {
       ['U_A_NOMEMBER',  'HR Manager',         'AG_A1', ['B:REMOVED']],  // home agency in A, only a REMOVED membership in B
       ['U_A_ATTCLERK',  'SECFIX Attendance Clerk', 'AG_A1', ['A:ACTIVE']], // Phase 1.1-C: attendance-only principal
       ['U_A_EMPREADER', 'SECFIX Employee Reader',  'AG_A1', ['A:ACTIVE']], // Phase 1.1-C: employees:read only
+      // Phase 1.2 (BD-01/BD-05) principals:
+      ['U_MEMBER_NOROLE', 'HR Manager',      'AG_A1', ['A:ACTIVE', 'B:ACTIVE']],           // member of B without a tenant-B role
+      ['U_DIFFROLE',    'HR Manager',         'AG_A1', ['A:ACTIVE', 'B:ACTIVE:Read Only']], // HR Manager in A, Read Only in B
+      ['U_PA_SUPPORT',  'System Admin',       'AG_A1', ['A:ACTIVE'], {}, 'SUPPORT'],          // PlatformAdmin SUPPORT (read-only across tenants)
+      ['U_PA_OPERATOR', 'System Admin',       'AG_A1', ['A:ACTIVE'], {}, 'OPERATOR'],         // PlatformAdmin OPERATOR
     ];
     ids.EMAIL = {};
-    for (const [label, role, ag, memberships, extra = {}] of users) {
+    for (const [label, role, ag, memberships, extra = {}, paLevel = null] of users) {
       const email = `${label.toLowerCase().replace(/_/g, '.')}@secfix.test`;
       ids.EMAIL[label] = email;
       await prisma.user.create({ data: {
@@ -102,11 +109,19 @@ export async function seedSecurityFixture(url, creds) {
       } });
       bump('users');
       for (const m of memberships) {
-        const [t, status] = m.split(':');
+        const [t, status, tenantRole] = m.split(':');
         await prisma.tenantMembership.create({ data: {
           id: id(`TM_${label}_${t}`), userId: ids[label], tenantId: ids[`T_${t}`], status, joinedAt: new Date(NOW - 30 * DAY),
         } });
         bump('tenantMemberships');
+        if (tenantRole) {
+          await prisma.membershipRole.create({ data: { membershipId: ids[`TM_${label}_${t}`], roleId: roles[tenantRole] } });
+          bump('membershipRoles');
+        }
+      }
+      if (paLevel) {
+        await prisma.platformAdmin.create({ data: { userId: ids[label], level: paLevel, grantedBy: 'secfix' } });
+        bump('platformAdmins');
       }
     }
     ids.EMAIL.U_PLATFORM = creds.SECFIX_ADMIN_EMAIL;

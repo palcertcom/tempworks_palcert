@@ -47,14 +47,10 @@ export const EXPECTED_FAILURES = Object.freeze({
   // personal images BD-46, fileUrl in responses BD-47). See doc 25.
 
   // ── Employees ───────────────────────────────────────────────────────────
-  'EMP-SEARCH-SCOPE-01': x('SEC-04', 'SCOPE_NOT_WIDENED', { includes: { extra: ['E_B1', 'E_B2', 'E_B3', 'E_NULL'] } },
-    'employees.service.ts:109-150 (L120 vs L126)', 'search overwrites where.OR and widens the HR Manager scope'),
-  'EMP-SEARCH-SCOPE-02': x('SEC-04', 'SCOPE_NOT_WIDENED', { includes: { extra: ['E_B1', 'E_A1'] } },
-    'employees.service.ts:109-150', 'search overwrites where.OR and widens the partner-agency scope'),
-  'EMP-DRIVERS-SCOPE-01': x('SEC-04', 'SCOPE_NOT_WIDENED', { includes: { extra: ['E_B2'] } },
-    'employees.service.ts:~145', 'driversOnly appends to where.OR and widens the partner-agency scope'),
-  'EMP-DRIVERS-SCOPE-02': x('SEC-04', 'SCOPE_NOT_WIDENED', { includes: { extra: ['E_B2'] } },
-    'employees.service.ts:~145', 'driversOnly widens the HR Manager scope too'),
+  // Phase 1.2 (BD-05 / SEC-04): EMP-SEARCH-SCOPE-01/02 and EMP-DRIVERS-SCOPE-01/02
+  // were REMOVED after all four XPASSed in the full run (the visibility scope
+  // is now an AND-ed predicate that a search or the drivers filter can only
+  // narrow). See doc 30.
   'EMP-MASS-DELETEDAT-01': x('SEC-21', 'FIELD_NOT_WRITABLE', { status: [200], details: { changed: ['deletedAt'] } },
     'employees.controller.ts (Partial<CreateEmployeeDto> body); employees.service.ts:419 data = {...dto}', 'PATCH /employees/:id body is not validated; deletedAt is mass-assignable', 'phase1.0r-observed'),
 

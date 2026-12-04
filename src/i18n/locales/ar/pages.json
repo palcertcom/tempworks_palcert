@@ -5667,7 +5667,15 @@
     "toastArchived": "تمت الأرشفة",
     "toastActivated": "تم التنشيط",
     "toastRestored": "تمت الاستعادة",
-    "toastDeleted": "تم الحذف"
+    "toastDeleted": "تم الحذف",
+    "members": {
+      "cols": {
+        "tenantRole": "الدور في هذا المستأجر"
+      },
+      "homeRole": "الدور الأساسي: {{role}}",
+      "noTenantRole": "بدون دور (وصول فقط)",
+      "toastRoleSet": "تم تحديث دور المستأجر"
+    }
   },
   "tenantFilter": {
     "tenant": "المستأجر",

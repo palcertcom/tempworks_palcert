@@ -8,7 +8,7 @@ import { Badge } from '../../components/ui/badge';
 import { Input } from '../../components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table';
-import { tenantsApi, usersApi, getCurrentUser, type TenantRecord } from '../../services/api';
+import { tenantsApi, usersApi, rolesApi, getCurrentUser, type TenantRecord } from '../../services/api';
 import { apiError } from '../../../i18n/apiError';
 import { toast } from 'sonner';
 import { confirm } from '../../components/ui/ConfirmDialog';
@@ -26,8 +26,12 @@ export function TenantDetails() {
   // Phase 3.17 — a tenant's own System Admin can also manage that tenant's
   // memberships. Backend re-checks this on every membership endpoint; the
   // UI predicate just decides whether to render the grant/revoke controls.
+  // Phase 1.2 (BD-01/BD-05): the role on `me` is the role held in the
+  // SELECTED tenant, so a tenant System Admin manages members only while
+  // that tenant is selected.
   const isSystemAdminOfThis =
     me?.role === 'System Admin' &&
+    (me as any)?.activeTenantId === id &&
     !!me?.memberships?.some((m) => m.tenantId === id && m.status === 'ACTIVE');
   const canManageMembers = isSuper || isSystemAdminOfThis;
 
@@ -216,6 +220,23 @@ export function MembersTab({ tenantId, canManage }: { tenantId: string; canManag
   const [search, setSearch] = useState('');
   const [candidates, setCandidates] = useState<any[]>([]);
   const [grantingId, setGrantingId] = useState<string | null>(null);
+  const [roles, setRoles] = useState<Array<{ id: string; name: string }>>([]);
+
+  // Phase 1.2 (BD-05): roles that can be held in this tenant.
+  useEffect(() => {
+    if (!canManage) return;
+    rolesApi.list()
+      .then((list: any[]) => setRoles((list ?? []).map((r: any) => ({ id: r.id, name: r.name }))))
+      .catch(() => setRoles([]));
+  }, [canManage]);
+
+  const setTenantRole = async (row: MembershipRow, roleId: string) => {
+    try {
+      await tenantsApi.setMembershipRole(tenantId, row.userId, roleId || null);
+      toast.success(t('tenants.members.toastRoleSet', { defaultValue: 'Tenant role updated' }));
+      load();
+    } catch (err) { toast.error(apiError(err)); }
+  };
 
   const load = () => {
     setLoading(true);
@@ -328,6 +349,7 @@ export function MembersTab({ tenantId, canManage }: { tenantId: string; canManag
             <TableRow>
               <TableHead>{t('tenants.members.cols.user', { defaultValue: 'User' })}</TableHead>
               <TableHead>{t('tenants.members.cols.email', { defaultValue: 'Email' })}</TableHead>
+              <TableHead>{t('tenants.members.cols.tenantRole', { defaultValue: 'Role in this tenant' })}</TableHead>
               <TableHead>{t('tenants.members.cols.status', { defaultValue: 'Status' })}</TableHead>
               <TableHead>{t('tenants.members.cols.joinedAt', { defaultValue: 'Joined' })}</TableHead>
               <TableHead className="text-end">{t('tenants.members.cols.actions', { defaultValue: 'Actions' })}</TableHead>
@@ -335,10 +357,10 @@ export function MembersTab({ tenantId, canManage }: { tenantId: string; canManag
           </TableHeader>
           <TableBody>
             {loading && (
-              <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground">{t('tenants.list.loading')}</TableCell></TableRow>
+              <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">{t('tenants.list.loading')}</TableCell></TableRow>
             )}
             {!loading && rows.length === 0 && (
-              <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground">{t('tenants.members.empty', { defaultValue: 'No members yet.' })}</TableCell></TableRow>
+              <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">{t('tenants.members.empty', { defaultValue: 'No members yet.' })}</TableCell></TableRow>
             )}
             {!loading && rows.map((r) => {
               const targetIsSuper = r.platformAdminLevel === 'SUPER';
@@ -354,6 +376,32 @@ export function MembersTab({ tenantId, canManage }: { tenantId: string; canManag
                     </div>
                   </TableCell>
                   <TableCell className="text-sm">{r.user?.email ?? '—'}</TableCell>
+                  <TableCell className="text-sm">
+                    {canManage && r.status === 'ACTIVE' && roles.length > 0 ? (
+                      <select
+                        className="border rounded-md px-2 py-1 text-sm bg-white"
+                        value={r.tenantRole?.id ?? ''}
+                        onChange={(e) => setTenantRole(r, e.target.value)}
+                        aria-label={t('tenants.members.cols.tenantRole', { defaultValue: 'Role in this tenant' })}
+                      >
+                        <option value="">
+                          {r.isHomeTenant && r.homeRole
+                            ? t('tenants.members.homeRole', { defaultValue: 'Home role: {{role}}', role: r.homeRole.name })
+                            : t('tenants.members.noTenantRole', { defaultValue: 'No role (access only)' })}
+                        </option>
+                        {roles.map((role) => (
+                          <option key={role.id} value={role.id}>{role.name}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span>
+                        {r.tenantRole?.name
+                          ?? (r.isHomeTenant && r.homeRole
+                            ? t('tenants.members.homeRole', { defaultValue: 'Home role: {{role}}', role: r.homeRole.name })
+                            : t('tenants.members.noTenantRole', { defaultValue: 'No role (access only)' }))}
+                      </span>
+                    )}
+                  </TableCell>
                   <TableCell>
                     <Badge className={
                       r.status === 'ACTIVE'    ? 'bg-green-500' :
