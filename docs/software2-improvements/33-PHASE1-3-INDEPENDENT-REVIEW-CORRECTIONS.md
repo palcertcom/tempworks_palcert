@@ -19,7 +19,7 @@ Status vocabulary: **CLOSED_IN_CODE** (fixed and tested on the branch; nothing d
 | REV-040 | Complete confidential response protection (BD-47) | **CLOSED_IN_CODE** | `babde52` | `20-confidential-responses` (4 tests), `selftest/confidential-locators` (10 shapes) |
 | REV-041 | Every workflow transition condition verified and preserved | **CLOSED_IN_CODE** for the conditions that exist; the open stage rules are **BLOCKED by BD-31** and documented, not invented (§5). TW-016 is **not** complete | — (verification; no code change needed) | §5; tests listed there |
 | REV-042 | Atomic approval decisions sharing the transition locks | **CLOSED_IN_CODE** | `aef7776` | `21-workflow-approval-concurrency` (4 deterministic tests) |
-| REV-043 | Legacy workflow / pipeline harnesses updated to the approved semantics | See `35` §4 (each changed expectation, its BD and its classification) | REV-043 commit (`35` §4) | isolated fixture run, `35` §4 |
+| REV-043 | Legacy workflow / pipeline harnesses updated to the approved semantics | **CLOSED_IN_CODE**: 8 / 8 workflow / pipeline harnesses exit 0 on an isolated fixture; each changed expectation commented with its BD and classified (`35` §4.2); no regression. Attendance / audit-log legacy harnesses diverge intentionally and are not updated (`35` §4.3, follow-up) | `fed807d` | isolated fixture run, `35` §4 |
 | REV-044 | REV-037 = Confidential File References = BD-47 | **CLOSED_IN_CODE** (documentation correction) | `7f9ee6f` | docs 04, 27, 28, PROGRESS |
 
 ## 2. REV-038 — authorized tenant aggregation (BD-05 completed)
@@ -107,6 +107,8 @@ Approval decisions run in one transaction under the per-candidate advisory lock 
 ## 7. REV-043 — legacy harnesses
 
 See `35` §4 for every harness, every changed expectation with its authorising BD, and the classification of each divergence (intentional / regression / fixture error / obsolete source check). No check was deleted and no assertion was reduced.
+
+Summary (`fed807d`): the eight workflow / pipeline harnesses went from 3 failing and 5 aborting to **8 / 8 exit 0** (95 / 95 cases). Divergences: fixture errors (missing fixtures and principals; tenants chosen by name), intentional changes under BD-01 / BD-03 / BD-05 (no principal fails closed; legacy creates stamped with the owner tenant; global templates read-only with the template verified untouched; NULL-stamped assignments read as their owner's tenant per `28` §2), and obsolete source checks replaced by checks of the current helpers. **No regression.** Four old expectations that recorded insecure behaviour ("pilot off returns the union", "gate disengages", NULL stamp on create) are now fail-closed assertions. Out of scope, run for information: the attendance and audit-log legacy harnesses diverge intentionally (SEC-10 / SEC-30) and are listed as follow-up; three notification / audit-log-tenancy harnesses have fixture errors that predate Phase 1.3.
 
 ## 8. REV-044 — REV-037
 

@@ -22,7 +22,8 @@
 | `6088cca` | Package B tests; 11 expectations removed after their invariants passed |
 | `350a997` | Localized error codes (6 locales); `tenant-filter-check` accepts the hook options |
 | `7f9ee6f` | REV-044 documentation correction |
-| REV-043 and docs commits | `35` §4; this document set |
+| `fed807d` | REV-043: legacy workflow / pipeline DB harnesses updated (`35` §4) |
+| `294c9fc`, `9ddeb6c`, docs commit | This document set and the doc updates |
 
 ## 2. B1 / B2 — notifications (SEC-06, SEC-25, SEC-29)
 

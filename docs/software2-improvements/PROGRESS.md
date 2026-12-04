@@ -252,7 +252,7 @@ Status columns:
 | REV-040 | Complete confidential response protection | `33` §4 | CLOSED_IN_CODE |
 | REV-041 | Transition conditions verified and preserved | `33` §5 | CLOSED_IN_CODE for existing conditions; BD-31 rules BLOCKED (documented); TW-016 not complete |
 | REV-042 | Atomic approvals sharing the transition locks | `33` §6 | CLOSED_IN_CODE |
-| REV-043 | Legacy workflow / pipeline harnesses updated | `35` §4 | See `35` §4 |
+| REV-043 | Legacy workflow / pipeline harnesses updated | `fed807d`, `35` §4 | CLOSED_IN_CODE (8 / 8 harnesses exit 0; no regression; attendance / audit-log legacy harnesses follow-up) |
 | REV-044 | REV-037 = Confidential File References = BD-47 | `33` §8; `27` §2.5 | CLOSED_IN_CODE (documentation) |
 | Package B | SEC-06, 08, 10, 21, 22, 25, 29, 30 | `34` | SEC-21 PARTIALLY_REMEDIATED; the others CLOSED_IN_CODE |
 | Register | SEC-01 … SEC-34 with evidence and blocker flags | `36` §1 | 26 CLOSED_IN_CODE, 6 PARTIALLY_REMEDIATED, 2 OPEN |
@@ -312,4 +312,4 @@ Status columns:
 | 2026-12-04 | `7c94bf9`, `871542b`, `2d8aed5`, `de3ea20`, `b56fb9f` | Phase 1.3 Package B: notifications, reports, attendance, audit logs, validated bodies |
 | 2026-12-04 | `6088cca`, `350a997` | Package B tests (11 XFAIL removed after XPASS); localized error codes; tenant-filter check |
 | 2026-12-04 | `7f9ee6f` | REV-044 documentation correction |
-| 2026-12-04 | (REV-043 and docs commits) | Legacy harness updates; docs `33` – `37`; updates to `02`, `04`, `08`, `11`, `12`, `18`, `22`, `26`, `29`, PROGRESS |
+| 2026-12-04 | `fed807d`, docs commits | Legacy harness updates; docs `33` – `37`; updates to `02`, `04`, `08`, `11`, `12`, `18`, `22`, `26`, `29`, PROGRESS |

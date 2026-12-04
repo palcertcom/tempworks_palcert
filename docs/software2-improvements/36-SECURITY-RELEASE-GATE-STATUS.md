@@ -102,3 +102,4 @@ BD-02 and BD-09 remain pending and are not decided by this checklist.
 - HTTP isolation tests for finance, vehicles, workshops, maintenance and job ads (SEC-03 / SEC-07 residue).
 - Remove localhost development passwords from historical docs and seed comments (SEC-26 c).
 - The dependency maintenance item of `11` §6 (BD-14).
+- Update the attendance and audit-log legacy DB harnesses to the Phase 1.3 semantics (caller / session scope), and repair the pre-existing notification and audit-log-tenancy harness fixtures (`35` §4.3). Their divergences are intentional, not regressions; the HTTP suite covers the behaviour.
