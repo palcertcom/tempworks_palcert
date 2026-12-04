@@ -171,16 +171,17 @@ export class ComplianceService {
     }
     // Phase 1.1-B — the alert must be in the caller's compliance scope
     // (through its document) in every mode; a foreign alert is "not found".
-    const existing = await this.legacyPrisma.complianceAlert.findFirst({
-      where: { id, ...scope.tenantWhere(), AND: [await this.alertScope(caller)] },
-      select: { id: true },
+    // Phase 1.1-C (REV-032): the scope decision and the write are ONE
+    // conditional statement (updateMany with the scope predicate), so an
+    // alert or its document moved out of the caller's scope concurrently is
+    // not updated; the row is then re-read in the same transaction.
+    const where = { id, ...scope.tenantWhere(), AND: [await this.alertScope(caller)] };
+    const alert = await this.legacyPrisma.$transaction(async (tx) => {
+      const res = await tx.complianceAlert.updateMany({ where, data: updateData });
+      if (res.count !== 1) return null;
+      return tx.complianceAlert.findUnique({ where: { id }, include: { document: true } });
     });
-    if (!existing) throw new NotFoundException({ code: 'COMPLIANCE.ALERT_NOT_FOUND', message: 'Compliance alert not found', params: { id } });
-    const alert = await this.prisma.complianceAlert.update({ // @tenant-reviewed: phase28-pilot-scope
-      where: { id },
-      data: updateData,
-      include: { document: true },
-    });
+    if (!alert) throw new NotFoundException({ code: 'COMPLIANCE.ALERT_NOT_FOUND', message: 'Compliance alert not found', params: { id } });
     if (userId) {
       // Phase 2.38 — route through TenantAuditLogService.
       // @tenant-reviewed: phase238-audit-log-pilot
@@ -207,8 +208,10 @@ export class ComplianceService {
       if (!owner.exists || (owner.tenantId && owner.tenantId !== caller.selectedTenantId)) {
         throw new NotFoundException('Employee not found');
       }
-      if (!owner.tenantId) column = { tenantId: caller.selectedTenantId };
     }
+    // Phase 1.1-C (REV-027 / REV-029): the same document read scope as the
+    // document endpoints (capability, owner-authoritative, no conflicts).
+    column = { AND: [await this.access.listScope(caller)] };
     const [employee, documents, workPermits, visas, alerts] = await Promise.all([
       this.prisma.employee.findUnique({ // @tenant-reviewed: phase28-pilot-scope (id is unique key; tenant pre-filtered via scope below)
         where: { id: employeeId, deletedAt: null, ...t } as any,

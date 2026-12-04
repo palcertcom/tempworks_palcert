@@ -21,8 +21,7 @@ import { assertDocumentMetadata } from './document-metadata-rules';
 import { ContractsService } from '../contracts/contracts.service';
 import { decodeUploadFilename } from '../common/storage/multer.config';
 import {
-  DocumentAccessPolicy, DocumentCaller, DocumentPrincipal, OWNER_ENTITY_TYPES, actorIdOf,
-} from './document-access.policy';
+  DocumentAccessPolicy, DocumentCaller, DocumentPrincipal, OWNER_ENTITY_TYPES, actorIdOf, listOverrideCaller } from './document-access.policy';
 import { DOCUMENT_EDITABLE_FIELDS, UpdateDocumentMetadataDto } from './dto/update-document-metadata.dto';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -138,7 +137,9 @@ export class DocumentsService {
    * the central policy's owner-authoritative list scope applies.
    */
   private async listWhere(filter: FilterDocumentsDto, caller: DocumentCaller, base: any): Promise<any> {
-    const raw = this.rawUser(caller);
+    // REV-028 / BD-01: the override authority is prepared but not decided
+    // (listOverrideCaller: default unchanged, see document-access.policy).
+    const raw = listOverrideCaller(this.rawUser(caller));
     await assertRequestedTenantExists(raw, filter.tenantId, this.legacyPrisma.tenant);
     // Document has no `agency` relation — use the direct-only variant.
     const superTenantPredicate = buildSuperUserTenantWhereDirect(raw, filter.tenantId);
@@ -373,12 +374,18 @@ export class DocumentsService {
 
   /** Reads a single document's bytes for the same-origin file proxy (preview / download). */
   async readDocumentBytes(id: string, caller: DocumentCaller): Promise<{ buffer: Buffer; mimeType: string; name: string }> {
-    await this.access.authorize(caller, id, 'download');
+    // Phase 1.1-C (REV-032): the decision and the stored locator come from
+    // ONE consistent snapshot (document FOR SHARE, owner FOR SHARE), so a
+    // concurrent ownership / tenant change or file replacement cannot slip
+    // between them. Reading the object afterwards cannot be transactional
+    // with PostgreSQL: a revocation that commits after this point does not
+    // stop this one in-flight read; every later request is re-authorised.
     const t = this.scope().tenantWhere();
-    const doc = await this.prisma.document.findFirst({
-      where: { id, deletedAt: null, ...t },
-      select: { id: true, name: true, fileUrl: true, mimeType: true },
-    });
+    const doc = await this.access.withSharedDocument(caller, id, 'download', (tx) =>
+      tx.document.findFirst({
+        where: { id, deletedAt: null, ...t },
+        select: { id: true, name: true, fileUrl: true, mimeType: true },
+      }));
     if (!doc) throw DocumentAccessPolicy.notFound(id);
     if (!doc.fileUrl) throw new NotFoundException({ code: 'DOCUMENT.FILE_MISSING', message: 'Document has no file', params: { id } });
     const buffer = await this.readFile(doc);
@@ -404,15 +411,13 @@ export class DocumentsService {
       archivedView === 'all'      ? {} :
                                     { archivedAt: null };
     const owner = await this.access.ownerOf(this.legacyPrisma, entityType, entityId);
-    let columnPredicate: any = {};
     if (caller.kind === 'user' && !caller.platform) {
-      if (!owner.exists) return empty();
-      if (owner.tenantId) {
-        if (owner.tenantId !== caller.selectedTenantId) return empty();
-      } else {
-        columnPredicate = { tenantId: caller.selectedTenantId };
-      }
+      if (!owner.exists || owner.conflict) return empty();
+      if (owner.tenantId && owner.tenantId !== caller.selectedTenantId) return empty();
     }
+    // Phase 1.1-C (REV-027 / REV-029): the same read scope as list / detail
+    // (capability, owner-authoritative tenant, conflicts excluded).
+    const columnPredicate: any = { AND: [await this.access.listScope(caller)] };
     // Base filter: documents owned directly by the entity. For EMPLOYEE
     // entities we also include proof files attached to any of the
     // employee's attendance days (entityType=ATTENDANCE).
@@ -654,6 +659,9 @@ export class DocumentsService {
     // Phase 1.1-B (SEC-14) — the owner entity must exist and belong to the
     // caller's selected tenant (platform: any) BEFORE object storage is
     // touched, in every mode (was pilot-only). Re-checked under lock below.
+    // Phase 1.1-C (REV-027): the caller must hold the upload capability in
+    // the service too (indirect paths such as contract-with-document).
+    await this.access.assertCapability(caller, 'upload', dto.entityType);
     await this.access.assertCanAttach(caller, dto.entityType, dto.entityId);
 
     const entityName  = await this.resolveEntityName(dto.entityType, dto.entityId);

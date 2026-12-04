@@ -142,7 +142,8 @@
     "STATE_CHANGED": "Belge bu arada değiştirildi. Yeniden yükleyip tekrar deneyin.",
     "NOT_DELETED": "Yalnızca silinmiş bir belge geri yüklenebilir veya kalıcı olarak silinebilir.",
     "ENTITY_NOT_FOUND": "Bu belgenin ait olduğu kayıt bulunamadı.",
-    "ENTITY_TYPE_INVALID": "Bu kayıt türü belge içeremez."
+    "ENTITY_TYPE_INVALID": "Bu kayıt türü belge içeremez.",
+    "ACTION_NOT_PERMITTED": "Bu belge işlemini gerçekleştirme yetkiniz yok."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",
@@ -184,5 +185,8 @@
   },
   "compliance": {
     "ALERT_NOT_FOUND": "Uyumluluk uyarısı bulunamadı."
+  },
+  "file": {
+    "NOT_FOUND": "Dosya bulunamadı."
   }
 }

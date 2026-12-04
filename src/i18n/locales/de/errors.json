@@ -142,7 +142,8 @@
     "STATE_CHANGED": "Das Dokument wurde zwischenzeitlich geändert. Bitte neu laden und erneut versuchen.",
     "NOT_DELETED": "Nur ein gelöschtes Dokument kann wiederhergestellt oder endgültig gelöscht werden.",
     "ENTITY_NOT_FOUND": "Der Datensatz, zu dem dieses Dokument gehört, wurde nicht gefunden.",
-    "ENTITY_TYPE_INVALID": "Dieser Datensatztyp kann keine Dokumente enthalten."
+    "ENTITY_TYPE_INVALID": "Dieser Datensatztyp kann keine Dokumente enthalten.",
+    "ACTION_NOT_PERMITTED": "Sie sind nicht berechtigt, diese Dokumentaktion auszuführen."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",
@@ -184,5 +185,8 @@
   },
   "compliance": {
     "ALERT_NOT_FOUND": "Compliance-Warnung nicht gefunden."
+  },
+  "file": {
+    "NOT_FOUND": "Datei nicht gefunden."
   }
 }

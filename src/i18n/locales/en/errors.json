@@ -100,7 +100,8 @@
     "STATE_CHANGED": "The document was changed in the meantime. Reload it and try again.",
     "NOT_DELETED": "Only a deleted document can be restored or permanently deleted.",
     "ENTITY_NOT_FOUND": "The record this document belongs to was not found.",
-    "ENTITY_TYPE_INVALID": "This record type cannot hold documents."
+    "ENTITY_TYPE_INVALID": "This record type cannot hold documents.",
+    "ACTION_NOT_PERMITTED": "You are not permitted to perform this document action."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",
@@ -184,5 +185,8 @@
   },
   "compliance": {
     "ALERT_NOT_FOUND": "Compliance alert not found."
+  },
+  "file": {
+    "NOT_FOUND": "File not found."
   }
 }

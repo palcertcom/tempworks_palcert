@@ -61,9 +61,12 @@ export class EmployeesService {
       if (!owner.exists || (owner.tenantId && owner.tenantId !== caller.selectedTenantId)) {
         throw new NotFoundException('Employee not found');
       }
-      if (!owner.tenantId) return { tenantId: caller.selectedTenantId };
     }
-    return {};
+    // Phase 1.1-C (REV-027 / REV-029): exactly the documents the caller may
+    // READ through the document endpoints — read capability (employees:read
+    // alone grants no document access; attendance:read only ATTENDANCE
+    // files), owner-authoritative tenant, conflicting metadata excluded.
+    return { AND: [await this.documentAccess.listScope(caller)] };
   }
 
   /** Same staff group used by the applicants module — HR Manager runs

@@ -142,7 +142,8 @@
     "STATE_CHANGED": "Dokument bol medzitým zmenený. Obnovte ho a skúste to znova.",
     "NOT_DELETED": "Obnoviť alebo natrvalo odstrániť možno iba odstránený dokument.",
     "ENTITY_NOT_FOUND": "Záznam, ku ktorému tento dokument patrí, sa nenašiel.",
-    "ENTITY_TYPE_INVALID": "Tento typ záznamu nemôže obsahovať dokumenty."
+    "ENTITY_TYPE_INVALID": "Tento typ záznamu nemôže obsahovať dokumenty.",
+    "ACTION_NOT_PERMITTED": "Nemáte oprávnenie vykonať túto akciu s dokumentom."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",
@@ -184,5 +185,8 @@
   },
   "compliance": {
     "ALERT_NOT_FOUND": "Upozornenie na súlad sa nenašlo."
+  },
+  "file": {
+    "NOT_FOUND": "Súbor sa nenašiel."
   }
 }

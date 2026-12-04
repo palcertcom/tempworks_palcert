@@ -85,6 +85,22 @@ const CATEGORIES: Record<string, string> = {
       LEFT JOIN "employees" e ON e."id" = c."employeeId"
      WHERE d."entityType"::text <> 'EMPLOYEE' OR d."entityId" <> c."employeeId"
         OR (d."tenantId" IS DISTINCT FROM e."tenantId")`,
+  // Phase 1.1-C (REV-029 / REV-030) additions — report only; nothing is changed.
+  OWNER_SOFT_DELETED: `
+    SELECT d."id" FROM "documents" d
+      LEFT JOIN "employees"  e ON d."entityType"::text = 'EMPLOYEE'  AND e."id" = d."entityId"
+      LEFT JOIN "applicants" a ON d."entityType"::text = 'APPLICANT' AND a."id" = d."entityId"
+     WHERE d."deletedAt" IS NULL AND (e."deletedAt" IS NOT NULL OR a."deletedAt" IS NOT NULL)`,
+  ATTENDANCE_EMPLOYEE_MISSING: `
+    SELECT d."id" FROM "documents" d JOIN "attendance_records" r ON r."id" = d."entityId"
+      LEFT JOIN "employees" e ON e."id" = r."employeeId"
+     WHERE d."entityType"::text = 'ATTENDANCE' AND e."id" IS NULL`,
+  CONTRACT_DOC_DELETED: `
+    SELECT c."id" FROM "employment_contracts" c JOIN "documents" d ON d."id" = c."documentId"
+     WHERE c."deletedAt" IS NULL AND d."deletedAt" IS NOT NULL`,
+  CONTRACT_DOC_MISSING: `
+    SELECT c."id" FROM "employment_contracts" c LEFT JOIN "documents" d ON d."id" = c."documentId"
+     WHERE c."documentId" IS NOT NULL AND d."id" IS NULL`,
   ALERT_TENANT_MISMATCH: `
     SELECT ca."id" FROM "compliance_alerts" ca JOIN "documents" d ON d."id" = ca."documentId"
      WHERE ca."tenantId" IS DISTINCT FROM d."tenantId"`,
@@ -122,7 +138,7 @@ async function main() {
     const hasContracts = await tableExists(client, 'employment_contracts');
     const hasAlerts = await tableExists(client, 'compliance_alerts');
     for (const [name, sql] of Object.entries(CATEGORIES)) {
-      if (name === 'CONTRACT_FOREIGN_DOC' && !hasContracts) { out[name] = { count: 0, skipped: 'table absent' }; continue; }
+      if (name.startsWith('CONTRACT_') && !hasContracts) { out[name] = { count: 0, skipped: 'table absent' }; continue; }
       if (name === 'ALERT_TENANT_MISMATCH' && !hasAlerts) { out[name] = { count: 0, skipped: 'table absent' }; continue; }
       const r = await client.query(sql, sql.includes('$1') ? [OWNER_TYPES] : []);
       out[name] = { count: r.rowCount ?? r.rows.length, ...(withIds ? { ids: r.rows.map((x: { id: string }) => x.id) } : {}) };
