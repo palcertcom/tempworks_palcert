@@ -35,7 +35,7 @@ Further rules:
   - Live actions (read, download, update, verify, renew, archive, unarchive, delete, link) require `deletedAt IS NULL`.
   - `restore` and `hard-delete` require a soft-deleted row. On a live row they return 409 `DOCUMENT.NOT_DELETED`, and only **after** the tenant decision has passed.
 - **Read permission.** A caller without general document read access (built-in reader role, the `documents:read` role permission, or an agency override) reaches `ATTENDANCE` documents only.
-- **Grants.** Grants (`EmployeeAgencyAccess`) do **not** widen document access (BD-10 is unchanged).
+- **Grants.** Grants (`EmployeeAgencyAccess`) do **not** widen document access. BD-10 was approved on 2026-12-04 (product owner): employee sharing does not imply document sharing (`31` §4).
 - **Mutations.** Every mutation runs in one transaction with these steps:
   1. lock the document `FOR UPDATE` and the owner `FOR SHARE`;
   2. re-decide on the locked state;
@@ -103,7 +103,7 @@ Legend:
 | Path | Why it is not covered | Finding |
 |---|---|---|
 | Historical Spaces objects (`public-read`) | Phase 1.1-C serves confidential files only through authorised routes and writes new ones private, but objects uploaded before stay `public-read` until the operator conversion (`24` §5) | **SEC-16 OPEN: release blocker** |
-| Personal images (photos, avatars) on the static route | BD-46 | SEC-16 (part) |
+| Personal images (photos, avatars) on the static route | BD-46 — **Phase 1.2:** approved and implemented. Personal images are private and served only by the authenticated image routes (`32`) | SEC-16 (part): code closed; historical objects open |
 | Document notifications (upload, verify, reject, renew, expiry) | Recipient fan-out across tenants | SEC-06 OPEN (notifications package) |
 | Reports engine document sources | Out of scope ("reports security" is excluded by the authorisation) | SEC-08 OPEN |
 | Non-document recycle-bin types (employees, applicants, …) | Not document paths | SEC-07 (non-document part) OPEN |
@@ -115,6 +115,7 @@ Legend:
 - **By-id paths** (rows 5–15, 36–38) treat **only** a `PlatformAdmin` row as platform authority. A tenant user whose role is named "System Admin" is a tenant user there. As a result, the decision probes `BD01-DOC-DELETE-CROSS` and `BD01-RB-HARD-CROSS` now report **denied**.
 - **List override**: `GET /documents?tenantId=` still uses the pre-existing `isPlatformAuthority()` (super-user tenant filter), which still honours the "System Admin" role name.
 - BD-01 is **not resolved**. The product owner must decide whether the role name may keep that list override (`08`).
+- **Phase 1.2:** BD-01 was approved on 2026-12-04 (product owner) and implemented. The list override, like every other path, now honours only a `PlatformAdmin` row whose level covers the request; the role name never counts (§6).
 
 ## 4. File access rules (rows 6 and 7)
 
@@ -157,3 +158,19 @@ All attachment routes answer one generic `404 FILE.NOT_FOUND`.
 ### 5.3 BD-01 boundary (REV-028)
 
 Unchanged by default (§3). `DOCUMENT_LIST_OVERRIDE_AUTHORITY=platform-admin` aligns the list override with the by-id paths. Observed matrix: `25` §7.
+
+**Phase 1.2:** superseded. The switch was removed, and list and by-id paths use the same `PlatformAdmin`-only authority (BD-01, `31` §1). REV-028 is closed in code.
+
+## 6. Phase 1.2 changes (`31`, `32`, `27`)
+
+| Subject | Change | Evidence (`30`) |
+|---|---|---|
+| Platform authority on every document path (lists, KPIs, by-id, files, bulk, recycle bin) | Only a `PlatformAdmin` row whose level covers the request (BD-01); `DOCUMENT_LIST_OVERRIDE_AUTHORITY` removed | `BD01-DOC-DELETE-CROSS-01`, `BD01-RB-HARD-CROSS-01`, `14` |
+| Tenant selection | A non-platform selection narrows only; a foreign selection is 403 (BD-05) | `BD05-*` |
+| Employee sharing | Never extends to documents, contract document references, attendance attachments or bulk exports (BD-10) | `15` `BD10-*` |
+| Responses | No `fileUrl` / `photoUrl` / `avatarUrl` and no confidential storage URL in any JSON response, nested relations and audit payloads included; `hasFile` / `hasPhoto` / `hasAvatar` instead (BD-47) | `15` `BD47-NO-LOCATORS-01`, `17` `WF-NO-LOCATORS-01` |
+| Personal images | Private; authenticated image routes with placeholders (BD-46) | `15` `BD46-*` |
+| Public application upload | Capability + lifecycle, atomic limits, content check, cleanup of the object just created (REV-034) | `16` |
+| Bulk ZIP | Authorisation and locator re-decided before each read (REV-036) | `02`, `13`, component self-test |
+| Profile-note attachments | Same rule as the parent note: scope, `:read` / `:update` of the owner module, live note (REV-035) | `18`, `29` §4 |
+

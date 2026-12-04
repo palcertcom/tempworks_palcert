@@ -80,7 +80,7 @@ Preconditions (all required):
 1. Explicit written product-owner authorisation for **this** production operation (the Phase 1.1-C authorisation does not cover it).
 2. The Phase 1.1-C backend and frontend are deployed and verified (`26` §3): every confidential consumer reads through the authorised routes, so private objects remain usable.
 3. A bucket-level backup or versioning is enabled, and the rollback in §7 has been rehearsed on the isolated store.
-4. BD-47 is decided (whether `fileUrl` keeps being returned by the API).
+4. ~~BD-47 is decided~~ **Met:** BD-47 was approved on 2026-12-04 (product owner). Responses no longer carry `fileUrl` / `photoUrl` / `avatarUrl` (`32`).
 
 Steps:
 
@@ -96,7 +96,9 @@ Local driver deployments: no conversion is needed — the static route no longer
 
 ## 6. Synthetic S3 verification still required before release
 
-This environment has no isolated object store. Before release, an operator must, on an **isolated, non-production** bucket:
+**Phase 1.2 (A9).** The compiled `StorageService` was verified against an **isolated local S3 emulator** (moto, loopback, synthetic bucket, dummy credentials): 7/7 PASS, including anonymous GET 403 for a confidential object and a personal image, with a public-logo positive control (`27` §3). An emulator is not the provider. The provider-bucket steps below are therefore still required before release.
+
+Before release, an operator must, on an **isolated, non-production** bucket:
 
 1. upload a confidential document through the API and confirm the object ACL is private (`GetObjectAcl`) and the public URL returns 403;
 2. upload a logo and confirm it is public-read; upload a profile photo and confirm it is **private** (BD-46, approved 2026-12-04) and readable only through the authenticated image route;

@@ -14,7 +14,7 @@
 | # | Rule | Effect |
 |---|---|---|
 | 1 | The route declares neither `@Roles` nor `@RequirePermission` | Any authenticated user (for example `/profile-notes`, `/notifications`) |
-| 2 | `user.role === 'System Admin'` | **Universal bypass**, independent of the role's permissions and of the tenant |
+| 2 | `user.role === 'System Admin'` | **Universal bypass**, independent of the role's permissions and of the tenant. **Phase 1.2 (BD-01 approved):** the bypass now applies only to the role held **in the selected tenant**, so it is a tenant-administrator capability. It never grants platform authority, which comes only from a `PlatformAdmin` row whose level covers the request (§9) |
 | 3 | `user.role` is in the route's `@Roles(...)` list | Access, **even if the role lacks the route's permission** |
 | 4 | The user holds one of the route's `@RequirePermission(...)` keys (role permissions merged with agency overrides, resolved per request) | Access |
 
@@ -72,7 +72,7 @@ Each row is a route where a role is listed in `@Roles` but **does not** hold the
 | `POST /documents/bulk-download` | `documents:create` | Read Only, Finance | Controller |
 | `POST/PATCH/DELETE /contracts…` | `employees:update` | Recruiter (employees R) | Controller |
 | `PATCH /reports/:id/visibility`, `POST /reports/:id/share` | `reports:read` | Not an OR case: a **read** permission guards a sharing mutation, so every role that can read reports can share them | Controller |
-| `/profile-notes` (all methods) | none | Every authenticated user, including Read Only and agency users | **Observed**: `BD-ROLE-READONLY-NOTE` (create 201; delete another author's note 200) |
+| `/profile-notes` (all methods) | none | Every authenticated user, including Read Only and agency users | **Observed (Phase 1.0)**: `BD-ROLE-READONLY-NOTE` (create 201; delete another author's note 200). **Phase 1.2 (B7):** the service now requires the owner module's `:read` / `:update`, the rule the profile pages already applied. Read Only reads but no longer writes (`PN-READONLY-NOTE-01`) |
 
 Routes where only the permission path applies (roles not in the list): Agency Manager and Agency User, whose access comes from permissions alone (for example `users` C R U D for Agency Manager).
 
@@ -83,8 +83,8 @@ Routes where only the permission path applies (roles not in the list): Agency Ma
 | Actor (fixture) | Identification | Session tenant | Own tenant | Other tenant | Notes |
 |---|---|---|---|---|---|
 | Tenant staff, single membership (`U_A_HR`, `U_A_RECRUITER`, …) | Role name + permissions | JWT `tenantId` ?? home agency's tenant | Full role access | Denied on the retrofitted paths (`10` §4.2); **reachable through the defects** in `10` §4.1 | |
-| Partner-agency manager (`U_A_AGENCY`, agency A2 in tenant A) | Agency Manager role | Tenant A | Own agency's employees + granted employees (`EmployeeAgencyAccess`) | Through `search`/`driversOnly` (SEC-04) | `EMP-GRANT-01` PASS: `canView` grant honoured, `canView=false` grant hidden |
-| User with the "System Admin" **role**, no `PlatformAdmin` row (`U_A_SYSADMIN`) | Role **name** | Tenant A | Everything (guard bypass) | `?tenantId=` override, delete, log delete, hard delete across tenants (`BD01-*`) | Platform-wide or tenant-only: **BD-01, open** |
+| Partner-agency manager (`U_A_AGENCY`, agency A2 in tenant A) | Agency Manager role | Tenant A | Own agency's employees + granted employees (`EmployeeAgencyAccess`) | Phase 1.0: through `search`/`driversOnly` (SEC-04). **Phase 1.2: denied** (SEC-04 closed in code). Employee sharing never shares documents (BD-10) | `EMP-GRANT-01` PASS: `canView` grant honoured, `canView=false` grant hidden |
+| User with the "System Admin" **role**, no `PlatformAdmin` row (`U_A_SYSADMIN`) | Role **name** | Tenant A | Everything (guard bypass) | Phase 1.0: `?tenantId=` override, delete, log delete, hard delete across tenants (`BD01-*`). **Phase 1.2: denied**; tenant administrator only (BD-01 approved 2026-12-04; `14-tenant-authority`, `WF-PICKER-SYSADMIN-01`) | |
 | Multi-membership user (`U_MULTI`, `U_REVOKE`, `U_2FA`) | Memberships in A and B | Selected at `login-v2` / `switch-tenant` | Per selected tenant | Foreign switch denied (401) | Phase 1.0: selection lost after refresh and 2FA, and revocation not enforced until the next login (SEC-12). **Phase 1.1-A (code):** selection kept through refresh, switch and 2FA; a removed or suspended membership or a suspended tenant is rejected at the next request (`16` §6) |
 | User with only a REMOVED membership in B (`U_A_NOMEMBER`) | Home tenant A | Tenant A | Tenant A | `login-v2` to B denied (401) | Still received a tenant-B document notification (SEC-06 fan-out) |
 | Platform admin (`U_PLATFORM`, `PlatformAdmin` SUPER) | `PlatformAdmin` row | Home agency's tenant | — | Cross-tenant reads (`AUTH-PLATFORM-01`) | Receives document notifications of customer tenants (`BD08-*`; BD-08 open) |
@@ -96,10 +96,10 @@ Legacy **NULL-tenant** records:
 
 | Record | Observed | Decision |
 |---|---|---|
-| Employee with `tenantId NULL` (`E_NULL`) | Returned by tenant-A employee search (part of SEC-04) | BD-09 (backfill) |
+| Employee with `tenantId NULL` (`E_NULL`) | Returned by tenant-A employee search (part of SEC-04). **Phase 1.2:** not returned; its profile notes are not reachable from a tenant session (`PN-NULL-OWNER-01`) | BD-09 (backfill) |
 | Document with `tenantId NULL`, owner in tenant A | Detail 200 for tenant A, absent from the list. **Phase 1.1-B:** an owner with a tenant decides (owner-authoritative); a NULL-tenant owner (`D_NULL`) is hidden from tenant users (detail 404, not listed) | BD-09 |
 | Document with `tenantId` ≠ owner tenant (both directions) | List and detail disagree (`BD09-DOC-MISMATCH`). **Phase 1.1-B:** a foreign-owned row is neither listed nor readable; an own-owned row with a foreign column is readable by id, not listed (fail closed) | BD-09; SEC-13 |
-| Workflow with `tenantId NULL` (global template) | Visible to tenant A, **and modifiable** by tenant A's HR Manager | BD-06 |
+| Workflow with `tenantId NULL` (global template) | Visible to tenant A, **and modifiable** by tenant A's HR Manager. **Phase 1.2:** still visible and assignable; modification by a tenant refused (403 `WORKFLOW.GLOBAL_TEMPLATE_READ_ONLY`); each tenant sees only its own execution data on it | BD-06 (still pending) |
 
 ## 5. Evidence for the pending business decisions BD-01 … BD-10
 
@@ -107,11 +107,11 @@ The alternatives below are labelled. The suite records behaviour; it does not ch
 
 | ID | Question (`08`) | Phase 1.0 evidence | Alternative A and its consequence | Alternative B and its consequence | Probe(s) | Status |
 |---|---|---|---|---|---|---|
-| BD-01 | "System Admin" role: platform-wide or tenant administrator? | The role name crosses tenants for read, delete, log delete and permanent delete | **A: platform-wide.** Current behaviour is intended. Every customer tenant that has a "System Admin" user has platform power, which needs the BD-04 facts to assess. | **B: tenant administrator.** The 4 probes are defects; SEC-11 and SEC-20 move into the fix scope; platform authority comes only from `PlatformAdmin`. | `BD01-SYSADMIN-TENANT-OVERRIDE`, `BD01-DOC-DELETE-CROSS`, `BD01-LOG-DELETE-CROSS`, `BD01-RB-HARD-CROSS` | Open |
+| BD-01 | "System Admin" role: platform-wide or tenant administrator? | The role name crosses tenants for read, delete, log delete and permanent delete | **A: platform-wide.** Current behaviour is intended. Every customer tenant that has a "System Admin" user has platform power, which needs the BD-04 facts to assess. | **B: tenant administrator.** The 4 probes are defects; SEC-11 and SEC-20 move into the fix scope; platform authority comes only from `PlatformAdmin`. | `BD01-SYSADMIN-TENANT-OVERRIDE`, `BD01-DOC-DELETE-CROSS`, `BD01-LOG-DELETE-CROSS`, `BD01-RB-HARD-CROSS` | Decided 2026-12-04 (product owner): alternative **B**, tenant administrator |
 | BD-02 | Production configuration values | The baseline assumes `TENANT_LOGIN_REQUIRED`, `TENANT_SAFE_REPORTS_ENABLED` unset and JWT secrets set (`09` §4.1) | Values as assumed: SEC-01 and SEC-08 are live in production | `TENANT_LOGIN_REQUIRED=true` / `TENANT_SAFE_REPORTS_ENABLED=true`: SEC-01 / SEC-08 are latent (code fix still required) | — (configuration) | Open |
-| BD-03 | Master tenant over customer tenants? | No master-tenant model exists. The suite did **not** grant the owner tenant `tempworks` any extra rights, and no path that does so was found. | **A: no master tenant.** Matches the code. | **B: master tenant.** New, explicitly designed and audited feature; not an interpretation of current behaviour. | — | Open |
+| BD-03 | Master tenant over customer tenants? | No master-tenant model exists. The suite did **not** grant the owner tenant `tempworks` any extra rights, and no path that does so was found. | **A: no master tenant.** Matches the code. | **B: master tenant.** New, explicitly designed and audited feature; not an interpretation of current behaviour. | — | Decided 2026-12-04 (product owner): alternative **A**, no master tenant |
 | BD-04 | Facts of the TW-025 report | `10` §4.3 ranks the hypotheses. The root cause is **NOT_YET_VERIFIED**. | — | — | — | Open |
-| BD-05 | Meaning of "All Tenants" | Not HTTP-tested (UI filter semantics). Platform admin cross-tenant read by id: `AUTH-PLATFORM-01`. | Platform users: all tenants | Platform users: selected tenant only | — | Open |
+| BD-05 | Meaning of "All Tenants" | Not HTTP-tested (UI filter semantics). Platform admin cross-tenant read by id: `AUTH-PLATFORM-01`. | Platform users: all tenants | Platform users: selected tenant only | — | Decided 2026-12-04 (product owner): authorised tenants, server-derived; a selection narrows only (`31` §3) |
 | BD-06 | Global workflow templates | Visible to every tenant and **modifiable** by a tenant HR Manager | **A: shared and editable by all.** Current behaviour is intended. One tenant's edit changes every tenant's template. | **B: shared read-only, copied before use.** The modification is a defect. | `BD06-GLOBAL-TEMPLATE` | Open |
 | BD-07 | `@Roles` + `@RequirePermission`: AND or OR? | §3: 6 observed and 3 controller-level cases where a role list grants more than the permission matrix | **A: keep OR.** The matrix in §2 is not the effective access. | **B: AND.** Every row of §3 loses access unless the matrix is extended first. Needs a permission audit **before** the switch. | — (§3 rows) | Open |
 | BD-08 | Cross-tenant notification recipients | Tenant-B staff receive tenant-A document notifications (`NOTIF-FANOUT-CROSS-01`). The platform admin receives them too. | **A: platform staff opted in.** The platform-admin notification is intended. | **B: owner tenant only.** It is a defect. In both cases, notifying *another customer tenant's* staff is a defect (SEC-06): neither alternative makes tenant B's staff recipients of tenant A's documents. | `BD08-PLATFORM-NOTIFICATIONS` | Open |
@@ -124,15 +124,15 @@ Additional decision-dependent observations, outside BD-01…BD-10:
 |---|---|---|
 | `BD31-STAGE-APPROVAL-BYPASS` | BD-31 | Advancing past an approval stage is refused (403 `WORKFLOW.APPROVAL_PENDING`), consistent with every proposed alternative |
 | `BD32-NOTE-AUTHOR` | BD-32 | Any write role can delete another author's workflow note |
-| `BD-ROLE-READONLY-NOTE` | Role semantics (§3) | Read Only can create profile notes and delete other authors' notes |
+| `BD-ROLE-READONLY-NOTE` | Role semantics (§3) | Read Only could create profile notes and delete other authors' notes. **Converted in Phase 1.2** to `PN-READONLY-NOTE-01` (PASS): the authorization requires that read-only users gain no write capability |
 
 ## 6. Proposals that need product-owner approval (none implemented)
 
-1. Decide BD-01. Until then, Phase 1.1 must not change "System Admin" behaviour, and the `BD01-*` probes stay OBSERVED.
+1. ~~Decide BD-01.~~ **Decided 2026-12-04 (product owner)** and implemented in Phase 1.2; the `BD01-*` probes became tests (§9).
 2. Decide BD-07. If AND semantics are chosen, first extend the permission matrix for every row in §3 that should keep access. Otherwise users lose access on the day of the switch.
-3. Decide whether Read Only and agency users may write profile notes (SEC-19), and whether note deletion is author-only (BD-32).
+3. Decide whether note deletion is author-only (BD-32). The Read Only part is resolved by the Phase 1.2 authorization (B7: read-only users gain no write capability). Agency users write notes only if their role grants the owner module's `:update` (§9).
 4. Decide whether Finance should read documents, and Read Only should bulk-download documents (§3 rows granted only by role lists).
-5. Decide BD-06 before any workflow-scoping fix, because the fix differs between the two alternatives.
+5. Decide BD-06. Phase 1.2 scoped the workflow area **without** choosing an alternative: global templates stay readable and assignable, and only their modification by a tenant is refused (`28` §6).
 
 ## 7. Coverage matrix (Phase 1.0-R, REV-013; auth rows updated in Phase 1.1-A)
 
@@ -207,3 +207,33 @@ Document access now requires the tenant rule **and** the action capability (`23`
 | link to a contract | System Admin, HR Manager, Recruiter | `employees:update` + read on the document |
 
 "System Admin" is still a role-name bypass for capabilities **within** the caller's tenant; its cross-tenant list override is BD-01 (REV-028, release blocker; observed matrix in `25` §7).
+
+## 9. Phase 1.2: approved decisions and workflow / note access
+
+The product owner approved BD-01, BD-03, BD-05 and BD-10 on 2026-12-04 (`31`). All other decisions in this document stay pending.
+
+| Subject | Before | After Phase 1.2 (code, not deployed) | Evidence (`30`) |
+|---|---|---|---|
+| Platform authority | "System Admin" role name, `PlatformAdmin` row | Only a `PlatformAdmin` row whose level covers the request: GET needs SUPPORT, DELETE needs SUPER, other methods OPERATOR. `@PlatformOnly(level)` on platform-wide endpoints | `14-tenant-authority`, `BD01-*` |
+| "System Admin" role | Universal, cross-tenant | Tenant administrator: every capability inside the **selected** tenant, nothing outside it | `BD01-SYSADMIN-TENANT-OVERRIDE-01`, `BD01-TENANT-ADMIN-OWN-01` |
+| Role of a multi-membership user | Home role travelled into every tenant | The role held **in the selected tenant** (membership role); a home role never applies in another tenant | `BD05-DIFFROLE-01`, `BD05-MEMBERSHIP-ROLE-SET-01` |
+| Tenant selection | Could widen | Narrows only; a foreign selection is 403; creates need an explicit session tenant | `BD05-*` |
+| Workflow area | Pilot-dependent (open in production) | `WorkflowAccessPolicy` for every path, pilot off. Configured approvers, responsible users and access users must be members of the workflow's tenant | `29`, `17-workflow-policy` |
+| Profile notes | Any authenticated user; tenant check fails open | Read: owner module `:read`. Write: owner module `:update`. Tenant scope like documents | `29` §4, `18-profile-notes-policy` |
+
+**Write access to profile notes, by built-in role** (the rule the profile pages already applied in the UI):
+
+| Role | Employee notes | Applicant / candidate notes |
+|---|---|---|
+| System Admin (tenant) | write | write |
+| HR Manager | write | write |
+| Recruiter | read | write |
+| Compliance Officer | read | read |
+| Finance | read | read |
+| Read Only | read | read |
+| Agency Manager / Agency User | write (their roles grant `employees:update`) | write (`applicants:update`) |
+
+Rows derive from `prisma/sync-permissions.ts`. An agency override can add or remove the permissions, as for every other permission.
+
+**Not changed:** BD-07 (role OR permission, SEC-17); the author rule for notes (BD-32); the workflow controllers' role lists.
+

@@ -66,6 +66,19 @@ Phase 1.1-B Package B changed **security controls on document paths only**. It d
 | TW-021, TW-022, TW-023 | Compliance alert scope and tenant stamping are corrected (the scheduler uses an explicit internal principal). Notification tiers and digests are unchanged | Unchanged (feature) |
 | TW-024, TW-026 | Not in scope (workflow and attendance security excluded by the authorisation) | Unchanged |
 
+### Phase 1.2 status update (approved tenant decisions and workflow / notes security; `27` – `32`)
+
+Phase 1.2 implemented the six business decisions approved on 2026-12-04 (BD-01, BD-03, BD-05, BD-10, BD-46, BD-47; `31`, `32`) and the **secure foundations** of TW-024. No functional notes, reminders or appointments feature was built. Nothing is deployed.
+
+| ID | Effect of Phase 1.2 | Status after Phase 1.2 |
+|---|---|---|
+| TW-024 | Every workflow and pipeline path is decided by the `WorkflowAccessPolicy`, independent of the pilot (`28`, `29`): lists, board, stats, stage details, candidates, picker, assignment, advance, progress, approvals, notes, configuration and the legacy `/workflow` module. One transition gate (SEC-33); approvers must be tenant members (SEC-34); transactional, locked assignment and advance; new rows tenant-stamped; read-only inconsistency report, no backfill. Global templates stay readable and assignable; tenants can no longer modify them (BD-06 pending) | **Secure foundations CLOSED_IN_CODE** (SEC-09 L1–L11, SEC-28, SEC-33, SEC-34). Functional workflow requirements unchanged |
+| TW-015, TW-016 | Built on the TW-024 foundations: board and stage details are tenant-scoped and never show deleted notes; completing or skipping a stage through PATCH is gated like advancing. The main-page features, the private-note semantics (BD-30) and the stage rules (BD-31) are unchanged | Unchanged (feature); prerequisites met |
+| TW-017, TW-018 | Profile notes and attachments: tenant scope, action permission (Read Only cannot write) and lifecycle under one rule (REV-035, `28` §7.1). No note migration, no schema change, no author or privacy rule (BD-32, BD-33) | Unchanged (feature); prerequisites met |
+| TW-010 | "All Tenants" is server-derived (BD-05); a selection narrows only; list and KPI agree; employee search cannot widen scope (SEC-04) | Security part CLOSED_IN_CODE; UI filter feature unchanged |
+| TW-025 | Platform authority only from `PlatformAdmin` (BD-01); no master tenant (BD-03); employee sharing does not share documents (BD-10); personal images private (BD-46); no confidential locators in responses (BD-47). SEC-16 production closure still needs the historical conversion (`27` §4) | Code CLOSED_IN_CODE for the approved decisions; **release blocker SEC-16** remains |
+| TW-026, notifications, reports | Not in scope (excluded by the stop condition) | Unchanged |
+
 ## Part B — Detailed traceability records
 
 ### TW-001 — Fix Document Search

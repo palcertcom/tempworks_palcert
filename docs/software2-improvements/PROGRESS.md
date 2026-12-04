@@ -4,7 +4,7 @@
 |---|---|
 | Baseline | `63527e88f8b4b93c02cddeb78912b69be2028526` |
 | Branch | `claude/tempworks-software2-improvements` |
-| Current phase | **Phase 1.1-B (Package A: auth corrections; Package B: document security) implemented on the branch; stopped. Not merged, not deployed. Awaiting independent review and explicit product-owner authorization before any further step (`19`, `20`, `21`, `22`). Workflow, attendance, reports and notification security, other enhancements, merge and deployment are NOT authorized.** |
+| Current phase | **Phase 1.2 (Package A: approved tenant decisions BD-01/03/05/10/46/47 and document storage corrections; Package B: workflow and notes security) implemented on the branch; stopped. Not merged, not deployed. Awaiting independent review and explicit product-owner authorization for the next phase (`27` – `32`). Attendance, reports and notification security, production data remediation, production ACL migration, merge and deployment are NOT authorized.** |
 | Last updated | 2026-12-04 |
 
 Status columns:
@@ -25,7 +25,9 @@ Status columns:
 | 1.1-B A | Package A: auth review corrections REV-020 … REV-025 | **Done on branch; stopped** (not deployed) | `d885fbd`, `e400728`, `de6dbca`, `8a5e7a1`, `9761747`, `5a7ecf7`, `49598a1` | Draft PR #1 (same branch) | Not reviewed | Deployment not authorized |
 | 1.1-B B | Package B: document security, SEC-02 (primary) + SEC-05/07/13/14/18/21/25 document paths | **Done on branch; stopped** (not deployed). SEC-16 release blocker, SEC-15 open | `1220da7`, `4dc027d`, `460ed62`, `cb6ca15`, `c141afc`, docs commit (§7) | Draft PR #1 (same branch) | Not reviewed | BD-01/03/05/09/10/45 open; deployment not authorized |
 | 1.1-C | Private storage and document completion: REV-026 … REV-032, SEC-15, SEC-16 (partial) | **Done on branch; stopped** (not deployed). SEC-16 and REV-028 remain release blockers | `bf1063d`, `985cbd6`, `678c525`, `efc574b`, `93fc7d2`, `1b5d699`, `295918a`, `b415af5`, `425aa89`, `57e76f5`, docs commit (§7) | Draft PR #1 (same branch) | Not reviewed | BD-01/03/05/09/10/45/46/47 open; deployment and production operations not authorized |
-| 1.1+ | Other security and tenant-isolation fixes (workflow, attendance, reports, notifications, …) | Not started (**not authorized**) | — | — | — | Pending |
+| 1.2 A | Package A: BD-01, BD-03, BD-05, BD-10, BD-46, BD-47 (approved 2026-12-04, product owner); REV-033, REV-034, REV-036; A9 isolated S3 verification | **Done on branch; stopped** (not deployed). SEC-16 production closure remains a release blocker | `bb4eee8`, `b038c80`, `7fe73b2`, `0424782`, `fa1c49f`, `5b70d7b`, `7bb6087`, `354997b`, `d0075c6`, `9fb5f9a`, `65e51c7` | Draft PR #1 (same branch) | Not reviewed | Six decisions ✔ (2026-12-04); BD-02/06/07/08/09/44/45 pending; deployment and production operations not authorized |
+| 1.2 B | Package B: workflow and notes security (SEC-09, SEC-28, SEC-33, SEC-34, REV-035; workflow parts of SEC-07/17/21/22); TW-024 secure foundations | **Done on branch; stopped** (not deployed) | `3994927`, `d2d97e6`, `101e4da`, `4235c31`, `ec5764b`, `b0d34ed`, docs commits (§7) | Draft PR #1 (same branch) | Not reviewed | BD-06/09/30/31/32 pending (behaviour kept neutral); deployment not authorized |
+| 1.2+ | Attendance, reports, notification security; other fixes | Not started (**not authorized**) | — | — | — | Pending |
 | 2 | Core bug fixes | Not started | — | — | — | Pending |
 | 3 | Document management | Not started | — | — | — | Pending |
 | 4 | Workflow and notes | Not started | — | — | — | Pending |
@@ -46,22 +48,22 @@ Status columns:
 | TW-007 | Expired Document Counter | `CONFIRMED_BUG` | 2 | BD-22 | Not started | — | — | Not reviewed | Pending |
 | TW-008 | Archived Document Management | `PARTIALLY_IMPLEMENTED` | 3 | BD-23 | Not started | — | — | Not reviewed | Pending |
 | TW-009 | Document Approval Improvements | `CONFIRMED_BUG` | 2 (owner bug) / 3 (revert) | BD-24 | Not started | — | — | Not reviewed | Pending |
-| TW-010 | Default Employee Filters | `PARTIALLY_IMPLEMENTED` | 2 | BD-05, BD-25 | Not started | — | — | Not reviewed | Pending |
+| TW-010 | Default Employee Filters | `PARTIALLY_IMPLEMENTED` | 2 | BD-05, BD-25 | Security part done (1.2 A, BD-05); UI filter not started | `5b70d7b` | 1.2: `BD05-*`, `EMP-SEARCH-SCOPE-*` PASS | Not reviewed | Pending |
 | TW-011 | Employee Status Filter | `CONFIRMED_BUG` | 2 | BD-26 | Not started | — | — | Not reviewed | Pending |
 | TW-012 | Emergency Contact | `NEW_FEATURE_REQUIRED` | 2 | BD-27 | Not started | — | — | Not reviewed | Pending |
 | TW-013 | Job Categories | `PARTIALLY_IMPLEMENTED` | 2 | BD-28 | Not started | — | — | Not reviewed | Pending |
 | TW-014 | Full-Name Search | `CONFIRMED_BUG` | 2 (after the Phase 1 scope fix SEC-04) | BD-16, BD-29 | Not started | — | — | Not reviewed | Pending |
-| TW-015 | Workflow Main Page Notes | `PARTIALLY_IMPLEMENTED` | 4 | BD-30 | Not started | — | — | Not reviewed | Pending |
-| TW-016 | Workflow Stage Transition | `PARTIALLY_IMPLEMENTED` | 4 | BD-13, BD-31 | Not started | — | — | Not reviewed | Pending |
-| TW-017 | Centralized Profile Notes | `PARTIALLY_IMPLEMENTED` | 4 | BD-32 | Not started | — | — | Not reviewed | Pending |
+| TW-015 | Workflow Main Page Notes | `PARTIALLY_IMPLEMENTED` | 4 | BD-30 | Security prerequisite done (1.2 B: board and stage details scoped, deleted notes hidden); feature not started | `3994927` | 1.2: `WF-NOTE-*`, `WF-STAGE-DETAILS-*` PASS | Not reviewed | Pending |
+| TW-016 | Workflow Stage Transition | `PARTIALLY_IMPLEMENTED` | 4 | BD-13, BD-31 | Security prerequisite done (1.2 B: one transition gate); feature not started | `3994927` | 1.2: `WF-APPROVAL-BYPASS-COMPLETE-01`, `WF-PROGRESS-SKIP-GATE-01` PASS | Not reviewed | Pending |
+| TW-017 | Centralized Profile Notes | `PARTIALLY_IMPLEMENTED` | 4 | BD-32 | Security prerequisite done (1.2 B7: profile-note scope, permission, lifecycle); feature not started | `ec5764b`, `b0d34ed` | 1.2: 10 `PN-*` PASS | Not reviewed | Pending |
 | TW-018 | Notes Preservation | `CONFIRMED_BUG` | 4 | BD-33 | Not started | — | — | Not reviewed | Pending |
 | TW-019 | Note Reminders | `NEW_FEATURE_REQUIRED` | 6 | BD-34 | Not started | — | — | Not reviewed | Pending |
 | TW-020 | Candidate Appointments | `NEW_FEATURE_REQUIRED` | 6 | BD-35 | Not started | — | — | Not reviewed | Pending |
 | TW-021 | Weekend Notification Restrictions | `NEW_FEATURE_REQUIRED` | 5 | BD-36 | Not started | — | — | Not reviewed | Pending |
 | TW-022 | Expiry Notification Periods | `PARTIALLY_IMPLEMENTED` | 5 | BD-37 | Not started | — | — | Not reviewed | Pending |
 | TW-023 | Document-Level Notification Controls | `PARTIALLY_IMPLEMENTED` | 5 (AD-1 fix in 2) | BD-38 | Not started | — | — | Not reviewed | Pending |
-| TW-024 | Workflow Tenant Scope | `CONFIRMED_BUG` | 1 | BD-01, BD-06 | Not started (baseline tests only) | — | Phase 1.0: 14 workflow defects reproduced as XFAIL (`10` §3.4) | Not reviewed | Pending |
-| TW-025 | Document Tenant Scope | `CONFIRMED_BUG` (code); incident root cause NOT_YET_VERIFIED | 1 | BD-01…BD-05, BD-08…BD-11 | Not started (baseline tests only) | — | Phase 1.0: document-path defects reproduced (`10` §4.1); root cause not established (`10` §4.3) | Not reviewed | Pending |
+| TW-024 | Workflow Tenant Scope | `CONFIRMED_BUG` | 1 | BD-01, BD-06 | **Secure foundations done on branch (1.2 B)**; functional parts not started | `3994927`, `d2d97e6`, `101e4da`, `4235c31` | 1.2: 24 workflow XFAIL → PASS; `17-workflow-policy` PASS (`30`) | Not reviewed | Pending |
+| TW-025 | Document Tenant Scope | `CONFIRMED_BUG` (code); incident root cause NOT_YET_VERIFIED | 1 | BD-01…BD-05, BD-08…BD-11 | **Code done for the approved decisions (1.1-B, 1.1-C, 1.2 A)**; SEC-16 production closure open; root cause NOT_YET_VERIFIED | see §1 | 1.2: `14`, `15`, `16` PASS; S3 emulator 7/7 (`30`, `27`) | Not reviewed | Pending |
 | TW-026 | Bulk Non-Attendance Transactions | `BUSINESS_CLARIFICATION_REQUIRED` | 6 (bugs in 2 / security gating in 1) | BD-39…BD-42 | Not started | — | — | Not reviewed | Pending |
 
 ## 3. Security register tracker (from `04` §4)
@@ -71,38 +73,38 @@ Status columns:
 | SEC-01 | Critical (cond.) | 1 | **Closed in code** (1.1-A; not deployed) | `72d0065` | 1.1-A: 3 × XFAIL → PASS (`17` §2.1) | Not reviewed |
 | SEC-02 | Critical | 1 | **Closed in code (document paths; 1.1-B; not deployed)** | `1220da7`, `4dc027d` | 1.1-B: 9 × XFAIL → PASS; 16 tagged PASS (`21` §3) | Not reviewed |
 | SEC-03 | High | 1 | Open | — | 1.0-R: indirect | Not reviewed |
-| SEC-04 | High | 1 | Open | — | 1.0-R: XFAIL ×4 | Not reviewed |
+| SEC-04 | High | 1 | **CLOSED_IN_CODE** (1.2 A; not deployed) | `bb4eee8`, `5b70d7b` | 1.2: XFAIL ×4 → PASS; `BD05-SEARCH-FILTER-01` PASS | Not reviewed |
 | SEC-05 | High | 1 | **Closed in code** (1.1-B; not deployed) | `4dc027d` | 1.1-B: 6 × XFAIL → PASS | Not reviewed |
 | SEC-06 | High | 1 | Open | — | 1.0-R: XFAIL ×2 | Not reviewed |
-| SEC-07 | High | 1 | **Partially remediated** (document, compliance, employee-sub-resource, recycle-bin DOCUMENT paths) | `4dc027d` | 1.1-B: 7 × XFAIL → PASS | Not reviewed |
+| SEC-07 | High | 1 | **PARTIALLY_REMEDIATED** (document paths 1.1-B; workflow by-id paths 1.2 B); other modules open | `4dc027d`, `3994927` | 1.1-B: 7 × XFAIL → PASS; 1.2: workflow paths (`29`) | Not reviewed |
 | SEC-08 | High (cond.) | 1 | Open | — | 1.0-R: XFAIL ×2 (preview, saved-report run) | Not reviewed |
-| SEC-09 | High | 1 | Open | — | 1.0-R: XFAIL ×15 (L1–L9, L11; L10 latent) | Not reviewed |
+| SEC-09 | High | 1 | **CLOSED_IN_CODE** for L1–L11 and the BD-01 part of L12 (1.2 B; not deployed); L12 global-template listing = BD-06 | `3994927`, `d2d97e6`, `4235c31` | 1.2: XFAIL ×15 → PASS; L10 picker live and tested | Not reviewed |
 | SEC-10 | High | 1 | Open | — | 1.0-R: XFAIL ×2 (create, bulk-apply) | Not reviewed |
-| SEC-11 | High (business) | 1 (after BD-01) | Open | — | 1.0-R: OBSERVED (BD-01 probes) | Not reviewed |
+| SEC-11 | High (business) | 1 (after BD-01) | **CLOSED_IN_CODE** (1.2 A, BD-01 approved; not deployed) | `bb4eee8`, `b038c80`, `0424782` | 1.2: `BD01-*` probes → tests, PASS | Not reviewed |
 | SEC-12 | Medium | 1 | **Closed in code** (1.1-A; not deployed) | `72d0065`, `b13f601` | 1.1-A: 5 × XFAIL → PASS; 2FA/tenant tests (`17` §3) | Not reviewed |
 | SEC-13 | Medium | 1 + data | **Partially remediated** (code owner-authoritative; data = BD-09, report only) | `4dc027d`, `cb6ca15` | 1.1-B: DOCP-ORPHAN/MISMATCH PASS; probes OBSERVED | Not reviewed |
 | SEC-14 | Medium | 1 | **Closed in code** (1.1-B; not deployed) | `4dc027d` | 1.1-B: 1 × XFAIL → PASS | Not reviewed |
 | SEC-15 | Medium | 1 | **Closed in code** (1.1-C: application upload capability) | `4dc027d`, `1b5d699` | 1.1-C: XFAIL → PASS; DOCC-PUBLIC-* PASS | Not reviewed |
-| SEC-16 | Medium | 3 (design) / 1 (partial) | Open — **release blocker**; partially remediated in code in 1.1-C (private uploads, static allow-list, authorised streaming); historical objects, BD-46, BD-47 open (`23` §2.4, `24`) | `bf1063d`, `985cbd6`, `295918a` | 1.1-C: static XFAIL → PASS; DOCC-STATIC/FILE/ATT/INVENTORY PASS | Not reviewed |
+| SEC-16 | Medium | 3 (design) / 1 (partial) | **PARTIALLY_REMEDIATED — release blocker.** Code closed (1.1-C + 1.2 A: personal images private, locator-free responses); S3 emulator 7/7; historical production objects not converted (`27` §4) | `bf1063d`, `985cbd6`, `7bb6087`, `fa1c49f`, `d0075c6` | 1.2: `13`, `15` PASS; S3 emulator 7 PASS | Not reviewed |
 | SEC-17 | Medium | 1 (after BD-07) | Open | — | 1.0-R: `12` §3 | Not reviewed |
 | SEC-18 | Medium | 1 | **Closed in code** (1.1-B; not deployed) | `4dc027d` | 1.1-B: 1 × XFAIL → PASS; DOCP-CONTRACT-* PASS | Not reviewed |
-| SEC-19 | Medium | 1 | Open | — | 1.0-R: OBSERVED (role probe); tenant gates PASS | Not reviewed |
-| SEC-20 | Medium | 1 | Open | — | 1.0-R: OBSERVED (BD-01 probe) | Not reviewed |
-| SEC-21 | Medium | 1 (mutation routes) | **Partially remediated** (document bodies) | `4dc027d` | 1.1-B: XFAIL ×1 (`deletedAt` on employees) remains | Not reviewed |
-| SEC-22 | Medium | 1 | Open | — | 1.0-R: XFAIL ×1 | Not reviewed |
+| SEC-19 | Medium | 1 | **CLOSED_IN_CODE** (1.2 B7: scope, permission, lifecycle); author rule BD-32 open | `ec5764b` | 1.2: probe → `PN-READONLY-NOTE-01`; 10 `PN-*` PASS | Not reviewed |
+| SEC-20 | Medium | 1 | **CLOSED_IN_CODE** (delete paths, 1.2 A) | `b038c80`, `5b70d7b` | 1.2: 4 tests PASS | Not reviewed |
+| SEC-21 | Medium | 1 (mutation routes) | **PARTIALLY_REMEDIATED** (document bodies 1.1-B; workflow bodies 1.2 B) | `4dc027d`, `3994927` | `EMP-MASS-DELETEDAT-01` XFAIL remains | Not reviewed |
+| SEC-22 | Medium | 1 | **PARTIALLY_REMEDIATED** (workflow progress status, 1.2 B) | `3994927` | `ATT-INVALID-DATE-01` XFAIL remains (attendance) | Not reviewed |
 | SEC-23 | Low (cond.) | 1 | **Closed in code; deployment gated by BD-02** (production values unverified) | `6011e70` | 1.1-A: 2 × XFAIL → PASS; 6 `AUTH-CFG-*` PASS | Not reviewed |
 | SEC-24 | Low | 1 / 3 | **Partially remediated** (deleted-only guard; purge and references open) | `4dc027d` | 1.1-B: 1 × XFAIL → PASS | Not reviewed |
 | SEC-25 | Low | 1 | Open | — | 1.0-R: XFAIL ×1 | Not reviewed |
 | SEC-26 | Info | Backlog | Open | — | 1.0-R: not tested | Not reviewed |
 | **SEC-27** | **Critical** (new) | 1.1 (first) | **Closed in code** (1.1-A; not deployed) | `e9d6db9` | 1.1-A: 2 × XFAIL → PASS; 25 session tests PASS (`17` §3) | Not reviewed |
-| SEC-28 | High (new) | 1 | Open | — | 1.0-R: XFAIL ×7 | Not reviewed |
+| SEC-28 | High (new) | 1 | **CLOSED_IN_CODE** (1.2 B; not deployed) | `3994927` | 1.2: XFAIL ×7 → PASS | Not reviewed |
 | SEC-29 | Medium (new) | 1 | Open | — | 1.0-R: XFAIL ×1 | Not reviewed |
 | SEC-30 | Medium (new) | 1 | Open | — | 1.0-R: XFAIL ×1 | Not reviewed |
 | SEC-31 | Medium (new) | 1 | **Closed in code** (1.1-B; not deployed) | `4dc027d` | 1.1-B: 1 × XFAIL → PASS | Not reviewed |
 | SEC-32 | Medium (new) | 1 | **Closed in code** (1.1-B; not deployed) | `4dc027d` | 1.1-B: 1 × XFAIL → PASS | Not reviewed |
 
-| **SEC-33** | High (new, 1.0-R) | 1 | Open | — | 1.0-R: XFAIL ×1 (approval bypass via progress PATCH) | Not reviewed |
-| **SEC-34** | Medium (new, 1.0-R) | 1 | Open | — | 1.0-R: XFAIL ×1 (foreign approver configuration) | Not reviewed |
+| **SEC-33** | High (new, 1.0-R) | 1 | **CLOSED_IN_CODE** (1.2 B; not deployed) | `3994927` | 1.2: XFAIL ×1 → PASS; `WF-PROGRESS-SKIP-GATE-01` PASS | Not reviewed |
+| **SEC-34** | Medium (new, 1.0-R) | 1 | **CLOSED_IN_CODE** (1.2 B; not deployed) | `3994927` | 1.2: XFAIL ×1 → PASS; `WF-APPROVE-XTENANT-*` PASS | Not reviewed |
 
 "Open" means the defect is still in the code. Test evidence counts refer to the Phase 1.0-R final run (`13` §1). They count XFAIL **tests** per primary SEC id (79 tests → 27 findings), not vulnerabilities. A fix closes an entry only when its XFAIL tests become PASS (`04` §7). Functional defect found in 1.0-R: **FUNC-01**, the candidate picker route is shadowed (`13` §10).
 
@@ -218,6 +220,29 @@ Status columns:
 | SEC-15 | Public upload capability | `23` §9 | Closed in code |
 | Tests and gates | Full suite, builds, static checks vs base, scanner delta, harness | `25` | 234 PASS / 39 XFAIL / 18 OBSERVED |
 
+## 6.5 Review items (independent review of Phase 1.1-C, CONDITIONAL GO, scope Phase 1.2)
+
+| Item | Requirement | Where addressed | Status |
+|---|---|---|---|
+| BD-01, BD-03, BD-05, BD-10 | Approved 2026-12-04 (product owner) | `31` | Implemented; CLOSED_IN_CODE (not deployed) |
+| BD-46, BD-47 | Approved 2026-12-04 (product owner) | `32` | Implemented; CLOSED_IN_CODE. Historical production conversion not authorised |
+| REV-033 | Secure recovery, no re-exposure | `26` §5 / §7, `24` §7, `27` §2.1 | CLOSED_IN_CODE (runbook) |
+| REV-034 | Public upload concurrency | `27` §2.2 | CLOSED_IN_CODE |
+| REV-035 | Notes and attachments | `28` §7, §7.1; `29` §4 | CLOSED_IN_CODE; BD-30 / BD-32 pending |
+| REV-036 | Bulk download revalidation | `27` §2.4 | CLOSED_IN_CODE; per-instance limits documented |
+| REV-037 | — | `27` §2.5 | **Not defined** by the authorization; mapped to A9 / SEC-16 |
+| REV-028 | List vs by-id authority | BD-01 implemented | CLOSED_IN_CODE (switch removed) |
+| SEC-16 | Isolated object-storage verification | `27` §3 | Emulator 7/7; production: **release blocker** |
+| Tests and gates | Full suite, builds, contracts, SaaS validation, static checks, workflow DB harnesses | `30` | 358 / 336 PASS / 11 XFAIL / 0 FAIL / 0 XPASS / 11 OBSERVED |
+
+**Release blockers after Phase 1.2:**
+- SEC-16 production closure: the historical conversion (`24` §5) and an operational provider-bucket verification;
+- BD-02 (production configuration);
+- BD-44 (throttling / trusted proxy);
+- BD-45 (tenantless users and agencies);
+- the open High findings outside the scope: SEC-06, SEC-08, SEC-10;
+- no deployment authorised.
+
 ## 7. Change log
 
 | Date | Commit | Description |
@@ -256,3 +281,8 @@ Status columns:
 | 2026-12-04 | `efc574b`, `93fc7d2`, `1b5d699` | Phase 1.1-C REV-030/032 contracts, REV-031 bulk limits, SEC-15 public upload capability |
 | 2026-12-04 | `295918a`, `b415af5`, `425aa89`, `57e76f5` | Phase 1.1-C storage inventory tool, preview capability fix, tests (`13-private-storage`) |
 | 2026-12-04 | (this commit) | Docs `23`–`26`; updates to `02`, `04`, `08`, `12`, `22`, PROGRESS |
+| 2026-12-04 | `bb4eee8`, `b038c80`, `7fe73b2`, `0424782`, `fa1c49f`, `5b70d7b`, `7bb6087`, `354997b`, `d0075c6`, `9fb5f9a`, `65e51c7` | Phase 1.2 Package A: BD-01/03/05/10/46/47, REV-033/034/036, A9 S3 verification |
+| 2026-12-04 | `3994927`, `d2d97e6`, `101e4da`, `4235c31` | Phase 1.2 Package B: WorkflowAccessPolicy (pipeline and legacy), inconsistency report, workflow tests (24 XFAIL removed after XPASS) |
+| 2026-12-04 | `ec5764b`, `b0d34ed` | Phase 1.2 Package B7: profile notes and attachments (REV-035); probe converted |
+| 2026-12-04 | `abe927b` | Docs `27`–`32` |
+| 2026-12-04 | (this commit) | Updates to `02`, `04`, `08`, `12`, `22`, `24`, `26`, PROGRESS |

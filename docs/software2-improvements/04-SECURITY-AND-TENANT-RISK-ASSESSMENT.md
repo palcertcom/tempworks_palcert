@@ -176,9 +176,41 @@ Severity reflects production behaviour at the baseline commit. "Cond." = depends
 
 Also new (REV-027, REV-031): action-specific document capabilities (`23` §3) and bounded bulk archives (`23` §7).
 
+**Phase 1.2 update — approved tenant decisions (Package A) and workflow and notes security (Package B) (`27` – `32`).** Statuses use the Phase 1.2 vocabulary:
+- **CLOSED_IN_CODE**: fixed on the branch and proven by PASS results in the production-mode suite (pilot off, synthetic fixture);
+- **PARTIALLY_REMEDIATED**;
+- **OPEN**;
+- **BLOCKED**.
+
+**CLOSED_IN_CODE is not production closure.** Nothing is deployed; no production data, object or ACL was touched.
+
+| ID | Status | Fix | Evidence (final run, `30`) | Remaining |
+|---|---|---|---|---|
+| SEC-11 / BD-01 / REV-028 | **CLOSED_IN_CODE** | Platform authority only from a `PlatformAdmin` row whose level covers the request; every role-name bypass removed, including `DOCUMENT_LIST_OVERRIDE_AUTHORITY`; `@PlatformOnly(level)` on platform-wide endpoints; roles held per selected tenant (`31` §1) | `14-tenant-authority`, `BD01-*`, `WF-PICKER-SYSADMIN-01` → PASS | BD-07 (role OR permission) |
+| SEC-04 | **CLOSED_IN_CODE** | Employee search and drivers filter can no longer widen scope; the session tenant decides lists, details and KPIs (BD-05) | `EMP-SEARCH-SCOPE-*`, `EMP-DRIVERS-SCOPE-*`, `BD05-*` → PASS | — |
+| SEC-20 | **CLOSED_IN_CODE** (delete paths) | Clearing all logs is platform-only (SUPER); deleting a missing or foreign entry is a 404 | 4 tests → PASS | SEC-30 (log list) OPEN |
+| SEC-16 | **PARTIALLY_REMEDIATED — release blocker** | Personal images private (BD-46); no confidential locators in responses (BD-47); isolated S3 emulator verification 7/7 (`27` §3) | `13`, `15`, `WF-NO-LOCATORS-01` → PASS | Historical production objects not converted (`24` §5), no provider-bucket verification, no deployment (`27` §4 R1, R6) |
+| SEC-09 (TW-024 L1–L12) | **CLOSED_IN_CODE** for L1–L11 and the BD-01 part of L12 | `WorkflowAccessPolicy`, pilot-independent (`28` §2–§3, `29`) | 15 former XFAILs → PASS; `17-workflow-policy` | L12 global-template listing under a platform filter: BD-06 (probe) |
+| SEC-28 | **CLOSED_IN_CODE** | Same policy for every workflow mutation; configured users must be tenant members | 7 former XFAILs → PASS | — |
+| SEC-33 | **CLOSED_IN_CODE** | One transition gate for advance and for PATCH completion / skip (`28` §4) | `WF-APPROVAL-BYPASS-COMPLETE-01`, `WF-PROGRESS-SKIP-GATE-01` → PASS | BD-31 (stage rules) unchanged |
+| SEC-34 | **CLOSED_IN_CODE** | Approvers checked at configuration **and** counted only if current members of the assignment's tenant | `WF-APPROVER-CONFIG-FOREIGN-01`, `WF-APPROVE-XTENANT-*` → PASS | Legacy foreign approver lists fail closed until corrected |
+| SEC-19 / REV-035 | **CLOSED_IN_CODE** (tenant scope, action permission, lifecycle) | Profile notes and attachments under one rule; Read Only can no longer write (`28` §7.1); stage notes tenant-scoped, deleted notes hidden (`28` §7) | 10 `PN-*` tests and `WF-NOTE-*` → PASS | Author / privacy rules: BD-30, BD-32 OPEN |
+| SEC-07 | **PARTIALLY_REMEDIATED** | Workflow by-id reads and mutations now scoped (in addition to Phase 1.1-B) | `29` | Attendance, reports and other modules |
+| SEC-21 | **PARTIALLY_REMEDIATED** | Workflow bodies explicit; stage fields whitelisted | `WF-MASS-TENANT-01` → PASS | `EMP-MASS-DELETEDAT-01` XFAIL |
+| SEC-22 | **PARTIALLY_REMEDIATED** | Progress status validated (400, not 500) | `WF-PROGRESS-STATUS-INVALID-01` → PASS | `ATT-INVALID-DATE-01` XFAIL (attendance, out of scope) |
+| SEC-17 | **OPEN** | Unchanged (BD-07 pending) | `BD07-PERMISSION-REVOKE` OBSERVED | BD-07 |
+| SEC-06, SEC-08, SEC-10, SEC-25, SEC-29, SEC-30 | **OPEN** | Outside Packages A and B (notifications, reports, attendance, logs); excluded by the stop condition | 9 XFAIL tests | Next authorised phase |
+
+REV findings of the Phase 1.2 authorization:
+- REV-033: CLOSED_IN_CODE (runbook correction).
+- REV-034: CLOSED_IN_CODE.
+- REV-035: CLOSED_IN_CODE, with BD-30 / BD-32 pending.
+- REV-036: CLOSED_IN_CODE; limits documented.
+- **REV-037: not defined** by the authorization or any delivered review. It is mapped to A9 / SEC-16 (`27` §2.5).
+
 ### 4.1 Workflow-specific (TW-024) summary
 
-The 12 workflow/pipeline paths (L1–L12) are detailed in `02` § TW-024 and its security addendum. Shared templates (`Workflow.tenantId NULL`) must stay readable and usable by every tenant (decision BD-06), while tenant-specific configuration and candidate execution (assignments, progress, approvals, notes) must be scoped to the owning tenant. Today neither distinction is enforced in production.
+The 12 workflow/pipeline paths (L1–L12) are detailed in `02` § TW-024 and its security addendum. Shared templates (`Workflow.tenantId NULL`) must stay readable and usable by every tenant (decision BD-06), while tenant-specific configuration and candidate execution (assignments, progress, approvals, notes) must be scoped to the owning tenant. Today neither distinction is enforced in production. **Phase 1.2:** both are enforced in code on the branch by the `WorkflowAccessPolicy`, pilot off (`28`, `29`). Global templates stay readable and assignable, and tenants can no longer modify them (BD-06 itself is still pending). Not deployed.
 
 ### 4.2 Dependency vulnerabilities (`npm audit`, baseline)
 
@@ -245,7 +277,7 @@ Every step must keep platform-admin behaviour working. The step-3 change will re
 
 These criteria apply to every release of Software 2 work, from the first Phase 1.1 slice onwards. They cannot be relaxed at the implementer's or reviewer's discretion. Only the product owner can accept a risk, and only in the way described in rule 3.
 
-1. **Critical findings are never deferred.** A release is blocked while any Critical finding is open in the released code. SEC-01 and SEC-27 are closed in code on the Phase 1.1-A branch. SEC-02 is closed in code for the document paths on the Phase 1.1-B branch (`20`). SEC-23 is closed in code but gated by BD-02 until the secrets are confirmed. **SEC-16** (unauthenticated static `/uploads` and public-read objects; after Phase 1.1-C: historical public-read objects, personal images and `fileUrl` in responses, `23` §2.4) is an explicit **release blocker** for any release that relies on document confidentiality (`20` §6), even though it is rated Medium. A finding counts as closed only when its Phase 1.0 tests are PASS in the production-mode suite on the release commit.
+1. **Critical findings are never deferred.** A release is blocked while any Critical finding is open in the released code. SEC-01 and SEC-27 are closed in code on the Phase 1.1-A branch. SEC-02 is closed in code for the document paths on the Phase 1.1-B branch (`20`). SEC-23 is closed in code but gated by BD-02 until the secrets are confirmed. **SEC-16** (unauthenticated static `/uploads` and public-read objects; after Phase 1.1-C: historical public-read objects, personal images and `fileUrl` in responses, `23` §2.4) is an explicit **release blocker** for any release that relies on document confidentiality (`20` §6), even though it is rated Medium. After Phase 1.2 the code side (personal images, response locators) is closed; the blocker remains the conversion of historical production objects and the operational verification (`27` §4). A finding counts as closed only when its Phase 1.0 tests are PASS in the production-mode suite on the release commit.
 2. **Conditional Criticals stay blocking** until the condition is confirmed in writing (BD-02). Even then, the code fix stays in scope, because configuration can change.
 3. **High findings** block a release unless the product owner signs a written risk acceptance. It must name the finding, the reason, the compensating control and an expiry date not later than the next release. It is recorded in `08` §3 and `PROGRESS.md`. An expired acceptance blocks again.
 4. **The suite is the gate.** On the release commit, `node test/security/run.mjs` must exit 0. There may be no FAIL, XPASS or SETUP_ERROR, and every previously-PASS test must still pass.
