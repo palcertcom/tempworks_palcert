@@ -174,24 +174,59 @@ async function ensureFreshAccessToken(): Promise<void> {
   await refreshPromise;
 }
 
-async function refreshAccessToken(): Promise<void> {
-  const refreshToken = localStorage.getItem('refresh_token');
-  if (!refreshToken) throw new Error('No refresh token');
+// Phase 1.1-A (REV-018) — session consistency across concurrent refreshes.
+// The server accepts each refresh token exactly once, so of two concurrent
+// refreshes with the same token only one succeeds. A refresh that lost, or
+// that was started with a token that has since been replaced (another tab,
+// a login, a tenant switch), must never erase the newer session:
+//   - refreshes are serialised across tabs with the Web Locks API (when
+//     available); inside the lock the stored token is re-read and the
+//     request is skipped if another tab already rotated it;
+//   - tokens are cleared only when the server rejected the credential that
+//     is STILL the stored one; network errors and 5xx keep the session;
+//   - a response is stored only if no newer token was stored meanwhile.
+const REFRESH_LOCK = 'tempworks-auth-refresh';
 
-  const res = await fetch(`${API_URL}/auth/refresh`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ refreshToken }),
-  });
+async function refreshAccessToken(): Promise<void> {
+  const usedToken = localStorage.getItem('refresh_token');
+  if (!usedToken) throw new Error('No refresh token');
+  const locks: any = typeof navigator !== 'undefined' ? (navigator as any).locks : undefined;
+  if (locks && typeof locks.request === 'function') {
+    return locks.request(REFRESH_LOCK, () => performRefresh(usedToken));
+  }
+  return performRefresh(usedToken);
+}
+
+async function performRefresh(usedToken: string): Promise<void> {
+  const current = localStorage.getItem('refresh_token');
+  if (!current) throw new Error('No refresh token');   // signed out meanwhile
+  if (current !== usedToken) return;                    // already rotated by another tab
+
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken: usedToken }),
+    });
+  } catch {
+    throw new Error('Session refresh failed (network)');  // keep the session
+  }
 
   if (!res.ok) {
-    clearTokens();
-    window.location.href = '/login';
-    throw new Error('Session expired');
+    const rejected = res.status === 400 || res.status === 401 || res.status === 403;
+    if (rejected && localStorage.getItem('refresh_token') === usedToken) {
+      clearTokens();
+      window.location.href = '/login';
+      throw new Error('Session expired');
+    }
+    throw new Error('Session refresh failed');
   }
 
   const { accessToken, refreshToken: newRefreshToken } = await res.json();
-  setTokens(accessToken, newRefreshToken);
+  if (localStorage.getItem('refresh_token') === usedToken) {
+    setTokens(accessToken, newRefreshToken);
+  }
 }
 
 export async function apiFetch<T = any>(
@@ -385,11 +420,16 @@ export const authApi = {
 
   me: () => apiFetch<AuthUser>('/auth/me'),
 
-  changePassword: (currentPassword: string, newPassword: string) =>
-    apiFetch('/auth/change-password', {
+  // Phase 1.1-A: a password change ends every session on the server and
+  // returns a fresh one for this device; store it so the user stays signed in.
+  changePassword: async (currentPassword: string, newPassword: string) => {
+    const res = await apiFetch<{ message?: string; accessToken?: string; refreshToken?: string }>('/auth/change-password', {
       method: 'POST',
       body: JSON.stringify({ currentPassword, newPassword }),
-    }),
+    });
+    if (res?.accessToken && res?.refreshToken) setTokens(res.accessToken, res.refreshToken);
+    return res;
+  },
 
   forgotPassword: (email: string, recaptchaToken?: string) =>
     apiFetch<void>('/auth/forgot-password', {
