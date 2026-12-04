@@ -174,17 +174,125 @@ async function ensureFreshAccessToken(): Promise<void> {
   await refreshPromise;
 }
 
-// Phase 1.1-A (REV-018) — session consistency across concurrent refreshes.
-// The server accepts each refresh token exactly once, so of two concurrent
-// refreshes with the same token only one succeeds. A refresh that lost, or
-// that was started with a token that has since been replaced (another tab,
-// a login, a tenant switch), must never erase the newer session:
+// ─── Session context (Phase 1.1-B, REV-021) ──────────────────────────────────
+// The authenticated context a request belongs to: the user, the active tenant
+// and the session generation (the server's session id `sid`). It is decoded,
+// not verified, from the stored access token (the server verifies tokens).
+// An ordinary refresh keeps all three; a login, logout or tenant switch
+// changes them. A request is never sent, re-sent or answered under a context
+// other than the one it was started in.
+export interface SessionContext { userId: string; tenantId: string | null; sid: string }
+
+function decodeTokenPayload(token: string | null): any {
+  if (!token) return null;
+  try {
+    const part = token.split('.')[1];
+    if (!part) return null;
+    const json = atob(part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '='));
+    const payload = JSON.parse(json);
+    return payload && typeof payload === 'object' ? payload : null;
+  } catch {
+    return null;
+  }
+}
+
+export function sessionContextOf(token: string | null): SessionContext | null {
+  const p = decodeTokenPayload(token);
+  if (!p || typeof p.sub !== 'string' || typeof p.sid !== 'string') return null;
+  return { userId: p.sub, tenantId: typeof p.tenantId === 'string' ? p.tenantId : null, sid: p.sid };
+}
+
+export function currentSessionContext(): SessionContext | null {
+  return sessionContextOf(getAccessToken());
+}
+
+function sameContext(a: SessionContext | null, b: SessionContext | null): boolean {
+  return !!a && !!b && a.userId === b.userId && a.tenantId === b.tenantId && a.sid === b.sid;
+}
+
+/** Thrown (as ApiError) when a request's session was replaced meanwhile. */
+export const SESSION_CHANGED = 'SessionChanged';
+function sessionChanged(): ApiError {
+  return {
+    message: 'Your session changed (signed in, signed out or switched tenant in another window). The request was not sent again; please reload and retry.',
+    statusCode: 409,
+    error: SESSION_CHANGED,
+  };
+}
+
+// Endpoints that do not belong to an existing session (no context checks).
+const PUBLIC_AUTH_PATHS = new Set([
+  '/auth/login', '/auth/login-v2', '/auth/refresh', '/auth/2fa/verify', '/auth/2fa/resend',
+  '/auth/activate', '/auth/forgot-password', '/auth/reset-password',
+]);
+function isPublicAuthPath(path: string): boolean {
+  return PUBLIC_AUTH_PATHS.has(path.split('?')[0]);
+}
+
+// ─── Session operations in progress (Phase 1.1-B, REV-020) ───────────────────
+// Every operation that will store a new session (refresh, login, 2FA,
+// activation, tenant switch, password change) registers a short-lived marker
+// in localStorage, shared by all tabs. When the server rejects a refresh, the
+// tab waits (bounded by the markers' expiry) for the other operations to
+// finish before deciding that the session has really ended: the other one
+// may be the concurrent refresh that won, whose response simply arrives
+// later. Without this, the order "loser's 401 first, winner's 200 second"
+// would erase the winner's session when Web Locks are unavailable.
+const SESSION_OP_PREFIX = 'auth.sessionOp.';
+const SESSION_OP_TTL_MS = 20_000;     // upper bound of any wait
+const REFRESH_TIMEOUT_MS = 15_000;    // a refresh request never outlives its marker
+const SESSION_OP_POLL_MS = 50;
+
+function beginSessionOp(): string {
+  const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+  try { localStorage.setItem(SESSION_OP_PREFIX + id, String(Date.now() + SESSION_OP_TTL_MS)); } catch { /* storage disabled */ }
+  return id;
+}
+function endSessionOp(id: string): void {
+  try { localStorage.removeItem(SESSION_OP_PREFIX + id); } catch { /* storage disabled */ }
+}
+async function withSessionOp<T>(fn: () => Promise<T>): Promise<T> {
+  const id = beginSessionOp();
+  try { return await fn(); } finally { endSessionOp(id); }
+}
+/** Latest expiry among other live session operations, or 0 if there are none. */
+function otherSessionOpsUntil(ownId: string): number {
+  let until = 0;
+  try {
+    const now = Date.now();
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith(SESSION_OP_PREFIX) || key === SESSION_OP_PREFIX + ownId) continue;
+      const exp = Number(localStorage.getItem(key));
+      if (Number.isFinite(exp) && exp > now) until = Math.max(until, exp);
+      else localStorage.removeItem(key);          // expired marker (crashed tab)
+    }
+  } catch { /* storage disabled */ }
+  return until;
+}
+/** Waits until no other session operation is live or the stored token changed (bounded). */
+async function waitForOtherSessionOps(ownId: string, usedToken: string): Promise<void> {
+  const deadline = Date.now() + SESSION_OP_TTL_MS;
+  while (Date.now() < deadline && localStorage.getItem('refresh_token') === usedToken && otherSessionOpsUntil(ownId) > Date.now()) {
+    await new Promise((r) => setTimeout(r, SESSION_OP_POLL_MS));
+  }
+}
+
+// Phase 1.1-A (REV-018) / 1.1-B (REV-020) — session consistency across
+// concurrent refreshes. The server accepts each refresh token exactly once,
+// so of two concurrent refreshes with the same token only one succeeds. A
+// refresh that lost, or that was started with a token that has since been
+// replaced (another tab, a login, a tenant switch, a logout), must never
+// erase or overwrite the newer state:
 //   - refreshes are serialised across tabs with the Web Locks API (when
 //     available); inside the lock the stored token is re-read and the
 //     request is skipped if another tab already rotated it;
+//   - without Web Locks, a rejected refresh waits (bounded) for the other
+//     session operations in progress before it decides (both orders);
 //   - tokens are cleared only when the server rejected the credential that
 //     is STILL the stored one; network errors and 5xx keep the session;
-//   - a response is stored only if no newer token was stored meanwhile.
+//   - a response is stored only if no newer token was stored meanwhile and
+//     the user did not sign out meanwhile.
 const REFRESH_LOCK = 'tempworks-auth-refresh';
 
 async function refreshAccessToken(): Promise<void> {
@@ -202,45 +310,93 @@ async function performRefresh(usedToken: string): Promise<void> {
   if (!current) throw new Error('No refresh token');   // signed out meanwhile
   if (current !== usedToken) return;                    // already rotated by another tab
 
-  let res: Response;
+  const opId = beginSessionOp();
   try {
-    res = await fetch(`${API_URL}/auth/refresh`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refreshToken: usedToken }),
-    });
-  } catch {
-    throw new Error('Session refresh failed (network)');  // keep the session
-  }
-
-  if (!res.ok) {
-    const rejected = res.status === 400 || res.status === 401 || res.status === 403;
-    if (rejected && localStorage.getItem('refresh_token') === usedToken) {
-      clearTokens();
-      window.location.href = '/login';
-      throw new Error('Session expired');
+    let res: Response;
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), REFRESH_TIMEOUT_MS) : null;
+    try {
+      res = await fetch(`${API_URL}/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken: usedToken }),
+        ...(ctrl ? { signal: ctrl.signal } : {}),
+      });
+    } catch {
+      throw new Error('Session refresh failed (network)');  // keep the session
+    } finally {
+      if (timer) clearTimeout(timer);
     }
-    throw new Error('Session refresh failed');
-  }
 
-  const { accessToken, refreshToken: newRefreshToken } = await res.json();
-  if (localStorage.getItem('refresh_token') === usedToken) {
-    setTokens(accessToken, newRefreshToken);
+    if (!res.ok) {
+      const rejected = res.status === 400 || res.status === 401 || res.status === 403;
+      if (!rejected) throw new Error('Session refresh failed');          // 5xx/429: keep the session
+      if (!localStorage.getItem('refresh_token')) throw new Error('Session expired');   // signed out meanwhile
+      // Another tab's refresh (or a login / tenant switch) may have won and
+      // not stored its result yet: wait for it before deciding.
+      await waitForOtherSessionOps(opId, usedToken);
+      if (localStorage.getItem('refresh_token') === usedToken) {
+        clearTokens();
+        window.location.href = '/login';
+        throw new Error('Session expired');
+      }
+      if (!localStorage.getItem('refresh_token')) throw new Error('Session expired');
+      return;                                   // a newer session is stored: keep it
+    }
+
+    const { accessToken, refreshToken: newRefreshToken } = await res.json();
+    if (localStorage.getItem('refresh_token') === usedToken) {
+      setTokens(accessToken, newRefreshToken);
+    }
+  } finally {
+    endSessionOp(opId);
   }
+}
+
+// ─── Cross-tab synchronisation (Phase 1.1-B, REV-022) ────────────────────────
+// All tabs share one session (localStorage). When another tab signs out,
+// this tab goes to the login page; when another tab signs in as someone else
+// or switches tenant, this tab reloads so no page keeps showing (or acting
+// on) the previous user's or tenant's data. An ordinary refresh (same user,
+// tenant and session) changes nothing here.
+function onSessionStorageChange(e: StorageEvent): void {
+  if (e.key !== 'access_token' || e.newValue === e.oldValue) return;
+  const before = sessionContextOf(e.oldValue);
+  const after = sessionContextOf(e.newValue);
+  if (!after) {
+    if (!e.newValue && !/\/login(\b|$)/.test(String(window.location.href))) window.location.href = '/login';
+    return;
+  }
+  if (!before || before.userId !== after.userId || before.tenantId !== after.tenantId) {
+    window.location.reload();
+  }
+}
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('storage', onSessionStorageChange);
 }
 
 export async function apiFetch<T = any>(
   path: string,
   options: RequestInit = {},
   isRetry = false,
+  retryContext: SessionContext | null = null,
 ): Promise<T> {
+  // Phase 1.1-B (REV-021): the session context this request belongs to,
+  // captured once, before any refresh. A retry carries the original one.
+  const sessionBound = !isPublicAuthPath(path);
+  const ctx = !sessionBound ? null : isRetry ? retryContext : currentSessionContext();
+
   // Skip preemptive refresh for auth routes (login/refresh) so we don't
   // spin on endpoints that don't need the access token.
-  if (!path.startsWith('/auth/refresh') && !path.startsWith('/auth/login')) {
+  if (sessionBound && !isRetry) {
     await ensureFreshAccessToken();
   }
 
   const token = getAccessToken();
+  // Never send a request under a different user, tenant or session than
+  // the one it was started in (e.g. a tenant switch in another tab happened
+  // during the preemptive refresh).
+  if (ctx && !sameContext(ctx, sessionContextOf(token))) throw sessionChanged();
 
   const headers: Record<string, string> = {
     ...(options.headers as Record<string, string>),
@@ -297,8 +453,15 @@ export async function apiFetch<T = any>(
     throw error;
   }
 
+  // Phase 1.1-B (REV-021): a response that arrives after the session was
+  // replaced (another user, tenant or session) belongs to the old session:
+  // it is discarded so it can never overwrite newer user or tenant state.
+  if (ctx && !sameContext(ctx, currentSessionContext())) throw sessionChanged();
+
   // Handle 401 with token refresh (skip for auth endpoints to surface real errors)
-  if (response.status === 401 && !isRetry && !path.startsWith('/auth/')) {
+  // Only a request with a known session context is retried, and only within
+  // that same context: never under another user, tenant or session.
+  if (response.status === 401 && !isRetry && ctx && !path.startsWith('/auth/')) {
     if (!isRefreshing) {
       isRefreshing = true;
       refreshPromise = refreshAccessToken().finally(() => {
@@ -307,7 +470,8 @@ export async function apiFetch<T = any>(
       });
     }
     await refreshPromise;
-    return apiFetch<T>(path, options, true);
+    if (!sameContext(ctx, currentSessionContext())) throw sessionChanged();
+    return apiFetch<T>(path, options, true, ctx);
   }
 
   if (!response.ok) {
@@ -361,13 +525,18 @@ export const authApi = {
     const body = normalizedCompany
       ? { company: normalizedCompany, email: normalizedEmail, password }
       : { email: normalizedEmail, password };
-    const data = await apiFetch<any>(path, { method: 'POST', body: JSON.stringify(body) });
+    // Phase 1.1-B (REV-020): a login in progress is a session operation, so
+    // a refresh rejected meanwhile in another tab waits for it.
+    const data = await withSessionOp(async () => {
+      const d = await apiFetch<any>(path, { method: 'POST', body: JSON.stringify(body) });
+      if (d && !d.twoFactorRequired) setTokens(d.accessToken, d.refreshToken);
+      return d;
+    });
     if (normalizedCompany && !data?.twoFactorRequired) rememberCompany(normalizedCompany);
     // 2FA-enabled account: server did not issue tokens yet.
     if (data?.twoFactorRequired) {
       return data as LoginResult;
     }
-    setTokens(data.accessToken, data.refreshToken);
     try {
       const fullUser = await apiFetch<AuthUser>('/auth/me');
       setCurrentUser(fullUser);
@@ -379,11 +548,14 @@ export const authApi = {
   },
 
   verifyTwoFactor: async (challengeId: string, code: string) => {
-    const data = await apiFetch<{ accessToken: string; refreshToken: string; user: AuthUser; passwordExpired?: boolean }>(
-      '/auth/2fa/verify',
-      { method: 'POST', body: JSON.stringify({ challengeId, code }) },
-    );
-    setTokens(data.accessToken, data.refreshToken);
+    const data = await withSessionOp(async () => {
+      const d = await apiFetch<{ accessToken: string; refreshToken: string; user: AuthUser; passwordExpired?: boolean }>(
+        '/auth/2fa/verify',
+        { method: 'POST', body: JSON.stringify({ challengeId, code }) },
+      );
+      setTokens(d.accessToken, d.refreshToken);
+      return d;
+    });
     try {
       const fullUser = await apiFetch<AuthUser>('/auth/me');
       setCurrentUser(fullUser);
@@ -422,14 +594,14 @@ export const authApi = {
 
   // Phase 1.1-A: a password change ends every session on the server and
   // returns a fresh one for this device; store it so the user stays signed in.
-  changePassword: async (currentPassword: string, newPassword: string) => {
+  changePassword: (currentPassword: string, newPassword: string) => withSessionOp(async () => {
     const res = await apiFetch<{ message?: string; accessToken?: string; refreshToken?: string }>('/auth/change-password', {
       method: 'POST',
       body: JSON.stringify({ currentPassword, newPassword }),
     });
     if (res?.accessToken && res?.refreshToken) setTokens(res.accessToken, res.refreshToken);
     return res;
-  },
+  }),
 
   forgotPassword: (email: string, recaptchaToken?: string) =>
     apiFetch<void>('/auth/forgot-password', {
@@ -440,11 +612,14 @@ export const authApi = {
   resetPassword: (token: string, newPassword: string) =>
     apiFetch<void>('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, newPassword }) }),
 
-  activateAccount: (token: string, password: string) =>
-    apiFetch<{ accessToken: string; refreshToken: string; user: any }>(
+  activateAccount: (token: string, password: string) => withSessionOp(async () => {
+    const res = await apiFetch<{ accessToken: string; refreshToken: string; user: any }>(
       '/auth/activate',
       { method: 'POST', body: JSON.stringify({ token, password }) }
-    ),
+    );
+    if (res?.accessToken && res?.refreshToken) setTokens(res.accessToken, res.refreshToken);
+    return res;
+  }),
 
   adminResetPassword: (userId: string) =>
     apiFetch<void>(`/auth/admin/reset-password/${userId}`, { method: 'POST' }),
@@ -2495,12 +2670,18 @@ export const tenantsApi = {
 };
 
 // Phase 3.17 — switch the active tenant for the current session.
+// Phase 1.1-B (REV-022): the server starts a new session for the target
+// tenant and ends the previous one; the new tokens are stored here, inside a
+// session operation, so a concurrent refresh never erases them.
 export const authTenantApi = {
-  switch: (tenantId: string) =>
-    apiFetch<{ accessToken: string; refreshToken: string; tenantId: string; membershipId: string }>(
+  switch: (tenantId: string) => withSessionOp(async () => {
+    const res = await apiFetch<{ accessToken: string; refreshToken: string; tenantId: string; membershipId: string }>(
       '/auth/switch-tenant',
       { method: 'POST', body: JSON.stringify({ tenantId }) },
-    ),
+    );
+    if (res?.accessToken && res?.refreshToken) setTokens(res.accessToken, res.refreshToken);
+    return res;
+  }),
 };
 
 // ─── Profile Notes API ────────────────────────────────────────────────────────
