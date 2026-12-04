@@ -1,3 +1,4 @@
+import { PlatformAction } from '../auth/tenant-authority';
 import { Controller, Get, Post, Body, Patch, Put, Param, Delete, Query, UseGuards, UploadedFile, UseInterceptors, BadRequestException, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { StorageService } from '../common/storage/storage.service';
@@ -215,6 +216,8 @@ export class UsersController {
 
   // ── Agency user approval + manager override (admin only) ────────────────────
 
+  // Phase 1.3 (REV-039): approving a user is an operational change.
+  @PlatformAction('OPERATOR')
   @Post(':id/approve')
   @Roles('System Admin', 'HR Manager')
   @RequirePermission('users:create')

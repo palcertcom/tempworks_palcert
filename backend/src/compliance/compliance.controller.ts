@@ -1,3 +1,4 @@
+import { PlatformAction } from '../auth/tenant-authority';
 import {
   Controller, Get, Patch, Param, Body, Query, UseGuards,
 } from '@nestjs/common';
@@ -60,6 +61,8 @@ export class ComplianceController {
     return this.complianceService.getEmployeeCompliance(id, documentPrincipal(user));
   }
 
+  // Phase 1.3 (REV-039): generating alerts writes rows although it is a GET; platform scope needs OPERATOR, not the GET default (SUPPORT).
+  @PlatformAction('OPERATOR')
   @Get('generate-alerts')
   @Roles('System Admin', 'HR Manager', 'Compliance Officer')
   @RequirePermission('compliance:read')

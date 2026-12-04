@@ -119,7 +119,7 @@ export function DocumentsCompliance() {
   const { canCreate, canEdit, canDelete, can } = usePermissions();
   const tenantVersion = useTenantSyncVersion();
   // SPIKE-010 Phase F2/F3 — SUPER USER per-list tenant override.
-  const tenant = useSuperUserTenantFilter();
+  const tenant = useSuperUserTenantFilter({ aggregate: true });
 
   // ── Server-driven state ──────────────────────────────────────────────────
   const [documents,  setDocuments]  = useState<any[]>([]);
@@ -547,7 +547,7 @@ export function DocumentsCompliance() {
                 className="ps-9"
               />
             </div>
-            {tenant.isPlatformSuper && (
+            {tenant.showTenantFilter && (
               <TenantFilterSelect value={tenant.tenantFilter} onChange={tenant.setTenantFilter} options={tenant.tenantOptions} />
             )}
             <Select value={statusFilter || '__all__'} onValueChange={v => setStatusFilter(v === '__all__' ? '' : v)}>

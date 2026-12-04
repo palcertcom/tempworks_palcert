@@ -4,7 +4,9 @@ import { ROLES_KEY } from '../../common/decorators/roles.decorator';
 import { PERMISSIONS_KEY } from '../../common/decorators/require-permission.decorator';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
-  PLATFORM_ONLY_KEY, PlatformLevel, hasPlatformLevel, platformOnlyDenied, resolveEffectivePermissions,
+  PLATFORM_ONLY_KEY, PlatformLevel, TENANT_AGGREGATE_KEY, aggregateNotSupported, authorizedTenantRoles,
+  hasPlatformAuthority, hasPlatformLevel, platformOnlyDenied, resolveEffectivePermissions, tenantRoleSatisfies,
+  tenantSelectionDenied,
 } from '../tenant-authority';
 
 /**
@@ -24,6 +26,13 @@ import {
  * platform-wide effect. It requires a PlatformAdmin of at least that level;
  * no role name (including "System Admin") and no permission satisfies it.
  *
+ * Phase 1.3 (REV-038, BD-05): after access is granted, a READ view marked
+ * @TenantAggregateRead resolves the principal's aggregate read scope
+ * (`?tenantScope=all` / `?tenantId=`): the authorized tenants in which the
+ * principal holds THIS endpoint's capability, evaluated per tenant with the
+ * role held there. The result is `user.readTenants`. Unmarked views reject
+ * `tenantScope=all` (400).
+ *
  * Permissions are resolved per-request so grants made via the Roles UI
  * take effect without forcing users to log out and back in.
  */
@@ -35,6 +44,12 @@ export class RolesGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
+    const allowed = await this.decide(context);
+    if (allowed) await this.resolveReadScope(context);
+    return allowed;
+  }
+
+  private async decide(context: ExecutionContext): Promise<boolean> {
     const requiredRoles = this.reflector.getAllAndOverride<string[]>(ROLES_KEY, [
       context.getHandler(),
       context.getClass(),
@@ -74,5 +89,52 @@ export class RolesGuard implements CanActivate {
     }
 
     return false;
+  }
+
+  /** Phase 1.3 (REV-038): the BD-05 aggregate read scope of this request. */
+  private async resolveReadScope(context: ExecutionContext): Promise<void> {
+    const req = context.switchToHttp().getRequest();
+    const user = req?.user;
+    if (!req || !user) return;
+    const query = req.query ?? {};
+    const scopeAll = String(query.tenantScope ?? '').trim().toLowerCase() === 'all';
+    const selected = String(query.tenantId ?? '').trim();
+    const aggregate = this.reflector.getAllAndOverride<boolean>(TENANT_AGGREGATE_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]) === true;
+    const method = String(req.method ?? 'GET').toUpperCase();
+    const isRead = method === 'GET' || method === 'HEAD';
+
+    if (hasPlatformAuthority(user)) return; // platform: no selection = every tenant; a selection is validated downstream
+    if (!isRead) {
+      // BD-05: a mutation runs in the selected tenant only. A request that
+      // names another tenant, or all tenants, is ambiguous and is refused.
+      if (scopeAll) throw aggregateNotSupported();
+      if (selected && selected !== (user.tenantId ?? '')) throw tenantSelectionDenied();
+      return;
+    }
+    if (!aggregate) {
+      if (scopeAll) throw aggregateNotSupported();
+      return; // session tenant; a foreign ?tenantId= is rejected downstream (narrowTenantSelection)
+    }
+    if (!scopeAll && (!selected || selected === (user.tenantId ?? ''))) return; // the selected tenant
+
+    const requirement = {
+      roles: this.reflector.getAllAndOverride<string[]>(ROLES_KEY, [context.getHandler(), context.getClass()]) ?? [],
+      permissions: this.reflector.getAllAndOverride<string[]>(PERMISSIONS_KEY, [context.getHandler(), context.getClass()]) ?? [],
+    };
+    const authorized = await authorizedTenantRoles(this.prisma, user.id);
+    const capable = [];
+    for (const t of authorized) {
+      if (await tenantRoleSatisfies(this.prisma, t, user.agencyId, requirement)) capable.push(t);
+    }
+    if (selected) {
+      const one = capable.find((t) => t.tenantId === selected);
+      if (!one) throw tenantSelectionDenied();
+      user.readTenants = [one];
+      return;
+    }
+    user.readTenants = capable;
   }
 }

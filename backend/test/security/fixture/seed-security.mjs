@@ -42,7 +42,8 @@ export async function seedSecurityFixture(url, creds) {
     ids.T_OWNER = admin.agencyId;
 
     // ── Tenants and agencies ───────────────────────────────────────────────
-    const tenants = { A: 'sec-tenant-a', B: 'sec-tenant-b' };
+    // Phase 1.3 (REV-038): a third tenant for the authorized-aggregation tests.
+    const tenants = { A: 'sec-tenant-a', B: 'sec-tenant-b', C: 'sec-tenant-c' };
     for (const [k, slug] of Object.entries(tenants)) {
       await prisma.tenant.create({ data: { id: id(`T_${k}`), slug, name: `Secfix Tenant ${k}` } });
       bump('tenants');
@@ -57,6 +58,7 @@ export async function seedSecurityFixture(url, creds) {
     await agency('AG_A1', 'A', 'Secfix Agency A1 (tenant A home)', true);
     await agency('AG_A2', 'A', 'Secfix Agency A2 (tenant A partner agency)', false);
     await agency('AG_B1', 'B', 'Secfix Agency B1 (tenant B home)', true);
+    await agency('AG_C1', 'C', 'Secfix Agency C1 (tenant C home)', true);
     // Phase 1.2 (BD-05): an agency outside every tenant, home of a principal
     // without a selected tenant (mutation-tenant tests).
     await agency('AG_NONE', 'NONE', 'Secfix Agency without tenant', false);
@@ -102,7 +104,12 @@ export async function seedSecurityFixture(url, creds) {
       ['U_PA_SUPPORT',  'System Admin',       'AG_A1', ['A:ACTIVE'], {}, 'SUPPORT'],          // PlatformAdmin SUPPORT (read-only across tenants)
       ['U_PA_OPERATOR', 'System Admin',       'AG_A1', ['A:ACTIVE'], {}, 'OPERATOR'],         // PlatformAdmin OPERATOR
       ['U_PA_NOTENANT', 'System Admin',       'AG_NONE', [], {}, 'OPERATOR'],               // PlatformAdmin without a selected tenant
+      ['U_PA_SUPPORT_NT', 'System Admin',     'AG_NONE', [], {}, 'SUPPORT'],                // Phase 1.3 (REV-039): SUPPORT without a selected tenant
       ['U_SUSPENDED_B', 'HR Manager',         'AG_A1', ['A:ACTIVE', 'B:SUSPENDED:HR Manager']], // tenant-B membership SUSPENDED (role kept)
+      // Phase 1.3 (REV-038) — three tenants, a different role in each, and a
+      // revoked membership. Home agency AG_A1 in tenant A.
+      ['U_TRI',         'HR Manager',         'AG_A1', ['A:ACTIVE', 'B:ACTIVE:Read Only', 'C:ACTIVE:SECFIX Attendance Clerk']],
+      ['U_TRI_REV',     'HR Manager',         'AG_A1', ['A:ACTIVE', 'B:REMOVED:HR Manager', 'C:ACTIVE:HR Manager']],
     ];
     ids.EMAIL = {};
     for (const [label, role, ag, memberships, extra = {}, paLevel = null] of users) {
@@ -151,6 +158,11 @@ export async function seedSecurityFixture(url, creds) {
     await employee('E_B3', 'B', 'AG_B1');                      // mutation victim
     await employee('E_NULL', null, null);                      // legacy NULL-tenant record
     await employee('E_A_V_MASS', 'A', 'AG_A1');                // mass-assignment victim (own tenant)
+    // Phase 1.3 (REV-038): employees of tenants B and C shared with agency
+    // AG_A1 (canView), and one tenant-C employee that is not shared.
+    await employee('E_B_SH', 'B', 'AG_B1');
+    await employee('E_C_SH', 'C', 'AG_C1');
+    await employee('E_C1', 'C', 'AG_C1');
 
     await prisma.employeeAgencyAccess.create({ data: { id: id('EAA_A4_A2'), employeeId: ids.E_A4, agencyId: ids.AG_A2, canView: true, canEdit: false, grantedById: ids.U_A_HR } });
     await prisma.employeeAgencyAccess.create({ data: { id: id('EAA_A5_A2'), employeeId: ids.E_A5, agencyId: ids.AG_A2, canView: false, canEdit: false, grantedById: ids.U_A_HR } });
@@ -160,7 +172,9 @@ export async function seedSecurityFixture(url, creds) {
     // even inside the same tenant. Without it every PATCH is a 403 and a
     // mass-assignment probe could never reach the write path.
     await prisma.employeeAgencyAccess.create({ data: { id: id('EAA_A_V_MASS_A1'), employeeId: ids.E_A_V_MASS, agencyId: ids.AG_A1, canView: true, canEdit: true, grantedById: ids.U_A_HR } });
-    bump('employeeAgencyAccess', 3);
+    await prisma.employeeAgencyAccess.create({ data: { id: id('EAA_B_SH_A1'), employeeId: ids.E_B_SH, agencyId: ids.AG_A1, canView: true, canEdit: false, grantedById: ids.U_B_HR } });
+    await prisma.employeeAgencyAccess.create({ data: { id: id('EAA_C_SH_A1'), employeeId: ids.E_C_SH, agencyId: ids.AG_A1, canView: true, canEdit: false, grantedById: ids.U_B_HR } });
+    bump('employeeAgencyAccess', 5);
 
     // ── Applicants (leads and candidates)
     const applicant = async (label, tenant, ag, tier) => {
@@ -207,6 +221,7 @@ export async function seedSecurityFixture(url, creds) {
     await document('D_A_CAND', { tenant: 'A', owner: 'AP_A_CAND', ownerType: 'APPLICANT' });
     await document('D_A_EXP', { tenant: 'A', owner: 'E_A2', expiresInDays: 10 });
     await document('D_B1', { tenant: 'B', owner: 'E_B1' });
+    await document('D_C1', { tenant: 'C', owner: 'E_C1' });            // Phase 1.3 (REV-038)
     await document('D_B_CAND', { tenant: 'B', owner: 'AP_B_CAND', ownerType: 'APPLICANT' });
     await document('D_B_EXP', { tenant: 'B', owner: 'E_B2', expiresInDays: 10 });
     for (const v of ['PATCH', 'META', 'VERIFY', 'RENEW', 'ARCHIVE', 'UNARCHIVE', 'DELETE']) {

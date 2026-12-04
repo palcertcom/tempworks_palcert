@@ -1,3 +1,4 @@
+import { PlatformAction } from '../auth/tenant-authority';
 import {
   Controller, Get, Post, Delete, Param, Query, Body, UseGuards,
 } from '@nestjs/common';
@@ -68,6 +69,8 @@ export class RecycleBinController {
 
   // ── Restore ───────────────────────────────────────────────────────────────
 
+  // Phase 1.3 (REV-039): a restore is an operational change.
+  @PlatformAction('OPERATOR')
   @Post(':entityType/:id/restore')
   @Roles('System Admin', 'HR Manager', 'Compliance Officer')
   @RequirePermission('recycle-bin:create')
@@ -83,6 +86,8 @@ export class RecycleBinController {
 
   // ── Hard Delete ───────────────────────────────────────────────────────────
 
+  // Phase 1.3 (REV-039): permanent deletion is destructive.
+  @PlatformAction('SUPER')
   @Delete(':entityType/:id')
   @Roles('System Admin')
   @RequirePermission('recycle-bin:delete')

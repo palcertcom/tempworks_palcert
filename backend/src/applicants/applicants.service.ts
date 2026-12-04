@@ -1,3 +1,5 @@
+import { redactConfidentialLocatorsInText } from '../common/storage/confidential-locators';
+import { canReachTenantRecord, sessionTenantRecordWhere } from '../auth/tenant-authority';
 import {
   Injectable, NotFoundException, ConflictException, ForbiddenException, BadRequestException, Logger, Optional,
 } from '@nestjs/common';
@@ -335,7 +337,7 @@ export class ApplicantsService {
 
   // ── List ──────────────────────────────────────────────────────────────────────
 
-  async findAll(filter: FilterApplicantsDto, actor?: { role: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null }) {
+  async findAll(filter: FilterApplicantsDto, actor?: { role: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null; readTenants?: any[] }) {
     const { page = 1, limit = 20, search, sortBy = 'createdAt', sortOrder = 'desc',
             tier, status, agencyId, nationality, jobTypeId } = filter;
     const skip = (Number(page) - 1) * Number(limit);
@@ -351,6 +353,11 @@ export class ApplicantsService {
     if (actor && this.isExternalActor(actor) && actor.agencyId) {
       where.agencyId = actor.agencyId;
     }
+    // Phase 1.3 (BD-05, REV-038): the tenant the caller works in — or the
+    // authorized aggregate set — bounds the list; the home agency no longer
+    // follows a multi-membership user into another tenant's session.
+    const sessionPredicate = sessionTenantRecordWhere(actor);
+    if (sessionPredicate) where.AND = [...(where.AND ?? []), sessionPredicate];
     if (tier) where.tier = tier;
 
     if (search) {
@@ -1162,7 +1169,7 @@ export class ApplicantsService {
 
   // ── Bulk Actions ──────────────────────────────────────────────────────────────
 
-  async bulkAction(dto: BulkActionDto, actorId?: string, actor?: { role: string; agencyId?: string; agencyIsSystem?: boolean }) {
+  async bulkAction(dto: BulkActionDto, actorId?: string, actor?: { role: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null }) {
     const { ids, action, value, agencyId } = dto;
     const results: { id: string; success: boolean; error?: string; employeeId?: string; candidateNumber?: string; employeeNumber?: string }[] = [];
 
@@ -1172,8 +1179,13 @@ export class ApplicantsService {
     // soft-deleted rows). In pilot mode foreign-tenant ids are
     // silently dropped — same shape as documents 2.22 download-guard.
     const t = this.scope().tenantWhere();
+    // Phase 1.3 (BD-05, SEC-07): with the pilot off `t` is empty, so the
+    // bulk filter also applies the caller's selected-tenant predicate (own
+    // stamp, or the agency's tenant for an unstamped row). A mixed-tenant
+    // request only ever touches rows of the selected tenant.
+    const sessionPredicate = sessionTenantRecordWhere(actor);
     const allowed = await this.prisma.applicant.findMany({ // @tenant-reviewed: phase229-bulk-filter (drops cross-tenant ids before mutation loop)
-      where: { id: { in: ids }, deletedAt: null, ...t },
+      where: { id: { in: ids }, deletedAt: null, ...t, ...(sessionPredicate ? { AND: [sessionPredicate] } : {}) },
       select: { id: true },
     });
     const allowedIds = new Set(allowed.map((a: any) => a.id));
@@ -1190,7 +1202,12 @@ export class ApplicantsService {
           message: 'agencyId is required for ASSIGN_AGENCY',
         });
       }
-      await this.findAgencyOrFail(String(targetAgencyId));
+      const target = await this.findAgencyOrFail(String(targetAgencyId));
+      // Phase 1.3 (BD-05): the target agency must belong to the selected
+      // tenant (a platform principal keeps its cross-tenant reach).
+      if (!canReachTenantRecord(actor, (target as any).tenantId ?? null)) {
+        throw new NotFoundException({ code: 'AGENCY.NOT_FOUND', message: `Agency ${targetAgencyId} not found`, params: { id: targetAgencyId } });
+      }
     }
 
     for (const id of filtered) {
@@ -1329,7 +1346,7 @@ export class ApplicantsService {
 
   async exportCsv(
     filter: FilterApplicantsDto,
-    actor?: { role: string; agencyId?: string; agencyIsSystem?: boolean },
+    actor?: { role: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null; readTenants?: any[] },
     ids?: string[],
   ): Promise<string> {
     // If specific ids were requested, scope the query to just those rows
@@ -1342,6 +1359,9 @@ export class ApplicantsService {
       if (actor && this.isExternalActor(actor) && actor.agencyId) {
         where.agencyId = actor.agencyId;
       }
+      // Phase 1.3 (BD-05): same tenant scope as the list.
+      const sessionPredicate = sessionTenantRecordWhere(actor);
+      if (sessionPredicate) where.AND = [...(where.AND ?? []), sessionPredicate];
       items = await this.prisma.applicant.findMany({ // @tenant-reviewed: phase228-pilot-scope
         where,
         include: this.include,
@@ -1389,7 +1409,8 @@ export class ApplicantsService {
     //    into a single column).
     //  - CRLF line endings (RFC 4180 and what Excel expects).
     const BOM = '\uFEFF';
-    return BOM + [headers.join(','), ...rows].join('\r\n') + '\r\n';
+    // Phase 1.3 (REV-040): no confidential storage locator in an export.
+    return redactConfidentialLocatorsInText(BOM + [headers.join(','), ...rows].join('\r\n') + '\r\n');
   }
 
   // ── XLSX Export ───────────────────────────────────────────────────────────────
@@ -1401,7 +1422,7 @@ export class ApplicantsService {
   // "Export to Excel" button on the Applicants and Candidates pages.
   async exportExcel(
     filter: FilterApplicantsDto,
-    actor?: { role: string; agencyId?: string; agencyIsSystem?: boolean },
+    actor?: { role: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null; readTenants?: any[] },
     ids?: string[],
     locale: ServerLocale = 'en',
   ): Promise<Buffer> {
@@ -1412,6 +1433,9 @@ export class ApplicantsService {
       if (actor && this.isExternalActor(actor) && actor.agencyId) {
         where.agencyId = actor.agencyId;
       }
+      // Phase 1.3 (BD-05): same tenant scope as the list.
+      const sessionPredicate = sessionTenantRecordWhere(actor);
+      if (sessionPredicate) where.AND = [...(where.AND ?? []), sessionPredicate];
       items = await this.prisma.applicant.findMany({ // @tenant-reviewed: phase228-pilot-scope
         where,
         include: this.include,

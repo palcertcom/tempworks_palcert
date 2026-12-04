@@ -16,7 +16,7 @@
  * must use the helpers below; nothing may compare a role name to decide
  * platform authority.
  */
-import { ForbiddenException, SetMetadata } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, SetMetadata, applyDecorators } from '@nestjs/common';
 
 export type PlatformLevel = 'SUPPORT' | 'OPERATOR' | 'SUPER';
 
@@ -50,6 +50,34 @@ export function platformLevelForMethod(method?: string | null): PlatformLevel {
   if (m === 'GET' || m === 'HEAD' || m === 'OPTIONS') return 'SUPPORT';
   if (m === 'DELETE') return 'SUPER';
   return 'OPERATOR';
+}
+
+// ── Phase 1.3 (REV-039): operation-specific platform authority ──────────────
+
+export const PLATFORM_ACTION_KEY = 'tw:platform-action-level';
+
+/**
+ * Declares the PlatformAdmin level that platform (cross-tenant) authority
+ * needs for this endpoint, independent of its HTTP method:
+ *   SUPPORT  — a read (also a read implemented with POST: report preview /
+ *              run / export, bulk document download);
+ *   OPERATOR — an operational change (also one implemented with GET, e.g.
+ *              compliance alert generation; approvals);
+ *   SUPER    — a destructive or platform-wide change (permanent deletion,
+ *              backup / restore, global settings).
+ * JwtAuthGuard records it on the request before authentication; JwtStrategy
+ * uses it instead of platformLevelForMethod. Endpoints without it keep the
+ * method default. A level below the declared one means: no platform
+ * authority for this request (the caller acts as a member of its selected
+ * tenant, BD-01). It never grants anything by itself, and it does not
+ * change the Roles/Permissions combination rule (BD-07 pending).
+ */
+export const PlatformAction = (level: PlatformLevel) => SetMetadata(PLATFORM_ACTION_KEY, level);
+
+/** The platform level a request needs: the declared action level, else the method default. */
+export function requiredPlatformLevelFor(req: { method?: string; twPlatformActionLevel?: unknown } | null | undefined): PlatformLevel {
+  const declared = req?.twPlatformActionLevel;
+  return isPlatformLevel(declared) ? declared : platformLevelForMethod(req?.method);
 }
 
 /**
@@ -198,7 +226,8 @@ export const PLATFORM_ONLY_KEY = 'tw:platform-only-level';
  * RolesGuard then requires a PlatformAdmin of at least `level`; the role
  * name (including "System Admin") is not sufficient (BD-01).
  */
-export const PlatformOnly = (level: PlatformLevel) => SetMetadata(PLATFORM_ONLY_KEY, level);
+export const PlatformOnly = (level: PlatformLevel) =>
+  applyDecorators(SetMetadata(PLATFORM_ONLY_KEY, level), SetMetadata(PLATFORM_ACTION_KEY, level));
 
 export function platformOnlyDenied(level: PlatformLevel): ForbiddenException {
   return new ForbiddenException({
@@ -227,14 +256,132 @@ export function tenantSelectionDenied(): ForbiddenException {
  * Returns the narrowed tenant id, or null for the platform all-tenants view.
  */
 export function narrowTenantSelection(
-  caller: { agencyIsSystem?: boolean; tenantId?: string | null } | null | undefined,
+  caller: { agencyIsSystem?: boolean; tenantId?: string | null; readTenants?: AuthorizedTenantRole[] } | null | undefined,
   requestedTenantId: string | null | undefined,
 ): string | null {
   const requested = (requestedTenantId ?? '').toString().trim();
   if (hasPlatformAuthority(caller)) return requested || null;
   const own = (caller?.tenantId ?? '').toString().trim();
-  if (requested && requested !== own) throw tenantSelectionDenied();
-  return own || null;
+  // Phase 1.3 (REV-038): on an aggregate read view RolesGuard has already
+  // resolved the authorized read set; a selection must lie inside it.
+  const read = readTenantIdsOf(caller);
+  if (requested && !read.includes(requested)) throw tenantSelectionDenied();
+  return requested || own || null;
+}
+
+// ── Phase 1.3 (REV-038): authorized tenant aggregation (BD-05) ─────────────
+
+/** One tenant the principal is authorized for, with the role it holds there. */
+export interface AuthorizedTenantRole {
+  tenantId: string;
+  roleId: string | null;
+  roleName: string;
+  source: TenantRoleSource;
+}
+
+/** What an endpoint requires (the @Roles / @RequirePermission pair RolesGuard applies). */
+export interface CapabilityRequirement {
+  roles?: string[] | null;
+  permissions?: string[] | null;
+}
+
+export const TENANT_AGGREGATE_KEY = 'tw:tenant-aggregate-read';
+
+/**
+ * Marks a READ view that supports the BD-05 aggregate ("All Tenants") scope
+ * for a non-platform principal: `?tenantScope=all` spans every tenant the
+ * principal is authorized for AND holds this endpoint's capability in;
+ * `?tenantId=<id>` narrows to one of those tenants. Without either, the
+ * view keeps the selected (session) tenant. Views without this marker
+ * reject `tenantScope=all` (400) instead of silently answering for one
+ * tenant, and reject any tenant other than the session tenant (403).
+ */
+export const TenantAggregateRead = () => SetMetadata(TENANT_AGGREGATE_KEY, true);
+
+export function aggregateNotSupported(): BadRequestException {
+  return new BadRequestException({
+    code: 'TENANT.AGGREGATE_NOT_SUPPORTED',
+    message: 'This view is available for one tenant at a time; select a tenant',
+  });
+}
+
+/**
+ * Every tenant the user is authorized for, server-derived, with the role it
+ * holds there — the same rules as a session in that tenant (checkSessionScope
+ * and resolveTenantRole):
+ *   - an ACTIVE membership in an ACTIVE tenant: its tenant-specific role, or
+ *     the user's own role when it is the home tenant; a membership without a
+ *     role outside the home tenant grants nothing and is left out;
+ *   - the home tenant without a membership row, when the tenant is ACTIVE;
+ *   - a REMOVED / SUSPENDED membership (also for the home tenant) or a
+ *     suspended / archived tenant: left out.
+ * Platform authority is never derived here (BD-01).
+ */
+export async function authorizedTenantRoles(db: Db, userId: string): Promise<AuthorizedTenantRole[]> {
+  const user = await db.user.findFirst({
+    where: { id: userId, deletedAt: null, status: 'ACTIVE' },
+    select: { role: { select: { id: true, name: true } }, agency: { select: { tenantId: true } } },
+  });
+  if (!user) return [];
+  const homeTenantId: string | null = user.agency?.tenantId ?? null;
+  const globalRole = user.role ? { id: user.role.id, name: user.role.name } : null;
+  const memberships: Array<{ id: string; tenantId: string; status: string; tenant: { status: string } | null }> =
+    await db.tenantMembership.findMany({
+      where: { userId },
+      select: { id: true, tenantId: true, status: true, tenant: { select: { status: true } } },
+      orderBy: { tenantId: 'asc' },
+    });
+  const out: AuthorizedTenantRole[] = [];
+  const seen = new Set<string>();
+  for (const m of memberships) {
+    seen.add(m.tenantId);
+    if (m.status !== 'ACTIVE' || m.tenant?.status !== 'ACTIVE') continue;
+    const r = await resolveTenantRole(db, {
+      userId, globalRole, homeTenantId, sessionTenantId: m.tenantId, membershipId: m.id,
+      platformLevel: null, requiredPlatformLevel: 'SUPER',
+    });
+    if (r.source === 'none') continue;
+    out.push({ tenantId: m.tenantId, roleId: r.roleId, roleName: r.roleName, source: r.source });
+  }
+  if (homeTenantId && !seen.has(homeTenantId) && globalRole) {
+    const t = await db.tenant.findUnique({ where: { id: homeTenantId }, select: { status: true } });
+    if (t?.status === 'ACTIVE') out.push({ tenantId: homeTenantId, roleId: globalRole.id, roleName: globalRole.name, source: 'home' });
+  }
+  return out;
+}
+
+/**
+ * Does the role held in one tenant satisfy an endpoint's requirement? The
+ * same rule RolesGuard applies in the selected tenant (the tenant "System
+ * Admin" holds every capability inside its own tenant; otherwise a listed
+ * role name or one of the listed permissions, resolved for THAT tenant's
+ * role). A role in one tenant never contributes to another.
+ */
+export async function tenantRoleSatisfies(
+  db: Db,
+  t: AuthorizedTenantRole,
+  agencyId: string | null | undefined,
+  req: CapabilityRequirement,
+): Promise<boolean> {
+  const roles = req.roles ?? [];
+  const perms = req.permissions ?? [];
+  if (roles.length === 0 && perms.length === 0) return true;
+  if (t.roleName === 'System Admin') return true;
+  if (roles.includes(t.roleName)) return true;
+  if (perms.length === 0) return false;
+  const effective = await resolveEffectivePermissions(db, { roleId: t.roleId, roleSource: t.source, agencyId: agencyId ?? null });
+  return perms.some((p) => effective.has(p));
+}
+
+/**
+ * The tenants a read view covers for this principal: the aggregate set
+ * RolesGuard resolved (REV-038), else the selected tenant. Empty for a
+ * principal without a selected tenant. Not meaningful for platform callers.
+ */
+export function readTenantIdsOf(caller: { tenantId?: string | null; readTenants?: AuthorizedTenantRole[] } | null | undefined): string[] {
+  if (Array.isArray(caller?.readTenants)) return caller!.readTenants!.map((t) => t.tenantId);
+  const own = (caller?.tenantId ?? '').toString().trim();
+  return own ? [own] : [];
 }
 
 
@@ -266,9 +413,15 @@ export function canReachTenantRecord(
  * the pilot-off and pilot-on views agree.
  */
 export function sessionTenantRecordWhere(
-  caller: { agencyIsSystem?: boolean; tenantId?: string | null } | null | undefined,
+  caller: { agencyIsSystem?: boolean; tenantId?: string | null; readTenants?: AuthorizedTenantRole[] } | null | undefined,
 ): { OR: Array<Record<string, unknown>> } | null {
   if (hasPlatformAuthority(caller)) return null;
+  // Phase 1.3 (REV-038): an aggregate read covers exactly the authorized
+  // tenants in which the principal holds the view's capability.
+  if (Array.isArray(caller?.readTenants)) {
+    const ids = caller!.readTenants!.map((t) => t.tenantId);
+    return { OR: [{ tenantId: { in: ids } }, { tenantId: null, agency: { tenantId: { in: ids } } }] };
+  }
   const own = (caller?.tenantId ?? '').toString().trim();
   if (!own) return null;
   return { OR: [{ tenantId: own }, { tenantId: null, agency: { tenantId: own } }] };

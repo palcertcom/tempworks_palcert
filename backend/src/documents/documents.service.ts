@@ -23,7 +23,7 @@ import { publicApplicationMaxUploads } from '../applicants/public-application-ca
 import { decodeUploadFilename } from '../common/storage/multer.config';
 import { contentMatchesDeclared, photoMimeOf } from '../common/storage/content-sniff';
 import {
-  DocumentAccessPolicy, DocumentCaller, DocumentPrincipal, OWNER_ENTITY_TYPES, actorIdOf } from './document-access.policy';
+  DocumentAccessPolicy, DocumentCaller, DocumentPrincipal, OWNER_ENTITY_TYPES, actorIdOf, documentPrincipal } from './document-access.policy';
 import { DOCUMENT_EDITABLE_FIELDS, UpdateDocumentMetadataDto } from './dto/update-document-metadata.dto';
 
 /** Phase 1.2 (REV-034): an application still in its public-submission lifecycle. */
@@ -146,6 +146,23 @@ export class DocumentsService {
    * non-platform caller selecting another tenant gets 403), otherwise the
    * central policy's owner-authoritative list scope applies.
    */
+  /**
+   * Phase 1.3 (REV-038, BD-05): an aggregate read ("All Tenants" for a
+   * non-platform principal) is the union of the per-tenant list scopes, each
+   * evaluated with the role the principal holds IN that tenant (general vs
+   * attendance-only document read differs per role). Without an aggregate
+   * scope this is the selected tenant's scope, unchanged.
+   */
+  private async aggregateListScope(caller: DocumentCaller, raw: any): Promise<any> {
+    const tenants = caller.kind === 'user' && !caller.platform && Array.isArray(raw?.readTenants) ? raw.readTenants : null;
+    if (!tenants) return this.access.listScope(caller);
+    if (tenants.length === 0) return { id: { in: [] } };
+    const parts = await Promise.all(tenants.map((t: any) => this.access.listScope(documentPrincipal({
+      ...raw, tenantId: t.tenantId, roleId: t.roleId, role: t.roleName, roleSource: t.source, readTenants: undefined,
+    }))));
+    return parts.length === 1 ? parts[0] : { OR: parts };
+  }
+
   private async listWhere(filter: FilterDocumentsDto, caller: DocumentCaller, base: any): Promise<any> {
     // REV-028 closed by BD-01: only PlatformAdmin authority overrides; the
     // former DOCUMENT_LIST_OVERRIDE_AUTHORITY switch is removed.
@@ -155,7 +172,7 @@ export class DocumentsService {
     const superTenantPredicate = buildSuperUserTenantWhereDirect(raw, filter.tenantId);
     const where: any = { ...base, ...this.scope().tenantWhere() };
     if (!superTenantPredicate) {
-      where.AND = [...(where.AND ?? []), await this.access.listScope(caller)];
+      where.AND = [...(where.AND ?? []), await this.aggregateListScope(caller, raw)];
       return where;
     }
     // Inherit tenancy from the owning entity for legacy docs whose own

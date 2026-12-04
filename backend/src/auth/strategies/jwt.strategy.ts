@@ -11,7 +11,7 @@ import {
 import { checkTokenClaims, sessionIdOf } from '../session-tokens.service';
 import { checkSessionScope } from '../session-scope';
 import {
-  PlatformLevel, isPlatformLevel, platformLevelAtLeast, platformLevelForMethod, resolveTenantRole,
+  PlatformLevel, isPlatformLevel, platformLevelAtLeast, requiredPlatformLevelFor, resolveTenantRole,
 } from '../tenant-authority';
 
 /**
@@ -166,7 +166,9 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     // @tenant-reviewed: phase12-tenant-authority
     let platformLevel: PlatformLevel | null;
     let tenantRole;
-    const requiredPlatformLevel = platformLevelForMethod(req?.method);
+    // Phase 1.3 (REV-039): the operation's declared level (@PlatformAction /
+    // @PlatformOnly), else the method default.
+    const requiredPlatformLevel = requiredPlatformLevelFor(req);
     try {
       platformLevel = await this.platformAdminLevel(user.id);
       tenantRole = await resolveTenantRole(this.prisma, {

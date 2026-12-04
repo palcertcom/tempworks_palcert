@@ -1,3 +1,4 @@
+import { PlatformAction } from '../auth/tenant-authority';
 import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards, UseInterceptors, Request } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { WorkflowService } from './pipeline.service';
@@ -274,6 +275,8 @@ export class WorkflowController {
     return this.workflowService.setEmployeeCurrentStage(employeeId, stageId, req.user?.id);
   }
 
+  // Phase 1.3 (REV-039): an approval decision is an operational change.
+  @PlatformAction('OPERATOR')
   @Post('employee/:employeeId/stages/:stageId/approve')
   @Roles(...WRITE_ROLES)
   @RequirePermission('workflow:create')
@@ -342,6 +345,8 @@ export class WorkflowController {
 
   // ─── Approvals ────────────────────────────────────────────────────────────
 
+  // Phase 1.3 (REV-039): an approval decision is an operational change.
+  @PlatformAction('OPERATOR')
   @Post('progress/:progressId/approve')
   @Roles(...WRITE_ROLES)
   @RequirePermission('workflow:create')

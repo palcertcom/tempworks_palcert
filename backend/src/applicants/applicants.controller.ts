@@ -1,6 +1,7 @@
+import { PlatformAction, TenantAggregateRead } from '../auth/tenant-authority';
 import {
   Controller, Get, Post, Body, Patch, Param, Delete,
-  Query, UseGuards, HttpCode, HttpStatus, Res, UseInterceptors, UploadedFile, BadRequestException, Headers,
+  Query, UseGuards, HttpCode, HttpStatus, Res, UseInterceptors, UploadedFile, BadRequestException, ForbiddenException, Headers,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam, ApiConsumes } from '@nestjs/swagger';
 import { Response } from 'express';
@@ -13,14 +14,15 @@ import { UpdateApplicantDto } from './dto/update-applicant.dto';
 import { ConvertToEmployeeDto } from './dto/convert-to-employee.dto';
 import { FilterApplicantsDto } from './dto/filter-applicants.dto';
 import { UpsertFinancialProfileDto } from './dto/financial-profile.dto';
-import { BulkActionDto, AssignAgencyDto, ConvertLeadDto } from './dto/bulk-action.dto';
+import { BulkActionDto, BulkActionType, AssignAgencyDto, ConvertLeadDto } from './dto/bulk-action.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
-import { canReachTenantRecord, requireMutationTenant } from '../auth/tenant-authority';
+import { canReachTenantRecord, hasPlatformAuthority, platformLevelAtLeast, requireMutationTenant, resolveEffectivePermissions } from '../auth/tenant-authority';
+import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../common/storage/storage.service';
 import { imageNotFound, sendPersonalImage } from '../common/storage/personal-image';
 
@@ -32,16 +34,18 @@ export class ApplicantsController {
   constructor(
     private readonly applicantsService: ApplicantsService,
     private readonly storage: StorageService,
+    private readonly prisma: PrismaService,
   ) {}
 
   // ── List ──────────────────────────────────────────────────────────────────────
 
+  @TenantAggregateRead()
   @Get()
   @Roles('System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Agency Manager', 'Agency User', 'Finance', 'Read Only')
   @RequirePermission('applicants:read')
   @ApiOperation({ summary: 'Get all applicants (tier/status/agency filters; agency users see only Candidates in their agency)' })
   findAll(@Query() filter: FilterApplicantsDto, @CurrentUser() user: any) {
-    return this.applicantsService.findAll(filter, { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem, tenantId: user?.tenantId });
+    return this.applicantsService.findAll(filter, { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem, tenantId: user?.tenantId, readTenants: user?.readTenants });
   }
 
   // ── Single ────────────────────────────────────────────────────────────────────
@@ -160,6 +164,8 @@ export class ApplicantsController {
 
   // ── Agency-submitted candidate approval ──────────────────────────────────────
 
+  // Phase 1.3 (REV-039): an approval decision is an operational change.
+  @PlatformAction('OPERATOR')
   @Post(':id/approve')
   @Roles('System Admin', 'HR Manager')
   @RequirePermission('applicants:approve')
@@ -169,6 +175,8 @@ export class ApplicantsController {
     return this.applicantsService.approveApplicant(id, user?.id);
   }
 
+  // Phase 1.3 (REV-039): a rejection decision is an operational change.
+  @PlatformAction('OPERATOR')
   @Post(':id/reject')
   @Roles('System Admin', 'HR Manager')
   @RequirePermission('applicants:approve')
@@ -237,20 +245,46 @@ export class ApplicantsController {
 
   // ── Bulk Actions ──────────────────────────────────────────────────────────────
 
+  // Phase 1.3 (REV-039): operational by default; a DELETE action needs SUPER (see below).
+  @PlatformAction('OPERATOR')
   @Post('bulk-action')
   @Roles('System Admin', 'HR Manager', 'Recruiter')
   @RequirePermission('applicants:bulk-action')
   @ApiOperation({ summary: 'Perform a bulk action on multiple applicants' })
-  bulkAction(@Body() dto: BulkActionDto, @CurrentUser() user: any) {
+  async bulkAction(@Body() dto: BulkActionDto, @CurrentUser() user: any) {
+    // Phase 1.3 (REV-039, SEC-17): a bulk DELETE is a deletion. It needs what
+    // DELETE /applicants/:id needs (System Admin / HR Manager role or
+    // `applicants:delete`) and, for cross-tenant (platform) reach, a SUPER
+    // PlatformAdmin — the POST method alone would only require OPERATOR.
+    let caller = user;
+    if (dto?.action === BulkActionType.DELETE) caller = await this.assertBulkDeleteAllowed(user);
     return this.applicantsService.bulkAction(
       dto,
-      user?.id,
-      { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem },
+      caller?.id,
+      { role: caller?.role, agencyId: caller?.agencyId, agencyIsSystem: caller?.agencyIsSystem, tenantId: caller?.tenantId },
     );
+  }
+
+  private async assertBulkDeleteAllowed(user: any): Promise<any> {
+    let caller = user;
+    if (hasPlatformAuthority(user) && !platformLevelAtLeast(user?.platformLevel ?? null, 'SUPER')) {
+      // Below SUPER: no platform authority for a deletion. In a foreign
+      // tenant entered through platform authority there is no tenant role.
+      caller = user?.roleSource === 'platform'
+        ? { ...user, agencyIsSystem: false, role: '', roleId: null, roleSource: 'none' }
+        : { ...user, agencyIsSystem: false };
+    }
+    const denied = () => new ForbiddenException({ code: 'APPLICANT.BULK_DELETE_NOT_PERMITTED', message: 'You are not permitted to delete applicants' });
+    if (!caller?.role) throw denied();
+    if (caller.role === 'System Admin' || caller.role === 'HR Manager') return caller;
+    const effective = await resolveEffectivePermissions(this.prisma, caller);
+    if (!effective.has('applicants:delete')) throw denied();
+    return caller;
   }
 
   // ── CSV Export ────────────────────────────────────────────────────────────────
 
+  @TenantAggregateRead()
   @Get('export/csv')
   @Roles('System Admin', 'HR Manager', 'Recruiter', 'Finance', 'Compliance Officer')
   @RequirePermission('applicants:export')
@@ -272,7 +306,7 @@ export class ApplicantsController {
     const { ids: _omit, ...cleanFilter } = (filter ?? {}) as any;
     const csv = await this.applicantsService.exportCsv(
       cleanFilter,
-      { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem },
+      { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem, tenantId: user?.tenantId, readTenants: user?.readTenants },
       idList,
     );
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -282,6 +316,7 @@ export class ApplicantsController {
 
   // ── XLSX Export ───────────────────────────────────────────────────────────────
 
+  @TenantAggregateRead()
   @Get('export/xlsx')
   @Roles('System Admin', 'HR Manager', 'Recruiter', 'Finance', 'Compliance Officer')
   @RequirePermission('applicants:export')
@@ -302,7 +337,7 @@ export class ApplicantsController {
     const { ids: _omit, ...cleanFilter } = (filter ?? {}) as any;
     const buffer = await this.applicantsService.exportExcel(
       cleanFilter,
-      { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem },
+      { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem, tenantId: user?.tenantId, readTenants: user?.readTenants },
       idList,
       resolveAcceptLanguage(acceptLanguage),
     );

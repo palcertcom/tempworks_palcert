@@ -123,7 +123,7 @@ export class EmployeesService {
 
   async findAll(
     query: PaginationDto & { agencyId?: string; status?: string; nationality?: string; driversOnly?: boolean; tenantId?: string },
-    actor?: { role?: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null },
+    actor?: { role?: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null; readTenants?: any[] },
   ) {
     const { page = 1, limit = 20, search, sortBy = 'createdAt', sortOrder = 'desc', agencyId, status, nationality, driversOnly } = query;
     const skip = (Number(page) - 1) * Number(limit);
@@ -806,7 +806,7 @@ export class EmployeesService {
   // runs on the selected set). Returns a workbook Buffer ready to stream.
   async exportExcel(
     query: PaginationDto & { agencyId?: string; status?: string; nationality?: string },
-    actor?: { role?: string; agencyId?: string; agencyIsSystem?: boolean },
+    actor?: { role?: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null; readTenants?: any[] },
     ids?: string[],
     locale: ServerLocale = 'en',
   ): Promise<Buffer> {
@@ -814,13 +814,25 @@ export class EmployeesService {
 
     if (ids && ids.length > 0) {
       const where: any = { id: { in: ids }, deletedAt: null, ...this.scope().tenantWhere() }; // @tenant-reviewed: phase233-pilot-scope
+      // Phase 1.3 (REV-038, BD-05): a selected-rows export has exactly the
+      // visibility of the list — the tenant scope (selected tenant or the
+      // authorized aggregate set) AND the agency visibility (own agency or
+      // an explicit canView grant). Before, it used grants only and no
+      // tenant scope, so it disagreed with the list in both directions.
+      const sessionPredicate = sessionTenantRecordWhere(actor);
+      if (sessionPredicate) where.AND = [...(where.AND ?? []), sessionPredicate];
       if (this.isExternalActor(actor)) {
         const grants = await this.prisma.employeeAgencyAccess.findMany({ // @tenant-reviewed: phase233-pilot-scope-precheck
           where: { agencyId: actor!.agencyId!, canView: true },
           select: { employeeId: true },
         });
-        const allowedIds = new Set(grants.map(g => g.employeeId));
-        where.id = { in: ids.filter(i => allowedIds.has(i)) };
+        const allowedIds = grants.map(g => g.employeeId);
+        where.AND = [...(where.AND ?? []), {
+          OR: [
+            { agencyId: actor!.agencyId! },
+            ...(allowedIds.length > 0 ? [{ id: { in: allowedIds } }] : []),
+          ],
+        }];
       }
       items = await this.prisma.employee.findMany({ // @tenant-reviewed: phase233-pilot-scope
         where,

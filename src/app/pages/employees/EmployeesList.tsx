@@ -141,7 +141,7 @@ export function EmployeesList() {
   const [nationalityFilter, setNationalityFilter] = useState('');
   const [dateFrom, setDateFrom]                   = useState('');
   const [dateTo, setDateTo]                       = useState('');
-  const tenant = useSuperUserTenantFilter();
+  const tenant = useSuperUserTenantFilter({ aggregate: true });
   const tenantVersion = useTenantSyncVersion();
 
   // ── Sorting (client-side) ──────────────────────────────────────────────────
@@ -186,7 +186,7 @@ export function EmployeesList() {
     } finally {
       setLoading(false);
     }
-  }, [searchTerm, statusFilter, agencyFilter, nationalityFilter, tenant.tenantFilter, tenant.isPlatformSuper, tenantVersion]);
+  }, [searchTerm, statusFilter, agencyFilter, nationalityFilter, tenant.tenantFilter, tenant.showTenantFilter, tenantVersion]);
 
   useEffect(() => {
     const timer = setTimeout(fetchEmployees, 300);
@@ -346,7 +346,7 @@ export function EmployeesList() {
   const pendingCount    = employees.filter(e => e.status === 'PENDING').length;
 
   // +1 for the select checkbox column we add at the far left.
-  const colSpan = 3 + ALL_COLUMNS.filter(c => visibleColumns[c.key]).length + (tenant.isPlatformSuper ? 1 : 0);
+  const colSpan = 3 + ALL_COLUMNS.filter(c => visibleColumns[c.key]).length + (tenant.showTenantFilter ? 1 : 0);
 
   const visibleIds = displayData.map(e => e.id);
   const allVisibleSelected = visibleIds.length > 0 && visibleIds.every(id => selected.has(id));
@@ -420,7 +420,7 @@ export function EmployeesList() {
                 </SelectContent>
               </Select>
 
-              {tenant.isPlatformSuper && (
+              {tenant.showTenantFilter && (
                 <TenantFilterSelect value={tenant.tenantFilter} onChange={tenant.setTenantFilter} options={tenant.tenantOptions} />
               )}
 
@@ -538,7 +538,7 @@ export function EmployeesList() {
                     />
                   </TableHead>
                   <SortableHead colKey="employee" style={headStyle('employee')} startResize={startResize} label={t('employees.list.tableHeaders.employee')}    field="firstName"       sortBy={sortBy} sortOrder={sortOrder} onSort={handleSort} />
-                  {tenant.isPlatformSuper && <SortableHead colKey="tenant" style={headStyle('tenant')} startResize={startResize} label={t('tenantFilter.tenant', { defaultValue: 'Tenant' })} field="tenant" sortBy={sortBy} sortOrder={sortOrder} onSort={handleSort} />}
+                  {tenant.showTenantFilter && <SortableHead colKey="tenant" style={headStyle('tenant')} startResize={startResize} label={t('tenantFilter.tenant', { defaultValue: 'Tenant' })} field="tenant" sortBy={sortBy} sortOrder={sortOrder} onSort={handleSort} />}
                   {col('contact')     && <SortableHead colKey="contact"     style={headStyle('contact')}     startResize={startResize} label={t('employees.list.tableHeaders.contact')}      field="email"           sortBy={sortBy} sortOrder={sortOrder} onSort={handleSort} />}
                   {col('nationality') && <SortableHead colKey="nationality" style={headStyle('nationality')} startResize={startResize} label={t('employees.list.tableHeaders.citizenship')}  field="nationality"     sortBy={sortBy} sortOrder={sortOrder} onSort={handleSort} />}
                   {col('license')     && <SortableHead colKey="license"     style={headStyle('license')}     startResize={startResize} label={t('employees.list.tableHeaders.license')}      field="licenseNumber"   sortBy={sortBy} sortOrder={sortOrder} onSort={handleSort} />}
@@ -590,7 +590,7 @@ export function EmployeesList() {
                         </div>
                       </div>
                     </TableCell>
-                    {tenant.isPlatformSuper && (
+                    {tenant.showTenantFilter && (
                       <TableCell className="text-sm">{tenant.resolveTenantName(driver)}</TableCell>
                     )}
                     {col('contact') && (

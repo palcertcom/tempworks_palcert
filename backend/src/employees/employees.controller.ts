@@ -1,3 +1,4 @@
+import { TenantAggregateRead } from '../auth/tenant-authority';
 import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards, UseInterceptors, UploadedFile, BadRequestException, NotFoundException, Res, Headers } from '@nestjs/common';
 import { Response } from 'express';
 import { resolveAcceptLanguage } from '../common/i18n/server-translate';
@@ -31,6 +32,7 @@ export class EmployeesController {
     private readonly storage: StorageService,
   ) {}
 
+  @TenantAggregateRead()
   @Get()
   @Roles(...ALL_ROLES)
   @RequirePermission('employees:read')
@@ -39,11 +41,12 @@ export class EmployeesController {
     @Query() query: PaginationDto & { agencyId?: string; status?: string; nationality?: string; tenantId?: string },
     @CurrentUser() user: any,
   ) {
-    return this.employeesService.findAll(query, { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem, tenantId: user?.tenantId });
+    return this.employeesService.findAll(query, { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem, tenantId: user?.tenantId, readTenants: user?.readTenants });
   }
 
   // ── XLSX Export ─────────────────────────────────────────────────────────────
   // Declared above the `:id` route so Nest doesn't treat "export" as an id.
+  @TenantAggregateRead()
   @Get('export/xlsx')
   @Roles(...ALL_ROLES)
   @RequirePermission('employees:read')
@@ -64,7 +67,10 @@ export class EmployeesController {
     const { ids: _omit, ...cleanQuery } = (query ?? {}) as any;
     const buffer = await this.employeesService.exportExcel(
       cleanQuery,
-      { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem },
+      // Phase 1.3 (REV-038): the export follows the same tenant scope as the
+      // list (selected tenant, or the authorized aggregate set) — it used to
+      // receive no tenant at all.
+      { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem, tenantId: user?.tenantId, readTenants: user?.readTenants },
       idList,
       resolveAcceptLanguage(acceptLanguage),
     );

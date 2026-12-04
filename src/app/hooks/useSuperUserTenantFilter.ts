@@ -19,6 +19,15 @@ import { getCurrentUser, tenantsApi } from '../services/api';
  */
 export interface SuperUserTenantFilter {
   isPlatformSuper: boolean;
+  /**
+   * Phase 1.3 (REV-038, BD-05): a non-platform user with more than one
+   * tenant membership may pick "All Tenants" (= the tenants they are
+   * authorized for, derived by the server) or one of their tenants — only on
+   * views that support the aggregate scope (`{ aggregate: true }`).
+   */
+  canAggregate: boolean;
+  /** Show the tenant filter (platform SUPER, or canAggregate). */
+  showTenantFilter: boolean;
   tenantFilter: string;
   setTenantFilter: (id: string) => void;
   tenantOptions: Array<{ id: string; name: string }>;
@@ -32,7 +41,7 @@ export interface SuperUserTenantFilter {
   applyToParams: <T extends Record<string, any>>(params: T) => T;
 }
 
-export function useSuperUserTenantFilter(): SuperUserTenantFilter {
+export function useSuperUserTenantFilter(opts: { aggregate?: boolean } = {}): SuperUserTenantFilter {
   const currentUser = getCurrentUser();
   // Phase 1.2 (BD-01 / BD-05): the cross-tenant filter is offered only to a
   // PlatformAdmin at SUPER level — the "System Admin" role is a tenant
@@ -48,7 +57,11 @@ export function useSuperUserTenantFilter(): SuperUserTenantFilter {
     ?? (currentUser?.memberships?.[0]?.tenantId)
     ?? '';
 
-  const [tenantFilter, setTenantFilter] = useState<string>(isPlatformSuper ? initialTenantId : '');
+  const memberships = Array.isArray(currentUser?.memberships) ? currentUser!.memberships! : [];
+  const canAggregate = !isPlatformSuper && opts.aggregate === true && memberships.length > 1;
+  const showTenantFilter = isPlatformSuper || canAggregate;
+
+  const [tenantFilter, setTenantFilter] = useState<string>(showTenantFilter ? initialTenantId : '');
   const [tenantOptions, setTenantOptions] = useState<Array<{ id: string; name: string }>>(
     Array.isArray(currentUser?.memberships)
       ? currentUser!.memberships!.map(m => ({ id: m.tenantId, name: m.name }))
@@ -71,7 +84,7 @@ export function useSuperUserTenantFilter(): SuperUserTenantFilter {
     [tenantOptions],
   );
 
-  const showAllTenants = isPlatformSuper && !tenantFilter;
+  const showAllTenants = showTenantFilter && !tenantFilter;
 
   const resolveTenantName = (record: any): string => {
     const id = record?.agency?.tenantId ?? record?.tenantId ?? '';
@@ -80,11 +93,18 @@ export function useSuperUserTenantFilter(): SuperUserTenantFilter {
 
   const applyToParams = <T extends Record<string, any>>(params: T): T => {
     if (isPlatformSuper && tenantFilter) (params as any).tenantId = tenantFilter;
+    // Non-platform aggregate view: '' = "All Tenants" (the server derives the
+    // authorized set); a tenant id narrows to that tenant. The server rejects
+    // any tenant outside the user's authorized scope.
+    if (canAggregate) {
+      if (tenantFilter) (params as any).tenantId = tenantFilter;
+      else (params as any).tenantScope = 'all';
+    }
     return params;
   };
 
   return {
-    isPlatformSuper, tenantFilter, setTenantFilter, tenantOptions,
+    isPlatformSuper, canAggregate, showTenantFilter, tenantFilter, setTenantFilter, tenantOptions,
     tenantNameById, showAllTenants, loadError, resolveTenantName, applyToParams,
   };
 }

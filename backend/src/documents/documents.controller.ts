@@ -1,3 +1,5 @@
+import { PlatformAction } from '../auth/tenant-authority';
+import { TenantAggregateRead } from '../auth/tenant-authority';
 import {
   Controller, Get, Post, Body, Patch, Param, Delete,
   Query, UseGuards, HttpCode, HttpStatus, UseInterceptors,
@@ -64,6 +66,7 @@ export class DocumentsController {
 
   // ── List ───────────────────────────────────────────────────────────────────
 
+  @TenantAggregateRead()
   @Get()
   @Roles('System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Finance', 'Read Only')
   @RequirePermission('documents:read')
@@ -80,6 +83,7 @@ export class DocumentsController {
     return this.documentsService.getExpiringDocuments(days || 30, documentPrincipal(user));
   }
 
+  @TenantAggregateRead()
   @Get('kpis')
   @Roles('System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Finance', 'Read Only')
   @RequirePermission('documents:read')
@@ -141,6 +145,8 @@ export class DocumentsController {
 
   // ── Bulk download ──────────────────────────────────────────────────────────
 
+  // Phase 1.3 (REV-039): a bulk download only reads, although it is a POST; every document is still authorised individually.
+  @PlatformAction('SUPPORT')
   @Post('bulk-download')
   @Roles('System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Finance', 'Read Only')
   @RequirePermission('documents:create')

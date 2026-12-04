@@ -1,3 +1,4 @@
+import { PlatformAction } from '../auth/tenant-authority';
 import {
   Controller, Get, Post, Put, Patch, Delete, Body, Param, Query,
   UseGuards, HttpCode, HttpStatus, Res, Headers,
@@ -92,6 +93,8 @@ export class ReportsController {
 
   // ── Preview (Phase 3 hardening: does NOT save) ───────────────────────────
 
+  // Phase 1.3 (REV-039): a preview only reads, although it is a POST.
+  @PlatformAction('SUPPORT')
   @Post('preview')
   @Roles(...ALL_REPORT_ROLES)
   @RequirePermission('reports:read')
@@ -161,6 +164,8 @@ export class ReportsController {
 
   // ── Run ──────────────────────────────────────────────────────────────────
 
+  // Phase 1.3 (REV-039): running a saved report only reads, although it is a POST.
+  @PlatformAction('SUPPORT')
   @Post(':id/run')
   @Roles(...ALL_REPORT_ROLES)
   @RequirePermission('reports:read')
@@ -176,6 +181,8 @@ export class ReportsController {
 
   // ── Export ────────────────────────────────────────────────────────────────
 
+  // Phase 1.3 (REV-039): an export only reads, although it is a POST.
+  @PlatformAction('SUPPORT')
   @Post(':id/export')
   @Roles(...EDIT_ROLES, 'Compliance Officer')
   @RequirePermission('reports:create')
