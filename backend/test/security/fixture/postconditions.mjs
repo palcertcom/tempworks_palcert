@@ -1,0 +1,81 @@
+// Fixture integrity rules (REV-014).
+//
+// 1. MIGRATION_POSTCONDITIONS: a folder migration whose SQL FAILS when it is
+//    executed may be recorded as applied ONLY if every postcondition listed
+//    here for that migration holds in the database, verified independently
+//    of the migration itself. Each such case is reported as a documented
+//    exception. A failed migration without postconditions, or with an
+//    unsatisfied postcondition, is NOT recorded as applied and the fixture is
+//    DEGRADED.
+// 2. TABLE_AREAS: which test areas depend on which tables. A startup-DDL or
+//    migration problem touching a table qualifies (or blocks) those areas.
+// 3. AREA_PRECONDITIONS: schema objects each test area needs; verified after
+//    the fixture is built. A missing object blocks the area.
+//
+// Postconditions are SELECT-only queries returning one boolean column `ok`.
+// Each may carry an `impact` describing what an UNSATISFIED check means for
+// the suite. Without `impact` an unsatisfied postcondition BLOCKS every area
+// that touches the migration's tables. `impact.effect = 'qualify'` is allowed
+// only when the missing object cannot influence any test, AND a SELECT-only
+// `verifyAfterRun` query proves after the run that the tests never created
+// the data the missing object would constrain; if that query fails the area
+// becomes BLOCKED after all (checked by run.mjs).
+
+export const MIGRATION_POSTCONDITIONS = Object.freeze({
+  saas_phase249_attendance_locked_period_tenant: [
+    { what: 'column attendance_locked_periods."tenantId" exists (text)',
+      sql: `SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'attendance_locked_periods' AND column_name = 'tenantId' AND data_type = 'text') AS ok` },
+    { what: 'index attendance_locked_periods_tenantId_idx exists',
+      sql: `SELECT to_regclass('public."attendance_locked_periods_tenantId_idx"') IS NOT NULL AS ok` },
+    { what: 'no global unique (year, month) without tenant (old attendance_locked_periods_year_month_key absent)',
+      sql: `SELECT to_regclass('public.attendance_locked_periods_year_month_key') IS NULL
+                AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'attendance_locked_periods_year_month_key') AS ok` },
+    { what: 'unique index attendance_locked_periods_tenant_year_month_key on exactly ("tenantId", year, month)',
+      sql: `SELECT EXISTS (
+              SELECT 1 FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
+              WHERE c.relname = 'attendance_locked_periods_tenant_year_month_key' AND i.indisunique
+                AND i.indrelid = 'attendance_locked_periods'::regclass AND i.indpred IS NULL
+                AND (SELECT array_agg(a.attname::text ORDER BY k.ord) FROM unnest(i.indkey) WITH ORDINALITY k(attnum, ord)
+                     JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.attnum) = ARRAY['tenantId','year','month']) AS ok` },
+    { what: 'partial unique index attendance_locked_periods_global_year_month_uq on (year, month) WHERE "tenantId" IS NULL',
+      sql: `SELECT EXISTS (
+              SELECT 1 FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
+              WHERE c.relname = 'attendance_locked_periods_global_year_month_uq' AND i.indisunique
+                AND pg_get_expr(i.indpred, i.indrelid) ILIKE '%"tenantId" IS NULL%') AS ok`,
+      impact: {
+        effect: 'qualify',
+        areas: ['attendance'],
+        rationale: 'The index only enforces "one global lock per (year, month)" for rows with tenantId NULL. '
+          + 'The fixture seeds no locked periods and no attendance test locks a period, so no tested request can '
+          + 'depend on it. Attendance results are QUALIFIED (schema not identical to a fully migrated database), not blocked.',
+        verifyAfterRun: { what: 'no locked period exists after the run', sql: `SELECT count(*) = 0 AS ok FROM attendance_locked_periods` },
+      } },
+  ],
+});
+
+export const TABLE_AREAS = Object.freeze({
+  attendance_locked_periods: ['attendance'],
+  attendance_records: ['attendance'],
+  finance_transaction_types: [],            // finance is not covered by the suite
+  documents: ['documents', 'notifications', 'recycle-bin', 'compliance', 'reports'],
+  employees: ['employees', 'documents', 'attendance'],
+});
+
+const t = (table) => ({ what: `table ${table} exists`, sql: `SELECT to_regclass('public.${table}') IS NOT NULL AS ok` });
+const col = (table, column) => ({ what: `column ${table}."${column}" exists`, sql: `SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = '${table}' AND column_name = '${column}') AS ok` });
+
+export const AREA_PRECONDITIONS = Object.freeze({
+  auth: [t('users'), t('tenant_memberships'), col('users', 'refreshToken')],
+  documents: [t('documents'), col('documents', 'tenantId'), t('employment_contracts')],
+  employees: [t('employees'), col('employees', 'tenantId'), t('employee_agency_access')],
+  workflow: [t('workflows'), t('workflow_stages'), t('workflow_stage_users'), t('candidate_workflow_assignments'), t('candidate_stage_progress'),
+    t('candidate_stage_approvals'), t('candidate_stage_notes'), t('employee_workflow_assignments'), t('employee_stage_approvals'), t('stage_templates'), t('employee_stages')],
+  notifications: [t('notifications'), t('notification_preferences')],
+  attendance: [t('attendance_records'), t('attendance_locked_periods'), col('attendance_locked_periods', 'tenantId')],
+  'recycle-bin': [col('documents', 'deletedAt')],
+  compliance: [t('compliance_alerts')],
+  'profile-notes': [t('profile_notes')],
+  logs: [t('audit_logs')],
+  reports: [t('reports'), col('reports', 'tenantId')],
+  rbac: [t('roles'), t('permissions'), t('role_permissions')],
+});

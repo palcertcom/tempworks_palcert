@@ -115,10 +115,17 @@ export async function seedSecurityFixture(url, creds) {
     await employee('E_B2', 'B', 'AG_B1', { licenseNumber: 'SECFIX-DL-B2', licenseCategory: 'C' });
     await employee('E_B3', 'B', 'AG_B1');                      // mutation victim
     await employee('E_NULL', null, null);                      // legacy NULL-tenant record
+    await employee('E_A_V_MASS', 'A', 'AG_A1');                // mass-assignment victim (own tenant)
 
     await prisma.employeeAgencyAccess.create({ data: { id: id('EAA_A4_A2'), employeeId: ids.E_A4, agencyId: ids.AG_A2, canView: true, canEdit: false, grantedById: ids.U_A_HR } });
     await prisma.employeeAgencyAccess.create({ data: { id: id('EAA_A5_A2'), employeeId: ids.E_A5, agencyId: ids.AG_A2, canView: false, canEdit: false, grantedById: ids.U_A_HR } });
-    bump('employeeAgencyAccess', 2);
+    // Explicit edit grant for the mass-assignment victim: the employee edit
+    // path requires an EmployeeAgencyAccess row with canEdit for any actor
+    // whose home agency is not a system agency (employees.service findOne),
+    // even inside the same tenant. Without it every PATCH is a 403 and a
+    // mass-assignment probe could never reach the write path.
+    await prisma.employeeAgencyAccess.create({ data: { id: id('EAA_A_V_MASS_A1'), employeeId: ids.E_A_V_MASS, agencyId: ids.AG_A1, canView: true, canEdit: true, grantedById: ids.U_A_HR } });
+    bump('employeeAgencyAccess', 3);
 
     // ── Applicants (leads and candidates)
     const applicant = async (label, tenant, ag, tier) => {
@@ -139,6 +146,9 @@ export async function seedSecurityFixture(url, creds) {
     await applicant('AP_B_CAND3', 'B', 'AG_B1', 'CANDIDATE'); // unassigned (cross-tenant assignment probe)
     await applicant('AP_B_CAND4', 'B', 'AG_B1', 'CANDIDATE');
     await applicant('AP_NULL', null, null, 'CANDIDATE');
+    // Phase 1.0-R (REV-012/013): dedicated candidates so new probes never share state.
+    for (const n of [5, 6, 7, 8, 9]) await applicant(`AP_A_CAND${n}`, 'A', 'AG_A1', 'CANDIDATE');
+    for (const n of [5, 6]) await applicant(`AP_B_CAND${n}`, 'B', 'AG_B1', 'CANDIDATE');
 
     // ── Documents + placeholder files
     const uploads = join(SERVER_CWD, 'uploads', 'secfix');
@@ -217,6 +227,46 @@ export async function seedSecurityFixture(url, creds) {
     await assignment('ASG_B2', 'AP_B_CAND2', 'WF_B', 'B', 'U_B_HR');
     await assignment('ASG_A_FREE', 'AP_A_CAND4', 'WF_A_FREE', 'A', 'U_A_HR');
     await assignment('ASG_B_FREE', 'AP_B_CAND4', 'WF_B_FREE', 'B', 'U_B_HR');
+
+    // ── Approval scenarios (REV-012). Approver rows use role APPROVER.
+    // ASG_A_APR: authorised same-tenant approver flow (WF_A_S1 approver U_A_HR).
+    await assignment('ASG_A_APR', 'AP_A_CAND6', 'WF_A', 'A', 'U_A_HR');
+    // ASG_A_BYP: stage completion without the mandatory approval.
+    await assignment('ASG_A_BYP', 'AP_A_CAND7', 'WF_A', 'A', 'U_A_HR');
+    // WF_B_XA: tenant-B workflow whose approver list DELIBERATELY includes a
+    // tenant-A user (U_A_HR, no membership in tenant B) next to U_B_HR. This is
+    // a fixture-level misconfiguration, written directly, to test whether the
+    // tenant boundary holds even when the approver configuration is wrong.
+    await workflow('WF_B_XA', 'B', 'U_B_HR');
+    for (const u of ['U_B_HR', 'U_A_HR']) await prisma.workflowStageUser.create({ data: { stageId: ids.WF_B_XA_S1, userId: ids[u], role: 'APPROVER' } });
+    await assignment('ASG_B_XA', 'AP_B_CAND6', 'WF_B_XA', 'B', 'U_B_HR');
+    // WF_A_NOAPR: stage flagged requiresApproval but with NO approver configured
+    // (decision BD-31: is the flag alone enforced?).
+    await workflow('WF_A_NOAPR', 'A', 'U_A_HR');
+    await assignment('ASG_A_NOAPR', 'AP_A_CAND8', 'WF_A_NOAPR', 'A', 'U_A_HR');
+    // Inconsistent tenant metadata (decision BD-09): assignment tenant disagrees
+    // with its workflow's tenant, and an assignment with tenantId NULL.
+    await assignment('ASG_MIX_TA_ON_WFB', 'AP_A_CAND9', 'WF_B', 'A', 'U_B_HR');
+    await assignment('ASG_NULL_ON_WFA', 'AP_NULL', 'WF_A', 'A', 'U_A_HR');
+    await prisma.candidateWorkflowAssignment.update({ where: { id: ids.ASG_NULL_ON_WFA }, data: { tenantId: null } });
+
+    // ── Legacy employee workflow (SEC-09 L7): one assignment per employee.
+    for (const [label, emp, wf, stage, tenant, by] of [
+      ['EWA_A1', 'E_A1', 'WF_A', 'WF_A_S1', 'A', 'U_A_HR'],
+      ['EWA_B1', 'E_B1', 'WF_B', 'WF_B_S1', 'B', 'U_B_HR'],
+      ['EWA_B2', 'E_B2', 'WF_B', 'WF_B_S1', 'B', 'U_B_HR'],
+    ]) {
+      await prisma.employeeWorkflowAssignment.create({ data: { id: id(label), employeeId: ids[emp], workflowId: ids[wf], currentStageId: ids[stage], tenantId: ids[`T_${tenant}`], assignedById: ids[by] } });
+      bump('employeeWorkflowAssignments');
+    }
+
+    // ── Legacy /workflow module (SEC-09 L11): a global stage template with one
+    // employee of each tenant currently IN_PROGRESS on it.
+    await prisma.stageTemplate.create({ data: { id: id('ST_SECFIX'), name: 'SECFIX legacy stage', order: 900, isActive: true } });
+    for (const [label, emp] of [['ES_A1', 'E_A1'], ['ES_B1', 'E_B1']]) {
+      await prisma.employeeStage.create({ data: { id: id(label), employeeId: ids[emp], stageId: ids.ST_SECFIX, status: 'IN_PROGRESS', startedAt: new Date(NOW - DAY) } });
+      bump('employeeStages');
+    }
 
     // ── Notifications (tenant-specific)
     const notification = async (label, user, tenant) => {
