@@ -14,10 +14,12 @@
  * no schema change)
  *   "rt1$<sid>$<HMAC-SHA-256(JWT_REFRESH_DIGEST_SECRET, full refresh token)>"
  * The digest covers the whole token (no 72-byte truncation as with bcrypt)
- * and is compared in constant time. `sid` identifies the login session; it
- * is kept across rotation and tenant switch, and access tokens are accepted
+ * and is compared in constant time. `sid` identifies the session; it is
+ * kept across an ordinary refresh and replaced by a login, a tenant switch
+ * (Phase 1.1-B, REV-022) and a password change. Access tokens are accepted
  * only while their `sid` is the user's current session (so logout, password
- * change/reset, deactivation and a newer login end the access token too).
+ * change/reset, deactivation, a newer login and a tenant switch end the
+ * earlier access tokens too).
  * Any other stored value (e.g. a legacy bcrypt hash) is never accepted.
  */
 import { Inject, Injectable } from '@nestjs/common';
@@ -84,6 +86,11 @@ export function checkTokenClaims(p: any, typ: string): RefreshClaims {
     throw new RefreshRejectedError('missing-claims');
   }
   return p;
+}
+
+/** Prefix shared by every stored credential of one session (for conditional updates). */
+export function credentialPrefix(sid: string): string {
+  return `${STORED_CREDENTIAL_PREFIX}$${sid}$`;
 }
 
 /** The session id recorded in a stored credential, or null if none / legacy format. */

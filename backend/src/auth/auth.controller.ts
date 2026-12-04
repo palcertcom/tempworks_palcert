@@ -18,6 +18,7 @@ import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { SwitchTenantDto, TwoFactorResendDto, TwoFactorVerifyDto } from './dto/session.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ActivateAccountDto, ResetPasswordDto } from './dto/reset-password.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
@@ -100,7 +101,8 @@ export class AuthController {
     // through so the LOGOUT audit row scopes to the same tenant that the
     // matching LOGIN row used — otherwise rint-solutions sessions
     // were recorded against the user's primary (tempworks) tenant.
-    return this.authService.logout(userId, ip, req.user?.tenantId ?? null);
+    // Phase 1.1-B (REV-024): only the session that sent the request ends.
+    return this.authService.logout(userId, ip, req.user?.tenantId ?? null, req.user?.sessionId);
   }
 
   // ---------------------------------------------------------------------------
@@ -202,7 +204,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Activate account using email token and set password' })
   @ApiResponse({ status: 200, description: 'Account activated, returns JWT tokens' })
   @ApiResponse({ status: 400, description: 'Invalid or expired activation token' })
-  activateAccount(@Body() dto: { token: string; password: string }) {
+  activateAccount(@Body() dto: ActivateAccountDto) {
     return this.authService.activateAccount(dto.token, dto.password);
   }
 
@@ -226,7 +228,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Reset password using email token' })
   @ApiResponse({ status: 200, description: 'Password reset successfully' })
   @ApiResponse({ status: 400, description: 'Invalid or expired reset token' })
-  resetPassword(@Body() dto: { token: string; newPassword: string }, @Req() req: any) {
+  resetPassword(@Body() dto: ResetPasswordDto, @Req() req: any) {
     const ip = req.headers['x-forwarded-for'] || req.ip || 'unknown';
     return this.authService.resetPassword(dto.token, dto.newPassword, ip);
   }

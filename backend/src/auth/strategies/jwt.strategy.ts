@@ -124,8 +124,10 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     // Phase 1.1-A (REV-019, SEC-12): re-validate the session tenant and
     // membership on every request. A removed/suspended membership or a
     // suspended tenant stops the token immediately; there is no fallback
-    // to another tenant.
-    const sessionTenantId: string | undefined = payload?.tenantId ?? user.agency?.tenantId ?? undefined;
+    // to another tenant. Phase 1.1-B: the session tenant is the signed claim
+    // only (no fallback to the home tenant). A session issued without a
+    // tenant is accepted only while the user still has no home tenant.
+    const sessionTenantId: string | undefined = payload?.tenantId ?? undefined;
     let scopeRejected: string | null;
     try {
       scopeRejected = await checkSessionScope(this.prisma, {

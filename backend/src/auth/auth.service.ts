@@ -3,6 +3,8 @@ import {
   UnauthorizedException,
   BadRequestException,
   NotFoundException,
+  HttpException,
+  HttpStatus,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
@@ -12,8 +14,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { PlatformAdminAccessService } from '../saas/platform-admin/platform-admin-access.service';
 import { AuditLogService } from '../logs/audit-log.service';
 import { EmailService } from '../email/email.service';
-import { RefreshRejectedError, SessionTokensService } from './session-tokens.service';
-import { checkSessionScope } from './session-scope';
+import { credentialPrefix, IssuedSession, RefreshRejectedError, SessionSubject, SessionTokensService } from './session-tokens.service';
+import { checkSessionScope, ScopeRejection } from './session-scope';
 
 // ---------------------------------------------------------------------------
 // Date helpers (plain JS — no date-fns dependency required)
@@ -25,6 +27,19 @@ function addMinutes(date: Date, minutes: number): Date {
 function addDays(date: Date, days: number): Date {
   return new Date(date.getTime() + days * 24 * 60 * 60 * 1000);
 }
+
+// Phase 1.1-B (REV-023) — two-factor policy. MAX_2FA_ATTEMPTS is the total
+// number of code checks per login (it is carried over to a resent code, so
+// a resend never grants new guesses). At most MAX_2FA_CHALLENGES_PER_WINDOW
+// challenges (logins with 2FA + resends) may be created per account per
+// window before resend is refused.
+const MAX_2FA_ATTEMPTS = 5;
+const TWO_FACTOR_TTL_MINUTES = 10;
+const MAX_2FA_CHALLENGES_PER_WINDOW = 5;
+const TWO_FACTOR_WINDOW_MINUTES = 15;
+const LOCKOUT_MS = 30 * 60 * 1000;
+
+type SessionWriteResult = { ok: boolean; tokens?: IssuedSession; reason?: ScopeRejection | 'conflict' };
 
 @Injectable()
 export class AuthService {
@@ -112,7 +127,7 @@ export class AuthService {
 
     // Check lockout
     if (user.lockedAt) {
-      const lockoutDurationMs = 30 * 60 * 1000; // 30 minutes
+      const lockoutDurationMs = LOCKOUT_MS; // 30 minutes
       const unlockTime = new Date(user.lockedAt.getTime() + lockoutDurationMs);
       if (new Date() < unlockTime) {
         throw new UnauthorizedException({
@@ -237,7 +252,7 @@ export class AuthService {
       } as any;
     }
 
-    return this.finalizeLogin(user, passwordExpired, ipAddress, selectedMembershipId);
+    return this.finalizeLogin(user, passwordExpired, ipAddress, selectedMembershipId, user.passwordHash);
   }
 
   // ---------------------------------------------------------------------------
@@ -373,53 +388,88 @@ export class AuthService {
     return m ? { ok: true, membershipId: m[1] } : { ok: false };
   }
 
-  private async createTwoFactorChallenge(userId: string, ipAddress?: string, selectedMembershipId?: string) {
-    // Invalidate any outstanding challenges for this user
-    await this.prisma.twoFactorChallenge.updateMany({
-      where: { userId, consumedAt: null, expiresAt: { gt: new Date() } },
-      data: { consumedAt: new Date() },
-    });
-
+  /**
+   * Phase 1.1-B (REV-023): creates a challenge and supersedes every older
+   * open challenge of the user. The newest challenge always wins, also when
+   * two are created concurrently (older = earlier createdAt, ties broken by
+   * id), so at most one challenge per user stays usable.
+   */
+  private async createTwoFactorChallenge(userId: string, ipAddress?: string, selectedMembershipId?: string, carriedAttempts = 0) {
     // Phase 1.1-A (SEC-23): CSPRNG, uniform over 100000..999999.
     const code = String(crypto.randomInt(100000, 1000000)); // 6-digit
     const codeHash = await bcrypt.hash(code, 10);
-    const expiresAt = addMinutes(new Date(), 10);
+    const expiresAt = addMinutes(new Date(), TWO_FACTOR_TTL_MINUTES);
 
     const record = await this.prisma.twoFactorChallenge.create({
       data: {
         userId,
         challenge: crypto.randomBytes(24).toString('hex') + (selectedMembershipId ? `.m.${selectedMembershipId}` : ''),
         codeHash,
+        attempts: carriedAttempts,
         expiresAt,
         ipAddress,
       },
+    });
+    await this.prisma.twoFactorChallenge.updateMany({
+      where: {
+        userId, consumedAt: null, id: { not: record.id },
+        OR: [{ createdAt: { lt: record.createdAt } }, { createdAt: record.createdAt, id: { lt: record.id } }],
+      },
+      data: { consumedAt: new Date() },
     });
 
     return { challenge: { id: record.challenge, code }, expiresAt };
   }
 
+  /** Ends every open 2FA challenge of a user (password change or reset). */
+  private async endTwoFactorChallenges(userId: string) {
+    await this.prisma.twoFactorChallenge.updateMany({
+      where: { userId, consumedAt: null },
+      data: { consumedAt: new Date() },
+    });
+  }
+
+  /**
+   * Phase 1.1-B (REV-023) — verification order:
+   *   1. the challenge exists, is open (not consumed or superseded) and not
+   *      expired;
+   *   2. one attempt is reserved atomically (attempts < limit), so
+   *      concurrent requests can never check more codes than the policy
+   *      allows;
+   *   3. the code is compared;
+   *   4. the challenge is consumed atomically (exactly one request can
+   *      consume it);
+   *   5. the account (status, deletion, lockout), the password state and the
+   *      tenant membership are re-validated, and only then is a session
+   *      issued (finalizeLogin, conditional write).
+   */
   async verifyTwoFactor(challengeId: string, code: string, ipAddress?: string) {
+    const invalid = (message = 'Verification code is invalid or has expired') =>
+      new UnauthorizedException({ code: 'AUTH.TWO_FACTOR_INVALID', message });
     const record = await this.prisma.twoFactorChallenge.findUnique({
       where: { challenge: challengeId },
       include: { user: { include: { role: true, agency: true } } },
     });
-    if (!record || record.consumedAt || record.expiresAt < new Date()) {
-      throw new UnauthorizedException({ code: 'AUTH.TWO_FACTOR_INVALID', message: 'Verification code is invalid or has expired' });
-    }
-    if (record.attempts >= 5) {
-      await this.prisma.twoFactorChallenge.update({
-        where: { id: record.id },
-        data: { consumedAt: new Date() },
-      });
-      throw new UnauthorizedException({ code: 'AUTH.TWO_FACTOR_TOO_MANY_ATTEMPTS', message: 'Too many attempts. Please sign in again.' });
+    const now = new Date();
+    if (!record || record.consumedAt || record.expiresAt <= now) throw invalid();               // 1
+    const selection = AuthService.challengeSelection(record.challenge);
+    if (!selection.ok) throw invalid();
+
+    const reserved = await this.prisma.twoFactorChallenge.updateMany({                         // 2
+      where: { id: record.id, consumedAt: null, expiresAt: { gt: now }, attempts: { lt: MAX_2FA_ATTEMPTS } },
+      data: { attempts: { increment: 1 } },
+    });
+    if (reserved.count !== 1) {
+      const fresh = await this.prisma.twoFactorChallenge.findUnique({ where: { id: record.id }, select: { attempts: true } });
+      if ((fresh?.attempts ?? MAX_2FA_ATTEMPTS) >= MAX_2FA_ATTEMPTS) {
+        await this.prisma.twoFactorChallenge.updateMany({ where: { id: record.id, consumedAt: null }, data: { consumedAt: new Date() } });
+        throw new UnauthorizedException({ code: 'AUTH.TWO_FACTOR_TOO_MANY_ATTEMPTS', message: 'Too many attempts. Please sign in again.' });
+      }
+      throw invalid();
     }
 
-    const valid = await bcrypt.compare(code.trim(), record.codeHash);
+    const valid = await bcrypt.compare(String(code ?? '').trim(), record.codeHash);           // 3
     if (!valid) {
-      await this.prisma.twoFactorChallenge.update({
-        where: { id: record.id },
-        data: { attempts: { increment: 1 } },
-      });
       await this.auditLog.log({
         userId: record.userId,
         userEmail: record.user.email,
@@ -428,16 +478,18 @@ export class AuthService {
         entityId: record.userId,
         ipAddress,
       });
-      throw new UnauthorizedException({ code: 'AUTH.TWO_FACTOR_INVALID', message: 'Invalid verification code' });
+      throw invalid('Invalid verification code');
     }
 
-    await this.prisma.twoFactorChallenge.update({
-      where: { id: record.id },
+    const consumed = await this.prisma.twoFactorChallenge.updateMany({                         // 4
+      where: { id: record.id, consumedAt: null, expiresAt: { gt: new Date() } },
       data: { consumedAt: new Date() },
     });
+    if (consumed.count !== 1) throw invalid();
 
-    const user = record.user;
-    if (!user || user.status !== 'ACTIVE') {
+    const user = record.user;                                                                   // 5
+    const locked = !!user?.lockedAt && Date.now() < user.lockedAt.getTime() + LOCKOUT_MS;
+    if (!user || user.deletedAt || user.status !== 'ACTIVE' || locked) {
       throw new UnauthorizedException({ code: 'AUTH.ACCOUNT_INACTIVE', message: 'Account is not active' });
     }
 
@@ -452,33 +504,53 @@ export class AuthService {
       ipAddress,
     });
 
-    const selection = AuthService.challengeSelection(record.challenge);
-    if (!selection.ok) {
-      throw new UnauthorizedException({ code: 'AUTH.TWO_FACTOR_INVALID', message: 'Verification code is invalid or has expired' });
-    }
-    return this.finalizeLogin(user as any, passwordExpired, ipAddress, selection.membershipId);
+    // The password hash read before consumption: a password change or reset
+    // after that point makes the session write fail (finalizeLogin).
+    return this.finalizeLogin(user as any, passwordExpired, ipAddress, selection.membershipId, user.passwordHash);
   }
 
+  /**
+   * Phase 1.1-B (REV-023): a resend consumes the presented challenge
+   * atomically (so a stale or superseded challenge can never be revived and
+   * concurrent resends create one new challenge), carries its attempt count
+   * over, and is refused when the account already created
+   * MAX_2FA_CHALLENGES_PER_WINDOW challenges in the window.
+   */
   async resendTwoFactor(challengeId: string, ipAddress?: string) {
+    const expired = () => new UnauthorizedException({ code: 'AUTH.TWO_FACTOR_EXPIRED', message: 'Verification session expired. Please sign in again.' });
     const record = await this.prisma.twoFactorChallenge.findUnique({
       where: { challenge: challengeId },
       include: { user: true },
     });
-    if (!record || record.consumedAt || record.expiresAt < new Date()) {
-      throw new UnauthorizedException({ code: 'AUTH.TWO_FACTOR_EXPIRED', message: 'Verification session expired. Please sign in again.' });
-    }
+    const now = new Date();
+    if (!record || record.consumedAt || record.expiresAt <= now) throw expired();
     // Keep the tenant selected at login (SEC-12).
     const selection = AuthService.challengeSelection(record.challenge);
-    if (!selection.ok) {
-      throw new UnauthorizedException({ code: 'AUTH.TWO_FACTOR_EXPIRED', message: 'Verification session expired. Please sign in again.' });
+    if (!selection.ok) throw expired();
+    if (record.user.deletedAt || record.user.status !== 'ACTIVE') throw expired();
+    if (record.attempts >= MAX_2FA_ATTEMPTS) {
+      await this.prisma.twoFactorChallenge.updateMany({ where: { id: record.id, consumedAt: null }, data: { consumedAt: now } });
+      throw new UnauthorizedException({ code: 'AUTH.TWO_FACTOR_TOO_MANY_ATTEMPTS', message: 'Too many attempts. Please sign in again.' });
     }
-    const { challenge, expiresAt } = await this.createTwoFactorChallenge(record.userId, ipAddress, selection.membershipId);
+    const recent = await this.prisma.twoFactorChallenge.count({
+      where: { userId: record.userId, createdAt: { gt: addMinutes(now, -TWO_FACTOR_WINDOW_MINUTES) } },
+    });
+    if (recent >= MAX_2FA_CHALLENGES_PER_WINDOW) {
+      throw new HttpException({ code: 'AUTH.TWO_FACTOR_RESEND_LIMIT', message: 'Too many verification codes requested. Please wait and sign in again.' }, HttpStatus.TOO_MANY_REQUESTS);
+    }
+    const consumed = await this.prisma.twoFactorChallenge.updateMany({
+      where: { id: record.id, consumedAt: null, expiresAt: { gt: now } },
+      data: { consumedAt: now },
+    });
+    if (consumed.count !== 1) throw expired();
+
+    const { challenge, expiresAt } = await this.createTwoFactorChallenge(record.userId, ipAddress, selection.membershipId, record.attempts);
     this.emailService
       .sendTwoFactorCode(
         record.user.email,
         `${record.user.firstName} ${record.user.lastName}`,
         challenge.code,
-        10,
+        TWO_FACTOR_TTL_MINUTES,
         { ipAddress },
         (record.user as any).preferredLanguage,
       )
@@ -489,31 +561,42 @@ export class AuthService {
   private async finalizeLogin(
     user: { id: string; email: string; firstName: string; lastName: string; agencyId: string; role: { name: string }; agency?: any },
     passwordExpired: boolean,
-    ipAddress?: string,
-    selectedMembershipId?: string,
+    ipAddress: string | undefined,
+    selectedMembershipId: string | undefined,
+    verifiedPasswordHash: string,
   ) {
     // Phase 1.1-A (SEC-01/SEC-12): resolve and validate the session tenant
     // server-side. An invalid selection is rejected, never replaced.
-    const session = await this.resolveLoginScope(user.id, selectedMembershipId);
-    if (!session) {
+    const scope = await this.resolveLoginScope(user.id, selectedMembershipId);
+    const rejectScope = async () => {
       await this.auditLog.log({
         userId: user.id, userEmail: user.email, action: 'LOGIN_FAILED', entity: 'User', entityId: user.id,
         changes: { reason: 'no valid tenant scope' }, ipAddress,
       }).catch(() => undefined);
-      throw new UnauthorizedException({ code: 'AUTH.TENANT_MEMBERSHIP_REQUIRED', message: 'No active membership for this tenant' });
-    }
+      return new UnauthorizedException({ code: 'AUTH.TENANT_MEMBERSHIP_REQUIRED', message: 'No active membership for this tenant' });
+    };
+    if (!scope) throw await rejectScope();
 
-    await this.prisma.user.update({
-      where: { id: user.id },
+    // Phase 1.1-A (SEC-27): new login session; the stored credential is an
+    // HMAC digest of the full refresh token, bound to the new session id.
+    // Phase 1.1-B (REV-024): written only if the account is still ACTIVE,
+    // not deleted, and its password is still the one that was verified (a
+    // concurrent password change/reset, deactivation or deletion wins), with
+    // the tenant scope re-checked under row locks in the same transaction.
+    const write = await this.commitSession({
+      subject: { userId: user.id, email: user.email, role: user.role.name, tenantId: scope.tenantId, membershipId: scope.membershipId },
+      homeTenantId: scope.homeTenantId,
+      where: { passwordHash: verifiedPasswordHash },
       data: { lastLoginAt: new Date() },
     });
+    if (!write.ok) {
+      if (write.reason !== 'conflict') throw await rejectScope();
+      throw new UnauthorizedException({ code: 'AUTH.INVALID_CREDENTIALS', message: 'Invalid credentials' });
+    }
 
     // Stamp the audit row with the tenant the session was actually opened
-    // against (the JWT's tenantId from loginV2, or the agency's tenant as
-    // fallback) so LOGIN entries scope to the right tenant on read. Pre-fix
-    // these rows were always created with tenantId=NULL, which made the
-    // Logs page misattribute them to the user's primary tenant.
-    const loginTenantId = session.tenantId ?? null;
+    // against so LOGIN entries scope to the right tenant on read.
+    const loginTenantId = scope.tenantId ?? null;
     await this.auditLog.log({
       userId: user.id,
       userEmail: user.email,
@@ -522,23 +605,14 @@ export class AuthService {
       entityId: user.id,
       ipAddress,
       tenantId: loginTenantId,
-    });
-
-    // Phase 1.1-A (SEC-27): new login session; the stored credential is an
-    // HMAC digest of the full refresh token, bound to the new session id.
-    const tokens = await this.sessionTokens.issue({
-      userId: user.id, email: user.email, role: user.role.name,
-      tenantId: session.tenantId,
-      membershipId: session.membershipId,
-    });
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: { refreshToken: tokens.storedCredential },
+      // Phase 1.1-B: a session without a tenant is only possible for a user
+      // whose agency has no tenant; it is recorded so it stays visible.
+      ...(loginTenantId ? {} : { changes: { scope: 'unscoped-legacy-agency' } }),
     });
 
     return {
-      accessToken: tokens.accessToken,
-      refreshToken: tokens.refreshToken,
+      accessToken: write.tokens.accessToken,
+      refreshToken: write.tokens.refreshToken,
       passwordExpired,
       user: {
         id: user.id,
@@ -553,15 +627,51 @@ export class AuthService {
   }
 
   /**
+   * Phase 1.1-B (REV-022/REV-024, membership race) — the single place where
+   * a session credential is written. In one transaction:
+   *   1. the tenant scope is re-checked with the membership and tenant rows
+   *      locked FOR SHARE (a concurrent revocation waits or is seen);
+   *   2. the credential is written with a conditional update: the user must
+   *      still exist, not be deleted, be ACTIVE and match `where` (e.g. the
+   *      previous session, the verified password hash).
+   * Returns the tokens only if both succeeded; otherwise nothing is written.
+   */
+  private async commitSession(p: {
+    subject: SessionSubject;
+    homeTenantId: string | null | undefined;
+    sid?: string;
+    where?: Record<string, unknown>;
+    data?: Record<string, unknown>;
+  }): Promise<SessionWriteResult> {
+    const tokens = await this.sessionTokens.issue(p.subject, p.sid);
+    return this.prisma.$transaction(async (tx) => {
+      const rejected = await checkSessionScope(tx, {
+        userId: p.subject.userId, homeTenantId: p.homeTenantId,
+        tenantId: p.subject.tenantId, membershipId: p.subject.membershipId,
+      }, { lock: true });
+      if (rejected) return { ok: false, reason: rejected } as SessionWriteResult;
+      const { count } = await tx.user.updateMany({
+        where: { id: p.subject.userId, deletedAt: null, status: 'ACTIVE', ...(p.where ?? {}) },
+        data: { ...(p.data ?? {}), refreshToken: tokens.storedCredential },
+      });
+      return (count === 1 ? { ok: true, tokens } : { ok: false, reason: 'conflict' }) as SessionWriteResult;
+    });
+  }
+
+  /**
    * Phase 1.1-A (SEC-01/SEC-12): the tenant scope of a new session.
    * - with a selected membership (login-v2, 2FA after login-v2): that
    *   membership's tenant, if the membership is ACTIVE, belongs to the user
    *   and its tenant is ACTIVE;
    * - otherwise: the user's home tenant (agency binding, server-side), with
-   *   the user's ACTIVE membership in it when one exists.
-   * Returns null when the scope is not valid (caller must reject).
+   *   the user's ACTIVE membership in it when one exists;
+   * - a user whose agency has no tenant at all gets an unscoped session
+   *   (legacy agency, pre-backfill); this is audited and never widened.
+   * Returns null when the scope is not valid (caller must reject). The
+   * check is repeated under row locks when the session is written
+   * (commitSession).
    */
-  private async resolveLoginScope(userId: string, selectedMembershipId?: string): Promise<{ tenantId?: string; membershipId?: string } | null> {
+  private async resolveLoginScope(userId: string, selectedMembershipId?: string): Promise<{ tenantId?: string; membershipId?: string; homeTenantId: string | null } | null> {
     const db = this.prisma as any;
     const home: string | null = (await this.prisma.user.findUnique({
       where: { id: userId }, select: { agency: { select: { tenantId: true } } },
@@ -572,14 +682,14 @@ export class AuthService {
       if (!m) return null;
       scope = { tenantId: m.tenantId, membershipId: selectedMembershipId };
     } else {
-      if (!home) return {};   // no tenant-bound agency: no tenant scope (unchanged behaviour)
+      if (!home) return { homeTenantId: null };   // no tenant-bound agency: no tenant scope (legacy)
       const m = await db.tenantMembership.findUnique({
         where: { userId_tenantId: { userId, tenantId: home } }, select: { id: true, status: true },
       });
       scope = { tenantId: home, membershipId: m?.status === 'ACTIVE' ? m.id : undefined };
     }
     const rejected = await checkSessionScope(this.prisma, { userId, homeTenantId: home, ...scope });
-    return rejected ? null : scope;
+    return rejected ? null : { ...scope, homeTenantId: home };
   }
 
   // ---------------------------------------------------------------------------
@@ -606,15 +716,22 @@ export class AuthService {
   // ---------------------------------------------------------------------------
   // Logout
   // ---------------------------------------------------------------------------
-  async logout(userId: string, ipAddress?: string, sessionTenantId?: string | null) {
+  /**
+   * Phase 1.1-B (REV-024): logout ends only the session that sent it. The
+   * credential is cleared with a conditional update on that session id, so
+   * a delayed logout from an older session can never end a newer login.
+   */
+  async logout(userId: string, ipAddress?: string, sessionTenantId?: string | null, sessionId?: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { email: true, agency: { select: { tenantId: true } } },
     });
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: { refreshToken: null },
-    });
+    const { count } = sessionId
+      ? await this.prisma.user.updateMany({
+        where: { id: userId, refreshToken: { startsWith: credentialPrefix(sessionId) } },
+        data: { refreshToken: null },
+      })
+      : { count: 0 };
     // Tenant for the audit row: the session's active tenant (from the JWT
     // that authorised this logout) wins; fall back to the user's primary
     // agency tenant for legacy callers that don't carry one.
@@ -627,6 +744,7 @@ export class AuthService {
       entityId: userId,
       ipAddress,
       tenantId: logoutTenantId,
+      ...(count === 1 ? {} : { changes: { sessionAlreadyEnded: true } }),
     });
   }
 
@@ -666,16 +784,21 @@ export class AuthService {
       if (scope) throw new RefreshRejectedError(scope, user.id);
       this.sessionTokens.assertCurrentCredential(user.refreshToken, claims, refreshToken, user.id); // 5
 
-      const next = await this.sessionTokens.issue({
-        userId: user.id, email: user.email, role: user.role.name,
-        tenantId: claims.tenantId, membershipId: claims.membershipId,
-      }, claims.sid);
-      const { count } = await this.prisma.user.updateMany({                            // 6
-        where: { id: user.id, refreshToken: user.refreshToken, deletedAt: null, status: 'ACTIVE' },
-        data: { refreshToken: next.storedCredential },
+      // 6: same session id (an ordinary refresh does not start a new
+      // session), conditional on the credential still being the one that was
+      // checked; the scope is re-checked under row locks in the same
+      // transaction (Phase 1.1-B, membership-revocation race).
+      const write = await this.commitSession({
+        subject: {
+          userId: user.id, email: user.email, role: user.role.name,
+          tenantId: claims.tenantId, membershipId: claims.membershipId,
+        },
+        homeTenantId: user.agency?.tenantId,
+        sid: claims.sid,
+        where: { refreshToken: user.refreshToken },
       });
-      if (count !== 1) throw new RefreshRejectedError('concurrent-rotation', user.id);
-      return { accessToken: next.accessToken, refreshToken: next.refreshToken };       // 7
+      if (!write.ok) throw new RefreshRejectedError(write.reason === 'conflict' ? 'concurrent-rotation' : write.reason, user.id);
+      return { accessToken: write.tokens.accessToken, refreshToken: write.tokens.refreshToken };   // 7
     } catch (err) {
       if (!(err instanceof RefreshRejectedError)) throw err;
       const suspectedReuse = err.reason === 'not-current-credential' || err.reason === 'concurrent-rotation';
@@ -704,7 +827,10 @@ export class AuthService {
     ipAddress?: string,
     session?: { tenantId?: string; membershipId?: string },
   ) {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId, deletedAt: null },
+      include: { role: true, agency: { select: { tenantId: true } } },
+    });
     if (!user) throw new UnauthorizedException({ code: 'AUTH.USER_NOT_FOUND', message: 'User not found' });
 
     const isValid = await bcrypt.compare(currentPassword, user.passwordHash);
@@ -724,17 +850,43 @@ export class AuthService {
     this.validatePasswordStrength(newPassword);
 
     const newHash = await bcrypt.hash(newPassword, 12);
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: {
-        passwordHash: newHash,
-        passwordChangedAt: new Date(),
-        passwordExpiresAt: addDays(new Date(), 30),
-        // Phase 1.1-A (SEC-27/REV-019): end every existing session (refresh
-        // and, through the session id, access tokens).
-        refreshToken: null,
+    const now = new Date();
+    // Phase 1.1-B (REV-024): one conditional write changes the password,
+    // ends every existing session and opens this device's new session
+    // (same tenant scope as the caller's session, re-validated under row
+    // locks). It applies only if the password is still the one verified
+    // above, so of two concurrent changes only one succeeds. If the scope is
+    // no longer valid the password is still changed and no session is
+    // opened (the caller signs in again).
+    const passwordData = {
+      passwordHash: newHash,
+      passwordChangedAt: now,
+      passwordExpiresAt: addDays(now, 30),
+    };
+    const write = await this.commitSession({
+      subject: {
+        userId, email: user.email, role: user.role.name,
+        tenantId: session?.tenantId, membershipId: session?.membershipId,
       },
+      homeTenantId: user.agency?.tenantId,
+      where: { passwordHash: user.passwordHash },
+      data: passwordData,
     });
+    let fresh: { accessToken?: string; refreshToken?: string } = {};
+    if (write.ok) {
+      fresh = { accessToken: write.tokens.accessToken, refreshToken: write.tokens.refreshToken };
+    } else {
+      const { count } = write.reason === 'conflict'
+        ? { count: 0 }
+        : await this.prisma.user.updateMany({
+          where: { id: userId, deletedAt: null, passwordHash: user.passwordHash },
+          data: { ...passwordData, refreshToken: null },
+        });
+      if (count !== 1) {
+        throw new BadRequestException({ code: 'AUTH.PASSWORD_CHANGE_CONFLICT', message: 'The password was changed by another request. Please sign in again.' });
+      }
+    }
+    await this.endTwoFactorChallenges(userId);
 
     await this.auditLog.log({
       userId,
@@ -749,32 +901,11 @@ export class AuthService {
       .sendPasswordChangedConfirmation(
         user.email,
         `${user.firstName} ${user.lastName}`,
-        { changedAt: new Date(), ipAddress, initiator: 'self' },
+        { changedAt: now, ipAddress, initiator: 'self' },
       )
       .catch(() => undefined);
 
-    // The caller proved the current password: give them a fresh session so
-    // they stay signed in on this device. Same tenant scope as the caller's
-    // session, re-validated against the database.
-    const fresh = await this.openSessionAfterPasswordChange(userId, session);
     return { message: 'Password changed successfully', ...fresh };
-  }
-
-  private async openSessionAfterPasswordChange(userId: string, session?: { tenantId?: string; membershipId?: string }) {
-    const user = await this.prisma.user.findFirst({
-      where: { id: userId, deletedAt: null, status: 'ACTIVE' },
-      select: { id: true, email: true, role: { select: { name: true } }, agency: { select: { tenantId: true } } },
-    });
-    if (!user) return {};
-    const tenantId = session?.tenantId ?? user.agency?.tenantId ?? undefined;
-    const membershipId = session?.membershipId;
-    if (await checkSessionScope(this.prisma, { userId, homeTenantId: user.agency?.tenantId, tenantId, membershipId })) return {};
-    const tokens = await this.sessionTokens.issue({ userId, email: user.email, role: user.role.name, tenantId, membershipId });
-    const { count } = await this.prisma.user.updateMany({
-      where: { id: userId, refreshToken: null, deletedAt: null, status: 'ACTIVE' },
-      data: { refreshToken: tokens.storedCredential },
-    });
-    return count === 1 ? { accessToken: tokens.accessToken, refreshToken: tokens.refreshToken } : {};
   }
 
   // ---------------------------------------------------------------------------
@@ -884,6 +1015,8 @@ export class AuthService {
     token: string,
     password: string,
   ): Promise<{ accessToken: string; refreshToken: string; user: any }> {
+    const invalid = () => new BadRequestException({ code: 'AUTH.ACTIVATION_INVALID', message: 'Activation link is invalid or has expired' });
+    if (typeof token !== 'string' || !token || typeof password !== 'string') throw invalid();
     const activationToken = await this.prisma.activationToken.findFirst({
       where: {
         token,
@@ -895,29 +1028,32 @@ export class AuthService {
       },
     });
 
-    if (!activationToken) {
-      throw new BadRequestException({ code: 'AUTH.ACTIVATION_INVALID', message: 'Activation link is invalid or has expired' });
-    }
+    if (!activationToken || activationToken.user.deletedAt) throw invalid();
 
     this.validatePasswordStrength(password);
 
     const passwordHash = await bcrypt.hash(password, 12);
     const now = new Date();
 
-    await this.prisma.user.update({
-      where: { id: activationToken.userId },
+    // Phase 1.1-B (REV-024): consume the activation token atomically first,
+    // so two concurrent activations with the same link cannot both set a
+    // password; a suspended/terminated or deleted account is not activated.
+    const consumed = await this.prisma.activationToken.updateMany({
+      where: { id: activationToken.id, usedAt: null, expiresAt: { gt: now } },
+      data: { usedAt: now },
+    });
+    if (consumed.count !== 1) throw invalid();
+    const activated = await this.prisma.user.updateMany({
+      where: { id: activationToken.userId, deletedAt: null, status: { notIn: ['SUSPENDED', 'TERMINATED'] } },
       data: {
         status: 'ACTIVE',
         passwordHash,
         passwordChangedAt: now,
         passwordExpiresAt: addDays(now, 30),
+        refreshToken: null,
       },
     });
-
-    await this.prisma.activationToken.update({
-      where: { id: activationToken.id },
-      data: { usedAt: now },
-    });
+    if (activated.count !== 1) throw invalid();
 
     await this.auditLog.log({
       userId: activationToken.userId,
@@ -936,24 +1072,28 @@ export class AuthService {
       .catch(() => undefined);
 
     const scope = await this.resolveLoginScope(activationToken.userId);
-    if (!scope) {
-      throw new UnauthorizedException({ code: 'AUTH.TENANT_MEMBERSHIP_REQUIRED', message: 'No active membership for this tenant' });
+    const membershipRequired = () => new UnauthorizedException({ code: 'AUTH.TENANT_MEMBERSHIP_REQUIRED', message: 'No active membership for this tenant' });
+    if (!scope) throw membershipRequired();
+    const write = await this.commitSession({
+      subject: {
+        userId: activationToken.user.id,
+        email: activationToken.user.email,
+        role: activationToken.user.role.name,
+        tenantId: scope.tenantId,
+        membershipId: scope.membershipId,
+      },
+      homeTenantId: scope.homeTenantId,
+      where: { passwordHash },
+      data: { lastLoginAt: new Date() },
+    });
+    if (!write.ok) {
+      if (write.reason !== 'conflict') throw membershipRequired();
+      throw new UnauthorizedException({ code: 'AUTH.SESSION_ENDED', message: 'Please sign in' });
     }
-    const tokens = await this.sessionTokens.issue({
-      userId: activationToken.user.id,
-      email: activationToken.user.email,
-      role: activationToken.user.role.name,
-      tenantId: scope.tenantId,
-      membershipId: scope.membershipId,
-    });
-    await this.prisma.user.update({
-      where: { id: activationToken.userId },
-      data: { refreshToken: tokens.storedCredential, lastLoginAt: new Date() },
-    });
 
     return {
-      accessToken: tokens.accessToken,
-      refreshToken: tokens.refreshToken,
+      accessToken: write.tokens.accessToken,
+      refreshToken: write.tokens.refreshToken,
       user: {
         id: activationToken.user.id,
         email: activationToken.user.email,
@@ -1065,6 +1205,9 @@ export class AuthService {
   // Reset password (apply new password from token)
   // ---------------------------------------------------------------------------
   async resetPassword(token: string, newPassword: string, ipAddress?: string): Promise<void> {
+    if (typeof token !== 'string' || !token || typeof newPassword !== 'string') {
+      throw new BadRequestException({ code: 'AUTH.RESET_INVALID', message: 'Reset link is invalid or has expired' });
+    }
     const resetToken = await this.prisma.passwordResetToken.findFirst({
       where: {
         token,
@@ -1082,8 +1225,21 @@ export class AuthService {
     const passwordHash = await bcrypt.hash(newPassword, 12);
     const now = new Date();
 
-    await this.prisma.user.update({
-      where: { id: resetToken.userId },
+    // Phase 1.1-B (REV-024): consume the reset token atomically before the
+    // password is changed, so one link changes the password at most once
+    // (concurrent requests with the same link: one wins). Ends every
+    // session (refresh and, through the session id, access tokens) and every
+    // open 2FA challenge; a login that verified the old password and has
+    // not yet written its session fails its conditional write.
+    const consumed = await this.prisma.passwordResetToken.updateMany({
+      where: { id: resetToken.id, usedAt: null, expiresAt: { gt: now } },
+      data: { usedAt: now },
+    });
+    if (consumed.count !== 1) {
+      throw new BadRequestException({ code: 'AUTH.RESET_INVALID', message: 'Reset link is invalid or has expired' });
+    }
+    const updated = await this.prisma.user.updateMany({
+      where: { id: resetToken.userId, deletedAt: null },
       data: {
         passwordHash,
         passwordChangedAt: now,
@@ -1091,12 +1247,10 @@ export class AuthService {
         refreshToken: null, // invalidate all active sessions
       },
     });
-
-    // Mark used
-    await this.prisma.passwordResetToken.update({
-      where: { id: resetToken.id },
-      data: { usedAt: now },
-    });
+    if (updated.count !== 1) {
+      throw new BadRequestException({ code: 'AUTH.RESET_INVALID', message: 'Reset link is invalid or has expired' });
+    }
+    await this.endTwoFactorChallenges(resetToken.userId);
 
     // Invalidate any other unused tokens for this user
     await this.prisma.passwordResetToken.updateMany({
@@ -1248,7 +1402,7 @@ export class AuthService {
   async switchTenant(userId: string, tenantId: string, ipAddress?: string, sessionId?: string) {
     const user = await this.prisma.user.findFirst({
       where: { id: userId, deletedAt: null, status: 'ACTIVE' },
-      include: { role: true },
+      include: { role: true, agency: { select: { tenantId: true } } },
     });
     if (!user) throw new UnauthorizedException({ code: 'AUTH.USER_NOT_FOUND' });
 
@@ -1264,18 +1418,26 @@ export class AuthService {
       throw new UnauthorizedException({ code: 'AUTH.TENANT_MEMBERSHIP_REQUIRED' });
     }
 
-    // Phase 1.1-A (SEC-27): same login session (sid), new tenant scope. The
-    // replacement is conditional on the caller's session still being the
-    // current one (a concurrent logout or newer login wins).
+    // Phase 1.1-B (REV-022): a tenant switch starts a NEW session id. The
+    // credential is replaced only if the caller's session is still the
+    // current one (conditional on its session id), with the target scope
+    // re-checked under row locks. Consequences:
+    //   - the previous session's access and refresh tokens stop working
+    //     (sid and digest no longer match);
+    //   - of concurrent switches from one session exactly one succeeds; the
+    //     others get 401 AUTH.SESSION_ENDED, so there is never more than one
+    //     valid session context;
+    //   - a concurrent logout or newer login wins.
     if (!sessionId) throw new UnauthorizedException({ code: 'AUTH.SESSION_ENDED' });
-    const tokens = await this.sessionTokens.issue({
-      userId: user.id, email: user.email, role: user.role.name, tenantId, membershipId: membership.id,
-    }, sessionId);
-    const { count } = await this.prisma.user.updateMany({
-      where: { id: user.id, deletedAt: null, status: 'ACTIVE', refreshToken: { startsWith: `rt1$${sessionId}$` } },
-      data: { refreshToken: tokens.storedCredential },
+    const write = await this.commitSession({
+      subject: { userId: user.id, email: user.email, role: user.role.name, tenantId, membershipId: membership.id },
+      homeTenantId: (user as any).agency?.tenantId,
+      where: { refreshToken: { startsWith: credentialPrefix(sessionId) } },
     });
-    if (count !== 1) throw new UnauthorizedException({ code: 'AUTH.SESSION_ENDED' });
+    if (!write.ok) {
+      throw new UnauthorizedException({ code: write.reason === 'conflict' ? 'AUTH.SESSION_ENDED' : 'AUTH.TENANT_MEMBERSHIP_REQUIRED' });
+    }
+    const tokens = write.tokens;
 
     await this.auditLog.log({
       userId, userEmail: user.email, action: 'TENANT_SWITCH', entity: 'User',
