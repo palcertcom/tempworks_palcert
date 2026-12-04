@@ -30,6 +30,10 @@ test('HTTP 500 anywhere in the trace → INFRA_ERROR even with a matching violat
   assert.equal(classify({ expectation: EXP, error: V(), trace: [ok, { method: 'GET', path: '/y', status: 500 }] }).outcome, 'INFRA_ERROR'));
 test('HTTP 503 in a passing test → INFRA_ERROR', () => assert.equal(classify({ trace: [{ method: 'GET', path: '/y', status: 503 }] }).outcome, 'INFRA_ERROR'));
 test('HTTP 429 after retries → INFRA_ERROR', () => assert.equal(classify({ expectation: EXP, error: V(), trace: [{ method: 'GET', path: '/y', status: 429 }] }).outcome, 'INFRA_ERROR'));
+test('declared application 429 (app429) is not an infrastructure anomaly; an undeclared 429 still is', () => {
+  assert.equal(classify({ trace: [{ method: 'POST', path: '/auth/2fa/resend', status: 429, code: 'AUTH.TWO_FACTOR_RESEND_LIMIT', app429: true }] }).outcome, 'PASS');
+  assert.equal(classify({ trace: [{ method: 'POST', path: '/auth/2fa/resend', status: 429, code: 'AUTH.TWO_FACTOR_RESEND_LIMIT' }] }).outcome, 'INFRA_ERROR');
+});
 test('malformed JSON → INFRA_ERROR', () => assert.equal(classify({ expectation: EXP, error: V(), trace: [{ ...ok, malformed: true }] }).outcome, 'INFRA_ERROR'));
 test('network error → INFRA_ERROR', () => assert.equal(classify({ expectation: EXP, error: new InfraError('ECONNRESET'), trace: [{ method: 'GET', path: '/y', status: null, network: 'ECONNRESET' }] }).outcome, 'INFRA_ERROR'));
 test('fixture error (missing record, failed positive setup) → SETUP_ERROR, never XFAIL', () =>

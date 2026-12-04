@@ -60,22 +60,28 @@ function readable(path) {
   return path.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, (m) => labelOf.get(m) || 'uuid');
 }
 
+// opts.app429Code: a 429 whose body carries exactly this application error
+// code is the answer under test (an application rate limit), not throttling:
+// it is not retried and not counted as an infrastructure anomaly. A 429 from
+// the global throttler (no such code) is still retried and still INFRA.
+const codeOf = (r) => (r.body && typeof r.body === 'object' && !Array.isArray(r.body) ? (r.body.code || r.body.error || '') : '');
 export async function api(method, path, opts = {}) {
   let r;
+  const isApp429 = (x) => x.status === 429 && !!opts.app429Code && codeOf(x) === opts.app429Code;
   try {
     for (let attempt = 0; attempt < 6; attempt++) {
       r = await once(method, path, opts);
-      if (r.status !== 429) break;
+      if (r.status !== 429 || isApp429(r)) break;
       await new Promise((res) => setTimeout(res, 1000 * (attempt + 1)));
     }
-    if (r.status === 429) r = await once(method, path, opts);
+    if (r.status === 429 && !isApp429(r)) r = await once(method, path, opts);
   } catch (e) {
     const entry = { method, path: readable(path), status: null, network: e.code || e.message, text: `${method} ${readable(path)} → NETWORK ${e.code || e.message}` };
     trace.push(entry);
     throw new InfraError(`network error on ${method} ${readable(path)}: ${e.message}`, entry);
   }
   const code = r.body && typeof r.body === 'object' && !Array.isArray(r.body) ? (r.body.code || r.body.error || '') : '';
-  const entry = { method, path: readable(path), status: r.status, code: code && r.status >= 400 ? String(code) : undefined, malformed: r.malformed || undefined };
+  const entry = { method, path: readable(path), status: r.status, code: code && r.status >= 400 ? String(code) : undefined, malformed: r.malformed || undefined, app429: isApp429(r) || undefined };
   entry.text = `${method} ${entry.path} → ${r.status}${entry.code ? ' ' + entry.code : ''}${r.malformed ? ' MALFORMED-JSON' : ''}`;
   trace.push(entry);
   return r;
