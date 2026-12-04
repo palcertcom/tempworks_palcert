@@ -1,3 +1,4 @@
+import { redactConfidentialLocatorsInText } from '../common/storage/confidential-locators';
 import { Injectable, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
@@ -369,7 +370,9 @@ export class LogsService {
 
     const capped = rows.length > maxRows;
     const slice = capped ? rows.slice(0, maxRows) : rows;
-    const body = renderAuditCsv(slice); // @tenant-reviewed: phase258-audit-log-export-csv
+    // Phase 1.3 (REV-040): audit details can embed storage locators
+    // (changes.photoUrl, oldValues.fileUrl): redacted in the export too.
+    const body = redactConfidentialLocatorsInText(renderAuditCsv(slice)); // @tenant-reviewed: phase258-audit-log-export-csv
     const ts = new Date().toISOString().replace(/[:.]/g, '-');
     return {
       filename: `audit-export-${ts}.csv`,

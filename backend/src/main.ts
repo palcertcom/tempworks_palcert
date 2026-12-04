@@ -13,6 +13,7 @@ import { ConfigModule } from '@nestjs/config';
 import { AuthConfigError, getAuthConfig } from './auth/auth-config';
 import { isStaticallyServable } from './common/storage/storage-asset-policy';
 import { ConfidentialLocatorInterceptor } from './common/interceptors/confidential-locator.interceptor';
+import { sanitizeLocators } from './common/storage/confidential-locators';
 
 // Same TLS policy as every other database connection (prisma/pg-ssl.ts).
 const resolveStartupSsl = resolvePoolSsl;
@@ -702,6 +703,15 @@ async function bootstrap() {
   // avatarUrl or any confidential storage URL) leaves the API in a JSON body;
   // hasFile / hasPhoto / hasAvatar replace them. Public logos/branding stay.
   app.useGlobalInterceptors(new ConfidentialLocatorInterceptor());
+  // Phase 1.3 (REV-040): the same rule for JSON written directly to the
+  // response — @Res() handlers, exception filters (error payloads) and any
+  // custom serialisation that bypasses the interceptor. Idempotent, so a
+  // body already sanitised by the interceptor is unchanged.
+  app.use((_req: express.Request, res: express.Response, next: express.NextFunction) => {
+    const json = res.json.bind(res);
+    res.json = ((body?: unknown) => json(sanitizeLocators(body))) as typeof res.json;
+    next();
+  });
 
   // Global validation. The custom `exceptionFactory` produces a coded
   // envelope `{ code: 'VALIDATION.FAILED', fields: [...] }` that the

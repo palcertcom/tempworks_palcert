@@ -1,3 +1,4 @@
+import { sanitizeExportRows } from '../common/storage/confidential-locators';
 import {
   Injectable, NotFoundException, BadRequestException, ConflictException,
   ForbiddenException,
@@ -1475,7 +1476,10 @@ export class ReportsService {
   ): Promise<{ buffer: Buffer; mimeType: string; filename: string }> {
     const report = await this.loadReportRaw(id);
     if (caller) await this.assertReportAccessOrThrow(report, caller, 'RUN');
-    const { columns, rows } = await this.executeReport(report, { page: 1, limit: 50000 });
+    const { columns, rows: rawRows } = await this.executeReport(report, { page: 1, limit: 50000 });
+    // Phase 1.3 (REV-040): export cells follow the JSON response rule — no
+    // confidential storage locator in an Excel / PDF / Word export.
+    const rows = sanitizeExportRows(rawRows);
     switch (format) {
       case ExportFormat.EXCEL: return this.toExcel(report, columns, rows, locale);
       case ExportFormat.PDF:   return this.toPdf(report, columns, rows, locale);
