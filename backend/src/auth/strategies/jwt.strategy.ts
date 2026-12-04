@@ -9,6 +9,7 @@ import {
   ACCESS_TOKEN_AUDIENCE, ACCESS_TOKEN_TYPE, AUTH_CONFIG, AuthConfig, JWT_ALGORITHM, JWT_ISSUER,
 } from '../auth-config';
 import { checkTokenClaims, sessionIdOf } from '../session-tokens.service';
+import { checkSessionScope } from '../session-scope';
 
 /**
  * True when an error is a database *connectivity* failure (server
@@ -120,6 +121,30 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     if (sessionIdOf(user.refreshToken) !== payload.sid) {
       throw new UnauthorizedException({ code: 'AUTH.SESSION_ENDED', message: 'Session has ended' });
     }
+    // Phase 1.1-A (REV-019, SEC-12): re-validate the session tenant and
+    // membership on every request. A removed/suspended membership or a
+    // suspended tenant stops the token immediately; there is no fallback
+    // to another tenant.
+    const sessionTenantId: string | undefined = payload?.tenantId ?? user.agency?.tenantId ?? undefined;
+    let scopeRejected: string | null;
+    try {
+      scopeRejected = await checkSessionScope(this.prisma, {
+        userId: user.id, homeTenantId: user.agency?.tenantId,
+        tenantId: sessionTenantId, membershipId: payload?.membershipId,
+      });
+    } catch (err: any) {
+      if (isDbUnreachable(err)) {
+        this.logger.warn(`Auth temporarily unavailable — database unreachable: ${err?.message ?? err}`);
+        throw new ServiceUnavailableException({
+          code: 'AUTH.DB_UNAVAILABLE',
+          message: 'Authentication service is temporarily unavailable. Please try again shortly.',
+        });
+      }
+      throw err;
+    }
+    if (scopeRejected) {
+      throw new UnauthorizedException({ code: 'AUTH.TENANT_ACCESS_REVOKED', message: 'Tenant access is no longer valid' });
+    }
     // Phase 3.9 — `agencyIsSystem` means "platform admin per
     // PlatformAdmin row". The field name is preserved for downstream
     // compatibility; the column it once derived from has been dropped.
@@ -150,7 +175,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       // tenant-switch time. Undefined on legacy tokens issued before
       // 3.17 (single-tenant fallback still works).
       // @tenant-reviewed: phase317-multi-tenant-login
-      tenantId:     payload?.tenantId ?? user.agency?.tenantId ?? undefined,
+      tenantId:     sessionTenantId,
       membershipId: payload?.membershipId,
       // Phase 1.1-A: login-session id (used by switch-tenant).
       sessionId: payload.sid,

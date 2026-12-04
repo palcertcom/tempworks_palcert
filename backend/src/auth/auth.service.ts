@@ -60,8 +60,23 @@ export class AuthService {
   // Login
   // ---------------------------------------------------------------------------
   async login(
-    loginDto: { agencyId?: string; email: string; password: string; tenantId?: string; membershipId?: string },
+    loginDto: { agencyId?: string; email: string; password: string },
     ipAddress?: string,
+  ) {
+    // Phase 1.1-A (SEC-01): the legacy login never takes a tenant or
+    // membership from the client; the home tenant is resolved server-side.
+    return this.authenticate({ email: loginDto.email, password: loginDto.password, agencyId: loginDto.agencyId }, ipAddress);
+  }
+
+  /**
+   * Credential check shared by /auth/login and /auth/login-v2.
+   * `selectedMembershipId` is set only by loginV2, after it has resolved the
+   * tenant and verified an ACTIVE membership server-side.
+   */
+  private async authenticate(
+    loginDto: { agencyId?: string; email: string; password: string },
+    ipAddress?: string,
+    selectedMembershipId?: string,
   ) {
     const normalizedEmail = loginDto.email.trim().toLowerCase();
     const user = await this.prisma.user.findFirst({
@@ -192,7 +207,7 @@ export class AuthService {
     // If the user has 2FA enabled, do NOT issue tokens yet — create a
     // short-lived challenge, email the OTP, and return a challenge id.
     if ((user as any).twoFactorEnabled) {
-      const { challenge, expiresAt } = await this.createTwoFactorChallenge(user.id, ipAddress);
+      const { challenge, expiresAt } = await this.createTwoFactorChallenge(user.id, ipAddress, selectedMembershipId);
       this.emailService
         .sendTwoFactorCode(
           user.email,
@@ -222,10 +237,7 @@ export class AuthService {
       } as any;
     }
 
-    return this.finalizeLogin(user, passwordExpired, ipAddress, {
-      tenantId:     loginDto.tenantId,
-      membershipId: loginDto.membershipId,
-    });
+    return this.finalizeLogin(user, passwordExpired, ipAddress, selectedMembershipId);
   }
 
   // ---------------------------------------------------------------------------
@@ -326,9 +338,10 @@ export class AuthService {
     // The tenant + membership context is stamped onto the issued JWT via
     // `SessionTokensService.issue` (finalizeLogin).
     try {
-      const result = await this.login(
-        { email, password: dto.password, agencyId: user.agencyId, tenantId: tenant.id, membershipId: membership.id },
+      const result = await this.authenticate(
+        { email, password: dto.password, agencyId: user.agencyId },
         ipAddress,
+        membership.id,
       );
       return result;
     } catch (err: any) {
@@ -347,7 +360,20 @@ export class AuthService {
     return `${head}${'*'.repeat(Math.max(1, local.length - head.length))}@${domain}`;
   }
 
-  private async createTwoFactorChallenge(userId: string, ipAddress?: string) {
+  /**
+   * Phase 1.1-A (SEC-12): the tenant selected at login-v2 must survive the
+   * 2FA step without a schema change. The selected membership id is bound
+   * into the server-generated challenge identifier, which is stored in the
+   * database and looked up by exact match: a client that alters it matches
+   * no challenge. At verification the membership is re-validated (ACTIVE,
+   * same user, tenant ACTIVE) and there is no fallback to another tenant.
+   */
+  private static challengeSelection(challenge: string): { ok: boolean; membershipId?: string } {
+    const m = /^[0-9a-f]{48}(?:\.m\.([A-Za-z0-9-]{1,100}))?$/.exec(challenge);
+    return m ? { ok: true, membershipId: m[1] } : { ok: false };
+  }
+
+  private async createTwoFactorChallenge(userId: string, ipAddress?: string, selectedMembershipId?: string) {
     // Invalidate any outstanding challenges for this user
     await this.prisma.twoFactorChallenge.updateMany({
       where: { userId, consumedAt: null, expiresAt: { gt: new Date() } },
@@ -362,7 +388,7 @@ export class AuthService {
     const record = await this.prisma.twoFactorChallenge.create({
       data: {
         userId,
-        challenge: crypto.randomBytes(24).toString('hex'),
+        challenge: crypto.randomBytes(24).toString('hex') + (selectedMembershipId ? `.m.${selectedMembershipId}` : ''),
         codeHash,
         expiresAt,
         ipAddress,
@@ -426,7 +452,11 @@ export class AuthService {
       ipAddress,
     });
 
-    return this.finalizeLogin(user as any, passwordExpired, ipAddress);
+    const selection = AuthService.challengeSelection(record.challenge);
+    if (!selection.ok) {
+      throw new UnauthorizedException({ code: 'AUTH.TWO_FACTOR_INVALID', message: 'Verification code is invalid or has expired' });
+    }
+    return this.finalizeLogin(user as any, passwordExpired, ipAddress, selection.membershipId);
   }
 
   async resendTwoFactor(challengeId: string, ipAddress?: string) {
@@ -437,7 +467,12 @@ export class AuthService {
     if (!record || record.consumedAt || record.expiresAt < new Date()) {
       throw new UnauthorizedException({ code: 'AUTH.TWO_FACTOR_EXPIRED', message: 'Verification session expired. Please sign in again.' });
     }
-    const { challenge, expiresAt } = await this.createTwoFactorChallenge(record.userId, ipAddress);
+    // Keep the tenant selected at login (SEC-12).
+    const selection = AuthService.challengeSelection(record.challenge);
+    if (!selection.ok) {
+      throw new UnauthorizedException({ code: 'AUTH.TWO_FACTOR_EXPIRED', message: 'Verification session expired. Please sign in again.' });
+    }
+    const { challenge, expiresAt } = await this.createTwoFactorChallenge(record.userId, ipAddress, selection.membershipId);
     this.emailService
       .sendTwoFactorCode(
         record.user.email,
@@ -455,8 +490,19 @@ export class AuthService {
     user: { id: string; email: string; firstName: string; lastName: string; agencyId: string; role: { name: string }; agency?: any },
     passwordExpired: boolean,
     ipAddress?: string,
-    session?: { tenantId?: string; membershipId?: string },
+    selectedMembershipId?: string,
   ) {
+    // Phase 1.1-A (SEC-01/SEC-12): resolve and validate the session tenant
+    // server-side. An invalid selection is rejected, never replaced.
+    const session = await this.resolveLoginScope(user.id, selectedMembershipId);
+    if (!session) {
+      await this.auditLog.log({
+        userId: user.id, userEmail: user.email, action: 'LOGIN_FAILED', entity: 'User', entityId: user.id,
+        changes: { reason: 'no valid tenant scope' }, ipAddress,
+      }).catch(() => undefined);
+      throw new UnauthorizedException({ code: 'AUTH.TENANT_MEMBERSHIP_REQUIRED', message: 'No active membership for this tenant' });
+    }
+
     await this.prisma.user.update({
       where: { id: user.id },
       data: { lastLoginAt: new Date() },
@@ -467,7 +513,7 @@ export class AuthService {
     // fallback) so LOGIN entries scope to the right tenant on read. Pre-fix
     // these rows were always created with tenantId=NULL, which made the
     // Logs page misattribute them to the user's primary tenant.
-    const loginTenantId = session?.tenantId ?? (user as any).agency?.tenantId ?? null;
+    const loginTenantId = session.tenantId ?? null;
     await this.auditLog.log({
       userId: user.id,
       userEmail: user.email,
@@ -482,8 +528,8 @@ export class AuthService {
     // HMAC digest of the full refresh token, bound to the new session id.
     const tokens = await this.sessionTokens.issue({
       userId: user.id, email: user.email, role: user.role.name,
-      tenantId: session?.tenantId ?? (user as any).agency?.tenantId ?? undefined,
-      membershipId: session?.membershipId,
+      tenantId: session.tenantId,
+      membershipId: session.membershipId,
     });
     await this.prisma.user.update({
       where: { id: user.id },
@@ -504,6 +550,36 @@ export class AuthService {
         agency: user.agency ?? null,
       },
     };
+  }
+
+  /**
+   * Phase 1.1-A (SEC-01/SEC-12): the tenant scope of a new session.
+   * - with a selected membership (login-v2, 2FA after login-v2): that
+   *   membership's tenant, if the membership is ACTIVE, belongs to the user
+   *   and its tenant is ACTIVE;
+   * - otherwise: the user's home tenant (agency binding, server-side), with
+   *   the user's ACTIVE membership in it when one exists.
+   * Returns null when the scope is not valid (caller must reject).
+   */
+  private async resolveLoginScope(userId: string, selectedMembershipId?: string): Promise<{ tenantId?: string; membershipId?: string } | null> {
+    const db = this.prisma as any;
+    const home: string | null = (await this.prisma.user.findUnique({
+      where: { id: userId }, select: { agency: { select: { tenantId: true } } },
+    }))?.agency?.tenantId ?? null;
+    let scope: { tenantId?: string; membershipId?: string };
+    if (selectedMembershipId) {
+      const m = await db.tenantMembership.findUnique({ where: { id: selectedMembershipId }, select: { tenantId: true } });
+      if (!m) return null;
+      scope = { tenantId: m.tenantId, membershipId: selectedMembershipId };
+    } else {
+      if (!home) return {};   // no tenant-bound agency: no tenant scope (unchanged behaviour)
+      const m = await db.tenantMembership.findUnique({
+        where: { userId_tenantId: { userId, tenantId: home } }, select: { id: true, status: true },
+      });
+      scope = { tenantId: home, membershipId: m?.status === 'ACTIVE' ? m.id : undefined };
+    }
+    const rejected = await checkSessionScope(this.prisma, { userId, homeTenantId: home, ...scope });
+    return rejected ? null : scope;
   }
 
   // ---------------------------------------------------------------------------
@@ -859,14 +935,16 @@ export class AuthService {
       )
       .catch(() => undefined);
 
-    const homeTenantId = (await this.prisma.user.findUnique({
-      where: { id: activationToken.userId }, select: { agency: { select: { tenantId: true } } },
-    }))?.agency?.tenantId ?? undefined;
+    const scope = await this.resolveLoginScope(activationToken.userId);
+    if (!scope) {
+      throw new UnauthorizedException({ code: 'AUTH.TENANT_MEMBERSHIP_REQUIRED', message: 'No active membership for this tenant' });
+    }
     const tokens = await this.sessionTokens.issue({
       userId: activationToken.user.id,
       email: activationToken.user.email,
       role: activationToken.user.role.name,
-      tenantId: homeTenantId,
+      tenantId: scope.tenantId,
+      membershipId: scope.membershipId,
     });
     await this.prisma.user.update({
       where: { id: activationToken.userId },
@@ -1179,6 +1257,10 @@ export class AuthService {
       select: { id: true, status: true },
     }).catch(() => null);
     if (!membership || membership.status !== 'ACTIVE') {
+      throw new UnauthorizedException({ code: 'AUTH.TENANT_MEMBERSHIP_REQUIRED' });
+    }
+    // Phase 1.1-A (SEC-12): same server-side checks as refresh (tenant ACTIVE).
+    if (await checkSessionScope(this.prisma, { userId, tenantId, membershipId: membership.id })) {
       throw new UnauthorizedException({ code: 'AUTH.TENANT_MEMBERSHIP_REQUIRED' });
     }
 

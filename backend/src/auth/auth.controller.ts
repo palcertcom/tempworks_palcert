@@ -15,6 +15,7 @@ import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { LoginV2Dto } from './dto/login-v2.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
+import { SwitchTenantDto, TwoFactorResendDto, TwoFactorVerifyDto } from './dto/session.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
@@ -36,7 +37,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Login with email and password' })
   @ApiResponse({ status: 200, description: 'Returns JWT tokens and user info' })
   @ApiResponse({ status: 401, description: 'Invalid credentials' })
-  login(@Body() loginDto: LoginDto & { agencyId?: string; company?: string }, @Req() req: any) {
+  login(@Body() loginDto: LoginDto, @Req() req: any) {
     const ip = req.headers['x-forwarded-for'] || req.ip || 'unknown';
     // Phase 3.13 — when TENANT_LOGIN_REQUIRED=true the legacy endpoint
     // requires `company` and routes to the tenant-aware path so frontends
@@ -54,7 +55,9 @@ export class AuthController {
         ip,
       );
     }
-    return this.authService.login(loginDto, ip);
+    // Phase 1.1-A (SEC-01): only email/password/agency pin are passed on;
+    // the session tenant is resolved server-side.
+    return this.authService.login({ email: loginDto.email, password: loginDto.password, agencyId: loginDto.agencyId }, ip);
   }
 
   // Phase 3.13 — tenant-aware login. ALWAYS requires `company`, regardless
@@ -77,7 +80,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Switch the active tenant for the current session' })
   @ApiResponse({ status: 200, description: 'New access + refresh tokens bound to the target tenant' })
-  switchTenant(@Body() body: { tenantId: string }, @Req() req: any) {
+  switchTenant(@Body() body: SwitchTenantDto, @Req() req: any) {
     const userId = req?.user?.id ?? req?.user?.sub;
     const ip = req.headers['x-forwarded-for'] || req.ip || 'unknown';
     return this.authService.switchTenant(userId, body.tenantId, ip, req?.user?.sessionId);
@@ -154,7 +157,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Complete login by submitting the emailed 2FA code' })
   verifyTwoFactor(
-    @Body() dto: { challengeId: string; code: string },
+    @Body() dto: TwoFactorVerifyDto,
     @Req() req: any,
   ) {
     const ip = req.headers['x-forwarded-for'] || req.ip || 'unknown';
@@ -165,7 +168,7 @@ export class AuthController {
   @Post('2fa/resend')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Re-send the 2FA code for an existing challenge' })
-  resendTwoFactor(@Body() dto: { challengeId: string }, @Req() req: any) {
+  resendTwoFactor(@Body() dto: TwoFactorResendDto, @Req() req: any) {
     const ip = req.headers['x-forwarded-for'] || req.ip || 'unknown';
     return this.authService.resendTwoFactor(dto.challengeId, ip);
   }
