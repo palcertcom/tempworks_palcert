@@ -729,6 +729,7 @@ async function bootstrap() {
   // script (sandboxing CSP, nosniff).
   app.use('/uploads', (req: express.Request, res: express.Response, next: express.NextFunction) => {
     if ((req.method !== 'GET' && req.method !== 'HEAD') || !isStaticallyServable(req.path)) {
+      if (req.method === 'HEAD') { res.status(404).end(); return; }
       res.status(404).type('application/json').send(JSON.stringify({ statusCode: 404, code: 'FILE.NOT_FOUND', message: 'Not Found' }));
       return;
     }

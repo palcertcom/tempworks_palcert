@@ -438,7 +438,12 @@ export class RecycleBinService {
       }
       case 'DOCUMENT': {
         // Phase 1.1-B — a foreign document is "not found"; a live one cannot be previewed for permanent deletion.
-        await this.documentAccess.authorize(caller, id, 'hard-delete');
+        // Phase 1.1-C (REV-027) — the preview is read-only: it needs the
+        // recycle-bin capability of the role that sees the bin (the 'restore'
+        // action: same tenant rule, same soft-deleted lifecycle), not the
+        // System-Admin-only permanent-delete capability, which the delete
+        // itself (HardDeleteService) still enforces.
+        await this.documentAccess.authorize(caller, id, 'restore');
         willDelete.complianceAlerts = await this.prisma.complianceAlert.count({ where: { documentId: id } }); // @tenant-reviewed: phase211-pilot-scope (or global; spread is tenantWhereFor)
         willDelete.document = 1;
         break;
