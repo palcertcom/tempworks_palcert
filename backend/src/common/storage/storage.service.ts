@@ -13,6 +13,7 @@ import { createHash } from 'crypto';
 import { extname, join, resolve, sep } from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import { PrismaService } from '../../prisma/prisma.service';
+import { aclForClass, classifyStorageKey, StorageAssetClass } from './storage-asset-policy';
 
 export type StorageDriver = 'spaces' | 'local';
 
@@ -52,8 +53,17 @@ export interface ReadStoredFileOptions {
 export interface UploadResult {
   /** S3 object key, e.g. `users/123/avatars/uuid.jpg` (no leading slash). */
   key: string;
-  /** Public URL — served directly by the Spaces bucket (or local /uploads route). */
+  /**
+   * Storage LOCATOR persisted on the DB row (`<bucket public base>/<key>` or
+   * `/uploads/<key>`). Unchanged format so existing rows, backups and
+   * `extractKeyFromUrl` keep working. Since Phase 1.1-C it is an access
+   * path only for public assets: a confidential object is private, so its
+   * locator answers 403 (Spaces) or 404 (static route). Bytes are served
+   * only by authorised API routes through readStoredFile().
+   */
   url: string;
+  /** Phase 1.1-C: the server-derived asset class (never client-selected). */
+  assetClass: StorageAssetClass;
   contentType: string;
   size: number;
 }
@@ -165,7 +175,11 @@ export class StorageService implements OnModuleInit {
   async uploadFile(buffer: Buffer, opts: UploadOptions): Promise<UploadResult> {
     const key = this.buildKey(opts.keyPrefix, opts.originalName, opts.filename);
     const contentType = opts.contentType || 'application/octet-stream';
-    const inline = opts.inline ?? this.shouldInline(contentType);
+    // Phase 1.1-C (REV-026 / SEC-16): visibility is derived from the
+    // server-built key only. Confidential (and unrecognised) keys are private.
+    const assetClass = classifyStorageKey(key);
+    const acl = aclForClass(assetClass);
+    const inline = acl === 'private' ? false : (opts.inline ?? this.shouldInline(contentType));
 
     if (this.driver === 'spaces' && this.client) {
       // Write-once keys: never overwrite an existing object. Keys are
@@ -181,7 +195,7 @@ export class StorageService implements OnModuleInit {
         Body: buffer,
         ContentType: contentType,
         ContentDisposition: inline ? 'inline' : 'attachment',
-        ACL: 'public-read',
+        ACL: acl,
         // Version evidence for disaster recovery: the object was written by the
         // app (write-once: never overwritten), under a generated unique key,
         // with this content hash. Backups record it, so a copy taken from an
@@ -193,7 +207,7 @@ export class StorageService implements OnModuleInit {
           ...(opts.filename ? {} : { 'tw-unique-key': '1' }),
         },
       }));
-      return { key, url: `${this.publicBaseUrl}/${key}`, contentType, size: buffer.length };
+      return { key, url: `${this.publicBaseUrl}/${key}`, contentType, size: buffer.length, assetClass };
     }
 
     // Local driver — write to disk under <localRoot>/<key>
@@ -207,7 +221,9 @@ export class StorageService implements OnModuleInit {
       }
       throw err;
     }
-    return { key, url: `/uploads/${key}`, contentType, size: buffer.length };
+    // Local driver: a confidential file is NOT reachable through the static
+    // /uploads route (main.ts serves only isStaticallyServable() paths).
+    return { key, url: `/uploads/${key}`, contentType, size: buffer.length, assetClass };
   }
 
   /**

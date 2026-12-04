@@ -7,6 +7,7 @@ import { resolveAcceptLanguage } from '../common/i18n/server-translate';
 import { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryUpload, DOCUMENT_MIME } from '../common/storage/multer.config';
+import { sendStoredFile } from '../common/storage/file-response';
 import {
   ApiTags, ApiOperation, ApiResponse, ApiBearerAuth,
   ApiParam, ApiConsumes, ApiBody,
@@ -243,6 +244,23 @@ export class FinanceController {
   ) {
     if (!file) throw new BadRequestException('No file uploaded');
     return this.financeService.addAttachment(id, file, user?.id);
+  }
+
+  @Get(':id/attachments/:attachmentId/file')
+  @Roles(...FINANCE_READ_ROLES)
+  @RequirePermission('finance:read')
+  @ApiOperation({ summary: 'Stream a financial record attachment (authorised, private, not cached)' })
+  @ApiParam({ name: 'id', description: 'Financial record UUID' })
+  @ApiParam({ name: 'attachmentId', description: 'Attachment UUID' })
+  async attachmentFile(
+    @Param('id') id: string,
+    @Param('attachmentId') attachmentId: string,
+    @Query('download') download: string | undefined,
+    @Res() res: Response,
+    @CurrentUser() user: any,
+  ) {
+    const file = await this.financeService.readAttachmentFile(id, attachmentId, user);
+    sendStoredFile(res, file, download === '1' || download === 'true' ? 'attachment' : 'inline');
   }
 
   @Delete(':id/attachments/:attachmentId')

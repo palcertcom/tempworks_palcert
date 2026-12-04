@@ -7,6 +7,7 @@ import { resolveAcceptLanguage } from '../common/i18n/server-translate';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryUpload, DOCUMENT_MIME } from '../common/storage/multer.config';
 import { Response } from 'express';
+import { sendStoredFile } from '../common/storage/file-response';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiConsumes } from '@nestjs/swagger';
 import { VehiclesService } from './vehicles.service';
 import {
@@ -392,6 +393,21 @@ export class VehiclesController {
     @Request() req: any,
   ) {
     return this.vehiclesService.addDocument(vehicleId, dto, req.user?.id, file);
+  }
+
+  @Get(':vehicleId/documents/:docId/file')
+  @Roles(...READ_ROLES)
+  @RequirePermission('vehicles:read')
+  @ApiOperation({ summary: 'Stream a vehicle document file (authorised, private, not cached)' })
+  async documentFile(
+    @Param('vehicleId') vehicleId: string,
+    @Param('docId') docId: string,
+    @Query('download') download: string | undefined,
+    @Res() res: Response,
+    @Request() req: any,
+  ) {
+    const file = await this.vehiclesService.readDocumentFile(vehicleId, docId, req.user);
+    sendStoredFile(res, file, download === '1' || download === 'true' ? 'attachment' : 'inline');
   }
 
   @Patch(':vehicleId/documents/:docId')

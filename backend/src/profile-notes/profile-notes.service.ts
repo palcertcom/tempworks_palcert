@@ -2,6 +2,7 @@ import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/commo
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../common/storage/storage.service';
 import { decodeUploadFilename } from '../common/storage/multer.config';
+import { assertOwnerInCallerScope, fileNotFound, readConfidentialFile } from '../common/storage/confidential-file';
 import {
   CreateProfileNoteDto, UpdateProfileNoteDto,
   NoteOwner, NoteCategory, NotePriority, NoteStatus,
@@ -144,6 +145,25 @@ export class ProfileNotesService {
         mimeType: file.mimetype,
       },
     });
+  }
+
+  /**
+   * Phase 1.1-C (REV-026 / SEC-16): bytes of one note attachment for the
+   * authorised file route. Stricter than the list check: the owning
+   * employee / applicant must exist and belong to the caller's SELECTED
+   * tenant (PlatformAdmin: any); a NULL-tenant owner is not reachable from a
+   * tenant session. The note must be live. Every refusal is the same 404.
+   */
+  async readAttachmentFile(attachmentId: string, caller: any): Promise<{ buffer: Buffer; mimeType: string; name: string }> {
+    const att: any = await (this.prisma as any).profileNoteAttachment.findUnique({
+      where: { id: attachmentId },
+      include: { note: { select: { ownerType: true, ownerId: true, deletedAt: true } } },
+    });
+    if (!att || !att.note || att.note.deletedAt) throw fileNotFound();
+    const ownerType = att.note.ownerType === 'EMPLOYEE' ? 'EMPLOYEE' : 'APPLICANT';
+    await assertOwnerInCallerScope(this.prisma, caller, ownerType, att.note.ownerId);
+    const buffer = await readConfidentialFile(this.storage, att.fileUrl, `profile-note attachment ${att.id}`);
+    return { buffer, mimeType: att.mimeType ?? 'application/octet-stream', name: att.fileName ?? 'attachment' };
   }
 
   async removeAttachment(attachmentId: string, caller: Caller) {

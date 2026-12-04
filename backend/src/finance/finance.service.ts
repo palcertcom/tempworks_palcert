@@ -12,6 +12,7 @@ import { UpdateFinancialRecordDto } from './dto/update-financial-record.dto';
 import { UpdateStatusDto } from './dto/update-status.dto';
 import { FilterFinancialRecordsDto } from './dto/filter-financial-records.dto';
 import { PaginatedResponse } from '../common/dto/pagination-response.dto';
+import { fileNotFound, readConfidentialFile } from '../common/storage/confidential-file';
 import { StorageService } from '../common/storage/storage.service';
 import * as ExcelJS from 'exceljs';
 import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
@@ -780,6 +781,27 @@ export class FinanceService {
     });
 
     return attachment;
+  }
+
+  /**
+   * Phase 1.1-C (REV-026 / SEC-16): bytes of one attachment, for the
+   * authorised file route. The parent record must be readable by the caller
+   * (findOne: tenant-scoped by the caller's selected tenant); the attachment
+   * must belong to that record and be live. Every refusal is the same 404.
+   */
+  async readAttachmentFile(recordId: string, attachmentId: string, caller: any): Promise<{ buffer: Buffer; mimeType: string; name: string }> {
+    try {
+      await this.findOne(recordId, caller);
+    } catch {
+      throw fileNotFound();
+    }
+    const att = await this.legacyPrisma.financialRecordAttachment.findFirst({ // @tenant-reviewed: phase217-pilot-scope-precheck (findOne above is caller-tenant scoped; parent FK enforces attachment scope)
+      where: { id: attachmentId, financialRecordId: recordId, deletedAt: null },
+      select: { id: true, name: true, fileUrl: true, mimeType: true },
+    });
+    if (!att) throw fileNotFound();
+    const buffer = await readConfidentialFile(this.storage, att.fileUrl, `finance attachment ${att.id}`);
+    return { buffer, mimeType: att.mimeType ?? 'application/octet-stream', name: att.name ?? 'attachment' };
   }
 
   async removeAttachment(

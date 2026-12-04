@@ -11,6 +11,7 @@ import { Client } from 'pg';
 import { resolvePoolSsl } from '../prisma/pg-ssl';
 import { ConfigModule } from '@nestjs/config';
 import { AuthConfigError, getAuthConfig } from './auth/auth-config';
+import { isStaticallyServable } from './common/storage/storage-asset-policy';
 
 // Same TLS policy as every other database connection (prisma/pg-ssl.ts).
 const resolveStartupSsl = resolvePoolSsl;
@@ -719,7 +720,22 @@ async function bootstrap() {
   if ((process.env.UPLOAD_STORAGE_DRIVER || 'local') !== 'spaces') {
     mkdirSync(join(process.cwd(), 'uploads', 'avatars'), { recursive: true });
   }
-  app.use('/uploads', express.static(join(process.cwd(), 'uploads')));
+  // Phase 1.1-C (REV-026 / SEC-16): the static route is UNAUTHENTICATED, so
+  // it serves only public assets (logos, branding) and, pending BD-46,
+  // personal images. Confidential and unrecognised files under ./uploads
+  // (documents, attachments, any historical flat file) answer 404 here.
+  // Authorised API routes read them through StorageService.readStoredFile.
+  // No dotfiles, no directory index, no redirects; responses cannot run
+  // script (sandboxing CSP, nosniff).
+  app.use('/uploads', (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if ((req.method !== 'GET' && req.method !== 'HEAD') || !isStaticallyServable(req.path)) {
+      res.status(404).type('application/json').send(JSON.stringify({ statusCode: 404, code: 'FILE.NOT_FOUND', message: 'Not Found' }));
+      return;
+    }
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; sandbox");
+    next();
+  }, express.static(join(process.cwd(), 'uploads'), { dotfiles: 'ignore', index: false, redirect: false }));
 
   // Swagger
   const config = new DocumentBuilder()

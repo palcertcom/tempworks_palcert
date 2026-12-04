@@ -10,6 +10,7 @@ import {
   ApiTags, ApiOperation, ApiResponse, ApiBearerAuth,
   ApiParam, ApiConsumes, ApiBody,
 } from '@nestjs/swagger';
+import { sendStoredFile } from '../common/storage/file-response';
 import { DocumentsService } from './documents.service';
 import { CreateDocumentDto } from './dto/create-document.dto';
 import { VerifyDocumentDto } from './dto/verify-document.dto';
@@ -124,12 +125,17 @@ export class DocumentsController {
   // file; the service restricts such callers to ATTENDANCE-linked docs.
   @RequirePermission('documents:read', 'attendance:read')
   @ApiOperation({ summary: 'Stream the document file bytes (CORS-safe proxy)' })
-  async streamFile(@Param('id') id: string, @Res() res: Response, @CurrentUser() user: any) {
-    const { buffer, mimeType, name } = await this.documentsService.readDocumentBytes(id, documentPrincipal(user));
-    res.setHeader('Content-Type', mimeType || 'application/octet-stream');
-    res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(name)}"`);
-    res.setHeader('Content-Length', buffer.length);
-    res.end(buffer);
+  async streamFile(
+    @Param('id') id: string,
+    @Query('download') download: string | undefined,
+    @Res() res: Response,
+    @CurrentUser() user: any,
+  ) {
+    // Phase 1.1-C (REV-026): the only read path for a confidential document's
+    // bytes. Authorised per request by the central policy; private,
+    // non-cacheable response (common/storage/file-response.ts).
+    const file = await this.documentsService.readDocumentBytes(id, documentPrincipal(user));
+    sendStoredFile(res, file, download === '1' || download === 'true' ? 'attachment' : 'inline');
   }
 
   // ── Bulk download ──────────────────────────────────────────────────────────

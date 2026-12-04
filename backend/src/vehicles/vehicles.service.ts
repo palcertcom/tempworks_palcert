@@ -1,6 +1,8 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../common/storage/storage.service';
+import { fileNotFound, readConfidentialFile } from '../common/storage/confidential-file';
+import { mimeFromName } from '../common/storage/file-response';
 import { decodeUploadFilename } from '../common/storage/multer.config';
 import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
 import { getPilotScope, PilotScope } from '../saas/prisma/tenant-pilot-scope';
@@ -419,6 +421,24 @@ export class VehiclesService {
     if (issuedDate !== undefined) data.issuedDate = issuedDate ? new Date(issuedDate) : null;
 
     return this.legacyPrisma.vehicleDocument.update({ where: { id: docId }, data }); // @tenant-reviewed: phase225-pilot-scope-precheck
+  }
+
+  /**
+   * Phase 1.1-C (REV-026 / SEC-16): bytes of one vehicle document for the
+   * authorised file route. The parent vehicle must be visible to the caller
+   * (getVehicle: caller-tenant scoped); the document must belong to it and
+   * be live. Every refusal is the same 404.
+   */
+  async readDocumentFile(vehicleId: string, docId: string, caller: any): Promise<{ buffer: Buffer; mimeType: string; name: string }> {
+    try {
+      await this.getVehicle(vehicleId, caller);
+    } catch {
+      throw fileNotFound();
+    }
+    const doc: any = await this.legacyPrisma.vehicleDocument.findFirst({ where: { id: docId, vehicleId, deletedAt: null } as any }); // @tenant-reviewed: phase225-pilot-scope-precheck (parent vehicle caller-tenant checked above)
+    if (!doc || !doc.fileUrl) throw fileNotFound();
+    const buffer = await readConfidentialFile(this.storage, doc.fileUrl, `vehicle document ${doc.id}`);
+    return { buffer, mimeType: mimeFromName(doc.fileName, doc.fileUrl), name: doc.fileName ?? doc.name ?? 'document' };
   }
 
   async deleteDocument(vehicleId: string, docId: string, userId?: string) {

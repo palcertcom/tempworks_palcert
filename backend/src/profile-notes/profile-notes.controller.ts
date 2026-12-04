@@ -1,7 +1,9 @@
 import {
   Body, Controller, Delete, Get, Param, Patch, Post, Query, UploadedFile,
-  UseGuards, UseInterceptors, Request, BadRequestException,
+  UseGuards, UseInterceptors, Request, BadRequestException, Res,
 } from '@nestjs/common';
+import { Response } from 'express';
+import { sendStoredFile } from '../common/storage/file-response';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiTags, ApiOperation, ApiQuery, ApiConsumes } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -62,6 +64,18 @@ export class ProfileNotesController {
   ) {
     if (!file) throw new BadRequestException('file is required');
     return this.svc.addAttachment(id, file, req.user);
+  }
+
+  @Get('attachments/:attachmentId/file')
+  @ApiOperation({ summary: 'Stream a note attachment (authorised, private, not cached)' })
+  async attachmentFile(
+    @Param('attachmentId') attachmentId: string,
+    @Query('download') download: string | undefined,
+    @Res() res: Response,
+    @Request() req: any,
+  ) {
+    const file = await this.svc.readAttachmentFile(attachmentId, req.user);
+    sendStoredFile(res, file, download === '1' || download === 'true' ? 'attachment' : 'inline');
   }
 
   @Delete('attachments/:attachmentId')

@@ -2,6 +2,7 @@ import { Injectable, NotFoundException, BadRequestException, Optional } from '@n
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../common/storage/storage.service';
 import { decodeUploadFilename } from '../common/storage/multer.config';
+import { assertOwnerInCallerScope, fileNotFound, readConfidentialFile } from '../common/storage/confidential-file';
 import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
 import { getPilotScope, PilotScope } from '../saas/prisma/tenant-pilot-scope';
 import { CreateWorkHistoryDto, UpdateWorkHistoryDto, CONTRACT_ENDING_EVENT_TYPES } from './dto/work-history.dto';
@@ -238,6 +239,24 @@ export class EmployeeWorkHistoryService {
       attachmentId: attachment.id, name: displayName, employeeId,
     });
     return attachment;
+  }
+
+  /**
+   * Phase 1.1-C (REV-026 / SEC-16): bytes of one work-history attachment for
+   * the authorised file route. Owner-authoritative tenant gate: the employee
+   * must exist and belong to the caller's selected tenant (PlatformAdmin:
+   * any). The entry must belong to that employee and the attachment to
+   * that entry; both must be live. Every refusal is the same 404.
+   */
+  async readAttachmentFile(employeeId: string, entryId: string, attachmentId: string, caller: any): Promise<{ buffer: Buffer; mimeType: string; name: string }> {
+    await assertOwnerInCallerScope(this.legacyPrisma, caller, 'EMPLOYEE', employeeId);
+    const att: any = await (this.legacyPrisma as any).employeeWorkHistoryAttachment.findFirst({ // @tenant-reviewed: phase27-pilot-scope (owner tenant gate above)
+      where: { id: attachmentId, workHistoryId: entryId, deletedAt: null, workHistory: { employeeId, deletedAt: null } },
+      select: { id: true, name: true, fileUrl: true, mimeType: true },
+    });
+    if (!att) throw fileNotFound();
+    const buffer = await readConfidentialFile(this.storage, att.fileUrl, `work-history attachment ${att.id}`);
+    return { buffer, mimeType: att.mimeType ?? 'application/octet-stream', name: att.name ?? 'attachment' };
   }
 
   async removeAttachment(
