@@ -32,6 +32,7 @@ import { DateInput } from '../../components/ui/date-input';
 import { useSuperUserTenantFilter } from '../../hooks/useSuperUserTenantFilter';
 import { useTenantSyncVersion } from '../../contexts/TenantSyncContext';
 import { TenantFilterSelect } from '../../components/ui/tenant-filter-select';
+import { ProtectedImage } from '../../components/ui/protected-image';
 
 const STATUSES = ['ACTIVE', 'PENDING', 'ONBOARDING', 'INACTIVE', 'SUSPENDED', 'ON_LEAVE'];
 
@@ -572,17 +573,17 @@ export function EmployeesList() {
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-3">
-                        {driver.photoUrl ? (
-                          <img
-                            src={driver.photoUrl.startsWith('http') ? driver.photoUrl : `${(import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1').replace('/api/v1', '')}${driver.photoUrl}`}
-                            alt={driver.firstName}
-                            className="w-10 h-10 rounded-full object-cover flex-shrink-0"
-                          />
-                        ) : (
-                          <div className="w-10 h-10 rounded-full bg-[#EFF6FF] flex items-center justify-center text-[#2563EB] text-sm font-semibold flex-shrink-0">
-                            {driver.firstName?.[0]}{driver.lastName?.[0]}
-                          </div>
-                        )}
+                        <ProtectedImage
+                          imageRef={{ kind: 'employee', id: driver.id }}
+                          has={!!(driver.hasPhoto ?? driver.photoUrl)}
+                          alt={driver.firstName}
+                          className="w-10 h-10 rounded-full object-cover flex-shrink-0"
+                          fallback={(
+                            <div className="w-10 h-10 rounded-full bg-[#EFF6FF] flex items-center justify-center text-[#2563EB] text-sm font-semibold flex-shrink-0">
+                              {driver.firstName?.[0]}{driver.lastName?.[0]}
+                            </div>
+                          )}
+                        />
                         <div>
                           <div className="font-medium text-[#0F172A]">{driver.firstName} {driver.lastName}</div>
                           <div className="text-sm text-muted-foreground font-mono">{driver.employeeNumber ?? '—'}</div>

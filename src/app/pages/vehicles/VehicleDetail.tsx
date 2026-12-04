@@ -581,7 +581,7 @@ export function VehicleDetail() {
                   <TableCell><ExpiryCell date={doc.expiryDate} /></TableCell>
                   <TableCell className="text-end">
                     <div className="flex items-center justify-end gap-1">
-                      {doc.fileUrl && (
+                      {(doc.hasFile ?? !!(doc as any).fileUrl) && (
                         <button type="button" onClick={() => openProtectedFileOrToast({ kind: 'vehicle-document', vehicleId: id!, documentId: doc.id }, { download: true, filename: doc.fileName ?? undefined })}
                           className="inline-flex items-center justify-center h-8 w-8 rounded-md hover:bg-accent"
                           title={t('pages:vehicles.detail.documents.downloadTitle', { name: doc.fileName ?? t('pages:vehicles.detail.documents.defaultFileName') })}>

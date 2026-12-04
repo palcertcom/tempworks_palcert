@@ -12,9 +12,9 @@ import { SuperUserTenantField, isSuperUser } from '../../components/ui/super-use
 import { toast } from 'sonner';
 import { usePermissions } from '../../hooks/usePermissions';
 
-const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1').replace('/api/v1', '');
 import { ApplicantFormSteps, EMPTY_FORM, getVisibleTabs, StepIndicator, FormSettings, DEFAULT_FORM_SETTINGS, ApplicantFormData } from '../../components/applicants/ApplicantFormSteps';
 import { joinPhone } from '../../data/phoneCodes';
+import { getProtectedImageUrl, invalidateProtectedImage } from '../../services/protectedImages';
 
 export function EditApplicant() {
   const { t } = useTranslation('pages');
@@ -63,7 +63,10 @@ export function EditApplicant() {
       setFormData(appData);
       setAgencyId(applicant.agencyId || '');
       setTenantId(applicant.tenantId || '');
-      if (applicant.photoUrl) setExistingPhotoUrl(applicant.photoUrl.startsWith('http') ? applicant.photoUrl : `${API_BASE}${applicant.photoUrl}`);
+      // Phase 1.2 (BD-46): the photo is private — fetched with the session.
+      if ((applicant as any).hasPhoto ?? applicant.photoUrl) {
+        getProtectedImageUrl({ kind: 'applicant', id }).then((u) => { if (u) setExistingPhotoUrl(u); });
+      }
     }).catch(() => {
       toast.error(t('applicants.toast.loadFailed'));
     }).finally(() => setLoading(false));
@@ -112,11 +115,10 @@ export function EditApplicant() {
   const uploadPhotoIfNeeded = async () => {
     if (!photoFile || !id) return;
     try {
-      const updated = await applicantsApi.uploadPhoto(id, photoFile);
-      const resolvedUrl = updated.photoUrl?.startsWith('http')
-        ? updated.photoUrl
-        : `${API_BASE}${updated.photoUrl}`;
-      setExistingPhotoUrl(resolvedUrl);
+      await applicantsApi.uploadPhoto(id, photoFile);
+      invalidateProtectedImage({ kind: 'applicant', id });
+      const fresh = await getProtectedImageUrl({ kind: 'applicant', id });
+      if (fresh) setExistingPhotoUrl(fresh);
       setPhotoFile(null);
     } catch (photoErr: any) {
       toast.error(t('applicants.toast.savedButPhotoFailed', { error: photoErr?.message ?? tc('toast.errorGeneric') }));

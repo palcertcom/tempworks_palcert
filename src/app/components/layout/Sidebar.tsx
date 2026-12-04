@@ -32,6 +32,7 @@ import { cn } from '../ui/utils';
 import { useAuthContext } from '../../contexts/AuthContext';
 import { resolveAssetUrl, getCurrentUser, authApi, type AuthUser } from '../../services/api';
 import { useBranding } from '../../hooks/useBranding';
+import { ProtectedImage } from '../ui/protected-image';
 
 interface NavChild {
   icon: React.ElementType;
@@ -316,20 +317,21 @@ export function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
           "flex items-center gap-3 p-3 rounded-lg bg-sidebar-accent",
           isCollapsed && "justify-center"
         )}>
-          {user?.photoUrl ? (
-            <img
-              src={resolveAssetUrl(user.photoUrl)}
-              alt="User"
-              className="w-8 h-8 rounded-full flex-shrink-0 object-cover"
-            />
-          ) : (
+          {/* Phase 1.2 (BD-46): private avatar via the authenticated image route. */}
+          <ProtectedImage
+            imageRef={user?.id ? { kind: 'user', id: user.id } : null}
+            has={!!((user as any)?.hasPhoto ?? user?.photoUrl)}
+            alt="User"
+            className="w-8 h-8 rounded-full flex-shrink-0 object-cover"
+            fallback={(
             <div
               className="w-8 h-8 rounded-full flex-shrink-0 bg-[#EFF6FF] flex items-center justify-center text-[#2563EB] text-xs font-bold"
               aria-label={user ? `${user.firstName} ${user.lastName}` : 'User'}
             >
               {`${user?.firstName?.[0] ?? ''}${user?.lastName?.[0] ?? ''}`.toUpperCase() || '?'}
             </div>
-          )}
+            )}
+          />
           {!isCollapsed && (
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-sidebar-foreground truncate">

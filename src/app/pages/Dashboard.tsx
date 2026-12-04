@@ -17,6 +17,7 @@ import { useSuperUserTenantFilter } from '../hooks/useSuperUserTenantFilter';
 import { TenantFilterSelect } from '../components/ui/tenant-filter-select';
 import { enumLabel } from '../../i18n/enumLabel';
 import { formatDate } from '../../i18n/formatters';
+import { ProtectedImage } from '../components/ui/protected-image';
 
 const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1').replace('/api/v1', '');
 
@@ -538,16 +539,17 @@ export function Dashboard() {
                       <div className="flex items-center justify-between p-3 rounded-lg hover:bg-[#F8FAFC] transition-colors">
                         <div className="flex items-center gap-3">
                           <div className="w-9 h-9 rounded-full overflow-hidden bg-blue-100 flex items-center justify-center shrink-0">
-                            {emp.photoUrl
-                              ? <img
-                                  src={emp.photoUrl?.startsWith('http') ? emp.photoUrl : `${API_BASE}${emp.photoUrl}`}
-                                  alt={emp.firstName}
-                                  className="w-full h-full object-cover"
-                                />
-                              : <span className="text-blue-600 text-sm font-semibold">
+                            <ProtectedImage
+                              imageRef={{ kind: 'employee', id: emp.id }}
+                              has={!!(emp.hasPhoto ?? emp.photoUrl)}
+                              alt={emp.firstName}
+                              className="w-full h-full object-cover"
+                              fallback={(
+                                <span className="text-blue-600 text-sm font-semibold">
                                   {emp.firstName?.[0]}{emp.lastName?.[0]}
                                 </span>
-                            }
+                              )}
+                            />
                           </div>
                           <div>
                             <p className="text-sm font-medium text-[#0F172A]">

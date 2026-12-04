@@ -33,6 +33,7 @@ import { DateInput } from '../../components/ui/date-input';
 import { formatPhoneDisplay } from '../../data/phoneCodes';
 import { getDocumentDisplayName } from '../../utils/documentDisplay';
 import { ProfileNotesList } from '../../components/profile-notes/ProfileNotesList';
+import { ProtectedImage } from '../../components/ui/protected-image';
 
 const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1').replace('/api/v1', '');
 
@@ -638,15 +639,13 @@ export function CandidateProfile() {
         <CardContent className="p-6">
           <div className="flex items-start gap-6">
             <div className="w-24 h-24 rounded-full shrink-0 overflow-hidden bg-[#EFF6FF] flex items-center justify-center">
-              {applicantData.photoUrl
-                ? <img
-                    src={applicantData.photoUrl.startsWith('http') ? applicantData.photoUrl : `${API_BASE}${applicantData.photoUrl}`}
-                    alt={applicantData.fullName}
-                    className="w-full h-full object-cover"
-                    onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
-                  />
-                : <span className="text-[#2563EB] text-3xl font-semibold">{applicantData.firstName?.[0]}{applicantData.lastName?.[0]}</span>
-              }
+              <ProtectedImage
+                imageRef={id ? { kind: 'applicant', id } : null}
+                has={!!(applicantData.hasPhoto ?? applicantData.photoUrl)}
+                alt={applicantData.fullName}
+                className="w-full h-full object-cover"
+                fallback={<span className="text-[#2563EB] text-3xl font-semibold">{applicantData.firstName?.[0]}{applicantData.lastName?.[0]}</span>}
+              />
             </div>
             <div className="flex-1">
               <div className="flex items-start justify-between">

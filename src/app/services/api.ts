@@ -43,10 +43,21 @@ export function setTokens(accessToken: string, refreshToken: string): void {
   localStorage.setItem('refresh_token', refreshToken);
 }
 
+// Phase 1.2 (BD-46): listeners told when the session's tokens are cleared
+// (logout, idle logout, failed refresh), e.g. to drop cached private images.
+const sessionClearedListeners = new Set<() => void>();
+export function onSessionCleared(fn: () => void): () => void {
+  sessionClearedListeners.add(fn);
+  return () => { sessionClearedListeners.delete(fn); };
+}
+
 export function clearTokens(): void {
   localStorage.removeItem('access_token');
   localStorage.removeItem('refresh_token');
   localStorage.removeItem('current_user');
+  for (const fn of sessionClearedListeners) {
+    try { fn(); } catch { /* a listener never blocks logout */ }
+  }
 }
 
 export function getCurrentUser(): AuthUser | null {
@@ -73,6 +84,9 @@ export interface AuthUser {
    *  means every backend query is filtered to their own agency. */
   agencyIsSystem?: boolean;
   permissions?: string[];
+  /** Phase 1.2 (BD-47): the API no longer returns a photo locator; `hasPhoto` says whether one exists (avatar route: /users/:id/avatar). */
+  hasPhoto?: boolean;
+  /** @deprecated never sent by the API since Phase 1.2 (BD-47). */
   photoUrl?: string;
   /** Phase 3.15 — PlatformAdmin level driving Platform Administration nav. */
   platformAdmin?: { level: 'NONE' | 'SUPPORT' | 'OPERATOR' | 'SUPER' };
@@ -2030,7 +2044,7 @@ export const employeeWorkHistoryApi = {
       updatedAt: string;
       createdBy?:  { id: string; firstName: string; lastName: string; email: string } | null;
       approvedBy?: { id: string; firstName: string; lastName: string; email: string } | null;
-      attachments?: Array<{ id: string; name: string; fileUrl: string; mimeType?: string; fileSize?: number; createdAt: string }>;
+      attachments?: Array<{ id: string; name: string; hasFile?: boolean; mimeType?: string; fileSize?: number; createdAt: string }>;
     }>>(`/employees/${employeeId}/work-history`),
 
   create: (employeeId: string, data: { date: string; eventType: string; description?: string; approvedById?: string; effectiveDate?: string }) =>
@@ -2073,7 +2087,7 @@ export interface ContractRecord {
   source: 'MANUAL' | 'DOCUMENT' | string;
   notes?: string | null;
   documentId?: string | null;
-  document?: { id: string; docId?: string | null; name: string; fileUrl?: string; documentTypeId?: string } | null;
+  document?: { id: string; docId?: string | null; name: string; hasFile?: boolean; documentTypeId?: string } | null;
   createdBy?: { id: string; firstName: string; lastName: string } | null;
   createdAt: string;
   updatedAt: string;
@@ -2723,7 +2737,8 @@ export type ProfileNoteStatus   = (typeof NOTE_STATUSES)[number];
 
 export interface ProfileNoteAttachment {
   id: string;
-  fileUrl: string;
+  /** Phase 1.2 (BD-47): no locator; the bytes come from the authorised file route. */
+  hasFile?: boolean;
   fileName: string;
   fileSize: number;
   mimeType: string;

@@ -474,7 +474,7 @@ export function EditAgency() {
                           {doc.expiryDate ? t('agencies.edit.expiresPrefix', { date: formatDate(doc.expiryDate) }) : ''}
                         </p>
                       </div>
-                      {doc.fileUrl && (
+                      {(doc.hasFile ?? !!(doc as any).fileUrl) && (
                         <Button type="button" variant="ghost" size="sm" onClick={() => downloadProtectedDocument(doc)}>
                           <Download className="w-4 h-4" />
                         </Button>

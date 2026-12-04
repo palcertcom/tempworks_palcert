@@ -14,9 +14,9 @@ import { Badge } from '../../components/ui/badge';
 import { Input } from '../../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { workflowApi } from '../../services/api';
+import { ProtectedImage } from '../../components/ui/protected-image';
 
 const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1').replace('/api/v1', '');
-const photoUrl = (url?: string | null) => url ? `${API_BASE}${url}` : null;
 
 // ─── Approve Modal ────────────────────────────────────────────────────────────
 
@@ -697,11 +697,14 @@ export function WorkflowStageDetailsPage() {
                   >
                     <div className="col-span-2 flex items-center gap-3">
                       <div className="w-8 h-8 rounded-full bg-[#EFF6FF] flex items-center justify-center overflow-hidden shrink-0">
-                        {item.photoUrl ? (
-                          <img src={photoUrl(item.photoUrl)!} alt={item.firstName} className="w-full h-full object-cover" />
-                        ) : (
-                          <UserCircle className="w-5 h-5 text-[#2563EB]" />
-                        )}
+                        {/* Phase 1.2 (BD-46): private photo via the authenticated image route. */}
+                        <ProtectedImage
+                          imageRef={item.personId ? { kind: item.personType === 'EMPLOYEE' ? 'employee' : 'applicant', id: item.personId } : null}
+                          has={!!(item.hasPhoto ?? item.photoUrl)}
+                          alt={item.firstName}
+                          className="w-full h-full object-cover"
+                          fallback={<UserCircle className="w-5 h-5 text-[#2563EB]" />}
+                        />
                       </div>
                       <div className="text-start">
                         <p className="font-medium text-foreground text-sm">{item.firstName} {item.lastName}</p>

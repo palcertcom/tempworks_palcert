@@ -45,6 +45,7 @@ import { attendanceApi, companyProfilesApi, documentsApi, settingsApi } from '..
 import { downloadProtectedDocument } from '../../services/protectedFiles';
 import { usePermissions } from '../../hooks/usePermissions';
 import { confirm } from '../../components/ui/ConfirmDialog';
+import { ProtectedImage } from '../../components/ui/protected-image';
 
 // ─── Constants ─────────────────────────────────────────────────────────────────
 
@@ -1195,21 +1196,17 @@ export function AttendanceSheet({ employeeId: propEmployeeId, hideBackButton = f
           <CardContent className="pt-0 space-y-3">
             {employee && (
               <div className="flex items-center gap-3">
-                {employee.photoUrl ? (
-                  <img
-                    src={
-                      employee.photoUrl.startsWith('http')
-                        ? employee.photoUrl
-                        : `${(import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1').replace('/api/v1', '')}${employee.photoUrl}`
-                    }
-                    alt={fullName}
-                    className="w-9 h-9 rounded-full object-cover shrink-0"
-                  />
-                ) : (
-                  <div className="w-9 h-9 rounded-full bg-[#EFF6FF] flex items-center justify-center text-[#2563EB] text-sm font-bold shrink-0">
+                <ProtectedImage
+                  imageRef={{ kind: 'employee', id: employee.id }}
+                  has={!!(employee.hasPhoto ?? employee.photoUrl)}
+                  alt={fullName}
+                  className="w-9 h-9 rounded-full object-cover shrink-0"
+                  fallback={(
+                    <div className="w-9 h-9 rounded-full bg-[#EFF6FF] flex items-center justify-center text-[#2563EB] text-sm font-bold shrink-0">
                     {initials}
                   </div>
-                )}
+                  )}
+                />
                 <div className="flex flex-wrap gap-x-5 gap-y-0.5 text-sm text-muted-foreground">
                   {employee.status && (
                     <Badge
@@ -1633,7 +1630,7 @@ export function AttendanceSheet({ employeeId: propEmployeeId, hideBackButton = f
                       <li key={d.id} className="flex items-center justify-between gap-2 border rounded px-2 py-1">
                         <span className="truncate">{d.name}</span>
                         <div className="flex items-center gap-2 shrink-0">
-                          {d.fileUrl && (
+                          {(d.hasFile ?? !!(d as any).fileUrl) && (
                             <button type="button" onClick={() => downloadProtectedDocument(d)}
                               className="text-xs text-blue-600 hover:underline inline-flex items-center gap-0.5">
                               <Download className="w-3 h-3" />{t('attendance.docs.download', { defaultValue: 'Download' })}

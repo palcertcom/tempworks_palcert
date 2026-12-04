@@ -35,6 +35,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { formatDate } from '../../../i18n/formatters';
 import { DateInput } from '../../components/ui/date-input';
 import { formatPhoneDisplay } from '../../data/phoneCodes';
+import { ProtectedImage } from '../../components/ui/protected-image';
 
 const getStatusColor = (status: string) => {
   switch (status?.toUpperCase()) {
@@ -747,9 +748,13 @@ export function CandidatesList() {
                     <TableCell>
                       <div className="flex items-center gap-3">
                         <div className="w-9 h-9 rounded-full overflow-hidden bg-blue-100 flex items-center justify-center shrink-0">
-                          {applicant.photoUrl
-                            ? <img src={resolveAssetUrl(applicant.photoUrl)} alt={applicant.firstName} className="w-full h-full object-cover" />
-                            : <span className="text-blue-600 text-sm font-semibold">{applicant.firstName?.[0]}{applicant.lastName?.[0]}</span>}
+                          <ProtectedImage
+                            imageRef={{ kind: 'applicant', id: applicant.id }}
+                            has={!!(applicant.hasPhoto ?? applicant.photoUrl)}
+                            alt={applicant.firstName}
+                            className="w-full h-full object-cover"
+                            fallback={<span className="text-blue-600 text-sm font-semibold">{applicant.firstName?.[0]}{applicant.lastName?.[0]}</span>}
+                          />
                         </div>
                         <div>
                           <div className="font-medium text-[#0F172A]">{applicant.firstName} {applicant.lastName}</div>

@@ -35,7 +35,7 @@ export function DocumentPreview() {
   const [verifying, setVerifying] = useState(false);
 
   // Phase 1.1-C (REV-026): preview bytes through the authorised file route.
-  const previewable = !!document?.fileUrl && !!id
+  const previewable = !!(document?.hasFile ?? !!(document as any)?.fileUrl) && !!id
     && (document?.mimeType === 'application/pdf' || String(document?.mimeType ?? '').startsWith('image/'));
   const preview = useProtectedFileUrl(previewable ? { kind: 'document', id: id! } : null);
   const downloadFile = () => {
@@ -166,7 +166,7 @@ export function DocumentPreview() {
               </Link>
             </Button>
           )}
-          <Button variant="outline" onClick={downloadFile} disabled={!document.fileUrl}>
+          <Button variant="outline" onClick={downloadFile} disabled={!(document.hasFile ?? !!(document as any).fileUrl)}>
             <Download className="w-4 h-4 me-2" />Download
           </Button>
           {canDelete('documents') && (
@@ -204,7 +204,7 @@ export function DocumentPreview() {
                 <FileText className="w-24 h-24 mx-auto text-muted-foreground mb-4" />
                 <p className="text-muted-foreground">{t('documents.preview.previewNotAvailable')}</p>
                 <p className="text-sm text-muted-foreground mt-2">{getDocumentDisplayName(document.name, document.documentType?.name)}</p>
-                <Button variant="outline" className="mt-4" onClick={downloadFile} disabled={!document.fileUrl}>
+                <Button variant="outline" className="mt-4" onClick={downloadFile} disabled={!(document.hasFile ?? !!(document as any).fileUrl)}>
                   <Download className="w-4 h-4 me-2" />{t('documents.preview.downloadToView')}
                 </Button>
               </div>

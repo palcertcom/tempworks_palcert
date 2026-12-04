@@ -22,10 +22,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../ui/dialog';
-import { authApi, authTenantApi, getCurrentUser, setCurrentUser, setTokens, notificationsApi, resolveAssetUrl, type AuthUser } from '../../services/api';
+import { authApi, authTenantApi, getCurrentUser, setCurrentUser, setTokens, notificationsApi, type AuthUser } from '../../services/api';
 import { useAuthContext } from '../../contexts/AuthContext';
 import { toast } from 'sonner';
 import { LanguageSwitcher } from '../../../i18n/LanguageSwitcher';
+import { useProtectedImage } from '../../services/protectedImages';
 
 // ── Notification bell dropdown ────────────────────────────────────────────────
 
@@ -456,7 +457,12 @@ export function Topbar() {
   const displayName = liveUser ? `${liveUser.firstName} ${liveUser.lastName}` : t('topbar.profile');
   const displayRole = liveUser?.role || '';
   const displayEmail = liveUser?.email || '';
-  const avatarUrl = liveUser?.photoUrl ? resolveAssetUrl(liveUser.photoUrl) : null;
+  // Phase 1.2 (BD-46): the avatar is private — fetched with the session and
+  // shown from a blob: URL; the cache is dropped on logout / tenant switch.
+  const avatarUrl = useProtectedImage(
+    liveUser?.id ? { kind: 'user', id: liveUser.id } : null,
+    !!((liveUser as any)?.hasPhoto ?? liveUser?.photoUrl),
+  );
   const avatarInitials = `${liveUser?.firstName?.[0] ?? ''}${liveUser?.lastName?.[0] ?? ''}`.toUpperCase() || '?';
 
   return (

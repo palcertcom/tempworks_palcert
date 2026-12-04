@@ -8,11 +8,11 @@ import { PDFDocument } from 'pdf-lib';
 import i18n from '../../../i18n';
 import { formatDate } from '../../../i18n/formatters';
 import { fetchProtectedFile } from '../../services/protectedFiles';
+import { protectedImageDataUrl } from '../../services/protectedImages';
 
 const tp = (k: string, opts?: Record<string, unknown>): string =>
   i18n.t(`employees.pdf.${k}`, { ns: 'pages', ...(opts ?? {}) }) as string;
 
-const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1').replace('/api/v1', '');
 
 const S = StyleSheet.create({
   page: { fontFamily: 'Helvetica', fontSize: 9, padding: 36, color: '#1a1a2e', backgroundColor: '#fff' },
@@ -148,16 +148,10 @@ export function EmployeePDF({ employee, photoDataUrl }: { employee: any; photoDa
 // bulk "Export PDFs" flow on the Employees list.
 export async function buildEmployeePdfBlob(employee: any, documents: any[] = []): Promise<Blob> {
   let photoDataUrl: string | undefined;
-  if (employee?.photoUrl) {
-    try {
-      const res = await fetch(employee.photoUrl?.startsWith('http') ? employee.photoUrl : `${API_BASE}${employee.photoUrl}`);
-      const blob = await res.blob();
-      photoDataUrl = await new Promise<string>(resolve => {
-        const r = new FileReader();
-        r.onload = () => resolve(r.result as string);
-        r.readAsDataURL(blob);
-      });
-    } catch { /* photo optional */ }
+  // Phase 1.2 (BD-46): the photo is private — fetched through the
+  // authenticated image route, never from the stored locator.
+  if (employee?.id && (employee.hasPhoto ?? employee.photoUrl)) {
+    photoDataUrl = (await protectedImageDataUrl({ kind: 'employee', id: employee.id })) ?? undefined;
   }
 
   const profileBlob = await pdf(<EmployeePDF employee={employee} photoDataUrl={photoDataUrl} />).toBlob();
