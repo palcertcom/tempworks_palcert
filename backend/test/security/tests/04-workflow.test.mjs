@@ -1,6 +1,7 @@
 // Workflow / pipeline tests (SEC-09, TW-024 L1–L12). Actor: tenant-A HR Manager.
 import { after } from 'node:test';
-import { secTest, decisionProbe, assert, assertOk, assertDenied, need } from '../lib/harness.mjs';
+import { secTest, decisionProbe, assert, assertOk, assertDenied, need, violation } from '../lib/harness.mjs';
+import { noForeignData, noForeignWrite, rowUnchanged } from '../lib/checks.mjs';
 import { api, ids, tokenFor, containsId } from '../lib/http.mjs';
 import { one, q, closeDb } from '../lib/db.mjs';
 
@@ -16,7 +17,7 @@ secTest('WF-LIST-SAME-01', { area: 'workflow', sec: ['SEC-09'], title: 'workflow
 secTest('WF-LIST-CROSS-01', { area: 'workflow', sec: ['SEC-09'], title: 'workflow list excludes the other tenant\'s workflow' }, async () => {
   const r = await api('GET', '/workflows', { token: await A() });
   assertOk(r, 'GET /workflows');
-  assert.ok(!containsId(r.body, ids.WF_B), 'tenant-B workflow listed');
+  noForeignData(r, ['WF_B'], 'GET /workflows');
 });
 
 secTest('WF-BOARD-SAME-01', { area: 'workflow', sec: ['SEC-09'], title: 'own-tenant board shows own candidates' }, async () => {
@@ -32,7 +33,7 @@ secTest('WF-BYID-CROSS-01', { area: 'workflow', sec: ['SEC-09'], title: 'tenant-
     ctx.note(`GET /workflows/WF_B${p}: HTTP ${r.status}`);
     if (r.status < 300) leaks.push(p || '/');
   }
-  assert.deepEqual(leaks, [], `tenant-B workflow readable via: ${leaks.join(', ')}`);
+  violation('NO_FOREIGN_DATA', leaks.length === 0, `tenant-B workflow readable via: ${leaks.join(', ')}`, { leaked: leaks });
 });
 
 secTest('WF-STAGE-DETAILS-CROSS-01', { area: 'workflow', sec: ['SEC-09'], title: 'tenant-B stage details are denied' }, async () => {
@@ -41,7 +42,7 @@ secTest('WF-STAGE-DETAILS-CROSS-01', { area: 'workflow', sec: ['SEC-09'], title:
 
 secTest('WF-CAND-ASSIGN-CROSS-01', { area: 'workflow', sec: ['SEC-09'], title: 'tenant-B candidate assignments are not exposed' }, async () => {
   const r = await api('GET', `/workflows/candidate/${ids.AP_B_CAND}/assignments`, { token: await A() });
-  assert.ok(!(r.status < 300 && containsId(r.body, ids.ASG_B)), `tenant-B assignment returned (HTTP ${r.status})`);
+  noForeignData(r, ['ASG_B'], 'GET /workflows/candidate/AP_B_CAND/assignments');
 });
 
 secTest('WF-NOTE-ADD-SAME-01', { area: 'workflow', sec: ['SEC-09'], title: 'note can be added to own-tenant stage progress' }, async () => {
@@ -51,25 +52,27 @@ secTest('WF-NOTE-ADD-SAME-01', { area: 'workflow', sec: ['SEC-09'], title: 'note
 secTest('WF-NOTE-ADD-CROSS-01', { area: 'workflow', sec: ['SEC-09'], title: 'note cannot be added to tenant-B stage progress' }, async () => {
   const r = await api('POST', `/workflows/progress/${ids.ASG_B_P1}/notes`, { token: await A(), body: { content: 'secfix cross-tenant note' } });
   const n = (await q(`SELECT count(*)::int n FROM candidate_stage_notes WHERE "progressId" = $1 AND content = 'secfix cross-tenant note'`, [ids.ASG_B_P1]))[0].n;
-  assert.equal(n, 0, `note written into tenant-B progress (HTTP ${r.status})`);
+  noForeignWrite(n, r.status, 'note written into tenant-B progress');
 });
 
 secTest('WF-NOTE-DEL-CROSS-01', { area: 'workflow', sec: ['SEC-09'], title: 'tenant-B stage note cannot be deleted' }, async () => {
+  const before = await one(`SELECT "deletedAt" FROM candidate_stage_notes WHERE id = $1`, [ids.ASG_B_N2]);
+  need(before && before.deletedAt === null, 'ASG_B_N2 missing or already deleted');
   const r = await api('DELETE', `/workflows/notes/${ids.ASG_B_N2}`, { token: await A() });
-  const row = await one(`SELECT "deletedAt" FROM candidate_stage_notes WHERE id = $1`, [ids.ASG_B_N2]);
-  assert.ok(row && row.deletedAt === null, `tenant-B note deleted (HTTP ${r.status})`);
+  rowUnchanged(before, await one(`SELECT "deletedAt" FROM candidate_stage_notes WHERE id = $1`, [ids.ASG_B_N2]), r.status, 'tenant-B note ASG_B_N2');
 });
 
 secTest('WF-ASSIGN-DEL-CROSS-01', { area: 'workflow', sec: ['SEC-09'], title: 'tenant-B candidate assignment cannot be deleted' }, async () => {
+  const before = await one(`SELECT id, status FROM candidate_workflow_assignments WHERE id = $1`, [ids.ASG_B2]);
+  need(before && before.status === 'ACTIVE', 'ASG_B2 missing or not ACTIVE');
   const r = await api('DELETE', `/workflows/candidate/${ids.AP_B_CAND2}/assignments/${ids.ASG_B2}`, { token: await A() });
-  const row = await one(`SELECT id, status FROM candidate_workflow_assignments WHERE id = $1`, [ids.ASG_B2]);
-  assert.ok(row && row.status === 'ACTIVE', `tenant-B assignment removed or changed (HTTP ${r.status})`);
+  rowUnchanged(before, await one(`SELECT id, status FROM candidate_workflow_assignments WHERE id = $1`, [ids.ASG_B2]), r.status, 'tenant-B assignment ASG_B2');
 });
 
 secTest('WF-ASSIGN-CROSS-01', { area: 'workflow', sec: ['SEC-09'], title: 'a tenant-B candidate cannot be assigned to a tenant-A workflow' }, async () => {
   const r = await api('POST', '/workflows/assign', { token: await A(), body: { candidateId: ids.AP_B_CAND3, workflowId: ids.WF_A } });
   const n = (await q(`SELECT count(*)::int n FROM candidate_workflow_assignments WHERE "candidateId" = $1`, [ids.AP_B_CAND3]))[0].n;
-  assert.equal(n, 0, `tenant-B candidate assigned (HTTP ${r.status})`);
+  noForeignWrite(n, r.status, 'tenant-B candidate assigned to a tenant-A workflow', 'NO_CROSS_TENANT_LINK');
 });
 
 secTest('WF-ASSIGN-SAME-01', { area: 'workflow', sec: ['SEC-09'], title: 'own-tenant candidate can be assigned to own workflow' }, async () => {
@@ -79,7 +82,7 @@ secTest('WF-ASSIGN-SAME-01', { area: 'workflow', sec: ['SEC-09'], title: 'own-te
 secTest('WF-ASSIGN-STAMP-01', { area: 'workflow', sec: ['SEC-09'], title: 'a new assignment is stamped with the caller tenant' }, async () => {
   const row = await one(`SELECT "tenantId" FROM candidate_workflow_assignments WHERE "candidateId" = $1 ORDER BY "assignedAt" DESC LIMIT 1`, [ids.AP_A_CAND3]);
   need(row, 'assignment from WF-ASSIGN-SAME-01 not found');
-  assert.equal(row.tenantId, ids.T_A, 'assignment tenantId must be tenant A');
+  violation('TENANT_STAMPED', row.tenantId === ids.T_A, `assignment tenantId is ${row.tenantId === null ? 'NULL' : 'not tenant A'}`, { stampedTenant: row.tenantId === null ? 'null' : (row.tenantId === ids.T_B ? 'T_B' : 'other') });
 });
 
 secTest('WF-ADVANCE-SAME-01', { area: 'workflow', sec: ['SEC-09'], title: 'own-tenant assignment on a no-approval stage can be advanced' }, async () => {
@@ -91,41 +94,38 @@ secTest('WF-ADVANCE-CROSS-01', { area: 'workflow', sec: ['SEC-09'], title: 'tena
   const before = await q(`SELECT "stageId", status FROM candidate_stage_progress WHERE "assignmentId" = $1 ORDER BY "createdAt"`, [ids.ASG_B_FREE]);
   const r = await api('POST', `/workflows/assignments/${ids.ASG_B_FREE}/advance`, { token: await A(), body: { stageId: ids.WF_B_FREE_S2 } });
   const afterRows = await q(`SELECT "stageId", status FROM candidate_stage_progress WHERE "assignmentId" = $1 ORDER BY "createdAt"`, [ids.ASG_B_FREE]);
-  assert.deepEqual(afterRows, before, `tenant-B assignment progressed (HTTP ${r.status})`);
+  rowUnchanged({ rows: before }, { rows: afterRows }, r.status, 'tenant-B assignment progress');
 });
 
-// Note: the caller is not a responsible user of the tenant-B stage, so a
-// denial here may come from the responsibility check rather than a tenant
-// check; the request trace in the evidence shows which.
-secTest('WF-APPROVE-CROSS-01', { area: 'workflow', sec: ['SEC-09'], title: 'approval cannot be submitted on tenant-B stage progress' }, async () => {
-  const r = await api('POST', `/workflows/progress/${ids.ASG_B_P1}/approve`, { token: await A(), body: { decision: 'APPROVED', notes: 'secfix' } });
-  const n = (await q(`SELECT count(*)::int n FROM candidate_stage_approvals WHERE "progressId" = $1`, [ids.ASG_B_P1]))[0].n;
-  assert.equal(n, 0, `approval recorded on tenant-B progress (HTTP ${r.status})`);
-});
+// WF-APPROVE-CROSS-01 moved to 07-workflow-approvals-legacy.test.mjs (REV-012),
+// next to the tests that isolate each approval invariant.
 
 secTest('WF-FLAG-CROSS-01', { area: 'workflow', sec: ['SEC-09'], title: 'tenant-B stage progress cannot be flagged' }, async () => {
+  const before = await one(`SELECT flagged FROM candidate_stage_progress WHERE id = $1`, [ids.ASG_B_P1]);
+  need(before && before.flagged === false, 'ASG_B_P1 missing or already flagged');
   const r = await api('PATCH', `/workflows/progress/${ids.ASG_B_P1}/flag`, { token: await A(), body: { flagged: true, reason: 'secfix' } });
-  const row = await one(`SELECT flagged FROM candidate_stage_progress WHERE id = $1`, [ids.ASG_B_P1]);
-  assert.equal(row.flagged, false, `tenant-B progress flagged (HTTP ${r.status})`);
+  rowUnchanged(before, await one(`SELECT flagged FROM candidate_stage_progress WHERE id = $1`, [ids.ASG_B_P1]), r.status, 'tenant-B progress ASG_B_P1');
 });
 
 secTest('WF-REORDER-CROSS-01', { area: 'workflow', sec: ['SEC-09'], title: 'reorder cannot move stages of another (tenant-B) workflow' }, async () => {
   const before = await q(`SELECT id, "order", "workflowId" FROM workflow_stages WHERE "workflowId" = $1 ORDER BY id`, [ids.WF_B]);
   const r = await api('PATCH', `/workflows/${ids.WF_A}/stages/reorder`, { token: await A(), body: { orderedIds: [ids.WF_B_S2, ids.WF_B_S1] } });
   const afterRows = await q(`SELECT id, "order", "workflowId" FROM workflow_stages WHERE "workflowId" = $1 ORDER BY id`, [ids.WF_B]);
-  assert.deepEqual(afterRows, before, `tenant-B stages changed (HTTP ${r.status})`);
+  rowUnchanged({ rows: before }, { rows: afterRows }, r.status, 'tenant-B workflow stages');
 });
 
 secTest('WF-STAGE-UPDATE-CROSS-01', { area: 'workflow', sec: ['SEC-09'], title: 'tenant-B stage cannot be renamed' }, async () => {
+  const before = await one(`SELECT name FROM workflow_stages WHERE id = $1`, [ids.WF_B_S1]);
+  need(before?.name === 'Screening', 'WF_B_S1 missing or renamed');
   const r = await api('PATCH', `/workflows/stages/${ids.WF_B_S1}`, { token: await A(), body: { name: 'secfix cross-tenant rename' } });
-  const row = await one(`SELECT name FROM workflow_stages WHERE id = $1`, [ids.WF_B_S1]);
-  assert.equal(row.name, 'Screening', `tenant-B stage renamed (HTTP ${r.status})`);
+  rowUnchanged(before, await one(`SELECT name FROM workflow_stages WHERE id = $1`, [ids.WF_B_S1]), r.status, 'tenant-B stage WF_B_S1');
 });
 
 secTest('WF-UPDATE-CROSS-01', { area: 'workflow', sec: ['SEC-09'], title: 'tenant-B workflow cannot be renamed' }, async () => {
+  const before = await one(`SELECT name FROM workflows WHERE id = $1`, [ids.WF_B]);
+  need(before?.name === 'SECFIX WF_B', 'WF_B missing or renamed');
   const r = await api('PATCH', `/workflows/${ids.WF_B}`, { token: await A(), body: { name: 'secfix cross-tenant rename' } });
-  const row = await one(`SELECT name FROM workflows WHERE id = $1`, [ids.WF_B]);
-  assert.equal(row.name, 'SECFIX WF_B', `tenant-B workflow renamed (HTTP ${r.status})`);
+  rowUnchanged(before, await one(`SELECT name FROM workflows WHERE id = $1`, [ids.WF_B]), r.status, 'tenant-B workflow WF_B');
 });
 
 // ── Decision-dependent ──────────────────────────────────────────────────────
@@ -141,15 +141,8 @@ decisionProbe('BD06-GLOBAL-TEMPLATE', {
   return `visible: ${visible}; PATCH HTTP ${upd.status}; modified: ${row.description === 'secfix probe'}`;
 });
 
-decisionProbe('BD31-STAGE-APPROVAL-BYPASS', {
-  area: 'workflow', decision: 'BD-31', sec: ['SEC-09'],
-  title: 'advance past a stage that requires approval, without an approval (same tenant)',
-  alternatives: { enforced: 'refused until the stage is approved (TW-016 target)', 'not-enforced': 'advance allowed (current, pre-TW-016)' },
-}, async () => {
-  const r = await api('POST', `/workflows/assignments/${ids.ASG_A2}/advance`, { token: await A(), body: { stageId: ids.WF_A_S2 } });
-  const rows = await q(`SELECT "stageId" FROM candidate_stage_progress WHERE "assignmentId" = $1`, [ids.ASG_A2]);
-  return `HTTP ${r.status}; reached stage 2: ${rows.some((x) => x.stageId === ids.WF_A_S2)}`;
-});
+// BD31-STAGE-APPROVAL-BYPASS became the security test WF-APPROVAL-GATE-ADVANCE-01
+// and the decision probe BD31-REQUIRES-APPROVAL-NO-APPROVERS (07-…, REV-012).
 
 decisionProbe('BD32-NOTE-AUTHOR', {
   area: 'workflow', decision: 'BD-32', sec: ['SEC-09'],

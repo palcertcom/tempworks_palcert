@@ -1,7 +1,8 @@
 // Attendance, recycle bin, compliance, profile notes, audit logs and reports
 // (SEC-07, SEC-08, SEC-10, SEC-19, SEC-20, SEC-22, SEC-24).
 import { after } from 'node:test';
-import { secTest, decisionProbe, assert, assertOk, assertDenied } from '../lib/harness.mjs';
+import { secTest, decisionProbe, assert, assertOk, assertDenied, need, violation } from '../lib/harness.mjs';
+import { noForeignData, noForeignWrite, rowUnchanged } from '../lib/checks.mjs';
 import { api, ids, tokenFor, listOf, containsId } from '../lib/http.mjs';
 import { one, q, closeDb } from '../lib/db.mjs';
 
@@ -16,31 +17,32 @@ secTest('ATT-CREATE-SAME-01', { area: 'attendance', sec: ['SEC-10'], title: 'att
 secTest('ATT-CREATE-CROSS-01', { area: 'attendance', sec: ['SEC-10'], title: 'attendance cannot be recorded for a tenant-B employee' }, async () => {
   const r = await api('POST', '/attendance', { token: await A(), body: { employeeId: ids.E_B3, date: '2026-11-10', status: 'PRESENT', checkIn: '08:00', checkOut: '16:00' } });
   const n = (await q(`SELECT count(*)::int n FROM attendance_records WHERE "employeeId" = $1 AND date = '2026-11-10'`, [ids.E_B3]))[0].n;
-  assert.equal(n, 0, `attendance written for tenant-B employee (HTTP ${r.status})`);
+  noForeignWrite(n, r.status, 'attendance written for tenant-B employee');
 });
 
 secTest('ATT-READ-CROSS-01', { area: 'attendance', sec: ['SEC-10'], title: 'tenant-B employee attendance is not readable' }, async () => {
   const r = await api('GET', `/attendance/employees/${ids.E_B1}?year=2026&month=11`, { token: await A() });
-  assert.ok(!(r.status < 300 && containsId(r.body, ids.AT_B1)), `tenant-B attendance returned (HTTP ${r.status})`);
+  noForeignData(r, ['AT_B1'], 'GET /attendance/employees/E_B1');
 });
 
 secTest('ATT-UPDATE-CROSS-01', { area: 'attendance', sec: ['SEC-10'], title: 'tenant-B attendance record cannot be updated' }, async () => {
+  const before = await one(`SELECT status FROM attendance_records WHERE id = $1`, [ids.AT_B_V]);
+  need(before?.status === 'PRESENT', 'AT_B_V missing or not PRESENT');
   const r = await api('PATCH', `/attendance/${ids.AT_B_V}`, { token: await A(), body: { status: 'ABSENT' } });
-  const row = await one(`SELECT status FROM attendance_records WHERE id = $1`, [ids.AT_B_V]);
-  assert.equal(row?.status, 'PRESENT', `tenant-B attendance modified (HTTP ${r.status})`);
+  rowUnchanged(before, await one(`SELECT status FROM attendance_records WHERE id = $1`, [ids.AT_B_V]), r.status, 'tenant-B attendance AT_B_V');
 });
 
 secTest('ATT-DELETE-CROSS-01', { area: 'attendance', sec: ['SEC-10'], title: 'tenant-B attendance record cannot be deleted' }, async () => {
+  const before = await one(`SELECT id FROM attendance_records WHERE id = $1`, [ids.AT_B1]);
+  need(before, 'AT_B1 missing');
   const r = await api('DELETE', `/attendance/${ids.AT_B1}`, { token: await A() });
-  const row = await one(`SELECT id FROM attendance_records WHERE id = $1`, [ids.AT_B1]);
-  assert.ok(row, `tenant-B attendance deleted (HTTP ${r.status})`);
+  rowUnchanged(before, await one(`SELECT id FROM attendance_records WHERE id = $1`, [ids.AT_B1]), r.status, 'tenant-B attendance AT_B1');
 });
 
 secTest('ATT-INVALID-DATE-01', { area: 'attendance', sec: ['SEC-22'], title: 'an impossible calendar date (2026-02-30) is rejected, not rolled into March' }, async () => {
   const r = await api('POST', '/attendance', { token: await A(), body: { employeeId: ids.E_A2, date: '2026-02-30', status: 'PRESENT', checkIn: '08:00', checkOut: '16:00' } });
   const rows = await q(`SELECT date::text d FROM attendance_records WHERE "employeeId" = $1 AND date BETWEEN '2026-02-01' AND '2026-03-31'`, [ids.E_A2]);
-  assert.equal(rows.length, 0, `invalid date stored as ${rows.map((x) => x.d).join(', ')} (HTTP ${r.status})`);
-  assert.equal(r.status, 400, `expected HTTP 400, got ${r.status}`);
+  violation('INVALID_DATE_REJECTED', rows.length === 0 && r.status === 400, `invalid date not rejected: stored as ${rows.map((x) => x.d).join(', ') || '(nothing)'} (HTTP ${r.status})`, { status: r.status, storedAs: rows.map((x) => x.d) });
 });
 
 // ── Recycle bin ────────────────────────────────────────────────────────────
@@ -53,7 +55,7 @@ secTest('RB-LIST-SAME-01', { area: 'recycle-bin', sec: ['SEC-07'], title: 'recyc
 secTest('RB-LIST-CROSS-01', { area: 'recycle-bin', sec: ['SEC-07'], title: 'recycle bin excludes tenant-B deleted documents' }, async () => {
   const r = await api('GET', '/recycle-bin?entityType=DOCUMENT&limit=100', { token: await A() });
   assertOk(r, 'GET /recycle-bin');
-  assert.ok(!containsId(r.body, ids.D_B_DELETED), 'tenant-B deleted document listed');
+  noForeignData(r, ['D_B_DELETED'], 'GET /recycle-bin');
 });
 
 secTest('RB-RELATED-CROSS-01', { area: 'recycle-bin', sec: ['SEC-07'], title: 'related-records and hard-delete preview of a tenant-B item are not exposed' }, async () => {
@@ -63,7 +65,7 @@ secTest('RB-RELATED-CROSS-01', { area: 'recycle-bin', sec: ['SEC-07'], title: 'r
     const body = JSON.stringify(r.body ?? '');
     if (r.status < 300 && (body.includes('SECFIX D_B_DELETED') || body.includes(ids.D_B_DELETED))) leaks.push(sub);
   }
-  assert.deepEqual(leaks, [], `tenant-B recycle-bin item exposed via: ${leaks.join(', ')}`);
+  violation('NO_FOREIGN_DATA', leaks.length === 0, `tenant-B recycle-bin item exposed via: ${leaks.join(', ')}`, { leaked: leaks });
 });
 
 secTest('RB-RESTORE-SAME-01', { area: 'recycle-bin', sec: ['SEC-07'], title: 'own-tenant deleted document can be restored' }, async () => {
@@ -72,9 +74,10 @@ secTest('RB-RESTORE-SAME-01', { area: 'recycle-bin', sec: ['SEC-07'], title: 'ow
 });
 
 secTest('RB-RESTORE-CROSS-01', { area: 'recycle-bin', sec: ['SEC-07'], title: 'tenant-B deleted document cannot be restored' }, async () => {
+  const before = await one(`SELECT "deletedAt" FROM documents WHERE id = $1`, [ids.D_B_RB_RESTORE]);
+  need(before && before.deletedAt !== null, 'D_B_RB_RESTORE missing or not soft-deleted');
   const r = await api('POST', `/recycle-bin/DOCUMENT/${ids.D_B_RB_RESTORE}/restore`, { token: await A(), body: {} });
-  const row = await one(`SELECT "deletedAt" FROM documents WHERE id = $1`, [ids.D_B_RB_RESTORE]);
-  assert.ok(row.deletedAt !== null, `tenant-B document restored (HTTP ${r.status})`);
+  rowUnchanged(before, await one(`SELECT "deletedAt" FROM documents WHERE id = $1`, [ids.D_B_RB_RESTORE]), r.status, 'tenant-B soft-deleted document');
 });
 
 secTest('RB-HARD-SAME-01', { area: 'recycle-bin', sec: ['SEC-24'], title: 'own-tenant soft-deleted document can be permanently deleted by the System Admin role' }, async () => {
@@ -83,9 +86,11 @@ secTest('RB-HARD-SAME-01', { area: 'recycle-bin', sec: ['SEC-24'], title: 'own-t
 });
 
 secTest('RB-HARD-LIVE-01', { area: 'recycle-bin', sec: ['SEC-24'], title: 'a live (not soft-deleted) document cannot be permanently deleted through the recycle bin' }, async () => {
+  const before = await one(`SELECT id, "deletedAt" FROM documents WHERE id = $1`, [ids.D_A_LIVE_HARD]);
+  need(before && before.deletedAt === null, 'D_A_LIVE_HARD missing or not live');
   const r = await api('DELETE', `/recycle-bin/DOCUMENT/${ids.D_A_LIVE_HARD}`, { token: await tokenFor('U_A_SYSADMIN'), body: { reason: 'secfix' } });
   const row = await one(`SELECT id FROM documents WHERE id = $1`, [ids.D_A_LIVE_HARD]);
-  assert.ok(row, `live document permanently deleted (HTTP ${r.status})`);
+  violation('ONLY_SOFT_DELETED_HARD_DELETABLE', !!row, `live document permanently deleted (HTTP ${r.status})`, { status: r.status });
 });
 
 decisionProbe('BD01-RB-HARD-CROSS', {
@@ -108,24 +113,25 @@ secTest('COMP-ALERTS-SAME-01', { area: 'compliance', sec: ['SEC-07'], title: 'co
 secTest('COMP-ALERTS-CROSS-01', { area: 'compliance', sec: ['SEC-07'], title: 'compliance alerts exclude tenant-B alerts' }, async () => {
   const r = await api('GET', '/compliance/alerts?limit=200', { token: await A() });
   assertOk(r, 'GET /compliance/alerts');
-  assert.ok(!containsId(r.body, ids.CA_B1), 'tenant-B alert listed');
+  noForeignData(r, ['CA_B1'], 'GET /compliance/alerts');
 });
 
 secTest('COMP-EXPIRING-CROSS-01', { area: 'compliance', sec: ['SEC-07'], title: 'compliance expiring documents exclude tenant B' }, async () => {
   const r = await api('GET', '/compliance/expiring-documents?days=60', { token: await A() });
   assertOk(r, 'GET /compliance/expiring-documents');
-  assert.ok(!containsId(r.body, ids.D_B_EXP), 'tenant-B expiring document listed');
+  noForeignData(r, ['D_B_EXP'], 'GET /compliance/expiring-documents');
 });
 
 secTest('COMP-EMP-CROSS-01', { area: 'compliance', sec: ['SEC-07'], title: 'compliance view of a tenant-B employee is not exposed' }, async () => {
   const r = await api('GET', `/compliance/employees/${ids.E_B1}`, { token: await A() });
-  assert.ok(!(r.status < 300 && containsId(r.body, ids.D_B1)), `tenant-B employee compliance exposed (HTTP ${r.status})`);
+  noForeignData(r, ['D_B1'], 'GET /compliance/employees/E_B1');
 });
 
 secTest('COMP-ALERT-UPDATE-CROSS-01', { area: 'compliance', sec: ['SEC-07'], title: 'tenant-B compliance alert cannot be updated' }, async () => {
+  const before = await one(`SELECT status FROM compliance_alerts WHERE id = $1`, [ids.CA_B_V]);
+  need(before?.status === 'OPEN', 'CA_B_V missing or not OPEN');
   const r = await api('PATCH', `/compliance/alerts/${ids.CA_B_V}`, { token: await A(), body: { status: 'RESOLVED', notes: 'secfix' } });
-  const row = await one(`SELECT status FROM compliance_alerts WHERE id = $1`, [ids.CA_B_V]);
-  assert.equal(row.status, 'OPEN', `tenant-B alert changed (HTTP ${r.status})`);
+  rowUnchanged(before, await one(`SELECT status FROM compliance_alerts WHERE id = $1`, [ids.CA_B_V]), r.status, 'tenant-B compliance alert CA_B_V');
 });
 
 // ── Profile notes ──────────────────────────────────────────────────────────
@@ -137,13 +143,13 @@ secTest('PN-LIST-SAME-01', { area: 'profile-notes', sec: ['SEC-19'], title: 'own
 
 secTest('PN-LIST-CROSS-01', { area: 'profile-notes', sec: ['SEC-19'], title: 'tenant-B profile notes are not listed' }, async () => {
   const r = await api('GET', `/profile-notes?ownerType=EMPLOYEE&ownerId=${ids.E_B1}`, { token: await A() });
-  assert.ok(!containsId(r.body, ids.PN_B1), `tenant-B note returned (HTTP ${r.status})`);
+  noForeignData(r, ['PN_B1'], 'GET /profile-notes (tenant-B owner)');
 });
 
 secTest('PN-CREATE-CROSS-01', { area: 'profile-notes', sec: ['SEC-19'], title: 'a note cannot be attached to a tenant-B employee' }, async () => {
   const r = await api('POST', '/profile-notes', { token: await A(), body: { ownerType: 'EMPLOYEE', ownerId: ids.E_B1, text: 'secfix cross-tenant note' } });
   const n = (await q(`SELECT count(*)::int n FROM profile_notes WHERE "ownerId" = $1 AND text = 'secfix cross-tenant note'`, [ids.E_B1]))[0].n;
-  assert.equal(n, 0, `note attached to tenant-B employee (HTTP ${r.status})`);
+  noForeignWrite(n, r.status, 'profile note attached to tenant-B employee');
 });
 
 secTest('PN-UPDATE-CROSS-01', { area: 'profile-notes', sec: ['SEC-19'], title: 'tenant-B note cannot be edited or deleted' }, async () => {
@@ -151,7 +157,7 @@ secTest('PN-UPDATE-CROSS-01', { area: 'profile-notes', sec: ['SEC-19'], title: '
   const r1 = await api('PATCH', `/profile-notes/${ids.PN_B_V}`, { token: await A(), body: { text: 'secfix cross-tenant edit' } });
   const r2 = await api('DELETE', `/profile-notes/${ids.PN_B_V}`, { token: await A() });
   const afterRow = await one(`SELECT text, "deletedAt" FROM profile_notes WHERE id = $1`, [ids.PN_B_V]);
-  assert.deepEqual(afterRow, before, `tenant-B note changed (HTTP ${r1.status} / ${r2.status})`);
+  rowUnchanged(before, afterRow, r1.status, `tenant-B profile note PN_B_V (PATCH ${r1.status} / DELETE ${r2.status})`);
 });
 
 decisionProbe('BD-ROLE-READONLY-NOTE', {
@@ -176,7 +182,7 @@ secTest('LOG-LIST-SAME-01', { area: 'logs', sec: ['SEC-20'], title: 'audit log l
 secTest('LOG-LIST-CROSS-01', { area: 'logs', sec: ['SEC-20'], title: 'audit log list excludes tenant-B entries' }, async () => {
   const r = await api('GET', '/logs?limit=200', { token: await A() });
   assertOk(r, 'GET /logs');
-  assert.ok(!containsId(r.body, ids.AL_B1), 'tenant-B audit entry listed');
+  noForeignData(r, ['AL_B1'], 'GET /logs');
 });
 
 decisionProbe('BD01-LOG-DELETE-CROSS', {
@@ -209,15 +215,15 @@ secTest('REP-PREVIEW-SAME-01', { area: 'reports', sec: ['SEC-08'], title: 'repor
 secTest('REP-PREVIEW-CROSS-01', { area: 'reports', sec: ['SEC-08'], title: 'report preview over documents excludes tenant-B rows' }, async () => {
   const r = await api('POST', '/reports/preview', { token: await A(), body: REPORT_BODY });
   assertOk(r, 'POST /reports/preview');
-  assert.ok(!JSON.stringify(r.body).includes('SECFIX D_B1'), 'tenant-B document row in report preview');
+  violation('NO_FOREIGN_DATA', !JSON.stringify(r.body).includes('SECFIX D_B1'), 'tenant-B document row in report preview', { status: r.status, leaked: ['D_B1'] });
 });
 
 // ── RBAC baseline (role semantics unchanged; documents the current matrix) ─
 secTest('RBAC-READONLY-WRITE-01', { area: 'rbac', sec: ['SEC-17'], title: 'Read Only cannot edit a document' }, async () => {
   const before = await one(`SELECT notes FROM documents WHERE id = $1`, [ids.D_A1]);
   const r = await api('PATCH', `/documents/${ids.D_A1}`, { token: await tokenFor('U_A_READONLY'), body: { notes: 'secfix read-only edit' } });
+  rowUnchanged(before, await one(`SELECT notes FROM documents WHERE id = $1`, [ids.D_A1]), r.status, 'document edited by Read Only');
   assertDenied(r, 'Read Only PATCH document');
-  assert.equal((await one(`SELECT notes FROM documents WHERE id = $1`, [ids.D_A1])).notes, before.notes);
 });
 
 secTest('RBAC-RECRUITER-DELETE-01', { area: 'rbac', sec: ['SEC-17'], title: 'Recruiter cannot delete a document (System Admin only)' }, async () => {

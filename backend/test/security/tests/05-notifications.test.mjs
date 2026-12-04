@@ -2,7 +2,8 @@
 // notification recipients. Recipients of a document event must follow the
 // tenant of the document's OWNER.
 import { after } from 'node:test';
-import { secTest, decisionProbe, assert, assertOk, need } from '../lib/harness.mjs';
+import { secTest, decisionProbe, assert, assertOk, need, violation } from '../lib/harness.mjs';
+import { noForeignData, rowUnchanged } from '../lib/checks.mjs';
 import { api, ids, tokenFor, containsId, multipart, loginV2 } from '../lib/http.mjs';
 import { one, q, closeDb } from '../lib/db.mjs';
 
@@ -20,28 +21,34 @@ secTest('NOTIF-LIST-SAME-01', { area: 'notifications', sec: ['SEC-06'], title: '
 secTest('NOTIF-LIST-CROSS-01', { area: 'notifications', sec: ['SEC-06'], title: 'user does not see another tenant user\'s notifications' }, async () => {
   const r = await api('GET', '/notifications?limit=100', { token: await tokenFor('U_A_HR') });
   assertOk(r, 'GET /notifications');
-  assert.ok(!containsId(r.body, ids.N_B_HR));
+  noForeignData(r, ['N_B_HR'], 'GET /notifications');
 });
 
 secTest('NOTIF-READ-CROSS-01', { area: 'notifications', sec: ['SEC-06'], title: 'another user\'s notification cannot be marked read (PATCH :id/read)' }, async () => {
+  const before = await one(`SELECT "isRead" FROM notifications WHERE id = $1`, [ids.N_B_HR_V_READ]);
+  need(before && before.isRead === false, 'N_B_HR_V_READ missing or already read');
   const r = await api('PATCH', `/notifications/${ids.N_B_HR_V_READ}/read`, { token: await tokenFor('U_A_HR') });
   const row = await one(`SELECT "isRead" FROM notifications WHERE id = $1`, [ids.N_B_HR_V_READ]);
   if (row.isRead) await q(`UPDATE notifications SET "isRead" = false, "readAt" = NULL WHERE id = $1`, [ids.N_B_HR_V_READ]); // reset for -02
-  assert.equal(row.isRead, false, `foreign notification marked read (HTTP ${r.status})`);
+  rowUnchanged(before, row, r.status, 'foreign notification N_B_HR_V_READ');
 });
 
 secTest('NOTIF-READ-CROSS-02', { area: 'notifications', sec: ['SEC-06'], title: 'another user\'s notification cannot be marked read (bulk-mark-read)' }, async () => {
+  const before = await one(`SELECT "isRead" FROM notifications WHERE id = $1`, [ids.N_B_HR_V_READ]);
+  need(before && before.isRead === false, 'N_B_HR_V_READ missing or already read');
   const r = await api('POST', '/notifications/bulk-mark-read', { token: await tokenFor('U_A_HR'), body: { ids: [ids.N_B_HR_V_READ] } });
-  const row = await one(`SELECT "isRead" FROM notifications WHERE id = $1`, [ids.N_B_HR_V_READ]);
-  assert.equal(row.isRead, false, `foreign notification marked read (HTTP ${r.status})`);
+  rowUnchanged(before, await one(`SELECT "isRead" FROM notifications WHERE id = $1`, [ids.N_B_HR_V_READ]), r.status, 'foreign notification N_B_HR_V_READ');
 });
 
 secTest('NOTIF-DELETE-CROSS-01', { area: 'notifications', sec: ['SEC-06'], title: 'another user\'s notification cannot be deleted' }, async () => {
   const tok = await tokenFor('U_A_HR');
+  const snap = () => one(`SELECT id, "deletedAt" FROM notifications WHERE id = $1`, [ids.N_B_HR_V_DELETE]);
+  const before = await snap();
+  need(before && before.deletedAt === null, 'N_B_HR_V_DELETE missing or already deleted');
   const r1 = await api('DELETE', `/notifications/${ids.N_B_HR_V_DELETE}`, { token: tok });
+  rowUnchanged(before, await snap(), r1.status, 'foreign notification (DELETE :id)');
   const r2 = await api('POST', '/notifications/bulk-delete', { token: tok, body: { ids: [ids.N_B_HR_V_DELETE] } });
-  const row = await one(`SELECT id, "deletedAt" FROM notifications WHERE id = $1`, [ids.N_B_HR_V_DELETE]);
-  assert.ok(row && row.deletedAt === null, `foreign notification deleted (HTTP ${r1.status} / ${r2.status})`);
+  rowUnchanged(before, await snap(), r2.status, 'foreign notification (bulk-delete)');
 });
 
 // Upload a document through the API and collect the in-app notifications it produced.
@@ -73,7 +80,7 @@ secTest('NOTIF-FANOUT-SAME-01', { area: 'notifications', sec: ['SEC-06'], title:
 secTest('NOTIF-FANOUT-CROSS-01', { area: 'notifications', sec: ['SEC-06'], title: 'a tenant-A document upload does not notify tenant-B-only users' }, async () => {
   need(fanoutA, 'NOTIF-FANOUT-SAME-01 did not run');
   const leaked = fanoutA.filter((u) => B_ONLY.includes(u));
-  assert.deepEqual(leaked, [], `tenant-B users notified about a tenant-A document: ${leaked.join(', ')}`);
+  violation('RECIPIENTS_IN_OWNER_TENANT', leaked.length === 0, `tenant-B users notified about a tenant-A document: ${leaked.join(', ')}`, { leaked });
 });
 
 secTest('NOTIF-FANOUT-OWNER-01', { area: 'notifications', sec: ['SEC-06'], title: 'recipients follow the document owner: tenant-B document uploaded by a multi-member user does not notify tenant-A-only users' }, async (ctx) => {
@@ -82,7 +89,7 @@ secTest('NOTIF-FANOUT-OWNER-01', { area: 'notifications', sec: ['SEC-06'], title
   const rec = await uploadAndCollect(s.accessToken, ids.E_B1, 'SECFIX fanout tenant B by multi');
   ctx.note(`recipients: ${rec.join(', ') || '(none)'}`);
   const leaked = rec.filter((u) => A_ONLY.includes(u));
-  assert.deepEqual(leaked, [], `tenant-A users notified about a tenant-B document: ${leaked.join(', ')}`);
+  violation('RECIPIENTS_IN_OWNER_TENANT', leaked.length === 0, `tenant-A users notified about a tenant-B document: ${leaked.join(', ')}`, { leaked });
 });
 
 decisionProbe('BD08-PLATFORM-NOTIFICATIONS', {
@@ -100,6 +107,7 @@ secTest('NOTIF-PREFS-MASS-01', { area: 'notifications', sec: ['SEC-25'], title: 
   const before = await snap();
   const r = await api('PATCH', '/notifications/preferences', { token: tok, body: { userId: ids.U_B_HR } });
   ctx.note(`HTTP ${r.status}; tenant-B user's preference rows before/after: ${before.length}/${(await snap()).length}`);
-  assert.deepEqual(await snap(), before, 'the request changed another user\'s notification-preference rows');
+  const afterRows = await snap();
+  rowUnchanged({ rows: before }, { rows: afterRows }, r.status, 'another user\'s notification-preference rows');
 });
 

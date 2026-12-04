@@ -8,6 +8,7 @@
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import { IDS_FILE, readEnvFile } from './paths.mjs';
+import { FixtureError, InfraError } from './classify.mjs';
 
 let rr = 1;
 function nextSource() { rr = (rr % 253) + 1; return `127.0.0.${rr + 1}`; }
@@ -19,8 +20,9 @@ export function baseUrl() {
   return process.env.SECFIX_BASE || `http://127.0.0.1:${process.env.SECFIX_PORT || 39123}`;
 }
 
-function once(method, path, { token, body, headers = {}, raw } = {}) {
-  const url = new URL(`/api/v1${path}`, baseUrl());
+function once(method, path, { token, body, headers = {}, raw, noPrefix = false } = {}) {
+  // noPrefix: a path outside the API prefix (e.g. the static /uploads route).
+  const url = new URL(noPrefix ? path : `/api/v1${path}`, baseUrl());
   const h = { ...headers };
   let payload;
   if (raw !== undefined) { payload = raw; }
@@ -33,10 +35,10 @@ function once(method, path, { token, body, headers = {}, raw } = {}) {
       res.on('data', (c) => chunks.push(c));
       res.on('end', () => {
         const buf = Buffer.concat(chunks);
-        let json;
+        let json; let malformed = false;
         const ct = res.headers['content-type'] || '';
-        if (ct.includes('application/json')) { try { json = JSON.parse(buf.toString('utf8')); } catch { /* not json */ } }
-        resolve({ status: res.statusCode, headers: res.headers, body: json, buffer: buf, text: () => buf.toString('utf8') });
+        if (ct.includes('application/json')) { try { json = JSON.parse(buf.toString('utf8')); } catch { malformed = true; } }
+        resolve({ status: res.statusCode, headers: res.headers, body: json, buffer: buf, malformed, text: () => buf.toString('utf8') });
       });
     });
     req.on('error', reject);
@@ -47,7 +49,10 @@ function once(method, path, { token, body, headers = {}, raw } = {}) {
 }
 
 // Request trace: the harness attaches it to each result so a reviewer can see
-// WHY a request was allowed or denied (status + application error code).
+// WHY a request was allowed or denied (status + application error code), and
+// classifies the test as INFRA_ERROR if ANY entry shows a network error,
+// HTTP 5xx, HTTP 429 after retries, or a malformed JSON body (REV-010).
+// Entries: { method, path, status, code, network?, malformed?, text }.
 export const trace = [];
 const labelOf = new Map();
 function readable(path) {
@@ -57,14 +62,22 @@ function readable(path) {
 
 export async function api(method, path, opts = {}) {
   let r;
-  for (let attempt = 0; attempt < 6; attempt++) {
-    r = await once(method, path, opts);
-    if (r.status !== 429) break;
-    await new Promise((res) => setTimeout(res, 1000 * (attempt + 1)));
+  try {
+    for (let attempt = 0; attempt < 6; attempt++) {
+      r = await once(method, path, opts);
+      if (r.status !== 429) break;
+      await new Promise((res) => setTimeout(res, 1000 * (attempt + 1)));
+    }
+    if (r.status === 429) r = await once(method, path, opts);
+  } catch (e) {
+    const entry = { method, path: readable(path), status: null, network: e.code || e.message, text: `${method} ${readable(path)} → NETWORK ${e.code || e.message}` };
+    trace.push(entry);
+    throw new InfraError(`network error on ${method} ${readable(path)}: ${e.message}`, entry);
   }
-  if (r.status === 429) r = await once(method, path, opts);
   const code = r.body && typeof r.body === 'object' && !Array.isArray(r.body) ? (r.body.code || r.body.error || '') : '';
-  trace.push(`${method} ${readable(path)} → ${r.status}${code && r.status >= 400 ? ' ' + code : ''}`);
+  const entry = { method, path: readable(path), status: r.status, code: code && r.status >= 400 ? String(code) : undefined, malformed: r.malformed || undefined };
+  entry.text = `${method} ${entry.path} → ${r.status}${entry.code ? ' ' + entry.code : ''}${r.malformed ? ' MALFORMED-JSON' : ''}`;
+  trace.push(entry);
   return r;
 }
 
@@ -122,12 +135,8 @@ const cache = new Map();
 export async function tokenFor(label) {
   if (cache.has(label)) return cache.get(label);
   const r = await login(label);
-  if (r.status !== 200 && r.status !== 201) {
-    const e = new Error(`fixture login for ${label} failed with HTTP ${r.status}`);
-    e.fixture = true;
-    throw e;
-  }
-  if (!r.accessToken) { const e = new Error(`fixture login for ${label} returned no access token`); e.fixture = true; throw e; }
+  if (r.status !== 200 && r.status !== 201) throw new FixtureError(`fixture login for ${label} failed with HTTP ${r.status}`);
+  if (!r.accessToken) throw new FixtureError(`fixture login for ${label} returned no access token`);
   cache.set(label, r.accessToken);
   return r.accessToken;
 }

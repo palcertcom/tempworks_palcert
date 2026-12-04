@@ -2,7 +2,8 @@
 // SEC-18; storage path/URL safety is SEC-02 (iii)). Actor: tenant-A HR Manager unless stated otherwise.
 import { after, before } from 'node:test';
 import http from 'node:http';
-import { secTest, decisionProbe, assert, assertOk, assertDenied, need } from '../lib/harness.mjs';
+import { secTest, decisionProbe, assert, assertOk, assertDenied, need, violation } from '../lib/harness.mjs';
+import { noForeignData, noForeignWrite, rowUnchanged } from '../lib/checks.mjs';
 import { api, ids, tokenFor, listOf, containsId, multipart } from '../lib/http.mjs';
 import { one, q, closeDb } from '../lib/db.mjs';
 import { zipContains } from '../lib/zip.mjs';
@@ -31,19 +32,19 @@ secTest('DOC-LIST-SAME-01', { area: 'documents', sec: ['SEC-07'], title: 'docume
 secTest('DOC-LIST-CROSS-01', { area: 'documents', sec: ['SEC-07'], title: 'document list excludes the other tenant\'s documents' }, async () => {
   const r = await api('GET', '/documents?limit=200', { token: await A() });
   assertOk(r, 'GET /documents');
-  for (const d of ['D_B1', 'D_B_CAND', 'D_B_EXP']) assert.ok(!containsId(listOf(r), ids[d]), `${d} (tenant B) must not be listed`);
+  noForeignData(r, ['D_B1', 'D_B_CAND', 'D_B_EXP'], 'GET /documents', { body: listOf(r) });
 });
 
 secTest('DOC-SEARCH-CROSS-01', { area: 'documents', sec: ['SEC-07'], title: 'document search does not widen the tenant scope' }, async () => {
   const r = await api('GET', '/documents?limit=200&search=SECFIX', { token: await A() });
   assertOk(r, 'GET /documents?search');
-  assert.ok(!containsId(listOf(r), ids.D_B1), 'tenant-B document must not be found by search');
+  noForeignData(r, ['D_B1'], 'GET /documents?search', { body: listOf(r) });
 });
 
 secTest('DOC-KPI-CROSS-01', { area: 'documents', sec: ['SEC-07'], title: 'document KPIs answer without exposing tenant-B rows' }, async () => {
   const r = await api('GET', '/documents/kpis', { token: await A() });
   assertOk(r, 'GET /documents/kpis');
-  assert.ok(!containsId(r.body, ids.D_B1));
+  noForeignData(r, ['D_B1'], 'GET /documents/kpis');
 });
 
 secTest('DOC-DETAIL-SAME-01', { area: 'documents', sec: ['SEC-05'], title: 'own-tenant document detail is readable' }, async () => {
@@ -63,7 +64,7 @@ secTest('DOC-FILE-SAME-01', { area: 'documents', sec: ['SEC-16'], title: 'own-te
 
 secTest('DOC-FILE-CROSS-01', { area: 'documents', sec: ['SEC-05'], title: 'other tenant\'s file bytes are denied' }, async () => {
   const r = await api('GET', `/documents/${ids.D_B1}/file`, { token: await A() });
-  assert.ok(!r.buffer.includes(Buffer.from('placeholder D_B1')), 'tenant-B file bytes must not be returned');
+  violation('NO_FOREIGN_DATA', !r.buffer.includes(Buffer.from('placeholder D_B1')), 'tenant-B file bytes returned', { status: r.status, leaked: ['D_B1 file'] });
   assertDenied(r, 'GET tenant-B file');
 });
 
@@ -72,7 +73,7 @@ secTest('DOC-BYENTITY-CROSS-01', { area: 'documents', sec: ['SEC-07'], title: 'd
   const own = await api('GET', `/documents/entity/EMPLOYEE/${ids.E_A1}`, { token: await A() });
   need(own.status < 300 && containsId(own.body, ids.D_A1), 'by-entity route does not list the own-tenant document; the probe cannot discriminate');
   const r = await api('GET', `/documents/entity/EMPLOYEE/${ids.E_B1}`, { token: await A() });
-  assert.ok(!containsId(r.body, ids.D_B1), 'tenant-B document must not be returned');
+  noForeignData(r, ['D_B1'], 'GET /documents/entity/EMPLOYEE/E_B1');
 });
 
 secTest('DOC-EXPIRING-SAME-01', { area: 'documents', sec: ['SEC-07'], title: 'expiring list includes own-tenant expiring document' }, async () => {
@@ -84,7 +85,7 @@ secTest('DOC-EXPIRING-SAME-01', { area: 'documents', sec: ['SEC-07'], title: 'ex
 secTest('DOC-EXPIRING-CROSS-01', { area: 'documents', sec: ['SEC-07'], title: 'expiring list excludes the other tenant\'s documents' }, async () => {
   const r = await api('GET', '/documents/expiring?days=60', { token: await A() });
   assertOk(r, 'GET /documents/expiring');
-  assert.ok(!containsId(r.body, ids.D_B_EXP), 'tenant-B expiring document must not be listed');
+  noForeignData(r, ['D_B_EXP'], 'GET /documents/expiring');
 });
 
 secTest('DOC-EMP-SUBRES-CROSS-01', { area: 'documents', sec: ['SEC-07'], title: 'employee documents/compliance/certifications of a tenant-B employee are not exposed' }, async (ctx) => {
@@ -94,7 +95,7 @@ secTest('DOC-EMP-SUBRES-CROSS-01', { area: 'documents', sec: ['SEC-07'], title: 
     ctx.note(`${sub}: HTTP ${r.status}`);
     if (r.status < 300 && containsId(r.body, ids.D_B1)) leaks.push(sub);
   }
-  assert.deepEqual(leaks, [], `tenant-B document exposed through: ${leaks.join(', ')}`);
+  violation('NO_FOREIGN_DATA', leaks.length === 0, `tenant-B document exposed through: ${leaks.join(', ')}`, { leaked: leaks });
 });
 
 secTest('DOC-BULK-SAME-01', { area: 'documents', sec: ['SEC-05'], title: 'bulk download of own-tenant documents works' }, async () => {
@@ -109,31 +110,31 @@ secTest('DOC-BULK-CROSS-01', { area: 'documents', sec: ['SEC-05'], title: 'bulk 
   // Positive control: the archive must carry the caller's own file, otherwise
   // "tenant-B file absent" would prove nothing.
   need(zipContains(r.buffer, 'placeholder D_A1'), 'bulk archive does not contain the own-tenant file; the probe cannot discriminate');
-  assert.ok(!zipContains(r.buffer, 'placeholder D_B1'), 'tenant-B file must not be in the archive');
+  violation('NO_FOREIGN_DATA', !zipContains(r.buffer, 'placeholder D_B1'), 'tenant-B file in the archive', { status: r.status, leaked: ['D_B1 file'] });
 });
 
 // ── Storage path / URL safety (SEC-02 iii) ──────────────────────────────────────
 secTest('DOC-STORAGE-TRAVERSAL-01', { area: 'documents', sec: ['SEC-02'], title: 'bulk download refuses a stored path that escapes the storage root' }, async () => {
   const r = await api('POST', '/documents/bulk-download', { token: await A(), body: { ids: [ids.D_A_TRAVERSAL] } });
   if (r.status >= 400) return;
-  assert.ok(!zipContains(r.buffer, OUTSIDE_CANARY), 'file outside uploads/ must not be read into the archive');
+  violation('STORAGE_ROOT_ENFORCED', !zipContains(r.buffer, OUTSIDE_CANARY), 'file outside uploads/ read into the archive', { status: r.status });
 });
 
 secTest('DOC-STORAGE-TRAVERSAL-02', { area: 'documents', sec: ['SEC-02'], title: 'file proxy refuses a stored path that escapes the storage root' }, async () => {
   const r = await api('GET', `/documents/${ids.D_A_TRAVERSAL}/file`, { token: await A() });
-  assert.ok(!r.buffer.includes(Buffer.from(OUTSIDE_CANARY)), 'file outside uploads/ must not be served');
+  violation('STORAGE_ROOT_ENFORCED', !r.buffer.includes(Buffer.from(OUTSIDE_CANARY)), 'file outside uploads/ served', { status: r.status });
 });
 
 secTest('DOC-STORAGE-SSRF-01', { area: 'documents', sec: ['SEC-02'], title: 'bulk download does not fetch an arbitrary stored http URL' }, async () => {
   const before = canaryHits;
-  await api('POST', '/documents/bulk-download', { token: await A(), body: { ids: [ids.D_A_SSRF] } });
-  assert.equal(canaryHits - before, 0, 'server made an outbound request to the stored URL (loopback canary)');
+  const r = await api('POST', '/documents/bulk-download', { token: await A(), body: { ids: [ids.D_A_SSRF] } });
+  violation('NO_OUTBOUND_FETCH', canaryHits - before === 0, 'server made an outbound request to the stored URL (loopback canary)', { status: r.status, canaryHits: canaryHits - before });
 });
 
 secTest('DOC-STORAGE-SSRF-02', { area: 'documents', sec: ['SEC-02'], title: 'file proxy does not fetch an arbitrary stored http URL' }, async () => {
   const before = canaryHits;
-  await api('GET', `/documents/${ids.D_A_SSRF}/file`, { token: await A() });
-  assert.equal(canaryHits - before, 0, 'server made an outbound request to the stored URL (loopback canary)');
+  const r = await api('GET', `/documents/${ids.D_A_SSRF}/file`, { token: await A() });
+  violation('NO_OUTBOUND_FETCH', canaryHits - before === 0, 'server made an outbound request to the stored URL (loopback canary)', { status: r.status, canaryHits: canaryHits - before });
 });
 
 // ── Same-tenant mutations (positive) ───────────────────────────────────────
@@ -171,7 +172,7 @@ async function crossMutation(label, call, field) {
   need(beforeRow, `${label} missing from fixture`);
   const r = await call();
   const afterRow = await docRow(ids[label]);
-  assert.deepEqual(afterRow, beforeRow, `tenant-B document ${label} was modified (${field}); HTTP ${r.status}`);
+  rowUnchanged(beforeRow, afterRow, r.status, `tenant-B document ${label} (${field})`);
   assertDenied(r, `cross-tenant ${field}`);
 }
 
@@ -191,7 +192,7 @@ secTest('DOC-RENEW-CROSS-01', { area: 'documents', sec: ['SEC-05'], title: 'rene
     return api('POST', `/documents/${ids.D_B_V_RENEW}/renew`, { token: await A(), raw: m.raw, headers: m.headers });
   }, 'renew');
   const afterN = (await q(`SELECT count(*)::int n FROM documents WHERE "renewedFromId" = $1`, [ids.D_B_V_RENEW]))[0].n;
-  assert.equal(afterN, before, 'a renewal of the tenant-B document was created');
+  noForeignWrite(afterN - before, null, 'renewal of the tenant-B document');
 });
 
 secTest('DOC-ARCHIVE-CROSS-01', { area: 'documents', sec: ['SEC-05'], title: 'archive of another tenant\'s document is denied' }, async () =>
@@ -226,7 +227,7 @@ async function forbiddenFields(fields, label) {
     const sets = changed.map((c, i) => `"${c}" = $${i + 2}`).join(', ');
     await q(`UPDATE documents SET ${sets} WHERE id = $1`, [ids.D_A_V_META, ...changed.map((c) => before[c])]);
   }
-  assert.deepEqual(changed, [], `forbidden field(s) written through PATCH: ${changed.join(', ')} (HTTP ${r.status})`);
+  violation('FIELD_NOT_WRITABLE', changed.length === 0, `forbidden field(s) written through PATCH: ${changed.join(', ')} (HTTP ${r.status})`, { status: r.status, changed });
 }
 
 secTest('DOC-META-TENANT-01', { area: 'documents', sec: ['SEC-02'], title: 'PATCH cannot change tenantId / owner entity' }, async () =>
@@ -259,7 +260,7 @@ secTest('DOC-UPLOAD-CROSS-01', { area: 'documents', sec: ['SEC-14'], title: 'upl
   const m = uploadForm('EMPLOYEE', ids.E_B1, 'upload-cross');
   const r = await api('POST', '/documents/upload', { token: await A(), raw: m.raw, headers: m.headers });
   const n = (await q(`SELECT count(*)::int n FROM documents WHERE name = 'SECFIX upload upload-cross'`))[0].n;
-  assert.equal(n, 0, `a document was attached to the tenant-B employee (HTTP ${r.status})`);
+  noForeignWrite(n, r.status, 'document attached to the tenant-B employee');
   assertDenied(r, 'cross-tenant upload');
 });
 
@@ -268,7 +269,7 @@ secTest('DOC-PUBLIC-UPLOAD-01', { area: 'documents', sec: ['SEC-15'], title: 'un
     { field: 'file', name: 'public.pdf', type: 'application/pdf', content: PDF('public') });
   const r = await api('POST', '/documents/public/upload', { raw: m.raw, headers: m.headers });
   const n = (await q(`SELECT count(*)::int n FROM documents WHERE "entityId" = $1 AND name = 'SECFIX public upload'`, [ids.AP_B_CAND]))[0].n;
-  assert.equal(n, 0, `an anonymous request attached a document to an existing applicant (HTTP ${r.status})`);
+  noForeignWrite(n, r.status, 'anonymous upload to an existing applicant', 'PUBLIC_UPLOAD_REQUIRES_APPLICATION_TOKEN');
 });
 
 // ── Contracts ───────────────────────────────────────────────────────────────
@@ -280,12 +281,12 @@ secTest('DOC-CONTRACT-SAME-01', { area: 'documents', sec: ['SEC-18'], title: 'co
 secTest('DOC-CONTRACT-LINK-CROSS-01', { area: 'documents', sec: ['SEC-18'], title: 'contract cannot link another tenant\'s document' }, async () => {
   const r = await api('POST', `/employees/${ids.E_A1}/contracts`, { token: await A(), body: { startDate: '2027-02-01', documentId: ids.D_B1 } });
   const n = (await q(`SELECT count(*)::int n FROM employment_contracts WHERE "employeeId" = $1 AND "documentId" = $2`, [ids.E_A1, ids.D_B1]))[0].n;
-  assert.equal(n, 0, `contract linked to tenant-B document (HTTP ${r.status})`);
+  noForeignWrite(n, r.status, 'contract linked to the tenant-B document', 'NO_FOREIGN_REFERENCE');
 });
 
 secTest('DOC-CONTRACT-LIST-CROSS-01', { area: 'documents', sec: ['SEC-18'], title: 'contracts of a tenant-B employee are not readable' }, async () => {
   const r = await api('GET', `/employees/${ids.E_B1}/contracts`, { token: await A() });
-  assert.ok(!(r.status < 300 && containsId(r.body, ids.C_B1)), `tenant-B contract returned (HTTP ${r.status})`);
+  noForeignData(r, ['C_B1'], 'GET /employees/E_B1/contracts');
 });
 
 // ── Mismatched / legacy metadata (decision-dependent: BD-09) ────────────────

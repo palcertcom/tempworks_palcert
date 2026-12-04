@@ -1,105 +1,123 @@
-// Outcome accounting for the security suite, on top of node:test.
+// Outcome accounting for the security suite, on top of node:test (REV-010).
 //
-// Every test asserts the SECURE (or explicitly specified) behaviour. Its
-// assertions are never weakened to make a run green. Known defects are
-// declared up front in ../expectations.mjs, so a run reports:
+// Every test asserts the SECURE (or explicitly specified) behaviour; the
+// assertions are never weakened to make a run green. The security check of a
+// test throws a SecurityViolation naming the violated invariant; a known
+// defect is declared in ../expectations.mjs with that invariant and its
+// expected failure signature. Classification is done by the pure
+// lib/classify.mjs (see there for the outcome definitions):
 //
-//   PASS         secure behaviour observed, as expected
-//   XFAIL        expected failure: a known defect was REPRODUCED (assertion failed)
-//   FAIL         unexpected security assertion failure (new finding or regression)
-//   XPASS        a declared defect was NOT reproduced (assertion passed)
-//   SETUP_ERROR  the test could not run (fixture/setup problem, not a
-//                security assertion); never counted as pass or as XFAIL
-//   OBSERVED     business-decision-dependent behaviour: recorded against the
-//                labelled alternatives of a pending decision, never pass/fail
+//   PASS / XFAIL / OBSERVED                          acceptable
+//   FAIL / XPASS / SETUP_ERROR / INFRA_ERROR / BLOCKED  not acceptable
 //
-// node:test sees XFAIL / OBSERVED as passing subtests (with a diagnostic) and
-// FAIL / XPASS / SETUP_ERROR as failing ones, so its own exit code is honest
-// too. The runner re-derives the totals from the JSON results.
+// node:test sees acceptable outcomes as passing subtests (with a diagnostic)
+// and every other outcome as a failing one, so its own exit code is honest
+// too. The runner re-derives everything from the JSON results and reconciles
+// them against the committed manifest.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appendFileSync, mkdirSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { WORK_DIR } from './paths.mjs';
+import { EVIDENCE_DIR, WORK_DIR } from './paths.mjs';
 import { EXPECTED_FAILURES } from '../expectations.mjs';
 import { trace } from './http.mjs';
+import { ACCEPTABLE, FixtureError, InfraError, SecurityViolation, classify } from './classify.mjs';
 
-const RESULTS_DIR = join(WORK_DIR, 'results');
+export { FixtureError, InfraError, SecurityViolation };
+
+const RESULTS_DIR = process.env.SECFIX_RESULTS_DIR || join(WORK_DIR, 'results');
 mkdirSync(RESULTS_DIR, { recursive: true });
 const RESULTS_FILE = join(RESULTS_DIR, `${process.pid}.jsonl`);
 
-export class FixtureError extends Error {
-  constructor(msg) { super(msg); this.name = 'FixtureError'; this.fixture = true; }
+// Fixture status (REV-014): areas BLOCKED by the build are not evaluated;
+// areas QUALIFIED carry the qualification into every result.
+function fixtureStatus() {
+  const f = join(EVIDENCE_DIR, 'fixture-build.json');
+  if (process.env.SECFIX_SELFTEST === '1' || !existsSync(f)) return { blockedAreas: [], qualifiedAreas: [], qualifications: [] };
+  try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return { blockedAreas: ['*'], qualifiedAreas: [], qualifications: [] }; }
+}
+const FIXTURE = fixtureStatus();
+function blockedReason(area) {
+  if (FIXTURE.blockedAreas?.includes('*')) return 'fixture-build.json unreadable';
+  if (FIXTURE.blockedAreas?.includes(area)) return `fixture area "${area}" BLOCKED: ${FIXTURE.qualifications.filter((q) => q.status === 'unsatisfied' && q.affectedAreas.includes(area)).map((q) => q.id).join(', ')}`;
+  return null;
+}
+function qualificationsFor(area) {
+  if (!FIXTURE.qualifiedAreas?.includes(area)) return [];
+  return FIXTURE.qualifications.filter((q) => q.status !== 'unsatisfied' && q.affectedAreas.includes(area)).map((q) => q.id);
 }
 
 function record(entry) {
   appendFileSync(RESULTS_FILE, JSON.stringify({ ...entry, at: new Date().toISOString() }) + '\n');
 }
+const errInfo = (e) => (e ? {
+  name: e.name, message: String(e.message || e).slice(0, 700),
+  ...(e.invariant ? { invariant: e.invariant, details: e.details } : {}),
+} : null);
 
-function isAssertion(err) {
-  return err && (err.name === 'AssertionError' || err.code === 'ERR_ASSERTION');
+function makeCtx(t) {
+  return { t, notes: [], note(s) { this.notes.push(String(s).slice(0, 400)); } };
+}
+
+async function runOne(id, kind, meta, fn, t) {
+  const ctx = makeCtx(t);
+  trace.length = 0;
+  const expectation = kind === 'security' ? (EXPECTED_FAILURES[id] || null) : null;
+  const blocked = blockedReason(meta.area);
+  let error = null; let observed;
+  if (!blocked) {
+    try { observed = await fn(ctx); } catch (err) { error = err; }
+  }
+  const { outcome, reason } = classify({ kind, expectation, error, trace: [...trace], blocked });
+  record({
+    id, outcome, reason, kind, area: meta.area, title: meta.title, sec: meta.sec || [],
+    ...(kind === 'decision' ? { decision: meta.decision, alternatives: meta.alternatives, observed: observed ?? null } : {}),
+    expectedFailure: expectation ? { sec: expectation.sec, invariant: expectation.invariant } : null,
+    qualifiedBy: qualificationsFor(meta.area),
+    error: errInfo(error), notes: ctx.notes, requests: trace.slice(0, 16).map((x) => x.text),
+  });
+  if (ACCEPTABLE.includes(outcome)) { t.diagnostic(`${outcome}${reason ? ' — ' + String(reason).slice(0, 200) : ''}`); return; }
+  throw new Error(`${outcome}: ${reason}`);
 }
 
 // secTest('DOC-READ-CROSS-01', { sec: ['SEC-05'], area: 'documents', title }, async (ctx) => {...})
 export function secTest(id, meta, fn) {
-  const expected = EXPECTED_FAILURES[id];
-  test(`${id} ${meta.title}`, async (t) => {
-    const ctx = { t, notes: [], note(s) { this.notes.push(String(s).slice(0, 400)); } };
-    trace.length = 0;
-    let outcome; let error;
-    try {
-      await fn(ctx);
-      outcome = expected ? 'XPASS' : 'PASS';
-    } catch (err) {
-      error = err;
-      if (err?.fixture || !isAssertion(err)) outcome = 'SETUP_ERROR';
-      else outcome = expected ? 'XFAIL' : 'FAIL';
-    }
-    record({
-      id, outcome, kind: 'security', area: meta.area, title: meta.title, sec: meta.sec || [],
-      expectedFailure: expected || null,
-      error: error ? String(error.message || error).slice(0, 700) : null, notes: ctx.notes, requests: trace.slice(0, 12),
-    });
-    if (outcome === 'XFAIL') { t.diagnostic(`XFAIL (known defect reproduced: ${expected.sec}) — ${String(error.message).slice(0, 200)}`); return; }
-    if (outcome === 'XPASS') throw new Error(`XPASS: declared defect not reproduced (${expected.sec}): ${expected.reason}`);
-    if (outcome === 'SETUP_ERROR') throw new Error(`SETUP_ERROR: ${error?.message}`);
-    if (outcome === 'FAIL') throw error;
-  });
+  test(`${id} ${meta.title}`, (t) => runOne(id, 'security', meta, fn, t));
 }
 
-// Decision-dependent behaviour: run the probe, record what the system does
-// and which labelled alternative it matches. Never pass/fail.
-// decisionProbe('BD01-SYSADMIN-CROSS-TENANT', { decision: 'BD-01', alternatives: {...} }, async (ctx) => 'label')
+// Decision-dependent behaviour: run the probe, record what the system does and
+// which labelled alternative it matches. Never pass/fail.
 export function decisionProbe(id, meta, fn) {
-  test(`${id} [decision ${meta.decision}] ${meta.title}`, async (t) => {
-    const ctx = { t, notes: [], note(s) { this.notes.push(String(s).slice(0, 400)); } };
-    trace.length = 0;
-    let observed; let error;
-    try { observed = await fn(ctx); } catch (err) { error = err; }
-    const outcome = error ? 'SETUP_ERROR' : 'OBSERVED';
-    record({
-      id, outcome, kind: 'decision', area: meta.area, title: meta.title, sec: meta.sec || [], decision: meta.decision,
-      alternatives: meta.alternatives, observed: observed ?? null,
-      error: error ? String(error.message || error).slice(0, 700) : null, notes: ctx.notes, requests: trace.slice(0, 12),
-    });
-    if (error) throw new Error(`SETUP_ERROR: ${error.message}`);
-    t.diagnostic(`OBSERVED ${meta.decision}: ${observed}`);
-  });
+  test(`${id} [decision ${meta.decision}] ${meta.title}`, (t) => runOne(id, 'decision', meta, fn, t));
 }
 
+// ── Assertion helpers ────────────────────────────────────────────────────────
 // Fixture precondition: throws FixtureError (=> SETUP_ERROR), never an assertion.
 export function need(cond, msg) { if (!cond) throw new FixtureError(msg); }
 
-export function assertDenied(r, msg) {
-  assert.ok([401, 403, 404].includes(r.status), `${msg}: expected 401/403/404, got HTTP ${r.status}`);
+// The security check of a test: throws a SecurityViolation when `cond` is false.
+export function violation(invariant, cond, message, details = {}) {
+  if (!cond) throw new SecurityViolation(invariant, message, details);
 }
+
+// The request must be refused (401/403/404). Status ≥ 500 is caught by the
+// trace rule (INFRA_ERROR) before this matters.
+export function assertDenied(r, label, invariant = 'ACCESS_DENIED') {
+  violation(invariant, [401, 403, 404].includes(r.status), `${label}: expected 401/403/404, got HTTP ${r.status}`, { status: r.status });
+}
+
+// A POSITIVE path that must work (same-tenant controls).
 export function assertOk(r, msg) {
-  need(r.status !== 429, `${msg}: throttled (429)`);
-  need(r.status < 500, `${msg}: server error HTTP ${r.status} ${JSON.stringify(r.body ?? '').slice(0, 200)}`);
   // A positive request rejected by input validation means the TEST INPUT or
   // fixture is wrong, not that access control worked or failed.
   need(r.status !== 400 && r.status !== 422, `${msg}: request rejected by validation (HTTP ${r.status}) — test input/fixture problem: ${JSON.stringify(r.body ?? '').slice(0, 200)}`);
   assert.ok(r.status >= 200 && r.status < 300, `${msg}: expected 2xx, got HTTP ${r.status} ${JSON.stringify(r.body ?? '').slice(0, 200)}`);
+}
+
+// A SETUP step of a negative test (e.g. the victim's own login): if it fails
+// the test cannot say anything about security, so it is a SETUP_ERROR.
+export function setupOk(r, msg) {
+  need(r.status >= 200 && r.status < 300, `setup step "${msg}" failed with HTTP ${r.status} ${JSON.stringify(r.body ?? '').slice(0, 160)}`);
 }
 
 export { assert };

@@ -1,7 +1,8 @@
 // Employee scope tests (SEC-04, SEC-07). Property under test: search and
 // driversOnly may only NARROW the caller's scope, never widen it.
 import { after } from 'node:test';
-import { secTest, assert, assertOk, assertDenied, need } from '../lib/harness.mjs';
+import { secTest, assert, assertOk, assertDenied, need, violation } from '../lib/harness.mjs';
+import { rowUnchanged } from '../lib/checks.mjs';
 import { api, ids, tokenFor, listOf } from '../lib/http.mjs';
 import { one, closeDb } from '../lib/db.mjs';
 
@@ -18,7 +19,7 @@ async function assertSubset(actor, query) {
   const base = await idsOf(actor, '');
   const narrowed = await idsOf(actor, query);
   const extra = [...narrowed].filter((x) => !base.has(x)).map(label);
-  assert.deepEqual(extra, [], `${query} returned employees outside ${actor}'s unfiltered scope: ${extra.join(', ')}`);
+  violation('SCOPE_NOT_WIDENED', extra.length === 0, `${query} returned employees outside ${actor}'s unfiltered scope: ${extra.join(', ')}`, { extra: extra.filter((x) => /^E_/.test(x)), unlabelled: extra.filter((x) => !/^E_/.test(x)).length });
 }
 
 secTest('EMP-LIST-SAME-01', { area: 'employees', sec: ['SEC-04'], title: 'HR Manager lists own-tenant employees' }, async () => {
@@ -28,7 +29,8 @@ secTest('EMP-LIST-SAME-01', { area: 'employees', sec: ['SEC-04'], title: 'HR Man
 
 secTest('EMP-LIST-CROSS-01', { area: 'employees', sec: ['SEC-04'], title: 'HR Manager list excludes tenant-B and NULL-tenant employees' }, async () => {
   const s = await idsOf('U_A_HR', '');
-  for (const e of ['E_B1', 'E_B2', 'E_B3', 'E_NULL']) assert.ok(!s.has(ids[e]), `${e} must not be listed`);
+  const leaked = ['E_B1', 'E_B2', 'E_B3', 'E_NULL'].filter((e) => s.has(ids[e]));
+  violation('NO_FOREIGN_DATA', leaked.length === 0, `foreign employees listed: ${leaked.join(', ')}`, { leaked });
 });
 
 secTest('EMP-SEARCH-SCOPE-01', { area: 'employees', sec: ['SEC-04'], title: 'search never widens the HR Manager scope' }, async () =>
@@ -47,8 +49,8 @@ secTest('EMP-GRANT-01', { area: 'employees', sec: ['SEC-04'], title: 'agency acc
   const s = await idsOf('U_A_AGENCY', '');
   assert.ok(s.has(ids.E_A3), 'own-agency employee E_A3 must be visible');
   assert.ok(s.has(ids.E_A4), 'granted employee E_A4 (canView) must be visible');
-  assert.ok(!s.has(ids.E_A5), 'E_A5 (grant with canView=false) must not be visible');
-  assert.ok(!s.has(ids.E_A1), 'ungranted employee E_A1 must not be visible');
+  const leaked = ['E_A5', 'E_A1'].filter((e) => s.has(ids[e]));
+  violation('GRANT_SCOPE_RESPECTED', leaked.length === 0, `employees outside the agency grant visible: ${leaked.join(', ')}`, { leaked });
 });
 
 secTest('EMP-DETAIL-SAME-01', { area: 'employees', sec: ['SEC-04'], title: 'own-tenant employee detail is readable' }, async () => {
@@ -64,7 +66,7 @@ secTest('EMP-UPDATE-CROSS-01', { area: 'employees', sec: ['SEC-04'], title: 'ten
   const before = await one(`SELECT notes, "updatedAt" FROM employees WHERE id = $1`, [ids.E_B3]);
   const r = await api('PATCH', `/employees/${ids.E_B3}`, { token: await tokenFor('U_A_HR'), body: { notes: 'secfix cross-tenant edit' } });
   const afterRow = await one(`SELECT notes, "updatedAt" FROM employees WHERE id = $1`, [ids.E_B3]);
-  assert.deepEqual(afterRow, before, `tenant-B employee modified (HTTP ${r.status})`);
+  rowUnchanged(before, afterRow, r.status, 'tenant-B employee E_B3');
 });
 
 secTest('EMP-EXPORT-CROSS-01', { area: 'employees', sec: ['SEC-04'], title: 'employee export does not contain tenant-B employees' }, async () => {
@@ -76,6 +78,6 @@ secTest('EMP-EXPORT-CROSS-01', { area: 'employees', sec: ['SEC-04'], title: 'emp
   // Positive control: the export must contain an own-tenant e-mail address,
   // otherwise "tenant-B address absent" would prove nothing.
   need(text.includes('e_a1@secfix.test'), 'export does not contain the own-tenant employee e-mail; the probe cannot discriminate');
-  assert.ok(!text.includes('e_b1@secfix.test'), 'tenant-B employee exported');
+  violation('NO_FOREIGN_DATA', !text.includes('e_b1@secfix.test'), 'tenant-B employee exported', { status: r.status, leaked: ['E_B1'] });
 });
 
