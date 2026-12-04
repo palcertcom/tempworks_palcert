@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { Injectable, NotFoundException, BadRequestException, Logger, Inject, Optional, forwardRef } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
@@ -62,9 +63,50 @@ export class ContractsService {
   private get include() {
     // `createdById` is a plain column, not a relation — so it is NOT
     // includable. Only the document relation is joined here.
+    // Phase 1.1-C (REV-030): no storage locator (`fileUrl`) is selected;
+    // the facts needed to revalidate the link are selected and stripped by
+    // presentContracts() before anything is returned.
     return {
-      document: { select: { id: true, docId: true, name: true, fileUrl: true, documentTypeId: true } },
+      document: { select: { id: true, docId: true, name: true, documentTypeId: true, entityType: true, entityId: true, deletedAt: true } },
     };
+  }
+
+  /**
+   * Phase 1.1-C (REV-030) — revalidate every document link when contracts
+   * are RETURNED (not only when a link is submitted). A link is shown only
+   * when the document exists, is live, belongs to THIS contract's employee
+   * and the caller may read it under the central policy (capability +
+   * owner-authoritative tenant + no conflicting metadata). Otherwise the
+   * contract itself is still returned, with `documentId` / `document`
+   * withheld and `documentLinkStatus: 'UNAVAILABLE'` — no metadata or
+   * storage reference of the foreign or stale document is exposed. The
+   * stored link is NOT modified (report: CONTRACT_* categories of
+   * scripts/saas/document-tenant-inconsistency-report.ts).
+   */
+  private async presentContracts(rows: any[], caller: DocumentCaller): Promise<any[]> {
+    const verdict = new Map<string, boolean>();
+    for (const r of rows) {
+      const d = r?.document;
+      if (!r?.documentId || verdict.has(r.documentId)) continue;
+      let ok = !!d && !d.deletedAt && d.entityType === 'EMPLOYEE' && d.entityId === r.employeeId;
+      if (ok) {
+        try { await this.access.authorize(caller, r.documentId, 'read'); } catch { ok = false; }
+      }
+      verdict.set(r.documentId, ok);
+    }
+    return rows.map((r) => {
+      if (!r) return r;
+      if (!r.documentId) return { ...r, document: null };
+      if (!verdict.get(r.documentId)) {
+        return { ...r, documentId: null, document: null, documentLinkStatus: 'UNAVAILABLE' };
+      }
+      const { id, docId, name, documentTypeId } = r.document;
+      return { ...r, document: { id, docId, name, documentTypeId }, documentLinkStatus: 'OK' };
+    });
+  }
+
+  private async presentContract(row: any, caller: DocumentCaller): Promise<any> {
+    return (await this.presentContracts([row], caller))[0];
   }
 
   /** Derive the display status from the effective dates. */
@@ -94,14 +136,31 @@ export class ContractsService {
     }
   }
 
+  /** REV-032: the same owner gate inside a transaction, employee row held FOR SHARE. */
+  private async assertEmployeeAccessTx(employeeId: string, caller: DocumentCaller, tx: Prisma.TransactionClient): Promise<void> {
+    const live: Array<{ id: string }> = await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "employees" WHERE "id" = ${employeeId} AND "deletedAt" IS NULL FOR SHARE`);
+    if (!live.length) throw new NotFoundException(`Employee ${employeeId} not found`);
+    try {
+      await this.access.assertCanAttach(caller, 'EMPLOYEE', employeeId, tx, true);
+    } catch {
+      throw new NotFoundException(`Employee ${employeeId} not found`);
+    }
+  }
+
   /**
    * SEC-18 — a contract may only link a live document that the caller may
    * read AND that belongs to the same employee. Anything else is refused;
    * a foreign document is reported as not found.
    */
-  private async assertLinkableDocument(caller: DocumentCaller, employeeId: string, documentId: string | null | undefined): Promise<void> {
+  private async assertLinkableDocument(
+    caller: DocumentCaller, employeeId: string, documentId: string | null | undefined, tx?: Prisma.TransactionClient,
+  ): Promise<void> {
     if (!documentId) return;
-    const { doc } = await this.access.authorize(caller, documentId, 'link');
+    // Phase 1.1-C (REV-032): inside the write transaction the document and
+    // its owner are held FOR SHARE until the contract row is written.
+    const doc = tx
+      ? await this.access.withSharedDocument(caller, documentId, 'link', async (_t, facts) => facts, tx)
+      : (await this.access.authorize(caller, documentId, 'link')).doc;
     if (doc.entityType !== 'EMPLOYEE' || doc.entityId !== employeeId) {
       throw new BadRequestException({
         code: 'CONTRACT.DOCUMENT_NOT_LINKABLE',
@@ -123,7 +182,8 @@ export class ContractsService {
     });
     // Recompute status on read so an ACTIVE contract that just passed
     // its end date shows as ENDED without a background job.
-    return rows.map((r: any) => ({
+    const presented = await this.presentContracts(rows, caller);
+    return presented.map((r: any) => ({
       ...r,
       status: ContractsService.deriveStatus(new Date(r.startDate), r.endDate ? new Date(r.endDate) : null),
     }));
@@ -133,10 +193,15 @@ export class ContractsService {
     const actorId = actorIdOf(caller);
     const scope = this.scope();
     await this.assertEmployeeAccess(employeeId, scope, caller);
-    await this.assertLinkableDocument(caller, employeeId, dto.documentId);
     const start = new Date(dto.startDate);
     const end = dto.endDate ? new Date(dto.endDate) : null;
-    const entry = await (this.prisma as any).employmentContract.create({ // @tenant-reviewed: contracts-pilot-scope
+    // Phase 1.1-C (REV-032): employee gate, link check and insert in ONE
+    // transaction; the employee and linked document are held FOR SHARE so a
+    // concurrent reassignment cannot interleave between check and write.
+    const created = await this.legacyPrisma.$transaction(async (tx) => {
+      await this.assertEmployeeAccessTx(employeeId, caller, tx);
+      await this.assertLinkableDocument(caller, employeeId, dto.documentId, tx);
+      return (tx as any).employmentContract.create({ // @tenant-reviewed: contracts-pilot-scope (employee tenant gate above, same transaction)
       data: {
         employeeId,
         startDate: start,
@@ -151,6 +216,8 @@ export class ContractsService {
       },
       include: this.include,
     });
+    });
+    const entry = await this.presentContract(created, caller);
     await this.refreshEmployeeContractDates(employeeId, actorId);
     await this.auditLog(actorId, 'EMPLOYMENT_CONTRACT_CREATED', entry.id, {
       employeeId, startDate: dto.startDate, endDate: dto.endDate ?? null,
@@ -239,10 +306,16 @@ export class ContractsService {
     const actorId = actorIdOf(caller);
     const scope = this.scope();
     await this.assertEmployeeAccess(employeeId, scope, caller);
-    if (dto.documentId) await this.assertLinkableDocument(caller, employeeId, dto.documentId);
-    const existing = await (this.prisma as any).employmentContract.findFirst({ // @tenant-reviewed: contracts-pilot-scope
+    // Phase 1.1-C (REV-032): gate, link check, read-modify-write in ONE
+    // transaction (employee + document FOR SHARE, contract FOR UPDATE).
+    const updated = await this.legacyPrisma.$transaction(async (tx) => {
+    await this.assertEmployeeAccessTx(employeeId, caller, tx);
+    if (dto.documentId) await this.assertLinkableDocument(caller, employeeId, dto.documentId, tx);
+    const locked: Array<{ id: string }> = await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "employment_contracts"
+      WHERE "id" = ${contractId} AND "employeeId" = ${employeeId} AND "deletedAt" IS NULL FOR UPDATE`);
+    const existing = locked.length ? await (tx as any).employmentContract.findFirst({ // @tenant-reviewed: contracts-pilot-scope (employee tenant gate above, same transaction)
       where: { id: contractId, employeeId, deletedAt: null, ...scope.tenantWhere() },
-    });
+    }) : null;
     if (!existing) throw new NotFoundException('Contract not found');
 
     const data: any = {};
@@ -256,26 +329,26 @@ export class ContractsService {
     const nextEnd = 'endDate' in data ? data.endDate : existing.endDate;
     data.status = ContractsService.deriveStatus(new Date(nextStart), nextEnd ? new Date(nextEnd) : null);
 
-    const updated = await (this.prisma as any).employmentContract.update({ // @tenant-reviewed: contracts-pilot-scope
+    return (tx as any).employmentContract.update({ // @tenant-reviewed: contracts-pilot-scope (row locked above)
       where: { id: contractId }, data, include: this.include,
+    });
     });
     await this.refreshEmployeeContractDates(employeeId, actorId);
     await this.auditLog(actorId, 'EMPLOYMENT_CONTRACT_UPDATED', contractId, { employeeId, ...dto });
-    return updated;
+    return this.presentContract(updated, caller);
   }
 
   async remove(employeeId: string, contractId: string, caller: DocumentCaller) {
     const actorId = actorIdOf(caller);
     const scope = this.scope();
     await this.assertEmployeeAccess(employeeId, scope, caller);
-    const existing = await (this.prisma as any).employmentContract.findFirst({ // @tenant-reviewed: contracts-pilot-scope
+    // Phase 1.1-C (REV-032): one conditional write (still live, same
+    // employee, in scope) instead of check-then-update.
+    const res = await (this.prisma as any).employmentContract.updateMany({ // @tenant-reviewed: contracts-pilot-scope
       where: { id: contractId, employeeId, deletedAt: null, ...scope.tenantWhere() },
-    });
-    if (!existing) throw new NotFoundException('Contract not found');
-    await (this.prisma as any).employmentContract.update({ // @tenant-reviewed: contracts-pilot-scope
-      where: { id: contractId },
       data: { deletedAt: new Date(), deletedBy: actorId ?? null },
     });
+    if (!res || res.count !== 1) throw new NotFoundException('Contract not found');
     await this.refreshEmployeeContractDates(employeeId, actorId);
     await this.auditLog(actorId, 'EMPLOYMENT_CONTRACT_DELETED', contractId, { employeeId });
     return { message: 'Contract deleted' };

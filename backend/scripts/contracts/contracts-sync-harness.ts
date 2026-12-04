@@ -98,7 +98,18 @@ function makeService(fix: Fixture) {
         Object.assign(row, q.data);
         return { ...row, document: null, createdBy: null };
       },
+      // Phase 1.1-C (REV-032): conditional soft delete.
+      updateMany: async (q: any) => {
+        const rows = fix.contracts.filter(c => c.id === q.where.id && c.employeeId === q.where.employeeId && c.deletedAt == null);
+        for (const r of rows) Object.assign(r, q.data);
+        return { count: rows.length };
+      },
     },
+    // Phase 1.1-C (REV-027): capability lookup (harness role is a built-in role).
+    user: { findUnique: async () => null },
+    agencyPermissionOverride: { findMany: async () => [] },
+    // Phase 1.1-C (REV-032): writes run in one transaction (in-memory: inline).
+    $transaction: async (fn: any) => fn(prisma),
     documentType: {
       findUnique: async (q: any) => fix.documentTypes.find(d => d.id === q.where.id) ?? null,
     },
@@ -118,6 +129,10 @@ function makeService(fix: Fixture) {
       if (/FROM "employees"/.test(sql) && !/FROM "documents"/.test(sql)) {
         const e = fix.employees.find(x => x.id === id);
         return e ? [{ t: null }] : [];
+      }
+      if (/FROM "employment_contracts"/.test(sql)) {
+        const c = fix.contracts.find(x => x.id === id && x.deletedAt == null);
+        return c ? [{ id: c.id }] : [];
       }
       if (/FROM "documents" WHERE "id"/.test(sql)) {
         const d = fix.documents.find(x => x.id === id);
