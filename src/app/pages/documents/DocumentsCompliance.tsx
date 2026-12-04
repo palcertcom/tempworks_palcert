@@ -138,7 +138,8 @@ export function DocumentsCompliance() {
   const { t } = useTranslation('pages');
   const { t: tc } = useTranslation('common');
   const { t: tEnums } = useTranslation('enums');
-  const tDC = (key: string, opts?: any) => t(`documents.compliance.${key}`, opts);
+  // Type-only: every documents.compliance key is a plain string (no returnObjects).
+  const tDC = (key: string, opts?: any): string => t(`documents.compliance.${key}`, opts) as string;
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { canCreate, canEdit, canDelete, can } = usePermissions();
