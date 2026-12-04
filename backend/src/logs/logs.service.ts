@@ -6,6 +6,7 @@ import { buildSuperUserTenantWhereDirect, assertRequestedTenantExists } from '..
 import { TenantAuditLogService } from '../saas/audit/tenant-audit-log.service';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { PaginatedResponse } from '../common/dto/pagination-response.dto';
+import { canReachTenantRecord } from '../auth/tenant-authority';
 
 /** Roles that can see ALL logs with no per-user restriction. Whether
  *  they see ALL TENANTS depends on the global-read gate (Phase 2.56). */
@@ -20,6 +21,14 @@ export interface CallerScope {
    *  to getStats so the dashboard cards match the per-page filter
    *  shown in the toolbar. Ignored for non-platform callers. */
   tenantId?: string;
+  /** Phase 1.2 (BD-05): the caller's selected (session) tenant — the only
+   *  tenant a non-platform caller may select. */
+  sessionTenantId?: string | null;
+}
+
+/** The caller as the tenant-selection helpers must see it (session tenant, not the filter). */
+function selectionCaller(scope?: CallerScope) {
+  return scope ? { agencyIsSystem: scope.agencyIsSystem, tenantId: scope.sessionTenantId ?? null } : undefined;
 }
 
 /**
@@ -130,8 +139,8 @@ export class LogsService {
 
     this.assertAuditReadAccess(scope); // @tenant-reviewed: phase256-audit-log-rbac-tenant-binding
     // Phase F2 (SPIKE-010 Batch 3) — SUPER USER tenant override.
-    await assertRequestedTenantExists(scope, filters.tenantId, this.legacyPrisma.tenant);
-    const superTenantPredicate = buildSuperUserTenantWhereDirect(scope, filters.tenantId);
+    await assertRequestedTenantExists(selectionCaller(scope), filters.tenantId, this.legacyPrisma.tenant);
+    const superTenantPredicate = buildSuperUserTenantWhereDirect(selectionCaller(scope), filters.tenantId);
     const where: any = { deletedAt: null, ...this.auditTenantWhereForActor(scope) }; // @tenant-reviewed: phase256-audit-log-actor-scope
     if (superTenantPredicate) where.AND = [...(where.AND ?? []), superTenantPredicate];
 
@@ -198,8 +207,8 @@ export class LogsService {
     // (pilot off + FULL_ACCESS) returns {} from auditTenantWhereForActor;
     // without this the dashboard counts every tenant's row even when the
     // operator has narrowed the toolbar to one tenant.
-    await assertRequestedTenantExists(scope, scope?.tenantId, this.legacyPrisma.tenant);
-    const superTenantPredicate = buildSuperUserTenantWhereDirect(scope, scope?.tenantId);
+    await assertRequestedTenantExists(selectionCaller(scope), scope?.tenantId, this.legacyPrisma.tenant);
+    const superTenantPredicate = buildSuperUserTenantWhereDirect(selectionCaller(scope), scope?.tenantId);
     let scopeWhere: any = { deletedAt: null, ...tenantWhere };
     if (superTenantPredicate) scopeWhere = { ...scopeWhere, AND: [superTenantPredicate] };
     if (scope) {
@@ -252,9 +261,11 @@ export class LogsService {
     return { deleted: count, message: `${count} log entries deleted` };
   }
 
-  async deleteOne(id: string) {
+  async deleteOne(id: string, caller?: any) {
     const log = await this.prisma.auditLog.findFirst({ where: { id, deletedAt: null } });
-    if (!log) return { message: 'Not found' };
+    // Phase 1.2 (BD-01): a tenant administrator deletes only its own tenant's
+    // entries; another tenant's entry is reported like a missing one.
+    if (!log || !canReachTenantRecord(caller, (log as any).tenantId ?? null)) return { message: 'Not found' };
     await this.prisma.auditLog.update({ where: { id }, data: { deletedAt: new Date() } });
     return { message: 'Log entry deleted' };
   }

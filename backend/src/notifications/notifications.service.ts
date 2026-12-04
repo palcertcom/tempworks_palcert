@@ -196,7 +196,8 @@ export class NotificationsService {
     // viewing s.r.o would miss notifications stamped to Europe (e.g.
     // birthday reminders cross-tenant) even though the notification is
     // addressed directly to them.
-    const isSuper = caller?.agencyIsSystem === true || (caller as any)?.role === 'System Admin';
+    // Phase 1.2 (BD-01): PlatformAdmin only; the role name is not platform authority.
+    const isSuper = caller?.agencyIsSystem === true;
     // Non-SUPER tenant scope: match the active tenant OR rows with no
     // tenant stamped. Legacy notifications (the vast majority for any
     // tenant that pre-dates Phase 2) carry tenantId=NULL — without the
@@ -352,7 +353,8 @@ export class NotificationsService {
     // every unread the user holds across tenants — matches the list.
     // Non-SUPER also OR-includes tenantId=null rows so legacy unstamped
     // notifications stay counted (same justification as the list path).
-    const isSuper = caller?.agencyIsSystem === true || (caller as any)?.role === 'System Admin';
+    // Phase 1.2 (BD-01): PlatformAdmin only; the role name is not platform authority.
+    const isSuper = caller?.agencyIsSystem === true;
     const tenantScope: any = isSuper
       ? {}
       : (() => {

@@ -146,10 +146,15 @@ export class EmployeesService {
         select: { employeeId: true },
       });
       const allowedIds = grants.map(g => g.employeeId);
-      where.OR = [
-        { agencyId: actor!.agencyId! },
-        ...(allowedIds.length > 0 ? [{ id: { in: allowedIds } }] : []),
-      ];
+      // Phase 1.2 (BD-05, SEC-04): the visibility scope is an AND-ed
+      // predicate, so a search or the drivers filter (both OR lists) can
+      // only narrow it — never replace it.
+      where.AND = [...(where.AND ?? []), {
+        OR: [
+          { agencyId: actor!.agencyId! },
+          ...(allowedIds.length > 0 ? [{ id: { in: allowedIds } }] : []),
+        ],
+      }];
     }
     if (search) {
       where.OR = [
@@ -170,13 +175,16 @@ export class EmployeesService {
 
     if (driversOnly) {
       // Include employees who have a licence field OR any job type assigned
-      // (job type covers cases like "Flatbed Driver" with no licence yet entered)
-      where.OR = [
-        ...(where.OR ?? []),
-        { licenseNumber:  { not: null } },
-        { licenseCategory: { not: null } },
-        { jobTypeId:      { not: null } },
-      ];
+      // (job type covers cases like "Flatbed Driver" with no licence yet entered).
+      // Phase 1.2 (SEC-04): AND-ed with the search, never merged into it
+      // (merging made "search OR any driver" match every driver).
+      where.AND = [...(where.AND ?? []), {
+        OR: [
+          { licenseNumber:  { not: null } },
+          { licenseCategory: { not: null } },
+          { jobTypeId:      { not: null } },
+        ],
+      }];
     }
 
     const [data, total] = await Promise.all([

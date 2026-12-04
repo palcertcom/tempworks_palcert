@@ -34,12 +34,14 @@
  *      tenant. A client-supplied tenant is never consulted.
  *      Unscoped legacy principals (no selected tenant; BD-45) only reach
  *      documents whose effective tenant is also NULL — never a tenant's data.
- *   4. Platform authority = a PlatformAdmin row (`agencyIsSystem`, resolved
- *      server-side per request). The "System Admin" role NAME is not platform
- *      authority on by-id paths (BD-01 remains open for the list
- *      `?tenantId=` override, see listScope() and doc 23 §5).
+ *   4. Platform authority = a PlatformAdmin row whose level covers the request
+ *      (`agencyIsSystem`, resolved server-side per request: GET SUPPORT,
+ *      DELETE SUPER, other methods OPERATOR). The "System Admin" role NAME is
+ *      a tenant administrator and never platform authority — on by-id paths
+ *      AND on the list `?tenantId=` override (Phase 1.2, BD-01 approved).
  *   5. Explicit grants (EmployeeAgencyAccess) never widen document access
- *      across tenants (BD-10 remains open; current behaviour kept).
+ *      (Phase 1.2, BD-10 approved: employee sharing does not imply document
+ *      sharing; no document-sharing model exists).
  *   6. Internal principals are registered per purpose with an explicit
  *      action list (INTERNAL_PURPOSES); they are not a general bypass.
  *
@@ -57,6 +59,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service';
+import { TenantRoleSource, resolveEffectivePermissions } from '../auth/tenant-authority';
 
 export type DocumentAction =
   | 'read' | 'download' | 'upload' | 'update' | 'verify' | 'renew' | 'archive' | 'unarchive'
@@ -133,7 +136,11 @@ export interface DocumentPrincipal {
   readonly agencyId: string | null;
   /** The session's selected tenant (null = unscoped legacy session, BD-45). */
   readonly selectedTenantId: string | null;
-  /** PlatformAdmin row (server-resolved). */
+  /** The role's id in the selected tenant (BD-05), null = no role there. */
+  readonly roleId: string | null;
+  /** Where that role comes from (tenant-authority.ts). */
+  readonly roleSource: TenantRoleSource | undefined;
+  /** Platform authority: a PlatformAdmin whose level covers this request (BD-01; server-resolved). */
   readonly platform: boolean;
   /** The raw request user, for helpers that still take it (list overrides). */
   readonly raw: Readonly<Record<string, any>>;
@@ -159,6 +166,8 @@ export function documentPrincipal(user: any): DocumentPrincipal {
     kind: 'user' as const,
     userId,
     role: (user?.role ?? '').toString().trim(),
+    roleId: user?.roleId ?? null,
+    roleSource: user?.roleSource,
     agencyId: user?.agencyId ?? null,
     selectedTenantId: tenant || null,
     platform: user?.agencyIsSystem === true,
@@ -171,34 +180,6 @@ export function internalDocumentPrincipal(purpose: string): InternalPrincipal {
   const actions = Object.prototype.hasOwnProperty.call(INTERNAL_PURPOSES, p) ? INTERNAL_PURPOSES[p] : undefined;
   if (!actions) throw new Error(`internal document principal: unregistered purpose "${p}"`);
   return Object.freeze({ kind: 'internal' as const, purpose: p, actions: Object.freeze([...actions]) });
-}
-
-/**
- * Phase 1.1-C (REV-028 / BD-01) — who may use the document list
- * `?tenantId=` override (and so the "All Tenants" / explicit tenant filter
- * across tenants). PREPARED, NOT DECIDED:
- *
- *   'legacy-role-name' (default, unchanged): isPlatformAuthority() — a
- *       PlatformAdmin row OR the "System Admin" role name. This is the
- *       inconsistency REV-028 describes (by-id paths count PlatformAdmin
- *       only); it stays until the product owner decides BD-01.
- *   'platform-admin': a PlatformAdmin row only (the by-id rule). Selected
- *       by DOCUMENT_LIST_OVERRIDE_AUTHORITY=platform-admin.
- *
- * The switch can only NARROW the override; any other value keeps the
- * current behaviour. Compatibility matrix: doc 23 §5; tests DOCC-REV028-*.
- */
-export type ListOverrideAuthority = 'legacy-role-name' | 'platform-admin';
-
-export function listOverrideAuthority(): ListOverrideAuthority {
-  return (process.env.DOCUMENT_LIST_OVERRIDE_AUTHORITY ?? '').trim() === 'platform-admin' ? 'platform-admin' : 'legacy-role-name';
-}
-
-/** The caller as the override helpers should see it under the configured authority. */
-export function listOverrideCaller(raw: any): any {
-  if (!raw || listOverrideAuthority() === 'legacy-role-name') return raw;
-  // platform-admin: the role name no longer counts; only the PlatformAdmin row does.
-  return { ...raw, role: raw.agencyIsSystem === true ? raw.role : '' };
 }
 
 export function actorIdOf(caller: DocumentCaller): string | undefined {
@@ -292,25 +273,18 @@ export class DocumentAccessPolicy {
 
   /**
    * The caller's role and effective permissions, resolved exactly like
-   * RolesGuard.resolvePermissions(): role grants, then agency overrides
-   * (allow adds, deny removes). Live per request.
+   * RolesGuard (resolveEffectivePermissions): the tenant role's grants, then
+   * the home agency's overrides (allow adds, deny removes). Live per request.
    */
   async capabilitiesOf(caller: DocumentPrincipal): Promise<CallerCapabilities> {
     const cached = DocumentAccessPolicy.capsCache.get(caller);
     if (cached) return cached;
     const p = (async (): Promise<CallerCapabilities> => {
-      const u = await this.prisma.user.findUnique({
-        where: { id: caller.userId },
-        select: { role: { select: { permissions: { select: { permission: { select: { name: true } } } } } } },
+      // Same resolution as RolesGuard: the role held in the SELECTED tenant
+      // (BD-05) and, for the home role only, the home agency's overrides.
+      const perms = await resolveEffectivePermissions(this.prisma, {
+        id: caller.userId, roleId: caller.roleId, roleSource: caller.roleSource, agencyId: caller.agencyId,
       });
-      const perms = new Set<string>((u?.role?.permissions ?? []).map((rp: any) => rp.permission?.name).filter(Boolean));
-      if (caller.agencyId) {
-        const overrides = await this.prisma.agencyPermissionOverride.findMany({
-          where: { agencyId: caller.agencyId },
-          select: { permission: true, allow: true },
-        });
-        for (const o of overrides) { if (o.allow) perms.add(o.permission); else perms.delete(o.permission); }
-      }
       return Object.freeze({ role: caller.role, permissions: perms });
     })();
     DocumentAccessPolicy.capsCache.set(caller, p);
@@ -490,13 +464,13 @@ export class DocumentAccessPolicy {
    * - A caller without general read but with `attendance:read`: the same,
    *   restricted to ATTENDANCE-linked documents. No read capability at all:
    *   nothing.
-   * - Platform: unchanged (session tenant when one is selected, otherwise
-   *   all tenants; BD-05 open).
+   * - Platform (PlatformAdmin whose level covers the request): the session
+   *   tenant when one is selected, otherwise all tenants.
    * - Internal: only a purpose registered for 'read'.
    * The `?tenantId=` list override of DocumentsService.findAll/getKpis is
-   * decided BEFORE this by the existing isPlatformAuthority() helper, which
-   * still counts the "System Admin" role NAME — unchanged and visible as
-   * BD-01 / REV-028 (doc 23 §5).
+   * decided BEFORE this by isPlatformAuthority(), which since Phase 1.2
+   * (BD-01) counts the PlatformAdmin row only — list and by-id agree
+   * (REV-028). A non-platform selection of another tenant is rejected (BD-05).
    */
   async listScope(caller: DocumentCaller): Promise<Record<string, any>> {
     if (caller.kind === 'internal') {

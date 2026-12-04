@@ -18,6 +18,7 @@ import {
   ShareReportDto, SetReportVisibilityDto,
 } from './dto/report.dto';
 import { isPlatformAuthority } from '../saas/prisma/super-user-tenant-filter';
+import { narrowTenantSelection } from '../auth/tenant-authority';
 
 const ALL_REPORT_ROLES = ['System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Finance', 'Read Only'];
 const EDIT_ROLES       = ['System Admin', 'HR Manager', 'Finance'];
@@ -44,8 +45,11 @@ export class ReportsController {
     // list pages (Documents/Applicants/Employees/...). Non-SUPER
     // callers' override is silently dropped — agencyIsSystem is the
     // sole gate, matching every other report endpoint.
-    const isSuper = isPlatformAuthority({ agencyIsSystem: user?.agencyIsSystem, role: user?.role });
-    const effectiveTenantId = (isSuper && tenantIdQuery?.trim()) ? tenantIdQuery.trim() : user?.tenantId;
+    // Phase 1.2 (BD-05): a non-platform caller's selection may only narrow to
+    // its own selected tenant; any other tenant is rejected (403).
+    const isSuper = isPlatformAuthority(user);
+    const narrowed = narrowTenantSelection(user, tenantIdQuery);
+    const effectiveTenantId = isSuper ? (narrowed ?? user?.tenantId) : user?.tenantId;
     return this.reportsService.getDashboard({
       role: user?.role,
       agencyId: user?.agencyId,

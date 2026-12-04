@@ -269,12 +269,12 @@ export class DocumentDigestCron implements OnModuleInit {
       if (!u.email) { skipped += 1; continue; }
       if (!(await this.recipientWantsDigestEmail(u.id))) { skipped += 1; continue; }
 
-      // Scope: a System Admin with no single tenant is platform
-      // authority and sees every tenant; everyone else is scoped to
-      // their own tenant. A non-platform user with no tenant can't be
-      // scoped safely → skip.
+      // Scope: a PlatformAdmin with no single tenant sees every tenant;
+      // everyone else is scoped to their own tenant. A non-platform user
+      // with no tenant can't be scoped safely → skip. Phase 1.2 (BD-01):
+      // the "System Admin" role name is not platform authority.
       const homeTenant: string | null = (u as any).agency?.tenantId ?? null;
-      const isPlatform = (u as any).roleName === 'System Admin';
+      const isPlatform = (u as any).isPlatformAdmin === true;
       let scopeAll = false;
       let scopeTenant: string | null = null;
       if (homeTenant) scopeTenant = homeTenant;
@@ -340,7 +340,12 @@ export class DocumentDigestCron implements OnModuleInit {
         agency: { select: { name: true, tenantId: true } },
       },
     });
-    return rows.map((r: any) => ({ ...r, roleName: r.role?.name ?? null }));
+    // Phase 1.2 (BD-01): platform scope comes from a PlatformAdmin row only.
+    const pa = await (this.prisma as any).platformAdmin.findMany({ // @tenant-reviewed: phase12-tenant-authority
+      where: { userId: { in: rows.map((r: any) => r.id) } }, select: { userId: true },
+    });
+    const platformIds = new Set<string>(pa.map((p: any) => p.userId));
+    return rows.map((r: any) => ({ ...r, roleName: r.role?.name ?? null, isPlatformAdmin: platformIds.has(r.id) }));
   }
 
   /** True if the user has email enabled for at least one digest event. */

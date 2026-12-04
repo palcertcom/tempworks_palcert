@@ -3,14 +3,26 @@ import { Reflector } from '@nestjs/core';
 import { ROLES_KEY } from '../../common/decorators/roles.decorator';
 import { PERMISSIONS_KEY } from '../../common/decorators/require-permission.decorator';
 import { PrismaService } from '../../prisma/prisma.service';
+import {
+  PLATFORM_ONLY_KEY, PlatformLevel, hasPlatformLevel, platformOnlyDenied, resolveEffectivePermissions,
+} from '../tenant-authority';
 
 /**
  * Access is granted when any of the following is true:
  *   - the endpoint declares no @Roles and no @RequirePermission (public within auth)
  *   - user.role matches one of @Roles(...)
- *   - user.role is 'System Admin' (universal bypass)
+ *   - user.role is 'System Admin' (TENANT administrator: every capability
+ *     inside the selected tenant — Phase 1.2, BD-01)
  *   - user holds one of @RequirePermission(...) keys, looked up live
  *     against the role-permission + agency-override merge
+ *
+ * `user.role` is the role held in the SELECTED tenant (JwtStrategy, BD-05),
+ * never a role held in another tenant, and permissions are resolved for that
+ * tenant role (resolveEffectivePermissions).
+ *
+ * Phase 1.2 (BD-01): an endpoint marked @PlatformOnly(level) has a
+ * platform-wide effect. It requires a PlatformAdmin of at least that level;
+ * no role name (including "System Admin") and no permission satisfies it.
  *
  * Permissions are resolved per-request so grants made via the Roles UI
  * take effect without forcing users to log out and back in.
@@ -32,6 +44,16 @@ export class RolesGuard implements CanActivate {
       context.getClass(),
     ]);
 
+    const platformOnly = this.reflector.getAllAndOverride<PlatformLevel>(PLATFORM_ONLY_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (platformOnly) {
+      const { user } = context.switchToHttp().getRequest();
+      if (!user || !hasPlatformLevel(user, platformOnly)) throw platformOnlyDenied(platformOnly);
+      return true;
+    }
+
     if (
       (!requiredRoles || requiredRoles.length === 0) &&
       (!requiredPermissions || requiredPermissions.length === 0)
@@ -47,42 +69,10 @@ export class RolesGuard implements CanActivate {
     if (requiredRoles?.some((role) => user.role === role)) return true;
 
     if (requiredPermissions && requiredPermissions.length > 0) {
-      const effective = await this.resolvePermissions(user.id, user.agencyId);
+      const effective = await resolveEffectivePermissions(this.prisma, user);
       if (requiredPermissions.some((p) => effective.has(p))) return true;
     }
 
     return false;
-  }
-
-  /** Resolve the caller's effective permission set (role + agency overrides). */
-  private async resolvePermissions(userId: string, agencyId?: string): Promise<Set<string>> {
-    if (!userId) return new Set();
-
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: {
-        role: {
-          select: {
-            permissions: { select: { permission: { select: { name: true } } } },
-          },
-        },
-      },
-    });
-    const effective = new Set<string>(
-      (user?.role?.permissions ?? []).map((rp) => rp.permission.name),
-    );
-
-    if (agencyId) {
-      const overrides = await this.prisma.agencyPermissionOverride.findMany({
-        where: { agencyId },
-        select: { permission: true, allow: true },
-      });
-      for (const o of overrides) {
-        if (o.allow) effective.add(o.permission);
-        else effective.delete(o.permission);
-      }
-    }
-
-    return effective;
   }
 }

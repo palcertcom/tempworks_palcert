@@ -16,6 +16,7 @@ import { AuditLogService } from '../logs/audit-log.service';
 import { EmailService } from '../email/email.service';
 import { credentialPrefix, IssuedSession, RefreshRejectedError, SessionSubject, SessionTokensService } from './session-tokens.service';
 import { checkSessionScope, ScopeRejection } from './session-scope';
+import { TenantRoleSource, resolveEffectivePermissions } from './tenant-authority';
 
 // ---------------------------------------------------------------------------
 // Date helpers (plain JS — no date-fns dependency required)
@@ -911,7 +912,10 @@ export class AuthService {
   // ---------------------------------------------------------------------------
   // Get current user profile
   // ---------------------------------------------------------------------------
-  async getMe(userId: string, opts?: { activeTenantId?: string }) {
+  async getMe(userId: string, opts?: {
+    activeTenantId?: string;
+    tenantRole?: { roleId: string | null; roleName: string; roleSource?: TenantRoleSource };
+  }) {
     const user = await this.prisma.user.findFirst({
       where: { id: userId, deletedAt: null },
       include: {
@@ -924,17 +928,13 @@ export class AuthService {
     // Merge role defaults with any agency-wide permission overrides applied
     // by Tempworks admins. `allow=true` adds a permission; `allow=false`
     // strips one. Run only for users tied to an agency.
-    const basePermissions = new Set<string>(user.role.permissions.map(rp => rp.permission.name));
-    if (user.agencyId) {
-      const overrides = await this.prisma.agencyPermissionOverride.findMany({
-        where: { agencyId: user.agencyId },
-      });
-      for (const o of overrides) {
-        if (o.allow) basePermissions.add(o.permission);
-        else         basePermissions.delete(o.permission);
-      }
-    }
-    const effectivePermissions = [...basePermissions];
+    // Phase 1.2 (BD-05): with the session's tenant role (from JwtStrategy)
+    // the permissions are those of that tenant role — the same resolution
+    // RolesGuard uses. Without it (internal callers) the home role applies.
+    const tr = opts?.tenantRole;
+    const effectivePermissions = [...await resolveEffectivePermissions(this.prisma, tr
+      ? { id: user.id, roleId: tr.roleId, roleSource: tr.roleSource, agencyId: user.agencyId }
+      : { id: user.id, roleId: user.roleId, roleSource: 'home', agencyId: user.agencyId })];
 
     return {
       id: user.id,
@@ -943,8 +943,9 @@ export class AuthService {
       lastName: user.lastName,
       phone: user.phone,
       photoUrl: (user as any).photoUrl ?? null,
-      role: user.role.name,
-      roleId: user.roleId,
+      role: tr ? tr.roleName : user.role.name,
+      roleId: tr ? tr.roleId : user.roleId,
+      roleSource: tr?.roleSource ?? 'home',
       agencyId: user.agencyId,
       // Phase 3.9 — `agency.isSystem` column dropped. `agencyIsSystem` is
       // now derived from PlatformAdmin authority; the legacy nested

@@ -129,7 +129,12 @@ export class AuthController {
   getMe(@CurrentUser() caller: any) {
     // Phase 3.17 — pass the JWT-stamped tenantId so /auth/me can mark
     // which membership is currently active in the topbar switcher.
-    return this.authService.getMe(caller?.id, { activeTenantId: caller?.tenantId });
+    // Phase 1.2 (BD-05): the role and permissions reported are those held in
+    // the selected tenant (JwtStrategy), never a role held in another tenant.
+    return this.authService.getMe(caller?.id, {
+      activeTenantId: caller?.tenantId,
+      tenantRole: { roleId: caller?.roleId ?? null, roleName: caller?.role ?? '', roleSource: caller?.roleSource },
+    });
   }
 
   // ---------------------------------------------------------------------------

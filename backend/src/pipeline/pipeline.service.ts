@@ -838,13 +838,10 @@ export class WorkflowService {
       });
       scopedTenantId = (wf as any)?.tenantId ?? null;
     }
-    // SUPER admins AND System Admin role users see every unassigned
-    // candidate — the picker is cross-tenant for them. (PlatformAdmin
-    // SUPER and the System Admin role are both expected to operate
-    // across tenants; relying on agencyIsSystem alone missed System
-    // Admin role users who weren't also stamped as platform admins.)
-    // Non-admins stay tenant-locked.
-    const isSuper = caller?.agencyIsSystem === true || caller?.role === 'System Admin';
+    // Platform admins (PlatformAdmin row, level covering the request) see
+    // every unassigned candidate. Phase 1.2 (BD-01): the "System Admin"
+    // role is a tenant administrator and stays tenant-locked like everyone.
+    const isSuper = caller?.agencyIsSystem === true;
     let tenantClause: any = {};
     if (!isSuper) {
       const effectiveTenantId = scopedTenantId ?? caller?.tenantId ?? null;

@@ -22,7 +22,7 @@ import { ContractsService } from '../contracts/contracts.service';
 import { publicApplicationMaxUploads } from '../applicants/public-application-capability';
 import { decodeUploadFilename } from '../common/storage/multer.config';
 import {
-  DocumentAccessPolicy, DocumentCaller, DocumentPrincipal, OWNER_ENTITY_TYPES, actorIdOf, listOverrideCaller } from './document-access.policy';
+  DocumentAccessPolicy, DocumentCaller, DocumentPrincipal, OWNER_ENTITY_TYPES, actorIdOf } from './document-access.policy';
 import { DOCUMENT_EDITABLE_FIELDS, UpdateDocumentMetadataDto } from './dto/update-document-metadata.dto';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -133,14 +133,15 @@ export class DocumentsService {
 
   /**
    * Phase 1.1-B — all list-shaped reads (findAll / getKpis) share this:
-   * the explicit `?tenantId=` override for isPlatformAuthority() callers
-   * keeps its existing semantics (BD-01 / BD-05 open, doc 22), otherwise
-   * the central policy's owner-authoritative list scope applies.
+   * the explicit `?tenantId=` override is a PlatformAdmin-only narrowing
+   * (Phase 1.2, BD-01/BD-05 approved: the role name no longer counts; a
+   * non-platform caller selecting another tenant gets 403), otherwise the
+   * central policy's owner-authoritative list scope applies.
    */
   private async listWhere(filter: FilterDocumentsDto, caller: DocumentCaller, base: any): Promise<any> {
-    // REV-028 / BD-01: the override authority is prepared but not decided
-    // (listOverrideCaller: default unchanged, see document-access.policy).
-    const raw = listOverrideCaller(this.rawUser(caller));
+    // REV-028 closed by BD-01: only PlatformAdmin authority overrides; the
+    // former DOCUMENT_LIST_OVERRIDE_AUTHORITY switch is removed.
+    const raw = this.rawUser(caller);
     await assertRequestedTenantExists(raw, filter.tenantId, this.legacyPrisma.tenant);
     // Document has no `agency` relation — use the direct-only variant.
     const superTenantPredicate = buildSuperUserTenantWhereDirect(raw, filter.tenantId);

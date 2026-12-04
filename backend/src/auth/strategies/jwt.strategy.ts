@@ -10,6 +10,9 @@ import {
 } from '../auth-config';
 import { checkTokenClaims, sessionIdOf } from '../session-tokens.service';
 import { checkSessionScope } from '../session-scope';
+import {
+  PlatformLevel, isPlatformLevel, platformLevelAtLeast, platformLevelForMethod, resolveTenantRole,
+} from '../tenant-authority';
 
 /**
  * True when an error is a database *connectivity* failure (server
@@ -50,12 +53,19 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       algorithms: [JWT_ALGORITHM],
       issuer: JWT_ISSUER,
       audience: ACCESS_TOKEN_AUDIENCE,
+      // Phase 1.2 (BD-01): the request method decides which PlatformAdmin
+      // level platform authority needs for this request.
+      passReqToCallback: true,
     });
   }
 
   private readonly logger = new Logger(JwtStrategy.name);
 
-  async validate(payload: any) {
+  async validate(reqOrPayload: any, maybePayload?: any) {
+    // Passport passes (req, payload) (passReqToCallback). Offline scripts
+    // call validate(payload) directly; they get the read (GET) level.
+    const req = maybePayload === undefined ? undefined : reqOrPayload;
+    const payload = maybePayload === undefined ? reqOrPayload : maybePayload;
     // Phase 1.1-A (SEC-27): required claims and token type (after the
     // signature, algorithm, issuer, audience and expiry checks above).
     try {
@@ -79,9 +89,9 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
           status: true,
           roleId: true,
           agencyId: true,
+          role: { select: { id: true, name: true } },
           // Phase 1.1-A (REV-019): current session id (never returned).
           refreshToken: true,
-          role: { select: { name: true } },
           // Phase 3.18 — pull the user's primary tenantId via their agency
           // so dashboard tenant-scope filters work for legacy tokens that
           // never went through /auth/login-v2.
@@ -147,13 +157,27 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     if (scopeRejected) {
       throw new UnauthorizedException({ code: 'AUTH.TENANT_ACCESS_REVOKED', message: 'Tenant access is no longer valid' });
     }
-    // Phase 3.9 — `agencyIsSystem` means "platform admin per
-    // PlatformAdmin row". The field name is preserved for downstream
-    // compatibility; the column it once derived from has been dropped.
-    // @tenant-reviewed: phase390-platform-admin-only-authority
-    let agencyIsSystem: boolean;
+    // Phase 1.2 (BD-01, BD-03, BD-05) — platform authority and the tenant
+    // role. Platform authority comes ONLY from a PlatformAdmin row, and only
+    // when its level covers this request (GET: SUPPORT, DELETE: SUPER, other
+    // methods: OPERATOR). `agencyIsSystem` keeps its name for downstream
+    // compatibility and now means exactly that. The role is the role held in
+    // the SELECTED tenant: a role held in another tenant is never carried in.
+    // @tenant-reviewed: phase12-tenant-authority
+    let platformLevel: PlatformLevel | null;
+    let tenantRole;
+    const requiredPlatformLevel = platformLevelForMethod(req?.method);
     try {
-      agencyIsSystem = await this.platformAdminAccess.isPlatformAdmin(user.id);
+      platformLevel = await this.platformAdminLevel(user.id);
+      tenantRole = await resolveTenantRole(this.prisma, {
+        userId: user.id,
+        globalRole: user.role ? { id: user.role.id, name: user.role.name } : null,
+        homeTenantId: user.agency?.tenantId ?? null,
+        sessionTenantId,
+        membershipId: payload?.membershipId ?? null,
+        platformLevel,
+        requiredPlatformLevel,
+      });
     } catch (err: any) {
       if (isDbUnreachable(err)) {
         this.logger.warn(`Auth temporarily unavailable — database unreachable: ${err?.message ?? err}`);
@@ -164,15 +188,20 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       }
       throw err;
     }
+    const agencyIsSystem = platformLevelAtLeast(platformLevel, requiredPlatformLevel);
     return {
       id: user.id,
       email: user.email,
       firstName: user.firstName,
       lastName: user.lastName,
-      role: user.role.name,
-      roleId: user.roleId,
+      // The role in the selected tenant ('' = none; see tenant-authority.ts).
+      role: tenantRole.roleName,
+      roleId: tenantRole.roleId,
+      roleSource: tenantRole.source,
       agencyId: user.agencyId,
       agencyIsSystem,
+      // The PlatformAdmin row's level (null = none), whatever this request needs.
+      platformLevel,
       // Phase 3.17 — active tenant + membership stamped at login or
       // tenant-switch time. Undefined on legacy tokens issued before
       // 3.17 (single-tenant fallback still works).
@@ -182,5 +211,16 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       // Phase 1.1-A: login-session id (used by switch-tenant).
       sessionId: payload.sid,
     };
+  }
+
+  /**
+   * Level of the user's PlatformAdmin row. The user was verified ACTIVE and
+   * not deleted above, which is what PlatformAdminAccessService also requires.
+   */
+  private async platformAdminLevel(userId: string): Promise<PlatformLevel | null> {
+    const pa = await (this.prisma as any).platformAdmin.findUnique({ // @tenant-reviewed: phase12-tenant-authority
+      where: { userId }, select: { level: true },
+    });
+    return isPlatformLevel(pa?.level) ? pa.level : null;
   }
 }
