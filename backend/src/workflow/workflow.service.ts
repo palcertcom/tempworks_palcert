@@ -8,6 +8,9 @@ import { CreateVisaDto } from './dto/create-visa.dto';
 import { UpdateWorkflowStageDto } from './dto/update-workflow-stage.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { PaginatedResponse } from '../common/dto/pagination-response.dto';
+import {
+  resolveWorkflowScope, asPilotScope, personWhere, personTenantOf, tenantMemberIds, userNotTenantMember,
+} from '../pipeline/workflow-access.policy';
 
 /**
  * Phase 2.26 — Workflow reads-first pilot.
@@ -45,8 +48,57 @@ export class WorkflowService {
     return this.pilot.client();
   }
 
+  /**
+   * Phase 1.2 (B1/B2, SEC-09 L11): the scope comes from the
+   * WorkflowAccessPolicy — the active pilot scope, else the request principal
+   * (WorkflowPrincipalInterceptor on the controller) — so the legacy views are
+   * tenant-isolated with the pilot OFF. A non-platform principal without a
+   * tenant matches nothing (fail closed).
+   */
   private scope(): PilotScope {
-    return getPilotScope(this.pilot, 'workflow');
+    return asPilotScope(resolveWorkflowScope(getPilotScope(this.pilot, 'workflow')));
+  }
+
+  /** The caller's tenant (null: platform principal, all tenants). */
+  private tid(): string | null {
+    return this.scope().tenantId;
+  }
+
+  /** EmployeeStage rows of the caller's tenant (via the employee: own stamp, else its agency's). */
+  private employeeStageWhere(): Record<string, unknown> {
+    const t = this.tid();
+    return t ? { employee: personWhere(t) } : {};
+  }
+
+  /**
+   * Visas of the caller's tenant: its own stamp, or a legacy NULL stamp whose
+   * owner (employee / applicant — Visa has no relation, only entityType +
+   * entityId) belongs to the tenant. A visa stamped for another tenant is
+   * never visible; nothing is hidden that the owner's tenant used to see.
+   */
+  private async visaWhere(): Promise<Record<string, unknown>> {
+    const t = this.tid();
+    if (!t) return {};
+    const legacy = await this.legacyPrisma.visa.findMany({ // @tenant-reviewed: phase12-workflow-policy (owner resolution of NULL-stamped rows)
+      where: { tenantId: null }, select: { entityType: true, entityId: true }, distinct: ['entityType', 'entityId'],
+    });
+    const empIds = legacy.filter((v: any) => v.entityType === 'EMPLOYEE').map((v: any) => v.entityId);
+    const apIds = legacy.filter((v: any) => v.entityType === 'APPLICANT').map((v: any) => v.entityId);
+    const [emps, aps] = await Promise.all([
+      empIds.length ? this.legacyPrisma.employee.findMany({ where: { id: { in: empIds }, AND: [personWhere(t)] }, select: { id: true } }) : [],
+      apIds.length ? this.legacyPrisma.applicant.findMany({ where: { id: { in: apIds }, AND: [personWhere(t)] }, select: { id: true } }) : [],
+    ]);
+    const owned = [
+      ...(emps as any[]).map((e) => ({ entityType: 'EMPLOYEE', entityId: e.id })),
+      ...(aps as any[]).map((a) => ({ entityType: 'APPLICANT', entityId: a.id })),
+    ];
+    return { OR: [{ tenantId: t }, ...(owned.length ? [{ tenantId: null, OR: owned }] : [])] };
+  }
+
+  /** Rows with their own tenantId: the tenant's, or a legacy NULL stamp whose employee is the tenant's. */
+  private stampedViaEmployeeWhere(): Record<string, unknown> {
+    const t = this.tid();
+    return t ? { OR: [{ tenantId: t }, { tenantId: null, employee: personWhere(t) }] } : {};
   }
 
   /**
@@ -57,15 +109,13 @@ export class WorkflowService {
    * lookup — same as the prior `findUnique` calls.
    */
   private async findEmployeeOrFail(id: string) {
-    const t = this.scope().tenantWhere();
-    const e = await this.prisma.employee.findFirst({ where: { id, deletedAt: null, ...t } }); // @tenant-reviewed: phase227-pilot-scope (mutation pre-check)
+    const e = await this.prisma.employee.findFirst({ where: { id, deletedAt: null, AND: [personWhere(this.tid())] }, include: { agency: { select: { tenantId: true } } } }); // @tenant-reviewed: phase227-pilot-scope (mutation pre-check)
     if (!e) throw new NotFoundException({ code: 'EMPLOYEE.NOT_FOUND', message: 'Employee not found' });
     return e;
   }
 
   private async findApplicantOrFail(id: string) {
-    const t = this.scope().tenantWhere();
-    const a = await this.prisma.applicant.findFirst({ where: { id, deletedAt: null, ...t } }); // @tenant-reviewed: phase227-pilot-scope (mutation pre-check)
+    const a = await this.prisma.applicant.findFirst({ where: { id, deletedAt: null, AND: [personWhere(this.tid())] }, include: { agency: { select: { tenantId: true } } } }); // @tenant-reviewed: phase227-pilot-scope (mutation pre-check)
     if (!a) throw new NotFoundException({ code: 'APPLICANT.NOT_FOUND', message: 'Applicant not found' });
     return a;
   }
@@ -79,7 +129,7 @@ export class WorkflowService {
   }
 
   async getOverview() {
-    const t = this.scope().tenantWhere();
+    const pw = personWhere(this.tid());
     const stages = await this.prisma.stageTemplate.findMany({ // @tenant-reviewed: phase226-global
       where: { isActive: true },
       orderBy: { order: 'asc' },
@@ -90,12 +140,12 @@ export class WorkflowService {
         // EmployeeStage has no tenantId; narrow via the parent
         // Employee relation filter. In legacy mode the spread is
         // {} and the filter does not apply.
-        const employeeFilter = this.scope().active ? { employee: { tenantId: this.scope().tenantId } } : {};
+        const employeeFilter = this.employeeStageWhere();
         const [pending, inProgress, completed, applicantsCount] = await Promise.all([
           this.prisma.employeeStage.count({ where: { stageId: stage.id, status: 'PENDING', ...employeeFilter } }), // @tenant-reviewed: phase226-pilot-scope (relation filter via employee.tenantId)
           this.prisma.employeeStage.count({ where: { stageId: stage.id, status: 'IN_PROGRESS', ...employeeFilter } }), // @tenant-reviewed: phase226-pilot-scope
           this.prisma.employeeStage.count({ where: { stageId: stage.id, status: 'COMPLETED', ...employeeFilter } }), // @tenant-reviewed: phase226-pilot-scope
-          this.prisma.applicant.count({ where: { currentWorkflowStageId: stage.id, deletedAt: null, ...t } }), // @tenant-reviewed: phase226-pilot-scope
+          this.prisma.applicant.count({ where: { currentWorkflowStageId: stage.id, deletedAt: null, AND: [pw] } }), // @tenant-reviewed: phase226-pilot-scope
         ]);
         return {
           ...stage,
@@ -111,10 +161,10 @@ export class WorkflowService {
   }
 
   async getAnalytics() {
-    const t = this.scope().tenantWhere();
-    const employeeFilter = this.scope().active ? { employee: { tenantId: this.scope().tenantId } } : {};
+    const pw = personWhere(this.tid());
+    const employeeFilter = this.employeeStageWhere();
     const [totalEmployees, stageBreakdown, recentActivity] = await Promise.all([
-      this.prisma.employee.count({ where: { deletedAt: null, ...t } }), // @tenant-reviewed: phase226-pilot-scope
+      this.prisma.employee.count({ where: { deletedAt: null, AND: [pw] } }), // @tenant-reviewed: phase226-pilot-scope
       this.prisma.employeeStage.groupBy({ // @tenant-reviewed: phase226-pilot-scope (relation filter via employee.tenantId)
         by: ['status'],
         _count: { id: true },
@@ -142,7 +192,12 @@ export class WorkflowService {
     // Phase 2.27 — parent employee gate. EmployeeStage has no
     // tenantId column; cross-tenant safety comes from validating
     // the parent employee through the pilot client first.
-    await this.findEmployeeOrFail(employeeId);
+    const emp: any = await this.findEmployeeOrFail(employeeId);
+    // Phase 1.2 (B6): the assignee must be a member of the employee's tenant.
+    const empTenant = personTenantOf(emp);
+    if (dto.assignedToId && empTenant && !(await tenantMemberIds(this.legacyPrisma, empTenant, [dto.assignedToId])).has(dto.assignedToId)) {
+      userNotTenantMember([dto.assignedToId]);
+    }
     const workflowEntry = await this.legacyPrisma.employeeStage.findUnique({ // @tenant-reviewed: phase227-pilot-scope-precheck (parent employee tenant-checked above)
       where: { employeeId_stageId: { employeeId, stageId } },
       include: { stage: true },
@@ -187,18 +242,21 @@ export class WorkflowService {
     const stage = await this.legacyPrisma.stageTemplate.findUnique({ where: { id: stageId } }); // @tenant-reviewed: phase226-global
     if (!stage) throw new NotFoundException({ code: 'WORKFLOW.STAGE_NOT_FOUND', message: 'Workflow stage not found' });
 
-    // Complete any currently IN_PROGRESS stages (parent already gated)
-    await this.legacyPrisma.employeeStage.updateMany({ // @tenant-reviewed: phase227-pilot-scope-precheck (parent employee tenant-checked above)
-      where: { employeeId, status: 'IN_PROGRESS' },
-      data: { status: 'COMPLETED', completedAt: new Date() },
-    });
-
-    // Upsert the chosen stage as IN_PROGRESS
-    const result = await this.legacyPrisma.employeeStage.upsert({ // @tenant-reviewed: phase227-pilot-scope-precheck (parent employee tenant-checked above)
-      where: { employeeId_stageId: { employeeId, stageId } },
-      create: { employeeId, stageId, status: 'IN_PROGRESS', startedAt: new Date() },
-      update: { status: 'IN_PROGRESS', startedAt: new Date(), completedAt: null },
-      include: { stage: true },
+    // Phase 1.2 (B4/B9): complete the current stage and open the chosen one
+    // in ONE transaction, serialised per employee — never two IN_PROGRESS
+    // stages, never a completed stage without its successor.
+    const result = await this.legacyPrisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'tw:legacy-stage:' + employeeId}, 0))`;
+      await tx.employeeStage.updateMany({ // @tenant-reviewed: phase227-pilot-scope-precheck (parent employee tenant-checked above)
+        where: { employeeId, status: 'IN_PROGRESS', stageId: { not: stageId } },
+        data: { status: 'COMPLETED', completedAt: new Date() },
+      });
+      return tx.employeeStage.upsert({ // @tenant-reviewed: phase227-pilot-scope-precheck (parent employee tenant-checked above)
+        where: { employeeId_stageId: { employeeId, stageId } },
+        create: { employeeId, stageId, status: 'IN_PROGRESS', startedAt: new Date() },
+        update: { status: 'IN_PROGRESS', startedAt: new Date(), completedAt: null },
+        include: { stage: true },
+      });
     });
 
     if (updatedById) {
@@ -216,10 +274,10 @@ export class WorkflowService {
   }
 
   async getTimeline(employeeId: string) {
-    const t = this.scope().tenantWhere();
+    const pw = personWhere(this.tid());
     // findFirst (was findUnique) so we can compose tenant predicate.
     const employee = await this.prisma.employee.findFirst({ // @tenant-reviewed: phase226-pilot-scope
-      where: { id: employeeId, deletedAt: null, ...t },
+      where: { id: employeeId, deletedAt: null, AND: [pw] },
       include: {
         employeeStages: {
           include: {
@@ -230,7 +288,8 @@ export class WorkflowService {
         },
       },
     });
-    if (!employee) throw new NotFoundException({ code: 'EMPLOYEE.NOT_FOUND', message: `Employee ${employeeId} not found`, params: { id: employeeId } });
+    // Phase 1.2: the 404 does not echo the requested id (no existence oracle, nothing to correlate).
+    if (!employee) throw new NotFoundException({ code: 'EMPLOYEE.NOT_FOUND', message: 'Employee not found' });
     return {
       employee: { id: employee.id, firstName: employee.firstName, lastName: employee.lastName, status: employee.status },
       timeline: employee.employeeStages,
@@ -239,13 +298,14 @@ export class WorkflowService {
 
   async getStageDetails(stageId: string) {
     const t = this.scope().tenantWhere();
-    const employeeFilter = this.scope().active ? { employee: { tenantId: this.scope().tenantId } } : {};
+    const pw = personWhere(this.tid());
+    const employeeFilter = this.employeeStageWhere();
     const stage = await this.prisma.stageTemplate.findUnique({ where: { id: stageId } }); // @tenant-reviewed: phase226-global
     if (!stage) throw new NotFoundException({ code: 'WORKFLOW.STAGE_NOT_FOUND', message: 'Stage not found' });
 
     const [applicants, employeeStages] = await Promise.all([
       this.prisma.applicant.findMany({ // @tenant-reviewed: phase226-pilot-scope
-        where: { currentWorkflowStageId: stageId, deletedAt: null, ...t },
+        where: { currentWorkflowStageId: stageId, deletedAt: null, AND: [pw] },
         include: { jobType: { select: { id: true, name: true } } },
         orderBy: { createdAt: 'asc' },
       }),
@@ -303,7 +363,8 @@ export class WorkflowService {
   async findWorkPermits(pagination: PaginationDto, employeeId?: string) {
     const { page = 1, limit = 10 } = pagination;
     const t = this.scope().tenantWhere();
-    const where: any = { ...(employeeId ? { employeeId } : {}), ...t };
+    void t;
+    const where: any = { ...(employeeId ? { employeeId } : {}), AND: [this.stampedViaEmployeeWhere()] };
     const [items, total] = await Promise.all([
       this.prisma.workPermit.findMany({ // @tenant-reviewed: phase226-pilot-scope
         where,
@@ -319,8 +380,9 @@ export class WorkflowService {
 
   async createWorkPermit(dto: CreateWorkPermitDto, createdById?: string, callerTenantId?: string | null) {
     // Phase 2.27 — parent employee gate + tenantId on the new permit.
-    await this.findEmployeeOrFail(dto.employeeId);
-    const tdata = this.scope().tenantData();
+    const emp: any = await this.findEmployeeOrFail(dto.employeeId);
+    const tdata: any = this.scope().tenantData();
+    if (!tdata.tenantId) { const pt = personTenantOf(emp); if (pt) tdata.tenantId = pt; }
     const permit = await this.legacyPrisma.workPermit.create({ // @tenant-reviewed: phase227-pilot-scope (writes tenantId via scope.tenantData)
       data: {
         ...dto,
@@ -349,7 +411,8 @@ export class WorkflowService {
   async updateWorkPermit(id: string, dto: Partial<CreateWorkPermitDto>, updatedById?: string) {
     // Phase 2.27 — tenant-scoped pre-check via the pilot client.
     const t = this.scope().tenantWhere();
-    const permit = await this.prisma.workPermit.findFirst({ where: { id, ...t } }); // @tenant-reviewed: phase227-pilot-scope (mutation pre-check)
+    void t;
+    const permit = await this.prisma.workPermit.findFirst({ where: { id, AND: [this.stampedViaEmployeeWhere()] } }); // @tenant-reviewed: phase227-pilot-scope (mutation pre-check)
     if (!permit) throw new NotFoundException({ code: 'WORKFLOW.WORK_PERMIT_NOT_FOUND', message: 'Work permit not found' });
     const updateData: any = { ...dto };
     if (dto.applicationDate) updateData.applicationDate = new Date(dto.applicationDate);
@@ -362,7 +425,8 @@ export class WorkflowService {
   async findVisas(pagination: PaginationDto, entityId?: string) {
     const { page = 1, limit = 10 } = pagination;
     const t = this.scope().tenantWhere();
-    const where: any = { ...(entityId ? { entityId } : {}), ...t };
+    void t;
+    const where: any = { ...(entityId ? { entityId } : {}), AND: [await this.visaWhere()] };
     const [items, total] = await Promise.all([
       this.prisma.visa.findMany({ where, skip: (Number(page) - 1) * Number(limit), take: Number(limit), orderBy: { createdAt: 'desc' } }), // @tenant-reviewed: phase226-pilot-scope
       this.prisma.visa.count({ where }), // @tenant-reviewed: phase226-pilot-scope
@@ -373,14 +437,16 @@ export class WorkflowService {
   async createVisa(dto: CreateVisaDto, createdById?: string, callerTenantId?: string | null) {
     // Phase 2.27 — parent-entity gate (EMPLOYEE or APPLICANT) +
     // tenantId on the new visa.
+    let owner: any;
     if (dto.entityType === 'EMPLOYEE') {
-      await this.findEmployeeOrFail(dto.entityId);
+      owner = await this.findEmployeeOrFail(dto.entityId);
     } else if (dto.entityType === 'APPLICANT') {
-      await this.findApplicantOrFail(dto.entityId);
+      owner = await this.findApplicantOrFail(dto.entityId);
     } else {
       throw new BadRequestException({ code: 'WORKFLOW.VISA_ENTITY_TYPE_INVALID', message: `Invalid entityType ${dto.entityType}` });
     }
-    const tdata = this.scope().tenantData();
+    const tdata: any = this.scope().tenantData();
+    if (!tdata.tenantId) { const pt = personTenantOf(owner); if (pt) tdata.tenantId = pt; }
     const visa = await this.legacyPrisma.visa.create({ // @tenant-reviewed: phase227-pilot-scope (writes tenantId via scope.tenantData)
       data: {
         ...dto,
@@ -410,7 +476,8 @@ export class WorkflowService {
   async updateVisa(id: string, dto: Partial<CreateVisaDto>, updatedById?: string) {
     // Phase 2.27 — tenant-scoped pre-check via the pilot client.
     const t = this.scope().tenantWhere();
-    const visa = await this.prisma.visa.findFirst({ where: { id, ...t } }); // @tenant-reviewed: phase227-pilot-scope (mutation pre-check)
+    void t;
+    const visa = await this.prisma.visa.findFirst({ where: { id, AND: [await this.visaWhere()] } }); // @tenant-reviewed: phase227-pilot-scope (mutation pre-check)
     if (!visa) throw new NotFoundException({ code: 'WORKFLOW.VISA_NOT_FOUND', message: 'Visa not found' });
     const updateData: any = { ...dto };
     if (dto.applicationDate) updateData.applicationDate = new Date(dto.applicationDate);

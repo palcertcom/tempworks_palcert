@@ -1,5 +1,5 @@
 import {
-  Controller, Get, Post, Body, Patch, Param, Query, UseGuards,
+  Controller, Get, Post, Body, Patch, Param, Query, UseGuards, UseInterceptors,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiQuery, ApiBody } from '@nestjs/swagger';
 import { WorkflowService } from './workflow.service';
@@ -12,10 +12,13 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { WorkflowPrincipalInterceptor } from '../pipeline/workflow-access.policy';
 
 @ApiTags('Workflow')
 @ApiBearerAuth('access-token')
 @UseGuards(JwtAuthGuard, RolesGuard)
+// Phase 1.2 (B1): pilot-independent tenant scope from the request principal.
+@UseInterceptors(WorkflowPrincipalInterceptor)
 @Controller('workflow')
 export class WorkflowController {
   constructor(private readonly workflowService: WorkflowService) {}
