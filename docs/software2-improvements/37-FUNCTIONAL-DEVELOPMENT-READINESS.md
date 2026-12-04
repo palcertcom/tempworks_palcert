@@ -1,0 +1,53 @@
+# 37 — Functional Development Readiness (TW-001 … TW-026)
+
+| Field | Value |
+|---|---|
+| Purpose | State, per requirement, what the security phases (1.0 – 1.3) changed, what functional work remains, which decisions and dependencies block it, and the acceptance criteria — so that Phase 2 can start from facts |
+| Rule | **Security preparation is not functional completion.** A requirement is DONE only when its functional acceptance criteria pass. No TW item below is DONE |
+| Related | `01` (backlog), `02` (traceability, Part B detail per TW), `05` (roadmap), `08` (decisions), `36` (release gate) |
+
+Status values: **NOT_STARTED** (no functional work), **SECURITY_PREPARED** (the security part touching this requirement is closed in code; the functional change is not done), **PARTIAL** (part of the functional behaviour exists), **BLOCKED** (a pending decision prevents the design).
+
+## 1. Readiness table
+
+| TW | Title | Actual status | Security work done (phases) | Remaining functional change | Required BDs | Dependencies | Migration? (`02`) | Acceptance criteria (summary; full in `02` Part B) |
+|---|---|---|---|---|---|---|---|---|
+| TW-001 | Fix document search | SECURITY_PREPARED | Document list / KPIs scoped by the policy and the authorized tenant set (1.1-B, 1.3 REV-038) | Server-side owner-name filter; KPI count must use the same predicate as the list; remove client-side page filtering | BD-15, BD-16 | TW-014 (shared name matching) | No | Searching an owner's full name returns all matching documents across pages; KPI equals list total |
+| TW-002 | Candidate entity filter | NOT_STARTED | Document scope as TW-001 | Filter value "Candidate" (`Applicant.tier=CANDIDATE`) in the documents filter; enum labels in 6 locales | BD-17 | TW-001 | No | Filter "Candidate" returns only candidate-owned documents; counts agree |
+| TW-003 | Document navigation context | NOT_STARTED | — | Return-to context (profile / list) for preview and edit | BD-18 | — | No | Opening a document from a profile returns to that profile |
+| TW-004 | Document preview during editing | NOT_STARTED | Authorised file streaming without locators (1.1-C, BD-47, REV-040) — the preview must use the streaming endpoint | Preview pane on the edit page | BD-19 | SEC-16 streaming endpoint (done) | No | Edit page shows the file via the authorised stream; no locator in the page |
+| TW-005 | Required documents tracking | PARTIAL / BLOCKED | Required-doc computation reachable only inside the tenant (workflow policy, 1.2) | Unified required-documents resolver; red display everywhere; procurement concept | BD-20, BD-31 (uploaded vs verified), BD-48 (global document types) | TW-016 | Yes (procurement table) | One resolver drives every tab; missing documents shown consistently |
+| TW-006 | Contract attachment integration | SECURITY_PREPARED / PARTIAL | Contract ↔ document links validated and revalidated (SEC-18, 1.1-B/C) | Stop the termination upload overwriting the contract's document link; unify work-history attachments | BD-21 | — | Yes (additive link columns) | Termination upload keeps the original contract document; both visible |
+| TW-007 | Expired document counter | SECURITY_PREPARED | Dashboard tenant-scoped; aggregation refused rather than mixed (1.3 REV-038 residual) | Exclude archived / renewed documents; one predicate for dashboard, widget and list; optional aggregated dashboard for multi-tenant users | BD-22, BD-05 (approved) | TW-008 | No | Dashboard count = list count with the same filter |
+| TW-008 | Archived document management | SECURITY_PREPARED / PARTIAL | Permanent delete only for soft-deleted documents; restore / purge race safe (SEC-24 partial) | Archive UI for candidates / applicants; storage purge; retention model | BD-23, BD-09 family (retention) | SEC-24 residue | Only if retention is modelled | Archive / unarchive on every profile type; purge removes the object |
+| TW-009 | Document approval improvements | SECURITY_PREPARED | Uncontrolled revert closed (protected fields; 1.1-B) | Verify response with owner fields; controlled revert with permission | BD-24 | — | No (permission seed) | After verify the row keeps its owner; revert needs the new permission |
+| TW-010 | Default employee filters | SECURITY_PREPARED | Server-derived authorized tenant set; selection narrows (BD-05, 1.2 + 1.3 REV-038) | Default status filter; default tenant selection UX | BD-25 | — | No | Default view = agreed status and tenant default; KPIs agree |
+| TW-011 | Employee status filter | NOT_STARTED | Employee list scoped (SEC-04) | Status list aligned with the Prisma enum; validated query | BD-26 | — | No | Every enum status filterable; invalid status 400 |
+| TW-012 | Emergency contact | NOT_STARTED | — | Make optional / required per BD-27; review step rendering | BD-27 | — | No | Wizard and review behave as decided |
+| TW-013 | Job categories | NOT_STARTED / BLOCKED | Global job types protected from mass assignment (SEC-21, 1.3) | Employee category filter; copy category on conversion | BD-28, BD-48 | — | No (optional backfill) | Filter by category on employees; conversion keeps it |
+| TW-014 | Full-name search | SECURITY_PREPARED | Search can no longer widen scope (SEC-04, 1.2) | Multi-token name matching, whitespace normalisation on employees, applicants, candidates | BD-29, BD-16 | TW-001 | No | "First Last" finds the person on all three lists |
+| TW-015 | Workflow main page notes | SECURITY_PREPARED | Stage notes tenant-scoped; deleted notes hidden (1.2) | Render notes on the board; remove dead modals or wire them; private-note semantics | BD-30 | TW-017 | No | Board shows the agreed notes; private notes per BD-30 |
+| TW-016 | Workflow stage transition | SECURITY_PREPARED / BLOCKED | One transition gate (SEC-33), tenant-member approvals (SEC-34), atomic approvals (REV-042); conditions inventoried (`33` §5) | Required-document enforcement, stage order, "no approvers" rule, who may complete; UI advance flow | **BD-31** | TW-005 | No | Each BD-31 rule enforced on advance and PATCH; refusal messages localized |
+| TW-017 | Centralized profile notes | SECURITY_PREPARED | Notes policy (SEC-19, REV-035) | One notes view across profile and workflow notes | BD-32 | TW-018 | Yes for the single-store option | Notes from both stores shown on the profile |
+| TW-018 | Notes preservation | NOT_STARTED | Notes scoped by owner tenant | Re-link notes on applicant → employee conversion | BD-33 | TW-017 | Optional (revision history) | Converted employee shows the applicant's notes |
+| TW-019 | Note reminders | NOT_STARTED | Notification audience model ready (SEC-06, 1.3) — reminders must use it | Reminder model, endpoint, cron | BD-34 | Notification audience (done) | **Yes** (new table; separate approval) | Reminder fires once to the note's authorised audience |
+| TW-020 | Candidate appointments | NOT_STARTED | — | Appointment types (global vs tenant, as BD-06) and appointments | BD-35, BD-06 | — | **Yes** (2 tables + seed) | Create / list appointments per candidate in the tenant |
+| TW-021 | Weekend notification restrictions | NOT_STARTED | Notification audience model (SEC-06) | Quiet hours / weekend deferral | BD-36 | — | Yes if deferral (`notBefore`) | No notification delivered in the restricted window; deferred delivery happens |
+| TW-022 | Expiry notification periods | NOT_STARTED / BLOCKED | Global rules protected from mass assignment (SEC-21) | Configurable tiers (global or per tenant) | BD-37, BD-48 | — | No (global) / Yes (per tenant) | Tiers follow configuration; one notification per tier |
+| TW-023 | Document-level notification controls | NOT_STARTED | Notification dedup / audience reworked (SEC-06) — the dedup key bug AD-1 remains | Fix dedup key; per-document mute | BD-38 | — | Yes (2 nullable columns) | Muted document sends nothing; dedup works per document |
+| TW-024 | Workflow tenant scope | **SECURITY work CLOSED_IN_CODE** (functional parts open) | L1–L11 and BD-01 part of L12 (1.2); aggregation and platform actions (1.3) | Global template semantics; platform tenant filter for templates | BD-06, BD-09 (NULL-stamped assignments) | — | No | As `29`; global template behaviour per BD-06 |
+| TW-025 | Document tenant scope | **SECURITY work largely CLOSED_IN_CODE** | D1–D25 (1.1-B), storage (1.1-C), BD-01/03/05/10/46/47 (1.2), REV-038/040 (1.3) | Data correction of drifted / NULL-stamped documents; SEC-16 production conversion | BD-09, BD-02 | SEC-16 checklist (`36` §3) | Data backfill (dry run first) | Dry run reviewed; production objects private; no cross-tenant document in any view |
+| TW-026 | Bulk non-attendance transactions | SECURITY_PREPARED / BLOCKED | Attendance tenant gate, strict dates, all-or-nothing bulk validation (SEC-10/22, 1.3) | Bulk finance transactions; fix or remove `POST /attendance/bulk`; lock unique-key fix | BD-39, BD-40, BD-41, **BD-42** | Finance isolation tests (SEC-03 residue) | Yes (lock unique-key fix) | Bulk run creates one row per employee/date in one tenant; refused as a whole when any row is invalid |
+
+Summary (26): 0 DONE; 2 with their security part closed in code but functional or data work open (TW-024, TW-025); 11 SECURITY_PREPARED, some also PARTIAL or BLOCKED (TW-001, 006, 007, 008, 009, 010, 014, 015, 016, 017, 026); 1 PARTIAL / BLOCKED (TW-005); 12 NOT_STARTED (TW-002, 003, 004, 011, 012, 013, 018, 019, 020, 021, 022, 023). Items blocked by a pending decision: TW-005, TW-013, TW-016, TW-022, TW-026 (and TW-024 / TW-025 for their remaining parts).
+
+## 2. Recommended order (Phase 2 proposal input)
+
+1. **Quick, decision-light fixes** (bugs with approved or simple decisions, no migration): TW-001 + TW-014 (shared search), TW-011, TW-007, TW-009, TW-010, TW-012, TW-002, TW-003, TW-004.
+2. **Workflow and notes** once BD-30 / BD-31 / BD-32 / BD-33 are decided: TW-016 → TW-005 → TW-015 → TW-017 → TW-018.
+3. **Notifications** (BD-36 / BD-37 / BD-38 / BD-48): TW-023 (dedup bug first) → TW-022 → TW-021.
+4. **Records and archive**: TW-006, TW-008, TW-013.
+5. **New modules needing migrations** (separate approval): TW-019, TW-020, TW-026.
+6. **Production readiness of TW-024 / TW-025**: BD-09 dry run, SEC-16 checklist, BD-02 — operations, not development.
+
+Prerequisites for any Phase 2 work: the release blockers of `36` §2 are tracked separately; Phase 2 does not need them resolved to develop on the branch, but none of its output can be released before them.

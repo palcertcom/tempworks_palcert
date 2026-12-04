@@ -1,0 +1,104 @@
+# 36 — Security Release Gate Status (after Phase 1.3)
+
+| Field | Value |
+|---|---|
+| Branch | `claude/tempworks-software2-improvements` (PR #1: draft, open, unmerged; nothing deployed) |
+| Suite | 410 declared, 399 PASS, **0 XFAIL**, 0 FAIL, 0 XPASS, 11 OBSERVED (`35` §1) |
+| Related | `04` (risk register), `33` / `34` (Phase 1.3), `11` (dependencies), `24` / `26` (storage), `08` (decisions) |
+
+> **Zero XFAIL is not complete security.** The suite proves the invariants it tests, on a synthetic fixture, with the production flag set. It says nothing about production data (NULL-stamped or drifted rows), production configuration (BD-02), production storage objects (SEC-16) or untested paths (`35` §6). Every CLOSED_IN_CODE below is code closure on the branch, not production closure.
+
+## 1. Register SEC-01 … SEC-34
+
+Columns: **status**; **code evidence** (where the control lives); **behavioural evidence** (tests); **gaps**; **operational prerequisite** before the item is closed in production; **release blocker** (must be resolved before a production release of this branch).
+
+| ID | Status | Code evidence | Behavioural evidence | Gaps | Operational prerequisite | Blocker |
+|---|---|---|---|---|---|---|
+| SEC-01 | CLOSED_IN_CODE | `LoginDto` whitelist; server-side tenant / membership resolution (`auth.service.ts`) | 3 `AUTH-*` tenant tests PASS | Sessions of users whose agency has no tenant (BD-45) | BD-45 decision; BD-02 values | No (BD-45 is) |
+| SEC-02 | CLOSED_IN_CODE | `UpdateDocumentMetadataDto`; safe storage reader | `DOC-PATCH-CROSS-01`, `DOC-META-*`, traversal / SSRF tests | — | Deployment | No |
+| **SEC-03** | **PARTIALLY_REMEDIATED** | Session-tenant policies independent of the pilot for documents, compliance, employees, applicants, workflow / pipeline, notes, notifications, reports, attendance, audit logs, company profiles, recycle bin (caller-scoped `recycleTenantWhere`) | Every `*-CROSS-*` test runs with the pilot flags **absent** (production setting) | Finance, vehicles / workshops / maintenance and job ads use `activeTenantWhere(caller)` (`{tenantId}` for a caller with a tenant, `{}` without one) on top of the pilot: correct for tenant sessions, **unscoped for a session without a tenant** (BD-45). No HTTP isolation tests for finance and fleet (out of the authorised scope) | BD-45 (refuse tenant-less sessions or backfill agencies); BD-02 confirms the pilot flags | **Yes** until BD-45 is decided and finance / fleet isolation is tested |
+| SEC-04 | CLOSED_IN_CODE | AND-ed visibility predicate (employees) | `EMP-SEARCH-SCOPE-*`, `EMP-DRIVERS-SCOPE-*` | — | Deployment | No |
+| SEC-05 | CLOSED_IN_CODE | `DocumentAccessPolicy` on every by-id mutation | `DOC-*-CROSS-01` mutations, `DOCP-*` | — | Deployment | No |
+| SEC-06 | CLOSED_IN_CODE | `notification-audience.ts` (subject tenant, membership, tenant role, permission) | `NOTIF-FANOUT-CROSS-01`, `NOTIF-FANOUT-OWNER-01`, `NOTIF-ATTRIBUTION-01`, `NOTIF-THIRD-TENANT-01`, `NOTIF-TENANT-ROLE-01`, `NOTIF-WORKFLOW-MEMBERS-01` | Platform recipients for tenant events (BD-08); historical cross-tenant rows remain; cron paths tested through shared helpers only | BD-08 decision; optional clean-up of historical rows (data change, needs approval) | No |
+| **SEC-07** | **PARTIALLY_REMEDIATED** | Document, compliance, employee sub-resources, recycle bin, workflow, attendance, reports and logs scoped | `DOC-*`, `COMP-*`, `RB-*`, `WF-*`, `ATT-*`, `REP-*`, `LOG-*` CROSS tests | Finance and fleet reads not behaviourally tested; the global soft-deleted report count in the recycle bin is not tenant-scoped (count only, no content) | As SEC-03 | Covered by SEC-03 |
+| SEC-08 | CLOSED_IN_CODE | `report-tenant-scope.ts`; predicate in `executeReport` for primary and joined tables | `REP-PREVIEW-CROSS-01`, `REP-RUN-CROSS-DATA-01`, `REP-JOIN-CROSS-01`, `REP-FILTER-WIDEN-01`, `REP-EXPORT-CROSS-01`, `REP-COUNT-CROSS-01` | Rows without a resolvable tenant are excluded (BD-09 data) | BD-09 dry run shows how many rows disappear from tenant reports | No |
+| SEC-09 | CLOSED_IN_CODE (L1–L11, BD-01 part of L12) | `WorkflowAccessPolicy` | 15 former XFAILs, `17-workflow-policy` | L12 platform filter for global templates (BD-06) | BD-06 | No |
+| SEC-10 | CLOSED_IN_CODE | `findEmployeeForMutationOrFail` before every attendance mutation | `ATT-CREATE-CROSS-01`, `ATT-BULKAPPLY-CROSS-01`, `ATT-UPDATE/DELETE-CROSS-01`, `ATT-RESET-CROSS-01`, `ATT-EXPORT-PROFILE-CROSS-01` | `POST /attendance/bulk` unusable (BD-42) | BD-42 | No |
+| SEC-11 | CLOSED_IN_CODE | Platform authority only from a `PlatformAdmin` row (BD-01), per operation (REV-039) | `BD01-*`, `PA-ACTION-*` | — | Inventory of production PlatformAdmin rows before release | No |
+| SEC-12 | CLOSED_IN_CODE | Tenant preserved through refresh, switch, 2FA; per-request membership | 5 `AUTH-*` tests | — | Deployment | No |
+| **SEC-13** | **PARTIALLY_REMEDIATED** | Owner-authoritative tenant on write; fail closed on inconsistent rows on read | `DOCP-ORPHAN-01`, `DOCP-MISMATCH-MUT-01`, `DOCC-OWNER-*`; `BD09-DOC-MISMATCH` / `BD09-DOC-NULL-TENANT` OBSERVED | Existing drifted and NULL-stamped production rows are not corrected | **BD-09**: read-only dry run on a production copy, reviewed correction plan; no backfill without approval | **Yes** (data correctness of tenant views) |
+| SEC-14 | CLOSED_IN_CODE | Owner checked before storage and in the transaction | `DOC-UPLOAD-CROSS-01` | — | Deployment | No |
+| SEC-15 | CLOSED_IN_CODE | HMAC capability for public uploads | `DOC-PUBLIC-UPLOAD-01`, `DOCC-PUBLIC-*` | — | Capability secret configured (BD-02) | No |
+| **SEC-16** | **PARTIALLY_REMEDIATED** | Confidential uploads private; static `/uploads` allow-list; authorised streaming; BD-46 images; BD-47 / REV-040 responses | `13`, `15`, `20` tests; isolated S3 emulator 7/7 (`27` §3) | Historical production objects are `public-read`; no provider-bucket verification; CDN caches | §3 checklist (operator-run, separately authorised) | **Yes** |
+| **SEC-17** | **OPEN** | `@Roles` OR `@RequirePermission` unchanged | `BD07-PERMISSION-REVOKE` OBSERVED | Revoking a permission from a built-in role has no effect | **BD-07** decision, then implementation behind a flag | **Yes** for any customer relying on permission revocation; otherwise documented risk (product owner) |
+| SEC-18 | CLOSED_IN_CODE | Contract links revalidated | `DOC-CONTRACT-LINK-CROSS-01`, `DOCC-CONTRACT-LINKS-01` | — | Deployment | No |
+| SEC-19 | CLOSED_IN_CODE | Profile notes policy | 10 `PN-*` tests | Privacy / author semantics (BD-30 / BD-32) | BD-30, BD-32 | No |
+| SEC-20 | CLOSED_IN_CODE | Clear all logs: SUPER; foreign entry 404 | 4 tests | — | Deployment | No |
+| **SEC-21** | **PARTIALLY_REMEDIATED** | DTOs for documents, workflow, employees, settings, work permits, visas, company profiles, notification preferences | `EMP-MASS-*`, `WF-MASS-*`, `SET-JOBTYPE-MASS-01`, `WP/VISA-MASS-REPARENT-01`, `CP-OWN-01`, `NOTIF-PREFS-*` | Platform-only stage template body (`any`); global settings editable by tenant HR Managers (proposed BD-48); no exhaustive automated check for new `Partial<>` bodies | BD-48; a CI check for untyped bodies (maintenance) | No |
+| SEC-22 | CLOSED_IN_CODE | Strict dates in attendance; progress status validation | `ATT-INVALID-DATE-01`, `ATT-BULKAPPLY-INVALID-*`, `WF-PROGRESS-STATUS-INVALID-01` | — | Deployment | No |
+| SEC-23 | CLOSED_IN_CODE | Boot-time secret validation; CSPRNG 2FA | `AUTH-JWT-*`, `AUTH-CFG-*` | Production values unverified | **BD-02** | **Yes** (until BD-02 confirms) |
+| **SEC-24** | **PARTIALLY_REMEDIATED** | Permanent delete only of soft-deleted documents, locked; restore/purge race verified | `RB-HARD-LIVE-01`, `DOCC-RACE-RESTORE-PURGE-01` | No storage purge of the object; contract references not nulled; no retention policy | Retention decision; purge job design (BD-09 family) | No (documented) |
+| SEC-25 | CLOSED_IN_CODE | Typed preference allowlist | `NOTIF-PREFS-MASS-01`, `NOTIF-PREFS-VALIDATION-01` | — | Deployment | No |
+| **SEC-26** | **OPEN (informational)** | — | not testable | (a) public job-type counts unauthenticated (intended for the public job board; confirm); (b) root `.env` has public `VITE_*` values only; (c) historical docs / seeds contain **localhost development** passwords for synthetic accounts; (d) the document-type permission matrix is stored but not enforced | Rotate nothing (no production secret found); remove dev passwords from docs in a maintenance item; decide (a) and (d) | No |
+| SEC-27 | CLOSED_IN_CODE | Verified refresh, HMAC digest, atomic rotation | `AUTH-REFRESH-*` | — | Deployment (existing refresh tokens are invalidated, `18`) | No |
+| SEC-28 | CLOSED_IN_CODE | Workflow mutation policy | 7 former XFAILs | — | Deployment | No |
+| SEC-29 | CLOSED_IN_CODE | Recipient-only read / unread / bulk | `NOTIF-READ-CROSS-01`, `NOTIF-UNREAD-CROSS-01`, `NOTIF-OWN-MANAGE-01` | — | Deployment | No |
+| SEC-30 | CLOSED_IN_CODE | `auditTenantPredicate` on list, stats, detail, export, retention preview | `LOG-LIST-CROSS-01`, `LOG-STATS-CROSS-01`, `LOG-DETAIL-CROSS-01`, `LOG-EXPORT-CROSS-01`, `LOG-FILTER-WIDEN-01`, `LOG-NULL-TENANT-01`, `LOG-PLATFORM-01` | NULL-stamped audit rows visible to platform only | BD-09 (whether to attribute) | No |
+| SEC-31 | CLOSED_IN_CODE | Contract list requires employee access | `DOC-CONTRACT-LIST-CROSS-01` | — | Deployment | No |
+| SEC-32 | CLOSED_IN_CODE | Alert update within the caller's alert scope | `COMP-ALERT-UPDATE-CROSS-01` | — | Deployment | No |
+| SEC-33 | CLOSED_IN_CODE | One transition gate; atomic approvals (REV-042) | `WF-APPROVAL-BYPASS-COMPLETE-01`, `WF-PROGRESS-SKIP-GATE-01`, `REV042-*` | Stage rules (BD-31) | BD-31 | No |
+| SEC-34 | CLOSED_IN_CODE | Approvers checked at configuration and counted only as current members | `WF-APPROVER-CONFIG-FOREIGN-01`, `WF-APPROVE-XTENANT-*` | Legacy foreign approver lists fail closed until corrected (data) | BD-09 family | No |
+
+Totals (34): CLOSED_IN_CODE 26; PARTIALLY_REMEDIATED 6 (SEC-03, 07, 13, 16, 21, 24); OPEN 2 (SEC-17, SEC-26). SEC-01's dependency on BD-45 is counted under SEC-03. No item is BLOCKED in code; the release blockers are decisions and operations (§2). Phase 1.3 moved SEC-06, 08, 10, 22, 25, 29 and 30 to CLOSED_IN_CODE (they were OPEN or PARTIALLY_REMEDIATED after Phase 1.2, `04`).
+
+### 1.1 Focus items (Section 4 of the authorization)
+
+- **SEC-03** — the systemic pilot dependence is gone from every module in the authorised scope; the residue (finance, fleet, job ads) is correct for every session that has a tenant. The remaining risk is a session **without** a tenant (BD-45). Release blocker until BD-45 is decided and finance / fleet get HTTP isolation tests.
+- **SEC-07** — partially remediated for the same residue; no known unscoped content read in the tested modules.
+- **SEC-13** — the code no longer creates drift and fails closed on drifted rows; production data is unknown. BD-09 dry run is the next step.
+- **SEC-16** — the code side is complete (BD-46, BD-47, REV-040); the production side needs the §3 checklist.
+- **SEC-17** — unchanged by design (BD-07 pending).
+- **SEC-21** — all confirmed cases fixed; a structural guard (CI check) is a maintenance proposal.
+- **SEC-24** — storage purge and retention are open.
+- **SEC-26** — informational; no production secret in tracked files.
+
+## 2. Release blockers (summary)
+
+1. **BD-02** — production configuration values confirmed (`NODE_ENV`, JWT secrets set, pilot flags, storage driver, capability secret, `trust proxy`).
+2. **BD-09** — dry run of NULL-stamped / drifted rows (documents, assignments, audit rows) on a production copy; approved correction plan (SEC-13, SEC-08 visibility).
+3. **BD-45** — tenant-less sessions (SEC-03 residue).
+4. **SEC-16** — the §3 operational checklist, separately authorised.
+5. **BD-07** — decision on permission revocation semantics (SEC-17).
+6. **Dependencies** — `11` §6: request-exposed packages (`multer`, `path-to-regexp`, `body-parser` via `@nestjs/platform-express`) need a separately approved framework upgrade (BD-14).
+7. **Deployment runbooks** — `18` (auth), `26` (storage); refresh tokens issued before the release become invalid (`18`).
+
+## 3. SEC-16 operator checklist (not executed — separately authorised operation)
+
+Run by an operator with provider access, in this order. Every step has a stop condition; nothing here may run against production without the separate authorisation named in `24` §5 / `26`.
+
+| # | Step | Pass condition | Stop if |
+|---|---|---|---|
+| 1 | **Isolated bucket test**: create a disposable bucket at the production provider, deploy the branch build to a staging host pointing at it, upload one synthetic document of each class | Confidential objects are created `private`; public assets (logos) `public-read` | Any confidential object is public |
+| 2 | **Anonymous denial**: request each synthetic confidential object URL without credentials (direct bucket URL and CDN URL) | 403 / 404 from bucket and CDN | Any 200 |
+| 3 | **Inventory** (read-only) of the production bucket with the inventory tool (`24` §3): count objects per class and ACL | Inventory complete; counts reconcile with `documents`, photos and attachments rows | Unclassifiable keys above the agreed threshold |
+| 4 | **ACL conversion** of historical confidential objects to `private`, in batches, with the rollback list written first (`26` §5) | Every converted object anonymously denied (sample + full re-inventory) | Error rate above threshold; any application read failure |
+| 5 | **CDN invalidation** of every converted key (and of any cached listing) | Cached copies gone (anonymous request through the CDN fails) | Invalidation incomplete |
+| 6 | **Authorised retrieval**: as a tenant user, open documents, images and attachments through the application | Streams succeed with `Cache-Control: no-store`; no locator in any response | Any failure or any locator returned |
+| 7 | **Backup compatibility**: run the existing backup and one restore of a sample into an isolated environment | Backup reads private objects with its own credentials; restore keeps ACLs private (REV-033) | Restore re-exposes an object |
+
+BD-02 and BD-09 remain pending and are not decided by this checklist.
+
+## 4. Decisions documented, not approved
+
+| Decision | Question | Recommendation (for the product owner) | Status |
+|---|---|---|---|
+| BD-44 | Production rate limiting: is the API behind a proxy whose client address must be trusted (`trust proxy`), and should the throttler use a shared store? | Confirm the platform topology first (BD-02); only then enable `trust proxy` for the known proxy hop and move the throttler to a shared store; re-check `proxy-addr` exposure (`11`) at that point | **Pending** |
+| BD-45 | Users whose agency has no tenant still receive a session without a tenant. Refuse such sessions, or assign the agencies first? | Run the read-only count; assign remaining agencies (data change, separately approved), then refuse tenant-less non-platform sessions | **Pending** |
+| BD-48 (new) | Global job types, document types and notification rules are editable by tenant HR Managers | Make global configuration platform-only (OPERATOR) and offer tenant overrides as a functional item; until then document the risk | **Proposed** (added to `08`) |
+
+## 5. Maintenance proposals (not part of Phase 1.3)
+
+- A CI static check that refuses new `@Body()` parameters typed `Partial<…>`, `any` or inline objects (SEC-21 structural guard).
+- HTTP isolation tests for finance, vehicles, workshops, maintenance and job ads (SEC-03 / SEC-07 residue).
+- Remove localhost development passwords from historical docs and seed comments (SEC-26 c).
+- The dependency maintenance item of `11` §6 (BD-14).
