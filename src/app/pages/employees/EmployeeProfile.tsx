@@ -30,6 +30,7 @@ import { formatPhoneDisplay } from '../../data/phoneCodes';
 import { getDocumentDisplayName } from '../../utils/documentDisplay';
 import { ProfileNotesList } from '../../components/profile-notes/ProfileNotesList';
 import { ProtectedImage } from '../../components/ui/protected-image';
+import { daysUntilExpiry } from '../../utils/documentExpiry';
 
 export function EmployeeProfile() {
   const { id } = useParams();
@@ -971,7 +972,7 @@ export function EmployeeProfile() {
                 <div className="space-y-3">
                   {documents.map((doc: any) => {
                     const daysLeft = doc.expiryDate
-                      ? Math.ceil((new Date(doc.expiryDate).getTime() - Date.now()) / 86400000)
+                      ? daysUntilExpiry(doc.expiryDate)
                       : null;
                     return (
                       <div key={doc.id} className="flex items-center justify-between p-4 border rounded-lg">
@@ -984,8 +985,8 @@ export function EmployeeProfile() {
                             {enumLabel('documentStatus', doc.status)}
                           </Badge>
                           {daysLeft !== null && (
-                            <p className={`text-xs mt-1 ${daysLeft <= 0 ? 'text-[#EF4444]' : daysLeft <= 30 ? 'text-[#F59E0B]' : 'text-muted-foreground'}`}>
-                              {daysLeft <= 0
+                            <p className={`text-xs mt-1 ${daysLeft < 0 ? 'text-[#EF4444]' : daysLeft <= 30 ? 'text-[#F59E0B]' : 'text-muted-foreground'}`}>
+                              {daysLeft < 0
                                 ? t('pages:employees.profile.compliance.expiredAgo', { count: Math.abs(daysLeft) })
                                 : t('pages:employees.profile.compliance.daysRemaining', { count: daysLeft })}
                             </p>

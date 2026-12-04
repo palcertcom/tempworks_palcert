@@ -6,6 +6,7 @@ import {
   Download, Upload, RefreshCw, Edit, Trash2, CheckCircle2, XCircle, Eye,
   ChevronLeft, ChevronRight, ArrowUp, ArrowDown, ArrowUpDown, Filter, X, ArrowLeft,
   Columns2, Check, Archive, ArchiveRestore,
+  Undo2,
 } from 'lucide-react';
 import { useColumnWidths, ResizeHandle } from '../../hooks/useColumnWidths';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
@@ -32,6 +33,7 @@ import { useTenantSyncVersion } from '../../contexts/TenantSyncContext';
 import { useSuperUserTenantFilter } from '../../hooks/useSuperUserTenantFilter';
 import { TenantFilterSelect } from '../../components/ui/tenant-filter-select';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { daysUntilExpiry } from '../../utils/documentExpiry';
 
 
 
@@ -120,7 +122,8 @@ export function DocumentsCompliance() {
   const { canCreate, canEdit, canDelete, can } = usePermissions();
   const tenantVersion = useTenantSyncVersion();
   // SPIKE-010 Phase F2/F3 — SUPER USER per-list tenant override.
-  const tenant = useSuperUserTenantFilter({ aggregate: true });
+  // Phase 2 (TW-007): a dashboard card passes the tenant it counted.
+  const tenant = useSuperUserTenantFilter({ aggregate: true, initialTenantId: searchParams.get('tenantId') });
 
   // ── Server-driven state ──────────────────────────────────────────────────
   const [documents,  setDocuments]  = useState<any[]>([]);
@@ -184,6 +187,9 @@ export function DocumentsCompliance() {
   const [verifying,       setVerifying]      = useState<string | null>(null);
   const [rejectDialog,    setRejectDialog]   = useState<{ open: boolean; docId: string; docName: string }>({ open: false, docId: '', docName: '' });
   const [rejectionReason, setRejectionReason]= useState('');
+  // Phase 2 (BD-24): "Return to pending" confirmation with a mandatory reason.
+  const [revertDialog,    setRevertDialog]   = useState<{ open: boolean; doc: any | null }>({ open: false, doc: null });
+  const [revertReason,    setRevertReason]   = useState('');
   const [renewDialog,     setRenewDialog]    = useState<{ open: boolean; doc: any | null }>({ open: false, doc: null });
   const [renewForm,       setRenewForm]      = useState({ name: '', issueDate: '', expiryDate: '', documentNumber: '', issueCountry: '', issuer: '', notes: '' });
   const [renewing,        setRenewing]       = useState(false);
@@ -320,6 +326,23 @@ export function DocumentsCompliance() {
       setDocuments(prev => prev.map(d => d.id === rejectDialog.docId ? updated : d));
       toast.success(tc('toast.rejectedNamed', { name: rejectDialog.docName }));
       setRejectDialog({ open: false, docId: '', docName: '' });
+    } catch (err: any) {
+      toast.error(apiError(err, tc('toast.operationFailed')));
+    } finally { setVerifying(null); }
+  };
+
+  const handleRevert = async () => {
+    const doc = revertDialog.doc;
+    if (!doc) return;
+    if (!revertReason.trim()) { toast.error(tDC('revert.reasonRequired')); return; }
+    setVerifying(doc.id);
+    try {
+      const updated = await documentsApi.revertVerification(doc.id, { reason: revertReason.trim() });
+      setDocuments(prev => prev.map(d => d.id === doc.id ? updated : d));
+      toast.success(tDC('revert.done', { name: doc.name }));
+      setRevertDialog({ open: false, doc: null });
+      // KPI tiles and the filtered list follow the new status.
+      load(page);
     } catch (err: any) {
       toast.error(apiError(err, tc('toast.operationFailed')));
     } finally { setVerifying(null); }
@@ -702,6 +725,28 @@ export function DocumentsCompliance() {
         </DialogContent>
       </Dialog>
 
+      {/* Phase 2 (BD-24): Return to pending — confirmation + mandatory reason */}
+      <Dialog open={revertDialog.open} onOpenChange={open => !open && setRevertDialog({ open: false, doc: null })}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>{tDC('revert.title')}</DialogTitle></DialogHeader>
+          <div className="space-y-4 py-2">
+            <p className="text-sm text-muted-foreground">
+              {tDC('revert.body', { name: revertDialog.doc?.docId ?? revertDialog.doc?.name ?? '', status: revertDialog.doc ? tEnums(`documentStatus.${revertDialog.doc.status}`, { defaultValue: revertDialog.doc.status }) : '' })}
+            </p>
+            <div className="space-y-2">
+              <Label htmlFor="revert-reason">{tDC('revert.reasonLabel')} <span className="text-destructive">*</span></Label>
+              <Textarea id="revert-reason" placeholder={tDC('revert.reasonPh')} value={revertReason} maxLength={1000} onChange={e => setRevertReason(e.target.value)} rows={4} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRevertDialog({ open: false, doc: null })}>{tc('actions.cancel')}</Button>
+            <Button className="bg-amber-500 hover:bg-amber-600 text-white" onClick={handleRevert} disabled={!!verifying || !revertReason.trim()}>
+              <Undo2 className="w-4 h-4 me-2 rtl:-scale-x-100" />{verifying ? tDC('revert.reverting') : tDC('revert.confirm')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Renew dialog */}
       <Dialog open={renewDialog.open} onOpenChange={open => !open && setRenewDialog(s => ({ ...s, open: false }))}>
         <DialogContent className="max-w-md">
@@ -809,7 +854,7 @@ export function DocumentsCompliance() {
                   <TableRow><TableCell colSpan={visibleCount + 1} className="p-8 text-center text-muted-foreground">{t('documents.compliance.noDocuments')}</TableCell></TableRow>
                 ) : displayData.map(doc => {
                   const daysLeft = doc.expiryDate
-                    ? Math.ceil((new Date(doc.expiryDate).getTime() - Date.now()) / 86400000)
+                    ? daysUntilExpiry(doc.expiryDate)
                     : null;
                   const verifierName = doc.verifiedBy
                     ? `${doc.verifiedBy.firstName} ${doc.verifiedBy.lastName}`
@@ -873,8 +918,9 @@ export function DocumentsCompliance() {
                           {doc.expiryDate
                             ? <>
                                 <p className="text-sm">{formatDate(doc.expiryDate)}</p>
-                                {daysLeft !== null && daysLeft > 0  && <p className="text-xs text-muted-foreground">{tDC('daysLeft', { count: daysLeft })}</p>}
-                                {daysLeft !== null && daysLeft <= 0 && <p className="text-xs text-red-500">{tDC('daysAgo', { count: Math.abs(daysLeft) })}</p>}
+                                {/* Phase 2 (BD-22): 0 = expires today, still valid. */}
+                                {daysLeft !== null && daysLeft >= 0 && <p className="text-xs text-muted-foreground">{tDC('daysLeft', { count: daysLeft })}</p>}
+                                {daysLeft !== null && daysLeft < 0  && <p className="text-xs text-red-500">{tDC('daysAgo', { count: Math.abs(daysLeft) })}</p>}
                               </>
                             : <span className="text-muted-foreground text-xs">{tDC('naAbbreviation')}</span>}
                         </TableCell>
@@ -923,6 +969,11 @@ export function DocumentsCompliance() {
                                 <XCircle className="w-3 h-3 me-1" />{tDC('reject')}
                               </Button>
                             </>
+                          )}
+                          {(doc.status === 'VERIFIED' || doc.status === 'REJECTED') && !doc.archivedAt && can('documents', 'revert-verification') && (
+                            <Button size="sm" variant="outline" className="text-amber-600 border-amber-300 hover:bg-amber-50 h-7 px-2" onClick={() => { setRevertDialog({ open: true, doc }); setRevertReason(''); }} disabled={verifying === doc.id}>
+                              <Undo2 className="w-3 h-3 me-1 rtl:-scale-x-100" />{tDC('revert.action')}
+                            </Button>
                           )}
                           {(doc.status === 'EXPIRED' || doc.status === 'EXPIRING_SOON' || doc.status === 'VERIFIED') && canCreate('documents') && (
                             <Button size="sm" variant="outline" className="h-7 px-2" onClick={() => openRenewDialog(doc)}>

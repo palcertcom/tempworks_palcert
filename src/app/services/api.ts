@@ -1020,6 +1020,10 @@ export const documentsApi = {
   verify: (id: string, data: any) =>
     apiFetch<any>(`/documents/${id}/verify`, { method: 'POST', body: JSON.stringify(data) }),
 
+  /** Phase 2 (BD-24): VERIFIED / REJECTED → PENDING with a mandatory reason. */
+  revertVerification: (id: string, data: { reason: string }) =>
+    apiFetch<any>(`/documents/${id}/revert-verification`, { method: 'POST', body: JSON.stringify(data) }),
+
   /** Archive ("No longer valid") — keeps the document in history but
    *  removes it from the active/highlighted set. */
   archive: (id: string) =>

@@ -1,6 +1,7 @@
 import {
   Injectable, NotFoundException, BadRequestException, ConflictException, ForbiddenException, Logger, Optional, Inject, forwardRef, HttpException,
 } from '@nestjs/common';
+import { expiredWhere, expiringSoonWhere, validWhere } from './document-expiry';
 import AdmZip = require('adm-zip');
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService, StoredFileUnavailableError } from '../common/storage/storage.service';
@@ -351,20 +352,13 @@ export class DocumentsService {
 
     // Phase 2 (BD-15): the text / owner search is built in listWhere
     // (searchPredicates) and AND-ed; it never occupies the top-level OR.
+    // Phase 2 (BD-22): computed expiry states use the shared Bratislava rule
+    // (document-expiry.ts) — the same predicate as the KPIs and the
+    // dashboard counters. AND-ed so no other OR is dissolved.
     if (filter.status === 'EXPIRING_SOON') {
-      // Computed state — the dashboard tile counts docs whose
-      // expiryDate falls in (now, +60d]. Match that here so clicking
-      // the tile lands on the same set.
-      const now = new Date();
-      const fwd60 = new Date(now.getTime() + 60 * 24 * 60 * 60 * 1000);
-      where.expiryDate = { not: null, gt: now, lte: fwd60 };
+      where.AND = [...(where.AND ?? []), expiringSoonWhere(new Date())];
     } else if (filter.status === 'EXPIRED') {
-      // Stored EXPIRED status OR live expiryDate already past — either
-      // qualifies. Use AND so an existing search-OR isn't dissolved.
-      where.AND = [
-        ...(where.AND ?? []),
-        { OR: [{ status: 'EXPIRED' as any }, { expiryDate: { lt: new Date() } }] },
-      ];
+      where.AND = [...(where.AND ?? []), expiredWhere(new Date())];
     } else if (filter.status) {
       where.status = filter.status;
     }
@@ -467,22 +461,42 @@ export class DocumentsService {
     const baseFilter = { ...filter, status: undefined, compliance: undefined } as FilterDocumentsDto;
     const where = await this.listWhere(filter, caller, this.buildWhere(baseFilter));
 
+    // Phase 2 (BD-22): one clock reading and the shared Bratislava predicates.
     const now = new Date();
-    const fwd60 = new Date(now.getTime() + 60 * 24 * 60 * 60 * 1000);
     const and = (extra: any) => ({ ...where, AND: [...(where.AND ?? []), extra] });
 
     const [valid, expiringSoon, expired, pending, total] = await Promise.all([
-      // VERIFIED and not currently expired and not in the 60-day window
-      this.prisma.document.count({ where: and({ status: 'VERIFIED' as any, OR: [{ expiryDate: null }, { expiryDate: { gt: fwd60 } }] }) }),
-      // expiryDate in (now, +60d]
-      this.prisma.document.count({ where: and({ expiryDate: { not: null, gt: now, lte: fwd60 } }) }),
-      // expiryDate < now OR stored EXPIRED
-      this.prisma.document.count({ where: and({ OR: [{ status: 'EXPIRED' as any }, { expiryDate: { lt: now } }] }) }),
+      // VERIFIED, no expiry or an expiry date after the soon-window
+      this.prisma.document.count({ where: and(validWhere(now)) }),
+      // expiry date today … today + 60 (Bratislava)
+      this.prisma.document.count({ where: and(expiringSoonWhere(now)) }),
+      // expiry date before today (Bratislava) OR stored EXPIRED
+      this.prisma.document.count({ where: and(expiredWhere(now)) }),
       this.prisma.document.count({ where: and({ status: 'PENDING' as any }) }),
       this.prisma.document.count({ where }),
     ]);
 
     return { valid, expiringSoon, expired, pending, total };
+  }
+
+  /**
+   * Phase 2 (TW-007, BD-22) — the expiry figures shown on the dashboard,
+   * computed with exactly the list / KPI predicate (same scope, lifecycle,
+   * deleted-owner exclusion and Bratislava expiry rule). The dashboard card
+   * therefore always equals the Documents & Compliance list it opens.
+   * `expiredDocuments` are the first `take` rows of that same expired list.
+   */
+  async expiryOverview(filter: FilterDocumentsDto, caller: DocumentCaller, take = 5) {
+    const k = await this.getKpis(filter, caller);
+    const expiredFilter = { ...filter, status: 'EXPIRED', compliance: undefined } as FilterDocumentsDto;
+    const where = await this.listWhere(expiredFilter, caller, this.buildWhere(expiredFilter));
+    const expiredDocuments = await this.prisma.document.findMany({ // @tenant-reviewed: phase2-expiry-overview (listWhere scope)
+      where,
+      orderBy: [{ expiryDate: 'desc' }, { id: 'asc' }],
+      take,
+      include: { documentType: { select: { name: true, code: true } } },
+    });
+    return { expired: k.expired, expiringSoon: k.expiringSoon, expiredDocuments };
   }
 
   async findOne(id: string, caller: DocumentCaller) {
@@ -501,16 +515,24 @@ export class DocumentsService {
 
     // Resolve the owning entity (employee/applicant) so the View page can
     // show owner name + system id.
-    let ownerName: string | null = null;
-    let ownerSystemId: string | null = null;
+    return { ...doc, ...(await this.ownerFields(doc)) };
+  }
+
+  /**
+   * Owner display fields of a document (name + system id), as the detail
+   * view shows them. Phase 2 (TW-009): also used by the verify / reject /
+   * revert responses so the list row keeps its owner after an action.
+   */
+  private async ownerFields(doc: { entityType: any; entityId: string }): Promise<{ ownerName: string | null; ownerSystemId: string | null }> {
+    const t = this.scope().tenantWhere();
     if (doc.entityType === 'EMPLOYEE') {
       const e = await this.prisma.employee.findFirst({ where: { id: doc.entityId, ...t }, select: { firstName: true, lastName: true, employeeNumber: true } }); // @tenant-reviewed: phase220-pilot-scope
-      if (e) { ownerName = `${e.firstName} ${e.lastName}`; ownerSystemId = e.employeeNumber ?? null; }
+      if (e) return { ownerName: `${e.firstName} ${e.lastName}`, ownerSystemId: e.employeeNumber ?? null };
     } else if (doc.entityType === 'APPLICANT') {
       const a = await this.prisma.applicant.findFirst({ where: { id: doc.entityId, ...t }, select: { firstName: true, lastName: true, candidateNumber: true, leadNumber: true } }); // @tenant-reviewed: phase220-pilot-scope
-      if (a) { ownerName = `${a.firstName} ${a.lastName}`; ownerSystemId = a.candidateNumber ?? a.leadNumber ?? null; }
+      if (a) return { ownerName: `${a.firstName} ${a.lastName}`, ownerSystemId: a.candidateNumber ?? a.leadNumber ?? null };
     }
-    return { ...doc, ownerName, ownerSystemId };
+    return { ownerName: null, ownerSystemId: null };
   }
 
   /** Reads a single document's bytes for the same-origin file proxy (preview / download). */
@@ -1340,7 +1362,104 @@ export class DocumentsService {
       ).catch(e => this.logger.error('Doc rejection notification error:', e));
     }
 
-    return updated;
+    // Phase 2 (TW-009): the same owner fields as the detail / list mapping,
+    // so the row the frontend replaces keeps its owner.
+    return { ...updated, ...(await this.ownerFields(updated as any)) };
+  }
+
+  /**
+   * Phase 2 (BD-24, approved 2026-12-04) — return a VERIFIED or REJECTED
+   * document to PENDING.
+   *   - Own permission (documents:revert-verification), checked by the
+   *     central policy under a row lock; tenant / owner scope as for verify.
+   *   - Conditional update on the status read under the lock: a concurrent
+   *     verify / revert gets 409 DOCUMENT.STATE_CHANGED, never a double write.
+   *   - Owner, tenant, file and metadata are not touched; only the decision
+   *     fields (status, verifier, verified-at, rejection reason) are cleared.
+   *   - A full audit record (actor, tenant, document, previous / new status,
+   *     reason, time) is written in the same transaction.
+   *   - Compliance figures are derived from the live status, so they are
+   *     recalculated by construction; an OPEN compliance alert (the existing
+   *     flagging mechanism) asks for review, and says so when a completed
+   *     workflow stage required this document type. No workflow is rolled
+   *     back automatically.
+   */
+  async revertVerification(id: string, dto: { reason: string }, caller: DocumentCaller) {
+    const actorId = this.requireUser(caller).userId;
+    const reason = String(dto?.reason ?? '').trim();
+    if (!reason) {
+      throw new BadRequestException({ code: 'DOCUMENT.REVERT_REASON_REQUIRED', message: 'A reason is required to return a document to pending' });
+    }
+    const revertedAt = new Date();
+    const result = await this.access.withLockedDocument(caller, id, 'revert-verification', async (tx) => {
+      const doc: any = await tx.document.findUnique({ where: { id }, include: { documentType: { select: { name: true } } } });
+      if (doc.archivedAt || !['VERIFIED', 'REJECTED'].includes(doc.status)) {
+        throw new BadRequestException({
+          code: 'DOCUMENT.REVERT_NOT_ALLOWED',
+          message: doc.archivedAt
+            ? 'An archived document cannot be returned to pending'
+            : `Only a verified or rejected document can be returned to pending (current status: ${doc.status})`,
+          params: { status: doc.status, archived: !!doc.archivedAt },
+        });
+      }
+      const previousStatus = doc.status as string;
+      const r = await tx.document.updateMany({
+        where: { id, status: previousStatus as any, deletedAt: null, archivedAt: null },
+        data: { status: 'PENDING' as any, verifiedById: null, verifiedAt: null, rejectionReason: null },
+      });
+      if (r.count !== 1) throw new ConflictException({ code: 'DOCUMENT.STATE_CHANGED', message: 'The document changed; reload and try again', params: { id } });
+
+      // Completed workflow stages that required this document type (flag only).
+      let workflowReview = false;
+      const typeName = doc.documentType?.name;
+      if (typeName) {
+        const stages = await tx.stageTemplate.findMany({ where: { requirementsDocuments: { has: typeName } }, select: { id: true } }); // @tenant-reviewed: phase2-revert-flag (global templates)
+        const stageIds = stages.map((x: any) => x.id);
+        if (stageIds.length && doc.entityType === 'EMPLOYEE') {
+          workflowReview = (await tx.employeeStage.count({ where: { employeeId: doc.entityId, stageId: { in: stageIds }, status: 'COMPLETED' } })) > 0; // @tenant-reviewed: phase2-revert-flag (owner gated by the policy)
+        } else if (stageIds.length && doc.entityType === 'APPLICANT') {
+          const a = await tx.applicant.findUnique({ where: { id: doc.entityId }, select: { currentWorkflowStageId: true } }); // @tenant-reviewed: phase2-revert-flag (owner gated by the policy)
+          workflowReview = !!a?.currentWorkflowStageId;
+        }
+      }
+      const alertTypeRevert = 'DOCUMENT_VERIFICATION_REVERTED';
+      await tx.complianceAlert.create({ // @tenant-reviewed: phase2-revert-flag (document tenant)
+        data: {
+          entityType: doc.entityType, entityId: doc.entityId, documentId: id,
+          alertType: alertTypeRevert, severity: workflowReview ? 'HIGH' as any : 'MEDIUM' as any, status: 'OPEN' as any,
+          message: `Verification of ${doc.docId ? `document ${doc.docId}` : 'a document'} was returned to pending`
+            + (workflowReview ? '; review the workflow stages that relied on it' : ''),
+          tenantId: doc.tenantId ?? null,
+        },
+      });
+      await tx.auditLog.create({ // @tenant-reviewed: phase2-revert-audit (document tenant)
+        data: {
+          userId: actorId,
+          action: 'REVERT_DOCUMENT_VERIFICATION',
+          entity: 'Document',
+          entityId: id,
+          changes: {
+            tenantId: doc.tenantId ?? null,
+            docId: doc.docId ?? null,
+            previousStatus,
+            newStatus: 'PENDING',
+            reason,
+            revertedAt: revertedAt.toISOString(),
+            previousVerifiedById: doc.verifiedById ?? null,
+            previousVerifiedAt: doc.verifiedAt ? new Date(doc.verifiedAt).toISOString() : null,
+            workflowReview,
+          } as any,
+          ...(doc.tenantId ? { tenantId: doc.tenantId } : {}),
+        },
+      });
+      const updated = await tx.document.findUnique({ where: { id }, include: this.docInclude });
+      return { updated, previousStatus, workflowReview };
+    });
+    return {
+      ...result.updated,
+      ...(await this.ownerFields(result.updated as any)),
+      revert: { previousStatus: result.previousStatus, workflowReview: result.workflowReview },
+    };
   }
 
   // ── Renew a document ───────────────────────────────────────────────────────
@@ -1711,15 +1830,16 @@ export class DocumentsService {
 
   async getExpiringDocuments(days: number, caller: DocumentCaller) {
     const n = Math.min(Math.max(Math.trunc(Number(days) || 30), 1), 3650);
-    const threshold = new Date();
-    threshold.setDate(threshold.getDate() + n);
     const t = this.scope().tenantWhere();
     // Phase 1.1-B (SEC-07) — was unscoped with the pilot off.
     const scope = await this.access.listScope(caller);
+    const deletedOwnerDocs = await this.deletedOwnerDocumentIds();
     return this.prisma.document.findMany({
       where: {
-        deletedAt: null, archivedAt: null, status: { notIn: ['REJECTED'] }, expiryDate: { not: null, lte: threshold, gte: new Date() }, ...t,
-        AND: [scope],
+        deletedAt: null, archivedAt: null, status: { notIn: ['REJECTED'] }, ...t,
+        // Phase 2 (BD-22): expiry date today … today + n (Bratislava);
+        // documents of a deleted owner are excluded, as in the list.
+        AND: [scope, expiringSoonWhere(new Date(), n), ...(deletedOwnerDocs.length ? [{ id: { notIn: deletedOwnerDocs } }] : [])],
       },
       include: this.docInclude,
       orderBy: { expiryDate: 'asc' },

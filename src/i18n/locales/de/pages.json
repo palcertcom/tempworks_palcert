@@ -2474,7 +2474,18 @@
       "viewDocument": "Dokument anzeigen",
       "download": "Herunterladen",
       "edit": "Bearbeiten",
-      "delete": "Löschen"
+      "delete": "Löschen",
+      "revert": {
+        "action": "Zurück auf ausstehend",
+        "title": "Dokument zur erneuten Prüfung zurücksetzen",
+        "body": "Die Entscheidung \"{{status}}\" für {{name}} wird zurückgenommen und das Dokument wird wieder zur Prüfung ausstehend. Inhaber, Datei und Dokumentdetails bleiben unverändert. Abgeschlossene Workflow-Schritte werden nicht zurückgesetzt, sondern zur Überprüfung markiert.",
+        "reasonLabel": "Begründung",
+        "reasonPh": "Begründen Sie, warum die Entscheidung zurückgenommen wird…",
+        "confirm": "Zurücksetzen",
+        "reverting": "Wird zurückgesetzt…",
+        "reasonRequired": "Eine Begründung ist erforderlich",
+        "done": "\"{{name}}\" ist wieder zur Prüfung ausstehend"
+      }
     },
     "explorer": {
       "title": "Dokumenten-Explorer",

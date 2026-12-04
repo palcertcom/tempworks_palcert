@@ -34,6 +34,7 @@ import { formatPhoneDisplay } from '../../data/phoneCodes';
 import { getDocumentDisplayName } from '../../utils/documentDisplay';
 import { ProfileNotesList } from '../../components/profile-notes/ProfileNotesList';
 import { ProtectedImage } from '../../components/ui/protected-image';
+import { daysUntilExpiry } from '../../utils/documentExpiry';
 
 const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1').replace('/api/v1', '');
 
@@ -1647,7 +1648,7 @@ export function CandidateProfile() {
                 <div className="space-y-3">
                   {documents.map((doc: any) => {
                     const daysLeft = doc.expiryDate
-                      ? Math.ceil((new Date(doc.expiryDate).getTime() - Date.now()) / 86400000)
+                      ? daysUntilExpiry(doc.expiryDate)
                       : null;
                     return (
                       <div key={doc.id} className="flex items-center justify-between p-4 border rounded-lg">
@@ -1660,8 +1661,8 @@ export function CandidateProfile() {
                             {enumLabel('documentStatus', doc.status)}
                           </Badge>
                           {daysLeft !== null && (
-                            <p className={`text-xs mt-1 ${daysLeft <= 0 ? 'text-[#EF4444]' : daysLeft <= 30 ? 'text-[#F59E0B]' : 'text-muted-foreground'}`}>
-                              {daysLeft <= 0
+                            <p className={`text-xs mt-1 ${daysLeft < 0 ? 'text-[#EF4444]' : daysLeft <= 30 ? 'text-[#F59E0B]' : 'text-muted-foreground'}`}>
+                              {daysLeft < 0
                                 ? t('pages:applicants.profile.complianceTab.expiredAgo', { count: Math.abs(daysLeft) })
                                 : t('pages:applicants.profile.complianceTab.daysRemaining', { count: daysLeft })}
                             </p>

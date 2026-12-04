@@ -157,7 +157,9 @@
     "PUBLIC_UPLOAD_LIMIT": "Das Upload-Limit für diese Bewerbung ist erreicht.",
     "CONTENT_TYPE_MISMATCH": "Der Dateiinhalt entspricht keinem zulässigen Dateityp.",
     "PUBLIC_PHOTO_ALREADY_SET": "Das Bewerbungsfoto wurde bereits hochgeladen.",
-    "SEARCH_TOO_BROAD": "Die Suche trifft auf zu viele Personen zu. Bitte geben Sie mehr vom Namen ein."
+    "SEARCH_TOO_BROAD": "Die Suche trifft auf zu viele Personen zu. Bitte geben Sie mehr vom Namen ein.",
+    "REVERT_NOT_ALLOWED": "Nur ein geprüftes oder abgelehntes, nicht archiviertes Dokument kann zurückgesetzt werden.",
+    "REVERT_REASON_REQUIRED": "Für das Zurücksetzen eines Dokuments ist eine Begründung erforderlich."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",

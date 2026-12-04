@@ -157,7 +157,9 @@
     "PUBLIC_UPLOAD_LIMIT": "Dosiahol sa limit nahrávania pre túto žiadosť.",
     "CONTENT_TYPE_MISMATCH": "Obsah súboru nezodpovedá povolenému typu súboru.",
     "PUBLIC_PHOTO_ALREADY_SET": "Fotografia k žiadosti už bola nahraná.",
-    "SEARCH_TOO_BROAD": "Vyhľadávaniu zodpovedá príliš veľa osôb. Zadajte prosím viac z mena."
+    "SEARCH_TOO_BROAD": "Vyhľadávaniu zodpovedá príliš veľa osôb. Zadajte prosím viac z mena.",
+    "REVERT_NOT_ALLOWED": "Na kontrolu možno vrátiť iba overený alebo zamietnutý dokument, ktorý nie je archivovaný.",
+    "REVERT_REASON_REQUIRED": "Na vrátenie dokumentu na kontrolu je potrebný dôvod."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",

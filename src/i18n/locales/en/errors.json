@@ -115,7 +115,9 @@
     "PUBLIC_UPLOAD_LIMIT": "The upload limit for this application has been reached.",
     "CONTENT_TYPE_MISMATCH": "The file content does not match an accepted file type.",
     "PUBLIC_PHOTO_ALREADY_SET": "The application photo has already been uploaded.",
-    "SEARCH_TOO_BROAD": "The search matches too many people. Please enter more of the name."
+    "SEARCH_TOO_BROAD": "The search matches too many people. Please enter more of the name.",
+    "REVERT_NOT_ALLOWED": "Only a verified or rejected document that is not archived can be returned to pending.",
+    "REVERT_REASON_REQUIRED": "A reason is required to return a document to pending."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",

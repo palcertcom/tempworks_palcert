@@ -1,4 +1,5 @@
 import { Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { ACTIVE_DOCUMENT_WHERE, expiredWhere, expiringSoonWhere } from '../documents/document-expiry';
 import type { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
@@ -90,9 +91,9 @@ export class ComplianceService {
     // Alert counts carry the alert scope, document counts the document scope.
     const ta: any = { ...t, AND: [as] };
     const td: any = { ...t, AND: [ds] };
+    // Phase 2 (BD-22): the shared Europe/Bratislava expiry rule.
     const now = new Date();
-    const thirtyDays = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
-    const sevenDays = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const soon = (days: number) => ({ ...ACTIVE_DOCUMENT_WHERE, ...td, AND: [...td.AND, expiringSoonWhere(now, days)] });
 
     const [
       totalAlerts, openAlerts, criticalAlerts, resolvedAlerts,
@@ -105,14 +106,12 @@ export class ComplianceService {
       this.prisma.complianceAlert.count({ where: { status: 'OPEN', ...ta } }),                        // @tenant-reviewed: phase28-pilot-scope
       this.prisma.complianceAlert.count({ where: { status: 'OPEN', severity: 'CRITICAL', ...ta } }),  // @tenant-reviewed: phase28-pilot-scope
       this.prisma.complianceAlert.count({ where: { status: 'RESOLVED', ...ta } }),                    // @tenant-reviewed: phase28-pilot-scope
+      this.prisma.document.count({ where: soon(30) }), // @tenant-reviewed: phase28-pilot-scope
       this.prisma.document.count({ // @tenant-reviewed: phase28-pilot-scope
-        where: { deletedAt: null, archivedAt: null, expiryDate: { gte: now, lte: thirtyDays }, ...td },
+        where: { ...ACTIVE_DOCUMENT_WHERE, ...td, AND: [...td.AND, expiredWhere(now)] },
       }),
-      this.prisma.document.count({ // @tenant-reviewed: phase28-pilot-scope
-        where: { deletedAt: null, archivedAt: null, expiryDate: { lt: now }, status: { not: 'EXPIRED' }, ...td },
-      }),
-      this.prisma.document.count({ where: { deletedAt: null, archivedAt: null, expiryDate: { gte: now, lte: thirtyDays }, ...td } }), // @tenant-reviewed: phase28-pilot-scope
-      this.prisma.document.count({ where: { deletedAt: null, archivedAt: null, expiryDate: { gte: now, lte: sevenDays },  ...td } }), // @tenant-reviewed: phase28-pilot-scope
+      this.prisma.document.count({ where: soon(30) }), // @tenant-reviewed: phase28-pilot-scope
+      this.prisma.document.count({ where: soon(7) }), // @tenant-reviewed: phase28-pilot-scope
       this.prisma.complianceAlert.groupBy({ // @tenant-reviewed: phase28-pilot-scope
         by: ['status'],
         where: { ...ta },

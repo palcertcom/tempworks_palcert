@@ -196,6 +196,16 @@ export function Dashboard() {
 
   const expiringSoon        = documents.expiringSoon          ?? 0;
   const expiredUnrenewed    = documents.expiredUnrenewedCount ?? 0;
+  // Phase 2 (TW-007): the document cards open the Documents & Compliance list
+  // with the same status and — for a platform user, who can pick a tenant —
+  // the tenant the counters were computed for, so card = list.
+  const docListLink = (status?: string) => {
+    const q = new URLSearchParams();
+    if (status) q.set('status', status);
+    if (tenant.isPlatformSuper && documents.tenantId) q.set('tenantId', String(documents.tenantId));
+    const qs = q.toString();
+    return `/dashboard/documents-compliance${qs ? `?${qs}` : ''}`;
+  };
 
   const workflowStages: any[]    = workflow.stages           ?? [];
   const avgDays:         number | null = workflow.avgProcessingDays ?? null;
@@ -327,7 +337,7 @@ export function Dashboard() {
         </Link>
 
         {/* 4. Expired Documents — already past expiry. */}
-        <Link to="/dashboard/documents-compliance?status=EXPIRED" className="group">
+        <Link to={docListLink('EXPIRED')} className="group">
           <Card className={`hover:shadow-md transition-shadow cursor-pointer h-full ${expiredUnrenewed > 0 ? 'border-red-300' : ''}`}>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">{t('kpi.expiredDocuments')}</CardTitle>
@@ -349,7 +359,7 @@ export function Dashboard() {
         </Link>
 
         {/* 5. Expiring Soon — expiryDate within 60 days. */}
-        <Link to="/dashboard/documents-compliance?status=EXPIRING_SOON" className="group">
+        <Link to={docListLink('EXPIRING_SOON')} className="group">
           <Card className={`hover:shadow-md transition-shadow cursor-pointer h-full ${expiringSoon > 0 ? 'border-amber-300' : ''}`}>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">{t('kpi.expiringDocuments')}</CardTitle>
@@ -588,7 +598,7 @@ export function Dashboard() {
                 </CardDescription>
               </div>
               <Button asChild variant="ghost" size="sm">
-                <Link to="/dashboard/documents-compliance">{t('expiredDocuments.viewAll')} <ChevronRight className="w-3 h-3 ms-1 rtl:rotate-180" /></Link>
+                <Link to={docListLink('EXPIRED')}>{t('expiredDocuments.viewAll')} <ChevronRight className="w-3 h-3 ms-1 rtl:rotate-180" /></Link>
               </Button>
             </div>
           </CardHeader>
@@ -630,7 +640,7 @@ export function Dashboard() {
                   {expiredUnrenewed > 5 && (
                     <p className="text-xs text-muted-foreground text-center pt-1">
                       {t('expiredDocuments.more', { count: expiredUnrenewed - 5 })}{' '}
-                      <Link to="/dashboard/documents-compliance" className="underline">{t('expiredDocuments.moreLink')}</Link>
+                      <Link to={docListLink('EXPIRED')} className="underline">{t('expiredDocuments.moreLink')}</Link>
                     </p>
                   )}
                 </div>

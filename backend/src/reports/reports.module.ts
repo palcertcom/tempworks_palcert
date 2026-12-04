@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { DocumentsModule } from '../documents/documents.module';
 import { ReportsService } from './reports.service';
 import { ReportsController } from './reports.controller';
 import { FeatureFlagsModule } from '../saas/feature-flags/feature-flags.module';
@@ -14,7 +15,7 @@ import { FeatureFlagsModule } from '../saas/feature-flags/feature-flags.module';
  * `run()` to the tenant-safe runtime under `src/saas/reports/runtime/`.
  */
 @Module({
-  imports: [FeatureFlagsModule],
+  imports: [FeatureFlagsModule, DocumentsModule],
   controllers: [ReportsController],
   providers: [ReportsService],
 })

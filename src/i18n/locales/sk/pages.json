@@ -2504,7 +2504,18 @@
       "viewDocument": "Zobraziť dokument",
       "download": "Stiahnuť",
       "edit": "Upraviť",
-      "delete": "Odstrániť"
+      "delete": "Odstrániť",
+      "revert": {
+        "action": "Vrátiť na čakajúce",
+        "title": "Vrátiť dokument na opätovnú kontrolu",
+        "body": "Rozhodnutie „{{status}}“ pre {{name}} bude zrušené a dokument sa vráti na kontrolu. Vlastník, súbor a údaje dokumentu zostanú nezmenené. Dokončené kroky pracovného postupu sa nevrátia, ale označia sa na kontrolu.",
+        "reasonLabel": "Dôvod",
+        "reasonPh": "Vysvetlite, prečo sa rozhodnutie ruší…",
+        "confirm": "Vrátiť na kontrolu",
+        "reverting": "Vracia sa…",
+        "reasonRequired": "Dôvod je povinný",
+        "done": "„{{name}}“ bol vrátený na kontrolu"
+      }
     },
     "explorer": {
       "title": "Prieskumník dokumentov",

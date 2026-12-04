@@ -1,7 +1,10 @@
 import { sanitizeExportRows } from '../common/storage/confidential-locators';
+import { DocumentsService } from '../documents/documents.service';
+import type { DocumentCaller } from '../documents/document-access.policy';
+import { ACTIVE_DOCUMENT_WHERE, expiredWhere, expiringSoonWhere } from '../documents/document-expiry';
 import {
   Injectable, NotFoundException, BadRequestException, ConflictException,
-  ForbiddenException,
+  ForbiddenException, Optional,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import * as ExcelJS from 'exceljs';
@@ -777,6 +780,9 @@ export class ReportsService {
   constructor(
     private prisma: PrismaService,
     private flags: FeatureFlagsService,
+    // Phase 2 (TW-007): the dashboard document counters come from the
+    // Documents & Compliance list predicate itself.
+    @Optional() private documents?: DocumentsService,
   ) {}
 
   /**
@@ -1510,10 +1516,13 @@ export class ReportsService {
 
   // ── Dashboard ─────────────────────────────────────────────────────────────
 
-  async getDashboard(actor?: { role?: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null }) {
+  async getDashboard(
+    actor?: { role?: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null },
+    docCaller?: DocumentCaller,
+    docTenantId?: string | null,
+  ) {
     const now              = new Date();
     const startOfThisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    const fwd60            = new Date(now.getTime() + 60 * 24 * 60 * 60 * 1000);
 
     // External tenants (anyone whose agency is not the Tempworks
     // root) are scoped to their own agency's candidates, regardless
@@ -1591,7 +1600,8 @@ export class ReportsService {
       }];
     }
 
-    const [
+    // eslint-disable-next-line prefer-const
+    let [
       totalEmp, activeEmp, empThisMonth,
       pendingApps, totalApp, appByStatus,
       expiringSoonCount, expiredUnrenewedCount,
@@ -1617,12 +1627,11 @@ export class ReportsService {
       // Aligned with /documents/kpis so dashboard tiles always match
       // the Documents & Compliance page counters and list.
       // Expiring soon: expiryDate in (now, +60 days] (excludes already expired)
-      this.prisma.document.count({ where: { deletedAt: null, expiryDate: { not: null, gt: now, lte: fwd60 }, ...docTenantWhere } }),
-      // Expired: live expiryDate < now OR stored EXPIRED status. We
-      // intentionally do NOT exclude renewed docs — the documents list
-      // shows them and the count must match. AND the two OR groups
-      // (tenant fallback OR + expired-status OR) so neither dissolves.
-      this.prisma.document.count({ where: { deletedAt: null, AND: [...(docTenantWhere?.OR ? [{ OR: docTenantWhere.OR }] : []), { OR: [{ status: 'EXPIRED' as any }, { expiryDate: { lt: now } }] }] } }),
+      // Phase 2 (TW-007, BD-22): legacy fallback only (no documents service
+      // wired); the served values come from DocumentsService.expiryOverview
+      // below — the list predicate itself.
+      this.prisma.document.count({ where: { ...ACTIVE_DOCUMENT_WHERE, AND: [...(docTenantWhere?.OR ? [{ OR: docTenantWhere.OR }] : []), expiringSoonWhere(now)] } }),
+      this.prisma.document.count({ where: { ...ACTIVE_DOCUMENT_WHERE, AND: [...(docTenantWhere?.OR ? [{ OR: docTenantWhere.OR }] : []), expiredWhere(now)] } }),
 
       // ── Pipeline (StageTemplates with active EmployeeStage counts) ──
       // Phase 3 (#1 R-1b) — scope the nested employeeStages count through
@@ -1696,8 +1705,8 @@ export class ReportsService {
       // predicate SUPER + pilot-off would see expired documents from
       // every tenant while the count it sits under is correctly scoped.
       this.prisma.document.findMany({
-        where: { deletedAt: null, expiryDate: { lt: now }, renewals: { none: {} }, ...(actor?.tenantId ? { tenantId: actor.tenantId } : {}) },
-        orderBy: { expiryDate: 'asc' },
+        where: { ...ACTIVE_DOCUMENT_WHERE, AND: [...(docTenantWhere?.OR ? [{ OR: docTenantWhere.OR }] : []), expiredWhere(now)] },
+        orderBy: [{ expiryDate: 'desc' }, { id: 'asc' }],
         take: 5,
         include: { documentType: { select: { name: true, code: true } } },
       }),
@@ -1709,6 +1718,22 @@ export class ReportsService {
         select: { id: true, action: true, entity: true, entityId: true, userEmail: true, createdAt: true },
       }),
     ]);
+
+    // Phase 2 (TW-007, BD-22): the document counters and the expired list are
+    // the Documents & Compliance list's own figures for the same caller and
+    // tenant, so the card equals the list it opens (archived, deleted and
+    // deleted-owner documents excluded; Bratislava expiry rule).
+    let expiryScopeTenantId: string | null = docTenantId ?? actor?.tenantId ?? null;
+    if (this.documents && docCaller) {
+      const ov = await this.documents.expiryOverview(
+        (docTenantId ? { tenantId: docTenantId } : {}) as any, docCaller, 5,
+      );
+      expiringSoonCount = ov.expiringSoon;
+      expiredUnrenewedCount = ov.expired;
+      expiredDocsList = ov.expiredDocuments as any;
+    } else {
+      expiryScopeTenantId = actor?.tenantId ?? null;
+    }
 
     // Batch-resolve owner names for expired documents
     const eIds = expiredDocsList.filter(d => d.entityType === 'EMPLOYEE').map(d => d.entityId);
@@ -1747,10 +1772,15 @@ export class ReportsService {
       // Widget 4: Expiring Documents
       // Widget 8: Expired Documents (not yet renewed)
       documents: {
-        // expiringSoon: expiryDate in (now, now+60d]; already-expired excluded
+        // Phase 2 (BD-22): expiry date today … today+60 (Europe/Bratislava)
         expiringSoon:          expiringSoonCount,
-        // expiredUnrenewed: expiryDate < now AND no renewal document exists
+        // Phase 2 (BD-22): expiry date before today (Europe/Bratislava) or
+        // stored EXPIRED; archived (incl. renewed originals), deleted and
+        // deleted-owner documents excluded — the D&C "Expired" list.
         expiredUnrenewedCount: expiredUnrenewedCount,
+        // The tenant the counters were computed for; the dashboard card
+        // links to the list with this tenant (TW-007 navigation).
+        tenantId:              expiryScopeTenantId,
       },
 
       // Widget 5: Recruitment Pipeline

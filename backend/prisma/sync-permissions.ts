@@ -32,6 +32,10 @@ const actions = ['read', 'create', 'update', 'delete'];
 
 const specialPermissions: { name: string; module: string; action: string }[] = [
   { name: 'documents:verify',      module: 'documents',   action: 'verify' },
+  // Phase 2 (BD-24, 2026-12-04): return a VERIFIED / REJECTED document to
+  // PENDING. Not added to any role set below — System Admin receives every
+  // permission by design; other roles get it only by an explicit grant.
+  { name: 'documents:revert-verification', module: 'documents', action: 'revert-verification' },
   { name: 'compliance:resolve',    module: 'compliance',  action: 'resolve' },
   { name: 'reports:export',        module: 'reports',     action: 'export' },
   { name: 'applicants:export',     module: 'applicants',  action: 'export' },

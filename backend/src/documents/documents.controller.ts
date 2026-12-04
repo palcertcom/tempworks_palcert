@@ -16,6 +16,7 @@ import { applyPrivateFileHeaders, sendStoredFile } from '../common/storage/file-
 import { DocumentsService } from './documents.service';
 import { CreateDocumentDto } from './dto/create-document.dto';
 import { VerifyDocumentDto } from './dto/verify-document.dto';
+import { RevertVerificationDto } from './dto/revert-verification.dto';
 import { FilterDocumentsDto } from './dto/filter-documents.dto';
 import { RenewDocumentDto } from './dto/renew-document.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
@@ -286,6 +287,18 @@ export class DocumentsController {
   @ApiOperation({ summary: 'Verify (approve) or reject a document' })
   verify(@Param('id') id: string, @Body() dto: VerifyDocumentDto, @CurrentUser() user: any) {
     return this.documentsService.verify(id, dto, documentPrincipal(user));
+  }
+
+  // Phase 2 (BD-24): withdraw a verification decision (VERIFIED / REJECTED →
+  // PENDING) with a mandatory reason. Its own permission; metadata updates
+  // can never change the verification status.
+  @Post(':id/revert-verification')
+  @Roles('System Admin')
+  @RequirePermission('documents:revert-verification')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Return a verified or rejected document to pending (reason required)' })
+  revertVerification(@Param('id') id: string, @Body() dto: RevertVerificationDto, @CurrentUser() user: any) {
+    return this.documentsService.revertVerification(id, dto, documentPrincipal(user));
   }
 
   // ── Update metadata ────────────────────────────────────────────────────────

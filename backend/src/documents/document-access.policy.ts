@@ -63,7 +63,7 @@ import { TenantRoleSource, resolveEffectivePermissions } from '../auth/tenant-au
 
 export type DocumentAction =
   | 'read' | 'download' | 'upload' | 'update' | 'verify' | 'renew' | 'archive' | 'unarchive'
-  | 'delete' | 'restore' | 'hard-delete' | 'link';
+  | 'delete' | 'restore' | 'hard-delete' | 'link' | 'revert-verification';
 
 const DELETED_ONLY: ReadonlySet<DocumentAction> = new Set(['restore', 'hard-delete']);
 const READ_ACTIONS: ReadonlySet<DocumentAction> = new Set(['read', 'download']);
@@ -85,6 +85,9 @@ export const DOCUMENT_ACTION_RULES: Readonly<Record<DocumentAction, { roles: rea
   upload:        { roles: R_CREATE, permissions: ['documents:create'] },
   renew:         { roles: R_CREATE, permissions: ['documents:create'] },
   verify:        { roles: R_UPDATE, permissions: ['documents:update'] },
+  // Phase 2 (BD-24): its own permission; only the guard's universal role
+  // (System Admin) besides it — HR / Compliance are NOT granted it by role.
+  'revert-verification': { roles: ['System Admin'], permissions: ['documents:revert-verification'] },
   update:        { roles: R_UPDATE, permissions: ['documents:update'] },
   archive:       { roles: R_UPDATE, permissions: ['documents:update'] },
   unarchive:     { roles: R_UPDATE, permissions: ['documents:update'] },

@@ -1,4 +1,5 @@
 import { PlatformAction } from '../auth/tenant-authority';
+import { documentPrincipal } from '../documents/document-access.policy';
 import {
   Controller, Get, Post, Put, Patch, Delete, Body, Param, Query,
   UseGuards, HttpCode, HttpStatus, Res, Headers,
@@ -51,12 +52,15 @@ export class ReportsController {
     const isSuper = isPlatformAuthority(user);
     const narrowed = narrowTenantSelection(user, tenantIdQuery);
     const effectiveTenantId = isSuper ? (narrowed ?? user?.tenantId) : user?.tenantId;
+    // Phase 2 (TW-007): the document counters use the Documents &
+    // Compliance list predicate for this caller; a platform caller's
+    // selected tenant is passed the way the list receives it (?tenantId).
     return this.reportsService.getDashboard({
       role: user?.role,
       agencyId: user?.agencyId,
       agencyIsSystem: user?.agencyIsSystem,
       tenantId: effectiveTenantId,
-    });
+    }, documentPrincipal(user), isSuper ? (effectiveTenantId ?? null) : null);
   }
 
   @Get('data-sources')

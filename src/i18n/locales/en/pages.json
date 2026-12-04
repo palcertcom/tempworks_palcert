@@ -2468,7 +2468,18 @@
       "viewDocument": "View document",
       "download": "Download",
       "edit": "Edit",
-      "delete": "Delete"
+      "delete": "Delete",
+      "revert": {
+        "action": "Return to pending",
+        "title": "Return document to pending review",
+        "body": "The decision \"{{status}}\" for {{name}} will be withdrawn and the document will return to Pending Review. The owner, the file and the document details stay unchanged. Completed workflow steps are not rolled back; they are flagged for review.",
+        "reasonLabel": "Reason",
+        "reasonPh": "Explain why the decision is withdrawn…",
+        "confirm": "Return to pending",
+        "reverting": "Returning…",
+        "reasonRequired": "A reason is required",
+        "done": "\"{{name}}\" was returned to pending review"
+      }
     },
     "explorer": {
       "title": "Document Explorer",

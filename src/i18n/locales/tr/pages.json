@@ -2474,7 +2474,18 @@
       "viewDocument": "Belgeyi görüntüle",
       "download": "İndir",
       "edit": "Düzenle",
-      "delete": "Sil"
+      "delete": "Sil",
+      "revert": {
+        "action": "Beklemeye geri al",
+        "title": "Belgeyi yeniden incelemeye geri al",
+        "body": "{{name}} için \"{{status}}\" kararı geri alınacak ve belge yeniden incelemeye dönecek. Sahip, dosya ve belge bilgileri değişmez. Tamamlanmış iş akışı adımları geri alınmaz, inceleme için işaretlenir.",
+        "reasonLabel": "Gerekçe",
+        "reasonPh": "Kararın neden geri alındığını açıklayın…",
+        "confirm": "Beklemeye geri al",
+        "reverting": "Geri alınıyor…",
+        "reasonRequired": "Gerekçe zorunludur",
+        "done": "\"{{name}}\" yeniden incelemeye alındı"
+      }
     },
     "explorer": {
       "title": "Belge Gezgini",
