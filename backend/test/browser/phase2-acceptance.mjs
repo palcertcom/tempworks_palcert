@@ -255,6 +255,57 @@ await guarded('BR-EMERG-02', 'conversion dialog asks for the emergency contact a
   await page.keyboard.press('Escape');
 });
 
+// ── TW-003: profile origin and session end ─────────────────────────────────
+await throttleWindow();
+await guarded('BR-NAV-03', 'employee profile Documents tab → document → Back returns to the profile on the same tab', async () => {
+  const profile = `/dashboard/employees/${ids.E_A1}`;
+  await page.goto(`${SPA}${profile}?tab=documents`); await settle(page, 1800);
+  const link = page.locator(`main a[href^="/dashboard/documents/${ids.D_A1}?from="]`).first();
+  await link.waitFor({ timeout: 15000 });
+  await link.click(); await settle(page);
+  const onDoc = new URL(page.url()).pathname === `/dashboard/documents/${ids.D_A1}`;
+  const back = page.locator(`main a[href^="${profile}"]`).first();
+  const backHref = await back.getAttribute('href');
+  await back.click(); await settle(page, 1500);
+  const u = new URL(page.url());
+  await shot(page, 'tw003-back-to-profile-tab');
+  check('BR-NAV-03', 'the document opened from the profile; Back lands on the profile with ?tab=documents',
+    onDoc && u.pathname === profile && u.searchParams.get('tab') === 'documents', { onDoc, backHref: backHref?.replace(/[0-9a-f-]{36}/g, '<id>'), landed: u.pathname.replace(/[0-9a-f-]{36}/g, '<id>') + u.search });
+});
+
+await guarded('BR-NAV-04', 'logout drops the stored contexts; an old context token restores nothing after a new login', async () => {
+  await page.goto(DC); await settle(page);
+  await page.getByPlaceholder(/Search owner name/).fill('EA1 Secfixson');
+  await settle(page, 1800);
+  const link = docRow(page, 'SECFIX D_A1').locator('a[href*="?from="]:not([href*="/edit"])').first();
+  const href = await link.getAttribute('href');
+  const stored = () => page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith('tw.navctx.')).length);
+  const before = await stored();
+  // Log out through the topbar user menu.
+  let loggedOut = false;
+  for (const trigger of await page.locator('header button[aria-haspopup="menu"]').all()) {
+    await trigger.click(); await page.waitForTimeout(300);
+    const item = page.getByRole('menuitem', { name: /Log ?out/i }).first();
+    if (await item.count()) { await item.click(); loggedOut = true; break; }
+    await page.keyboard.press('Escape');
+  }
+  await page.waitForURL(/\/login/, { timeout: 15000 });
+  const afterLogout = await stored();
+  // Same tab, new login.
+  await page.fill('#company', 'sec-tenant-a');
+  await page.fill('#email', emailFor('U_A_SYSADMIN'));
+  await page.fill('#password', passwordFor('U_A_SYSADMIN'));
+  await page.click('button[type=submit]');
+  await page.waitForURL(/\/dashboard/, { timeout: 30000 }); await settle(page);
+  await page.goto(`${SPA}${href}`); await settle(page);
+  const back = page.locator('main a[href^="/dashboard/documents-compliance"]').first();
+  await back.click(); await settle(page, 1800);
+  const restored = await page.getByPlaceholder(/Search owner name/).inputValue();
+  check('BR-NAV-04', 'contexts stored before logout are gone after it; the old token falls back to the default list with no restored search',
+    loggedOut && before > 0 && afterLogout === 0 && restored === '' && new URL(page.url()).pathname === '/dashboard/documents-compliance',
+    { loggedOut, before, afterLogout, restored });
+});
+
 await browser.close();
 writeFileSync(join(OUT, 'results.json'), JSON.stringify(results, null, 2));
 const failed = results.filter((r) => r.outcome !== 'PASS').length;

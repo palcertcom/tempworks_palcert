@@ -120,5 +120,26 @@
     "observed": {
       "disabled": true
     }
+  },
+  {
+    "id": "BR-NAV-03",
+    "title": "the document opened from the profile; Back lands on the profile with ?tab=documents",
+    "outcome": "PASS",
+    "observed": {
+      "onDoc": true,
+      "backHref": "/dashboard/employees/<id>?tab=documents",
+      "landed": "/dashboard/employees/<id>?tab=documents"
+    }
+  },
+  {
+    "id": "BR-NAV-04",
+    "title": "contexts stored before logout are gone after it; the old token falls back to the default list with no restored search",
+    "outcome": "PASS",
+    "observed": {
+      "loggedOut": true,
+      "before": 4,
+      "afterLogout": 0,
+      "restored": ""
+    }
   }
 ]
