@@ -21,6 +21,7 @@ import { FilterSystem, Column, FilterRule, FilterPreset } from '../../components
 import { formatDate } from '../../../i18n/formatters';
 import { DateInput } from '../../components/ui/date-input';
 import { getDocumentDisplayName } from '../../utils/documentDisplay';
+import { EMPLOYEE_FILTER_STATUSES } from '../../utils/employeeStatus';
 import { ProtectedImage } from '../../components/ui/protected-image';
 
 type SortOrder = 'asc' | 'desc';
@@ -190,7 +191,8 @@ const employeeColumns: Column[] = [
   { id: 'name', label: 'Employee Name', type: 'text' },
   { id: 'email', label: 'Email', type: 'text' },
   { id: 'nationality', label: 'Citizenship', type: 'text' },
-  { id: 'status', label: 'Status', type: 'enum', options: ['ACTIVE', 'PENDING', 'INACTIVE', 'SUSPENDED'] },
+  // Phase 2 (BD-26): the same selectable statuses as the Employees list.
+  { id: 'status', label: 'Status', type: 'enum', options: [...EMPLOYEE_FILTER_STATUSES] },
 ];
 
 function triggerZipDownload(blob: Blob, filename: string) {
@@ -673,10 +675,7 @@ export function EmployeeDocumentExplorer() {
                 <SelectTrigger><SelectValue placeholder={tDX('statusPh')} /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">{tDX('allStatus')}</SelectItem>
-                  <SelectItem value="ACTIVE">{tEnums('employeeStatus.ACTIVE')}</SelectItem>
-                  <SelectItem value="PENDING">{tEnums('employeeStatus.PENDING')}</SelectItem>
-                  <SelectItem value="INACTIVE">{tEnums('employeeStatus.INACTIVE')}</SelectItem>
-                  <SelectItem value="SUSPENDED">{tEnums('employeeStatus.SUSPENDED')}</SelectItem>
+                  {EMPLOYEE_FILTER_STATUSES.map(st => <SelectItem key={st} value={st}>{tEnums(`employeeStatus.${st}`)}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>

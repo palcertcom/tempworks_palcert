@@ -33,8 +33,11 @@ import { useSuperUserTenantFilter } from '../../hooks/useSuperUserTenantFilter';
 import { useTenantSyncVersion } from '../../contexts/TenantSyncContext';
 import { TenantFilterSelect } from '../../components/ui/tenant-filter-select';
 import { ProtectedImage } from '../../components/ui/protected-image';
+import { EMPLOYEE_FILTER_STATUSES, EMPLOYEE_STORED_STATUSES, DEFAULT_EMPLOYEE_STATUS } from '../../utils/employeeStatus';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 
-const STATUSES = ['ACTIVE', 'PENDING', 'ONBOARDING', 'INACTIVE', 'SUSPENDED', 'ON_LEAVE'];
+// Phase 2 (BD-26): the selectable statuses; INACTIVE stays reachable by deep link.
+const STATUSES: readonly string[] = EMPLOYEE_FILTER_STATUSES;
 
 const getStatusColor = (status: string) => {
   switch (status?.toUpperCase()) {
@@ -134,14 +137,19 @@ export function EmployeesList() {
   // Read initial status from URL (?status=ACTIVE) so KPI-card deep
   // links from the Dashboard land with the filter applied.
   const [searchParams] = useSearchParams();
-  const initialStatus = (searchParams.get('status') ?? '').trim().toUpperCase();
+  // Phase 2 (BD-25): default status Active; a dashboard deep link
+  // (?status=…, any stored status, or ALL) still wins.
+  const urlStatus = (searchParams.get('status') ?? '').trim().toUpperCase();
+  const initialStatus = urlStatus === 'ALL' ? ''
+    : (EMPLOYEE_STORED_STATUSES as readonly string[]).includes(urlStatus) ? urlStatus : DEFAULT_EMPLOYEE_STATUS;
   const [searchTerm, setSearchTerm]               = useState('');
   const [statusFilter, setStatusFilter]           = useState(initialStatus);
   const [agencyFilter, setAgencyFilter]           = useState('');
   const [nationalityFilter, setNationalityFilter] = useState('');
   const [dateFrom, setDateFrom]                   = useState('');
   const [dateTo, setDateTo]                       = useState('');
-  const tenant = useSuperUserTenantFilter({ aggregate: true });
+  // Phase 2 (BD-25): All authorized tenants by default (BD-05 aggregate read).
+  const tenant = useSuperUserTenantFilter({ aggregate: true, defaultAll: true });
   const tenantVersion = useTenantSyncVersion();
 
   // ── Sorting (client-side) ──────────────────────────────────────────────────
@@ -156,6 +164,10 @@ export function EmployeesList() {
   // ── Data ───────────────────────────────────────────────────────────────────
   const [employees, setEmployees] = useState<any[]>([]);
   const [totalEmployees, setTotalEmployees] = useState(0);
+  // Phase 2 (BD-25): KPI counters from the server for the applied filters.
+  const [kpi, setKpi] = useState({ total: 0, active: 0, onboarding: 0, pending: 0, onLeave: 0 });
+  const qSearch = useDebouncedValue(searchTerm);
+  const requestSeq = useRef(0);
   const [loading, setLoading] = useState(true);
   const [agencies, setAgencies] = useState<any[]>([]);
 
@@ -170,28 +182,36 @@ export function EmployeesList() {
 
   // ── Fetch ──────────────────────────────────────────────────────────────────
   const fetchEmployees = useCallback(async () => {
+    const seq = ++requestSeq.current;
     setLoading(true);
     try {
-      const params: Record<string, any> = { page: 1, limit: 500 };
-      if (searchTerm)       params.search    = searchTerm;
-      if (statusFilter)     params.status    = statusFilter;
-      if (agencyFilter)     params.agencyId  = agencyFilter;
+      const params: Record<string, any> = {};
+      if (qSearch.trim())    params.search    = qSearch;
+      if (statusFilter)      params.status    = statusFilter;
+      if (agencyFilter)      params.agencyId  = agencyFilter;
       if (nationalityFilter) params.nationality = nationalityFilter;
+      // Phase 2: the creation-date range is applied by the server (was the current rows only).
+      if (dateFrom)          params.createdFrom = dateFrom;
+      if (dateTo)            params.createdTo   = dateTo;
       tenant.applyToParams(params);
-      const result = await employeesApi.list(params);
+      const [result, k] = await Promise.all([
+        employeesApi.list({ page: 1, limit: 500, ...params }),
+        employeesApi.kpis(params).catch(() => null),
+      ]);
+      if (seq !== requestSeq.current) return; // superseded by a newer filter combination
       setEmployees(result.data || []);
       setTotalEmployees(result.meta?.total || 0);
-    } catch {
+      if (k) setKpi(k);
+    } catch (err: any) {
+      if (seq !== requestSeq.current) return;
       setEmployees([]);
+      toast.error(apiError(err, tc('toast.loadFailed')));
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
-  }, [searchTerm, statusFilter, agencyFilter, nationalityFilter, tenant.tenantFilter, tenant.showTenantFilter, tenantVersion]);
+  }, [qSearch, statusFilter, agencyFilter, nationalityFilter, dateFrom, dateTo, tenant.tenantFilter, tenant.showTenantFilter, tenantVersion]);
 
-  useEffect(() => {
-    const timer = setTimeout(fetchEmployees, 300);
-    return () => clearTimeout(timer);
-  }, [fetchEmployees]);
+  useEffect(() => { fetchEmployees(); }, [fetchEmployees]);
 
   useEffect(() => {
     agenciesApi.list({ limit: 200 }).then((r: any) => setAgencies(r?.data ?? [])).catch(() => {});
@@ -199,15 +219,7 @@ export function EmployeesList() {
 
   // ── Sorted + date-filtered display data ───────────────────────────────────
   const displayData = useMemo(() => {
-    let data = employees;
-    if (dateFrom || dateTo) {
-      const from = dateFrom ? new Date(dateFrom).getTime() : -Infinity;
-      const to   = dateTo   ? new Date(dateTo + 'T23:59:59').getTime() : Infinity;
-      data = data.filter(e => {
-        const t = e.createdAt ? new Date(e.createdAt).getTime() : 0;
-        return t >= from && t <= to;
-      });
-    }
+    const data = employees; // Phase 2: every filter is applied by the server
     return [...data].sort((a, b) => {
       let aVal: any, bVal: any;
       switch (sortBy) {
@@ -239,7 +251,7 @@ export function EmployeesList() {
       return sortOrder === 'asc' ? cmp : -cmp;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [employees, sortBy, sortOrder, dateFrom, dateTo, tenant.tenantNameById]);
+  }, [employees, sortBy, sortOrder, tenant.tenantNameById]);
 
   const nationalityOptions = useMemo(() => {
     const all = employees.map(e => e.nationality).filter(Boolean) as string[];
@@ -257,6 +269,7 @@ export function EmployeesList() {
       await employeesApi.delete(employee.id);
       setEmployees(prev => prev.filter(e => e.id !== employee.id));
       setTotalEmployees(prev => prev - 1);
+      fetchEmployees(); // Phase 2: refresh the server-side KPI counters
       toast.success(t('employees.list.deleteSuccess'));
     } catch (err: any) {
       toast.error(apiError(err, t('employees.list.deleteFailed')));
@@ -337,13 +350,21 @@ export function EmployeesList() {
   };
 
   // ── Filters ────────────────────────────────────────────────────────────────
-  const hasActiveFilters = searchTerm || statusFilter || agencyFilter || nationalityFilter || dateFrom || dateTo;
-  const clearFilters = () => { setSearchTerm(''); setStatusFilter(''); setAgencyFilter(''); setNationalityFilter(''); setDateFrom(''); setDateTo(''); };
+  // Phase 2 (BD-25): Reset restores the defaults — status Active, All
+  // authorized tenants, empty search and default values for the rest.
+  const hasActiveFilters = !!(searchTerm || statusFilter !== DEFAULT_EMPLOYEE_STATUS || agencyFilter || nationalityFilter || dateFrom || dateTo
+    || (tenant.showTenantFilter && tenant.tenantFilter));
+  const clearFilters = () => {
+    setSearchTerm(''); setStatusFilter(DEFAULT_EMPLOYEE_STATUS); setAgencyFilter(''); setNationalityFilter(''); setDateFrom(''); setDateTo('');
+    if (tenant.showTenantFilter) tenant.setTenantFilter('');
+  };
 
   // ── Stats ──────────────────────────────────────────────────────────────────
-  const activeCount     = employees.filter(e => e.status === 'ACTIVE').length;
-  const onboardingCount = employees.filter(e => e.status === 'ONBOARDING').length;
-  const pendingCount    = employees.filter(e => e.status === 'PENDING').length;
+  // Phase 2 (BD-25): counted by the server for the applied filters (were
+  // counted from the loaded rows, capped at 500 and ignoring the dates).
+  const activeCount     = kpi.active;
+  const onboardingCount = kpi.onboarding;
+  const pendingCount    = kpi.pending;
 
   // +1 for the select checkbox column we add at the far left.
   const colSpan = 3 + ALL_COLUMNS.filter(c => visibleColumns[c.key]).length + (tenant.showTenantFilter ? 1 : 0);
@@ -417,6 +438,10 @@ export function EmployeesList() {
                 <SelectContent>
                   <SelectItem value="__all__">{t('employees.list.filters.allStatuses')}</SelectItem>
                   {STATUSES.map(s => <SelectItem key={s} value={s}>{tEnums(`employeeStatus.${s}`, { defaultValue: s.replace(/_/g, ' ') })}</SelectItem>)}
+                  {/* A historical status reached by deep link stays visible as the current selection only. */}
+                  {statusFilter && !STATUSES.includes(statusFilter) && (
+                    <SelectItem value={statusFilter}>{tEnums(`employeeStatus.${statusFilter}`, { defaultValue: statusFilter })}</SelectItem>
+                  )}
                 </SelectContent>
               </Select>
 

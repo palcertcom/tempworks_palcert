@@ -870,7 +870,8 @@
         "promoted": "Povýšený na kandidáta",
         "promoteFailed": "Povýšenie zlyhalo",
         "financialSaved": "Finančný profil uložený",
-        "financialFailed": "Nepodarilo sa uložiť finančný profil"
+        "financialFailed": "Nepodarilo sa uložiť finančný profil",
+        "emergencyRequired": "Zadajte meno a telefónne číslo núdzového kontaktu"
       },
       "confirmDelete": {
         "title": "Vymazať uchádzača?",
@@ -1209,7 +1210,8 @@
         "converting": "Prevádza sa…",
         "confirmConversion": "Potvrdiť prevod",
         "cancel": "Zrušiť",
-        "missingAddressBanner": "Pred konverziou vyplňte povinné polia adresy: {{fields}}."
+        "missingAddressBanner": "Pred konverziou vyplňte povinné polia adresy: {{fields}}.",
+        "missingEmergencyBanner": "Pred prevodom je potrebný núdzový kontakt: {{fields}}."
       },
       "rejectDocDialog": {
         "title": "Zamietnuť dokument",

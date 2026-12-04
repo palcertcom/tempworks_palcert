@@ -1,5 +1,28 @@
 import { personSearchWhere, EMPLOYEE_NAME_FIELDS, EMPLOYEE_IDENTIFIER_FIELDS } from '../common/search/name-search';
-import { Injectable, NotFoundException, ConflictException, ForbiddenException, Logger, Optional } from '@nestjs/common';
+import { EmployeeStatus } from '@prisma/client';
+
+/** Stored employee statuses (BD-26: the UI hides INACTIVE; the API keeps every stored value queryable). */
+export const EMPLOYEE_STATUSES = Object.values(EmployeeStatus) as readonly string[];
+
+export type EmployeeListQuery = PaginationDto & {
+  agencyId?: string; status?: string; nationality?: string; driversOnly?: boolean | string; tenantId?: string;
+  createdFrom?: string; createdTo?: string;
+};
+
+/** Phase 2: validated creation-date range (YYYY-MM-DD, inclusive). Null when absent. */
+function createdRange(from?: string, to?: string): { gte?: Date; lte?: Date } | null {
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  const parse = (v: string, end: boolean): Date => {
+    const d = new Date(`${v}T${end ? '23:59:59.999' : '00:00:00.000'}Z`);
+    if (!day.test(v) || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v) {
+      throw new BadRequestException({ code: 'EMPLOYEE.DATE_INVALID', message: `Invalid date ${String(v).slice(0, 40)}` });
+    }
+    return d;
+  };
+  if (!from && !to) return null;
+  return { ...(from ? { gte: parse(from, false) } : {}), ...(to ? { lte: parse(to, true) } : {}) };
+}
+import { Injectable, NotFoundException, ConflictException, ForbiddenException, BadRequestException, Logger, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../common/storage/storage.service';
 import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
@@ -122,12 +145,25 @@ export class EmployeesService {
     return !!actor && !!actor.agencyId && actor.agencyIsSystem !== true;
   }
 
-  async findAll(
-    query: PaginationDto & { agencyId?: string; status?: string; nationality?: string; driversOnly?: boolean; tenantId?: string },
+  /**
+   * Phase 2 (TW-010 / TW-011 / TW-014) — the ONE list predicate shared by
+   * the list, its total, the KPI counters and the filter-set export: agency
+   * visibility and grants, tenant scope (selected tenant or the authorized
+   * aggregate set, BD-05), search, status, agency, nationality, drivers-only
+   * and creation-date range. Every part is AND-ed with the scope.
+   */
+  private async listWhere(
+    query: EmployeeListQuery,
     actor?: { role?: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null; readTenants?: any[] },
-  ) {
-    const { page = 1, limit = 20, search, sortBy = 'createdAt', sortOrder = 'desc', agencyId, status, nationality, driversOnly } = query;
-    const skip = (Number(page) - 1) * Number(limit);
+  ): Promise<any> {
+    const { search, agencyId, status, nationality, driversOnly } = query;
+    // Phase 2 (BD-26): a status outside the stored enum is a validation
+    // error (400), not a database error (500). Historical statuses
+    // (INACTIVE) remain valid query values; only the UI hides them.
+    if (status !== undefined && status !== null && status !== '' && !(EMPLOYEE_STATUSES as readonly string[]).includes(String(status))) {
+      throw new BadRequestException({ code: 'EMPLOYEE.STATUS_INVALID', message: `Invalid employee status ${String(status).slice(0, 40)}`, params: { allowed: EMPLOYEE_STATUSES.join(', ') } });
+    }
+    const created = createdRange(query.createdFrom, query.createdTo);
 
     const where: any = { deletedAt: null, ...this.scope().tenantWhere() }; // @tenant-reviewed: phase233-pilot-scope
 
@@ -178,7 +214,8 @@ export class EmployeesService {
     const sessionPredicate = sessionTenantRecordWhere(actor);
     if (sessionPredicate) where.AND = [...(where.AND ?? []), sessionPredicate];
 
-    if (driversOnly) {
+    // Phase 2: a query string 'false' no longer counts as true.
+    if (driversOnly === true || driversOnly === 'true') {
       // Include employees who have a licence field OR any job type assigned
       // (job type covers cases like "Flatbed Driver" with no licence yet entered).
       // Phase 1.2 (SEC-04): AND-ed with the search, never merged into it
@@ -192,10 +229,24 @@ export class EmployeesService {
       }];
     }
 
+    if (created) where.AND = [...(where.AND ?? []), { createdAt: created }];
+    return where;
+  }
+
+  async findAll(
+    query: EmployeeListQuery,
+    actor?: { role?: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null; readTenants?: any[] },
+  ) {
+    const { page = 1, limit = 20, sortBy = 'createdAt', sortOrder = 'desc' } = query;
+    const skip = (Number(page) - 1) * Number(limit);
+    const where = await this.listWhere(query, actor);
+    const allowedSorts = ['createdAt', 'updatedAt', 'firstName', 'lastName', 'email', 'status', 'employeeNumber', 'nationality'];
+    const orderField = allowedSorts.includes(String(sortBy)) ? String(sortBy) : 'createdAt';
+
     const [data, total] = await Promise.all([
       this.prisma.employee.findMany({ // @tenant-reviewed: phase233-pilot-scope
         where, skip, take: Number(limit),
-        orderBy: { [sortBy]: sortOrder },
+        orderBy: { [orderField]: sortOrder === 'asc' ? 'asc' : 'desc' },
         include: {
           agency:   { select: { id: true, name: true, tenantId: true } },
           jobType:  { select: { id: true, name: true } },
@@ -205,6 +256,27 @@ export class EmployeesService {
     ]);
 
     return PaginatedResponse.create(data, total, page, limit);
+  }
+
+  /**
+   * Phase 2 (BD-25, TW-010) — Employees page counters for exactly the
+   * applied filters (same predicate as the list and its total). `total` is
+   * the list total; the status tiles count inside it.
+   */
+  async kpis(
+    query: EmployeeListQuery,
+    actor?: { role?: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null; readTenants?: any[] },
+  ) {
+    const where = await this.listWhere(query, actor);
+    const and = (extra: any) => ({ ...where, AND: [...(where.AND ?? []), extra] });
+    const [total, active, onboarding, pending, onLeave] = await Promise.all([
+      this.prisma.employee.count({ where }), // @tenant-reviewed: phase233-pilot-scope
+      this.prisma.employee.count({ where: and({ status: 'ACTIVE' }) }), // @tenant-reviewed: phase233-pilot-scope
+      this.prisma.employee.count({ where: and({ status: 'ONBOARDING' }) }), // @tenant-reviewed: phase233-pilot-scope
+      this.prisma.employee.count({ where: and({ status: 'PENDING' }) }), // @tenant-reviewed: phase233-pilot-scope
+      this.prisma.employee.count({ where: and({ status: 'ON_LEAVE' }) }), // @tenant-reviewed: phase233-pilot-scope
+    ]);
+    return { total, active, onboarding, pending, onLeave };
   }
 
   async findOne(

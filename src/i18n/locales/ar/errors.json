@@ -125,7 +125,8 @@
     "DELETE_REQUEST_NOT_FOUND": "Delete request not found.",
     "DELETE_REQUEST_REVIEWED": "This request has already been reviewed.",
     "JOB_AD_TENANT_MISMATCH": "هذا الإعلان الوظيفي يخص مستأجرًا آخر.",
-    "BULK_DELETE_NOT_PERMITTED": "غير مسموح لك بحذف هؤلاء المتقدمين."
+    "BULK_DELETE_NOT_PERMITTED": "غير مسموح لك بحذف هؤلاء المتقدمين.",
+    "CONVERT_MISSING_EMERGENCY_CONTACT": "يلزم وجود جهة اتصال للطوارئ (الاسم ورقم الهاتف) لتحويل هذا المرشح إلى موظف. لم يتم تغيير أي شيء."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -193,7 +194,9 @@
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",
-    "EMAIL_EXISTS": "An employee with email {{email}} already exists."
+    "EMAIL_EXISTS": "An employee with email {{email}} already exists.",
+    "STATUS_INVALID": "حالة الموظف المحددة غير صالحة.",
+    "DATE_INVALID": "مرشح التاريخ غير صالح. استخدم تاريخًا بالتنسيق YYYY-MM-DD."
   },
   "agency": {
     "NOT_FOUND": "Agency not found."

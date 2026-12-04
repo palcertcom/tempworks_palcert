@@ -1,4 +1,5 @@
 import { personSearchWhere, APPLICANT_NAME_FIELDS, APPLICANT_IDENTIFIER_FIELDS } from '../common/search/name-search';
+import { normalizePhoneE164 } from '../common/phone/normalize-phone';
 import { redactConfidentialLocatorsInText } from '../common/storage/confidential-locators';
 import { canReachTenantRecord, sessionTenantRecordWhere } from '../auth/tenant-authority';
 import {
@@ -113,6 +114,42 @@ export function missingAddressFields(addr: {
   if (!addr.country)      missing.push('country');
   if (!addr.postalCode)   missing.push('postalCode');
   return missing;
+}
+
+/**
+ * Phase 2 (BD-27, approved 2026-12-04) — the emergency contact required to
+ * convert a Candidate into an Employee. Values supplied with the conversion
+ * request win; otherwise the contact the applicant gave in their stored
+ * application data is used (existing fields only, nothing is invented).
+ * A contact is complete when it has a name and a phone number of at least
+ * MIN_EMERGENCY_PHONE_DIGITS digits (a dial code alone is not a number).
+ */
+export const MIN_EMERGENCY_PHONE_DIGITS = 6;
+export function conversionEmergencyContact(
+  dto: { emergencyContact?: string | null; emergencyPhone?: string | null },
+  applicationData: any,
+): { emergencyContact: string; emergencyPhone: string; missing: string[] } {
+  const ad = applicationData && typeof applicationData === 'object' ? applicationData : {};
+  const str = (v: unknown) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
+  const storedName = [str(ad.emergencyFirstName), str(ad.emergencyLastName)].filter(Boolean).join(' ');
+  const storedPhone = str(ad.emergencyPhone)
+    ? normalizePhoneE164([str(ad.emergencyPhoneCode), str(ad.emergencyPhone)].filter(Boolean).join(' '))
+    : '';
+  const emergencyContact = str(dto.emergencyContact) || storedName;
+  const emergencyPhone = str(dto.emergencyPhone) || storedPhone;
+  const missing: string[] = [];
+  if (!emergencyContact) missing.push('emergencyContact');
+  if (emergencyPhone.replace(/\D/g, '').length < MIN_EMERGENCY_PHONE_DIGITS) missing.push('emergencyPhone');
+  return { emergencyContact, emergencyPhone, missing };
+}
+
+/** The structured refusal for an incomplete emergency contact (no write has happened). */
+export function missingEmergencyContactError(missing: string[], applicantId: string) {
+  return new BadRequestException({
+    code: 'APPLICANT.CONVERT_MISSING_EMERGENCY_CONTACT',
+    message: `Cannot convert candidate: an emergency contact is required (${missing.join(', ')}). Add the emergency contact name and phone number, then retry.`,
+    params: { missing, applicantId },
+  });
 }
 
 @Injectable()
@@ -1275,8 +1312,11 @@ export class ApplicantsService {
                 || (applicant as any).candidateNumber || id;
               throw new Error(`Candidate "${name}" is missing address fields: ${missing.join(', ')}. Open the candidate profile to complete the address, then retry.`);
             }
-            const emergencyContact = [ad.emergencyFirstName, ad.emergencyLastName].filter(Boolean).join(' ') || undefined;
-            const emergencyPhone = [ad.emergencyPhoneCode, ad.emergencyPhone].filter(Boolean).join(' ').trim() || undefined;
+            // Phase 2 (BD-27): refuse before any write (including the
+            // agency pin below) when no complete emergency contact exists.
+            const emergency = conversionEmergencyContact({}, ad);
+            if (emergency.missing.length > 0) throw missingEmergencyContactError(emergency.missing, id);
+            const { emergencyContact, emergencyPhone } = emergency;
 
             const dtoForConvert: any = {
               addressLine1: extracted.addressLine1,
@@ -1571,6 +1611,11 @@ export class ApplicantsService {
         params: { missing, applicantId: id },
       });
     }
+    // Phase 2 (BD-27): an emergency contact is mandatory at conversion.
+    // Checked before any write, so a refusal creates no employee and leaves
+    // the applicant untouched.
+    const emergency = conversionEmergencyContact(dto, (applicant as any).applicationData);
+    if (emergency.missing.length > 0) throw missingEmergencyContactError(emergency.missing, id);
 
     const stages = await this.legacyPrisma.stageTemplate.findMany({ // @tenant-reviewed: phase228-global
       where: { isActive: true },
@@ -1614,8 +1659,8 @@ export class ApplicantsService {
         licenseNumber: dto.licenseNumber,
         licenseCategory: dto.licenseCategory,
         yearsExperience: dto.yearsExperience ?? 0,
-        emergencyContact: dto.emergencyContact,
-        emergencyPhone: dto.emergencyPhone,
+        emergencyContact: emergency.emergencyContact,
+        emergencyPhone: emergency.emergencyPhone,
         notes: applicant.notes,
         photoUrl: (applicant as any).photoUrl ?? null,
         status: 'ONBOARDING' as any,

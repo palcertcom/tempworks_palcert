@@ -41,7 +41,12 @@ export interface SuperUserTenantFilter {
   applyToParams: <T extends Record<string, any>>(params: T) => T;
 }
 
-export function useSuperUserTenantFilter(opts: { aggregate?: boolean } = {}): SuperUserTenantFilter {
+/**
+ * Phase 2 (BD-25): `defaultAll` starts the view on "All authorized tenants"
+ * (empty selection) instead of the active tenant. The server derives the
+ * authorized set (BD-05); a single-tenant user sees its own tenant either way.
+ */
+export function useSuperUserTenantFilter(opts: { aggregate?: boolean; defaultAll?: boolean } = {}): SuperUserTenantFilter {
   const currentUser = getCurrentUser();
   // Phase 1.2 (BD-01 / BD-05): the cross-tenant filter is offered only to a
   // PlatformAdmin at SUPER level — the "System Admin" role is a tenant
@@ -61,7 +66,7 @@ export function useSuperUserTenantFilter(opts: { aggregate?: boolean } = {}): Su
   const canAggregate = !isPlatformSuper && opts.aggregate === true && memberships.length > 1;
   const showTenantFilter = isPlatformSuper || canAggregate;
 
-  const [tenantFilter, setTenantFilter] = useState<string>(showTenantFilter ? initialTenantId : '');
+  const [tenantFilter, setTenantFilter] = useState<string>(showTenantFilter && !opts.defaultAll ? initialTenantId : '');
   const [tenantOptions, setTenantOptions] = useState<Array<{ id: string; name: string }>>(
     Array.isArray(currentUser?.memberships)
       ? currentUser!.memberships!.map(m => ({ id: m.tenantId, name: m.name }))

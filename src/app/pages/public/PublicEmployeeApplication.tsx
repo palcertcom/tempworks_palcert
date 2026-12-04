@@ -277,6 +277,7 @@ export function PublicEmployeeApplication() {
             jobAdTitle={jobAdTitle}
             requiredDocuments={requiredDocs}
             fieldErrors={fieldErrors}
+            hideEmergencyContact
           />
 
           {/* reCAPTCHA v2 "I am not a robot" checkbox — last step only */}

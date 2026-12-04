@@ -896,7 +896,8 @@
         "promoted": "تمت الترقية إلى مرشح",
         "promoteFailed": "فشلت الترقية",
         "financialSaved": "تم حفظ الملف المالي",
-        "financialFailed": "فشل حفظ الملف المالي"
+        "financialFailed": "فشل حفظ الملف المالي",
+        "emergencyRequired": "يرجى إدخال اسم جهة اتصال الطوارئ ورقم هاتفها"
       },
       "confirmDelete": {
         "title": "حذف المتقدم؟",
@@ -1231,7 +1232,8 @@
         "converting": "جارٍ التحويل…",
         "confirmConversion": "تأكيد التحويل",
         "cancel": "إلغاء",
-        "missingAddressBanner": "يرجى استكمال حقول العنوان المطلوبة قبل التحويل: {{fields}}."
+        "missingAddressBanner": "يرجى استكمال حقول العنوان المطلوبة قبل التحويل: {{fields}}.",
+        "missingEmergencyBanner": "يلزم إدخال جهة اتصال للطوارئ قبل التحويل: {{fields}}."
       },
       "rejectDocDialog": {
         "title": "رفض الوثيقة",

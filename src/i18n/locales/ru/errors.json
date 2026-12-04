@@ -125,7 +125,8 @@
     "DELETE_REQUEST_NOT_FOUND": "Delete request not found.",
     "DELETE_REQUEST_REVIEWED": "This request has already been reviewed.",
     "JOB_AD_TENANT_MISMATCH": "Это объявление принадлежит другому тенанту.",
-    "BULK_DELETE_NOT_PERMITTED": "У вас нет прав на удаление этих кандидатов."
+    "BULK_DELETE_NOT_PERMITTED": "У вас нет прав на удаление этих кандидатов.",
+    "CONVERT_MISSING_EMERGENCY_CONTACT": "Для перевода этого кандидата в сотрудники требуется контакт для экстренной связи (имя и номер телефона). Ничего не было изменено."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -193,7 +194,9 @@
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",
-    "EMAIL_EXISTS": "An employee with email {{email}} already exists."
+    "EMAIL_EXISTS": "An employee with email {{email}} already exists.",
+    "STATUS_INVALID": "Выбранный статус сотрудника недействителен.",
+    "DATE_INVALID": "Фильтр даты недействителен. Используйте дату в формате ГГГГ-ММ-ДД."
   },
   "agency": {
     "NOT_FOUND": "Agency not found."

@@ -1054,7 +1054,8 @@
         "promoted": "Promoted to candidate",
         "promoteFailed": "Promotion failed",
         "financialSaved": "Financial profile saved",
-        "financialFailed": "Failed to save financial profile"
+        "financialFailed": "Failed to save financial profile",
+        "emergencyRequired": "Please enter the emergency contact name and phone number"
       },
       "confirmDelete": {
         "title": "Delete applicant?",
@@ -1389,7 +1390,8 @@
         "converting": "Converting…",
         "confirmConversion": "Confirm Conversion",
         "cancel": "Cancel",
-        "missingAddressBanner": "Please complete the required address fields before converting: {{fields}}."
+        "missingAddressBanner": "Please complete the required address fields before converting: {{fields}}.",
+        "missingEmergencyBanner": "An emergency contact is required before converting: {{fields}}."
       },
       "rejectDocDialog": {
         "title": "Reject Document",

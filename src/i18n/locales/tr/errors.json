@@ -125,7 +125,8 @@
     "DELETE_REQUEST_NOT_FOUND": "Delete request not found.",
     "DELETE_REQUEST_REVIEWED": "This request has already been reviewed.",
     "JOB_AD_TENANT_MISMATCH": "Bu iş ilanı başka bir kiracıya ait.",
-    "BULK_DELETE_NOT_PERMITTED": "Bu adayları silme yetkiniz yok."
+    "BULK_DELETE_NOT_PERMITTED": "Bu adayları silme yetkiniz yok.",
+    "CONVERT_MISSING_EMERGENCY_CONTACT": "Bu adayı çalışana dönüştürmek için bir acil durum kişisi (ad ve telefon numarası) gereklidir. Hiçbir şey değiştirilmedi."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -193,7 +194,9 @@
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",
-    "EMAIL_EXISTS": "An employee with email {{email}} already exists."
+    "EMAIL_EXISTS": "An employee with email {{email}} already exists.",
+    "STATUS_INVALID": "Seçilen çalışan durumu geçerli değil.",
+    "DATE_INVALID": "Tarih filtresi geçerli değil. YYYY-AA-GG biçiminde bir tarih kullanın."
   },
   "agency": {
     "NOT_FOUND": "Agency not found."

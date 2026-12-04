@@ -659,6 +659,12 @@ export const employeesApi = {
 
   get: (id: string) => apiFetch<any>(`/employees/${id}`),
 
+  /** Phase 2 (BD-25): KPI counters for the same filters as `list`. */
+  kpis: (params?: Record<string, any>) => {
+    const qs = params ? '?' + new URLSearchParams(params).toString() : '';
+    return apiFetch<{ total: number; active: number; onboarding: number; pending: number; onLeave: number }>(`/employees/kpis${qs}`);
+  },
+
   /** Build the .xlsx download URL. Pass `ids: string[]` to export only
    *  the selected rows; otherwise the caller's filters apply. Returns a
    *  URL that the UI fetches with an `Authorization` header. */

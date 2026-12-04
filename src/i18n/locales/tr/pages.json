@@ -852,7 +852,8 @@
         "promoted": "Adaya yükseltildi",
         "promoteFailed": "Yükseltme başarısız",
         "financialSaved": "Finansal profil kaydedildi",
-        "financialFailed": "Finansal profil kaydedilemedi"
+        "financialFailed": "Finansal profil kaydedilemedi",
+        "emergencyRequired": "Lütfen acil durum kişisinin adını ve telefon numarasını girin"
       },
       "confirmDelete": {
         "title": "Başvuranı sil?",
@@ -1187,7 +1188,8 @@
         "converting": "Dönüştürülüyor…",
         "confirmConversion": "Dönüştürmeyi Onayla",
         "cancel": "İptal",
-        "missingAddressBanner": "Dönüştürmeden önce zorunlu adres alanlarını doldurun: {{fields}}."
+        "missingAddressBanner": "Dönüştürmeden önce zorunlu adres alanlarını doldurun: {{fields}}.",
+        "missingEmergencyBanner": "Dönüştürmeden önce bir acil durum kişisi gereklidir: {{fields}}."
       },
       "rejectDocDialog": {
         "title": "Belgeyi Reddet",

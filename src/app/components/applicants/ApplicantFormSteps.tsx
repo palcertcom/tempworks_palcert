@@ -462,10 +462,8 @@ export function getStepErrors(
     else if (d.email !== d.emailConfirm) errors.push(tf('validation.emailsDoNotMatch'));
     if (!d.phoneIsWhatsApp && !d.whatsapp?.trim())
       errors.push(tf('validation.whatsappRequired'));
-    if (!d.emergencyFirstName?.trim()) errors.push(tf('validation.emergencyFirstNameRequired'));
-    if (!d.emergencyLastName?.trim()) errors.push(tf('validation.emergencyLastNameRequired'));
-    if (!d.emergencyRelation) errors.push(tf('validation.emergencyRelationRequired'));
-    if (!d.emergencyPhone?.trim()) errors.push(tf('validation.emergencyPhoneRequired'));
+    // Phase 2 (BD-27): the emergency contact is not collected on the
+    // public application (it is required later, at conversion to employee).
   }
 
   // ── Tab 3: Identification & Legal Status ──────────────────────────────────
@@ -1190,7 +1188,7 @@ function Step1Personal({ d, u, jobTypes, photoFile, onPhotoChange, existingPhoto
   );
 }
 
-function Step2Contact({ d, u, settings }: { d: ApplicantFormData; u: (fn: (p: ApplicantFormData) => ApplicantFormData) => void; settings: FormSettings }) {
+function Step2Contact({ d, u, settings, hideEmergencyContact = false }: { d: ApplicantFormData; u: (fn: (p: ApplicantFormData) => ApplicantFormData) => void; settings: FormSettings; hideEmergencyContact?: boolean }) {
   const { t } = useTranslation('pages');
   const { t: tEnums } = useTranslation('enums');
   const set = (field: keyof ApplicantFormData) => (value: any) => u(prev => ({ ...prev, [field]: value }));
@@ -1258,19 +1256,21 @@ function Step2Contact({ d, u, settings }: { d: ApplicantFormData; u: (fn: (p: Ap
           </div>
         </div>
       </div>
+      {/* Phase 2 (BD-27): hidden on the public application; optional for staff. */}
+      {!hideEmergencyContact && (
       <div className="space-y-4">
         <SubSection title={t('applicants.form.step2.emergencyContact')} />
         <div className="grid md:grid-cols-2 gap-4">
           <div className="space-y-1">
-            <Label className="text-xs">{t('applicants.form.step2.emergencyFirstName')} *</Label>
+            <Label className="text-xs">{t('applicants.form.step2.emergencyFirstName')}</Label>
             <Input placeholder={t('applicants.form.step2.emergencyFirstNamePh')} value={d.emergencyFirstName} onChange={e => set('emergencyFirstName')(e.target.value)} />
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">{t('applicants.form.step2.emergencyLastName')} *</Label>
+            <Label className="text-xs">{t('applicants.form.step2.emergencyLastName')}</Label>
             <Input placeholder={t('applicants.form.step2.emergencyLastNamePh')} value={d.emergencyLastName} onChange={e => set('emergencyLastName')(e.target.value)} />
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">{t('applicants.form.step2.emergencyRelation')} *</Label>
+            <Label className="text-xs">{t('applicants.form.step2.emergencyRelation')}</Label>
             <Select value={d.emergencyRelation} onValueChange={set('emergencyRelation')}>
               <SelectTrigger><SelectValue placeholder={t('applicants.form.step2.emergencyRelationPh')} /></SelectTrigger>
               <SelectContent>
@@ -1279,7 +1279,7 @@ function Step2Contact({ d, u, settings }: { d: ApplicantFormData; u: (fn: (p: Ap
             </Select>
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">{t('applicants.form.step2.emergencyPhone')} *</Label>
+            <Label className="text-xs">{t('applicants.form.step2.emergencyPhone')}</Label>
             <div className="flex gap-2">
               <PhoneCodeCombobox value={d.emergencyPhoneCode} onChange={set('emergencyPhoneCode')} className="w-36 shrink-0" />
               <Input placeholder={t('applicants.form.step2.emergencyPhonePh')} value={d.emergencyPhone} onChange={e => set('emergencyPhone')(e.target.value)} />
@@ -1299,6 +1299,7 @@ function Step2Contact({ d, u, settings }: { d: ApplicantFormData; u: (fn: (p: Ap
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 }
@@ -2701,7 +2702,8 @@ function ReviewSection({ title, children }: { title: string; children: ReactNode
   );
 }
 
-function Step11Review({ d, u, settings, photoFile, existingPhotoUrl, uploadedFiles = [] }: {
+function Step11Review({ d, u, settings, photoFile, existingPhotoUrl, uploadedFiles = [], hideEmergencyContact = false }: {
+  hideEmergencyContact?: boolean;
   d: ApplicantFormData;
   u: (fn: (p: ApplicantFormData) => ApplicantFormData) => void;
   settings: FormSettings;
@@ -2785,8 +2787,10 @@ function Step11Review({ d, u, settings, photoFile, existingPhotoUrl, uploadedFil
           <ReviewField label={F.email} value={d.email} />
           <ReviewField label={F.phone} value={d.phone ? `${d.phoneCode} ${d.phone}` : undefined} />
           <ReviewField label={F.whatsapp} value={d.phoneIsWhatsApp ? `${d.phoneCode} ${d.phone} (${t('applicants.form.step11.sameAsPhone')})` : d.whatsapp ? `${d.whatsappCode} ${d.whatsapp}` : undefined} />
-          <ReviewField label={F.emergencyContact} value={d.emergencyContact} />
-          <ReviewField label={F.emergencyPhone} value={d.emergencyPhone} />
+          {!hideEmergencyContact && <>
+            <ReviewField label={F.emergencyContact} value={d.emergencyContact} />
+            <ReviewField label={F.emergencyPhone} value={d.emergencyPhone} />
+          </>}
         </div>
       </ReviewSection>
 
@@ -2977,6 +2981,9 @@ export interface ApplicantFormStepsProps {
   /** Field-level errors keyed by form field name. Build this from
    *  getStepFieldErrors(currentStep, formData). */
   fieldErrors?: Record<string, string>;
+  /** Phase 2 (BD-27): true on the public application, where the emergency
+   *  contact is not collected. Staff forms leave it visible and optional. */
+  hideEmergencyContact?: boolean;
 }
 
 export function ApplicantFormSteps({
@@ -2994,13 +3001,14 @@ export function ApplicantFormSteps({
   jobAdTitle,
   requiredDocuments = [],
   fieldErrors,
+  hideEmergencyContact = false,
 }: ApplicantFormStepsProps) {
   const actualTab = visibleTabs[currentStep - 1] ?? 1;
 
   return (
     <>
       {actualTab === 1 && <Step1Personal d={d} u={u} jobTypes={jobTypes} photoFile={photoFile} onPhotoChange={onPhotoChange} existingPhotoUrl={existingPhotoUrl} jobAdTitle={jobAdTitle} />}
-      {actualTab === 2 && <Step2Contact d={d} u={u} settings={settings} />}
+      {actualTab === 2 && <Step2Contact d={d} u={u} settings={settings} hideEmergencyContact={hideEmergencyContact} />}
       {actualTab === 3 && <Step3Identification d={d} u={u} settings={settings} uploadedFiles={uploadedFiles} onFilesChange={onFilesChange} requiredDocuments={requiredDocuments} fieldErrors={fieldErrors} />}
       {actualTab === 4 && <Step4DrivingLicense d={d} u={u} settings={settings} uploadedFiles={uploadedFiles} onFilesChange={onFilesChange} requiredDocuments={requiredDocuments} fieldErrors={fieldErrors} />}
       {actualTab === 5 && <Step5DrivingExperience d={d} u={u} settings={settings} fieldErrors={fieldErrors} />}
@@ -3009,7 +3017,7 @@ export function ApplicantFormSteps({
       {actualTab === 8 && <Step8Skills d={d} u={u} settings={settings} uploadedFiles={uploadedFiles} onFilesChange={onFilesChange} fieldErrors={fieldErrors} />}
       {actualTab === 9 && <Step9Additional d={d} u={u} settings={settings} />}
       {actualTab === 10 && <Step10Documents uploadedFiles={uploadedFiles} onFilesChange={onFilesChange} requiredDocuments={requiredDocuments} />}
-      {actualTab === 11 && <Step11Review d={d} u={u} settings={settings} photoFile={photoFile} existingPhotoUrl={existingPhotoUrl} uploadedFiles={uploadedFiles} />}
+      {actualTab === 11 && <Step11Review d={d} u={u} settings={settings} photoFile={photoFile} existingPhotoUrl={existingPhotoUrl} uploadedFiles={uploadedFiles} hideEmergencyContact={hideEmergencyContact} />}
     </>
   );
 }

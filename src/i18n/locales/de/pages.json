@@ -852,7 +852,8 @@
         "promoted": "Zu Kandidat befördert",
         "promoteFailed": "Beförderung fehlgeschlagen",
         "financialSaved": "Finanzprofil gespeichert",
-        "financialFailed": "Finanzprofil konnte nicht gespeichert werden"
+        "financialFailed": "Finanzprofil konnte nicht gespeichert werden",
+        "emergencyRequired": "Bitte geben Sie Name und Telefonnummer des Notfallkontakts ein"
       },
       "confirmDelete": {
         "title": "Bewerber löschen?",
@@ -1187,7 +1188,8 @@
         "converting": "Wird umgewandelt…",
         "confirmConversion": "Umwandlung bestätigen",
         "cancel": "Abbrechen",
-        "missingAddressBanner": "Bitte vor der Umwandlung die erforderlichen Adressfelder ausfüllen: {{fields}}."
+        "missingAddressBanner": "Bitte vor der Umwandlung die erforderlichen Adressfelder ausfüllen: {{fields}}.",
+        "missingEmergencyBanner": "Vor der Umwandlung ist ein Notfallkontakt erforderlich: {{fields}}."
       },
       "rejectDocDialog": {
         "title": "Dokument ablehnen",

@@ -125,7 +125,8 @@
     "DELETE_REQUEST_NOT_FOUND": "Delete request not found.",
     "DELETE_REQUEST_REVIEWED": "This request has already been reviewed.",
     "JOB_AD_TENANT_MISMATCH": "Diese Stellenanzeige gehört zu einem anderen Mandanten.",
-    "BULK_DELETE_NOT_PERMITTED": "Sie dürfen diese Bewerber nicht löschen."
+    "BULK_DELETE_NOT_PERMITTED": "Sie dürfen diese Bewerber nicht löschen.",
+    "CONVERT_MISSING_EMERGENCY_CONTACT": "Für die Umwandlung dieses Kandidaten in einen Mitarbeiter ist ein Notfallkontakt (Name und Telefonnummer) erforderlich. Es wurde nichts geändert."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -193,7 +194,9 @@
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",
-    "EMAIL_EXISTS": "An employee with email {{email}} already exists."
+    "EMAIL_EXISTS": "An employee with email {{email}} already exists.",
+    "STATUS_INVALID": "Der ausgewählte Mitarbeiterstatus ist ungültig.",
+    "DATE_INVALID": "Der Datumsfilter ist ungültig. Verwenden Sie ein Datum im Format JJJJ-MM-TT."
   },
   "agency": {
     "NOT_FOUND": "Agency not found."

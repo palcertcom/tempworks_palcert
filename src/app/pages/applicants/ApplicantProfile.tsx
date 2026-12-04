@@ -56,6 +56,9 @@ const docStatusClass = (status: string) => {
   return 'bg-[#F8FAFC] text-[#0F172A] border-[#E2E8F0]';
 };
 
+
+// Phase 2 (BD-27): same completeness rule as the server (>= 6 digits; a dial code alone is not a number).
+const hasEmergencyPhone = (v: string) => (v ?? '').replace(/\D/g, '').length >= 6;
 export function ApplicantProfile() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -473,10 +476,29 @@ export function ApplicantProfile() {
     }
   };
 
+  // Phase 2 (BD-27): prefill the emergency contact the applicant already
+  // gave (existing applicationData fields only; empty fields stay empty).
+  useEffect(() => {
+    if (!showConvertDialog || !applicantData) return;
+    const ad: any = applicantData.applicationData ?? {};
+    const pick = (v: any) => (typeof v === 'string' ? v.trim() : '');
+    setConvertForm(p => ({
+      ...p,
+      emergencyContact: p.emergencyContact || [pick(ad.emergencyFirstName), pick(ad.emergencyLastName)].filter(Boolean).join(' '),
+      emergencyPhone:   p.emergencyPhone   || (pick(ad.emergencyPhone) ? [pick(ad.emergencyPhoneCode), pick(ad.emergencyPhone)].filter(Boolean).join(' ') : ''),
+    }));
+  }, [showConvertDialog, applicantData]);
+
   const handleConvertToEmployee = async () => {
     if (!id) return;
     if (!convertForm.addressLine1.trim() || !convertForm.city.trim() || !convertForm.country.trim() || !convertForm.postalCode.trim()) {
       toast.error(t('pages:applicants.profile.toast.addressRequired'));
+      return;
+    }
+    // Phase 2 (BD-27): an emergency contact (name + phone) is mandatory at
+    // conversion; the server enforces the same rule.
+    if (!convertForm.emergencyContact.trim() || !hasEmergencyPhone(convertForm.emergencyPhone)) {
+      toast.error(t('pages:applicants.profile.toast.emergencyRequired'));
       return;
     }
     setConverting(true);
@@ -1952,12 +1974,12 @@ export function ApplicantProfile() {
                       onChange={e => setConvertForm(p => ({ ...p, yearsExperience: e.target.value }))} />
                   </div>
                   <div>
-                    <Label htmlFor="cv-ec">{t('pages:applicants.profile.convertDialog.emergencyContact')}</Label>
+                    <Label htmlFor="cv-ec">{t('pages:applicants.profile.convertDialog.emergencyContact')} <span className="text-[#EF4444]">*</span></Label>
                     <Input id="cv-ec" className="mt-1" value={convertForm.emergencyContact}
                       onChange={e => setConvertForm(p => ({ ...p, emergencyContact: e.target.value }))} />
                   </div>
                   <div className="col-span-2">
-                    <Label htmlFor="cv-ep">{t('pages:applicants.profile.convertDialog.emergencyPhone')}</Label>
+                    <Label htmlFor="cv-ep">{t('pages:applicants.profile.convertDialog.emergencyPhone')} <span className="text-[#EF4444]">*</span></Label>
                     <Input id="cv-ep" className="mt-1" value={convertForm.emergencyPhone}
                       onChange={e => setConvertForm(p => ({ ...p, emergencyPhone: e.target.value }))} />
                   </div>
@@ -1968,7 +1990,7 @@ export function ApplicantProfile() {
                 <Button
                   className="flex-1 bg-[#22C55E] hover:bg-[#16a34a]"
                   onClick={handleConvertToEmployee}
-                  disabled={converting || !convertForm.addressLine1.trim() || !convertForm.city.trim() || !convertForm.country.trim() || !convertForm.postalCode.trim()}
+                  disabled={converting || !convertForm.addressLine1.trim() || !convertForm.city.trim() || !convertForm.country.trim() || !convertForm.postalCode.trim() || !convertForm.emergencyContact.trim() || !hasEmergencyPhone(convertForm.emergencyPhone)}
                 >
                   {converting
                     ? <><Loader2 className="w-4 h-4 me-2 animate-spin" />{t('pages:applicants.profile.convertDialog.converting')}</>

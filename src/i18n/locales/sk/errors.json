@@ -125,7 +125,8 @@
     "DELETE_REQUEST_NOT_FOUND": "Delete request not found.",
     "DELETE_REQUEST_REVIEWED": "This request has already been reviewed.",
     "JOB_AD_TENANT_MISMATCH": "Táto pracovná ponuka patrí inému nájomcovi.",
-    "BULK_DELETE_NOT_PERMITTED": "Nemáte oprávnenie odstrániť týchto uchádzačov."
+    "BULK_DELETE_NOT_PERMITTED": "Nemáte oprávnenie odstrániť týchto uchádzačov.",
+    "CONVERT_MISSING_EMERGENCY_CONTACT": "Na prevod tohto kandidáta na zamestnanca je potrebný núdzový kontakt (meno a telefónne číslo). Nič sa nezmenilo."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -193,7 +194,9 @@
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",
-    "EMAIL_EXISTS": "An employee with email {{email}} already exists."
+    "EMAIL_EXISTS": "An employee with email {{email}} already exists.",
+    "STATUS_INVALID": "Vybraný stav zamestnanca nie je platný.",
+    "DATE_INVALID": "Filter dátumu nie je platný. Použite dátum vo formáte RRRR-MM-DD."
   },
   "agency": {
     "NOT_FOUND": "Agency not found."

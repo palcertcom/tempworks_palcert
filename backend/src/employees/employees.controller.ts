@@ -6,7 +6,7 @@ import { resolveAcceptLanguage } from '../common/i18n/server-translate';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiConsumes } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryUpload, IMAGE_MIME } from '../common/storage/multer.config';
-import { EmployeesService } from './employees.service';
+import { EmployeesService, EmployeeListQuery } from './employees.service';
 import { CreateEmployeeDto } from './dto/create-employee.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -32,6 +32,23 @@ export class EmployeesController {
     private employeesService: EmployeesService,
     private readonly storage: StorageService,
   ) {}
+
+  /**
+   * Phase 2 (BD-25, TW-010): KPI counters for the applied list filters —
+   * the same predicate (tenant scope / authorized aggregate, agency
+   * visibility, search, status, date range) as GET /employees.
+   */
+  @TenantAggregateRead()
+  @Get('kpis')
+  @Roles(...ALL_ROLES)
+  @RequirePermission('employees:read')
+  @ApiOperation({ summary: 'Employee KPI counters for the applied list filters' })
+  kpis(
+    @Query() query: EmployeeListQuery,
+    @CurrentUser() user: any,
+  ) {
+    return this.employeesService.kpis(query, { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem, tenantId: user?.tenantId, readTenants: user?.readTenants });
+  }
 
   @TenantAggregateRead()
   @Get()
