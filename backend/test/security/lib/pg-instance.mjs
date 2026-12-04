@@ -20,7 +20,7 @@
 import { spawnSync } from 'node:child_process';
 import { chownSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
-import { join, resolve, sep } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { WORK_DIR, backendRequire } from './paths.mjs';
 import { FIXTURE_ROLE, MARKER_TABLE, MARKER_TOKEN, SafetyError, pgPort, scrubPgEnvironment } from './safety.mjs';
 export { pgPort };
@@ -114,6 +114,24 @@ export function destroyInstance() {
 }
 
 // Create and start a brand-new instance. Returns its identity.
+// When running as root the server runs as the `postgres` OS user, which must
+// be able to traverse every ancestor of PG_ROOT. Permissions of directories
+// outside the fixture are never changed; the build refuses with the first
+// inaccessible ancestor instead (e.g. a checkout under a private /tmp dir).
+function assertServerUserCanReach(dir) {
+  const test = ['/usr/bin/test', '/bin/test'].find((x) => existsSync(x));
+  if (!test) return;
+  const chain = [];
+  for (let d = resolve(dir); ; d = dirname(d)) { chain.unshift(d); if (d === dirname(d)) break; }
+  for (const d of chain) {
+    const r = asServerUser(test, ['-x', d]);
+    if (r.status !== 0) {
+      throw new SafetyError(`the postgres OS user cannot traverse ${d}; the fixture instance cannot live below it. `
+        + 'Run the suite from a checkout whose parent directories are traversable by that user (directory permissions outside the fixture are never changed).');
+    }
+  }
+}
+
 export function createInstance(adminPassword) {
   const bin = pgBinDir();
   const port = pgPort();
@@ -122,6 +140,7 @@ export function createInstance(adminPassword) {
   const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
   const ids = isRoot ? serverUserIds() : null;
   if (ids) chownSync(PG_ROOT, ids.uid, ids.gid);
+  if (isRoot) assertServerUserCanReach(PG_ROOT);
   const pwfile = join(PG_ROOT, '.pw');
   writeFileSync(pwfile, `${adminPassword}\n`, { mode: 0o600 });
   if (ids) chownSync(pwfile, ids.uid, ids.gid);
