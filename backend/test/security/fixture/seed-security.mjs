@@ -105,6 +105,7 @@ export async function seedSecurityFixture(url, creds) {
       ['U_PA_OPERATOR', 'System Admin',       'AG_A1', ['A:ACTIVE'], {}, 'OPERATOR'],         // PlatformAdmin OPERATOR
       ['U_PA_NOTENANT', 'System Admin',       'AG_NONE', [], {}, 'OPERATOR'],               // PlatformAdmin without a selected tenant
       ['U_PA_SUPPORT_NT', 'System Admin',     'AG_NONE', [], {}, 'SUPPORT'],                // Phase 1.3 (REV-039): SUPPORT without a selected tenant
+      ['U_NOTENANT_ADMIN', 'System Admin',    'AG_NONE', []],                               // Phase 2 (REV-047): legacy non-platform user without any tenant (role name only)
       ['U_SUSPENDED_B', 'HR Manager',         'AG_A1', ['A:ACTIVE', 'B:SUSPENDED:HR Manager']], // tenant-B membership SUSPENDED (role kept)
       // Phase 1.3 (REV-038) — three tenants, a different role in each, and a
       // revoked membership. Home agency AG_A1 in tenant A.
