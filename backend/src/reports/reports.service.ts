@@ -14,6 +14,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { FeatureFlagsService } from '../saas/feature-flags/feature-flags.service';
 import { TENANT_SAFE_SOURCES } from '../saas/reports/runtime/report-sources';
+import { ReportCaller, reportTenantOf, tableTenantPredicate } from './report-tenant-scope';
 import { tServer, ServerLocale } from '../common/i18n/server-translate';
 import { formatDisplayDate, formatDisplayDateTime } from '../common/i18n/date-format';
 import { buildSuperUserTenantWhere } from '../saas/prisma/super-user-tenant-filter';
@@ -1180,14 +1181,14 @@ export class ReportsService {
 
   // ── Run (dynamic query) ───────────────────────────────────────────────────
 
-  async run(id: string, opts: RunReportDto = {}, caller?: { id?: string; agencyId?: string; tenantId?: string | null }) {
+  async run(id: string, opts: RunReportDto = {}, caller?: ReportCaller) {
     const report = await this.loadReportRaw(id);
     // Phase 3 Reports Hardening — Phase B: gate by per-user access
     // (RUN or higher), then the source permission, then clamp the page.
     if (caller) await this.assertReportAccessOrThrow(report, caller, 'RUN');
     await this.assertSourcePermitted(report.dataSource, caller);
     const safeLimit = this.clampRunLimit(opts.limit);
-    return this.executeReport(report, { ...opts, limit: safeLimit });
+    return this.executeReport(report, { ...opts, limit: safeLimit }, caller); // Phase 1.3 (SEC-08): caller decides the tenant predicate
   }
 
   /**
@@ -1203,7 +1204,7 @@ export class ReportsService {
    */
   async previewInline(
     dto: { dataSource: string; columns?: ReportColumnDto[]; filters?: ReportFilterDto[]; sorting?: ReportSortingDto[] },
-    caller?: { id?: string; agencyId?: string },
+    caller?: ReportCaller,
   ) {
     if (!dto?.dataSource) {
       throw new BadRequestException({ code: 'REPORT.DATA_SOURCE_REQUIRED', message: 'dataSource is required.' });
@@ -1218,7 +1219,7 @@ export class ReportsService {
       columns: (dto.columns  ?? []).map(this.mapColumn),
       sorting: (dto.sorting  ?? []).map(this.mapSorting),
     } as any;
-    return this.executeReport(ephemeral, { page: 1, limit: REPORTS_PREVIEW_LIMIT });
+    return this.executeReport(ephemeral, { page: 1, limit: REPORTS_PREVIEW_LIMIT }, caller); // Phase 1.3 (SEC-08)
   }
 
   /**
@@ -1243,6 +1244,7 @@ export class ReportsService {
   private async executeReportTenantSafe(
     report: any,
     opts: RunReportDto,
+    caller?: ReportCaller,
   ): Promise<{ columns: any[]; rows: any[]; total: number; page: number; limit: number }> {
     /* eslint-disable @typescript-eslint/no-require-imports */
     // Local require keeps this off the legacy module-load path so
@@ -1281,7 +1283,7 @@ export class ReportsService {
       const self = this as any;
       const prevFlag = self.__forceLegacyOnce;
       self.__forceLegacyOnce = true;
-      try { return await this.executeReport(report, opts2); }
+      try { return await this.executeReport(report, opts2, caller); }
       finally { self.__forceLegacyOnce = prevFlag; }
     }
     const user = UserContext.optional?.() ?? null;
@@ -1319,13 +1321,17 @@ export class ReportsService {
   private async executeReport(
     report: any,
     opts: RunReportDto,
+    caller?: ReportCaller,
   ): Promise<{ columns: any[]; rows: any[]; total: number; page: number; limit: number }> {
+    // Phase 1.3 (SEC-08): resolved FIRST — a tenant caller without a session
+    // tenant is refused on every engine path (safe runtime or legacy).
+    const reportTenant = reportTenantOf(caller);
     // Phase 2.1: when the tenant-safe flag is on AND the source is
     // mapped READY, route through the new runtime. Any failure here
     // throws — we deliberately do NOT fall back silently to the
     // legacy engine, because that would mask tenant-safety bugs.
     if (this.isTenantSafeRoute(report.dataSource)) {
-      return this.executeReportTenantSafe(report, opts);
+      return this.executeReportTenantSafe(report, opts, caller);
     }
 
     const { page = 1 } = opts;
@@ -1361,15 +1367,28 @@ export class ReportsService {
     if (selectParts.length === 0) selectParts.push(`${primaryAlias}.*`);
 
     // ── FROM + JOIN ───────────────────────────────────────────────────────
-    const joinFragments = joins.map(j =>
-      `${j.joinType} JOIN "${j.table}" AS ${j.alias} ON ${j.on}`,
-    );
-    const fromFragment = `"${primaryTable}" AS ${primaryAlias}${joinFragments.length ? ' ' + joinFragments.join(' ') : ''}`;
+    // Phase 1.3 (SEC-08): every joined table carries the tenant predicate in
+    // its ON clause (a LEFT JOIN keeps the primary row but never attaches a
+    // child row of another tenant); the primary table's predicate is the
+    // first WHERE term. Both are mandatory for a tenant caller and do not
+    // depend on the report's own filters or on any feature flag.
+    const joinSql = joins.map(j => {
+      const childScope = reportTenant ? tableTenantPredicate(j.table, j.alias, reportTenant) : null;
+      return childScope
+        ? Prisma.sql`${Prisma.raw(`${j.joinType} JOIN "${j.table}" AS ${j.alias} ON (${j.on})`)} AND ${childScope}`
+        : Prisma.raw(`${j.joinType} JOIN "${j.table}" AS ${j.alias} ON ${j.on}`);
+    });
+    const fromSql = joinSql.length
+      ? Prisma.sql`${Prisma.raw(`"${primaryTable}" AS ${primaryAlias}`)} ${Prisma.join(joinSql, ' ')}`
+      : Prisma.raw(`"${primaryTable}" AS ${primaryAlias}`);
 
     // ── WHERE clause ─────────────────────────────────────────────────────
-    const conditions: Prisma.Sql[] = softDelete
-      ? [Prisma.sql`${Prisma.raw(`${primaryAlias}."deletedAt"`)} IS NULL`]
-      : [];
+    const conditions: Prisma.Sql[] = [];
+    if (reportTenant) {
+      const primaryScope = tableTenantPredicate(primaryTable, primaryAlias, reportTenant);
+      if (primaryScope) conditions.push(primaryScope);
+    }
+    if (softDelete) conditions.push(Prisma.sql`${Prisma.raw(`${primaryAlias}."deletedAt"`)} IS NULL`);
 
     for (const filter of (report.filters as any[])) {
       const f = fields[filter.fieldName];
@@ -1431,7 +1450,7 @@ export class ReportsService {
       : 'COUNT(*)';
     const countSql = Prisma.sql`
       SELECT ${Prisma.raw(countExpr)} AS total
-      FROM ${Prisma.raw(fromFragment)}
+      FROM ${fromSql}
       WHERE ${whereClause}
     `;
     const countResult: any[] = await this.prisma.$queryRaw(countSql);
@@ -1440,7 +1459,7 @@ export class ReportsService {
     // ── Data ──────────────────────────────────────────────────────────────
     const dataSql = Prisma.sql`
       SELECT ${Prisma.raw(selectParts.join(', '))}
-      FROM ${Prisma.raw(fromFragment)}
+      FROM ${fromSql}
       WHERE ${whereClause}
       ${groupByClause}
       ${orderByClause}
@@ -1472,11 +1491,12 @@ export class ReportsService {
     id: string,
     format: ExportFormat,
     locale: ServerLocale = 'en',
-    caller?: { id?: string; agencyId?: string; tenantId?: string | null },
+    caller?: ReportCaller,
   ): Promise<{ buffer: Buffer; mimeType: string; filename: string }> {
     const report = await this.loadReportRaw(id);
     if (caller) await this.assertReportAccessOrThrow(report, caller, 'RUN');
-    const { columns, rows: rawRows } = await this.executeReport(report, { page: 1, limit: 50000 });
+    await this.assertSourcePermitted(report.dataSource, caller); // Phase 1.3 (SEC-08): same source gate as run
+    const { columns, rows: rawRows } = await this.executeReport(report, { page: 1, limit: 50000 }, caller);
     // Phase 1.3 (REV-040): export cells follow the JSON response rule — no
     // confidential storage locator in an Excel / PDF / Word export.
     const rows = sanitizeExportRows(rawRows);
