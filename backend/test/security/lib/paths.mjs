@@ -38,6 +38,7 @@ function secret(bytes = 24) {
 // never printed: evidence files are passed through sanitize().
 export function generateCredentials() {
   return {
+    SECFIX_PG_ADMIN_PASSWORD: secret(),   // superuser of the dedicated fixture instance
     SECFIX_DB_PASSWORD: secret(),
     SECFIX_JWT_SECRET: secret(48),
     SECFIX_JWT_REFRESH_SECRET: secret(48),
@@ -67,7 +68,7 @@ export function readEnvFile() {
 }
 
 export function dbUrl(creds, dbName) {
-  return `postgresql://tw_secfix:${creds.SECFIX_DB_PASSWORD}@127.0.0.1:${process.env.SECFIX_PG_PORT || '5432'}/${dbName}?sslmode=disable`;
+  return `postgresql://tw_secfix:${creds.SECFIX_DB_PASSWORD}@127.0.0.1:${process.env.SECFIX_PG_PORT || '54329'}/${dbName}?sslmode=disable`;
 }
 
 // Remove every generated secret from text before it is written as evidence.
