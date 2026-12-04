@@ -184,6 +184,9 @@ export async function seedSecurityFixture(url, creds) {
     // Phase 1.0-R (REV-012/013): dedicated candidates so new probes never share state.
     for (const n of [5, 6, 7, 8, 9]) await applicant(`AP_A_CAND${n}`, 'A', 'AG_A1', 'CANDIDATE');
     for (const n of [5, 6]) await applicant(`AP_B_CAND${n}`, 'B', 'AG_B1', 'CANDIDATE');
+    // Phase 1.2 (B9): dedicated candidates for the deterministic concurrency tests.
+    for (const n of [10, 11, 12]) await applicant(`AP_A_CAND${n}`, 'A', 'AG_A1', 'CANDIDATE');
+    await applicant('AP_B_CAND7', 'B', 'AG_B1', 'CANDIDATE');
 
     // ── Documents + placeholder files
     const uploads = join(SERVER_CWD, 'uploads', 'secfix');
@@ -306,6 +309,16 @@ export async function seedSecurityFixture(url, creds) {
     await assignment('ASG_MIX_TA_ON_WFB', 'AP_A_CAND9', 'WF_B', 'A', 'U_B_HR');
     await assignment('ASG_NULL_ON_WFA', 'AP_NULL', 'WF_A', 'A', 'U_A_HR');
     await prisma.candidateWorkflowAssignment.update({ where: { id: ids.ASG_NULL_ON_WFA }, data: { tenantId: null } });
+    // Phase 1.2 (B7): a PRIVATE note by U_A_HR (visibility is BD-30/BD-32 —
+    // observed only) and a SOFT-DELETED note next to the shared ones on ASG_A_P1.
+    await prisma.candidateStageNote.create({ data: { id: id('ASG_A_NPRIV'), progressId: ids.ASG_A_P1, content: 'secfix private note', isPrivate: true, authorId: ids.U_A_HR } });
+    await prisma.candidateStageNote.create({ data: { id: id('ASG_A_NDEL'), progressId: ids.ASG_A_P1, content: 'secfix deleted note', authorId: ids.U_A_HR, deletedAt: new Date(NOW - DAY) } });
+    bump('stageNotes', 2);
+    // Phase 1.2 (B9): concurrent advance on a free (no-approval) workflow.
+    await assignment('ASG_A_RACE', 'AP_A_CAND11', 'WF_A_FREE', 'A', 'U_A_HR');
+    // Phase 1.2 (B2): one candidate of EACH tenant on the shared global template.
+    await assignment('ASG_A_GLOB', 'AP_A_CAND12', 'WF_GLOBAL', 'A', 'U_A_HR');
+    await assignment('ASG_B_GLOB', 'AP_B_CAND7', 'WF_GLOBAL', 'B', 'U_B_HR');
 
     // ── Legacy employee workflow (SEC-09 L7): one assignment per employee.
     for (const [label, emp, wf, stage, tenant, by] of [

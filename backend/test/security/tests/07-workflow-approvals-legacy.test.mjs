@@ -9,7 +9,7 @@
 // Actor: tenant-A HR Manager unless stated otherwise. Each scenario uses its
 // own seeded records (fixture/seed-security.mjs, "REV-012/013").
 import { after } from 'node:test';
-import { secTest, decisionProbe, assert, assertOk, need, setupOk, violation } from '../lib/harness.mjs';
+import { secTest, decisionProbe, assert, assertOk, assertDenied, need, setupOk, violation } from '../lib/harness.mjs';
 import { noForeignData, noForeignWrite, rowUnchanged } from '../lib/checks.mjs';
 import { api, ids, tokenFor, containsId } from '../lib/http.mjs';
 import { one, q, closeDb } from '../lib/db.mjs';
@@ -165,24 +165,42 @@ secTest('WF-EMP-REMOVE-CROSS-01', { area: 'workflow', sec: ['SEC-09'], title: 'L
 });
 
 // ── SEC-09 L10: unassigned-candidate picker ───────────────────────────────
-// SEC-09 L10 is LATENT in this build. The picker handler
-// (@Get('unassigned-candidates'), pipeline.controller.ts:201) is declared
-// after @Get(':id') (line 43), so Nest routes GET /workflows/unassigned-candidates
-// to getWorkflow('unassigned-candidates') → 404 WORKFLOW.NOT_FOUND. The
-// frontend calls the same URL (src/app/services/api.ts:1716), so the picker
-// is not reachable over HTTP at all; the search-overwrites-tenant-clause
-// defect in listUnassignedCandidates cannot be exercised end to end.
-// This test is a TRIPWIRE: it asserts the exact shadowing and that no
-// candidate data is returned. If the route ever becomes reachable it FAILs,
-// and the L10 probes recorded in 12 §7 (own-tenant positive control +
-// search-widening check against AP_B_CAND5) must be activated instead.
-secTest('WF-PICKER-ROUTE-01', { area: 'workflow', sec: ['SEC-09'], title: 'L10 latent: the picker URL is shadowed by GET /workflows/:id and returns no candidate data' }, async () => {
-  for (const path of ['/workflows/unassigned-candidates', '/workflows/unassigned-candidates?search=Secfixson']) {
-    const r = await api('GET', path, { token: await A() });
-    noForeignData(r, ['AP_B_CAND5', 'AP_A_CAND5'], `GET ${path}`);
-    assert.ok(r.status === 404 && r.body?.code === 'WORKFLOW.NOT_FOUND',
-      `GET ${path} returned HTTP ${r.status} ${r.body?.code ?? ''}: the picker route is now reachable — replace this tripwire with the L10 tests (12 §7)`);
+// Phase 1.2 (B8, FUNC-01): the picker route used to be shadowed by
+// GET /workflows/:id (tripwire WF-PICKER-ROUTE-01). It is now declared before
+// :id, so the tripwire was replaced — as it instructed — by the L10 tests:
+// an own-tenant positive control and the search-widening check against
+// AP_B_CAND5 (both candidates share the surname token "Secfixson").
+const picker = (token, query = '') => api('GET', `/workflows/unassigned-candidates${query}`, { token });
+
+secTest('WF-PICKER-SAME-01', { area: 'workflow', sec: ['SEC-09'], title: 'L10: the picker is reachable and lists an unassigned own-tenant candidate' }, async () => {
+  const r = await picker(await A(), '?search=Secfixson');
+  assertOk(r, 'GET /workflows/unassigned-candidates');
+  assert.ok(Array.isArray(r.body), 'the picker returns a list');
+  assert.ok(containsId(r.body, ids.AP_A_CAND5), 'own-tenant unassigned candidate AP_A_CAND5 expected');
+});
+
+secTest('WF-PICKER-SEARCH-CROSS-01', { area: 'workflow', sec: ['SEC-09'], title: 'L10: a search never widens the picker to another tenant' }, async () => {
+  for (const query of ['', '?search=Secfixson', `?search=Secfixson&workflowId=${ids.WF_A}`, `?search=Secfixson&workflowId=${ids.WF_GLOBAL}`]) {
+    const r = await picker(await A(), query);
+    assertOk(r, `GET picker${query}`);
+    noForeignData(r, ['AP_B_CAND5', 'AP_B_CAND3'], `GET /workflows/unassigned-candidates${query}`);
   }
+});
+
+secTest('WF-PICKER-FOREIGN-WF-01', { area: 'workflow', sec: ['SEC-09'], title: 'L10: a foreign workflowId cannot select another tenant\'s pool' }, async () => {
+  const r = await picker(await A(), `?search=Secfixson&workflowId=${ids.WF_B}`);
+  noForeignData(r, ['AP_B_CAND5', 'AP_B_CAND3'], 'GET picker with workflowId=WF_B');
+  assertDenied(r, 'picker with a tenant-B workflowId');
+});
+
+// ── SEC-09 L12: platform tenant-filter semantics (decision) ──────────────
+// BD01-L12-SYSADMIN-PICKER was a decision probe; BD-01 is decided (System
+// Admin is a TENANT administrator), so it is now a security test.
+secTest('WF-PICKER-SYSADMIN-01', { area: 'workflow', sec: ['SEC-09', 'SEC-11'], title: 'L12 (BD-01): a tenant-A "System Admin" (no PlatformAdmin row) sees only tenant-A candidates in the picker' }, async () => {
+  const r = await picker(await tokenFor('U_A_SYSADMIN'), '?search=Secfixson');
+  assertOk(r, 'GET picker as tenant-A System Admin');
+  assert.ok(containsId(r.body, ids.AP_A_CAND5), 'own-tenant candidate AP_A_CAND5 expected (positive control)');
+  noForeignData(r, ['AP_B_CAND5', 'AP_B_CAND3'], 'GET picker as tenant-A System Admin');
 });
 
 // ── SEC-09 L11: legacy /workflow module ──────────────────────────────────
@@ -199,8 +217,18 @@ secTest('WF-LEGACY-PEOPLE-CROSS-01', { area: 'workflow', sec: ['SEC-09'], title:
 });
 
 secTest('WF-LEGACY-TIMELINE-CROSS-01', { area: 'workflow', sec: ['SEC-09'], title: 'L11: legacy timeline of a tenant-B employee is not readable' }, async () => {
-  const r = await api('GET', `/workflow/timeline/${ids.E_B1}`, { token: await A() });
-  noForeignData(r, ['E_B1', 'ES_B1'], 'GET /workflow/timeline/E_B1');
+  const path = `/workflow/timeline/${ids.E_B1}`;
+  const r = await api('GET', path, { token: await A() });
+  // Phase 1.2: the request must now be REFUSED (stricter than before), and the
+  // refusal must carry no tenant-B data. The global exception filter echoes
+  // the caller's own request URL (`/api/v1` + path, exactly as lib/http.mjs
+  // sends it) in a top-level `path` field; that echo — and only when it is
+  // exactly this request's URL — is not server data and is left out of the
+  // leak scan. Every other field of the body is scanned as before.
+  assertDenied(r, 'GET tenant-B employee timeline');
+  const sentUrl = `/api/v1${path}`;
+  const body = r.body && typeof r.body === 'object' && r.body.path === sentUrl ? { ...r.body, path: undefined } : r.body;
+  noForeignData(r, ['E_B1', 'ES_B1'], 'GET /workflow/timeline/E_B1', { body });
 });
 
 secTest('WF-LEGACY-OVERVIEW-CROSS-01', { area: 'workflow', sec: ['SEC-09'], title: 'L11: legacy overview counts only own-tenant employees' }, async () => {
@@ -214,7 +242,6 @@ secTest('WF-LEGACY-OVERVIEW-CROSS-01', { area: 'workflow', sec: ['SEC-09'], titl
   violation('NO_FOREIGN_DATA', inProgress <= 1, `in-progress count ${inProgress} includes tenant-B employees`, { status: r.status, leaked: ['count'], count: inProgress });
 });
 
-// ── SEC-09 L12: platform tenant-filter semantics (decision) ──────────────
 decisionProbe('BD06-L12-PLATFORM-TENANT-FILTER', {
   area: 'workflow', decision: 'BD-06', sec: ['SEC-09'],
   title: 'L12: PlatformAdmin lists workflows filtered to tenant A — are global (NULL-tenant) templates included?',
@@ -222,17 +249,4 @@ decisionProbe('BD06-L12-PLATFORM-TENANT-FILTER', {
 }, async () => {
   const r = await api('GET', `/workflows?tenantId=${ids.T_A}`, { token: await tokenFor('U_PLATFORM') });
   return `HTTP ${r.status}; WF_A: ${containsId(r.body, ids.WF_A)}; WF_GLOBAL: ${containsId(r.body, ids.WF_GLOBAL)}; WF_B: ${containsId(r.body, ids.WF_B)}`;
-});
-
-decisionProbe('BD01-L12-SYSADMIN-PICKER', {
-  area: 'workflow', decision: 'BD-01', sec: ['SEC-09', 'SEC-11'],
-  title: 'L12: tenant-A "System Admin" (no PlatformAdmin row) opens the unassigned-candidate picker',
-  alternatives: { 'tenant-admin': 'tenant-B candidates not listed', 'platform-role': 'tenant-B candidates listed' },
-}, async () => {
-  // The picker URL is shadowed by GET /workflows/:id (see WF-PICKER-ROUTE-01),
-  // so this probe records whether the cross-tenant System Admin branch
-  // (pipeline.service.ts:847) is reachable at all; while it returns 404 the
-  // BD-01 question for the picker stays open and is answered statically.
-  const r = await api('GET', '/workflows/unassigned-candidates', { token: await tokenFor('U_A_SYSADMIN') });
-  return `HTTP ${r.status} ${r.body?.code ?? ''}; picker reachable: ${r.status < 300}; tenant-B candidate AP_B_CAND5 listed: ${containsId(r.body, ids.AP_B_CAND5)}`;
 });
