@@ -149,7 +149,9 @@
     "BULK_TOO_LARGE": "Die ausgewählten Dokumente sind für ein Archiv zu groß. Wählen Sie weniger Dokumente aus.",
     "BULK_FILE_TOO_LARGE": "Ein ausgewähltes Dokument ist für ein Archiv zu groß. Laden Sie es einzeln herunter.",
     "BULK_CANCELLED": "Der Archiv-Download wurde abgebrochen.",
-    "BULK_TIMEOUT": "Die Erstellung des Archivs hat zu lange gedauert. Wählen Sie weniger Dokumente aus."
+    "BULK_TIMEOUT": "Die Erstellung des Archivs hat zu lange gedauert. Wählen Sie weniger Dokumente aus.",
+    "PUBLIC_UPLOAD_NOT_AUTHORIZED": "Dieser Upload ist für die Bewerbung nicht autorisiert. Bitte senden Sie die Bewerbung erneut.",
+    "PUBLIC_UPLOAD_LIMIT": "Das Upload-Limit für diese Bewerbung ist erreicht."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",

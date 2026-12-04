@@ -19,6 +19,7 @@ import { PaginationDto } from '../common/dto/pagination.dto';
 import { PaginatedResponse } from '../common/dto/pagination-response.dto';
 import { assertDocumentMetadata } from './document-metadata-rules';
 import { ContractsService } from '../contracts/contracts.service';
+import { publicApplicationMaxUploads } from '../applicants/public-application-capability';
 import { decodeUploadFilename } from '../common/storage/multer.config';
 import {
   DocumentAccessPolicy, DocumentCaller, DocumentPrincipal, OWNER_ENTITY_TYPES, actorIdOf, listOverrideCaller } from './document-access.policy';
@@ -482,9 +483,9 @@ export class DocumentsService {
     // storage write, and the id must be a UUID so it can never shape a
     // storage path. The document's tenant is the applicant's tenant
     // (owner-authoritative, SEC-13) — never NULL by default. Binding the
-    // upload to the applicant's own application session (SEC-15) is still
-    // OPEN: it needs an application upload token and a change to the
-    // public apply flow (doc 20 §6).
+    // upload to the applicant's own application session (SEC-15) is done
+    // by the controller (Phase 1.1-C): the request must carry the upload
+    // capability issued by the submit response for this applicant id.
     if (!UUID_RE.test(entityId ?? '')) {
       throw new NotFoundException({ code: 'DOCUMENT.ENTITY_NOT_FOUND', message: 'Applicant not found', params: { entityId } });
     }
@@ -521,6 +522,15 @@ export class DocumentsService {
       });
       await this.legacyPrisma.applicant.updateMany({ where: { id: entityId }, data: { photoUrl: upload.url } }); // @tenant-reviewed: phase221-pilot-scope-precheck (storage guard above gates the photo write)
       return { id: null, photoUrl: upload.url, name, mimeType: file.mimetype, fileSize: file.size };
+    }
+
+    // Phase 1.1-C (SEC-15): bound the number of documents a public upload
+    // capability can attach to one applicant while it is valid.
+    const existingDocs = await this.legacyPrisma.document.count({
+      where: { entityType: 'APPLICANT', entityId, deletedAt: null },
+    });
+    if (existingDocs >= publicApplicationMaxUploads()) {
+      throw new HttpException({ code: 'DOCUMENT.PUBLIC_UPLOAD_LIMIT', message: 'Upload limit reached for this application' }, 429);
     }
 
     // Section-key → canonical DocumentType-name hints. The public form

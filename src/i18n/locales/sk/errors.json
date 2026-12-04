@@ -149,7 +149,9 @@
     "BULK_TOO_LARGE": "Vybrané dokumenty sú pre jeden archív príliš veľké. Vyberte menej dokumentov.",
     "BULK_FILE_TOO_LARGE": "Jeden z vybraných dokumentov je pre archív príliš veľký. Stiahnite ho samostatne.",
     "BULK_CANCELLED": "Sťahovanie archívu bolo zrušené.",
-    "BULK_TIMEOUT": "Príprava archívu trvala príliš dlho. Vyberte menej dokumentov."
+    "BULK_TIMEOUT": "Príprava archívu trvala príliš dlho. Vyberte menej dokumentov.",
+    "PUBLIC_UPLOAD_NOT_AUTHORIZED": "Toto nahrávanie nie je pre žiadosť povolené. Odošlite žiadosť znova.",
+    "PUBLIC_UPLOAD_LIMIT": "Dosiahol sa limit nahrávania pre túto žiadosť."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",

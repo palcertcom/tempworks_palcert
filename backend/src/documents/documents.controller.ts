@@ -1,7 +1,7 @@
 import {
   Controller, Get, Post, Body, Patch, Param, Delete,
   Query, UseGuards, HttpCode, HttpStatus, UseInterceptors,
-  UploadedFile, BadRequestException, Res, Req, ParseUUIDPipe,
+  UploadedFile, BadRequestException, ForbiddenException, Res, Req, ParseUUIDPipe,
 } from '@nestjs/common';
 import { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -24,6 +24,7 @@ import { RequirePermission } from '../auth/decorators/require-permission.decorat
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { documentPrincipal } from './document-access.policy';
+import { verifyPublicUploadToken } from '../applicants/public-application-capability';
 import {
   BulkDownloadDto, DOCUMENT_EDITABLE_FIELDS, DocTypePermissionDto, UpdateDocumentMetadataDto,
 } from './dto/update-document-metadata.dto';
@@ -186,6 +187,7 @@ export class DocumentsController {
         entityId:         { type: 'string' },
         name:             { type: 'string' },
         documentTypeName: { type: 'string' },
+        uploadToken:      { type: 'string', description: 'Returned by POST /applicants/public/submit; bound to entityId' },
       },
     },
   })
@@ -195,9 +197,17 @@ export class DocumentsController {
     @Body('name') name: string,
     @Body('documentTypeName') documentTypeName: string,
     @Body('sectionKey') sectionKey: string | undefined,
+    @Body('uploadToken') uploadToken: string | undefined,
   ) {
     if (!file)     throw new BadRequestException({ code: 'GENERIC.FILE_REQUIRED', message: 'File is required' });
     if (!entityId) throw new BadRequestException({ code: 'DOCUMENT.ENTITY_ID_REQUIRED', message: 'entityId is required' });
+    // Phase 1.1-C (SEC-15): the upload must carry the capability the submit
+    // response issued for THIS applicant. Checked before any database or
+    // storage work; one generic 403 for missing, malformed, expired or
+    // foreign tokens.
+    if (!verifyPublicUploadToken(uploadToken, entityId)) {
+      throw new ForbiddenException({ code: 'DOCUMENT.PUBLIC_UPLOAD_NOT_AUTHORIZED', message: 'Upload not authorized for this application' });
+    }
     return this.documentsService.publicCreate(file, entityId, name || file.originalname, documentTypeName || 'Other', sectionKey);
   }
 

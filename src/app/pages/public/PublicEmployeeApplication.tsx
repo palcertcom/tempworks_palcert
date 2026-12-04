@@ -178,8 +178,11 @@ export function PublicEmployeeApplication() {
 
       const applicant = await publicApplicationApi.submit(payload);
 
+      // SEC-15: the submit response carries the upload capability for this
+      // application; it lives only in this closure.
+      const uploadToken: string = applicant?.uploadToken ?? '';
       if (photoFile && applicant?.id) {
-        await publicApplicationApi.uploadDocument(applicant.id, photoFile, 'Profile Photo', 'Profile Photo').catch(() => {
+        await publicApplicationApi.uploadDocument(applicant.id, uploadToken, photoFile, 'Profile Photo', 'Profile Photo').catch(() => {
           toast.warning(t('apply.errors.photoUploadFailed'));
         });
       }
@@ -190,7 +193,7 @@ export function PublicEmployeeApplication() {
           fileItems.map((item: any) => {
             const rawType: string = item.type || item.file!.name;
             const docTypeName = rawType.replace(/^Upload\s+/i, '').trim() || 'Other';
-            return publicApplicationApi.uploadDocument(applicant.id, item.file!, rawType, docTypeName, item.sectionKey);
+            return publicApplicationApi.uploadDocument(applicant.id, uploadToken, item.file!, rawType, docTypeName, item.sectionKey);
           }),
         );
         const failed = results.filter(r => r.status === 'rejected').length;

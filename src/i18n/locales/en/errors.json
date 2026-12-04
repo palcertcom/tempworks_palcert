@@ -107,7 +107,9 @@
     "BULK_TOO_LARGE": "The selected documents are too large for one archive. Select fewer documents.",
     "BULK_FILE_TOO_LARGE": "A selected document is too large to include in an archive. Download it separately.",
     "BULK_CANCELLED": "The archive download was cancelled.",
-    "BULK_TIMEOUT": "The archive took too long to prepare. Select fewer documents."
+    "BULK_TIMEOUT": "The archive took too long to prepare. Select fewer documents.",
+    "PUBLIC_UPLOAD_NOT_AUTHORIZED": "This upload is not authorized for the application. Please submit the application again.",
+    "PUBLIC_UPLOAD_LIMIT": "The upload limit for this application has been reached."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",

@@ -149,7 +149,9 @@
     "BULK_TOO_LARGE": "Seçilen belgeler tek bir arşiv için çok büyük. Daha az belge seçin.",
     "BULK_FILE_TOO_LARGE": "Seçilen bir belge arşive eklenemeyecek kadar büyük. Ayrı olarak indirin.",
     "BULK_CANCELLED": "Arşiv indirme işlemi iptal edildi.",
-    "BULK_TIMEOUT": "Arşivin hazırlanması çok uzun sürdü. Daha az belge seçin."
+    "BULK_TIMEOUT": "Arşivin hazırlanması çok uzun sürdü. Daha az belge seçin.",
+    "PUBLIC_UPLOAD_NOT_AUTHORIZED": "Bu yükleme başvuru için yetkili değil. Lütfen başvuruyu yeniden gönderin.",
+    "PUBLIC_UPLOAD_LIMIT": "Bu başvuru için yükleme sınırına ulaşıldı."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",

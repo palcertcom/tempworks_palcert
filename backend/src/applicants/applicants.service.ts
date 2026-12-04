@@ -21,6 +21,7 @@ import { UpsertFinancialProfileDto } from './dto/financial-profile.dto';
 import { BulkActionDto, BulkActionType, AssignAgencyDto, ConvertLeadDto } from './dto/bulk-action.dto';
 import { PaginatedResponse } from '../common/dto/pagination-response.dto';
 import { StorageService } from '../common/storage/storage.service';
+import { issuePublicUploadToken } from './public-application-capability';
 import * as ExcelJS from 'exceljs';
 
 /**
@@ -800,7 +801,10 @@ export class ApplicantsService {
       },
     ).catch(e => this.logger.error('Applicant new-lead notification error:', e));
 
-    return this.withApplicationSource(applicant);
+    // Phase 1.1-C (SEC-15): the capability that authorises the follow-up
+    // photo / document uploads of THIS application (short-lived, bound to
+    // this applicant id; see public-application-capability.ts).
+    return { ...this.withApplicationSource(applicant), ...issuePublicUploadToken(applicant.id) };
   }
 
   // ── Assign Owner ───────────────────────────────────────────────────────────

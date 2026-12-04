@@ -888,10 +888,16 @@ export const publicApplicationApi = {
       body: JSON.stringify(data),
     }),
 
-  uploadDocument: (applicantId: string, file: File, name: string, documentTypeName: string, sectionKey?: string) => {
+  /**
+   * Phase 1.1-C (SEC-15): `uploadToken` is the short-lived capability the
+   * submit response returned for this applicant; the server refuses the
+   * upload without it.
+   */
+  uploadDocument: (applicantId: string, uploadToken: string, file: File, name: string, documentTypeName: string, sectionKey?: string) => {
     const form = new FormData();
-    form.append('file', file);
+    form.append('uploadToken', uploadToken);
     form.append('entityId', applicantId);
+    form.append('file', file);
     form.append('name', name);
     form.append('documentTypeName', documentTypeName);
     if (sectionKey) form.append('sectionKey', sectionKey);
