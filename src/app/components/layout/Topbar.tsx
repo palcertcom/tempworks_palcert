@@ -426,7 +426,25 @@ export function Topbar() {
 
     fetchUnread();
     const interval = setInterval(fetchUnread, 30_000);
-    return () => clearInterval(interval);
+
+    // Phase 1.1-A (SEC-12): another tab may switch tenant or sign in again,
+    // replacing the shared tokens. Re-read /auth/me so this tab's displayed
+    // tenant always matches the tenant its requests are now bound to.
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== 'access_token' || !e.newValue || e.newValue === e.oldValue) return;
+      authApi.me()
+        .then((user) => {
+          setLiveUser(user);
+          setCurrentUser(user);
+          updateUser(user);
+        })
+        .catch(() => {});
+    };
+    window.addEventListener('storage', onStorage);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('storage', onStorage);
+    };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
