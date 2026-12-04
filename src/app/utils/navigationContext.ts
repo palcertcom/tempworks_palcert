@@ -138,6 +138,25 @@ export function readNavContext(token: unknown, now = Date.now()): NavContextEntr
   return { path: entry.path, view, ts: entry.ts };
 }
 
+/**
+ * Drop every stored context of this tab. Called when the session ends
+ * (logout, failed refresh) and after a tenant switch, so a later session or
+ * another tenant never restores this one's origin, search terms or filters
+ * (BD-18: no stale cross-tenant state after a tenant switch or logout).
+ */
+export function clearNavContexts(): void {
+  const s = storage();
+  if (!s) return;
+  const keys: string[] = [];
+  for (let i = 0; i < s.length; i++) {
+    const key = s.key(i);
+    if (key && key.startsWith(KEY_PREFIX)) keys.push(key);
+  }
+  for (const key of keys) {
+    try { s.removeItem(key); } catch { /* storage disabled */ }
+  }
+}
+
 /** `?from=<token>` (or '' without a token), for document page links. */
 export function navContextQuery(token: string | null | undefined): string {
   return isNavToken(token) ? `?${NAV_CONTEXT_PARAM}=${token}` : '';

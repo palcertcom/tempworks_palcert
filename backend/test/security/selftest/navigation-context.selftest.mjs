@@ -97,6 +97,30 @@ test('entries expire after a day and the store is bounded', () => {
   assert.equal(N.writeNavContext('a'.repeat(24), '/dashboard', { big: 'x'.repeat(9000) }), false, 'oversized view refused');
 });
 
+test('session end, login and tenant switch drop every stored context (no stale cross-tenant restore)', () => {
+  const { N, storage } = load();
+  const a = N.createNavContext('/dashboard/documents-compliance', { search: 'Synthetic Person', tenantFilter: 'tenant-a' });
+  const b = N.createNavContext('/dashboard/employees/e1?tab=documents');
+  storage.setItem('unrelated.key', 'kept');
+  assert.ok(N.readNavContext(a) && N.readNavContext(b));
+  N.clearNavContexts();
+  assert.equal(N.readNavContext(a), null, 'context of the previous session / tenant is gone');
+  assert.equal(N.readNavContext(b), null);
+  assert.equal(storage.getItem('unrelated.key'), 'kept', 'only navigation contexts are removed');
+  assert.equal(storage.length, 1);
+  // Wiring: the helper is called when tokens are cleared (logout, failed
+  // refresh), after a login / 2FA login, and after a tenant switch.
+  const api = readFileSync(join(BACKEND_DIR, '..', 'src', 'app', 'services', 'api.ts'), 'utf8');
+  const body = (start) => { const i = api.indexOf(start); assert.ok(i >= 0, start); return api.slice(i, api.indexOf('\n}', i) + 2); };
+  assert.match(body('export function clearTokens(): void {'), /clearNavContexts\(\);/, 'clearTokens');
+  const sw = api.slice(api.indexOf("'/auth/switch-tenant'"), api.indexOf("'/auth/switch-tenant'") + 600);
+  assert.match(sw, /setTokens\(res\.accessToken, res\.refreshToken\);\s*\n(?:\s*\/\/.*\n)*\s*clearNavContexts\(\);/, 'tenant switch');
+  const li = api.indexOf("'/auth/login-v2' : '/auth/login'");
+  assert.ok(li >= 0, 'login path');
+  const lg = api.slice(li, api.indexOf("'/auth/2fa/verify'", li) + 300);
+  assert.equal((lg.match(/clearNavContexts\(\)/g) || []).length, 2, 'login and 2FA login');
+});
+
 test('pathnameOf strips the query', () => {
   const { N } = load();
   assert.equal(N.pathnameOf('/dashboard/candidates/x?tab=documents'), '/dashboard/candidates/x');

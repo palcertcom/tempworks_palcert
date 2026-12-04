@@ -1,4 +1,5 @@
 import { trackDownload } from './download-progress.mjs';
+import { clearNavContexts } from '../utils/navigationContext';
 // Central API client for TempWorks backend
 
 export const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1';
@@ -55,6 +56,8 @@ export function clearTokens(): void {
   localStorage.removeItem('access_token');
   localStorage.removeItem('refresh_token');
   localStorage.removeItem('current_user');
+  // Phase 2 (TW-003, BD-18): document return contexts belong to the session.
+  clearNavContexts();
   for (const fn of sessionClearedListeners) {
     try { fn(); } catch { /* a listener never blocks logout */ }
   }
@@ -550,7 +553,8 @@ export const authApi = {
     // a refresh rejected meanwhile in another tab waits for it.
     const data = await withSessionOp(async () => {
       const d = await apiFetch<any>(path, { method: 'POST', body: JSON.stringify(body) });
-      if (d && !d.twoFactorRequired) setTokens(d.accessToken, d.refreshToken);
+      // Phase 2 (BD-18): a new session never inherits document return contexts.
+      if (d && !d.twoFactorRequired) { setTokens(d.accessToken, d.refreshToken); clearNavContexts(); }
       return d;
     });
     if (normalizedCompany && !data?.twoFactorRequired) rememberCompany(normalizedCompany);
@@ -575,6 +579,7 @@ export const authApi = {
         { method: 'POST', body: JSON.stringify({ challengeId, code }) },
       );
       setTokens(d.accessToken, d.refreshToken);
+      clearNavContexts();
       return d;
     });
     try {
@@ -2726,7 +2731,12 @@ export const authTenantApi = {
       '/auth/switch-tenant',
       { method: 'POST', body: JSON.stringify({ tenantId }) },
     );
-    if (res?.accessToken && res?.refreshToken) setTokens(res.accessToken, res.refreshToken);
+    if (res?.accessToken && res?.refreshToken) {
+      setTokens(res.accessToken, res.refreshToken);
+      // Phase 2 (TW-003, BD-18): contexts recorded in the previous tenant
+      // (origin, search, filters, selected tenant) are not restored here.
+      clearNavContexts();
+    }
     return res;
   }),
 };
