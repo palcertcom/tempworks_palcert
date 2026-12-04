@@ -196,7 +196,7 @@ secTest('DOCC-CAP-ATTENDANCE-01', { area: 'documents', sec: ['SEC-02'], title: '
   }
   assertDenied(await api('GET', '/documents?limit=50', { token: tok }), 'attendance-only general list', 'PERMISSION_ENFORCED');
   const bulk = await api('POST', '/documents/bulk-download', { token: tok, body: { ids: [ids.D_C_NEWKEY] } });
-  violation('PERMISSION_ENFORCED', !zipContains(bulk.buffer ?? Buffer.alloc(0), 'placeholder D_C_NEWKEY'), 'general document in an attendance-only archive', { status: bulk.status });
+  violation('PERMISSION_ENFORCED', !(bulk.status < 300 && zipContains(bulk.buffer, 'placeholder D_C_NEWKEY')), 'general document in an attendance-only archive', { status: bulk.status });
 });
 
 secTest('DOCC-CAP-ATTENDANCE-MUT-01', { area: 'documents', sec: ['SEC-02'], title: 'attendance-only principal cannot modify an attendance document of its own tenant' }, async () => {
