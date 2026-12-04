@@ -453,6 +453,7 @@ export const MANIFEST = Object.freeze([
   { id: 'FN-REVERT-REJECTED-01', file: '26-phase2-expiry-verification.test.mjs', kind: 'security' },
   { id: 'FN-REVERT-INVALID-01', file: '26-phase2-expiry-verification.test.mjs', kind: 'security' },
   { id: 'FN-REVERT-CONCURRENT-01', file: '26-phase2-expiry-verification.test.mjs', kind: 'security' },
+  { id: 'FN-REVERT-CONCURRENT-02', file: '26-phase2-expiry-verification.test.mjs', kind: 'security' },
   { id: 'FN-REVERT-WORKFLOW-01', file: '26-phase2-expiry-verification.test.mjs', kind: 'security' },
   { id: 'FN-REVERT-UI-01', file: '26-phase2-expiry-verification.test.mjs', kind: 'security' },
   { id: 'FN-CAND-FILTER-01', file: '27-phase2-candidate-nav-preview.test.mjs', kind: 'security' },

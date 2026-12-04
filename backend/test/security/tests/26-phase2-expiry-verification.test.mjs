@@ -10,7 +10,7 @@
 // Europe/Bratislava (computed by the test, independent of the process TZ).
 import { after, before } from 'node:test';
 import { secTest, assert, assertOk, violation, need } from '../lib/harness.mjs';
-import { api, ids, tokenFor, listOf, login, payloadOf } from '../lib/http.mjs';
+import { api, ids, tokenFor, listOf, login, payloadOf, multipart } from '../lib/http.mjs';
 import { q, one, closeDb } from '../lib/db.mjs';
 import { p2id, docTypes, employee, applicant, document, responseTotal, codeOf, rowOf, cloneRow } from '../lib/phase2.mjs';
 
@@ -360,6 +360,50 @@ secTest('FN-REVERT-CONCURRENT-01', { area: 'documents', sec: ['TW-009', 'BD-24']
   }
   const n = await one(`SELECT count(*)::int AS n FROM audit_logs WHERE action = 'REVERT_DOCUMENT_VERIFICATION' AND "entityId" = $1`, [P.R_RACE]);
   assert.equal(n.n, 1, 'exactly one audit record');
+});
+
+secTest('FN-REVERT-CONCURRENT-02', { area: 'documents', sec: ['TW-009', 'BD-24'], title: 'revert racing archive, delete, renewal or a new decision: no lost update, state and audit agree' }, async () => {
+  const token = await ADMIN();
+  const ok = (r) => r.status >= 200 && r.status < 300;
+  const audits = async (id) => (await one(`SELECT count(*)::int AS n FROM audit_logs WHERE action = 'REVERT_DOCUMENT_VERIFICATION' AND "entityId" = $1`, [id])).n;
+  const rivals = {
+    archive: (id) => api('POST', `/documents/${id}/archive`, { token }),
+    delete: (id) => api('DELETE', `/documents/${id}`, { token }),
+    decide: (id) => api('POST', `/documents/${id}/verify`, { token, body: { action: 'REJECT', reason: 'synthetic race' } }),
+    renew: (id) => {
+      const m = multipart({ expiryDate: '2030-06-30' }, { field: 'file', name: 'renew.pdf', type: 'application/pdf', content: Buffer.from('%PDF-1.4\n% synthetic renewal\n%%EOF\n') });
+      return api('POST', `/documents/${id}/renew`, { token, raw: m.raw, headers: m.headers });
+    },
+  };
+  for (const [name, rival] of Object.entries(rivals)) {
+    for (let round = 0; round < 3; round++) {
+      const id = await document(`C_RACE_${name}_${round}`, { tenant: 'A', ownerId: P.E, typeId: P.TX, status: 'VERIFIED' });
+      const [rv, other] = await Promise.all([revert(id, { reason: `synthetic race ${name}` }, token), rival(id)]);
+      for (const r of [rv, other]) assert.ok(r.status < 500, `${name}#${round}: HTTP ${r.status}`);
+      const row = await rowOf('documents', id);
+      const n = await audits(id);
+      assert.equal(n, ok(rv) ? 1 : 0, `${name}#${round}: one audit record per successful revert`);
+      assert.equal(row.entityId, P.E, `${name}#${round}: owner unchanged`);
+      if (name === 'archive') {
+        assert.ok(ok(other) ? row.archivedAt : true, `${name}#${round}: archive lost`);
+        assert.equal(row.status, ok(rv) ? 'PENDING' : 'VERIFIED', `${name}#${round}: status ${row.status} vs revert ${rv.status}`);
+      } else if (name === 'delete') {
+        assert.ok(ok(other) ? row.deletedAt : true, `${name}#${round}: delete lost`);
+        assert.equal(row.status, ok(rv) ? 'PENDING' : 'VERIFIED', `${name}#${round}: status ${row.status} vs revert ${rv.status}`);
+      } else if (name === 'renew') {
+        const renewed = (await one(`SELECT count(*)::int AS n FROM documents WHERE "renewedFromId" = $1`, [id])).n;
+        assert.equal(renewed, ok(other) ? 1 : 0, `${name}#${round}: one successor per successful renewal`);
+        assert.ok(ok(other) ? row.archivedAt : true, `${name}#${round}: renewed original not archived`);
+        assert.equal(row.status, ok(rv) ? 'PENDING' : 'VERIFIED', `${name}#${round}: status ${row.status} vs revert ${rv.status}`);
+      } else {
+        // A decision on a VERIFIED document is only valid after the revert:
+        // either revert alone (PENDING) or revert then decision (REJECTED).
+        if (!ok(rv)) assert.equal(row.status, 'VERIFIED', `${name}#${round}: refused revert changed the status`);
+        else assert.ok(['PENDING', 'REJECTED'].includes(row.status), `${name}#${round}: status ${row.status}`);
+        if (row.status === 'REJECTED') assert.ok(ok(rv) && ok(other), `${name}#${round}: rejection without the revert`);
+      }
+    }
+  }
 });
 
 secTest('FN-REVERT-WORKFLOW-01', { area: 'documents', sec: ['TW-009', 'BD-24'], title: 'a completed workflow stage that required the type is flagged, not rolled back' }, async () => {
