@@ -4,7 +4,7 @@
 |---|---|
 | Baseline | `63527e88f8b4b93c02cddeb78912b69be2028526` |
 | Branch | `claude/tempworks-software2-improvements` |
-| Current phase | **Phase 1.1-A (authentication and session security) implemented on the branch; stopped. Not merged, not deployed. Awaiting independent review of the implementation and explicit product-owner authorization before any further step (`16`, `17`, `18`).** |
+| Current phase | **Phase 1.1-B (Package A: auth corrections; Package B: document security) implemented on the branch; stopped. Not merged, not deployed. Awaiting independent review and explicit product-owner authorization before any further step (`19`, `20`, `21`, `22`). Workflow, attendance, reports and notification security, other enhancements, merge and deployment are NOT authorized.** |
 | Last updated | 2026-12-04 |
 
 Status columns:
@@ -22,7 +22,9 @@ Status columns:
 | 1.0 | Production-like security test infrastructure (no application change) | **Done; stopped** | `24313c0`, `117c7b2`, `6b6ae88`, docs commits (§5) | Draft PR #1 (same branch) | Not reviewed | Pending |
 | 1.0-R | Review corrections REV-009 … REV-014 (runner, harness, DB safety, approval tests, coverage, fixture integrity); SEC-27 plan | **Done; stopped** | `9ee5c97`, `01b9b67`, `1062f2c`, `5713bce`, `6dcd78f`, `f6f6618`, docs commit (§7) | Draft PR #1 (same branch) | Not reviewed | Pending |
 | 1.1-A | Authentication and session security: SEC-27, SEC-23, SEC-01, SEC-12; REV-015 … REV-019 | **Done on branch; stopped** (not deployed) | `ad357d8`, `6011e70`, `e9d6db9`, `72d0065`, `33af114`, `b13f601`, tests/docs commit (§7) | Draft PR #1 (same branch) | Not reviewed | BD-11 ✔, BD-43 ✔ (Option A); **BD-02 open (deployment gate)**; deployment not authorized |
-| 1.1+ | Other security and tenant-isolation fixes | Not started (**not authorized**) | — | — | — | Pending |
+| 1.1-B A | Package A: auth review corrections REV-020 … REV-025 | **Done on branch; stopped** (not deployed) | `d885fbd`, `e400728`, `de6dbca`, `8a5e7a1`, `9761747`, `5a7ecf7`, `49598a1` | Draft PR #1 (same branch) | Not reviewed | Deployment not authorized |
+| 1.1-B B | Package B: document security, SEC-02 (primary) + SEC-05/07/13/14/18/21/25 document paths | **Done on branch; stopped** (not deployed). SEC-16 release blocker, SEC-15 open | `1220da7`, `4dc027d`, `460ed62`, `cb6ca15`, `c141afc`, docs commit (§7) | Draft PR #1 (same branch) | Not reviewed | BD-01/03/05/09/10/45 open; deployment not authorized |
+| 1.1+ | Other security and tenant-isolation fixes (workflow, attendance, reports, notifications, …) | Not started (**not authorized**) | — | — | — | Pending |
 | 2 | Core bug fixes | Not started | — | — | — | Pending |
 | 3 | Document management | Not started | — | — | — | Pending |
 | 4 | Workflow and notes | Not started | — | — | — | Pending |
@@ -66,37 +68,37 @@ Status columns:
 | ID | Severity | Target phase | Status | Commits | Test evidence | Review |
 |---|---|---|---|---|---|---|
 | SEC-01 | Critical (cond.) | 1 | **Closed in code** (1.1-A; not deployed) | `72d0065` | 1.1-A: 3 × XFAIL → PASS (`17` §2.1) | Not reviewed |
-| SEC-02 | Critical | 1 | Open | — | 1.0-R: XFAIL ×9 | Not reviewed |
+| SEC-02 | Critical | 1 | **Closed in code (document paths; 1.1-B; not deployed)** | `1220da7`, `4dc027d` | 1.1-B: 9 × XFAIL → PASS; 16 tagged PASS (`21` §3) | Not reviewed |
 | SEC-03 | High | 1 | Open | — | 1.0-R: indirect | Not reviewed |
 | SEC-04 | High | 1 | Open | — | 1.0-R: XFAIL ×4 | Not reviewed |
-| SEC-05 | High | 1 | Open | — | 1.0-R: XFAIL ×6 | Not reviewed |
+| SEC-05 | High | 1 | **Closed in code** (1.1-B; not deployed) | `4dc027d` | 1.1-B: 6 × XFAIL → PASS | Not reviewed |
 | SEC-06 | High | 1 | Open | — | 1.0-R: XFAIL ×2 | Not reviewed |
-| SEC-07 | High | 1 | Open | — | 1.0-R: XFAIL ×7 | Not reviewed |
+| SEC-07 | High | 1 | **Partially remediated** (document, compliance, employee-sub-resource, recycle-bin DOCUMENT paths) | `4dc027d` | 1.1-B: 7 × XFAIL → PASS | Not reviewed |
 | SEC-08 | High (cond.) | 1 | Open | — | 1.0-R: XFAIL ×2 (preview, saved-report run) | Not reviewed |
 | SEC-09 | High | 1 | Open | — | 1.0-R: XFAIL ×15 (L1–L9, L11; L10 latent) | Not reviewed |
 | SEC-10 | High | 1 | Open | — | 1.0-R: XFAIL ×2 (create, bulk-apply) | Not reviewed |
 | SEC-11 | High (business) | 1 (after BD-01) | Open | — | 1.0-R: OBSERVED (BD-01 probes) | Not reviewed |
 | SEC-12 | Medium | 1 | **Closed in code** (1.1-A; not deployed) | `72d0065`, `b13f601` | 1.1-A: 5 × XFAIL → PASS; 2FA/tenant tests (`17` §3) | Not reviewed |
-| SEC-13 | Medium | 1 + data | Open | — | 1.0-R: OBSERVED (BD-09 probes) | Not reviewed |
-| SEC-14 | Medium | 1 | Open | — | 1.0-R: XFAIL ×1 | Not reviewed |
-| SEC-15 | Medium | 1 | Open | — | 1.0-R: XFAIL ×1 | Not reviewed |
-| SEC-16 | Medium | 3 (design) / 1 (partial) | Open | — | 1.0-R: XFAIL ×1 (static uploads) | Not reviewed |
+| SEC-13 | Medium | 1 + data | **Partially remediated** (code owner-authoritative; data = BD-09, report only) | `4dc027d`, `cb6ca15` | 1.1-B: DOCP-ORPHAN/MISMATCH PASS; probes OBSERVED | Not reviewed |
+| SEC-14 | Medium | 1 | **Closed in code** (1.1-B; not deployed) | `4dc027d` | 1.1-B: 1 × XFAIL → PASS | Not reviewed |
+| SEC-15 | Medium | 1 | Open (hardened in 1.1-B: live applicant, tenant stamp) | `4dc027d` | 1.1-B: XFAIL ×1 | Not reviewed |
+| SEC-16 | Medium | 3 (design) / 1 (partial) | Open — **release blocker** (`20` §6, `18` §9) | — | 1.1-B: XFAIL ×1 (static uploads) | Not reviewed |
 | SEC-17 | Medium | 1 (after BD-07) | Open | — | 1.0-R: `12` §3 | Not reviewed |
-| SEC-18 | Medium | 1 | Open | — | 1.0-R: XFAIL ×1 | Not reviewed |
+| SEC-18 | Medium | 1 | **Closed in code** (1.1-B; not deployed) | `4dc027d` | 1.1-B: 1 × XFAIL → PASS; DOCP-CONTRACT-* PASS | Not reviewed |
 | SEC-19 | Medium | 1 | Open | — | 1.0-R: OBSERVED (role probe); tenant gates PASS | Not reviewed |
 | SEC-20 | Medium | 1 | Open | — | 1.0-R: OBSERVED (BD-01 probe) | Not reviewed |
-| SEC-21 | Medium | 1 (mutation routes) | Open | — | 1.0-R: XFAIL ×1 (`deletedAt`) | Not reviewed |
+| SEC-21 | Medium | 1 (mutation routes) | **Partially remediated** (document bodies) | `4dc027d` | 1.1-B: XFAIL ×1 (`deletedAt` on employees) remains | Not reviewed |
 | SEC-22 | Medium | 1 | Open | — | 1.0-R: XFAIL ×1 | Not reviewed |
 | SEC-23 | Low (cond.) | 1 | **Closed in code; deployment gated by BD-02** (production values unverified) | `6011e70` | 1.1-A: 2 × XFAIL → PASS; 6 `AUTH-CFG-*` PASS | Not reviewed |
-| SEC-24 | Low | 1 / 3 | Open | — | 1.0-R: XFAIL ×1 | Not reviewed |
+| SEC-24 | Low | 1 / 3 | **Partially remediated** (deleted-only guard; purge and references open) | `4dc027d` | 1.1-B: 1 × XFAIL → PASS | Not reviewed |
 | SEC-25 | Low | 1 | Open | — | 1.0-R: XFAIL ×1 | Not reviewed |
 | SEC-26 | Info | Backlog | Open | — | 1.0-R: not tested | Not reviewed |
 | **SEC-27** | **Critical** (new) | 1.1 (first) | **Closed in code** (1.1-A; not deployed) | `e9d6db9` | 1.1-A: 2 × XFAIL → PASS; 25 session tests PASS (`17` §3) | Not reviewed |
 | SEC-28 | High (new) | 1 | Open | — | 1.0-R: XFAIL ×7 | Not reviewed |
 | SEC-29 | Medium (new) | 1 | Open | — | 1.0-R: XFAIL ×1 | Not reviewed |
 | SEC-30 | Medium (new) | 1 | Open | — | 1.0-R: XFAIL ×1 | Not reviewed |
-| SEC-31 | Medium (new) | 1 | Open | — | 1.0-R: XFAIL ×1 | Not reviewed |
-| SEC-32 | Medium (new) | 1 | Open | — | 1.0-R: XFAIL ×1 | Not reviewed |
+| SEC-31 | Medium (new) | 1 | **Closed in code** (1.1-B; not deployed) | `4dc027d` | 1.1-B: 1 × XFAIL → PASS | Not reviewed |
+| SEC-32 | Medium (new) | 1 | **Closed in code** (1.1-B; not deployed) | `4dc027d` | 1.1-B: 1 × XFAIL → PASS | Not reviewed |
 
 | **SEC-33** | High (new, 1.0-R) | 1 | Open | — | 1.0-R: XFAIL ×1 (approval bypass via progress PATCH) | Not reviewed |
 | **SEC-34** | Medium (new, 1.0-R) | 1 | Open | — | 1.0-R: XFAIL ×1 (foreign approver configuration) | Not reviewed |
@@ -187,6 +189,20 @@ Status columns:
 | REV-019 | Membership, tenant, user and session revocation | `16` §4.5, §6 |
 | Session migration | Deployment, user impact, no credential clearing, rollback, rotation, checklist | `18` |
 
+## 6.3 Review items (independent review of Phase 1.1-A, CONDITIONAL GO, scope Phase 1.1-B)
+
+| Item | Requirement | Where addressed |
+|---|---|---|
+| REV-020 … REV-025 (Package A) | Auth corrections; safe rollback boundary | `19`; `21` §1 (gate) |
+| 3.1 Allow-list DTOs | Concrete update DTOs; protected fields only via dedicated operations | `20` §3 |
+| 3.2 Central policy | One policy; no omitted-caller authorisation; explicit internal principal | `20` §2 |
+| 3.3 Every path | List, KPI, detail, file, bulk, upload, edit, verify, renew, archive, delete, restore, permanent delete, employee/candidate/contract/compliance/public upload, related entities | `22` |
+| 3.4 Owner authority | Owner-authoritative; read-only report and remediation plan; BDs unresolved | `20` §5, §8 |
+| 3.5 File access | Storage root, traversal, symlink, approved remote bases, no SSRF, limits; SEC-16 release blocker | `20` §6; `18` §9 |
+| 3.6 TOCTOU | Locked, conditional, transactional; side effects preserved | `20` §7 |
+| 3.7 Tests | Per-operation matrix through the real pipe; synthetic storage canaries | `21` §4 |
+| 4 Gates | Scanner delta (no suppression), harnesses, builds, static checks, validate, full suite; baseline vs new | `20` §9; `21` §2, §6 |
+
 ## 7. Change log
 
 | Date | Commit | Description |
@@ -213,3 +229,10 @@ Status columns:
 | 2026-12-04 | `33af114` | Phase 1.1-A REV-018: frontend session consistency on refresh |
 | 2026-12-04 | `b13f601` | Phase 1.1-A SEC-12: displayed tenant kept in sync across tabs |
 | 2026-12-04 | (this commit) | Phase 1.1-A acceptance tests (`09-…`, `10-…`, `90-…`), expectations, manifest; docs `16`, `17`, `18`; updates to `04`, `08`, `12`, `14`, PROGRESS |
+| 2026-12-04 | `d885fbd`, `e400728`, `de6dbca`, `8a5e7a1`, `9761747`, `5a7ecf7`, `49598a1` | Phase 1.1-B Package A: REV-020 … REV-025 (`19`) |
+| 2026-12-04 | `1220da7` | Phase 1.1-B Package B: safe stored-file reader (SEC-02 iii) |
+| 2026-12-04 | `4dc027d` | Phase 1.1-B Package B: central document access policy on every document path |
+| 2026-12-04 | `460ed62` | Phase 1.1-B Package B: new error codes translated in 6 locales |
+| 2026-12-04 | `cb6ca15` | Phase 1.1-B Package B: read-only document tenant inconsistency report |
+| 2026-12-04 | `c141afc` | Phase 1.1-B Package B: document policy tests; 26 fixed expectations removed |
+| 2026-12-04 | (this commit) | Docs `20`, `21`, `22`; updates to `02`, `04`, `12`, `18`, PROGRESS |

@@ -130,3 +130,45 @@ These limitations are accepted with Option A; they are not claimed as solved.
 - **Unscoped legacy sessions.** A user whose agency was never assigned to a tenant receives a session without a tenant (as before). It is recorded in the audit log (`LOGIN`, `scope: unscoped-legacy-agency`) and ends as soon as the agency gets a tenant (no silent re-scoping). Whether such sessions should be refused altogether is a business decision (`08`, BD-45).
 
 A per-session table (Option B in `14`) would remove the first three limitations. It needs a schema change and a separate authorization.
+
+## 9. Phase 1.1-B Package B: document security deployment notes
+
+Package B (document security, `20`) does not change authentication, tokens or the session format. The procedures in §1–§8 are unchanged. Package B adds the following deployment items. As with the rest of this document, **nothing was executed against production**.
+
+### 9.1 Release blocker: SEC-16 (private storage)
+
+Unauthenticated file paths still exist:
+- `main.ts` serves local `/uploads` with `express.static`;
+- Spaces objects are `public-read`.
+
+The authorised `GET /documents/:id/file` path now enforces the document policy, but these paths bypass it for anyone who knows or guesses a file URL. **A production release that relies on document confidentiality is blocked until SEC-16 is resolved** (`04` §7, `20` §6). Resolving it is a storage-model change that needs a separate authorisation:
+1. a private bucket and object ACLs;
+2. removing or authenticating the static route;
+3. the frontend using the authorised proxy or signed URLs;
+4. a migration plan for existing links.
+
+### 9.2 Configuration
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `STORAGE_LEGACY_PUBLIC_URLS` (optional, **new**) | Comma-separated list of **additional** public base URLs whose objects may be read by key through the configured S3 client. Use it when historical rows reference an older bucket or CDN host. Without it, such files answer 404 `DOCUMENT.FILE_UNAVAILABLE` | none (only `DO_SPACES_PUBLIC_URL`) |
+| `DOCUMENT_READ_MAX_BYTES` (optional, **new**) | Upper size limit for one document read (preview, download, bulk) | 52428800 (50 MiB) |
+| `DOCUMENT_READ_TIMEOUT_MS` (optional, **new**) | Timeout for one remote object read | 20000 |
+
+**Pre-deployment check (read-only, on a replica).** List the distinct remote bases stored in `documents."fileUrl"` (`20` §6). Every base that must remain readable must equal `DO_SPACES_PUBLIC_URL` or be listed in `STORAGE_LEGACY_PUBLIC_URLS`. Bases that are not approved are not fetched; that is the intended SSRF protection.
+
+### 9.3 Data visibility
+
+Documents whose stored tenant disagrees with their owner, whose owner is missing, or that are NULL-tenant become invisible to tenant users (fail closed; platform administrators still reach them by id).
+
+Before release, the product owner should authorise a **read-only** run of `scripts/saas/document-tenant-inconsistency-report.ts` on a replica, executed by operations, to size the effect. The reviewed remediation (BD-09) follows `20` §5. **No production data change is part of this phase.**
+
+### 9.4 Rollback
+
+Package B has no schema change and no data migration, so a code rollback is mechanically possible. It is **not** a safe security rollback, however. Any build without Package B reopens these Critical and High findings: SEC-02 (mass-assignment, server-side file read, SSRF), SEC-05 and SEC-14. The rule of §5 therefore applies unchanged:
+- the only safe targets are reviewed releases that contain the complete remediation (Phase 1.1-A, Package A and Package B);
+- otherwise roll forward, or use maintenance mode.
+
+Two runtime levers are allowed:
+- **`STORAGE_LEGACY_PUBLIC_URLS`.** Adding a missing legacy base is a safe forward fix for historical files that become unreadable.
+- **New error codes.** These are translated in all six languages. An older frontend shows the backend's English message for them.

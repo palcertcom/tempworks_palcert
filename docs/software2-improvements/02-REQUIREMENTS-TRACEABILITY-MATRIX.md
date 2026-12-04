@@ -52,6 +52,20 @@
 
 Legend: PARTIAL = `PARTIALLY_IMPLEMENTED`, NEW = `NEW_FEATURE_REQUIRED`, BC = `BUSINESS_CLARIFICATION_REQUIRED`, BUG = `CONFIRMED_BUG`.
 
+### Phase 1.1-B status update (document security; `20`, `21`, `22`)
+
+Phase 1.1-B Package B changed **security controls on document paths only**. It did **not** implement any TW feature. The Part A statuses above remain the Phase 0 record; the effect on each requirement is listed here. Nothing is deployed.
+
+| ID | Effect of Phase 1.1-B | Status after Phase 1.1-B |
+|---|---|---|
+| TW-025 | The confirmed code defects on the document paths are remediated in code. These are D1–D25, which correspond to SEC-02, SEC-05, SEC-07 (document part), SEC-13 (code), SEC-14, SEC-18, SEC-31 and SEC-32. The central owner-authoritative policy covers list, detail, file, bulk, upload, mutations, contracts, compliance, employee sub-resources and the recycle bin (`22`). Still open: SEC-16 static `/uploads` and public-read storage (**release blocker**), SEC-15 public upload token, SEC-06 notification fan-out, SEC-08 reports. The root cause of the specific customer report is still `NOT_YET_VERIFIED`; BD-01, BD-03, BD-04, BD-05, BD-09 and BD-10 are open | `CONFIRMED_BUG`: **partially remediated in code** |
+| TW-009 | The **uncontrolled** revert path (`PATCH /documents/:id` writing `status` or verification fields) is closed: those fields are protected and change only through `POST /:id/verify` (`DOC-META-STATUS-01` → PASS). A concurrent verify now answers 409 `DOCUMENT.STATE_CHANGED`. The owner-enrichment bug and the controlled-revert feature are **not** addressed | `CONFIRMED_BUG` (owner) + NEW (revert): unchanged; the security part is closed |
+| TW-008 | Permanent delete through the recycle bin is limited to soft-deleted documents (`RB-HARD-LIVE-01` → PASS); restore and delete are tenant-checked. The archive UI work is not addressed | Unchanged (feature); safety guard added |
+| TW-006 | Contract ↔ document links must now belong to the same employee and be readable by the caller (SEC-18). Contract sync after upload and edit is preserved. The renew → contract sync gap is **not** addressed | Unchanged (feature) |
+| TW-001, TW-002, TW-003, TW-004, TW-007 | Lists, KPIs and the expiring view are tenant-scoped by the policy. Search, filters and the UI are unchanged. Tenant users no longer see NULL-tenant or foreign-owned documents (`20` §11) | Unchanged (feature) |
+| TW-021, TW-022, TW-023 | Compliance alert scope and tenant stamping are corrected (the scheduler uses an explicit internal principal). Notification tiers and digests are unchanged | Unchanged (feature) |
+| TW-024, TW-026 | Not in scope (workflow and attendance security excluded by the authorisation) | Unchanged |
+
 ## Part B — Detailed traceability records
 
 ### TW-001 — Fix Document Search

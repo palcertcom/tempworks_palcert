@@ -8,6 +8,7 @@
 | Not done | No test against production. No HTTP exploitation against a running deployment. No production configuration or data was inspected. |
 | Phase 1.0 update | Findings were reproduced over HTTP against the compiled application in production mode (pilot OFF) on a synthetic local fixture (`09`, `10`). SEC-27 … SEC-32 were added. §1 item 4 and §3.2 now separate confirmed code defects from the unverified incident root cause (REV-004). §7 defines release-blocking criteria (REV-007). |
 | Phase 1.1-A update | SEC-27, SEC-01, SEC-12 and SEC-23 were remediated **in code** on the branch (`16`). Their tests now PASS in the production-mode suite on the synthetic fixture (`17`). Nothing is deployed. SEC-23 remains gated by BD-02 (production secrets unverified). See the note after the register in §4. |
+| Phase 1.1-B update | Package A corrected the auth slice (`19`). Package B remediated the document paths of SEC-02, SEC-05, SEC-14, SEC-18, SEC-31 and SEC-32 **in code**, and partially SEC-07, SEC-13, SEC-21 and SEC-24 (`20`, `21`, `22`). SEC-15, SEC-16 (release blocker) and SEC-25 remain open. Nothing is deployed. See the second note after the register in §4. |
 | Disclosure rule | This document names vulnerability classes, code locations and preconditions. It deliberately contains no ready-to-use exploit payloads. |
 
 ## 1. Executive summary
@@ -143,6 +144,24 @@ Severity reflects production behaviour at the baseline commit. "Cond." = depends
 | SEC-12 | **Closed in code** | Tenant preserved through refresh, switch, 2FA (selection bound into the challenge id, no schema change) and the frontend `/me` sync; per-request membership and tenant checks | 5 tests → PASS; 2FA and tenant tests | — |
 | SEC-23 | **Closed in code; deployment gated by BD-02** | Validated, independent secrets at boot, with no defaults and no bypass; CSPRNG 2FA codes | 2 tests → PASS; 6 `AUTH-CFG-*` tests | Production values unverified (BD-02), so this is not claimed resolved in production |
 
+**Phase 1.1-B update — Package B, document security (`20`, `21`, `22`).** These findings were remediated **in code** on the branch for the **document paths only**. Evidence is PASS results in the production-mode suite on the synthetic fixture. Nothing is deployed and no production data was changed. A broader finding is not closed because one document path was fixed.
+
+| ID | Status | Fix | Evidence | Remaining |
+|---|---|---|---|---|
+| SEC-02 | **Closed in code (document paths)** | `UpdateDocumentMetadataDto` allow-list (400 on protected keys); safe storage reader (root, symlink, approved remote bases read by key, limits) | DOC-PATCH-CROSS-01, DOC-META-*-01, DOC-STORAGE-TRAVERSAL/SSRF-01/02, DOCP-ALLOWLIST-*, DOCP-STORAGE-SYMLINK-01 → PASS | SEC-16 (below) |
+| SEC-05 | **Closed in code** | Central `DocumentAccessPolicy`; every mutation is locked, re-decided and conditional; no "no caller ⇒ allow" | DOC-*-CROSS-01 mutations, DOCP-* → PASS | — |
+| SEC-07 | **Partially remediated** | Document, compliance, employee sub-resource and recycle-bin DOCUMENT reads scoped by the policy | DOC-EXPIRING/EMP-SUBRES-CROSS-01, COMP-*-CROSS-01, RB-LIST/RESTORE-CROSS-01 → PASS | Non-document recycle-bin types; other modules |
+| SEC-13 | **Partially remediated** | Owner-authoritative tenant in code (upload, renew, public upload, alerts), fail-closed on inconsistent rows | DOCP-ORPHAN-01, DOCP-MISMATCH-MUT-01 → PASS | Existing data: BD-09; read-only report and remediation plan in `20` §5, not executed |
+| SEC-14 | **Closed in code** | Owner checked before storage and again inside the transaction | DOC-UPLOAD-CROSS-01, DOCP-CANDIDATE-UPLOAD-01 → PASS | — |
+| SEC-15 | **Open** (hardened) | Live-applicant UUID required; tenant stamped from the applicant | DOC-PUBLIC-UPLOAD-01 still XFAIL | Application token and apply-flow change |
+| SEC-16 | **Open — release blocker** | Not changed (storage-model change) | DOC-STORAGE-STATIC-UNAUTH-01 XFAIL | Private storage conversion (`20` §6) |
+| SEC-18 | **Closed in code** | Linked document must be readable and belong to the same employee | DOC-CONTRACT-LINK-CROSS-01, DOCP-CONTRACT-* → PASS | — |
+| SEC-21 | **Partially remediated** | Document bodies (PATCH, bulk download, type permissions) validated | DOCP-ALLOWLIST-* → PASS | Other bodies, e.g. EMP-MASS-DELETEDAT-01 (XFAIL) |
+| SEC-24 | **Partially remediated** | Permanent delete only for soft-deleted documents, locked and conditional | RB-HARD-LIVE-01 → PASS | Storage purge, contract references, retention |
+| SEC-25 | **Open** | No document path | NOTIF-PREFS-MASS-01 XFAIL | Notifications package |
+| SEC-31 | **Closed in code** | Contracts list requires access to the employee | DOC-CONTRACT-LIST-CROSS-01 → PASS | — |
+| SEC-32 | **Closed in code** | Alert update checked within the caller's alert scope; explicit fields | COMP-ALERT-UPDATE-CROSS-01, DOCP-COMP-ALERT-SAME-01 → PASS | — |
+
 ### 4.1 Workflow-specific (TW-024) summary
 
 The 12 workflow/pipeline paths (L1–L12) are detailed in `02` § TW-024 and its security addendum. Shared templates (`Workflow.tenantId NULL`) must stay readable and usable by every tenant (decision BD-06), while tenant-specific configuration and candidate execution (assignments, progress, approvals, notes) must be scoped to the owning tenant. Today neither distinction is enforced in production.
@@ -212,7 +231,7 @@ Every step must keep platform-admin behaviour working. The step-3 change will re
 
 These criteria apply to every release of Software 2 work, from the first Phase 1.1 slice onwards. They cannot be relaxed at the implementer's or reviewer's discretion. Only the product owner can accept a risk, and only in the way described in rule 3.
 
-1. **Critical findings are never deferred.** A release is blocked while any Critical finding is open in the released code. Today that is SEC-02. SEC-01 and SEC-27 are closed in code on the Phase 1.1-A branch; SEC-23 is closed in code but gated by BD-02 until the secrets are confirmed. A finding counts as closed only when its Phase 1.0 tests are PASS in the production-mode suite on the release commit.
+1. **Critical findings are never deferred.** A release is blocked while any Critical finding is open in the released code. SEC-01 and SEC-27 are closed in code on the Phase 1.1-A branch. SEC-02 is closed in code for the document paths on the Phase 1.1-B branch (`20`). SEC-23 is closed in code but gated by BD-02 until the secrets are confirmed. **SEC-16** (unauthenticated static `/uploads` and public-read objects) is an explicit **release blocker** for any release that relies on document confidentiality (`20` §6), even though it is rated Medium. A finding counts as closed only when its Phase 1.0 tests are PASS in the production-mode suite on the release commit.
 2. **Conditional Criticals stay blocking** until the condition is confirmed in writing (BD-02). Even then, the code fix stays in scope, because configuration can change.
 3. **High findings** block a release unless the product owner signs a written risk acceptance. It must name the finding, the reason, the compensating control and an expiry date not later than the next release. It is recorded in `08` §3 and `PROGRESS.md`. An expired acceptance blocks again.
 4. **The suite is the gate.** On the release commit, `node test/security/run.mjs` must exit 0. There may be no FAIL, XPASS or SETUP_ERROR, and every previously-PASS test must still pass.
