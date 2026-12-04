@@ -69,7 +69,8 @@ async function snapshot(flagsOverride: Record<string, string | undefined>,
       const high = await svc.wasHighBalanceAlertRecentlySent(relatedEntityId);
       let errorOnMissingMark = 'no-error';
       try {
-        await svc.markAsRead('00000000-0000-0000-0000-deaddeaddead');
+        // Phase 1.3 (SEC-29): markAsRead takes the recipient; a missing id is still refused.
+        await svc.markAsRead('00000000-0000-0000-0000-deaddeaddead', userA);
       } catch (e) { errorOnMissingMark = (e as Error).constructor.name; }
       const prefs = await svc.getOrCreatePreferences(userA);
       return {
@@ -162,7 +163,9 @@ async function main(): Promise<void> {
     detail: `legacy=${legacy.highBalanceProbe} pilot=${pilot.highBalanceProbe}`,
   });
   out.push({
-    name: 'markAsRead(missing-id): pilot raises NotFoundException; legacy raises Prisma error',
+    // Phase 1.3 (SEC-29): the recipient gate now refuses a missing id with
+    // NotFoundException in legacy mode too; the assertion (refused in both modes) is unchanged.
+    name: 'markAsRead(missing-id): pilot raises NotFoundException; legacy refuses (NotFoundException since Phase 1.3)',
     ok: pilot.errorOnMissingMark === 'NotFoundException'
       && legacy.errorOnMissingMark.length > 0 && legacy.errorOnMissingMark !== 'no-error',
     detail: `legacy=${legacy.errorOnMissingMark} pilot=${pilot.errorOnMissingMark}`,

@@ -142,7 +142,9 @@ async function main(): Promise<void> {
       try {
         await withRequestContext({ requestId: newRequestId() }, async () => {
           TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-          await svc.markAsRead('00000000-0000-0000-0000-000000c00101');
+          // Phase 1.3 (SEC-29): pass the row's OWN recipient so the refusal
+          // is still attributable to the tenant scope (the invariant under test).
+          await svc.markAsRead('00000000-0000-0000-0000-000000c00101', before?.userId ?? '');
         });
         leaked = true;
       } catch { leaked = false; }

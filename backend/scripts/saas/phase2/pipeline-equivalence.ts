@@ -1,6 +1,10 @@
 /**
  * Phase 2.61 — Pipeline reads-first equivalence harness.
  *
+ *   Phase 1.3 REV-043: updated to the approved tenant-authorization semantics —
+ *   case 4 (BD-05/BD-01: no principal fails closed; the union is the platform principal's view).
+ *   Each change is commented `Phase 1.3 REV-043` at the case.
+ *
  *   1.  pilot disabled: list returns legacy shape
  *   2.  pilot disabled: getWorkflow detail matches legacy
  *   3.  pilot enabled: response shape preserved
@@ -28,6 +32,7 @@ import { WorkflowService } from '../../../src/pipeline/pipeline.service';
 import { TenantAuditLogService } from '../../../src/saas/audit/tenant-audit-log.service';
 import { TenantContext, withRequestContext, newRequestId } from '../../../src/saas/context/als';
 import { isModuleAllowed, getPilotScope } from '../../../src/saas/prisma/tenant-pilot-scope';
+import { asWorkflowPrincipal, platformPrincipal } from './lib/workflow-harness';
 
 autoLoadEnv(__filename);
 
@@ -79,6 +84,14 @@ async function main(): Promise<void> {
 
   // 1, 2 — pilot disabled
   let legacyCandidates = 0;
+  // Phase 1.3 REV-043 (BD-05): with no authenticated principal the workflow
+  // policy fails closed, so the no-principal call is no longer the
+  // "legacy union". It is kept (and asserted to be empty in case 4); the
+  // all-tenants union is now what a PLATFORM principal sees (BD-01: authority
+  // from a platform_admins row; BD-05: "All Tenants" is server-derived).
+  let noPrincipalCandidates = -1;
+  let legacyIds: string[] = [];
+  const platform = await platformPrincipal(url);
   await withFlags({ TENANT_PRISMA_PILOT_ENABLED: 'false' }, async () => {
     const prisma = new PrismaService(); const ff = new FeatureFlagsService();
     const pilot = new PilotPrismaAccessor(prisma, new TenantPrismaService(prisma, ff), ff);
@@ -87,7 +100,10 @@ async function main(): Promise<void> {
       const list = await svc.listWorkflows();
       const detail: any = await svc.getWorkflow(WORKFLOW_ID);
       const cands = await svc.getWorkflowCandidates(WORKFLOW_ID);
-      legacyCandidates = cands.length;
+      noPrincipalCandidates = cands.length;
+      const union: any[] = await asWorkflowPrincipal(platform, () => svc.getWorkflowCandidates(WORKFLOW_ID));
+      legacyCandidates = union.length;
+      legacyIds = union.map((a: any) => a.id);
       out.push({ name: '1. pilot disabled returns legacy list shape', ok: Array.isArray(list) && list.some((w: any) => w.id === WORKFLOW_ID), detail: `workflows=${list.length}` });
       out.push({ name: '2. pilot disabled getWorkflow matches legacy', ok: detail?.id === WORKFLOW_ID && Array.isArray(detail.stages), detail: `id=${detail?.id?.slice(0,8)} stages=${detail?.stages?.length}` });
     } finally { await prisma.$disconnect(); }
@@ -95,6 +111,7 @@ async function main(): Promise<void> {
 
   // 3, 4 — pilot enabled
   let pilotCandidates = 0;
+  let pilotIds: string[] = [];
   await withFlags({ TENANT_PRISMA_PILOT_ENABLED: 'true', TENANT_PRISMA_PILOT_MODULES: 'pipeline' }, async () => {
     const prisma = new PrismaService(); const ff = new FeatureFlagsService();
     const pilot = new PilotPrismaAccessor(prisma, new TenantPrismaService(prisma, ff), ff);
@@ -105,8 +122,17 @@ async function main(): Promise<void> {
         return svc.getWorkflowCandidates(WORKFLOW_ID);
       });
       pilotCandidates = cands.length;
+      pilotIds = cands.map((a: any) => a.id);
       out.push({ name: '3. pilot enabled response shape preserved (array)', ok: Array.isArray(cands), detail: `count=${cands.length}` });
-      out.push({ name: '4. pilot enabled candidates ⊂ legacy union', ok: pilotCandidates < legacyCandidates && pilotCandidates >= 1, detail: `legacy=${legacyCandidates} pilotA=${pilotCandidates}` });
+      // Phase 1.3 REV-043 (BD-05, BD-01): was "pilot A ⊂ unscoped no-principal
+      // union". The no-principal call now fails closed (asserted == 0); the
+      // union is the platform principal's all-tenants view. Every original
+      // condition is kept (pilotA < union, pilotA >= 1) and the subset is now
+      // checked by id, not only by count.
+      const subset = pilotIds.every((id) => legacyIds.includes(id));
+      out.push({ name: '4. pilot enabled candidates ⊂ legacy union (union = platform principal; no principal fails closed)',
+        ok: noPrincipalCandidates === 0 && subset && pilotCandidates < legacyCandidates && pilotCandidates >= 1,
+        detail: `noPrincipal=${noPrincipalCandidates} platformUnion=${legacyCandidates} pilotA=${pilotCandidates} subset=${subset}` });
     } finally { await prisma.$disconnect(); }
   });
 
