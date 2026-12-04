@@ -107,3 +107,15 @@ The controller has no `@Roles` / `@RequirePermission` gate (JWT only). Phase 1.2
 | 48 | `POST /profile-notes/:id/attachments` | live note + scope + cap `:update`, checked **before** the upload; the row is written only if the note is still live (row lock); otherwise the object just created is removed | any user; could attach to a note deleted concurrently | `PN-READONLY-ATTACH-01`, `PN-DELETED-NOTE-01`, `PN-WRITE-SAME-01` | CLOSED_IN_CODE |
 | 49 | `GET /profile-notes/attachments/:id/file` | live note + scope + cap `:read`; private, `no-store`, `nosniff`, sandbox CSP; every refusal the same 404 | scope only (Phase 1.1-C) | `13` profile-note file matrix, `PN-READONLY-ATTACH-01`, `PN-DELETED-NOTE-01` | CLOSED_IN_CODE |
 | 50 | `DELETE /profile-notes/attachments/:id` | same rule as the parent note (live note + scope + cap `:update`); conditional delete | weaker than the note: worked on a deleted note's attachments; any user | `PN-READONLY-ATTACH-01`, `PN-DELETED-NOTE-01` | CLOSED_IN_CODE |
+
+## 7. Phase 1.3 changes (`33` §5 – §6)
+
+| Path | Change | Tests |
+|---|---|---|
+| `POST /workflows/progress/:id/approve` (approval decision) | One transaction under the per-candidate lock and the shared workflow configuration lock; stage still open, assignment active, stage still requires approval, actor still a configured approver and tenant member; one decision per approver (REV-042) | `REV042-APPROVAL-AFTER-CLOSE-01`, `REV042-DUPLICATE-DECISIONS-01`, `REV042-REVOKE-VS-ADVANCE-01` |
+| `POST …/advance`, `PATCH …/progress/:id` | Also take the shared configuration lock | `REV042-CONFIG-CHANGE-01` |
+| `PATCH` / `DELETE` stage configuration | Exclusive configuration lock (waits for in-flight transitions and decisions) | `REV042-CONFIG-CHANGE-01` |
+| Platform principals on workflow paths | Level per operation: approvals and state-changing actions need OPERATOR, reads SUPPORT (REV-039) | `PA-ACTION-*` |
+| Transition conditions | Inventoried and preserved; BD-31 rules documented as unresolved (`33` §5) | as listed there |
+| `PATCH /workflow/work-permits/:id`, `PATCH /workflow/visas/:id` (legacy module) | Validated DTOs; the owner cannot be changed | `WP-MASS-REPARENT-01`, `VISA-MASS-REPARENT-01` |
+| Workflow notifications | Recipients restricted to members of the candidate's tenant | `NOTIF-WORKFLOW-MEMBERS-01` |

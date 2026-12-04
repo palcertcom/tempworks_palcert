@@ -237,3 +237,29 @@ Rows derive from `prisma/sync-permissions.ts`. An agency override can add or rem
 
 **Not changed:** BD-07 (role OR permission, SEC-17); the author rule for notes (BD-32); the workflow controllers' role lists.
 
+
+## 10. Phase 1.3: authorized tenant sets, platform operations, remaining modules (`33`, `34`)
+
+**Authorized tenant set (REV-038, BD-05 completed).** For an aggregate read, the server derives the tenants in which the caller's **tenant role** holds the endpoint's permission (ACTIVE memberships and the home tenant; SUSPENDED / REMOVED never). A role in one tenant grants nothing in another. `?tenantId=` narrows the set or is refused; mutations use only the explicit session tenant.
+
+| Actor | Aggregate list (documents, employees, applicants) | Mutation | Endpoint without aggregation |
+|---|---|---|---|
+| Single-tenant user | Session tenant | Session tenant | Session tenant |
+| Multi-tenant user (HR Manager in A, Read Only in B) | Tenants where the endpoint's permission is held (A, plus B for reads Read Only may do) | Session tenant only | `tenantScope=all` → 400 `TENANT.AGGREGATE_NOT_SUPPORTED` |
+| Membership revoked during a session | Drops out on the next request | Refused in that tenant | — |
+| Platform SUPPORT | Cross-tenant reads, incl. POST reads | Refused | Platform scope |
+| Platform OPERATOR | As SUPPORT | Mutations incl. state-changing GETs, approvals, restore | Platform scope |
+| Platform SUPER | As OPERATOR | Plus permanent deletion and platform-wide destructive actions | Platform scope |
+
+**Modules closed in Phase 1.3 (tenant callers; platform principals keep their level-checked cross-tenant view):**
+
+| Module | Read | Write | Notes |
+|---|---|---|---|
+| Notifications | Own rows only | Own rows only (read, unread, delete, bulk) | Recipients: members of the subject's tenant with the tenant role and permission (BD-08 pending) |
+| Reports | Session tenant on every primary and joined table | Saved-report rules unchanged | Tenant caller without a tenant: 403 |
+| Attendance | Session tenant | Session tenant + agency, every mutation | Invalid dates 400; bulk all-or-nothing |
+| Audit logs | Session tenant (list, stats, detail, export, retention preview) | Unchanged (SEC-20) | NULL-stamped rows: platform only |
+| Company export profiles | Session tenant (SUPER: any) | Session tenant (SUPER: any) | Allowlisted fields |
+| Global settings (job / document types, notification rules) | Global | **Tenant HR Managers can edit global rows** (proposed BD-48) | Mass-assignment closed |
+
+The "System Admin" role **name** grants nothing cross-tenant in any of these modules (BD-01).

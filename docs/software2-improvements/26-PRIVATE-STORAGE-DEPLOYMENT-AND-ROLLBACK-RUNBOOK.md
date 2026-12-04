@@ -98,3 +98,9 @@ No database rollback is needed: Phase 1.1-C and Phase 1.2 have no migration and 
 | §5 row "REV-028 switch" | Unset `DOCUMENT_LIST_OVERRIDE_AUTHORITY` | Removed with the switch (BD-01) |
 | `24` §7 "Rollback of a conversion" | `public-read` on converted keys | Corrected the same way (`24` §7) |
 | `24` §6 step 2 / §8 | Profile photos public-read (BD-46 pending) | Personal images are private (BD-46 approved); only logos and branding are public |
+
+## 8. Phase 1.3 additions
+
+- **Response protection (REV-040).** After deployment, verify in the smoke step (§3) that no response contains a storage locator: document detail, profile notes containing pasted links, audit log list and CSV, report exports, error responses. The sanitiser does not change stored values, so backup, recovery (§5) and purge are unaffected.
+- **Operator checklist.** The SEC-16 production steps — isolated bucket test, anonymous denial, inventory, ACL conversion, CDN invalidation, authorised retrieval, backup compatibility — are consolidated with stop conditions in `36` §3. They are **not** executed and need the separate authorisation of `24` §5.
+- BD-02 (configuration values) and BD-09 (data correction) remain pending and are prerequisites of the conversion.

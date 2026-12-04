@@ -153,3 +153,28 @@ cd backend && npm audit --omit=dev --json > /tmp/audit-be-prod.json
    - (e) remove the dead `compression` and `nodemailer` dependencies.
 3. Re-run this triage (same commands) and the Phase 1.0 suite after any dependency change. The suite's result must be unchanged.
 4. Re-check `proxy-addr` the moment a `trust proxy` setting is introduced (BD-02 asks whether one exists at the platform level).
+
+## 6. Phase 1.3 re-triage (Section 5 of the Phase 1.3 authorization)
+
+**Tooling and result.** The same four `npm audit` commands (§2) were re-run on the Phase 1.3 branch with the existing lockfiles:
+
+| Package set | Tree | Critical | High | Moderate | Low | Total | Change vs §1 |
+|---|---|---|---|---|---|---|---|
+| Root (frontend) | full | 1 | 8 | 2 | 1 | 12 | none |
+| Root (frontend) | runtime | 0 | 2 | 1 | 0 | 3 | none |
+| `backend/` | full | 2 | 32 | 22 | 4 | 60 | none |
+| `backend/` | runtime | 2 | 27 | 13 | 1 | 43 | none |
+
+No package was added, removed or upgraded in Phases 1.0 – 1.3; the lockfiles are those of the baseline.
+
+**Reachability re-check of the request-exposed group (§4):**
+
+| Package | Installed (path) | Advisories (summary) | Reachability in this application | Minimal fix | Decision |
+|---|---|---|---|---|---|
+| `multer` | 2.0.2 under `@nestjs/platform-express` (used by every `FileInterceptor`); 1.4.5-lts.2 direct (only `memoryStorage` is imported) | 9 DoS / resource advisories (< 2.1 … < 2.5), incl. a file-size bypass that needs an **async** `fileFilter` | Reachable: all uploads, including the public application upload (SEC-15, now behind an HMAC capability, which limits who can reach it). The application's `fileFilter` is synchronous, so the size-limit bypass (GHSA-qvfw-j98x-7q72) does not apply; the DoS advisories do | Within the 2.x line: 2.0.2 → ≥ 2.5.0 for the nested copy needs either `@nestjs/platform-express` 11/12 (major framework upgrade) or an npm `overrides` entry; the direct 1.x copy needs 1 → 2 (major) | **Not changed.** An override of a version pinned by the framework is a dependency-maintenance change under BD-14 (open). It is the **first** recommended item of that maintenance PR, with the upload tests of `13`, `21`, `25` as its regression gate |
+| `path-to-regexp` | 0.1.12 (Express 4 router), 3.3.0 (Nest) | ReDoS for routes with multiple parameters in one segment | No controller route uses two parameters in one segment (route review: no `:a-:b` / `:a.:b` patterns) | Express / Nest major | Not changed; exposure low |
+| `body-parser` | 1.20.4 | DoS with an invalid `limit` value | The application sets no custom `limit` | `@nestjs/platform-express` major | Not changed; not reachable |
+| `proxy-addr` (critical) | via Express | IP spoofing via IPv4-mapped IPv6 trust subnets | Reachable only with `trust proxy` configured; none is set | Express major | Not changed; re-check with BD-44 |
+| `cross-spawn` (critical) | dev / tooling | Windows command injection | Linux containers; tooling only | — | Not changed; not reachable |
+
+**Conclusion.** No minimal, in-range update addresses a reachable advisory: every request-exposed fix is either a framework major upgrade or an override of a framework-pinned version. Under BD-14 (open: a separate, approved maintenance PR) **no dependency change is made in Phase 1.3**. The recommended order of §5 stands, with item (a) refined: an `overrides` pin of the nested `multer` to the latest 2.x, regression-tested with the full security suite and every upload test, before the Nest 10 → 11 upgrade. `npm audit` totals are a release blocker in `36` §2 until that maintenance item is approved and done.

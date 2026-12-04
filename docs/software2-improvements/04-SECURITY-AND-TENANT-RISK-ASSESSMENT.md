@@ -208,6 +208,25 @@ REV findings of the Phase 1.2 authorization:
 - REV-036: CLOSED_IN_CODE; limits documented.
 - REV-037: **Confidential File References = BD-47** (corrected in Phase 1.3 by REV-044; the Phase 1.2 statement "not defined" was wrong). CLOSED_IN_CODE together with REV-040 (`27` §2.5, `34` §3).
 
+### Phase 1.3 status (`33` – `36`)
+
+The complete register after Phase 1.3 — status, code evidence, behavioural evidence, gaps, operational prerequisites and release-blocker flag for SEC-01 … SEC-34 — is **`36` §1**. Changes in Phase 1.3:
+
+| Finding | Status after Phase 1.3 | Change | Tests |
+|---|---|---|---|
+| SEC-06 | **CLOSED_IN_CODE** | Recipients from the subject's tenant (membership, tenant role, permission); audit alerts and bulk-import results no longer broadcast | `NOTIF-FANOUT-*`, `NOTIF-ATTRIBUTION-01`, `NOTIF-THIRD-TENANT-01`, `NOTIF-TENANT-ROLE-01`, `NOTIF-WORKFLOW-MEMBERS-01` |
+| SEC-08 | **CLOSED_IN_CODE** | Engine-level tenant predicate on primary and joined tables, flag-independent | `REP-*-CROSS-*`, `REP-JOIN-*`, `REP-FILTER-WIDEN-01`, `REP-COUNT-CROSS-01` |
+| SEC-10 | **CLOSED_IN_CODE** | Tenant gate before every attendance mutation; all-or-nothing bulk | `ATT-*-CROSS-01`, `ATT-EXPORT-PROFILE-CROSS-01` |
+| SEC-21 | **PARTIALLY_REMEDIATED** | Employee, settings, work permit, visa, company profile, preferences bodies validated | `EMP-MASS-*`, `SET-JOBTYPE-MASS-01`, `WP/VISA-MASS-REPARENT-01`, `CP-*` |
+| SEC-22 | **CLOSED_IN_CODE** | Strict calendar dates | `ATT-INVALID-DATE-01`, `ATT-BULKAPPLY-INVALID-*` |
+| SEC-25 / SEC-29 | **CLOSED_IN_CODE** | Typed preferences; recipient-only read state | `NOTIF-PREFS-*`, `NOTIF-READ/UNREAD-CROSS-01`, `NOTIF-OWN-MANAGE-01` |
+| SEC-30 | **CLOSED_IN_CODE** | Session-tenant predicate on audit list, stats, detail, export | `LOG-*` (7 tests) |
+| SEC-03 / SEC-07 | **PARTIALLY_REMEDIATED** | Residue: finance, fleet and job ads rely on `activeTenantWhere` (unscoped for a session without a tenant, BD-45) | — (no HTTP tests in scope) |
+| SEC-11 (REV-039) | **CLOSED_IN_CODE** | Platform authority per operation, not per HTTP method | `PA-ACTION-*` |
+| SEC-16 (REV-040) | **PARTIALLY_REMEDIATED — release blocker** | All response shapes sanitised; production objects unchanged | `REV040-*` |
+
+The security suite has **no** remaining expected failures (0 XFAIL). That does not make the system secure in production: see `36` (zero XFAIL is not complete security).
+
 ### 4.1 Workflow-specific (TW-024) summary
 
 The 12 workflow/pipeline paths (L1–L12) are detailed in `02` § TW-024 and its security addendum. Shared templates (`Workflow.tenantId NULL`) must stay readable and usable by every tenant (decision BD-06), while tenant-specific configuration and candidate execution (assignments, progress, approvals, notes) must be scoped to the owning tenant. Today neither distinction is enforced in production. **Phase 1.2:** both are enforced in code on the branch by the `WorkflowAccessPolicy`, pilot off (`28`, `29`). Global templates stay readable and assignable, and tenants can no longer modify them (BD-06 itself is still pending). Not deployed.

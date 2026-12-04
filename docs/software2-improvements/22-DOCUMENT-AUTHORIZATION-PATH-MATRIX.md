@@ -174,3 +174,13 @@ Unchanged by default (§3). `DOCUMENT_LIST_OVERRIDE_AUTHORITY=platform-admin` al
 | Bulk ZIP | Authorisation and locator re-decided before each read (REV-036) | `02`, `13`, component self-test |
 | Profile-note attachments | Same rule as the parent note: scope, `:read` / `:update` of the owner module, live note (REV-035) | `18`, `29` §4 |
 
+
+## 7. Phase 1.3 changes (`33`, `34`)
+
+| Path | Change | Tests |
+|---|---|---|
+| `GET /documents` (list, KPIs) with `tenantScope=all` | Aggregation over the server-derived authorized tenant set; per-tenant permission; selection narrows only (REV-038) | `AGG-ALL-DOCUMENTS-01`, `AGG-SELECT-NARROW-01`, `AGG-REVOKED-01`, `AGG-PAGINATION-01` |
+| `POST /documents/bulk-download` and other POST reads by platform principals | SUPPORT level is enough; mutations need OPERATOR; permanent deletion SUPER (REV-039) | `PA-ACTION-POST-READ-01`, `PA-ACTION-BULK-DELETE-01` |
+| Every document response shape | Locators removed from nested data, arrays, free text, audit records, error payloads, exports; unknown hosts treated as confidential; logo fields validated (REV-040) | `REV040-*`, component self-test |
+| Document notifications (upload, verify, reject, expiry, renew) | Recipients from the document owner's tenant (SEC-06) | `NOTIF-FANOUT-*`, `NOTIF-ATTRIBUTION-01` |
+| Reports over documents (preview, run, export, joins) | Engine-level tenant predicate (SEC-08) | `REP-*` |

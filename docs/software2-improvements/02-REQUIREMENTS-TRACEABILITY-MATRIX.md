@@ -79,6 +79,19 @@ Phase 1.2 implemented the six business decisions approved on 2026-12-04 (BD-01, 
 | TW-025 | Platform authority only from `PlatformAdmin` (BD-01); no master tenant (BD-03); employee sharing does not share documents (BD-10); personal images private (BD-46); no confidential locators in responses (BD-47). SEC-16 production closure still needs the historical conversion (`27` §4) | Code CLOSED_IN_CODE for the approved decisions; **release blocker SEC-16** remains |
 | TW-026, notifications, reports | Not in scope (excluded by the stop condition) | Unchanged |
 
+### Phase 1.3 status update (remaining security remediation; `33` – `37`)
+
+Phase 1.3 closed the remaining security packages in code (REV-038 – REV-044; SEC-06, 08, 10, 21, 22, 25, 29, 30). **No functional requirement was implemented**; security preparation is not functional completion. The per-requirement readiness (actual status, security work done, remaining change, required decisions, dependencies, acceptance criteria and recommended order) is in **`37`**.
+
+| ID | Effect of Phase 1.3 | Status after Phase 1.3 |
+|---|---|---|
+| TW-001, TW-007, TW-010, TW-014 | Authorized tenant sets for lists, KPIs and exports (REV-038); aggregate dashboard refused rather than mixed | SECURITY_PREPARED; functional changes open |
+| TW-016 | Atomic approvals (REV-042); every existing transition condition verified (REV-041, `33` §5) | SECURITY_PREPARED; **BLOCKED by BD-31** for the stage rules |
+| TW-019, TW-021, TW-022, TW-023 | Notification recipients derived from the subject's tenant, recipient-only management, validated preferences (SEC-06/25/29) | Foundations ready; functional items NOT_STARTED |
+| TW-026 | Attendance tenant gate, strict dates, all-or-nothing bulk validation (SEC-10/22) | SECURITY_PREPARED; **BLOCKED by BD-42** (and BD-39 – BD-41) |
+| TW-013, TW-022 | Global settings protected from mass assignment (SEC-21); ownership of global configuration proposed as BD-48 | Functional items NOT_STARTED / BLOCKED (BD-48) |
+| TW-024, TW-025 | Security parts CLOSED_IN_CODE; production data (BD-09) and storage (SEC-16) open | Release blocked by `36` §2 |
+
 ## Part B — Detailed traceability records
 
 ### TW-001 — Fix Document Search

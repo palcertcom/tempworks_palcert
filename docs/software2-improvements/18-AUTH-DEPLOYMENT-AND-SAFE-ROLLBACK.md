@@ -172,3 +172,22 @@ Package B has no schema change and no data migration, so a code rollback is mech
 Two runtime levers are allowed:
 - **`STORAGE_LEGACY_PUBLIC_URLS`.** Adding a missing legacy base is a safe forward fix for historical files that become unreadable.
 - **New error codes.** These are translated in all six languages. An older frontend shows the backend's English message for them.
+
+## 10. Phase 1.3 deployment notes (not authorised; for the future release of this branch)
+
+**No schema change, no migration, no new environment variable, no dependency change.** Rollback is a redeploy of the previous build; nothing has to be reverted in the database.
+
+Behaviour changes that users, support and integrations will notice:
+
+| Area | Change | Who notices | Mitigation / communication |
+|---|---|---|---|
+| Notifications | Recipients are members of the subject's tenant with the right tenant role and permission; no more cross-tenant copies; platform staff get only platform events (BD-08 pending) | HQ staff who used to receive every tenant's document notifications | Communicate before release; BD-08 decides whether HQ needs a digest |
+| Notification preferences | Unknown or ill-typed keys → 400 `NOTIFICATION.PREFERENCE_INVALID` | Custom API clients | The UI's GET → PUT round trip is accepted |
+| Reports | Every table restricted to the session tenant; rows whose tenant cannot be resolved (NULL / drifted, BD-09) disappear from tenant reports; a tenant user without a selected tenant gets 403 `REPORT.TENANT_REQUIRED` | Report users on legacy data | Run the BD-09 dry run first to know the volume |
+| Aggregate views | Multi-tenant users see only tenants where their tenant role allows the action; unsupported aggregate views return 400 `TENANT.AGGREGATE_NOT_SUPPORTED` | Multi-tenant users | — |
+| Attendance | Impossible dates 400; a bulk run with one invalid date or foreign employee writes nothing; export refuses a foreign company profile | Attendance clerks, scripts | Error texts localized in 6 languages |
+| Audit logs | Tenant System Admins see only their session tenant's rows; NULL-stamped rows only for platform | Tenant admins | — |
+| Platform staff | Level per operation: SUPPORT can run reports and bulk downloads; approvals, restore and state-changing GETs need OPERATOR | Support staff | Check PlatformAdmin levels before release |
+| Updates via API | Unknown / protected fields in employee, settings, work-permit, visa and company-profile updates are dropped or refused | Custom API clients | — |
+
+**Smoke checks after a future deployment (read-only where possible):** one tenant user opens notifications, runs a saved report, exports attendance with the own company profile, lists audit logs; one platform SUPPORT user runs a report preview; the security suite has already proven the refusals on the fixture.
