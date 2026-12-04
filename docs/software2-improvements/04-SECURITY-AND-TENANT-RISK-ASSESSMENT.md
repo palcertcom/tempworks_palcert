@@ -7,6 +7,7 @@
 | Method | Static code review with file:line evidence. An in-memory probe ran the compiled controllers through the real global `ValidationPipe`. The existing tenant scanners and DB harnesses ran on a disposable local fixture (`07`). `npm audit` was run. |
 | Not done | No test against production. No HTTP exploitation against a running deployment. No production configuration or data was inspected. |
 | Phase 1.0 update | Findings were reproduced over HTTP against the compiled application in production mode (pilot OFF) on a synthetic local fixture (`09`, `10`). SEC-27 … SEC-32 were added. §1 item 4 and §3.2 now separate confirmed code defects from the unverified incident root cause (REV-004). §7 defines release-blocking criteria (REV-007). |
+| Phase 1.1-A update | SEC-27, SEC-01, SEC-12 and SEC-23 were remediated **in code** on the branch (`16`). Their tests now PASS in the production-mode suite on the synthetic fixture (`17`). Nothing is deployed. SEC-23 remains gated by BD-02 (production secrets unverified). See the note after the register in §4. |
 | Disclosure rule | This document names vulnerability classes, code locations and preconditions. It deliberately contains no ready-to-use exploit payloads. |
 
 ## 1. Executive summary
@@ -15,8 +16,8 @@
    - The SaaS tenant-enforcement layer (the Prisma "pilot", `getPilotScope().tenantWhere()`) is hard-disabled when the runtime is classified as production (`saas/tenancy/env-safety`). In production it returns `{}`.
    - Production protection was retrofitted per endpoint (`activeTenantWhere(caller)`, entity-tenant gates such as `isSameTenantAsCaller`). The retrofit is **incomplete**: many service methods are called without the caller, and the "no caller" branch is treated as an internal call and allowed.
 2. **Three critical findings** (SEC-27 added in Phase 1.0):
-   - **SEC-27**: the refresh endpoint trusts the refresh token before verifying it cryptographically, and the stored comparison value does not bind the full token. A session for another user can be obtained without that user's credentials. Unconditional. Remediation plan: `14` (proposal, not implemented).
-   - **SEC-01**: the legacy login accepts a client-supplied tenant without a membership check. This is exploitable only if `TENANT_LOGIN_REQUIRED` is not `true` in production.
+   - **SEC-27**: the refresh endpoint trusts the refresh token before verifying it cryptographically, and the stored comparison value does not bind the full token. A session for another user can be obtained without that user's credentials. Unconditional. **Phase 1.1-A: closed in code, not deployed** (`16` §4, `17`).
+   - **SEC-01**: the legacy login accepts a client-supplied tenant without a membership check. This is exploitable only if `TENANT_LOGIN_REQUIRED` is not `true` in production. **Phase 1.1-A: closed in code, not deployed** (`16` §5).
    - **SEC-02**: `PATCH /documents/:id` accepts an unvalidated body that is spread into the database update. That allows cross-tenant writes, mass-assignment of tenant/owner/status fields, and, via `fileUrl`, server-side file read or SSRF through the file-streaming path.
 3. **Nine high findings:**
    - SEC-03: the systemic pilot gap.
@@ -133,6 +134,15 @@ Severity reflects production behaviour at the baseline commit. "Cond." = depends
 - SEC-25: Low → Medium. The mass-assignment re-points the caller's preference row to another user (`NOTIF-PREFS-MASS-01`).
 - SEC-23: treat as Critical until BD-02 confirms the JWT secrets are set. The server boots without them, and a token signed with the public default is accepted (`AUTH-JWT-*`).
 
+**Phase 1.1-A update (`16`, `17`).** The table below records the status of each remediated finding. "Closed in code" means fixed on the branch and proven by PASS results in the production-mode suite on the synthetic fixture. It does **not** mean deployed. The register rows above keep their original descriptions as the record of the defect.
+
+| ID | Status | Fix | Evidence | Remaining |
+|---|---|---|---|---|
+| SEC-27 | **Closed in code** | Refresh verified before any claim is used; pinned algorithm, issuer, audience, type; full-token HMAC digest; atomic single-use rotation; access tokens bound to the session | `AUTH-REFRESH-FORGED-01`, `AUTH-REFRESH-PREFIX-01` → PASS; 25 tests in `09-session-security` | Option A limitations (`18` §8) are accepted design limits |
+| SEC-01 | **Closed in code** | Concrete `LoginDto` (whitelist); the service never reads a client tenant or membership; server-side scope resolution | 3 tests → PASS | — |
+| SEC-12 | **Closed in code** | Tenant preserved through refresh, switch, 2FA (selection bound into the challenge id, no schema change) and the frontend `/me` sync; per-request membership and tenant checks | 5 tests → PASS; 2FA and tenant tests | — |
+| SEC-23 | **Closed in code; deployment gated by BD-02** | Validated, independent secrets at boot, with no defaults and no bypass; CSPRNG 2FA codes | 2 tests → PASS; 6 `AUTH-CFG-*` tests | Production values unverified (BD-02), so this is not claimed resolved in production |
+
 ### 4.1 Workflow-specific (TW-024) summary
 
 The 12 workflow/pipeline paths (L1–L12) are detailed in `02` § TW-024 and its security addendum. Shared templates (`Workflow.tenantId NULL`) must stay readable and usable by every tenant (decision BD-06), while tenant-specific configuration and candidate execution (assignments, progress, approvals, notes) must be scoped to the owning tenant. Today neither distinction is enforced in production.
@@ -164,7 +174,7 @@ The product owner or operations team is asked to confirm these values (not secre
 
 Each step comes with production-mode tests (`06` §3). Steps 1–4 have no schema change.
 
-0. **Refresh-token verification (SEC-27, added in Phase 1.0).** Verify every token cryptographically (signature, expiry, algorithm, issuer, audience, purpose) before any claim is used; bind the full token with a keyed digest; rotate atomically; revoke on reuse; refuse to boot in production without strong, distinct JWT secrets (SEC-23). Full proposal, stored-token handling and rollback: `14`. This is the first fix of Phase 1.1 (Phase 1.1-A) and is **not implemented**.
+0. **Refresh-token verification (SEC-27, added in Phase 1.0).** Verify every token cryptographically (signature, expiry, algorithm, issuer, audience, purpose) before any claim is used; bind the full token with a keyed digest; rotate atomically; revoke on reuse; refuse to boot in production without strong, distinct JWT secrets (SEC-23). Full proposal: `14`. **Implemented in Phase 1.1-A** (`16`), with the review's modifications: no kill switches (REV-016) and no account-wide revocation on reuse (REV-018). Deployment and rollback: `18`.
 
 1. **Validation and mass-assignment:**
    - Introduce `UpdateDocumentDto` (an explicit whitelist).
@@ -202,7 +212,7 @@ Every step must keep platform-admin behaviour working. The step-3 change will re
 
 These criteria apply to every release of Software 2 work, from the first Phase 1.1 slice onwards. They cannot be relaxed at the implementer's or reviewer's discretion. Only the product owner can accept a risk, and only in the way described in rule 3.
 
-1. **Critical findings are never deferred.** A release is blocked while any Critical finding (today: SEC-01, SEC-02, SEC-27; SEC-23 until BD-02 confirms the secrets) is open in the released code. A finding counts as closed only when its Phase 1.0 tests are PASS in the production-mode suite on the release commit.
+1. **Critical findings are never deferred.** A release is blocked while any Critical finding is open in the released code. Today that is SEC-02. SEC-01 and SEC-27 are closed in code on the Phase 1.1-A branch; SEC-23 is closed in code but gated by BD-02 until the secrets are confirmed. A finding counts as closed only when its Phase 1.0 tests are PASS in the production-mode suite on the release commit.
 2. **Conditional Criticals stay blocking** until the condition is confirmed in writing (BD-02). Even then, the code fix stays in scope, because configuration can change.
 3. **High findings** block a release unless the product owner signs a written risk acceptance. It must name the finding, the reason, the compensating control and an expiry date not later than the next release. It is recorded in `08` §3 and `PROGRESS.md`. An expired acceptance blocks again.
 4. **The suite is the gate.** On the release commit, `node test/security/run.mjs` must exit 0. There may be no FAIL, XPASS or SETUP_ERROR, and every previously-PASS test must still pass.

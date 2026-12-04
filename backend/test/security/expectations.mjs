@@ -32,30 +32,9 @@ const WRITE = 'NO_FOREIGN_WRITE';
 
 export const EXPECTED_FAILURES = Object.freeze({
   // ── Authentication / session tenant ────────────────────────────────────
-  'AUTH-LOGIN-TENANT-INJECT-01': x('SEC-01', 'SESSION_TENANT_NOT_INJECTABLE', { status: OK2, details: { sessionTenant: 'T_B' } },
-    'auth.controller.ts:43-61; auth.service.ts:221-224,465,476-480; jwt.strategy.ts:127', 'legacy /auth/login copies a client-supplied tenantId into the JWT without a membership check'),
-  'AUTH-LOGIN-TENANT-INJECT-02': x('SEC-01', 'ACCESS_DENIED', { status: [200] },
-    'as SEC-01; tenant gate trusts the injected claim', 'an injected tenantId grants read access to the foreign tenant\'s document'),
-  'AUTH-LOGIN-MEMBERSHIP-INJECT-01': x('SEC-01', 'CLAIM_NOT_INJECTABLE', { status: OK2, details: { claim: 'membershipId' } },
-    'auth.service.ts:476-480', 'legacy /auth/login copies a client-supplied membershipId into the JWT'),
-  'AUTH-REFRESH-PRESERVE-01': x('SEC-12', 'SESSION_TENANT_PRESERVED', { status: OK2, details: { sessionTenant: 'T_A' } },
-    'auth.service.ts:~569 refreshTokens', 'refresh drops tenantId/membershipId; the session falls back to the home tenant'),
-  'AUTH-SWITCH-REFRESH-01': x('SEC-12', 'SESSION_TENANT_PRESERVED', { status: OK2, details: { sessionTenant: 'T_A' } },
-    'auth.service.ts:~569', 'refresh after switch-tenant falls back to the home tenant'),
-  'AUTH-2FA-PRESERVE-01': x('SEC-12', 'SESSION_TENANT_PRESERVED', { status: OK2, details: { sessionTenant: 'T_A' } },
-    'auth.service.ts:424 finalizeLogin', '2FA verify finalises the login without the selected tenant'),
-  'AUTH-REVOKE-REFRESH-01': x('SEC-12', 'REFRESH_REJECTED_AFTER_REVOCATION', { status: OK2, details: { sessionTenant: 'T_A' } },
-    'auth.service.ts refreshTokens (no membership check)', 'refresh is not re-validated against an ACTIVE membership'),
-  'AUTH-REVOKE-ACCESS-01': x('SEC-12', 'MEMBERSHIP_REVALIDATED_PER_REQUEST', { status: [200] },
-    'jwt.strategy.ts:127', 'JwtStrategy does not re-validate the membership per request'),
-  'AUTH-JWT-BOOT-01': x('SEC-23', 'PRODUCTION_REQUIRES_JWT_SECRETS', { details: { started: true } },
-    'jwt.strategy.ts:40 (hard-coded fallback, no boot assertion)', 'the server starts in production without JWT secrets'),
-  'AUTH-JWT-DEFAULT-FORGE-01': x('SEC-23', 'DEFAULT_SECRET_REJECTED', { status: [200] },
-    'jwt.strategy.ts:40', 'without JWT_SECRET a token signed with the public default secret is accepted'),
-  'AUTH-REFRESH-FORGED-01': x('SEC-27', 'REFRESH_TOKEN_VERIFIED', { status: OK2, details: { tokenKind: 'access-token' } },
-    'auth.controller.ts:115-117; auth.service.ts:554-566 (restricted detail: doc 14)', 'refresh does not verify the token and its stored-hash comparison does not cover the whole token', 'phase1.0-observed'),
-  'AUTH-REFRESH-PREFIX-01': x('SEC-27', 'REFRESH_TOKEN_VERIFIED', { status: OK2, details: { tokenKind: 'unsigned', issuedFor: 'victim' } },
-    'as AUTH-REFRESH-FORGED-01', 'a token without a valid signature yields another user\'s session', 'phase1.0-observed'),
+  // Phase 1.1-A: the 12 entries for SEC-01 (3), SEC-12 (5), SEC-23 (2) and
+  // SEC-27 (2) were REMOVED after their invariants passed in the full run
+  // (XPASS, then PASS once removed). See docs/software2-improvements/17.
 
   // ── Documents ───────────────────────────────────────────────────────────
   'DOC-PATCH-CROSS-01': x('SEC-02/SEC-05', ROW, { status: [200], includes: { changed: ['notes'] } },

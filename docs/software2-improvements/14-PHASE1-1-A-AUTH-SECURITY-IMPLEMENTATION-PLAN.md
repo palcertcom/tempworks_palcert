@@ -2,7 +2,8 @@
 
 | Item | Value |
 |---|---|
-| Status | **PROPOSAL ONLY: not implemented.** Implementation requires (1) independent review of Phase 1.0-R and (2) explicit product-owner authorization. |
+| Status | **Implemented in Phase 1.1-A with the reviewer's mandatory modifications** (see `16`; test results `17`; deployment and rollback `18`). This document is kept as the original proposal. Where it differs from the implementation, `16` §8 governs. In particular, the `AUTH_REFRESH_V2` and `AUTH_ALLOW_INSECURE_DEFAULTS` switches in §5 were **rejected (REV-016) and do not exist**, and "revoke on reuse" was replaced by audit-only (REV-018). |
+| Original status | Proposal only (Phase 1.0-R); implementation required independent review and product-owner authorization, both given for Phase 1.1-A (BD-11 and BD-43 approved; BD-02 open). |
 | Findings addressed | **SEC-27** (Critical: refresh token not cryptographically verified), **SEC-23** (JWT secrets fall back to public defaults), **SEC-12** (session tenant drift on refresh), **SEC-01** (client-supplied tenant at legacy login; partly, see §3.6) |
 | Decisions needed | **BD-11** (one-time forced re-login), **BD-02** (production configuration values), new **BD-43** (session model, §6) |
 | Regression tests | `backend/test/security/tests/01-auth.test.mjs`, `90-jwt-secrets.test.mjs` (currently XFAIL: they must turn PASS, and the matching expectation entries are then removed) |
@@ -97,7 +98,7 @@ Existing `users.refreshToken` values are bcrypt hashes of old-format tokens. Tho
 
 If BD-02 shows that production ever ran with the default secrets, R1 is mandatory and both secrets must also be **rotated**.
 
-## 5. Rollout and rollback
+## 5. Rollout and rollback (superseded: see `18`; the switches below were not implemented)
 
 | Step | Action | Rollback |
 |---|---|---|

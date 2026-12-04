@@ -4,7 +4,7 @@
 |---|---|
 | Baseline | `63527e88f8b4b93c02cddeb78912b69be2028526` |
 | Branch | `claude/tempworks-software2-improvements` |
-| Current phase | **Phase 1.0-R (corrective slice after the independent review of Phase 1.0) delivered; stopped. Awaiting independent review and explicit product-owner authorization before Phase 1.1-A (`14`).** |
+| Current phase | **Phase 1.1-A (authentication and session security) implemented on the branch; stopped. Not merged, not deployed. Awaiting independent review of the implementation and explicit product-owner authorization before any further step (`16`, `17`, `18`).** |
 | Last updated | 2026-12-04 |
 
 Status columns:
@@ -21,7 +21,7 @@ Status columns:
 | 0 | Repository audit and requirements validation | **Done (documentation only)** | `14e0fa5` | Draft PR #1 to `main` | Conditional GO (independent review) | Pending |
 | 1.0 | Production-like security test infrastructure (no application change) | **Done; stopped** | `24313c0`, `117c7b2`, `6b6ae88`, docs commits (§5) | Draft PR #1 (same branch) | Not reviewed | Pending |
 | 1.0-R | Review corrections REV-009 … REV-014 (runner, harness, DB safety, approval tests, coverage, fixture integrity); SEC-27 plan | **Done; stopped** | `9ee5c97`, `01b9b67`, `1062f2c`, `5713bce`, `6dcd78f`, `f6f6618`, docs commit (§7) | Draft PR #1 (same branch) | Not reviewed | Pending |
-| 1.1-A | Authentication and session security (SEC-27, SEC-23, SEC-12): **proposal only** (`14`) | Not started (**not authorized**) | — | — | — | Pending (BD-11, BD-02, BD-43) |
+| 1.1-A | Authentication and session security: SEC-27, SEC-23, SEC-01, SEC-12; REV-015 … REV-019 | **Done on branch; stopped** (not deployed) | `ad357d8`, `6011e70`, `e9d6db9`, `72d0065`, `33af114`, `b13f601`, tests/docs commit (§7) | Draft PR #1 (same branch) | Not reviewed | BD-11 ✔, BD-43 ✔ (Option A); **BD-02 open (deployment gate)**; deployment not authorized |
 | 1.1+ | Other security and tenant-isolation fixes | Not started (**not authorized**) | — | — | — | Pending |
 | 2 | Core bug fixes | Not started | — | — | — | Pending |
 | 3 | Document management | Not started | — | — | — | Pending |
@@ -65,7 +65,7 @@ Status columns:
 
 | ID | Severity | Target phase | Status | Commits | Test evidence | Review |
 |---|---|---|---|---|---|---|
-| SEC-01 | Critical (cond.) | 1 | Open | — | 1.0-R: XFAIL ×3 | Not reviewed |
+| SEC-01 | Critical (cond.) | 1 | **Closed in code** (1.1-A; not deployed) | `72d0065` | 1.1-A: 3 × XFAIL → PASS (`17` §2.1) | Not reviewed |
 | SEC-02 | Critical | 1 | Open | — | 1.0-R: XFAIL ×9 | Not reviewed |
 | SEC-03 | High | 1 | Open | — | 1.0-R: indirect | Not reviewed |
 | SEC-04 | High | 1 | Open | — | 1.0-R: XFAIL ×4 | Not reviewed |
@@ -76,7 +76,7 @@ Status columns:
 | SEC-09 | High | 1 | Open | — | 1.0-R: XFAIL ×15 (L1–L9, L11; L10 latent) | Not reviewed |
 | SEC-10 | High | 1 | Open | — | 1.0-R: XFAIL ×2 (create, bulk-apply) | Not reviewed |
 | SEC-11 | High (business) | 1 (after BD-01) | Open | — | 1.0-R: OBSERVED (BD-01 probes) | Not reviewed |
-| SEC-12 | Medium | 1 | Open | — | 1.0-R: XFAIL ×5 | Not reviewed |
+| SEC-12 | Medium | 1 | **Closed in code** (1.1-A; not deployed) | `72d0065`, `b13f601` | 1.1-A: 5 × XFAIL → PASS; 2FA/tenant tests (`17` §3) | Not reviewed |
 | SEC-13 | Medium | 1 + data | Open | — | 1.0-R: OBSERVED (BD-09 probes) | Not reviewed |
 | SEC-14 | Medium | 1 | Open | — | 1.0-R: XFAIL ×1 | Not reviewed |
 | SEC-15 | Medium | 1 | Open | — | 1.0-R: XFAIL ×1 | Not reviewed |
@@ -87,11 +87,11 @@ Status columns:
 | SEC-20 | Medium | 1 | Open | — | 1.0-R: OBSERVED (BD-01 probe) | Not reviewed |
 | SEC-21 | Medium | 1 (mutation routes) | Open | — | 1.0-R: XFAIL ×1 (`deletedAt`) | Not reviewed |
 | SEC-22 | Medium | 1 | Open | — | 1.0-R: XFAIL ×1 | Not reviewed |
-| SEC-23 | Low (cond.) | 1 | Open | — | 1.0-R: XFAIL ×2 | Not reviewed |
+| SEC-23 | Low (cond.) | 1 | **Closed in code; deployment gated by BD-02** (production values unverified) | `6011e70` | 1.1-A: 2 × XFAIL → PASS; 6 `AUTH-CFG-*` PASS | Not reviewed |
 | SEC-24 | Low | 1 / 3 | Open | — | 1.0-R: XFAIL ×1 | Not reviewed |
 | SEC-25 | Low | 1 | Open | — | 1.0-R: XFAIL ×1 | Not reviewed |
 | SEC-26 | Info | Backlog | Open | — | 1.0-R: not tested | Not reviewed |
-| **SEC-27** | **Critical** (new) | 1.1 (first) | Open | — | 1.0-R: XFAIL ×2 | Not reviewed |
+| **SEC-27** | **Critical** (new) | 1.1 (first) | **Closed in code** (1.1-A; not deployed) | `e9d6db9` | 1.1-A: 2 × XFAIL → PASS; 25 session tests PASS (`17` §3) | Not reviewed |
 | SEC-28 | High (new) | 1 | Open | — | 1.0-R: XFAIL ×7 | Not reviewed |
 | SEC-29 | Medium (new) | 1 | Open | — | 1.0-R: XFAIL ×1 | Not reviewed |
 | SEC-30 | Medium (new) | 1 | Open | — | 1.0-R: XFAIL ×1 | Not reviewed |
@@ -173,6 +173,20 @@ Status columns:
 | REV-014 | Fixture integrity, modes, qualification, migration backlog | `13` §8; `15` |
 | SEC-27 | Phase 1.1-A proposal only | `14` |
 
+## 6.2 Review items (independent review of Phase 1.0-R, GO WITH MANDATORY CONDITIONS, scope Phase 1.1-A)
+
+| Item | Requirement | Where addressed |
+|---|---|---|
+| REV-015 | Fixture lock ownership; non-owners never touch the instance; cleanup failures fail the run; concurrent-run test | `16` §2; `17` §4; `lib/lock.mjs`, `run.mjs`, `selftest/db-safety.selftest.mjs` |
+| SEC-27 | Verified refresh; full-token HMAC digest; atomic rotation; all writers and readers | `16` §4 |
+| REV-016 | No insecure rollback switch or default-secret bypass | `16` §3, §8; `18` §5; `AUTH-CFG-NO-BYPASS-01` |
+| SEC-23 | Validated, centralized secrets; CSPRNG 2FA | `16` §3 |
+| SEC-01 | No client tenant or membership; concrete DTOs | `16` §5 |
+| SEC-12 / REV-017 | Refresh order; tenant preserved through every flow, including 2FA (no schema change) | `16` §4.3, §6 |
+| REV-018 | Atomic single-use rotation; no account-wide revocation; frontend consistency | `16` §4.4, §7; `FE-SESSION-*` |
+| REV-019 | Membership, tenant, user and session revocation | `16` §4.5, §6 |
+| Session migration | Deployment, user impact, no credential clearing, rollback, rotation, checklist | `18` |
+
 ## 7. Change log
 
 | Date | Commit | Description |
@@ -191,4 +205,11 @@ Status columns:
 | 2026-12-04 | `5713bce` | Phase 1.0-R REV-014: fixture integrity, qualified/blocked areas, extra seed |
 | 2026-12-04 | `6dcd78f` | Phase 1.0-R REV-012/013: approval invariants and coverage-gap tests |
 | 2026-12-04 | `f6f6618` | Phase 1.0-R REV-011: early refusal when the postgres OS user cannot reach the fixture |
-| 2026-12-04 | (this commit) | Docs `13`, `14`, `15`; updates to `04`, `09`, `10`, `12`, PROGRESS |
+| 2026-12-04 | `0e25a6c` | Docs `13`, `14`, `15`; updates to `04`, `09`, `10`, `12`, PROGRESS |
+| 2026-12-04 | `ad357d8` | Phase 1.1-A REV-015: fixture lock ownership and concurrent execution |
+| 2026-12-04 | `6011e70` | Phase 1.1-A SEC-23: centralized, validated JWT configuration; CSPRNG 2FA codes |
+| 2026-12-04 | `e9d6db9` | Phase 1.1-A SEC-27 (REV-016/017/018): verified refresh, HMAC digest, atomic rotation |
+| 2026-12-04 | `72d0065` | Phase 1.1-A SEC-01, SEC-12, REV-019: server-side tenant resolution, per-request membership |
+| 2026-12-04 | `33af114` | Phase 1.1-A REV-018: frontend session consistency on refresh |
+| 2026-12-04 | `b13f601` | Phase 1.1-A SEC-12: displayed tenant kept in sync across tabs |
+| 2026-12-04 | (this commit) | Phase 1.1-A acceptance tests (`09-…`, `10-…`, `90-…`), expectations, manifest; docs `16`, `17`, `18`; updates to `04`, `08`, `12`, `14`, PROGRESS |

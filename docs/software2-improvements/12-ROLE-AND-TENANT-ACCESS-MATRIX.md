@@ -80,7 +80,7 @@ Routes where only the permission path applies (roles not in the list): Agency Ma
 | Tenant staff, single membership (`U_A_HR`, `U_A_RECRUITER`, …) | Role name + permissions | JWT `tenantId` ?? home agency's tenant | Full role access | Denied on the retrofitted paths (`10` §4.2); **reachable through the defects** in `10` §4.1 | |
 | Partner-agency manager (`U_A_AGENCY`, agency A2 in tenant A) | Agency Manager role | Tenant A | Own agency's employees + granted employees (`EmployeeAgencyAccess`) | Through `search`/`driversOnly` (SEC-04) | `EMP-GRANT-01` PASS: `canView` grant honoured, `canView=false` grant hidden |
 | User with the "System Admin" **role**, no `PlatformAdmin` row (`U_A_SYSADMIN`) | Role **name** | Tenant A | Everything (guard bypass) | `?tenantId=` override, delete, log delete, hard delete across tenants (`BD01-*`) | Platform-wide or tenant-only: **BD-01, open** |
-| Multi-membership user (`U_MULTI`, `U_REVOKE`, `U_2FA`) | Memberships in A and B | Selected at `login-v2` / `switch-tenant` | Per selected tenant | Foreign switch denied (401) | Selection lost after refresh and 2FA; **revocation not enforced** until the user logs in again (SEC-12) |
+| Multi-membership user (`U_MULTI`, `U_REVOKE`, `U_2FA`) | Memberships in A and B | Selected at `login-v2` / `switch-tenant` | Per selected tenant | Foreign switch denied (401) | Phase 1.0: selection lost after refresh and 2FA, and revocation not enforced until the next login (SEC-12). **Phase 1.1-A (code):** selection kept through refresh, switch and 2FA; a removed or suspended membership or a suspended tenant is rejected at the next request (`16` §6) |
 | User with only a REMOVED membership in B (`U_A_NOMEMBER`) | Home tenant A | Tenant A | Tenant A | `login-v2` to B denied (401) | Still received a tenant-B document notification (SEC-06 fan-out) |
 | Platform admin (`U_PLATFORM`, `PlatformAdmin` SUPER) | `PlatformAdmin` row | Home agency's tenant | — | Cross-tenant reads (`AUTH-PLATFORM-01`) | Receives document notifications of customer tenants (`BD08-*`; BD-08 open) |
 | Anonymous | — | — | — | Public upload attaches documents to any applicant (SEC-15) | All other tested routes: 401 |
@@ -127,7 +127,9 @@ Additional decision-dependent observations, outside BD-01…BD-10:
 4. Decide whether Finance should read documents, and Read Only should bulk-download documents (§3 rows granted only by role lists).
 5. Decide BD-06 before any workflow-scoping fix, because the fix differs between the two alternatives.
 
-## 7. Coverage matrix (Phase 1.0-R, REV-013)
+## 7. Coverage matrix (Phase 1.0-R, REV-013; auth rows updated in Phase 1.1-A)
+
+**Phase 1.1-A update.** Rows SEC-01, SEC-12, SEC-23 and SEC-27 come from the Phase 1.1-A final run (211 tests, `17`); all other rows are unchanged from Phase 1.0-R. SEC-11 now has 2 PASS / 0 / 5 OBSERVED (`AUTH-PLATFORM-REFRESH-01` added).
 
 Source: `.work/evidence/test-results.json` of the final run (`13` §1). Counts are **tests tagged** with the SEC id. A test can carry several tags, so the counts do not add up to 175. Status vocabulary:
 - **reproduced**: at least one XFAIL;
@@ -141,7 +143,7 @@ Source: `.work/evidence/test-results.json` of the final run (`13` §1). Counts a
 
 | SEC | Tagged tests PASS / XFAIL / OBSERVED | Status | Not covered (and why) |
 |---|---|---|---|
-| SEC-01 | 4 / 3 / 0 | reproduced (conditional on BD-02) | — |
+| SEC-01 | 7 / 0 / 0 | **secure here (Phase 1.1-A)**; was reproduced ×3 | — |
 | SEC-02 | 1 / 9 / 0 | reproduced | — |
 | SEC-03 | 1 / 0 / 0 | indirect (systemic cause); `GUARD-PILOT-01` proves pilot OFF | not a single endpoint |
 | SEC-04 | 7 / 4 / 0 | reproduced (search, `driversOnly`) | — |
@@ -155,8 +157,8 @@ Source: `.work/evidence/test-results.json` of the final run (`13` §1). Counts a
 | SEC-09 L11 | 1 / 3 / 0 | reproduced (people, timeline, overview) | — |
 | SEC-09 L12 | 0 / 0 / 2 | probe (BD-01, BD-06) | verdict depends on the decisions |
 | SEC-10 | 5 / 2 / 1 | reproduced (create, bulk-apply) | **`POST /attendance/bulk`: not testable.** Every body is rejected with 400 because its DTO has no validators and the whitelist strips `records` (probe `BD42-ATT-BULK-UPSERT`; decision BD-42) |
-| SEC-11 | 1 / 0 / 5 | probe (BD-01) | — |
-| SEC-12 | 2 / 6 / 0 | reproduced | — |
+| SEC-11 | 2 / 0 / 5 | probe (BD-01); PlatformAdmin access preserved after refresh (Phase 1.1-A) | — |
+| SEC-12 | 13 / 0 / 0 | **secure here (Phase 1.1-A)**; was reproduced ×5 | cross-tab `/auth/me` sync: no browser test (manual check `18` §7) |
 | SEC-13 | 0 / 0 / 3 | probe (BD-09) | — |
 | SEC-14 | 1 / 1 / 0 | reproduced | — |
 | SEC-15 | 0 / 1 / 0 | reproduced (attach to an applicant) | **photo overwrite path not tested**: it was not in the REV-013 list and has no test yet; it is testable in the fixture and is proposed for the Phase 1.1 storage slice |
@@ -167,11 +169,11 @@ Source: `.work/evidence/test-results.json` of the final run (`13` §1). Counts a
 | SEC-20 | 2 / 1 / 1 | reproduced (`LOG-*`); cross-tenant delete = probe (BD-01) | — |
 | SEC-21 | 3 / 1 / 1 | reproduced (`deletedAt` on employees); `tenantId` stripped (employees, workflows) | **about 55 other unvalidated `@Body()` parameters: static only.** The class is listed in `04` (SEC-21); each body needs a tailored probe with a positive control. Proposed for the Phase 1.1 static guard (`04` §6 step 1) rather than one HTTP test per body |
 | SEC-22 | 0 / 1 / 0 | reproduced | — |
-| SEC-23 | 0 / 2 / 0 | reproduced | 2FA code generation (`Math.random()`): static only (not observable over HTTP) |
+| SEC-23 | 8 / 0 / 0 | **secure here (Phase 1.1-A)**; was reproduced ×2 | 2FA code generation now uses `crypto.randomInt`: static only (not observable over HTTP). Production secret values: BD-02 (not testable here) |
 | SEC-24 | 1 / 1 / 0 | reproduced (live-document guard) | storage purge and contract references: static only |
 | SEC-25 | 0 / 1 / 0 | reproduced | — |
 | SEC-26 | — | static only (informational) | — |
-| SEC-27 | 0 / 2 / 0 | reproduced | plan in `14` |
+| SEC-27 | 27 / 0 / 0 | **secure here (Phase 1.1-A)**; was reproduced ×2 | token-family replay detection: not implemented (Option A, `18` §8) |
 | SEC-28 | 1 / 2 / 1 (+ tests tagged SEC-09) | reproduced | — |
 | SEC-29 … SEC-32 | (tagged under SEC-06/07/20 and the document tests) | reproduced (Phase 1.0) | — |
 | SEC-33 | 0 / 1 / 0 | reproduced (approval bypass via progress PATCH) | — |
