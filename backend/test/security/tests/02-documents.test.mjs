@@ -68,6 +68,9 @@ secTest('DOC-FILE-CROSS-01', { area: 'documents', sec: ['SEC-05'], title: 'other
 });
 
 secTest('DOC-BYENTITY-CROSS-01', { area: 'documents', sec: ['SEC-07'], title: 'documents of a tenant-B employee are not listed by entity' }, async () => {
+  // Positive control: the same route lists the caller's own employee's document.
+  const own = await api('GET', `/documents/entity/EMPLOYEE/${ids.E_A1}`, { token: await A() });
+  need(own.status < 300 && containsId(own.body, ids.D_A1), 'by-entity route does not list the own-tenant document; the probe cannot discriminate');
   const r = await api('GET', `/documents/entity/EMPLOYEE/${ids.E_B1}`, { token: await A() });
   assert.ok(!containsId(r.body, ids.D_B1), 'tenant-B document must not be returned');
 });
@@ -103,6 +106,9 @@ secTest('DOC-BULK-SAME-01', { area: 'documents', sec: ['SEC-05'], title: 'bulk d
 secTest('DOC-BULK-CROSS-01', { area: 'documents', sec: ['SEC-05'], title: 'bulk download does not include the other tenant\'s files' }, async () => {
   const r = await api('POST', '/documents/bulk-download', { token: await A(), body: { ids: [ids.D_A1, ids.D_B1] } });
   if (r.status >= 400) return; // refused entirely: secure
+  // Positive control: the archive must carry the caller's own file, otherwise
+  // "tenant-B file absent" would prove nothing.
+  need(zipContains(r.buffer, 'placeholder D_A1'), 'bulk archive does not contain the own-tenant file; the probe cannot discriminate');
   assert.ok(!zipContains(r.buffer, 'placeholder D_B1'), 'tenant-B file must not be in the archive');
 });
 

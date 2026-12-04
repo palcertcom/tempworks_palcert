@@ -1,7 +1,7 @@
 // Employee scope tests (SEC-04, SEC-07). Property under test: search and
 // driversOnly may only NARROW the caller's scope, never widen it.
 import { after } from 'node:test';
-import { secTest, assert, assertOk, assertDenied } from '../lib/harness.mjs';
+import { secTest, assert, assertOk, assertDenied, need } from '../lib/harness.mjs';
 import { api, ids, tokenFor, listOf } from '../lib/http.mjs';
 import { one, closeDb } from '../lib/db.mjs';
 
@@ -73,6 +73,9 @@ secTest('EMP-EXPORT-CROSS-01', { area: 'employees', sec: ['SEC-04'], title: 'emp
   // xlsx is a zip; the e-mail address of a tenant-B employee must not appear.
   const { readZip } = await import('../lib/zip.mjs');
   const text = readZip(r.buffer).map((e) => e.data.toString('utf8')).join('\n');
+  // Positive control: the export must contain an own-tenant e-mail address,
+  // otherwise "tenant-B address absent" would prove nothing.
+  need(text.includes('e_a1@secfix.test'), 'export does not contain the own-tenant employee e-mail; the probe cannot discriminate');
   assert.ok(!text.includes('e_b1@secfix.test'), 'tenant-B employee exported');
 });
 
