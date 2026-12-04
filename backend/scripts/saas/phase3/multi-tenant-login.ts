@@ -32,6 +32,7 @@ import { AuditLogService } from '../../../src/logs/audit-log.service';
 import { EmailService } from '../../../src/email/email.service';
 import { PlatformAdminAccessService } from '../../../src/saas/platform-admin/platform-admin-access.service';
 import { harnessAuthConfig } from './harness-auth-config';
+import { SessionTokensService } from '../../../src/auth/session-tokens.service';
 
 autoLoadEnv(__filename);
 
@@ -122,7 +123,7 @@ async function main(): Promise<void> {
     const audit = { log: async () => undefined } as unknown as AuditLogService;
     const email = { sendApplicationConfirmation: async () => undefined } as unknown as EmailService;
     const platformAccess = new PlatformAdminAccessService(prisma);
-    const auth = new AuthService(prisma, jwt, config, audit, email, platformAccess, harnessAuthConfig());
+    const auth = new AuthService(prisma, jwt, config, audit, email, platformAccess, new SessionTokensService(jwt, harnessAuthConfig()));
     const tenants = new TenantsService(prisma);
 
     // 1 — schema reachable

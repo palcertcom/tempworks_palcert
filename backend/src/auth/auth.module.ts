@@ -6,6 +6,7 @@ import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { AUTH_CONFIG, getAuthConfig } from './auth-config';
+import { SessionTokensService } from './session-tokens.service';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
 import { EmailModule } from '../email/email.module';
@@ -24,6 +25,7 @@ import { PlatformAdminAccessService } from '../saas/platform-admin/platform-admi
     // invalid configuration. (The unused passport 'jwt-refresh' strategy and
     // its guard were removed: they carried a public default secret.)
     { provide: AUTH_CONFIG, useFactory: getAuthConfig },
+    SessionTokensService,
     JwtStrategy,
     JwtAuthGuard,
     RolesGuard,

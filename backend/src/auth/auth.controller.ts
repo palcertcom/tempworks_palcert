@@ -11,7 +11,6 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
-import { JwtService } from '@nestjs/jwt';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { LoginV2Dto } from './dto/login-v2.dto';
@@ -26,10 +25,7 @@ import { Roles } from '../common/decorators/roles.decorator';
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
-  constructor(
-    private authService: AuthService,
-    private jwtService: JwtService,
-  ) {}
+  constructor(private authService: AuthService) {}
 
   // ---------------------------------------------------------------------------
   // Login — now accepts optional agencyId
@@ -84,7 +80,7 @@ export class AuthController {
   switchTenant(@Body() body: { tenantId: string }, @Req() req: any) {
     const userId = req?.user?.id ?? req?.user?.sub;
     const ip = req.headers['x-forwarded-for'] || req.ip || 'unknown';
-    return this.authService.switchTenant(userId, body.tenantId, ip);
+    return this.authService.switchTenant(userId, body.tenantId, ip, req?.user?.sessionId);
   }
 
   // ---------------------------------------------------------------------------
@@ -111,10 +107,11 @@ export class AuthController {
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refresh access token' })
-  async refresh(@Body() dto: RefreshTokenDto) {
-    const decoded = this.jwtService.decode(dto.refreshToken) as any;
-    if (!decoded?.sub) throw new UnauthorizedException({ code: 'AUTH.INVALID_REFRESH_TOKEN', message: 'Invalid refresh token' });
-    return this.authService.refreshTokens(decoded.sub, dto.refreshToken);
+  refresh(@Body() dto: RefreshTokenDto, @Req() req: any) {
+    // Phase 1.1-A (SEC-27): the token is verified cryptographically inside
+    // refreshTokens before any claim is used; nothing is decoded here.
+    const ip = req.headers['x-forwarded-for'] || req.ip || 'unknown';
+    return this.authService.refreshTokens(dto.refreshToken, ip);
   }
 
   // ---------------------------------------------------------------------------
@@ -144,7 +141,9 @@ export class AuthController {
     @Req() req: any,
   ) {
     const ip = req.headers['x-forwarded-for'] || req.ip || 'unknown';
-    return this.authService.changePassword(userId, dto.currentPassword, dto.newPassword, ip);
+    return this.authService.changePassword(userId, dto.currentPassword, dto.newPassword, ip, {
+      tenantId: req.user?.tenantId, membershipId: req.user?.membershipId,
+    });
   }
 
   // ---------------------------------------------------------------------------

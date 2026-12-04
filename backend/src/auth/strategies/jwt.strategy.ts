@@ -5,7 +5,10 @@ import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PlatformAdminAccessService } from '../../saas/platform-admin/platform-admin-access.service';
-import { AUTH_CONFIG, AuthConfig } from '../auth-config';
+import {
+  ACCESS_TOKEN_AUDIENCE, ACCESS_TOKEN_TYPE, AUTH_CONFIG, AuthConfig, JWT_ALGORITHM, JWT_ISSUER,
+} from '../auth-config';
+import { checkTokenClaims, sessionIdOf } from '../session-tokens.service';
 
 /**
  * True when an error is a database *connectivity* failure (server
@@ -39,14 +42,26 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      // Phase 1.1-A (SEC-23): validated secret, no default.
+      // Phase 1.1-A (SEC-23/SEC-27): validated secret (no default), pinned
+      // algorithm, issuer and access audience. A refresh token (other
+      // secret, other audience) or an old-format token is rejected here.
       secretOrKey: authConfig.accessSecret,
+      algorithms: [JWT_ALGORITHM],
+      issuer: JWT_ISSUER,
+      audience: ACCESS_TOKEN_AUDIENCE,
     });
   }
 
   private readonly logger = new Logger(JwtStrategy.name);
 
   async validate(payload: any) {
+    // Phase 1.1-A (SEC-27): required claims and token type (after the
+    // signature, algorithm, issuer, audience and expiry checks above).
+    try {
+      checkTokenClaims(payload, ACCESS_TOKEN_TYPE);
+    } catch {
+      throw new UnauthorizedException({ code: 'AUTH.INVALID_TOKEN', message: 'Invalid token' });
+    }
     // Use an explicit select instead of SELECT * so a Prisma-generated
     // field that doesn't exist in the database yet (e.g. a column added
     // by a pending migration) can't take every authenticated request
@@ -63,6 +78,8 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
           status: true,
           roleId: true,
           agencyId: true,
+          // Phase 1.1-A (REV-019): current session id (never returned).
+          refreshToken: true,
           role: { select: { name: true } },
           // Phase 3.18 — pull the user's primary tenantId via their agency
           // so dashboard tenant-scope filters work for legacy tokens that
@@ -97,6 +114,12 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
         params: { status: user.status.toLowerCase() },
       });
     }
+    // Phase 1.1-A (REV-019): the access token is valid only while its
+    // session is the user's current session. Logout, password change or
+    // reset, deactivation and a newer login replace or clear it.
+    if (sessionIdOf(user.refreshToken) !== payload.sid) {
+      throw new UnauthorizedException({ code: 'AUTH.SESSION_ENDED', message: 'Session has ended' });
+    }
     // Phase 3.9 — `agencyIsSystem` means "platform admin per
     // PlatformAdmin row". The field name is preserved for downstream
     // compatibility; the column it once derived from has been dropped.
@@ -129,6 +152,8 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       // @tenant-reviewed: phase317-multi-tenant-login
       tenantId:     payload?.tenantId ?? user.agency?.tenantId ?? undefined,
       membershipId: payload?.membershipId,
+      // Phase 1.1-A: login-session id (used by switch-tenant).
+      sessionId: payload.sid,
     };
   }
 }

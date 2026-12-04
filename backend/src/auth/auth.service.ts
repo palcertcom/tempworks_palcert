@@ -1,5 +1,4 @@
 import {
-  Inject,
   Injectable,
   UnauthorizedException,
   BadRequestException,
@@ -13,7 +12,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { PlatformAdminAccessService } from '../saas/platform-admin/platform-admin-access.service';
 import { AuditLogService } from '../logs/audit-log.service';
 import { EmailService } from '../email/email.service';
-import { AUTH_CONFIG, AuthConfig } from './auth-config';
+import { RefreshRejectedError, SessionTokensService } from './session-tokens.service';
+import { checkSessionScope } from './session-scope';
 
 // ---------------------------------------------------------------------------
 // Date helpers (plain JS — no date-fns dependency required)
@@ -37,7 +37,8 @@ export class AuthService {
     // Phase 3.9 — authority now resolved from PlatformAdmin only.
     // @tenant-reviewed: phase390-platform-admin-only-authority
     private platformAdminAccess: PlatformAdminAccessService,
-    @Inject(AUTH_CONFIG) private authConfig: AuthConfig,
+    // Phase 1.1-A (SEC-27): signing, verification and stored digests.
+    private sessionTokens: SessionTokensService,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -323,7 +324,7 @@ export class AuthService {
     // path also enforces tenant membership defensively. Translate ANY 401 from
     // the legacy flow into the same generic message — no information leakage.
     // The tenant + membership context is stamped onto the issued JWT via
-    // `generateTokens` below.
+    // `SessionTokensService.issue` (finalizeLogin).
     try {
       const result = await this.login(
         { email, password: dto.password, agencyId: user.agencyId, tenantId: tenant.id, membershipId: membership.id },
@@ -477,15 +478,16 @@ export class AuthService {
       tenantId: loginTenantId,
     });
 
-    const tokens = await this.generateTokens(
-      user.id, user.email, user.role.name,
-      session?.tenantId ?? (user as any).agency?.tenantId ?? undefined,
-      session?.membershipId,
-    );
-    const refreshTokenHash = await bcrypt.hash(tokens.refreshToken, 10);
+    // Phase 1.1-A (SEC-27): new login session; the stored credential is an
+    // HMAC digest of the full refresh token, bound to the new session id.
+    const tokens = await this.sessionTokens.issue({
+      userId: user.id, email: user.email, role: user.role.name,
+      tenantId: session?.tenantId ?? (user as any).agency?.tenantId ?? undefined,
+      membershipId: session?.membershipId,
+    });
     await this.prisma.user.update({
       where: { id: user.id },
-      data: { refreshToken: refreshTokenHash },
+      data: { refreshToken: tokens.storedCredential },
     });
 
     return {
@@ -555,29 +557,65 @@ export class AuthService {
   // ---------------------------------------------------------------------------
   // Refresh tokens
   // ---------------------------------------------------------------------------
-  async refreshTokens(userId: string, refreshToken: string) {
-    const user = await this.prisma.user.findFirst({
-      where: { id: userId, deletedAt: null },
-      include: { role: true },
-    });
+  /**
+   * Phase 1.1-A (SEC-27, SEC-12, REV-017, REV-018) — refresh in this order:
+   *   1. cryptographic verification (signature, HS256, issuer, refresh
+   *      audience, expiry);  2. claim validation (typ, sub, sid, jti, scope);
+   *   3. user exists, not deleted, ACTIVE;  4. tenant + membership valid in
+   *   the database (no fallback);  5. the stored credential is the current
+   *   one for this session (HMAC digest, constant-time);  6. atomic,
+   *   conditional replacement (exactly one concurrent caller wins);
+   *   7. tokens are returned only after the replacement succeeded.
+   * A rejected request never changes the stored credential, so a losing
+   * concurrent request cannot end the winner's session.
+   */
+  async refreshTokens(refreshToken: string, ipAddress?: string) {
+    let userId: string | undefined;
+    try {
+      const claims = await this.sessionTokens.verifyRefreshToken(refreshToken);       // 1 + 2
+      const user = await this.prisma.user.findFirst({                                  // 3
+        where: { id: claims.sub, deletedAt: null },
+        select: {
+          id: true, email: true, status: true, refreshToken: true,
+          role: { select: { name: true } }, agency: { select: { tenantId: true } },
+        },
+      });
+      if (!user) throw new RefreshRejectedError('user-not-found');
+      userId = user.id;
+      if (user.status !== 'ACTIVE') throw new RefreshRejectedError('user-not-active', user.id);
+      const scope = await checkSessionScope(this.prisma, {                             // 4
+        userId: user.id, homeTenantId: user.agency?.tenantId,
+        tenantId: claims.tenantId, membershipId: claims.membershipId,
+      });
+      if (scope) throw new RefreshRejectedError(scope, user.id);
+      this.sessionTokens.assertCurrentCredential(user.refreshToken, claims, refreshToken, user.id); // 5
 
-    if (!user || !user.refreshToken) {
-      throw new UnauthorizedException({ code: 'AUTH.ACCESS_DENIED', message: 'Access denied' });
+      const next = await this.sessionTokens.issue({
+        userId: user.id, email: user.email, role: user.role.name,
+        tenantId: claims.tenantId, membershipId: claims.membershipId,
+      }, claims.sid);
+      const { count } = await this.prisma.user.updateMany({                            // 6
+        where: { id: user.id, refreshToken: user.refreshToken, deletedAt: null, status: 'ACTIVE' },
+        data: { refreshToken: next.storedCredential },
+      });
+      if (count !== 1) throw new RefreshRejectedError('concurrent-rotation', user.id);
+      return { accessToken: next.accessToken, refreshToken: next.refreshToken };       // 7
+    } catch (err) {
+      if (!(err instanceof RefreshRejectedError)) throw err;
+      const suspectedReuse = err.reason === 'not-current-credential' || err.reason === 'concurrent-rotation';
+      // Audit without any token material. No account-wide revocation on
+      // reuse (REV-018: that would let anyone holding an old token log the
+      // user out); the current session stays valid.
+      await this.auditLog.log({
+        userId: err.userId ?? userId,
+        action: 'REFRESH_REJECTED',
+        entity: 'User',
+        entityId: err.userId ?? userId ?? 'unknown',
+        changes: { reason: err.reason, ...(suspectedReuse ? { suspectedReuse: true } : {}) },
+        ipAddress,
+      }).catch(() => undefined);
+      throw new UnauthorizedException({ code: 'AUTH.INVALID_REFRESH_TOKEN', message: 'Invalid refresh token' });
     }
-
-    const tokenMatches = await bcrypt.compare(refreshToken, user.refreshToken);
-    if (!tokenMatches) {
-      throw new UnauthorizedException({ code: 'AUTH.ACCESS_DENIED', message: 'Access denied' });
-    }
-
-    const tokens = await this.generateTokens(user.id, user.email, user.role.name);
-    const refreshTokenHash = await bcrypt.hash(tokens.refreshToken, 10);
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: { refreshToken: refreshTokenHash },
-    });
-
-    return tokens;
   }
 
   // ---------------------------------------------------------------------------
@@ -588,6 +626,7 @@ export class AuthService {
     currentPassword: string,
     newPassword: string,
     ipAddress?: string,
+    session?: { tenantId?: string; membershipId?: string },
   ) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new UnauthorizedException({ code: 'AUTH.USER_NOT_FOUND', message: 'User not found' });
@@ -615,6 +654,9 @@ export class AuthService {
         passwordHash: newHash,
         passwordChangedAt: new Date(),
         passwordExpiresAt: addDays(new Date(), 30),
+        // Phase 1.1-A (SEC-27/REV-019): end every existing session (refresh
+        // and, through the session id, access tokens).
+        refreshToken: null,
       },
     });
 
@@ -635,7 +677,28 @@ export class AuthService {
       )
       .catch(() => undefined);
 
-    return { message: 'Password changed successfully' };
+    // The caller proved the current password: give them a fresh session so
+    // they stay signed in on this device. Same tenant scope as the caller's
+    // session, re-validated against the database.
+    const fresh = await this.openSessionAfterPasswordChange(userId, session);
+    return { message: 'Password changed successfully', ...fresh };
+  }
+
+  private async openSessionAfterPasswordChange(userId: string, session?: { tenantId?: string; membershipId?: string }) {
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId, deletedAt: null, status: 'ACTIVE' },
+      select: { id: true, email: true, role: { select: { name: true } }, agency: { select: { tenantId: true } } },
+    });
+    if (!user) return {};
+    const tenantId = session?.tenantId ?? user.agency?.tenantId ?? undefined;
+    const membershipId = session?.membershipId;
+    if (await checkSessionScope(this.prisma, { userId, homeTenantId: user.agency?.tenantId, tenantId, membershipId })) return {};
+    const tokens = await this.sessionTokens.issue({ userId, email: user.email, role: user.role.name, tenantId, membershipId });
+    const { count } = await this.prisma.user.updateMany({
+      where: { id: userId, refreshToken: null, deletedAt: null, status: 'ACTIVE' },
+      data: { refreshToken: tokens.storedCredential },
+    });
+    return count === 1 ? { accessToken: tokens.accessToken, refreshToken: tokens.refreshToken } : {};
   }
 
   // ---------------------------------------------------------------------------
@@ -796,15 +859,18 @@ export class AuthService {
       )
       .catch(() => undefined);
 
-    const tokens = await this.generateTokens(
-      activationToken.user.id,
-      activationToken.user.email,
-      activationToken.user.role.name,
-    );
-    const refreshTokenHash = await bcrypt.hash(tokens.refreshToken, 10);
+    const homeTenantId = (await this.prisma.user.findUnique({
+      where: { id: activationToken.userId }, select: { agency: { select: { tenantId: true } } },
+    }))?.agency?.tenantId ?? undefined;
+    const tokens = await this.sessionTokens.issue({
+      userId: activationToken.user.id,
+      email: activationToken.user.email,
+      role: activationToken.user.role.name,
+      tenantId: homeTenantId,
+    });
     await this.prisma.user.update({
       where: { id: activationToken.userId },
-      data: { refreshToken: refreshTokenHash, lastLoginAt: new Date() },
+      data: { refreshToken: tokens.storedCredential, lastLoginAt: new Date() },
     });
 
     return {
@@ -1101,7 +1167,7 @@ export class AuthService {
   // when the user has no active membership in the requested tenant.
   // @tenant-reviewed: phase317-multi-tenant-login
   // ---------------------------------------------------------------------------
-  async switchTenant(userId: string, tenantId: string, ipAddress?: string) {
+  async switchTenant(userId: string, tenantId: string, ipAddress?: string, sessionId?: string) {
     const user = await this.prisma.user.findFirst({
       where: { id: userId, deletedAt: null, status: 'ACTIVE' },
       include: { role: true },
@@ -1116,11 +1182,18 @@ export class AuthService {
       throw new UnauthorizedException({ code: 'AUTH.TENANT_MEMBERSHIP_REQUIRED' });
     }
 
-    const tokens = await this.generateTokens(
-      user.id, user.email, user.role.name, tenantId, membership.id,
-    );
-    const refreshTokenHash = await bcrypt.hash(tokens.refreshToken, 10);
-    await this.prisma.user.update({ where: { id: user.id }, data: { refreshToken: refreshTokenHash } });
+    // Phase 1.1-A (SEC-27): same login session (sid), new tenant scope. The
+    // replacement is conditional on the caller's session still being the
+    // current one (a concurrent logout or newer login wins).
+    if (!sessionId) throw new UnauthorizedException({ code: 'AUTH.SESSION_ENDED' });
+    const tokens = await this.sessionTokens.issue({
+      userId: user.id, email: user.email, role: user.role.name, tenantId, membershipId: membership.id,
+    }, sessionId);
+    const { count } = await this.prisma.user.updateMany({
+      where: { id: user.id, deletedAt: null, status: 'ACTIVE', refreshToken: { startsWith: `rt1$${sessionId}$` } },
+      data: { refreshToken: tokens.storedCredential },
+    });
+    if (count !== 1) throw new UnauthorizedException({ code: 'AUTH.SESSION_ENDED' });
 
     await this.auditLog.log({
       userId, userEmail: user.email, action: 'TENANT_SWITCH', entity: 'User',
@@ -1139,36 +1212,5 @@ export class AuthService {
       tenantId,
       membershipId: membership.id,
     };
-  }
-
-  // ---------------------------------------------------------------------------
-  // Token generation
-  // ---------------------------------------------------------------------------
-  private async generateTokens(
-    userId: string,
-    email: string,
-    role: string,
-    tenantId?: string,
-    membershipId?: string,
-  ) {
-    // Phase 3.17 — JWT now carries the active tenant + membership so
-    // tenant-aware routes can authorise without a second DB hop.
-    // @tenant-reviewed: phase317-multi-tenant-login
-    const payload: Record<string, any> = { sub: userId, email, role };
-    if (tenantId)     payload.tenantId     = tenantId;
-    if (membershipId) payload.membershipId = membershipId;
-
-    const [accessToken, refreshToken] = await Promise.all([
-      this.jwtService.signAsync(payload, {
-        secret: this.authConfig.accessSecret,
-        expiresIn: this.authConfig.accessExpiresIn,
-      }),
-      this.jwtService.signAsync(payload, {
-        secret: this.authConfig.refreshSecret,
-        expiresIn: this.authConfig.refreshExpiresIn,
-      }),
-    ]);
-
-    return { accessToken, refreshToken };
   }
 }
