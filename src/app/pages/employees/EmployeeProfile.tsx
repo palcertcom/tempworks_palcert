@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { toast } from 'sonner';
 import { confirm } from '../../components/ui/ConfirmDialog';
 import { employeesApi, documentsApi, settingsApi, employeeWorkflowApi, agenciesApi, workflowApi, tenantsApi, getCurrentUser } from '../../services/api';
+import { downloadProtectedDocument } from '../../services/protectedFiles';
 import { usePermissions } from '../../hooks/usePermissions';
 import { FinancialRecordsTab } from '../../components/finance/FinancialRecordsTab';
 import { ApplicationDataView } from '../../components/applicants/ApplicationDataView';
@@ -28,8 +29,6 @@ import { Checkbox } from '../../components/ui/checkbox';
 import { formatPhoneDisplay } from '../../data/phoneCodes';
 import { getDocumentDisplayName } from '../../utils/documentDisplay';
 import { ProfileNotesList } from '../../components/profile-notes/ProfileNotesList';
-
-const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1').replace('/api/v1', '');
 
 export function EmployeeProfile() {
   const { id } = useParams();
@@ -892,10 +891,8 @@ export function EmployeeProfile() {
                             </Button>
                           )
                         )}
-                        <Button variant="ghost" size="sm" asChild>
-                          <a href={`${doc.fileUrl?.startsWith('http') ? '' : API_BASE}${doc.fileUrl}`} target="_blank" rel="noopener noreferrer" download>
-                            <Download className="w-4 h-4 me-1" />{t('pages:employees.profile.documents.download')}
-                          </a>
+                        <Button variant="ghost" size="sm" onClick={() => downloadProtectedDocument(doc)}>
+                          <Download className="w-4 h-4 me-1" />{t('pages:employees.profile.documents.download')}
                         </Button>
                         <Button variant="ghost" size="sm" asChild>
                           <Link to={`/dashboard/documents/${doc.id}`}>{t('pages:employees.profile.documents.view')}</Link>

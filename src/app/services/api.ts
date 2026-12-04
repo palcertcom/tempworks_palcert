@@ -380,6 +380,7 @@ export async function apiFetch<T = any>(
   options: RequestInit = {},
   isRetry = false,
   retryContext: SessionContext | null = null,
+  responseKind: 'json' | 'blob' = 'json',
 ): Promise<T> {
   // Phase 1.1-B (REV-021): the session context this request belongs to,
   // captured once, before any refresh. A retry carries the original one.
@@ -471,7 +472,7 @@ export async function apiFetch<T = any>(
     }
     await refreshPromise;
     if (!sameContext(ctx, currentSessionContext())) throw sessionChanged();
-    return apiFetch<T>(path, options, true, ctx);
+    return apiFetch<T>(path, options, true, ctx, responseKind);
   }
 
   if (!response.ok) {
@@ -483,6 +484,12 @@ export async function apiFetch<T = any>(
       error: errorData.error,
     };
     throw error;
+  }
+
+  // Phase 1.1-C (REV-026): authorised file bytes (see protectedFiles.ts).
+  if (responseKind === 'blob') {
+    const blob = await response.blob();
+    return { blob, contentType: response.headers.get('Content-Type') || blob.type || '', disposition: response.headers.get('Content-Disposition') || '' } as unknown as T;
   }
 
   // Handle no-content responses

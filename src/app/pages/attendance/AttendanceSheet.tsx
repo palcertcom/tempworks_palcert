@@ -42,14 +42,11 @@ import {
 } from '../../components/ui/dialog';
 import { Textarea } from '../../components/ui/textarea';
 import { attendanceApi, companyProfilesApi, documentsApi, settingsApi } from '../../services/api';
+import { downloadProtectedDocument } from '../../services/protectedFiles';
 import { usePermissions } from '../../hooks/usePermissions';
 import { confirm } from '../../components/ui/ConfirmDialog';
 
 // ─── Constants ─────────────────────────────────────────────────────────────────
-
-// Strip the `/api/v1` suffix so we can build a direct link to a stored
-// file (served statically by the backend at its raw fileUrl path).
-const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1').replace('/api/v1', '');
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -1637,15 +1634,10 @@ export function AttendanceSheet({ employeeId: propEmployeeId, hideBackButton = f
                         <span className="truncate">{d.name}</span>
                         <div className="flex items-center gap-2 shrink-0">
                           {d.fileUrl && (
-                            <a
-                              href={`${d.fileUrl?.startsWith('http') ? '' : API_BASE}${d.fileUrl}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              download
-                              className="text-xs text-blue-600 hover:underline inline-flex items-center gap-0.5"
-                            >
+                            <button type="button" onClick={() => downloadProtectedDocument(d)}
+                              className="text-xs text-blue-600 hover:underline inline-flex items-center gap-0.5">
                               <Download className="w-3 h-3" />{t('attendance.docs.download', { defaultValue: 'Download' })}
-                            </a>
+                            </button>
                           )}
                           <Link to={`/dashboard/documents/${d.id}`} className="text-xs text-blue-600 hover:underline">
                             {t('attendance.docs.view', { defaultValue: 'View' })}

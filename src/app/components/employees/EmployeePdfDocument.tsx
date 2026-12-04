@@ -7,6 +7,7 @@ import { Document, Page, Text, View, StyleSheet, Image, pdf } from '@react-pdf/r
 import { PDFDocument } from 'pdf-lib';
 import i18n from '../../../i18n';
 import { formatDate } from '../../../i18n/formatters';
+import { fetchProtectedFile } from '../../services/protectedFiles';
 
 const tp = (k: string, opts?: Record<string, unknown>): string =>
   i18n.t(`employees.pdf.${k}`, { ns: 'pages', ...(opts ?? {}) }) as string;
@@ -170,8 +171,9 @@ export async function buildEmployeePdfBlob(employee: any, documents: any[] = [])
 
   for (const doc of documents) {
     try {
-      const res = await fetch(`${doc.fileUrl?.startsWith('http') ? '' : API_BASE}${doc.fileUrl}`);
-      const bytes = await res.arrayBuffer();
+      // Phase 1.1-C (REV-026): authorised file route, never the stored locator.
+      const file = await fetchProtectedFile({ kind: 'document', id: doc.id });
+      const bytes = await file.blob.arrayBuffer();
       const mime = doc.mimeType ?? '';
       if (mime === 'application/pdf') {
         const docPdf = await PDFDocument.load(bytes, { ignoreEncryption: true });

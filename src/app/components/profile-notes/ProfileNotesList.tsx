@@ -5,6 +5,7 @@ import {
   type ProfileNote, type ProfileNoteOwner, type ProfileNoteCategory,
   type ProfileNotePriority, type ProfileNoteStatus,
 } from '../../services/api';
+import { openProtectedFileOrToast } from '../../services/protectedFiles';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Input } from '../ui/input';
@@ -255,14 +256,14 @@ export function ProfileNotesList({ ownerType, ownerId, canWrite = true }: Props)
                       {note.attachments.map(att => (
                         <li key={att.id} className="flex items-center gap-2 text-xs bg-muted/50 rounded px-2 py-1">
                           <Paperclip className="w-3 h-3 shrink-0" />
-                          <a href={att.fileUrl} target="_blank" rel="noopener noreferrer"
+                          <button type="button" onClick={() => openProtectedFileOrToast({ kind: 'profile-note-attachment', attachmentId: att.id }, { filename: att.fileName })}
                              className="flex-1 truncate hover:underline" title={att.fileName}>
                             {att.fileName}
-                          </a>
+                          </button>
                           <span className="text-muted-foreground whitespace-nowrap">{humanFileSize(att.fileSize)}</span>
-                          <a href={att.fileUrl} target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground" title="Open">
+                          <button type="button" onClick={() => openProtectedFileOrToast({ kind: 'profile-note-attachment', attachmentId: att.id }, { filename: att.fileName })} className="text-muted-foreground hover:text-foreground" title="Open">
                             <Download className="w-3 h-3" />
-                          </a>
+                          </button>
                           {canWrite && (
                             <button onClick={() => handleRemoveAttachment(note, att.id)} className="text-red-400 hover:text-red-600" title="Remove">
                               <Trash2 className="w-3 h-3" />

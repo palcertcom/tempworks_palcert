@@ -21,6 +21,7 @@ import {
 import { toast } from 'sonner';
 import { confirm } from '../../components/ui/ConfirmDialog';
 import { documentsApi, settingsApi } from '../../services/api';
+import { downloadProtectedDocument } from '../../services/protectedFiles';
 import { apiError } from '../../../i18n/apiError';
 import { usePermissions } from '../../hooks/usePermissions';
 import { formatDate } from '../../../i18n/formatters';
@@ -31,14 +32,7 @@ import { useTenantSyncVersion } from '../../contexts/TenantSyncContext';
 import { useSuperUserTenantFilter } from '../../hooks/useSuperUserTenantFilter';
 import { TenantFilterSelect } from '../../components/ui/tenant-filter-select';
 
-const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1').replace('/api/v1', '');
-const getFileUrl = (fileUrl: string) => {
-  if (!fileUrl) return '';
-  if (fileUrl.search(/https?:\/\/.*?(https?:\/\/)/) !== -1) {
-    return fileUrl.slice(fileUrl.indexOf('http', 1));
-  }
-  return /^https?:\/\//i.test(fileUrl) ? fileUrl : `${API_BASE}${fileUrl}`;
-};
+
 
 // `labelKey` is resolved against `documents.compliance.statusOptions.<KEY>`
 // at render time. Keeping value as the canonical enum string preserves the
@@ -941,10 +935,8 @@ export function DocumentsCompliance() {
                               <RefreshCw className="w-3 h-3 me-1" />{tDC('renew')}
                             </Button>
                           )}
-                          <Button size="sm" variant="ghost" className="h-7 w-7 p-0" asChild title={tDC('download')}>
-                            <a href={getFileUrl(doc.fileUrl)} target="_blank" rel="noopener noreferrer" aria-label={tDC('download')}>
-                              <Download className="w-3.5 h-3.5" />
-                            </a>
+                          <Button size="sm" variant="ghost" className="h-7 w-7 p-0" title={tDC('download')} aria-label={tDC('download')} onClick={() => downloadProtectedDocument(doc)}>
+                            <Download className="w-3.5 h-3.5" />
                           </Button>
                           {can('documents', 'read') && (
                             <Button size="sm" variant="ghost" className="h-7 w-7 p-0" asChild title={tDC('view')}>

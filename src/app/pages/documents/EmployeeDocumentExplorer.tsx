@@ -16,6 +16,7 @@ import { useSuperUserTenantFilter } from '../../hooks/useSuperUserTenantFilter';
 import { TenantFilterSelect } from '../../components/ui/tenant-filter-select';
 import { toast } from 'sonner';
 import { employeesApi, agenciesApi, documentsApi, applicantsApi } from '../../services/api';
+import { downloadProtectedDocument } from '../../services/protectedFiles';
 import { FilterSystem, Column, FilterRule, FilterPreset } from '../../components/filters/FilterSystem';
 import { formatDate } from '../../../i18n/formatters';
 import { DateInput } from '../../components/ui/date-input';
@@ -182,13 +183,7 @@ function sortBy<T>(data: T[], key: keyof T | ((x: T) => any), order: SortOrder):
 }
 
 const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1').replace('/api/v1', '');
-const getFileUrl = (fileUrl: string) => {
-  if (!fileUrl) return '';
-  if (fileUrl.search(/https?:\/\/.*?(https?:\/\/)/) !== -1) {
-    return fileUrl.slice(fileUrl.indexOf('http', 1));
-  }
-  return /^https?:\/\//i.test(fileUrl) ? fileUrl : `${API_BASE}${fileUrl}`;
-};
+
 
 const employeeColumns: Column[] = [
   { id: 'name', label: 'Employee Name', type: 'text' },
@@ -984,10 +979,8 @@ export function EmployeeDocumentExplorer() {
                                 <Eye className="w-4 h-4" />
                               </Link>
                             </Button>
-                            <Button size="sm" variant="ghost" asChild>
-                              <a href={getFileUrl(doc.fileUrl)} target="_blank" rel="noopener noreferrer" download>
-                                <Download className="w-4 h-4 me-1" />{tDX('downloadAction')}
-                              </a>
+                            <Button size="sm" variant="ghost" onClick={() => downloadProtectedDocument(doc)}>
+                              <Download className="w-4 h-4 me-1" />{tDX('downloadAction')}
                             </Button>
                           </div>
                         </td>
@@ -1328,10 +1321,8 @@ export function EmployeeDocumentExplorer() {
                           {appDocsCols.uploadDate     && <td className="p-4 text-sm">{doc.createdAt ? formatDate(doc.createdAt) : '-'}</td>}
                           {appDocsCols.fileSize       && <td className="p-4 text-sm text-muted-foreground">{doc.fileSize != null ? tDX('fileSizeKb', { kb: (doc.fileSize / 1024).toFixed(1) }) : '-'}</td>}
                           <td className="p-4">
-                            <Button size="sm" variant="ghost" asChild>
-                              <a href={getFileUrl(doc.fileUrl)} target="_blank" rel="noopener noreferrer" download>
-                                <Download className="w-4 h-4 me-1" />{tDX('downloadAction')}
-                              </a>
+                            <Button size="sm" variant="ghost" onClick={() => downloadProtectedDocument(doc)}>
+                              <Download className="w-4 h-4 me-1" />{tDX('downloadAction')}
                             </Button>
                           </td>
                         </tr>

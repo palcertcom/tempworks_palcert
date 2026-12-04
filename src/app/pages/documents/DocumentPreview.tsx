@@ -13,32 +13,15 @@ import {
 import { toast } from 'sonner';
 import { confirm } from '../../components/ui/ConfirmDialog';
 import { documentsApi } from '../../services/api';
+import { openProtectedFile, useProtectedFileUrl } from '../../services/protectedFiles';
 import { usePermissions } from '../../hooks/usePermissions';
 import { apiError } from '../../../i18n/apiError';
 import { formatDate, formatDateTime } from '../../../i18n/formatters';
 import { getDocumentDisplayName } from '../../utils/documentDisplay';
 import { ErrorBanner } from '../../components/ui/error-banner';
 
-const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1').replace('/api/v1', '');
-/**
- * Build a fetchable URL from whatever shape the DB has.
- *  - Already-absolute URLs are returned as-is.
- *  - Legacy malformed values like
- *      "https://api.example.comhttps://spaces.example.com/foo.jpg"
- *    (an older bug saved API_BASE + absolute URL into the DB) are
- *    repaired by stripping everything before the second protocol.
- *  - Bare paths get the API base prepended.
- */
-const getFileUrl = (fileUrl: string) => {
-  if (!fileUrl) return '';
-  // Repair legacy double-prefix rows.
-  const dbl = fileUrl.search(/https?:\/\/.*?(https?:\/\/)/);
-  if (dbl !== -1) {
-    return fileUrl.slice(fileUrl.indexOf('http', 1));
-  }
-  return /^https?:\/\//i.test(fileUrl) ? fileUrl : `${API_BASE}${fileUrl}`;
-};
-
+// Phase 1.1-C (REV-026): confidential document bytes come only from the
+// authorised file route (protectedFiles.ts), never from the stored locator.
 export function DocumentPreview() {
   const { t } = useTranslation('pages');
   const { t: tc } = useTranslation('common');
@@ -50,6 +33,16 @@ export function DocumentPreview() {
   const [loading, setLoading]   = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
+
+  // Phase 1.1-C (REV-026): preview bytes through the authorised file route.
+  const previewable = !!document?.fileUrl && !!id
+    && (document?.mimeType === 'application/pdf' || String(document?.mimeType ?? '').startsWith('image/'));
+  const preview = useProtectedFileUrl(previewable ? { kind: 'document', id: id! } : null);
+  const downloadFile = () => {
+    if (!id) return;
+    openProtectedFile({ kind: 'document', id }, { download: true, filename: document?.name })
+      .catch((e) => toast.error(apiError(e)));
+  };
 
   // Rejection dialog
   const [rejectOpen, setRejectOpen]       = useState(false);
@@ -173,10 +166,8 @@ export function DocumentPreview() {
               </Link>
             </Button>
           )}
-          <Button variant="outline" asChild>
-            <a href={getFileUrl(document.fileUrl)} target="_blank" rel="noopener noreferrer" download>
-              <Download className="w-4 h-4 me-2" />Download
-            </a>
+          <Button variant="outline" onClick={downloadFile} disabled={!document.fileUrl}>
+            <Download className="w-4 h-4 me-2" />Download
           </Button>
           {canDelete('documents') && (
             <Button
@@ -194,27 +185,27 @@ export function DocumentPreview() {
         {/* Preview pane */}
         <div className="col-span-2">
           <Card className="h-[600px] flex items-center justify-center overflow-hidden">
-            {isImage ? (
+            {preview.url && isImage ? (
               <img
-                src={getFileUrl(document.fileUrl)}
+                src={preview.url}
                 alt={document.name}
                 className="max-h-full max-w-full object-contain"
               />
-            ) : document.mimeType === 'application/pdf' ? (
+            ) : preview.url && document.mimeType === 'application/pdf' ? (
               <iframe
-                src={getFileUrl(document.fileUrl)}
+                src={preview.url}
                 title={document.name}
                 className="w-full h-full"
               />
+            ) : preview.loading ? (
+              <p className="text-muted-foreground">{t('documents.preview.loading')}</p>
             ) : (
               <div className="text-center">
                 <FileText className="w-24 h-24 mx-auto text-muted-foreground mb-4" />
                 <p className="text-muted-foreground">{t('documents.preview.previewNotAvailable')}</p>
                 <p className="text-sm text-muted-foreground mt-2">{getDocumentDisplayName(document.name, document.documentType?.name)}</p>
-                <Button variant="outline" className="mt-4" asChild>
-                  <a href={getFileUrl(document.fileUrl)} target="_blank" rel="noopener noreferrer" download>
-                    <Download className="w-4 h-4 me-2" />{t('documents.preview.downloadToView')}
-                  </a>
+                <Button variant="outline" className="mt-4" onClick={downloadFile} disabled={!document.fileUrl}>
+                  <Download className="w-4 h-4 me-2" />{t('documents.preview.downloadToView')}
                 </Button>
               </div>
             )}

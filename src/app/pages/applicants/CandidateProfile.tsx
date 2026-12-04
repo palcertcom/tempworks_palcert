@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { usePermissions } from '../../hooks/usePermissions';
 import { getCurrentUser, applicantsApi, documentsApi, settingsApi, employeeWorkflowApi, agenciesApi, workflowApi } from '../../services/api';
+import { downloadProtectedDocument } from '../../services/protectedFiles';
 import { apiError } from '../../../i18n/apiError';
 import { enumLabel } from '../../../i18n/enumLabel';
 import { formatDate } from '../../../i18n/formatters';
@@ -1304,14 +1305,11 @@ export function CandidateProfile() {
                         <Badge variant="outline" className={docStatusClass(doc.status)}>
                           {enumLabel('documentStatus', doc.status)}
                         </Badge>
-                        <a
-                          href={`${doc.fileUrl?.startsWith('http') ? '' : API_BASE}${doc.fileUrl}`}
-                          target="_blank" rel="noopener noreferrer"
+                        <button type="button" onClick={() => downloadProtectedDocument(doc)}
                           className="inline-flex items-center gap-1 text-sm px-2 py-1 rounded hover:bg-muted transition-colors"
-                          title={t('pages:applicants.profile.documentsTab.downloadTitle')}
-                        >
+                          title={t('pages:applicants.profile.documentsTab.downloadTitle')}>
                           <Download className="w-4 h-4" />
-                        </a>
+                        </button>
                         {doc.status === 'PENDING' && can('documents', 'verify') && (
                           <>
                             <Button size="sm" className="bg-emerald-500 hover:bg-emerald-600 text-white h-7 px-2" onClick={() => handleApproveDoc(doc)} disabled={verifyingDocId === doc.id}>

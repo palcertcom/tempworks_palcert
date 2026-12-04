@@ -31,14 +31,13 @@ import { Label } from '../ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { toast } from 'sonner';
 import { financeApi, usersApi, getAccessToken } from '../../services/api';
+import { openProtectedFileOrToast } from '../../services/protectedFiles';
 import { formatCurrency, formatDate, formatDateTime, formatNumber } from '../../../i18n/formatters';
 import { apiError } from '../../../i18n/apiError';
 import { useValidationErrors } from '../../../i18n/useValidationErrors';
 import { FieldError } from '../ui/field-error';
 import { ValidationSummary } from '../ui/validation-summary';
 import { DateInput } from '../ui/date-input';
-
-const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1').replace('/api/v1', '');
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -825,14 +824,10 @@ export function FinancialRecordsTab({ entityType, entityId, entityName, canWrite
                                   <div key={att.id} className="flex items-center justify-between gap-2 p-2 border rounded bg-white">
                                     <div className="flex items-center gap-2 min-w-0">
                                       <FileText className="w-4 h-4 text-muted-foreground shrink-0" />
-                                      <a
-                                        href={`${att.fileUrl?.startsWith('http') ? '' : API_BASE}${att.fileUrl}`}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="text-xs text-blue-600 hover:underline truncate"
-                                      >
+                                      <button type="button" onClick={() => openProtectedFileOrToast({ kind: 'finance-attachment', recordId: rec.id, attachmentId: att.id }, { filename: att.name })}
+                                        className="text-xs text-blue-600 hover:underline truncate">
                                         {att.name}
-                                      </a>
+                                      </button>
                                     </div>
                                     {canWrite && (
                                       <Button
@@ -1152,8 +1147,8 @@ export function FinancialRecordsTab({ entityType, entityId, entityName, canWrite
                       <div key={att.id} className="flex items-center justify-between gap-2 p-2 border rounded bg-muted/20 text-xs">
                         <div className="flex items-center gap-2 min-w-0">
                           <FileText className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                          <a href={`${att.fileUrl?.startsWith('http') ? '' : API_BASE}${att.fileUrl}`} target="_blank" rel="noreferrer"
-                            className="text-blue-600 hover:underline truncate">{att.name}</a>
+                          <button type="button" onClick={() => openProtectedFileOrToast({ kind: 'finance-attachment', recordId: editRecord.id, attachmentId: att.id }, { filename: att.name })}
+                            className="text-blue-600 hover:underline truncate">{att.name}</button>
                         </div>
                         <Button size="icon" variant="ghost" className="h-5 w-5 text-red-400 shrink-0"
                           onClick={() => handleRemoveAttachment(editRecord.id, att.id)}>
