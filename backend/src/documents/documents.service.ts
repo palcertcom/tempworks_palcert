@@ -1,5 +1,5 @@
 import {
-  Injectable, NotFoundException, BadRequestException, ConflictException, Logger, Optional, Inject, forwardRef, HttpException,
+  Injectable, NotFoundException, BadRequestException, ConflictException, ForbiddenException, Logger, Optional, Inject, forwardRef, HttpException,
 } from '@nestjs/common';
 import AdmZip = require('adm-zip');
 import { PrismaService } from '../prisma/prisma.service';
@@ -21,9 +21,17 @@ import { assertDocumentMetadata } from './document-metadata-rules';
 import { ContractsService } from '../contracts/contracts.service';
 import { publicApplicationMaxUploads } from '../applicants/public-application-capability';
 import { decodeUploadFilename } from '../common/storage/multer.config';
+import { contentMatchesDeclared, photoMimeOf } from '../common/storage/content-sniff';
 import {
   DocumentAccessPolicy, DocumentCaller, DocumentPrincipal, OWNER_ENTITY_TYPES, actorIdOf } from './document-access.policy';
 import { DOCUMENT_EDITABLE_FIELDS, UpdateDocumentMetadataDto } from './dto/update-document-metadata.dto';
+
+/** Phase 1.2 (REV-034): an application still in its public-submission lifecycle. */
+const PUBLIC_UPLOAD_LIFECYCLE = { deletedAt: null, tier: 'LEAD' as any, status: 'NEW' as any };
+const publicPhotoAlreadySet = () => new ConflictException({
+  code: 'DOCUMENT.PUBLIC_PHOTO_ALREADY_SET',
+  message: 'The application photo has already been uploaded',
+});
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -490,11 +498,25 @@ export class DocumentsService {
     if (!UUID_RE.test(entityId ?? '')) {
       throw new NotFoundException({ code: 'DOCUMENT.ENTITY_NOT_FOUND', message: 'Applicant not found', params: { entityId } });
     }
+    // Phase 1.2 (REV-034): the capability only covers an application that is
+    // still in its public-submission lifecycle (a LEAD in status NEW).
+    // Anything else answers like a missing applicant. The document inherits
+    // the applicant's tenant exactly (BD-03: never an implicit master
+    // tenant). A legacy pilot-off submission without a job ad has no tenant;
+    // that existing public-apply behaviour is preserved and recorded as a
+    // residual (docs/tempworks-improvements/27).
     const applicantOwner = await this.legacyPrisma.applicant.findFirst({
-      where: { id: entityId, deletedAt: null }, select: { id: true, tenantId: true },
+      where: { id: entityId, ...PUBLIC_UPLOAD_LIFECYCLE }, select: { id: true, tenantId: true },
     });
     if (!applicantOwner) {
       throw new NotFoundException({ code: 'DOCUMENT.ENTITY_NOT_FOUND', message: 'Applicant not found', params: { entityId } });
+    }
+    // Phase 1.2 (REV-034): the bytes must really be the declared file type
+    // (magic bytes), checked before any storage write.
+    const isPhoto = !!documentTypeName?.toLowerCase().includes('photo');
+    const photoMime = isPhoto ? photoMimeOf(file.buffer) : null;
+    if (isPhoto ? !photoMime : !contentMatchesDeclared(file.buffer, file.mimetype)) {
+      throw new BadRequestException({ code: 'DOCUMENT.CONTENT_TYPE_MISMATCH', message: 'The file content does not match an accepted file type' });
     }
     // Profile photo short-circuit ─────────────────────────────────────────
     // The public /apply form uploads the applicant's profile photo via
@@ -505,7 +527,7 @@ export class DocumentsService {
     // first-available fallback below mis-classifies the photo as the
     // oldest type (typically Passport), producing a ghost entry in the
     // Documents tab like "Profile Photo · Passport".
-    if (documentTypeName?.toLowerCase().includes('photo')) {
+    if (isPhoto) {
       // Phase 2.21 — when an ALS tenant IS attached (rare for the
       // public flow), validate the applicant belongs to it before
       // touching storage. When no ALS tenant, the pilot scope is
@@ -515,14 +537,36 @@ export class DocumentsService {
         const owner = await this.prisma.applicant.findFirst({ where: { id: entityId, ...t }, select: { id: true } }); // @tenant-reviewed: phase221-storage-guard
         if (!owner) throw new NotFoundException({ code: 'DOCUMENT.ENTITY_NOT_FOUND', message: `Applicant ${entityId} not found`, params: { entityId } });
       }
+      // Phase 1.2 (REV-034): ONE photo per public application. The public
+      // form sets the photo once, right after submit; the capability cannot
+      // replace it (bounded object creation). Checked before the write and
+      // enforced atomically by the conditional update: of two concurrent
+      // first uploads exactly one sets the photo; the loser's NEW object is
+      // removed. The existing (historical) photo object is never deleted.
+      const current = await this.legacyPrisma.applicant.findFirst({ where: { id: entityId }, select: { photoUrl: true } });
+      if (current?.photoUrl) throw publicPhotoAlreadySet();
       const upload = await this.storage.uploadFile(file.buffer, {
         keyPrefix: `applicants/${entityId}/photos`,
-        contentType: file.mimetype,
+        contentType: photoMime!,
         originalName: file.originalname,
         inline: true,
       });
-      await this.legacyPrisma.applicant.updateMany({ where: { id: entityId }, data: { photoUrl: upload.url } }); // @tenant-reviewed: phase221-pilot-scope-precheck (storage guard above gates the photo write)
-      return { id: null, photoUrl: upload.url, name, mimeType: file.mimetype, fileSize: file.size };
+      let set = 0;
+      try {
+        const r = await this.legacyPrisma.applicant.updateMany({ // @tenant-reviewed: phase221-pilot-scope-precheck (storage guard above gates the photo write)
+          where: { id: entityId, photoUrl: null, ...PUBLIC_UPLOAD_LIFECYCLE },
+          data: { photoUrl: upload.url },
+        });
+        set = r.count;
+      } catch (err) {
+        await this.discardNewObject(upload.url);
+        throw err;
+      }
+      if (set !== 1) {
+        await this.discardNewObject(upload.url);
+        throw publicPhotoAlreadySet();
+      }
+      return { id: null, hasPhoto: true, name, mimeType: photoMime, fileSize: file.size };
     }
 
     // Phase 1.1-C (SEC-15): bound the number of documents a public upload
@@ -622,9 +666,25 @@ export class DocumentsService {
     });
     const fileUrl = upload.url;
 
-    // Generate doc ID inside a transaction
+    // Phase 1.2 (REV-034): the per-application document limit is enforced
+    // ATOMICALLY. Concurrent uploads for one applicant serialise on a
+    // transaction-scoped advisory lock; the lifecycle and the count are
+    // re-read under it, so N parallel requests can never exceed the limit.
+    // A request that loses (limit reached, lifecycle changed, DB error)
+    // removes the object IT just created; existing objects are untouched.
     const tdataPub = { tenantId: applicantOwner.tenantId ?? null };
-    const document = await this.legacyPrisma.$transaction(async (tx) => { // @tenant-reviewed: phase221-pilot-scope (writes tenantId via scope.tenantData when ALS attached; no-op for public flow)
+    let document: any;
+    try {
+     document = await this.legacyPrisma.$transaction(async (tx) => { // @tenant-reviewed: phase221-pilot-scope (writes tenantId via scope.tenantData when ALS attached; no-op for public flow)
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'tw:public-upload:' + entityId}, 0))`;
+      const live = await tx.applicant.findFirst({ where: { id: entityId, ...PUBLIC_UPLOAD_LIFECYCLE }, select: { tenantId: true } });
+      if (!live || (live.tenantId ?? null) !== (applicantOwner.tenantId ?? null)) {
+        throw new NotFoundException({ code: 'DOCUMENT.ENTITY_NOT_FOUND', message: 'Applicant not found', params: { entityId } });
+      }
+      const count = await tx.document.count({ where: { entityType: 'APPLICANT', entityId, deletedAt: null } });
+      if (count >= publicApplicationMaxUploads()) {
+        throw new HttpException({ code: 'DOCUMENT.PUBLIC_UPLOAD_LIMIT', message: 'Upload limit reached for this application' }, 429);
+      }
       const docId = await this.documentIdService.generate(entityId, 'APPLICANT', docType!.id, tx);
       return tx.document.create({
         data: {
@@ -642,9 +702,22 @@ export class DocumentsService {
         },
         include: this.docInclude,
       });
-    });
+     });
+    } catch (err) {
+      await this.discardNewObject(fileUrl);
+      throw err;
+    }
 
     return document;
+  }
+
+  /**
+   * Phase 1.2 (REV-034): remove an object THIS request created and never
+   * referenced (its database write failed or lost a race). Immediate, not
+   * deferred — nothing can point at it. Never used for existing objects.
+   */
+  private async discardNewObject(locator: string): Promise<void> {
+    try { await this.storage.deleteNow(locator); } catch { /* best effort; reported by the orphan inventory */ }
   }
 
   // ── Authenticated upload ───────────────────────────────────────────────────
@@ -1355,6 +1428,20 @@ export class DocumentsService {
   // and enforced again on the bytes actually read. A cancelled request
   // (client disconnect) stops between files; nothing is written to disk, so
   // there is nothing to clean up beyond releasing the buffers.
+  //
+  // Phase 1.2 (REV-036) — known limits, documented rather than changed:
+  //   * SYNCHRONOUS: the archive is assembled in memory and sent when
+  //     complete (no streaming); an in-flight storage read is not aborted
+  //     on cancellation, only the next one is prevented.
+  //   * PER INSTANCE: the concurrency counters are process-local. With N
+  //     API instances the effective cap is N × MAX_CONCURRENT archives and
+  //     a user may hold one archive per instance. A cluster-wide limit
+  //     needs shared state (not introduced: no new dependency/schema).
+  //   * Authorisation is decided twice: for every id before any read, and
+  //     again for each document immediately before its bytes are read
+  //     (revocation, deletion, owner/tenant moves and replaced files during
+  //     the build are honoured). The window left is the single storage
+  //     read itself.
   static bulkLimits() {
     const num = (v: string | undefined, d: number) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.floor(n) : d; };
     return {
@@ -1424,9 +1511,32 @@ export class DocumentsService {
       let total = 0;
       for (const doc of docs) {
         checkpoint();
+        // Phase 1.2 (REV-036): re-decide IMMEDIATELY before this document's
+        // bytes are read. The archive is built over many seconds; a document
+        // deleted, moved to another owner or tenant, or whose caller lost the
+        // capability (membership suspended, role changed) since the first
+        // pass is skipped — same "silently skipped" contract as the first
+        // pass. The locator is re-read with the decision so a replaced file
+        // is never served from a stale row.
+        let locator: string | null = null;
+        try {
+          await this.access.authorize(caller, doc.id, 'download');
+          const fresh = await this.legacyPrisma.document.findFirst({ // @tenant-reviewed: rev036-revalidated-by-policy
+            where: { id: doc.id, deletedAt: null, entityType: doc.entityType, entityId: doc.entityId },
+            select: { fileUrl: true },
+          });
+          locator = fresh?.fileUrl ?? null;
+        } catch (err) {
+          if (!(err instanceof NotFoundException) && !(err instanceof ForbiddenException)) throw err;
+        }
+        if (!locator) {
+          this.logger.warn(`bulk archive: document ${doc.id} skipped (no longer authorised or available)`);
+          continue;
+        }
+        checkpoint();
         let content: Buffer;
         try {
-          content = await this.storage.readStoredFile(doc.fileUrl, {
+          content = await this.storage.readStoredFile(locator, {
             maxBytes: limits.maxFileBytes,
             timeoutMs: Math.max(1_000, Math.min(20_000, deadline - Date.now())),
           });
@@ -1446,7 +1556,7 @@ export class DocumentsService {
         }
         const entityFolder = nameMap[doc.entityId] || 'Unknown';
         const typeFolder   = this.sanitize((doc as any).documentType?.name || 'Documents');
-        const extMatch     = /\.([A-Za-z0-9]{1,10})$/.exec(doc.fileUrl || '');
+        const extMatch     = /\.([A-Za-z0-9]{1,10})$/.exec(locator || '');
         const ext          = extMatch ? `.${extMatch[1]}` : '';
         const baseName     = ((doc as any).docId ? this.sanitize((doc as any).docId) : this.sanitize(doc.name)) || 'document';
         let entryPath      = `${entityFolder}/${typeFolder}/${baseName}${ext}`;
