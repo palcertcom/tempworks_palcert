@@ -12,7 +12,7 @@ import { after, before } from 'node:test';
 import { secTest, assert, assertOk, violation, need } from '../lib/harness.mjs';
 import { api, ids, tokenFor, listOf, login, payloadOf } from '../lib/http.mjs';
 import { q, one, closeDb } from '../lib/db.mjs';
-import { p2id, docTypes, employee, document, responseTotal, codeOf, rowOf, cloneRow } from '../lib/phase2.mjs';
+import { p2id, docTypes, employee, applicant, document, responseTotal, codeOf, rowOf, cloneRow } from '../lib/phase2.mjs';
 
 after(closeDb);
 
@@ -59,6 +59,11 @@ async function seed() {
     P.R_ARCH = await d('C_R_ARCH', { status: 'VERIFIED', extra: { archivedAt: new Date(Date.now() - DAY) } });
     P.R_WF = await d('C_R_WF', { status: 'VERIFIED' });
     P.R_B = await document('C_R_B', { tenant: 'B', ownerId: P.EB, typeId: P.TX, status: 'VERIFIED' });
+    // TW-009A: applicant- and candidate-owned documents
+    P.AP = await applicant('C_AP', { tenant: 'A', agency: 'AG_A1', tier: 'LEAD', firstName: 'Quillon', lastName: 'Verifap' });
+    P.CA = await applicant('C_CA', { tenant: 'A', agency: 'AG_A1', tier: 'CANDIDATE', firstName: 'Quillon', lastName: 'Verifcand' });
+    P.V_AP = await document('C_V_AP', { tenant: 'A', ownerId: P.AP, ownerType: 'APPLICANT', typeId: P.TX, status: 'PENDING' });
+    P.V_CA = await document('C_V_CA', { tenant: 'A', ownerId: P.CA, ownerType: 'APPLICANT', typeId: P.TX, status: 'PENDING' });
     return P;
   })();
   return seeded;
@@ -226,6 +231,32 @@ secTest('FN-VERIFY-OWNER-01', { area: 'documents', sec: ['TW-009'], title: 'veri
   assert.equal(rb.status, 'REJECTED');
   assert.equal(rb.ownerName, 'Zephyrine Expiro', 'owner name lost after reject');
   assert.equal(rb.ownerSystemId, 'P2-C_E');
+});
+
+secTest('FN-VERIFY-OWNER-02', { area: 'documents', sec: ['TW-009'], title: 'applicant- and candidate-owned documents keep owner, id and tier after verify / reject and on reload' }, async () => {
+  const token = await A();
+  const cases = [
+    { id: P.V_AP, action: { action: 'VERIFY' }, status: 'VERIFIED', name: 'Quillon Verifap', sysId: 'P2L-C_AP', tier: 'LEAD' },
+    { id: P.V_CA, action: { action: 'REJECT', reason: 'synthetic reason' }, status: 'REJECTED', name: 'Quillon Verifcand', sysId: 'P2C-C_CA', tier: 'CANDIDATE' },
+  ];
+  for (const c of cases) {
+    const detail = payloadOf(await api('GET', `/documents/${c.id}`, { token }));
+    assert.equal(detail?.ownerName, c.name, `${c.tier}: detail owner before the decision`);
+    const r = await api('POST', `/documents/${c.id}/verify`, { token, body: c.action });
+    assertOk(r, `${c.tier} ${c.status}`);
+    const b = payloadOf(r);
+    assert.equal(b.status, c.status);
+    assert.equal(b.entityType, 'APPLICANT', `${c.tier}: entity type kept`);
+    assert.equal(b.entityId, c.id === P.V_AP ? P.AP : P.CA, `${c.tier}: owner reference kept`);
+    assert.equal(b.ownerName, c.name, `${c.tier}: owner name lost after the decision`);
+    assert.equal(b.ownerSystemId, c.sysId, `${c.tier}: owner id lost after the decision`);
+    assert.equal(b.ownerTier, c.tier, `${c.tier}: owner tier lost after the decision`);
+    // Reload (page refresh / navigating back re-reads the detail view).
+    const again = payloadOf(await api('GET', `/documents/${c.id}`, { token }));
+    assert.equal(again.status, c.status, `${c.tier}: status after reload`);
+    assert.equal(again.ownerName, c.name, `${c.tier}: owner name after reload`);
+    assert.equal(again.ownerTier, c.tier, `${c.tier}: owner tier after reload`);
+  }
 });
 
 // ── TW-009B return to pending ──────────────────────────────────────────────

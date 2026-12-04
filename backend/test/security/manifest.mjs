@@ -447,6 +447,7 @@ export const MANIFEST = Object.freeze([
   { id: 'FN-EXPIRY-TENANTS-01', file: '26-phase2-expiry-verification.test.mjs', kind: 'security' },
   { id: 'FN-EXPIRY-UI-01', file: '26-phase2-expiry-verification.test.mjs', kind: 'security' },
   { id: 'FN-VERIFY-OWNER-01', file: '26-phase2-expiry-verification.test.mjs', kind: 'security' },
+  { id: 'FN-VERIFY-OWNER-02', file: '26-phase2-expiry-verification.test.mjs', kind: 'security' },
   { id: 'FN-REVERT-PERMISSION-01', file: '26-phase2-expiry-verification.test.mjs', kind: 'security' },
   { id: 'FN-REVERT-VERIFIED-01', file: '26-phase2-expiry-verification.test.mjs', kind: 'security' },
   { id: 'FN-REVERT-REJECTED-01', file: '26-phase2-expiry-verification.test.mjs', kind: 'security' },
