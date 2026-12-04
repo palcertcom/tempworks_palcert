@@ -32,8 +32,8 @@ export class CompanyProfilesController {
   @Get(':id')
   @Roles(...READ_ROLES)
   @RequirePermission('settings:read')
-  get(@Param('id') id: string) {
-    return this.svc.get(id);
+  get(@Param('id') id: string, @Request() req: any) {
+    return this.svc.get(id, req.user?.tenantId, req.user?.id);
   }
 
   @Post()
@@ -47,13 +47,13 @@ export class CompanyProfilesController {
   @Roles(...WRITE_ROLES)
   @RequirePermission('settings:update')
   update(@Param('id') id: string, @Body() body: any, @Request() req: any) {
-    return this.svc.update(id, body, req.user?.id);
+    return this.svc.update(id, body, req.user?.id, req.user?.tenantId);
   }
 
   @Delete(':id')
   @Roles(...WRITE_ROLES)
   @RequirePermission('settings:delete')
-  remove(@Param('id') id: string) {
-    return this.svc.remove(id);
+  remove(@Param('id') id: string, @Request() req: any) {
+    return this.svc.remove(id, req.user?.tenantId, req.user?.id);
   }
 }

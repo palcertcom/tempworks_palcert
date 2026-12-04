@@ -10,9 +10,9 @@ import { memoryUpload, LOGO_IMAGE_MIME } from '../common/storage/multer.config';
 import { SettingsService } from './settings.service';
 import { I18nService } from '../common/i18n/i18n.service';
 import { BatchUpdateSettingsDto } from './dto/update-settings.dto';
-import { CreateJobTypeDto } from './dto/create-job-type.dto';
-import { CreateDocumentTypeDto } from './dto/create-document-type.dto';
-import { CreateNotificationRuleDto } from './dto/create-notification-rule.dto';
+import { CreateJobTypeDto, UpdateJobTypeDto } from './dto/create-job-type.dto';
+import { CreateDocumentTypeDto, UpdateDocumentTypeDto } from './dto/create-document-type.dto';
+import { CreateNotificationRuleDto, UpdateNotificationRuleDto } from './dto/create-notification-rule.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -112,7 +112,7 @@ export class SettingsController {
   @RequirePermission('settings:update')
   @ApiOperation({ summary: 'Update a job type' })
   @ApiParam({ name: 'id' })
-  updateJobType(@Param('id') id: string, @Body() dto: Partial<CreateJobTypeDto>, @CurrentUser() user: any) {
+  updateJobType(@Param('id') id: string, @Body() dto: UpdateJobTypeDto /* Phase 1.3 (SEC-21): validated */, @CurrentUser() user: any) {
     return this.settingsService.updateJobType(id, dto, user?.id);
   }
 
@@ -247,7 +247,7 @@ export class SettingsController {
   @RequirePermission('settings:update')
   @ApiOperation({ summary: 'Update a document type' })
   @ApiParam({ name: 'id' })
-  updateDocumentType(@Param('id') id: string, @Body() dto: Partial<CreateDocumentTypeDto>, @CurrentUser() user: any) {
+  updateDocumentType(@Param('id') id: string, @Body() dto: UpdateDocumentTypeDto /* Phase 1.3 (SEC-21): validated */, @CurrentUser() user: any) {
     return this.settingsService.updateDocumentType(id, dto, user?.id);
   }
 
@@ -397,7 +397,7 @@ export class SettingsController {
   @RequirePermission('settings:update')
   @ApiOperation({ summary: 'Update a notification rule' })
   @ApiParam({ name: 'id' })
-  updateNotificationRule(@Param('id') id: string, @Body() dto: Partial<CreateNotificationRuleDto>, @CurrentUser() user: any) {
+  updateNotificationRule(@Param('id') id: string, @Body() dto: UpdateNotificationRuleDto /* Phase 1.3 (SEC-21): validated */, @CurrentUser() user: any) {
     return this.settingsService.updateNotificationRule(id, dto, user?.id);
   }
 

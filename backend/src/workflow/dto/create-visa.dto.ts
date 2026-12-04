@@ -1,5 +1,5 @@
 import { IsString, IsOptional, IsEnum, IsDateString } from 'class-validator';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
 
 export enum VisaStatusEnum {
   PENDING = 'PENDING', APPLIED = 'APPLIED', APPOINTMENT_SCHEDULED = 'APPOINTMENT_SCHEDULED',
@@ -19,3 +19,7 @@ export class CreateVisaDto {
   @ApiPropertyOptional() @IsOptional() @IsString() embassy?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() notes?: string;
 }
+
+/** Phase 1.3 (SEC-21 inventory): validated update body (only documented fields). */
+/** Phase 1.3 (SEC-21): the owner (entityType/entityId) is fixed at creation — an update cannot re-parent the visa. */
+export class UpdateVisaDto extends PartialType(OmitType(CreateVisaDto, ['entityType', 'entityId'] as const)) {}

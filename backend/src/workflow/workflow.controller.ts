@@ -3,8 +3,8 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiQuery, ApiBody } from '@nestjs/swagger';
 import { WorkflowService } from './workflow.service';
-import { CreateWorkPermitDto } from './dto/create-work-permit.dto';
-import { CreateVisaDto } from './dto/create-visa.dto';
+import { CreateWorkPermitDto, UpdateWorkPermitDto } from './dto/create-work-permit.dto';
+import { CreateVisaDto, UpdateVisaDto } from './dto/create-visa.dto';
 import { UpdateWorkflowStageDto } from './dto/update-workflow-stage.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -119,7 +119,7 @@ export class WorkflowController {
   @ApiParam({ name: 'id', description: 'WorkPermit UUID' })
   updateWorkPermit(
     @Param('id') id: string,
-    @Body() dto: Partial<CreateWorkPermitDto>,
+    @Body() dto: UpdateWorkPermitDto, // Phase 1.3 (SEC-21): validated
     @CurrentUser() user: any,
   ) {
     return this.workflowService.updateWorkPermit(id, dto, user?.id);
@@ -148,7 +148,7 @@ export class WorkflowController {
   @RequirePermission('workflow:update')
   @ApiOperation({ summary: 'Update visa record' })
   @ApiParam({ name: 'id', description: 'Visa UUID' })
-  updateVisa(@Param('id') id: string, @Body() dto: Partial<CreateVisaDto>, @CurrentUser() user: any) {
+  updateVisa(@Param('id') id: string, @Body() dto: UpdateVisaDto /* Phase 1.3 (SEC-21): validated */, @CurrentUser() user: any) {
     return this.workflowService.updateVisa(id, dto, user?.id);
   }
 }

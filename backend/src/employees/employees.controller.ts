@@ -1,3 +1,4 @@
+import { UpdateEmployeeDto } from './dto/update-employee.dto';
 import { TenantAggregateRead } from '../auth/tenant-authority';
 import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards, UseInterceptors, UploadedFile, BadRequestException, NotFoundException, Res, Headers } from '@nestjs/common';
 import { Response } from 'express';
@@ -233,7 +234,11 @@ export class EmployeesController {
   @Roles(...WRITE_ROLES)
   @RequirePermission('employees:update')
   @ApiOperation({ summary: 'Update employee' })
-  update(@Param('id') id: string, @Body() dto: Partial<CreateEmployeeDto>, @CurrentUser() user: any) {
+  // Phase 1.3 (SEC-21): a validated DTO (class) so the global ValidationPipe
+  // whitelist applies — only the documented employee fields are writable;
+  // id, deletedAt / audit metadata, ownership and server-owned fields are
+  // stripped. tenantId stays SUPER-only (applySuperTenantReassignment).
+  update(@Param('id') id: string, @Body() dto: UpdateEmployeeDto, @CurrentUser() user: any) {
     return this.employeesService.update(id, dto, user?.id, { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem, tenantId: user?.tenantId });
   }
 
