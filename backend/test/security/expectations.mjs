@@ -37,46 +37,12 @@ export const EXPECTED_FAILURES = Object.freeze({
   // (XPASS, then PASS once removed). See docs/software2-improvements/17.
 
   // ── Documents ───────────────────────────────────────────────────────────
-  'DOC-PATCH-CROSS-01': x('SEC-02/SEC-05', ROW, { status: [200], includes: { changed: ['notes'] } },
-    'documents.controller.ts:235-241; documents.service.ts:190-196,990-1052', 'PATCH /documents/:id does not pass the caller to the tenant gate'),
-  'DOC-VERIFY-CROSS-01': x('SEC-05', ROW, { status: OK2, includes: { changed: ['status'] } },
-    'documents.service.ts:190-196; controller passes only user.id', 'verify does not pass the caller to the tenant gate'),
-  'DOC-REJECT-CROSS-01': x('SEC-05', ROW, { status: OK2, includes: { changed: ['status'] } },
-    'as DOC-VERIFY-CROSS-01', 'reject (verify action) does not pass the caller to the tenant gate'),
-  'DOC-RENEW-CROSS-01': x('SEC-05', ROW, { status: OK2, includes: { changed: ['archivedAt'] } },
-    'documents.service.ts:1292-1400 renew', 'renew does not pass the caller to the tenant gate (the original is archived)'),
-  'DOC-ARCHIVE-CROSS-01': x('SEC-05', ROW, { status: OK2, details: { changed: ['archivedAt'] } },
-    'documents.service.ts:1405-1420 archive', 'archive does not pass the caller to the tenant gate'),
-  'DOC-UNARCHIVE-CROSS-01': x('SEC-05', ROW, { status: OK2, details: { changed: ['archivedAt'] } },
-    'documents.service.ts unarchive', 'unarchive does not pass the caller to the tenant gate'),
-  'DOC-META-TENANT-01': x('SEC-02', 'FIELD_NOT_WRITABLE', { status: [200], details: { changed: ['tenantId', 'entityId', 'entityType'] } },
-    'documents.service.ts:1010 (body spread into update)', 'Partial<CreateDocumentDto> body is not validated; tenant/owner fields are mass-assignable'),
-  'DOC-META-STATUS-01': x('SEC-02', 'FIELD_NOT_WRITABLE', { status: [200], details: { changed: ['status', 'verifiedById'] } },
-    'documents.service.ts:1010', 'status / verification fields are mass-assignable through PATCH'),
-  'DOC-META-FILEURL-01': x('SEC-02', 'FIELD_NOT_WRITABLE', { status: [200], details: { changed: ['fileUrl'] } },
-    'documents.service.ts:1010', 'fileUrl is mass-assignable through PATCH'),
-  'DOC-META-AUDIT-01': x('SEC-02', 'FIELD_NOT_WRITABLE', { status: [200], details: { changed: ['uploadedById', 'deletedAt'] } },
-    'documents.service.ts:1010', 'audit fields (uploadedById, deletedAt) are mass-assignable through PATCH'),
-  'DOC-EXPIRING-CROSS-01': x('SEC-07', LEAK, { status: [200], details: { leaked: ['D_B_EXP'] } },
-    'documents.service.ts:1516-1525', 'GET /documents/expiring has no tenant predicate'),
-  'DOC-EMP-SUBRES-CROSS-01': x('SEC-07', LEAK, { includes: { leaked: ['documents', 'compliance'] } },
-    'employees.service.ts:666-725', '/employees/:id/documents and /compliance are unscoped'),
-  'DOC-UPLOAD-CROSS-01': x('SEC-14', WRITE, { status: [201], details: { created: 1 } },
-    'documents.service.ts:228-275 (assertEntityOwnedByActiveTenant pilot-only)', 'upload into a foreign entity is accepted'),
+  // Phase 1.1-B: 19 document entries (SEC-02 incl. storage (iii), SEC-05,
+  // SEC-07, SEC-14, SEC-18, SEC-31) were REMOVED after their invariants passed
+  // in the full run (XPASS, then PASS once removed). SEC-15 and SEC-16 remain.
+  // See docs/software2-improvements/21.
   'DOC-PUBLIC-UPLOAD-01': x('SEC-15', 'PUBLIC_UPLOAD_REQUIRES_APPLICATION_TOKEN', { status: [201], details: { created: 1 } },
     'documents.controller.ts:134-160; documents.service.ts:651-801', 'public upload attaches files to any applicant UUID'),
-  'DOC-CONTRACT-LINK-CROSS-01': x('SEC-18', 'NO_FOREIGN_REFERENCE', { status: [201], details: { created: 1 } },
-    'contracts/dto/contract.dto.ts:25-28; contracts.service.ts:110', 'contract documentId is accepted without owner/tenant check'),
-  'DOC-STORAGE-TRAVERSAL-01': x('SEC-02 (iii)', 'STORAGE_ROOT_ENFORCED', { status: [200, 201] },
-    'documents.service.ts:92-107 fetchDocumentBuffer', 'bulk download joins the stored path without a storage-root check'),
-  'DOC-STORAGE-TRAVERSAL-02': x('SEC-02 (iii)', 'STORAGE_ROOT_ENFORCED', { status: [200] },
-    'documents.service.ts:553-575', 'GET /documents/:id/file resolves the stored path without a storage-root check'),
-  'DOC-STORAGE-SSRF-01': x('SEC-02 (iii)', 'NO_OUTBOUND_FETCH', { status: [200, 201], details: { canaryHits: 1 } },
-    'documents.service.ts:92-107', 'bulk download fetches any http(s) fileUrl'),
-  'DOC-STORAGE-SSRF-02': x('SEC-02 (iii)', 'NO_OUTBOUND_FETCH', { status: [200], details: { canaryHits: 1 } },
-    'documents.service.ts:553-575', 'GET /documents/:id/file fetches any http(s) fileUrl'),
-  'DOC-CONTRACT-LIST-CROSS-01': x('SEC-31', LEAK, { status: [200], details: { leaked: ['C_B1'] } },
-    'contracts.controller.ts:21,25-27; contracts.service.ts:82', 'GET /employees/:employeeId/contracts has no tenant check', 'phase1.0-observed'),
   'DOC-STORAGE-STATIC-UNAUTH-01': x('SEC-16', 'FILES_REQUIRE_AUTHORIZATION', { status: [200] },
     'main.ts:705 express.static(/uploads)', 'local /uploads is served statically without authentication', 'phase0-static'),
 
@@ -136,15 +102,12 @@ export const EXPECTED_FAILURES = Object.freeze({
   'ATT-INVALID-DATE-01': x('SEC-22', 'INVALID_DATE_REJECTED', { status: [201], details: { storedAs: ['2026-03-02'] } }, 'attendance.service.ts:540-551', 'an overflow date (Feb 30) passes validation and is stored as March'),
 
   // ── Recycle bin ────────────────────────────────────────────────────────
-  'RB-LIST-CROSS-01': x('SEC-07', LEAK, { status: [200], details: { leaked: ['D_B_DELETED'] } }, 'recycle-bin.service.ts:165-168', 'recycle-bin list relies on the inert pilot scope'),
-  'RB-RESTORE-CROSS-01': x('SEC-07', ROW, { status: [201], details: { changed: ['deletedAt'] } }, 'restore.service.ts:37-45', 'recycle-bin restore relies on the inert pilot scope'),
-  'RB-HARD-LIVE-01': x('SEC-24', 'ONLY_SOFT_DELETED_HARD_DELETABLE', { status: [200] }, 'recycle-bin/hard-delete.service.ts:20-25', 'hard delete does not require deletedAt'),
+  // Phase 1.1-B: RB-LIST-CROSS-01, RB-RESTORE-CROSS-01 (SEC-07, DOCUMENT
+  // paths) and RB-HARD-LIVE-01 (SEC-24 deletedAt guard) REMOVED (doc 21).
 
   // ── Compliance ─────────────────────────────────────────────────────────
-  'COMP-ALERTS-CROSS-01': x('SEC-07', LEAK, { status: [200], details: { leaked: ['CA_B1'] } }, 'compliance.service.ts:56-260', 'compliance alerts are unscoped'),
-  'COMP-EXPIRING-CROSS-01': x('SEC-07', LEAK, { status: [200], details: { leaked: ['D_B_EXP'] } }, 'compliance.service.ts', 'compliance expiring-documents is unscoped'),
-  'COMP-EMP-CROSS-01': x('SEC-07', LEAK, { status: [200], details: { leaked: ['D_B1'] } }, 'compliance.service.ts', 'compliance employee view is unscoped'),
-  'COMP-ALERT-UPDATE-CROSS-01': x('SEC-32', ROW, { status: [200], details: { changed: ['status'] } }, 'compliance.controller.ts:69-71; compliance.service.ts:128', 'PATCH /compliance/alerts/:id has no tenant check', 'phase1.0-observed'),
+  // Phase 1.1-B: COMP-ALERTS/EXPIRING/EMP-CROSS-01 (SEC-07) and
+  // COMP-ALERT-UPDATE-CROSS-01 (SEC-32) REMOVED (doc 21).
 
   // ── Audit logs ─────────────────────────────────────────────────────────
   'LOG-LIST-CROSS-01': x('SEC-30', LEAK, { status: [200], details: { leaked: ['AL_B1'] } }, 'logs.controller.ts:18-20; logs.service.ts:115', 'GET /logs returns other tenants\' audit entries to a tenant HR Manager', 'phase1.0-observed'),

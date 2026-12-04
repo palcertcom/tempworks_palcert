@@ -5,7 +5,7 @@
 // derived from a label with detId(), so records can be named in tests and the
 // fixture is identical on every build. All e-mail addresses use the reserved
 // `.test` TLD; all names are fictitious; files contain placeholder text only.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SERVER_CWD, IDS_FILE, backendRequire, detId } from '../lib/paths.mjs';
 import { assertSafeDatabaseUrl } from '../lib/safety.mjs';
@@ -191,6 +191,26 @@ export async function seedSecurityFixture(url, creds) {
     await document('D_A_TRAVERSAL', { tenant: 'A', owner: 'E_A1', fileUrl: '/uploads/../secfix-outside-canary.txt' });
     await document('D_A_SSRF', { tenant: 'A', owner: 'E_A1', fileUrl: `http://127.0.0.1:${SSRF_CANARY_PORT}/secfix-ssrf-canary.pdf` });
 
+    // Phase 1.1-B — dedicated rows for the document policy matrix
+    // (tests/12-document-policy.test.mjs). Each row is used by one probe only.
+    const gone = { deletedAt: new Date(NOW - DAY), deletedBy: ids.U_A_HR };
+    await document('D_P_A_RO', { tenant: 'A', owner: 'E_A1' });          // insufficient-permission victim
+    await document('D_P_A_META', { tenant: 'A', owner: 'E_A1' });        // allow-list through the real pipe
+    await document('D_P_A_DELETED', { tenant: 'A', owner: 'E_A1', ...gone }); // live operations on a soft-deleted row
+    await document('D_P_A_ARCHIVED', { tenant: 'A', owner: 'E_A1', archivedAt: new Date(NOW - DAY), archivedBy: ids.U_A_HR });
+    await document('D_P_B_ARCHIVED', { tenant: 'B', owner: 'E_B1', archivedAt: new Date(NOW - DAY), archivedBy: ids.U_B_HR });
+    await document('D_P_A_LIVE_RESTORE', { tenant: 'A', owner: 'E_A1' }); // recycle-bin restore of a live row
+    await document('D_P_B_PLAT', { tenant: 'B', owner: 'E_B1' });        // valid platform mutation
+    await document('D_P_B_RB_PLAT', { tenant: 'B', owner: 'E_B1', deletedAt: new Date(NOW - DAY), deletedBy: ids.U_B_HR });
+    await document('D_P_MISMATCH_TA_OWNER_B', { tenant: 'A', owner: 'E_B1' }); // column says A, owner is in B
+    id('E_GHOST');                                                        // never created: missing owner
+    await document('D_P_ORPHAN_A', { tenant: 'A', owner: 'E_GHOST' });
+    await document('D_P_A_CAND_V', { tenant: 'A', owner: 'AP_A_CAND5', ownerType: 'APPLICANT' });
+    // Symlink inside the storage root that points outside it (synthetic canary).
+    rmSync(join(uploads, 'd_p_a_symlink.pdf'), { force: true });
+    symlinkSync(join(SERVER_CWD, 'secfix-outside-canary.txt'), join(uploads, 'd_p_a_symlink.pdf'));
+    await document('D_P_A_SYMLINK', { tenant: 'A', owner: 'E_A1', fileUrl: '/uploads/secfix/d_p_a_symlink.pdf' });
+
     // ── Contracts
     await prisma.employmentContract.create({ data: { id: id('C_A1'), employeeId: ids.E_A1, startDate: new Date(NOW - 90 * DAY), documentId: ids.D_A1, tenantId: ids.T_A, createdById: ids.U_A_HR } });
     await prisma.employmentContract.create({ data: { id: id('C_B1'), employeeId: ids.E_B1, startDate: new Date(NOW - 90 * DAY), documentId: ids.D_B1, tenantId: ids.T_B, createdById: ids.U_B_HR } });
@@ -304,7 +324,7 @@ export async function seedSecurityFixture(url, creds) {
     }
 
     // ── Compliance alerts
-    for (const [label, tenant, emp, doc] of [['CA_A1', 'A', 'E_A1', 'D_A1'], ['CA_B1', 'B', 'E_B1', 'D_B1'], ['CA_B_V', 'B', 'E_B1', 'D_B1']]) {
+    for (const [label, tenant, emp, doc] of [['CA_A1', 'A', 'E_A1', 'D_A1'], ['CA_B1', 'B', 'E_B1', 'D_B1'], ['CA_B_V', 'B', 'E_B1', 'D_B1'], ['CA_A_V', 'A', 'E_A1', 'D_A1']]) {
       await prisma.complianceAlert.create({ data: { id: id(label), entityType: 'EMPLOYEE', entityId: ids[emp], documentId: ids[doc], alertType: 'DOCUMENT_EXPIRING', message: `secfix alert ${label}`, tenantId: ids[`T_${tenant}`] } });
       bump('complianceAlerts');
     }
