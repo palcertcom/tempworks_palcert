@@ -43,6 +43,9 @@ async function main() {
   const specialPermissions: { name: string; module: string; action: string }[] = [
     // Documents / compliance flows
     { name: 'documents:verify',    module: 'documents',    action: 'verify' },
+    // Phase 2 (BD-24): kept in step with prisma/sync-permissions.ts. Granted
+    // to System Admin through "every permission"; other roles only by grant.
+    { name: 'documents:revert-verification', module: 'documents', action: 'revert-verification' },
     { name: 'compliance:resolve',  module: 'compliance',   action: 'resolve' },
     // Reports + module-level exports
     { name: 'reports:export',      module: 'reports',      action: 'export' },
