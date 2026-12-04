@@ -200,6 +200,8 @@ export async function seedSecurityFixture(url, creds) {
     for (const n of [5, 6]) await applicant(`AP_B_CAND${n}`, 'B', 'AG_B1', 'CANDIDATE');
     // Phase 1.2 (B9): dedicated candidates for the deterministic concurrency tests.
     for (const n of [10, 11, 12]) await applicant(`AP_A_CAND${n}`, 'A', 'AG_A1', 'CANDIDATE');
+    // Phase 1.3 (REV-042): dedicated candidates for the approval concurrency tests.
+    for (const n of [13, 14, 15, 16]) await applicant(`AP_A_CAND${n}`, 'A', 'AG_A1', 'CANDIDATE');
     await applicant('AP_B_CAND7', 'B', 'AG_B1', 'CANDIDATE');
 
     // ── Documents + placeholder files
@@ -333,6 +335,17 @@ export async function seedSecurityFixture(url, creds) {
     await assignment('ASG_A_RACE', 'AP_A_CAND11', 'WF_A_FREE', 'A', 'U_A_HR');
     // Phase 1.2 (B2): one candidate of EACH tenant on the shared global template.
     await assignment('ASG_A_GLOB', 'AP_A_CAND12', 'WF_GLOBAL', 'A', 'U_A_HR');
+    // Phase 1.3 (REV-042): approval concurrency. WF_A_CC: stage 1 requires one
+    // approval from U_A_HR (APPROVER). WF_A_CFG is a separate copy whose
+    // configuration the config-change test modifies (no other test uses it).
+    for (const wf of ['WF_A_CC', 'WF_A_CFG']) {
+      await workflow(wf, 'A', 'U_A_HR');
+      await prisma.workflowStageUser.create({ data: { stageId: ids[`${wf}_S1`], userId: ids.U_A_HR, role: 'APPROVER' } });
+    }
+    await assignment('ASG_CC_CLOSE', 'AP_A_CAND13', 'WF_A_CC', 'A', 'U_A_HR');
+    await assignment('ASG_CC_DUP', 'AP_A_CAND14', 'WF_A_CC', 'A', 'U_A_HR');
+    await assignment('ASG_CC_REVOKE', 'AP_A_CAND15', 'WF_A_CC', 'A', 'U_A_HR');
+    await assignment('ASG_CC_CFG', 'AP_A_CAND16', 'WF_A_CFG', 'A', 'U_A_HR');
     await assignment('ASG_B_GLOB', 'AP_B_CAND7', 'WF_GLOBAL', 'B', 'U_B_HR');
 
     // ── Legacy employee workflow (SEC-09 L7): one assignment per employee.

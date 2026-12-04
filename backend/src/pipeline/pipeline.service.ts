@@ -178,6 +178,23 @@ export class WorkflowService {
   }
 
   /**
+   * Phase 1.3 (REV-042) — workflow CONFIGURATION lock. Transitions (advance,
+   * PATCH progress) and approval decisions take it SHARED for the workflow
+   * they read the gate configuration of; changes to that configuration
+   * (stage approvers / responsible users, approval mode, minimum approvals,
+   * stage activation, stage deletion and order) take it EXCLUSIVE. A
+   * transition therefore never decides on an approver list or approval rule
+   * that a concurrent configuration change is replacing: it runs entirely
+   * before or entirely after that change. Transaction-scoped (released on
+   * commit / rollback); lock order is always candidate lock → config lock.
+   */
+  private async lockWorkflowConfig(tx: any, workflowId: string, mode: 'shared' | 'exclusive'): Promise<void> {
+    const key = 'tw:wf-config:' + workflowId;
+    if (mode === 'shared') await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${key}, 0))`;
+    else await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
+  }
+
+  /**
    * B5 (SEC-33) + B6 (SEC-34) — THE transition policy. Every path that takes a
    * candidate OUT of a stage — advance, and PATCH progress to COMPLETED or
    * SKIPPED — calls this with the source progress (stage.assignedUsers and
@@ -754,6 +771,9 @@ export class WorkflowService {
 
     // Phase 1.2 (B4): user list, required docs and the stage row change together.
     return this.prisma.$transaction(async (tx) => {
+      // Phase 1.3 (REV-042): waits for in-flight transitions / approvals of
+      // this workflow and blocks new ones until the new configuration commits.
+      await this.lockWorkflowConfig(tx, stage.workflowId, 'exclusive');
       let effectiveApproversCount: number | null = null;
       if (anyUserListProvided) {
         effectiveApproversCount = effectiveApprovers.length;
@@ -811,7 +831,10 @@ export class WorkflowService {
     const stage = await this.prisma.workflowStage.findUnique({ where: { id: stageId } });
     if (!stage) throw new NotFoundException({ code: 'WORKFLOW.STAGE_NOT_FOUND', message: 'Stage not found' });
     await this.findMutableWorkflowOrFail(stage.workflowId); // @tenant-reviewed: phase263-workflow-stage-scope (stage derives tenant via parent workflow)
-    await this.prisma.workflowStage.delete({ where: { id: stageId } });
+    await this.prisma.$transaction(async (tx: any) => {
+      await this.lockWorkflowConfig(tx, stage.workflowId, 'exclusive'); // Phase 1.3 (REV-042)
+      await tx.workflowStage.delete({ where: { id: stageId } });
+    });
     return { message: 'Stage deleted' };
   }
 
@@ -1494,6 +1517,8 @@ export class WorkflowService {
     // stage" 409 and the approval gate run BEFORE the source is closed).
     const { assignment, stage, sourceProgress, progress } = await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'tw:wf-assign:' + gate.candidateId}, 0))`;
+      // Phase 1.3 (REV-042): the gate configuration cannot change under us.
+      await this.lockWorkflowConfig(tx, gate.workflowId, 'shared');
       const assignment: any = await tx.candidateWorkflowAssignment.findUnique({
         where: { id: assignmentId },
         include: {
@@ -1623,7 +1648,8 @@ export class WorkflowService {
         params: { allowed: PROGRESS_STATUSES.join(', ') },
       });
     }
-    const candidateId = (await this.prisma.candidateWorkflowAssignment.findUnique({ where: { id: gate.assignmentId }, select: { candidateId: true } }))?.candidateId ?? gate.assignmentId;
+    const assignmentRef = await this.prisma.candidateWorkflowAssignment.findUnique({ where: { id: gate.assignmentId }, select: { candidateId: true, workflowId: true } });
+    const candidateId = assignmentRef?.candidateId ?? gate.assignmentId;
     const assignmentTenant = await this.assignmentTenantOf(gate.assignmentId);
 
     // Phase 1.2 (B5, SEC-33): PATCH progress is a transition path like
@@ -1633,6 +1659,7 @@ export class WorkflowService {
     // current stage). One transaction, same per-candidate lock as advance.
     const { updated, progress } = await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'tw:wf-assign:' + candidateId}, 0))`;
+      if (assignmentRef?.workflowId) await this.lockWorkflowConfig(tx, assignmentRef.workflowId, 'shared'); // Phase 1.3 (REV-042)
       const progress: any = await tx.candidateStageProgress.findUnique({
         where: { id: progressId },
         include: { stage: { include: { assignedUsers: true } }, approvals: true },
@@ -1804,30 +1831,6 @@ export class WorkflowService {
   async submitApproval(progressId: string, dto: CreateStageApprovalDto, actorId?: string) {
     // Phase 2.62 — progress parent gate via assignment.tenantId.
     const gate = await this.findProgressForMutationOrFail(progressId); // @tenant-reviewed: phase262-pipeline-transition-pilot
-    const progress = await this.prisma.candidateStageProgress.findUnique({
-      where: { id: progressId },
-      include: { stage: { include: { assignedUsers: true } } },
-    });
-    if (!progress) throw new NotFoundException({ code: 'WORKFLOW.PROGRESS_NOT_FOUND', message: 'Progress record not found' });
-    if (!(progress.stage as any).requiresApproval) throw new BadRequestException({ code: 'WORKFLOW.APPROVAL_NOT_REQUIRED', message: 'This stage does not require approval' });
-    // Phase 1.2 (B5): a decision is recorded only on a stage the candidate is
-    // still in — never on a closed (completed / skipped) progress.
-    if (!OPEN_PROGRESS.includes(String(progress.status))) {
-      throw new ConflictException({ code: 'WORKFLOW.PROGRESS_NOT_OPEN', message: 'This stage is already closed for the candidate' });
-    }
-
-    // Only users assigned with role APPROVER (or legacy REVIEWER)
-    // may submit approval decisions. Responsible-only users can
-    // process the candidate but cannot sign off on approvals.
-    const approvers = ((progress.stage as any).assignedUsers ?? [])
-      .filter((u: any) => u.role === 'APPROVER' || u.role === 'REVIEWER');
-    if (approvers.length > 0 && actorId && !approvers.some((u: any) => u.userId === actorId)) {
-      throw new ForbiddenException({
-        code: 'WORKFLOW.NOT_AN_APPROVER',
-        message: `You are not an approver for "${(progress.stage as any).name}". Only assigned approvers may approve this stage.`,
-        params: { stageName: (progress.stage as any).name },
-      });
-    }
     // Phase 1.2 (B6, SEC-34 / SEC-28): the approver must be a CURRENT member of
     // the assignment's tenant — being listed is not enough (a legacy list may
     // hold a foreign or since-removed user; new lists are validated on write).
@@ -1835,20 +1838,67 @@ export class WorkflowService {
     if (!actorId || (assignmentTenant && !(await tenantMemberIds(this.legacyPrisma, assignmentTenant, [actorId])).has(actorId))) {
       throw new ForbiddenException({ code: 'WORKFLOW.APPROVER_NOT_TENANT_MEMBER', message: 'Only a member of the candidate\'s tenant may approve this stage' });
     }
+    const ref = await this.prisma.candidateWorkflowAssignment.findUnique({
+      where: { id: gate.assignmentId }, select: { candidateId: true, workflowId: true },
+    });
+    if (!ref) throw new NotFoundException({ code: 'WORKFLOW.PROGRESS_NOT_FOUND', message: 'Progress record not found' });
 
-    // Upsert approval for this actor on this progress
-    const existing = await this.prisma.candidateStageApproval.findFirst({ where: { progressId, approvedById: actorId } });
-    if (existing) {
-      return this.prisma.candidateStageApproval.update({
-        where: { id: existing.id },
-        data: { decision: dto.decision as any, notes: dto.notes, decidedAt: new Date(), approvedById: actorId },
-        include: { approvedBy: { select: { id: true, firstName: true, lastName: true } } },
+    // Phase 1.3 (REV-042): an approval decision is written under the SAME
+    // per-candidate lock as advance / PATCH progress, and the workflow
+    // configuration lock (shared). Everything it depends on is re-read under
+    // those locks: the stage is still open for the candidate (never recorded
+    // after the stage closed), the stage still requires approval, the actor
+    // is still a configured approver. One decision per approver and progress:
+    // concurrent submissions by the same approver update one row instead of
+    // inserting duplicates, and a transition that runs concurrently counts
+    // either the previous or the new decision — never a revoked one after
+    // its revocation committed.
+    return this.prisma.$transaction(async (tx: any) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'tw:wf-assign:' + ref.candidateId}, 0))`;
+      await this.lockWorkflowConfig(tx, ref.workflowId, 'shared');
+      const progress: any = await tx.candidateStageProgress.findUnique({
+        where: { id: progressId },
+        include: { stage: { include: { assignedUsers: true } }, assignment: { select: { status: true } } },
       });
-    }
+      if (!progress) throw new NotFoundException({ code: 'WORKFLOW.PROGRESS_NOT_FOUND', message: 'Progress record not found' });
+      if (!progress.stage?.requiresApproval) throw new BadRequestException({ code: 'WORKFLOW.APPROVAL_NOT_REQUIRED', message: 'This stage does not require approval' });
+      // Phase 1.2 (B5): a decision is recorded only on a stage the candidate is
+      // still in — never on a closed (completed / skipped) progress, nor on a
+      // closed assignment.
+      if (!OPEN_PROGRESS.includes(String(progress.status)) || progress.assignment?.status !== 'ACTIVE') {
+        throw new ConflictException({ code: 'WORKFLOW.PROGRESS_NOT_OPEN', message: 'This stage is already closed for the candidate' });
+      }
 
-    return this.prisma.candidateStageApproval.create({
-      data: { progressId, decision: dto.decision as any, notes: dto.notes, decidedAt: new Date(), approvedById: actorId },
-      include: { approvedBy: { select: { id: true, firstName: true, lastName: true } } },
+      // Only users assigned with role APPROVER (or legacy REVIEWER)
+      // may submit approval decisions. Responsible-only users can
+      // process the candidate but cannot sign off on approvals.
+      const approvers = (progress.stage.assignedUsers ?? []).filter((u: any) => u.role === 'APPROVER' || u.role === 'REVIEWER');
+      if (approvers.length > 0 && !approvers.some((u: any) => u.userId === actorId)) {
+        throw new ForbiddenException({
+          code: 'WORKFLOW.NOT_AN_APPROVER',
+          message: `You are not an approver for "${progress.stage.name}". Only assigned approvers may approve this stage.`,
+          params: { stageName: progress.stage.name },
+        });
+      }
+
+      const include = { approvedBy: { select: { id: true, firstName: true, lastName: true } } };
+      const existing = await tx.candidateStageApproval.findMany({
+        where: { progressId, approvedById: actorId }, orderBy: { createdAt: 'asc' }, select: { id: true },
+      });
+      if (existing.length > 0) {
+        // Historical duplicates of the same approver (pre-1.3 races) are not
+        // deleted; the earliest row carries the current decision and the
+        // gate counts distinct approvers, so duplicates never add weight.
+        return tx.candidateStageApproval.update({
+          where: { id: existing[0].id },
+          data: { decision: dto.decision as any, notes: dto.notes, decidedAt: new Date(), approvedById: actorId },
+          include,
+        });
+      }
+      return tx.candidateStageApproval.create({
+        data: { progressId, decision: dto.decision as any, notes: dto.notes, decidedAt: new Date(), approvedById: actorId },
+        include,
+      });
     });
   }
 
