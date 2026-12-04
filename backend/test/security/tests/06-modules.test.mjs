@@ -160,16 +160,24 @@ secTest('PN-UPDATE-CROSS-01', { area: 'profile-notes', sec: ['SEC-19'], title: '
   rowUnchanged(before, afterRow, r1.status, `tenant-B profile note PN_B_V (PATCH ${r1.status} / DELETE ${r2.status})`);
 });
 
-decisionProbe('BD-ROLE-READONLY-NOTE', {
-  area: 'profile-notes', decision: 'role matrix (doc 12; SEC-19)', sec: ['SEC-19'],
-  title: 'a "Read Only" user creates and deletes profile notes in the own tenant',
-  alternatives: { 'read-only-means-read-only': 'both refused', 'notes-open-to-all-staff': 'both allowed (current: no @Roles/@RequirePermission on the controller)' },
-}, async () => {
+// Phase 1.2 (B7, REV-035): converted from the probe BD-ROLE-READONLY-NOTE.
+// The authorization requires that read-only users gain no write capability
+// on notes; the rule applied is the one the profile pages already enforce
+// before offering the note editor (canEdit(module) = `<module>:update`).
+secTest('PN-READONLY-NOTE-01', { area: 'profile-notes', sec: ['SEC-19'], title: 'a "Read Only" user reads but cannot create or delete profile notes in the own tenant' }, async () => {
   const tok = await tokenFor('U_A_READONLY');
+  const l = await api('GET', `/profile-notes?ownerType=EMPLOYEE&ownerId=${ids.E_A1}`, { token: tok });
+  assertOk(l, 'Read Only lists own-tenant notes (positive control)');
+  assert.ok(containsId(l.body, ids.PN_A1), 'own-tenant note PN_A1 listed for Read Only');
+  const before = await one(`SELECT text, "deletedAt" FROM profile_notes WHERE id = $1`, [ids.PN_A_V]);
+  need(before && before.deletedAt === null, 'PN_A_V missing or already deleted');
   const c = await api('POST', '/profile-notes', { token: tok, body: { ownerType: 'EMPLOYEE', ownerId: ids.E_A1, text: 'secfix read-only note' } });
+  const n = (await q(`SELECT count(*)::int n FROM profile_notes WHERE text = 'secfix read-only note'`))[0].n;
+  noForeignWrite(n, c.status, 'Read Only created a profile note', 'READ_ONLY_NO_WRITE');
+  assertDenied(c, 'Read Only POST /profile-notes', 'READ_ONLY_NO_WRITE');
+  const u = await api('PATCH', `/profile-notes/${ids.PN_A_V}`, { token: tok, body: { text: 'secfix read-only edit' } });
   const d = await api('DELETE', `/profile-notes/${ids.PN_A_V}`, { token: tok });
-  const row = await one(`SELECT "deletedAt" FROM profile_notes WHERE id = $1`, [ids.PN_A_V]);
-  return `create HTTP ${c.status}; delete another author's note HTTP ${d.status}, deleted: ${!row || row.deletedAt !== null}`;
+  rowUnchanged(before, await one(`SELECT text, "deletedAt" FROM profile_notes WHERE id = $1`, [ids.PN_A_V]), `${u.status}/${d.status}`, 'Read Only PATCH/DELETE of PN_A_V', 'READ_ONLY_NO_WRITE');
 });
 
 // ── Audit logs ─────────────────────────────────────────────────────────────

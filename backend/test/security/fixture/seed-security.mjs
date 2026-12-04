@@ -366,6 +366,8 @@ export async function seedSecurityFixture(url, creds) {
     await profileNote('PN_A_V', 'E_A1', 'A', 'U_A_HR');
     await profileNote('PN_B1', 'E_B1', 'B', 'U_B_HR');
     await profileNote('PN_B_V', 'E_B1', 'B', 'U_B_HR');
+    // Phase 1.2 (B7, REV-035): a legacy note on the NULL-tenant employee.
+    await profileNote('PN_NULL', 'E_NULL', null, 'U_A_HR');
 
     // ── Audit logs
     for (const [label, tenant, user] of [['AL_A1', 'A', 'U_A_HR'], ['AL_B1', 'B', 'U_B_HR'], ['AL_B_V', 'B', 'U_B_HR']]) {
