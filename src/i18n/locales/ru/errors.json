@@ -124,7 +124,8 @@
     "DELETE_REQUEST_PENDING": "A delete request for this candidate is already pending review.",
     "DELETE_REQUEST_NOT_FOUND": "Delete request not found.",
     "DELETE_REQUEST_REVIEWED": "This request has already been reviewed.",
-    "JOB_AD_TENANT_MISMATCH": "Это объявление принадлежит другому тенанту."
+    "JOB_AD_TENANT_MISMATCH": "Это объявление принадлежит другому тенанту.",
+    "BULK_DELETE_NOT_PERMITTED": "У вас нет прав на удаление этих кандидатов."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -211,7 +212,8 @@
   },
   "tenant": {
     "MUTATION_TENANT_REQUIRED": "Выберите арендатора перед созданием записей.",
-    "SELECTION_NOT_AUTHORIZED": "Выбранный арендатор не входит в число разрешённых для вас."
+    "SELECTION_NOT_AUTHORIZED": "Выбранный арендатор не входит в число разрешённых для вас.",
+    "AGGREGATE_NOT_SUPPORTED": "Это представление не может объединять нескольких арендаторов. Выберите одного."
   },
   "image": {
     "NOT_FOUND": "Изображение недоступно."
@@ -224,5 +226,20 @@
     "OWNER_NOT_FOUND": "Профиль не найден.",
     "ATTACHMENT_NOT_FOUND": "Вложение не найдено.",
     "ACTION_NOT_PERMITTED": "У вас нет прав изменять заметки этого профиля."
+  },
+  "attendance": {
+    "CALLER_REQUIRED": "Для изменения посещаемости требуется вход в систему.",
+    "DATE_INVALID": "Дата не является допустимой календарной датой (ГГГГ-ММ-ДД)."
+  },
+  "company_profile": {
+    "INVALID_FIELD": "Поле профиля компании содержит недопустимое значение.",
+    "NOT_FOUND": "Профиль компании не найден."
+  },
+  "notification": {
+    "PREFERENCE_INVALID": "Настройки уведомлений содержат недопустимое значение."
+  },
+  "report": {
+    "SOURCE_NOT_TENANT_SCOPED": "Этот источник данных нельзя ограничить вашим арендатором, поэтому он недоступен.",
+    "TENANT_REQUIRED": "Выберите арендатора перед запуском отчётов."
   }
 }

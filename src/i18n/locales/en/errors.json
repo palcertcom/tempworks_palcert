@@ -82,7 +82,8 @@
     "DELETE_REQUEST_PENDING": "A delete request for this candidate is already pending review.",
     "DELETE_REQUEST_NOT_FOUND": "Delete request not found.",
     "DELETE_REQUEST_REVIEWED": "This request has already been reviewed.",
-    "JOB_AD_TENANT_MISMATCH": "This job ad belongs to a different tenant."
+    "JOB_AD_TENANT_MISMATCH": "This job ad belongs to a different tenant.",
+    "BULK_DELETE_NOT_PERMITTED": "You are not permitted to delete these applicants."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -211,7 +212,8 @@
   },
   "tenant": {
     "MUTATION_TENANT_REQUIRED": "Select a tenant before creating records.",
-    "SELECTION_NOT_AUTHORIZED": "The selected tenant is outside the tenants you are authorized for."
+    "SELECTION_NOT_AUTHORIZED": "The selected tenant is outside the tenants you are authorized for.",
+    "AGGREGATE_NOT_SUPPORTED": "This view cannot combine several tenants. Select one tenant."
   },
   "image": {
     "NOT_FOUND": "The image is not available."
@@ -224,5 +226,20 @@
     "OWNER_NOT_FOUND": "The profile was not found.",
     "ATTACHMENT_NOT_FOUND": "The attachment was not found.",
     "ACTION_NOT_PERMITTED": "You are not permitted to change notes on this profile."
+  },
+  "attendance": {
+    "CALLER_REQUIRED": "Attendance changes require a signed-in user.",
+    "DATE_INVALID": "The date is not a valid calendar date (YYYY-MM-DD)."
+  },
+  "company_profile": {
+    "INVALID_FIELD": "A company profile field has an invalid value.",
+    "NOT_FOUND": "Company profile not found."
+  },
+  "notification": {
+    "PREFERENCE_INVALID": "The notification settings contain an invalid value."
+  },
+  "report": {
+    "SOURCE_NOT_TENANT_SCOPED": "This data source cannot be restricted to your tenant and is not available.",
+    "TENANT_REQUIRED": "Select a tenant before running reports."
   }
 }

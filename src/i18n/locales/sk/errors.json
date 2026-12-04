@@ -124,7 +124,8 @@
     "DELETE_REQUEST_PENDING": "A delete request for this candidate is already pending review.",
     "DELETE_REQUEST_NOT_FOUND": "Delete request not found.",
     "DELETE_REQUEST_REVIEWED": "This request has already been reviewed.",
-    "JOB_AD_TENANT_MISMATCH": "Táto pracovná ponuka patrí inému nájomcovi."
+    "JOB_AD_TENANT_MISMATCH": "Táto pracovná ponuka patrí inému nájomcovi.",
+    "BULK_DELETE_NOT_PERMITTED": "Nemáte oprávnenie odstrániť týchto uchádzačov."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -211,7 +212,8 @@
   },
   "tenant": {
     "MUTATION_TENANT_REQUIRED": "Pred vytvorením záznamov vyberte nájomcu.",
-    "SELECTION_NOT_AUTHORIZED": "Vybraný nájomca je mimo nájomcov, na ktorých máte oprávnenie."
+    "SELECTION_NOT_AUTHORIZED": "Vybraný nájomca je mimo nájomcov, na ktorých máte oprávnenie.",
+    "AGGREGATE_NOT_SUPPORTED": "Toto zobrazenie nemôže kombinovať viacerých nájomcov. Vyberte jedného nájomcu."
   },
   "image": {
     "NOT_FOUND": "Obrázok nie je k dispozícii."
@@ -224,5 +226,20 @@
     "OWNER_NOT_FOUND": "Profil sa nenašiel.",
     "ATTACHMENT_NOT_FOUND": "Príloha sa nenašla.",
     "ACTION_NOT_PERMITTED": "Nemáte oprávnenie meniť poznámky tohto profilu."
+  },
+  "attendance": {
+    "CALLER_REQUIRED": "Zmeny dochádzky vyžadujú prihláseného používateľa.",
+    "DATE_INVALID": "Dátum nie je platný kalendárny dátum (RRRR-MM-DD)."
+  },
+  "company_profile": {
+    "INVALID_FIELD": "Pole firemného profilu má neplatnú hodnotu.",
+    "NOT_FOUND": "Firemný profil sa nenašiel."
+  },
+  "notification": {
+    "PREFERENCE_INVALID": "Nastavenia upozornení obsahujú neplatnú hodnotu."
+  },
+  "report": {
+    "SOURCE_NOT_TENANT_SCOPED": "Tento zdroj údajov nemožno obmedziť na vášho nájomcu, preto nie je dostupný.",
+    "TENANT_REQUIRED": "Pred spustením zostáv vyberte nájomcu."
   }
 }

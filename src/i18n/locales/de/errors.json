@@ -124,7 +124,8 @@
     "DELETE_REQUEST_PENDING": "A delete request for this candidate is already pending review.",
     "DELETE_REQUEST_NOT_FOUND": "Delete request not found.",
     "DELETE_REQUEST_REVIEWED": "This request has already been reviewed.",
-    "JOB_AD_TENANT_MISMATCH": "Diese Stellenanzeige gehört zu einem anderen Mandanten."
+    "JOB_AD_TENANT_MISMATCH": "Diese Stellenanzeige gehört zu einem anderen Mandanten.",
+    "BULK_DELETE_NOT_PERMITTED": "Sie dürfen diese Bewerber nicht löschen."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -211,7 +212,8 @@
   },
   "tenant": {
     "MUTATION_TENANT_REQUIRED": "Wählen Sie einen Mandanten aus, bevor Sie Datensätze anlegen.",
-    "SELECTION_NOT_AUTHORIZED": "Der ausgewählte Mandant liegt außerhalb der Mandanten, für die Sie berechtigt sind."
+    "SELECTION_NOT_AUTHORIZED": "Der ausgewählte Mandant liegt außerhalb der Mandanten, für die Sie berechtigt sind.",
+    "AGGREGATE_NOT_SUPPORTED": "Diese Ansicht kann nicht mehrere Mandanten kombinieren. Wählen Sie einen Mandanten."
   },
   "image": {
     "NOT_FOUND": "Das Bild ist nicht verfügbar."
@@ -224,5 +226,20 @@
     "OWNER_NOT_FOUND": "Das Profil wurde nicht gefunden.",
     "ATTACHMENT_NOT_FOUND": "Der Anhang wurde nicht gefunden.",
     "ACTION_NOT_PERMITTED": "Sie dürfen Notizen zu diesem Profil nicht ändern."
+  },
+  "attendance": {
+    "CALLER_REQUIRED": "Änderungen an der Anwesenheit erfordern einen angemeldeten Benutzer.",
+    "DATE_INVALID": "Das Datum ist kein gültiges Kalenderdatum (JJJJ-MM-TT)."
+  },
+  "company_profile": {
+    "INVALID_FIELD": "Ein Feld des Firmenprofils hat einen ungültigen Wert.",
+    "NOT_FOUND": "Firmenprofil nicht gefunden."
+  },
+  "notification": {
+    "PREFERENCE_INVALID": "Die Benachrichtigungseinstellungen enthalten einen ungültigen Wert."
+  },
+  "report": {
+    "SOURCE_NOT_TENANT_SCOPED": "Diese Datenquelle kann nicht auf Ihren Mandanten beschränkt werden und ist nicht verfügbar.",
+    "TENANT_REQUIRED": "Wählen Sie einen Mandanten, bevor Sie Berichte ausführen."
   }
 }

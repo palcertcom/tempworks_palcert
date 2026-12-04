@@ -124,7 +124,8 @@
     "DELETE_REQUEST_PENDING": "A delete request for this candidate is already pending review.",
     "DELETE_REQUEST_NOT_FOUND": "Delete request not found.",
     "DELETE_REQUEST_REVIEWED": "This request has already been reviewed.",
-    "JOB_AD_TENANT_MISMATCH": "Bu iş ilanı başka bir kiracıya ait."
+    "JOB_AD_TENANT_MISMATCH": "Bu iş ilanı başka bir kiracıya ait.",
+    "BULK_DELETE_NOT_PERMITTED": "Bu adayları silme yetkiniz yok."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -211,7 +212,8 @@
   },
   "tenant": {
     "MUTATION_TENANT_REQUIRED": "Kayıt oluşturmadan önce bir kiracı seçin.",
-    "SELECTION_NOT_AUTHORIZED": "Seçilen kiracı, yetkili olduğunuz kiracıların dışında."
+    "SELECTION_NOT_AUTHORIZED": "Seçilen kiracı, yetkili olduğunuz kiracıların dışında.",
+    "AGGREGATE_NOT_SUPPORTED": "Bu görünüm birden fazla kiracıyı birleştiremez. Bir kiracı seçin."
   },
   "image": {
     "NOT_FOUND": "Görsel kullanılamıyor."
@@ -224,5 +226,20 @@
     "OWNER_NOT_FOUND": "Profil bulunamadı.",
     "ATTACHMENT_NOT_FOUND": "Ek bulunamadı.",
     "ACTION_NOT_PERMITTED": "Bu profildeki notları değiştirme yetkiniz yok."
+  },
+  "attendance": {
+    "CALLER_REQUIRED": "Devam değişiklikleri için oturum açmış bir kullanıcı gerekir.",
+    "DATE_INVALID": "Tarih geçerli bir takvim tarihi değil (YYYY-AA-GG)."
+  },
+  "company_profile": {
+    "INVALID_FIELD": "Şirket profilindeki bir alanın değeri geçersiz.",
+    "NOT_FOUND": "Şirket profili bulunamadı."
+  },
+  "notification": {
+    "PREFERENCE_INVALID": "Bildirim ayarları geçersiz bir değer içeriyor."
+  },
+  "report": {
+    "SOURCE_NOT_TENANT_SCOPED": "Bu veri kaynağı kiracınızla sınırlandırılamadığı için kullanılamıyor.",
+    "TENANT_REQUIRED": "Rapor çalıştırmadan önce bir kiracı seçin."
   }
 }

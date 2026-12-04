@@ -124,7 +124,8 @@
     "DELETE_REQUEST_PENDING": "A delete request for this candidate is already pending review.",
     "DELETE_REQUEST_NOT_FOUND": "Delete request not found.",
     "DELETE_REQUEST_REVIEWED": "This request has already been reviewed.",
-    "JOB_AD_TENANT_MISMATCH": "هذا الإعلان الوظيفي يخص مستأجرًا آخر."
+    "JOB_AD_TENANT_MISMATCH": "هذا الإعلان الوظيفي يخص مستأجرًا آخر.",
+    "BULK_DELETE_NOT_PERMITTED": "غير مسموح لك بحذف هؤلاء المتقدمين."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -211,7 +212,8 @@
   },
   "tenant": {
     "MUTATION_TENANT_REQUIRED": "اختر مستأجرًا قبل إنشاء السجلات.",
-    "SELECTION_NOT_AUTHORIZED": "المستأجر المحدد خارج نطاق المستأجرين المصرح لك بهم."
+    "SELECTION_NOT_AUTHORIZED": "المستأجر المحدد خارج نطاق المستأجرين المصرح لك بهم.",
+    "AGGREGATE_NOT_SUPPORTED": "لا يمكن لهذا العرض الجمع بين عدة مستأجرين. اختر مستأجرًا واحدًا."
   },
   "image": {
     "NOT_FOUND": "الصورة غير متاحة."
@@ -224,5 +226,20 @@
     "OWNER_NOT_FOUND": "لم يتم العثور على الملف الشخصي.",
     "ATTACHMENT_NOT_FOUND": "لم يتم العثور على المرفق.",
     "ACTION_NOT_PERMITTED": "غير مسموح لك بتعديل الملاحظات في هذا الملف الشخصي."
+  },
+  "attendance": {
+    "CALLER_REQUIRED": "تتطلب تغييرات الحضور مستخدمًا مسجّل الدخول.",
+    "DATE_INVALID": "التاريخ ليس تاريخًا تقويميًا صالحًا (YYYY-MM-DD)."
+  },
+  "company_profile": {
+    "INVALID_FIELD": "أحد حقول ملف الشركة يحتوي على قيمة غير صالحة.",
+    "NOT_FOUND": "لم يتم العثور على ملف الشركة."
+  },
+  "notification": {
+    "PREFERENCE_INVALID": "تحتوي إعدادات الإشعارات على قيمة غير صالحة."
+  },
+  "report": {
+    "SOURCE_NOT_TENANT_SCOPED": "لا يمكن قصر مصدر البيانات هذا على المستأجر الخاص بك، لذا فهو غير متاح.",
+    "TENANT_REQUIRED": "اختر مستأجرًا قبل تشغيل التقارير."
   }
 }

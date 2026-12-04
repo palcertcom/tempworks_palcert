@@ -75,7 +75,9 @@ for (const f of [
   'src/app/pages/employees/EmployeesList.tsx',
 ]) {
   const src = read(f);
-  if (!/useSuperUserTenantFilter\(\)/.test(src) || !/TenantFilterSelect/.test(src) || !/applyToParams/.test(src)) {
+  // Phase 1.3 (REV-038 / BD-05): the list pages call the hook with an options
+  // object ({ aggregate: true }); the wiring requirement itself is unchanged.
+  if (!/useSuperUserTenantFilter\((\{[^)]*\})?\)/.test(src) || !/TenantFilterSelect/.test(src) || !/applyToParams/.test(src)) {
     fail(`${f}: not wired to the tenant filter hook/component`);
   } else {
     ok(`${f.split('/').pop()}: wired to SUPER USER tenant filter`);
