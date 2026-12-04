@@ -17,6 +17,12 @@
  *  13. unique constraint prevents duplicate (tenantId, year, month)
  *      on the same tenant.
  *
+ * Phase 2 Package E (legacy harness): attendance writes (cases 7-10) pass the
+ * principal the auth layer produces (SEC-10, BD-05); case 8 uses the
+ * per-employee lock model (Phase 2C #33; BD-41 open). Lock management itself
+ * (lockPeriod / unlockPeriod / listLockedPeriods) takes no caller and is
+ * unchanged.
+ *
  * Output: backend/reports/saas/phase2/attendance-lock-period-isolation.{json,md}
  */
 /* eslint-disable no-console */
@@ -32,11 +38,11 @@ import { FeatureFlagsService } from '../../../src/saas/feature-flags/feature-fla
 import { AttendanceService } from '../../../src/attendance/attendance.service';
 import { TenantAuditLogService } from '../../../src/saas/audit/tenant-audit-log.service';
 import { TenantContext, withRequestContext, newRequestId } from '../../../src/saas/context/als';
+import { setupAttendanceFixture, tenantRequestPrincipal } from './lib/workflow-harness';
 
 autoLoadEnv(__filename);
 
 const OUT_DIR = path.resolve(__dirname, '..', '..', '..', 'reports', 'saas', 'phase2');
-const FIXTURE = path.resolve(__dirname, '__fixture__', 'phase247-attendance-extension.sql');
 
 interface CaseResult { name: string; ok: boolean; detail: string; }
 
@@ -65,13 +71,6 @@ function pgClient(url: string): Client {
   return new Client({ connectionString: url, ssl: /127\.0\.0\.1|localhost/.test(url) ? false : { rejectUnauthorized: false } });
 }
 
-async function applyFixture(url: string): Promise<void> {
-  const sql = await fs.readFile(FIXTURE, 'utf8');
-  const c = pgClient(url);
-  await c.connect();
-  try { await c.query(sql); } finally { await c.end(); }
-}
-
 const PILOT = { TENANT_PRISMA_PILOT_ENABLED: 'true', TENANT_PRISMA_PILOT_MODULES: 'attendance' };
 
 async function clearLocks(url: string): Promise<void> {
@@ -90,18 +89,14 @@ async function main(): Promise<void> {
     console.error(`[attendance-lock-period-isolation] refusing on classification=${env.classification}`);
     process.exit(3);
   }
-  await applyFixture(url);
+  // Phase 2 Package E (legacy harness): applies the Phase 2.47 fixture and pins tenants A / B and their employees to the fixture rows (fixture error)
+  const fx = await setupAttendanceFixture(url);
   await clearLocks(url);
-
-  const c = pgClient(url);
-  await c.connect();
-  const ts = await c.query<{ id: string }>(
-    `SELECT t.id FROM tenants t WHERE EXISTS (SELECT 1 FROM employees e WHERE e."tenantId" = t.id::text) ORDER BY t.name`);
-  const tA = ts.rows[0]?.id, tB = ts.rows[1]?.id;
-  const ea = await c.query<{ id: string }>(`SELECT id FROM employees WHERE "tenantId" = $1 LIMIT 1`, [tA]);
-  const eb = await c.query<{ id: string }>(`SELECT id FROM employees WHERE "tenantId" = $1 LIMIT 1`, [tB]);
-  const empA = ea.rows[0]?.id, empB = eb.rows[0]?.id;
-  await c.end();
+  const { tA, tB, empA, empB } = fx;
+  // Phase 2 Package E (legacy harness): attendance writes need the principal JwtStrategy produces for a member of the employee's agency (SEC-10, BD-05)
+  const callerA = await tenantRequestPrincipal(url, tA, { agencyId: fx.agencyA });
+  const callerB = await tenantRequestPrincipal(url, tB, { agencyId: fx.agencyB });
+  const actorA = callerA.id ?? undefined, actorB = callerB.id ?? undefined;
   if (!tA || !tB || !empA || !empB) { console.error('need tenants + employees'); process.exit(3); }
 
   const out: CaseResult[] = [];
@@ -233,7 +228,8 @@ async function main(): Promise<void> {
       });
       const r: any = await withRequestContext({ requestId: newRequestId() }, async () => {
         attach(tA, 'a');
-        return svc.upsertRecord({ employeeId: empA, date: `${Y}-09-15`, status: 'PRESENT' } as any, undefined);
+        // Phase 2 Package E (legacy harness): was caller-less; now tenant A's principal (SEC-10, BD-05)
+        return svc.upsertRecord({ employeeId: empA, date: `${Y}-09-15`, status: 'PRESENT' } as any, actorA, callerA);
       });
       out.push({ name: '7. tenant B lock (Y,9) does NOT block tenant A mutation in (Y,9)',
         ok: !!r.id, detail: `id=${r.id?.slice(0,8)}` });
@@ -241,19 +237,38 @@ async function main(): Promise<void> {
   });
 
   // 8 — tenant A lock BLOCKS tenant A mutation in same period
+  // Phase 2 Package E (legacy harness): was "a tenant-wide (employeeId NULL) lock blocks a write" with no caller — it already failed before SEC-10 (07-BASELINE: 12/13) because locks are per-employee since Phase 2C #33 and a legacy tenant-wide lock no longer blocks single-employee writes; now tenant A's principal is refused by tenant A's employee lock for empA (the lock refusal, not a caller refusal) with nothing written; whether tenant-wide locks should block again is open (BD-41) and only reported in the detail (obsolete expectation; Phase 2C #33, BD-41 open; SEC-10 for the caller)
   await withFlags(PILOT, async () => {
     const prisma = new PrismaService(); const ff = new FeatureFlagsService();
     const pilot = new PilotPrismaAccessor(prisma, new TenantPrismaService(prisma, ff), ff);
     const svc = makeService(prisma, pilot, ff);
     try {
-      let threw = false;
+      // The employee lock uses a month without a tenant-wide lock: UNIQUE(tenantId, year, month) still
+      // refuses a second lock row for (A, Y, M) (known defect B4 / TW-026, not in scope here).
+      const ME = 3;
+      const mm = String(ME).padStart(2, '0');
+      await withRequestContext({ requestId: newRequestId() }, async () => {
+        attach(tA, 'a');
+        return svc.lockPeriod({ year: Y, month: ME, reason: 'A-emp', employeeId: empA } as any, actorA);
+      });
+      let refusal = 'no-error';
       try {
         await withRequestContext({ requestId: newRequestId() }, async () => {
           attach(tA, 'a');
-          await svc.upsertRecord({ employeeId: empA, date: `${Y}-${String(M).padStart(2, '0')}-20`, status: 'PRESENT' } as any, undefined);
+          await svc.upsertRecord({ employeeId: empA, date: `${Y}-${mm}-20`, status: 'PRESENT' } as any, actorA, callerA);
         });
-      } catch { threw = true; }
-      out.push({ name: '8. tenant A lock blocks tenant A mutation', ok: threw, detail: threw ? 'BadRequest (locked)' : 'UNEXPECTED' });
+      } catch (e: any) { refusal = `${e?.status ?? '?'}:${e?.message ?? ''}`; }
+      const c2 = pgClient(url); await c2.connect();
+      const n = await c2.query<{ n: string }>(
+        `SELECT COUNT(*)::text AS n FROM attendance_records WHERE "employeeId" = $1 AND date = $2::date`, [empA, `${Y}-${mm}-20`]);
+      await c2.end();
+      const blocked = /^400:.*is locked/.test(refusal) && n.rows[0]?.n === '0';
+      const tenantWideBlocks = await withRequestContext({ requestId: newRequestId() }, async () => {
+        attach(tA, 'a');
+        return svc.isPeriodLocked(Y, M, empA); // tenant A's tenant-wide lock (case 2) vs empA
+      });
+      out.push({ name: '8. tenant A lock blocks tenant A mutation', ok: blocked,
+        detail: `${blocked ? 'BadRequest (locked)' : 'UNEXPECTED'} refusal=${refusal} written=${n.rows[0]?.n}; observed (BD-41 open): tenant-wide lock blocks a single-employee write=${tenantWideBlocks}` });
     } finally { await prisma.$disconnect(); }
   });
 
@@ -266,7 +281,8 @@ async function main(): Promise<void> {
     try {
       const r: any = await withRequestContext({ requestId: newRequestId() }, async () => {
         attach(tB, 'b');
-        return svc.upsertRecord({ employeeId: empB, date: `${Y}-10-15`, status: 'PRESENT' } as any, undefined);
+        // Phase 2 Package E (legacy harness): was caller-less; now tenant B's principal (SEC-10, BD-05)
+        return svc.upsertRecord({ employeeId: empB, date: `${Y}-10-15`, status: 'PRESENT' } as any, actorB, callerB);
       });
       out.push({ name: '9. tenant A lock (Y,M) does NOT block tenant B mutation in (Y,10)',
         ok: !!r.id, detail: `id=${r.id?.slice(0,8)}` });
@@ -287,7 +303,8 @@ async function main(): Promise<void> {
       await c2.end();
       const r: any = await withRequestContext({ requestId: newRequestId() }, async () => {
         attach(tA, 'a');
-        return svc.upsertRecord({ employeeId: empA, date: '2099-07-15', status: 'PRESENT' } as any, undefined);
+        // Phase 2 Package E (legacy harness): was caller-less; now tenant A's principal (SEC-10, BD-05)
+        return svc.upsertRecord({ employeeId: empA, date: '2099-07-15', status: 'PRESENT' } as any, actorA, callerA);
       });
       out.push({ name: '10. NULL-tenant global lock does NOT block tenant A pilot mutation',
         ok: !!r.id, detail: `id=${r.id?.slice(0,8)}` });

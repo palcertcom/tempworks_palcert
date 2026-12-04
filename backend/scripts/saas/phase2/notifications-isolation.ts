@@ -13,6 +13,17 @@
  *   8. Background scheduler paths use legacyPrisma (verified by
  *      checking the service's source for `this.legacyPrisma.` in the
  *      check* methods — meta-assertion).
+ *   9/10. Fan-out (Phase 2.15) about a real tenant-A subject reaches tenant A
+ *      only; 11. a fan-out whose subject cannot be resolved notifies nobody.
+ *
+ * Phase 2 Package E (legacy harness): the Phase 2.10 rows are seeded by the
+ * harness (`seedNotificationFixture`; the SQL fixture aborts on the current
+ * schema) and tenants / users are pinned to their owners. Cases 1 / 2 / 5 now
+ * compare against the seeded id sets (case 5's "no A rows" regex could never
+ * match an A id, case 2's bound was always true). Case 9 used an invalid event
+ * key and a non-existent subject ('Document' / 'rel-A') and expected the job's
+ * tenant to be borrowed; under REV-046 such a subject notifies nobody (case 11,
+ * fail-closed), and case 9 now fans out about a real tenant-A employee.
  *
  * Output: backend/reports/saas/phase2/notifications-isolation.{json,md}
  */
@@ -20,6 +31,7 @@
 import { promises as fs } from 'fs';
 import path from 'path';
 import { Client } from 'pg';
+import { seedNotificationFixture } from './lib/workflow-harness';
 import { autoLoadEnv, formatDatabaseUrlMissingMessage } from './../phase1/reconciliation/lib/env';
 import { classifyRuntimeEnv, isStagingClassification } from '../../../src/saas/tenancy/env-safety';
 import { PrismaService } from '../../../src/prisma/prisma.service';
@@ -62,6 +74,11 @@ function resetReadStateForA(prisma: any, tA: string): Promise<unknown> {
   });
 }
 
+// Phase 2 Package E (legacy harness): explicit seeded id sets (the old prefix regexes missed c00501 / c00502 and, for "no A rows", matched nothing) (phase210 fixture)
+const A_IDS = ['c00001', 'c00002', 'c00003', 'c00004', 'c00501'].map((x) => `00000000-0000-0000-0000-000000${x}`);
+const B_IDS = ['c00101', 'c00102', 'c00103', 'c00502'].map((x) => `00000000-0000-0000-0000-000000${x}`);
+const NULL_ID = '00000000-0000-0000-0000-000000c00999';
+
 async function main(): Promise<void> {
   const url = getDatabaseUrl();
   const env = classifyRuntimeEnv();
@@ -71,18 +88,8 @@ async function main(): Promise<void> {
   }
   const c = new Client({ connectionString: url, ssl: /127\.0\.0\.1|localhost/.test(url) ? false : { rejectUnauthorized: false } });
   await c.connect();
-  const ts = await c.query<{ id: string }>(
-    `SELECT t.id FROM tenants t
-       WHERE EXISTS (SELECT 1 FROM users u WHERE u."agencyId" IN (SELECT id FROM agencies WHERE "tenantId" = t.id::text))
-       ORDER BY t.name`);
-  const tA = ts.rows[0]?.id; const tB = ts.rows[1]?.id;
-  const ua = await c.query<{ id: string }>(
-    `SELECT u.id FROM users u WHERE u."agencyId" IN (SELECT id FROM agencies WHERE "tenantId" = $1::text) LIMIT 1`,
-    [tA]);
-  const ub = await c.query<{ id: string }>(
-    `SELECT u.id FROM users u WHERE u."agencyId" IN (SELECT id FROM agencies WHERE "tenantId" = $1::text) LIMIT 1`,
-    [tB]);
-  const userA = ua.rows[0]?.id; const userB = ub.rows[0]?.id;
+  // Phase 2 Package E (legacy harness): fixture error — seed the Phase 2.10 rows and pin tenants A / B and users A / B to their owners (was: unseeded table + unordered `LIMIT 1` users) (phase210 fixture)
+  const { tA, tB, userA, userB } = await seedNotificationFixture(url);
   if (!tA || !tB || !userA || !userB) {
     console.error('[notifications-isolation] need 2 tenants each with at least one user');
     process.exit(3);
@@ -104,12 +111,14 @@ async function main(): Promise<void> {
         return svc.getUserNotifications(userA, 0, 50);
       });
       const ids = (list as any).data.map((n: any) => n.id);
-      const noB = !ids.some((id: string) => /^00000000-0000-0000-0000-000000c00010/.test(id));
-      const noNull = !ids.includes('00000000-0000-0000-0000-000000c00999');
+      const noB = !ids.some((id: string) => B_IDS.includes(id));
+      const noNull = !ids.includes(NULL_ID);
+      // Phase 2 Package E (legacy harness): also require the seeded tenant-A rows to be listed, so an empty result cannot pass (phase210 fixture)
+      const allA = A_IDS.every((id) => ids.includes(id));
       out.push({
         name: 'pilot ON, tenant A user: list returns ONLY tenant A rows',
-        ok: noB && noNull,
-        detail: `ids=${ids.length}; noB=${noB}; noNull=${noNull}`,
+        ok: noB && noNull && allA,
+        detail: `ids=${ids.length}; allA=${allA}; noB=${noB}; noNull=${noNull}`,
       });
 
       const unread = await withRequestContext({ requestId: newRequestId() }, async () => {
@@ -121,10 +130,17 @@ async function main(): Promise<void> {
       const tenantBunread = await (prisma as any).notification.count({
         where: { userId: userB, tenantId: tB, isRead: false },
       });
+      // Phase 2 Package E (legacy harness): was `unread > 0 && unread < unread + B + 1` (always true once > 0); now the count must equal user A's unread tenant-A rows, i.e. exclude the unread NULL-tenant row (phase210 fixture)
+      const ownAunread = await (prisma as any).notification.count({
+        where: { userId: userA, tenantId: tA, isRead: false, deletedAt: null },
+      });
+      const allUnread = await (prisma as any).notification.count({
+        where: { userId: userA, isRead: false, deletedAt: null },
+      });
       out.push({
         name: 'pilot ON, tenant A user: unread count excludes tenant B + NULL-tenant',
-        ok: unread > 0 && unread < (unread + tenantBunread + 1),
-        detail: `userA tenantA unread=${unread}; userB tenantB unread=${tenantBunread} (excluded)`,
+        ok: unread > 0 && unread === ownAunread && allUnread > ownAunread && tenantBunread > 0,
+        detail: `userA tenantA unread=${unread} (db A=${ownAunread}, db all=${allUnread}); userB tenantB unread=${tenantBunread} (excluded)`,
       });
     } finally { await prisma.$disconnect(); }
   });
@@ -211,12 +227,14 @@ async function main(): Promise<void> {
       ]);
       const a = seen.find((x) => x.t === tA);
       const b = seen.find((x) => x.t === tB);
-      const aHasNoB = !!a && !a.ids.some((id: string) => /^00000000-0000-0000-0000-000000c00010/.test(id));
-      const bHasNoA = !!b && !b.ids.some((id: string) => /^00000000-0000-0000-0000-c0000000000[0-9]/.test(id));
+      // Phase 2 Package E (legacy harness): was a "no A rows" regex that matched no A id (always true) and no non-empty check; now explicit id sets and each frame must see its own rows (phase210 fixture)
+      const aHasNoB = !!a && !a.ids.some((id: string) => B_IDS.includes(id) || id === NULL_ID);
+      const bHasNoA = !!b && !b.ids.some((id: string) => A_IDS.includes(id) || id === NULL_ID);
+      const ownSeen = !!a && !!b && a.ids.some((id) => A_IDS.includes(id)) && b.ids.some((id) => B_IDS.includes(id));
       out.push({
         name: 'concurrent ALS frames isolated (T_A no B-rows; T_B no A-rows)',
-        ok: aHasNoB && bHasNoA,
-        detail: `seenA=${a?.ids.length}; seenB=${b?.ids.length}; aNoB=${aHasNoB}; bNoA=${bHasNoA}`,
+        ok: aHasNoB && bHasNoA && ownSeen,
+        detail: `seenA=${a?.ids.length}; seenB=${b?.ids.length}; aNoB=${aHasNoB}; bNoA=${bHasNoA}; ownSeen=${ownSeen}`,
       });
     } finally { await prisma.$disconnect(); }
   });
@@ -286,6 +304,7 @@ async function main(): Promise<void> {
   // only reaches users whose agency belongs to the active tenant, and
   // the created Notification rows carry tenantId=A. Tenant B's
   // notification count is unchanged after a tenant-A fanout.
+  let missingSubjectCase: CaseResult | null = null;
   await withFlags(
     { TENANT_AWARE_JOBS_ENABLED: 'true', TENANT_JOB_FANOUT_ENABLED: 'true' },
     async () => {
@@ -300,13 +319,19 @@ async function main(): Promise<void> {
           where: { tenantId: tB },
         });
 
+        // Phase 2 Package E (legacy harness): was 'document.uploaded' (not an event key) about subject 'Document' / 'rel-A' (no such row), expecting the job's tenant to be borrowed for an unresolvable subject; now DOCUMENT_UPLOADED about a real tenant-A employee (REV-046, SEC-06)
+        const subj = await c.query<{ id: string }>(
+          `SELECT e.id FROM employees e JOIN agencies a ON a.id = e."agencyId"
+            WHERE e."tenantId" = $1::text AND a."tenantId" = $1::text AND e."deletedAt" IS NULL ORDER BY e.id LIMIT 1`, [tA]);
+        const subjectA = subj.rows[0]?.id;
+        if (!subjectA) throw new Error('fan-out case needs a tenant-A employee');
         const marker = 'phase215-iso-' + Math.random().toString(36).slice(2, 8);
         await withRequestContext({ requestId: newRequestId() }, async () => {
           TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
           await svc.notifyUsersByRoles(['Recruiter'],
-            'document.uploaded' as any,
+            'DOCUMENT_UPLOADED' as any,
             marker, 'tenant A → recruiters',
-            'Document', 'rel-A',
+            'Employee', subjectA,
           );
         });
 
@@ -315,19 +340,23 @@ async function main(): Promise<void> {
           where: { tenantId: tB },
         });
 
-        // Created rows are tagged tenantId=A.
-        const created: Array<{ tenantId: string | null }> =
+        // Created rows are tagged tenantId=A and addressed to tenant-A users only.
+        const created: Array<{ tenantId: string | null; userId: string }> =
           await (prisma as any).notification.findMany({
             where: { title: marker },
-            select: { tenantId: true },
+            select: { tenantId: true, userId: true },
           });
+        const recipientsInA = created.length === 0 ? false : (await c.query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM users u JOIN agencies a ON a.id = u."agencyId"
+            WHERE u.id::text = ANY($1::text[]) AND a."tenantId" = $2::text`,
+          [created.map((r) => r.userId), tA])).rows[0].n === created.length;
         const allTagged = created.length > 0
           && created.every((r) => r.tenantId === tA);
 
         out.push({
           name: 'fanout cross-tenant isolation: tenant A fanout creates rows tenantId=A only',
-          ok: allTagged,
-          detail: `created=${created.length}; allTaggedA=${allTagged}; sampleTids=${[...new Set(created.map((r) => r.tenantId))].join(',')}`,
+          ok: allTagged && recipientsInA,
+          detail: `subject=Employee:${subjectA}; created=${created.length}; allTaggedA=${allTagged}; recipientsInA=${recipientsInA}; sampleTids=${[...new Set(created.map((r) => r.tenantId))].join(',')}`,
         });
         out.push({
           name: 'fanout cross-tenant isolation: tenant B notification count unchanged after tenant A fanout',
@@ -335,10 +364,32 @@ async function main(): Promise<void> {
           detail: `B before=${tenantBBefore} after=${tenantBAfter}`,
         });
 
+        // 11 — Phase 2 Package E (legacy harness): new fail-closed counterpart of the old case 9 — a fan-out about a subject that does not exist ('Document' / 'rel-A') creates no notification at all and borrows no tenant (REV-046)
+        const marker2 = 'phase215-iso-missing-' + Math.random().toString(36).slice(2, 8);
+        const totalBefore: number = await (prisma as any).notification.count();
+        const r2 = await withRequestContext({ requestId: newRequestId() }, async () => {
+          TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
+          return svc.notifyUsersByRoles(['Recruiter'],
+            'DOCUMENT_UPLOADED' as any,
+            marker2, 'tenant A → recruiters',
+            'Document', 'rel-A',
+          );
+        });
+        const created2: number = await (prisma as any).notification.count({ where: { title: marker2 } });
+        const totalAfter: number = await (prisma as any).notification.count();
+        missingSubjectCase = {
+          name: 'fanout about an unresolvable subject notifies nobody (no rows, no tenant borrowed)',
+          ok: r2.created === 0 && created2 === 0 && totalAfter === totalBefore,
+          detail: `created=${r2.created} rows=${created2} total ${totalBefore}→${totalAfter}`,
+        };
+        await (prisma as any).notification.deleteMany({ where: { title: marker2 } });
+
         // Cleanup.
         await (prisma as any).notification.deleteMany({ where: { title: marker } });
       } finally { await prisma.$disconnect(); }
     });
+
+  out.push(missingSubjectCase ?? { name: 'fanout about an unresolvable subject notifies nobody (no rows, no tenant borrowed)', ok: false, detail: 'not reached' });
 
   await c.end();
 
