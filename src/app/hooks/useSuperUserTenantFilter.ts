@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { getCurrentUser, tenantsApi } from '../services/api';
+import { hasPlatformLevel } from '../utils/platformAuthority';
 
 /**
  * SUPER USER tenant filter state for cross-tenant list screens
@@ -7,8 +8,8 @@ import { getCurrentUser, tenantsApi } from '../services/api';
  * filter pattern.
  *
  * Visibility/authority:
- *   • `isPlatformSuper` is true only for platform admins at SUPER level
- *     (currentUser.platformAdmin.level === 'SUPER'). Only then is the
+ *   • `isPlatformSuper` is true only for platform admins (any PlatformAdmin
+ *     level; Phase 1.2 BD-01/BD-05). Only then is the
  *     filter shown and a tenantId ever sent.
  *   • Defaults to the active tenant (never "All Tenants").
  *   • Empty `tenantFilter` for a SUPER user == "All Tenants".
@@ -33,15 +34,11 @@ export interface SuperUserTenantFilter {
 
 export function useSuperUserTenantFilter(): SuperUserTenantFilter {
   const currentUser = getCurrentUser();
-  // Treat tenant-wide admins as 'super' for filter purposes: platform-admin
-  // SUPER OR the System Admin role. The latter is the cross-tenant admin
-  // operating without an explicit PlatformAdmin row. Backend re-checks
-  // authority on every list endpoint regardless, so this is a UI gate only.
-  const role: any = (currentUser as any)?.role;
-  const roleName: string = typeof role === 'string' ? role : (role?.name ?? '');
-  const isPlatformSuper =
-    (currentUser as any)?.platformAdmin?.level === 'SUPER'
-    || roleName.trim().toLowerCase() === 'system admin';
+  // Phase 1.2 (BD-01 / BD-05): the cross-tenant filter is offered only to a
+  // PlatformAdmin (any level reads across tenants). The "System Admin" role is
+  // a tenant administrator and no longer counts; the backend rejects a foreign
+  // tenant selection from any other principal (TENANT.SELECTION_NOT_AUTHORIZED).
+  const isPlatformSuper = hasPlatformLevel(currentUser, 'SUPPORT');
 
   const initialTenantId =
     (currentUser as any)?.activeTenantId

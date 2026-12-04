@@ -24,12 +24,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table';
 import { toast } from 'sonner';
 import { confirm } from '../../components/ui/ConfirmDialog';
-import { agenciesApi } from '../../services/api';
+import { agenciesApi, getCurrentUser } from '../../services/api';
 import { apiError } from '../../../i18n/apiError';
 import { FilterSystem, Column, FilterRule, FilterPreset } from '../../components/filters/FilterSystem';
 import { usePermissions } from '../../hooks/usePermissions';
 import { formatDate } from '../../../i18n/formatters';
 import { DateInput } from '../../components/ui/date-input';
+import { hasPlatformLevel } from '../../utils/platformAuthority';
 
 const agencyColumns: Column[] = [
   { id: 'name', label: 'Agency Name', type: 'text' },
@@ -264,7 +265,8 @@ export function AgenciesList() {
           <p className="text-muted-foreground mt-1">{t('agencies.list.subtitle')}</p>
         </div>
         <div className="flex items-center gap-2">
-          {tenant.isPlatformSuper && (() => {
+          {/* Phase 1.2 (BD-01): the bulk assignment spans every tenant — PlatformAdmin SUPER only. */}
+          {hasPlatformLevel(getCurrentUser(), 'SUPER') && (() => {
             const unassignedCount = agencies.filter(a => !a.tenantId).length;
             if (unassignedCount === 0) return null;
             return (
