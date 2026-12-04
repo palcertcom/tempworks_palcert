@@ -89,13 +89,13 @@ export class NotificationsController {
   }
 
   @Patch(':notificationId/read')
-  async markAsRead(@Param('notificationId') notificationId: string) {
-    return this.notificationsService.markAsRead(notificationId);
+  async markAsRead(@Request() req: any, @Param('notificationId') notificationId: string) {
+    return this.notificationsService.markAsRead(notificationId, req.user.id); // Phase 1.3 (SEC-29): recipient only
   }
 
   @Patch(':notificationId/unread')
-  async markAsUnread(@Param('notificationId') notificationId: string) {
-    return this.notificationsService.markAsUnread(notificationId);
+  async markAsUnread(@Request() req: any, @Param('notificationId') notificationId: string) {
+    return this.notificationsService.markAsUnread(notificationId, req.user.id); // Phase 1.3 (SEC-29): recipient only
   }
 
   // mark-all-read: accept both Patch /read-all (legacy) and Post

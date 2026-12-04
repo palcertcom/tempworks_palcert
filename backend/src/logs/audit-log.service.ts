@@ -88,8 +88,13 @@ export class AuditLogService {
     const title = `Critical action: ${data.action}`;
     const message = `User ${data.userEmail ?? data.userId ?? 'unknown'} performed "${data.action}" on ${data.entity}${data.entityId ? ` (${data.entityId})` : ''}.`;
     try {
-      await notifications.notifyAllUsers(
-        tenantId ?? undefined,
+      // Phase 1.3 (SEC-06): a critical action is announced to the users of
+      // ITS tenant only; an action with no tenant is a platform event and
+      // reaches only platform recipients — never every tenant's users.
+      const send = tenantId
+        ? (...a: any[]) => notifications.notifyAllUsers(tenantId, ...a)
+        : (...a: any[]) => notifications.notifyPlatformRecipients(...a);
+      await send(
         'SYSTEM_AUDIT_ALERT',
         title,
         message,

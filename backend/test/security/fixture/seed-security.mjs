@@ -203,6 +203,8 @@ export async function seedSecurityFixture(url, creds) {
     // Phase 1.3 (REV-042): dedicated candidates for the approval concurrency tests.
     for (const n of [13, 14, 15, 16]) await applicant(`AP_A_CAND${n}`, 'A', 'AG_A1', 'CANDIDATE');
     await applicant('AP_B_CAND7', 'B', 'AG_B1', 'CANDIDATE');
+    // Phase 1.3 (SEC-06): workflow notification recipients.
+    await applicant('AP_B_CAND8', 'B', 'AG_B1', 'CANDIDATE');
 
     // ── Documents + placeholder files
     const uploads = join(SERVER_CWD, 'uploads', 'secfix');
@@ -346,6 +348,13 @@ export async function seedSecurityFixture(url, creds) {
     await assignment('ASG_CC_DUP', 'AP_A_CAND14', 'WF_A_CC', 'A', 'U_A_HR');
     await assignment('ASG_CC_REVOKE', 'AP_A_CAND15', 'WF_A_CC', 'A', 'U_A_HR');
     await assignment('ASG_CC_CFG', 'AP_A_CAND16', 'WF_A_CFG', 'A', 'U_A_HR');
+    // Phase 1.3 (SEC-06): tenant-B workflow whose stage 2 lists a tenant-A
+    // user (U_A_HR) as RESPONSIBLE next to U_B_HR — a misconfiguration written
+    // directly, so a stage notification can be checked for tenant isolation.
+    await workflow('WF_B_NOTIF', 'B', 'U_B_HR');
+    await prisma.workflowStage.update({ where: { id: ids.WF_B_NOTIF_S1 }, data: { requiresApproval: false } });
+    for (const u of ['U_B_HR', 'U_A_HR']) await prisma.workflowStageUser.create({ data: { stageId: ids.WF_B_NOTIF_S2, userId: ids[u], role: 'RESPONSIBLE' } });
+    await assignment('ASG_B_NOTIF', 'AP_B_CAND8', 'WF_B_NOTIF', 'B', 'U_B_HR');
     await assignment('ASG_B_GLOB', 'AP_B_CAND7', 'WF_GLOBAL', 'B', 'U_B_HR');
 
     // ── Legacy employee workflow (SEC-09 L7): one assignment per employee.

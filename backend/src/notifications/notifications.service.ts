@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationType } from '@prisma/client';
 import {
@@ -19,6 +19,7 @@ import {
 } from '../saas/jobs';
 import { TenantContext, MissingTenantContextError } from '../saas/context/als';
 import { classifyRuntimeEnv, isStagingClassification } from '../saas/tenancy/env-safety';
+import { platformRecipientIds, resolveEntityTenant, tenantAudience } from './notification-audience';
 
 /**
  * Phase 2.10 — fourth tenant-scoped TenantPrisma pilot.
@@ -439,15 +440,15 @@ export class NotificationsService {
   /// notification id presents as 404 instead of mutating across
   /// tenants. Legacy mode keeps the original `update(by id)` behaviour
   /// — Prisma's P2025 path remains the contract for missing ids.
-  async markAsRead(notificationId: string) {
-    const scope = this.scope();
-    if (scope.active) {
-      const existing = await this.prisma.notification.findFirst({ // @tenant-reviewed: phase210-pilot-scope
-        where: { id: notificationId, deletedAt: null, ...scope.tenantWhere() },
-        select: { id: true },
-      });
-      if (!existing) throw new NotFoundException('Notification not found');
-    }
+  async markAsRead(notificationId: string, userId: string) {
+    // Phase 1.3 (SEC-29): only the RECIPIENT may change a notification's
+    // read state. A foreign, deleted or unknown id is the same 404 (no
+    // existence oracle). The tenant spread still applies with the pilot on.
+    const existing = await this.prisma.notification.findFirst({ // @tenant-reviewed: phase210-pilot-scope
+      where: { id: notificationId, userId, deletedAt: null, ...this.scope().tenantWhere() },
+      select: { id: true },
+    });
+    if (!existing) throw new NotFoundException('Notification not found');
     return this.prisma.notification.update({ // @tenant-reviewed: phase210-pilot-scope
       where: { id: notificationId },
       data: { isRead: true, readAt: new Date() },
@@ -464,12 +465,13 @@ export class NotificationsService {
   }
 
   /// Mark a single notification as UN-read (toggle back).
-  async markAsUnread(notificationId: string) {
+  async markAsUnread(notificationId: string, userId: string) {
     const t = this.scope().tenantWhere();
+    // Phase 1.3 (SEC-29): recipient-only, like markAsRead / softDelete.
     const existing = await this.prisma.notification.findFirst({ // @tenant-reviewed: phase210-pilot-scope
-      where: { id: notificationId, deletedAt: null, ...t },
+      where: { id: notificationId, userId, deletedAt: null, ...t },
     });
-    if (!existing) throw new NotFoundException(`Notification ${notificationId} not found`);
+    if (!existing) throw new NotFoundException('Notification not found');
     return this.prisma.notification.update({ // @tenant-reviewed: phase210-pilot-scope
       where: { id: notificationId },
       data: { isRead: false, readAt: null },
@@ -489,7 +491,7 @@ export class NotificationsService {
     const existing = await this.prisma.notification.findFirst({ // @tenant-reviewed: phase210-pilot-scope
       where: { id: notificationId, userId, deletedAt: null, ...t },
     });
-    if (!existing) throw new NotFoundException(`Notification ${notificationId} not found`);
+    if (!existing) throw new NotFoundException('Notification not found');
     await this.prisma.notification.update({ // @tenant-reviewed: phase210-pilot-scope
       where: { id: notificationId },
       data: { deletedAt: new Date() },
@@ -573,31 +575,13 @@ export class NotificationsService {
   ///     email, sms } } }`, OR
   ///   - both, in the same payload.
   async updatePreferences(userId: string, data: any) {
-    const payload = data ?? {};
-    // Partition the payload: any object value with at least one of the
-    // channel slots is treated as a matrix entry; everything else is a
-    // model field. This handles BOTH shapes the frontend may send:
-    //   - flat: { DOCUMENT_UPLOADED: {in_app,email}, complianceDaysBefore: 30 }
-    //   - nested: { preferences: { DOCUMENT_UPLOADED: {...} } }
-    const isChannelPrefs = (v: any) =>
-      v && typeof v === 'object' && !Array.isArray(v) &&
-      ('in_app' in v || 'email' in v || 'sms' in v);
-
-    const incomingMatrix: Partial<UserNotifPrefs> = {};
-    const modelFields: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(payload)) {
-      if (k === 'meta') continue; // legacy round-trip — ignore
-      if (k === 'preferences' && v && typeof v === 'object') {
-        // nested shape — flatten into incomingMatrix
-        Object.assign(incomingMatrix, v as object);
-        continue;
-      }
-      if (isChannelPrefs(v)) {
-        (incomingMatrix as any)[k] = v;
-      } else {
-        modelFields[k] = v;
-      }
-    }
+    // Phase 1.3 (SEC-25): validated allowlist. The target row is ALWAYS the
+    // caller's own (userId comes from the session, never from the body).
+    //   - model fields: only the four user-editable settings, type-checked;
+    //   - matrix entries: only known event keys, boolean channel values;
+    //   - read-only fields echoed back from GET (id, userId, timestamps,
+    //     meta) are ignored; any other key is refused with 400.
+    const { incomingMatrix, modelFields } = parseNotificationPreferencesPayload(data);
 
     // Ensure the parent row exists (matrix lives there via raw SQL).
     await this.legacyPrisma.notificationPreference.upsert({ // @tenant-reviewed: phase210-global
@@ -919,6 +903,42 @@ export class NotificationsService {
     } catch (e) {
       this.logger.warn(`enqueueEmail failed for ${userId}/${event}: ${(e as Error)?.message}`);
     }
+  }
+
+  /**
+   * Phase 1.3 (SEC-06) — the audience of one fan-out and its tenant
+   * attribution. The tenant is the related entity's OWNER tenant (falling
+   * back to the active job tenant); recipients are current members of that
+   * tenant with the requested role / the event permission IN that tenant
+   * (notification-audience.ts). With no resolvable tenant the event is a
+   * platform event: a role fan-out reaches only explicitly authorised
+   * platform recipients (BD-08 pending — never every tenant's role holders);
+   * explicit recipients chosen by the caller keep the legacy permission gate.
+   */
+  private async resolveAudience(opts: {
+    roles?: string[];
+    userIds?: string[];
+    uploaderId?: string;
+    eventKey: NotifEventKey;
+    relatedEntity?: string;
+    relatedEntityId?: string;
+    fallbackTenantId?: string | null;
+  }): Promise<{ recipients: string[]; tenantId: string | null }> {
+    const db = this.legacyPrisma;
+    const tenantId = (await resolveEntityTenant(db, opts.relatedEntity, opts.relatedEntityId))
+      ?? opts.fallbackTenantId ?? this.narrowingTenantId();
+    const requiredPermission = metaFor(opts.eventKey).requiredPermission ?? null;
+    const out = new Set<string>();
+    if (tenantId) {
+      if (opts.roles?.length) for (const u of await tenantAudience(db, tenantId, { roles: opts.roles, requiredPermission })) out.add(u);
+      const explicit = [...(opts.userIds ?? []), ...(opts.uploaderId ? [opts.uploaderId] : [])];
+      if (explicit.length) for (const u of await tenantAudience(db, tenantId, { userIds: explicit, requiredPermission })) out.add(u);
+      return { recipients: [...out], tenantId };
+    }
+    const candidates = new Set<string>([...(opts.userIds ?? []), ...(opts.uploaderId ? [opts.uploaderId] : [])]);
+    if (opts.roles?.length) for (const u of await platformRecipientIds(db)) candidates.add(u);
+    for (const u of await this.filterByEventPermission([...candidates], opts.eventKey)) out.add(u);
+    return { recipients: [...out], tenantId: null };
   }
 
   /** Filter a candidate recipient set to those who hold the event's
@@ -1532,40 +1552,11 @@ export class NotificationsService {
     i18n?: { titleKey?: string; messageKey?: string; params?: Record<string, unknown> },
   ): Promise<{ created: number; deduped: number }> {
     this.assertTenantForFanout('notifyUploaderAndRoles');
-    const tid = this.narrowingTenantId();
-    const userIds = new Set<string>();
-
-    if (uploaderId) {
-      if (tid) {
-        // Phase 2.15 — in tenant-aware mode, the uploader must belong
-        // to the active tenant. Cross-tenant uploader ids are ignored
-        // (the caller should never pass one; this is defence in depth).
-        const ok = await this.legacyPrisma.user.findFirst({ // @tenant-reviewed: phase215-pilot-scope (uploader tenant probe)
-          where: { id: uploaderId, agency: { tenantId: tid } },
-          select: { id: true },
-        });
-        if (ok) userIds.add(uploaderId);
-      } else {
-        userIds.add(uploaderId);
-      }
-    }
-
-    if (roles && roles.length > 0) {
-      const users = await this.legacyPrisma.user.findMany({ // @tenant-reviewed: phase215-pilot-scope (role fanout narrowed via agency.tenantId when tid)
-        where: {
-          role: { name: { in: roles } },
-          status: 'ACTIVE',
-          ...(tid ? { agency: { tenantId: tid } } : {}),
-        },
-        select: { id: true },
-      });
-      users.forEach(u => userIds.add(u.id));
-    }
-
-    // Spec 4.11.1: "if a user does not have the permission for documents,
-    // he/she should not receive notifications related to documents".
-    // Filter by the event's requiredPermission before any DB write.
-    const gatedIds = new Set(await this.filterByEventPermission(Array.from(userIds), eventKey));
+    // Phase 1.3 (SEC-06): audience derived from the subject's tenant.
+    const { recipients, tenantId: tid } = await this.resolveAudience({
+      roles, uploaderId, eventKey, relatedEntity: relatedEntity || 'Document', relatedEntityId,
+    });
+    const gatedIds = new Set(recipients);
     const type = (EVENT_TO_TYPE[eventKey] || 'INFO') as NotificationType;
 
     let created = 0, deduped = 0;
@@ -1613,19 +1604,9 @@ export class NotificationsService {
     i18n?: { titleKey?: string; messageKey?: string; params?: Record<string, unknown> },
   ): Promise<{ created: number; deduped: number }> {
     this.assertTenantForFanout('notifyUsersByRoles');
-    const tid = this.narrowingTenantId();
-    const users = await this.legacyPrisma.user.findMany({ // @tenant-reviewed: phase215-pilot-scope (role fanout narrowed via agency.tenantId when tid)
-      where: {
-        role: { name: { in: roles } },
-        status: 'ACTIVE',
-        ...(tid ? { agency: { tenantId: tid } } : {}),
-      },
-      select: { id: true },
-    });
-
-    // Permission + preferences gates — see notifyUploaderAndRoles
-    // comments for the rationale; same spec sections drive both helpers.
-    const gatedIds = new Set(await this.filterByEventPermission(users.map(u => u.id), eventKey));
+    // Phase 1.3 (SEC-06): audience derived from the subject's tenant.
+    const { recipients, tenantId: tid } = await this.resolveAudience({ roles, eventKey, relatedEntity, relatedEntityId });
+    const gatedIds = new Set(recipients);
     const type = (EVENT_TO_TYPE[eventKey] || 'INFO') as NotificationType;
 
     let created = 0, deduped = 0;
@@ -1673,24 +1654,16 @@ export class NotificationsService {
      *  used by SYSTEM admin endpoints — routine fanouts let the DB
      *  default (3 = NORMAL) handle it without a row-level write. */
     priority?: string,
+    /** Phase 1.3 (SEC-06): the audience tenant when the subject has none (tenant broadcasts). */
+    scope?: { tenantId?: string | null },
   ): Promise<{ created: number; deduped: number }> {
     this.assertTenantForFanout('notifyUsers');
-    const tid = this.narrowingTenantId();
     const deduped0 = Array.from(new Set(userIds.filter(Boolean)));
     if (!deduped0.length) return { created: 0, deduped: 0 };
-
-    // When tenant-aware, drop any id that isn't in the active tenant
-    // (defence in depth — callers should never pass cross-tenant ids).
-    let candidateIds = deduped0;
-    if (tid) {
-      const rows = await this.legacyPrisma.user.findMany({
-        where: { id: { in: candidateIds }, agency: { tenantId: tid } },
-        select: { id: true },
-      });
-      candidateIds = rows.map(r => r.id);
-    }
-
-    const gatedIds = new Set(await this.filterByEventPermission(candidateIds, eventKey));
+    // Phase 1.3 (SEC-06): explicit recipients are restricted to current
+    // members of the subject's tenant (and its event permission there).
+    const { recipients, tenantId: tid } = await this.resolveAudience({ userIds: deduped0, eventKey, relatedEntity, relatedEntityId, fallbackTenantId: scope?.tenantId ?? null });
+    const gatedIds = new Set(recipients);
     const type = (EVENT_TO_TYPE[eventKey] || 'INFO') as NotificationType;
     const priorityRank = NotificationsService.priorityNameToRank(priority);
 
@@ -1747,17 +1720,16 @@ export class NotificationsService {
     i18n?: { titleKey?: string; messageKey?: string; params?: Record<string, unknown> },
     priority?: string,
   ): Promise<{ created: number; deduped: number; recipients: number }> {
-    const users = await this.legacyPrisma.user.findMany({
-      where: {
-        status: 'ACTIVE',
-        deletedAt: null,
-        ...(scopeTenantId ? { agency: { tenantId: scopeTenantId } } : {}),
-      },
-      select: { id: true },
-    });
-    if (!users.length) return { created: 0, deduped: 0, recipients: 0 };
+    // Phase 1.3 (SEC-06): a tenant broadcast reaches the tenant's CURRENT
+    // members (home agency or ACTIVE membership) and is attributed to it.
+    // `undefined` stays the explicit platform-wide broadcast (platform
+    // operator endpoints, version announcements).
+    const userIds = scopeTenantId
+      ? await tenantAudience(this.legacyPrisma, scopeTenantId, { requiredPermission: null })
+      : (await this.legacyPrisma.user.findMany({ where: { status: 'ACTIVE', deletedAt: null }, select: { id: true } })).map(u => u.id);
+    if (!userIds.length) return { created: 0, deduped: 0, recipients: 0 };
     const r = await this.notifyUsers(
-      users.map(u => u.id),
+      userIds,
       eventKey,
       title,
       message,
@@ -1765,8 +1737,29 @@ export class NotificationsService {
       relatedEntityId,
       i18n,
       priority,
+      { tenantId: scopeTenantId ?? null },
     );
-    return { ...r, recipients: users.length };
+    return { ...r, recipients: userIds.length };
+  }
+
+  /**
+   * Phase 1.3 (SEC-06 / BD-08 pending) — a platform event with no tenant
+   * subject: delivered only to explicitly authorised platform recipients
+   * (active PlatformAdmin rows), never broadcast to every tenant's users.
+   */
+  async notifyPlatformRecipients(
+    eventKey: NotifEventKey,
+    title: string,
+    message: string,
+    relatedEntity?: string,
+    relatedEntityId?: string,
+    i18n?: { titleKey?: string; messageKey?: string; params?: Record<string, unknown> },
+    priority?: string,
+  ): Promise<{ created: number; deduped: number; recipients: number }> {
+    const ids = await platformRecipientIds(this.legacyPrisma);
+    if (!ids.length) return { created: 0, deduped: 0, recipients: 0 };
+    const r = await this.notifyUsers(ids, eventKey, title, message, relatedEntity, relatedEntityId, i18n, priority);
+    return { ...r, recipients: ids.length };
   }
 
   /// Check if high balance alert was recently sent
@@ -2318,4 +2311,57 @@ export class NotificationsService {
       this.logger.log(`[employee-contracts] emitted ${emitted} notification(s)`);
     }
   }
+}
+
+/**
+ * Phase 1.3 (SEC-25) — notification-preference payload validation.
+ * Accepts the legacy flat shape, the matrix shape `{ preferences: {...} }`
+ * and both together (and the GET response echoed back). Throws 400
+ * NOTIFICATION.PREFERENCE_INVALID on any key or value outside the allowlist.
+ */
+const PREF_MODEL_FIELDS: Record<string, (v: unknown) => boolean> = {
+  complianceDaysBefore:     (v) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 3650,
+  serviceKmBefore:          (v) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 1_000_000,
+  enableEmailNotifications: (v) => typeof v === 'boolean',
+  enableInAppNotifications: (v) => typeof v === 'boolean',
+};
+const PREF_READ_ONLY_ECHO = new Set(['id', 'userId', 'createdAt', 'updatedAt', 'meta']);
+const PREF_CHANNELS = new Set(['in_app', 'email', 'sms']);
+
+export function parseNotificationPreferencesPayload(data: any): {
+  incomingMatrix: Partial<UserNotifPrefs>;
+  modelFields: Record<string, unknown>;
+} {
+  const invalid = (field: string) => new BadRequestException({
+    code: 'NOTIFICATION.PREFERENCE_INVALID',
+    message: 'Invalid notification preference field',
+    params: { field },
+  });
+  if (data === undefined || data === null) return { incomingMatrix: {}, modelFields: {} };
+  if (typeof data !== 'object' || Array.isArray(data)) throw invalid('(body)');
+  const eventKeys = new Set(NOTIF_EVENT_META.map((m) => m.key as string));
+  const incomingMatrix: Partial<UserNotifPrefs> = {};
+  const modelFields: Record<string, unknown> = {};
+  const takeEntry = (k: string, v: any) => {
+    if (!eventKeys.has(k) || !v || typeof v !== 'object' || Array.isArray(v)) throw invalid(k);
+    const entry: Record<string, boolean> = {};
+    for (const [ch, b] of Object.entries(v)) {
+      if (!PREF_CHANNELS.has(ch) || typeof b !== 'boolean') throw invalid(`${k}.${ch}`);
+      entry[ch] = b;
+    }
+    (incomingMatrix as any)[k] = entry;
+  };
+  for (const [k, v] of Object.entries(data)) {
+    if (PREF_READ_ONLY_ECHO.has(k)) continue;
+    if (k === 'preferences') {
+      if (!v || typeof v !== 'object' || Array.isArray(v)) throw invalid(k);
+      for (const [ek, ev] of Object.entries(v as object)) takeEntry(ek, ev);
+      continue;
+    }
+    if (eventKeys.has(k)) { takeEntry(k, v); continue; }
+    const check = PREF_MODEL_FIELDS[k];
+    if (!check || !check(v)) throw invalid(k);
+    modelFields[k] = v;
+  }
+  return { incomingMatrix, modelFields };
 }

@@ -969,22 +969,27 @@ export class UsersService {
     // skipped row): HIGH so the inbox surfaces it above routine
     // traffic.
     const ok = failed === 0;
-    this.notifications.notifyAllUsers(
-      undefined, // user bulk-imports are platform-wide; no tenant narrowing.
-      NOTIF_EVENTS.SYSTEM_BULK_JOB_RESULT,
-      ok ? 'Bulk user import completed' : 'Bulk user import finished with errors',
-      ok
-        ? `${success} user(s) imported successfully.`
-        : `${success} imported, ${failed} failed. See system logs for row-level details.`,
-      'SYSTEM',
-      'bulk-users',
-      {
-        titleKey: 'events.systemBulkJobResult.title',
-        messageKey: 'events.systemBulkJobResult.body',
-        params: { jobId: 'bulk-users', success: ok, imported: success, failed, total: records.length },
-      },
-      ok ? 'NORMAL' : 'HIGH',
-    ).catch(() => undefined);
+    // Phase 1.3 (SEC-06): the result goes to the users of the importing
+    // actor's (home) tenant — not to every user of every tenant. An actor
+    // with no tenant (platform) is told alone.
+    const importTenant = actorId
+      ? ((await this.prisma.user.findUnique({ where: { id: actorId }, select: { agency: { select: { tenantId: true } } } }))?.agency?.tenantId ?? null)
+      : null;
+    const title = ok ? 'Bulk user import completed' : 'Bulk user import finished with errors';
+    const body = ok
+      ? `${success} user(s) imported successfully.`
+      : `${success} imported, ${failed} failed. See system logs for row-level details.`;
+    const i18n = {
+      titleKey: 'events.systemBulkJobResult.title',
+      messageKey: 'events.systemBulkJobResult.body',
+      params: { jobId: 'bulk-users', success: ok, imported: success, failed, total: records.length },
+    };
+    const priority = ok ? 'NORMAL' : 'HIGH';
+    if (importTenant) {
+      this.notifications.notifyAllUsers(importTenant, NOTIF_EVENTS.SYSTEM_BULK_JOB_RESULT, title, body, 'SYSTEM', 'bulk-users', i18n, priority).catch(() => undefined);
+    } else if (actorId) {
+      this.notifications.notifyUsers([actorId], NOTIF_EVENTS.SYSTEM_BULK_JOB_RESULT, title, body, 'SYSTEM', 'bulk-users', i18n, priority).catch(() => undefined);
+    }
 
     return { success, failed, errors };
   }
