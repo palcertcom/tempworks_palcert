@@ -17,7 +17,7 @@ import { StorageService } from '../common/storage/storage.service';
 import * as ExcelJS from 'exceljs';
 import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
 import { getPilotScope, PilotScope } from '../saas/prisma/tenant-pilot-scope';
-import { activeTenantWhere } from '../saas/prisma/active-tenant-where';
+import { strictCallerTenantWhere, strictPersonTenantWhere } from '../saas/prisma/active-tenant-where';
 import { buildSuperUserTenantWhereDirect, assertRequestedTenantExists } from '../saas/prisma/super-user-tenant-filter';
 import { TenantAuditLogService } from '../saas/audit/tenant-audit-log.service';
 
@@ -112,7 +112,9 @@ export class FinanceService {
     // active tenant (otherwise ANDing the two yields 0 rows when they differ).
     const where: any = {
       deletedAt: null, ...t,
-      ...(superTenantPredicate ? {} : activeTenantWhere(caller)),
+      // Phase 2 Package E (REV-047): a tenantless non-platform session
+      // matches nothing (never an empty predicate).
+      ...(superTenantPredicate ? {} : strictCallerTenantWhere(caller)),
     };
     if (superTenantPredicate) where.AND = [...(where.AND ?? []), superTenantPredicate];
     if (entityType) where.entityType = entityType;
@@ -167,10 +169,10 @@ export class FinanceService {
    * employeeOrAgencyPaidAmount is NOT included in any balance figure —
    * it is informational/reconciliation data only.
    */
-  async getTotals(entityType: string, entityId: string) {
+  async getTotals(entityType: string, entityId: string, caller?: any) {
     const t = this.scope().tenantWhere();
     const agg = await this.prisma.financialRecord.aggregate({ // @tenant-reviewed: phase216-pilot-scope
-      where: { entityType, entityId, deletedAt: null, ...t },
+      where: { entityType, entityId, deletedAt: null, ...t, ...strictCallerTenantWhere(caller) },
       _sum: {
         companyDisbursedAmount:     true,
         employeeOrAgencyPaidAmount: true,
@@ -201,11 +203,11 @@ export class FinanceService {
    * Also returns the ApplicantFinancialProfile (banking/salary details) so
    * the Employee profile can display it after conversion.
    */
-  async getPersonRecords(applicantId: string) {
+  async getPersonRecords(applicantId: string, caller?: any) {
     const t = this.scope().tenantWhere();
     // Resolve applicant (include soft-deleted so converted persons are found)
     const applicant = await this.prisma.applicant.findFirst({ // @tenant-reviewed: phase216-pilot-scope (id+tenant scoped when active)
-      where: { id: applicantId, ...t },
+      where: { id: applicantId, ...t, ...strictPersonTenantWhere(caller) },
       select: {
         id: true, firstName: true, lastName: true, email: true,
         tier: true, deletedAt: true, convertedToEmployeeId: true,
@@ -219,7 +221,7 @@ export class FinanceService {
     let employee: any = null;
     if (applicant.convertedToEmployeeId) {
       employee = await this.prisma.employee.findFirst({ // @tenant-reviewed: phase216-pilot-scope
-        where: { id: applicant.convertedToEmployeeId, ...t },
+        where: { id: applicant.convertedToEmployeeId, ...t, ...strictPersonTenantWhere(caller) },
         select: {
           id: true, firstName: true, lastName: true, email: true,
           employeeNumber: true, status: true,
@@ -233,6 +235,7 @@ export class FinanceService {
         applicantId,
         deletedAt: null,
         ...t,
+        ...strictCallerTenantWhere(caller),
       },
       orderBy: { transactionDate: 'desc' },
       include: this.recordInclude,
@@ -311,7 +314,7 @@ export class FinanceService {
     const t = this.scope().tenantWhere();
     // Phase 2 (#5) — cross-tenant id lookup must 404, not return the row.
     const record = await this.prisma.financialRecord.findFirst({ // @tenant-reviewed: phase216-pilot-scope
-      where: { id, deletedAt: null, ...t, ...activeTenantWhere(caller) },
+      where: { id, deletedAt: null, ...t, ...strictCallerTenantWhere(caller) },
       include: this.recordInclude,
     });
     if (!record) throw new NotFoundException(`Financial record ${id} not found`);
@@ -322,8 +325,8 @@ export class FinanceService {
    *  (CREATE / UPDATE / STATUS / DEDUCTION_ADDED / DEDUCTION_REMOVED /
    *  ATTACHMENT_ADDED / ATTACHMENT_REMOVED / DELETE) and when. Used by
    *  the profile's ledger expand panel to show a change history. */
-  async getHistory(id: string) {
-    const t = this.scope().tenantWhere();
+  async getHistory(id: string, caller?: any) {
+    const t = { ...this.scope().tenantWhere(), ...strictCallerTenantWhere(caller) };
     // Cheap existence check so we return 404 rather than an empty list
     // when the id is wrong (or belongs to another tenant in pilot mode).
     const record = await this.prisma.financialRecord.findFirst({ // @tenant-reviewed: phase216-pilot-scope
@@ -358,14 +361,14 @@ export class FinanceService {
     }));
   }
 
-  async create(dto: CreateFinancialRecordDto, actorId?: string, callerTenantId?: string | null) {
+  async create(dto: CreateFinancialRecordDto, actorId?: string, callerTenantId?: string | null, caller?: any) {
     if (!['APPLICANT', 'EMPLOYEE', 'AGENCY'].includes(dto.entityType)) {
       throw new BadRequestException('entityType must be APPLICANT, EMPLOYEE or AGENCY');
     }
 
     // Verify entity exists and resolve stable applicantId + stageAtCreation
     const { applicantId, stageAtCreation } =
-      await this.resolvePersonIdentity(dto.entityType, dto.entityId);
+      await this.resolvePersonIdentity(dto.entityType, dto.entityId, caller);
 
     const tdata = this.scope().tenantData();
     const record = await this.prisma.financialRecord.create({ // @tenant-reviewed: phase217-pilot-scope (writes tenantId in pilot mode via scope.tenantData)
@@ -432,8 +435,8 @@ export class FinanceService {
     return record;
   }
 
-  async update(id: string, dto: UpdateFinancialRecordDto, actorId?: string) {
-    const existing = await this.findOne(id);
+  async update(id: string, dto: UpdateFinancialRecordDto, actorId?: string, caller?: any) {
+    const existing = await this.findOne(id, caller);
     const data: any = { ...dto };
     // Phase 2.17.1 — defensive scrub of identity-reassignment fields.
     // UpdateFinancialRecordDto structurally omits entityType / entityId;
@@ -490,8 +493,8 @@ export class FinanceService {
     return updated;
   }
 
-  async remove(id: string, actorId?: string) {
-    const existing = await this.findOne(id);
+  async remove(id: string, actorId?: string, caller?: any) {
+    const existing = await this.findOne(id, caller);
     await this.legacyPrisma.financialRecord.update({ // @tenant-reviewed: phase217-pilot-scope-precheck (findOne above is tenant-scoped in pilot mode)
       where: { id }, data: { deletedAt: new Date(), deletedBy: actorId ?? null },
     });
@@ -518,8 +521,8 @@ export class FinanceService {
 
   // ── Status / Deduction ───────────────────────────────────────────────────────
 
-  async updateStatus(id: string, dto: UpdateStatusDto, actorId?: string) {
-    const record = await this.findOne(id);
+  async updateStatus(id: string, dto: UpdateStatusDto, actorId?: string, caller?: any) {
+    const record = await this.findOne(id, caller);
 
     // Validation: DEDUCTED requires a deductionAmount
     if (dto.status === 'DEDUCTED') {
@@ -585,8 +588,9 @@ export class FinanceService {
     recordId: string,
     dto: { amount: number; deductionDate: string; payrollReference?: string; notes?: string },
     actorId?: string,
+    caller?: any,
   ) {
-    const record = await this.findOne(recordId);
+    const record = await this.findOne(recordId, caller);
     if ((record as any).deletedAt) throw new BadRequestException('Record is deleted');
 
     const amount = Number(dto.amount);
@@ -693,7 +697,7 @@ export class FinanceService {
     return updated;
   }
 
-  async removeDeduction(deductionId: string, actorId?: string) {
+  async removeDeduction(deductionId: string, actorId?: string, caller?: any) {
     const deduction = await (this.prisma as any).financialRecordDeduction.findUnique({
       where: { id: deductionId },
     });
@@ -706,7 +710,7 @@ export class FinanceService {
     // than the active ALS frame. Legacy mode: spread is `{}` and the
     // lookup matches by id alone (legacy semantics preserved).
     const parent = await this.prisma.financialRecord.findFirst({ // @tenant-reviewed: phase217-pilot-scope (parent tenant pre-check before child delete)
-      where: { id: recordId, ...this.scope().tenantWhere() },
+      where: { id: recordId, deletedAt: null, ...this.scope().tenantWhere(), ...strictCallerTenantWhere(caller) },
       select: { id: true },
     });
     if (!parent) throw new NotFoundException('Deduction not found');
@@ -754,8 +758,9 @@ export class FinanceService {
     recordId: string,
     file: Express.Multer.File,
     uploadedById?: string,
+    caller?: any,
   ) {
-    await this.findOne(recordId);
+    await this.findOne(recordId, caller);
 
     const displayName = decodeUploadFilename(file.originalname);
     const upload = await this.storage.uploadFile(file.buffer, {
@@ -808,8 +813,9 @@ export class FinanceService {
     recordId: string,
     attachmentId: string,
     actorId?: string,
+    caller?: any,
   ) {
-    await this.findOne(recordId);
+    await this.findOne(recordId, caller);
     const att = await this.legacyPrisma.financialRecordAttachment.findFirst({ // @tenant-reviewed: phase217-pilot-scope-precheck (findOne above is tenant-scoped; parent FK enforces attachment scope)
       where: { id: attachmentId, financialRecordId: recordId, deletedAt: null },
     });
@@ -832,11 +838,11 @@ export class FinanceService {
 
   // ── Excel Export ─────────────────────────────────────────────────────────────
 
-  async exportExcel(filter: FilterFinancialRecordsDto, locale: ServerLocale = 'en'): Promise<Buffer> {
+  async exportExcel(filter: FilterFinancialRecordsDto, locale: ServerLocale = 'en', caller?: any): Promise<Buffer> {
     // Fetch all matching records (no pagination)
     const { data: records } = (await this.findAll({
       ...filter, limit: 100000, page: 1,
-    } as any)) as any;
+    } as any, caller)) as any;
 
     const workbook  = new ExcelJS.Workbook();
     workbook.creator  = 'TempWorks Finance Module';
@@ -1126,6 +1132,7 @@ export class FinanceService {
   private async resolvePersonIdentity(
     entityType: string,
     entityId: string,
+    caller?: any,
   ): Promise<{ applicantId: string | null; stageAtCreation: string }> {
     // Phase 2.17.1 — narrow the entity lookup so a tenant-A caller
     // cannot create a financial record pointing at a tenant-B entity.
@@ -1135,7 +1142,7 @@ export class FinanceService {
 
     if (entityType === 'APPLICANT') {
       const a = await this.prisma.applicant.findFirst({ // @tenant-reviewed: phase2171-helper-narrowed (cross-tenant create blocked in pilot mode)
-        where: { id: entityId, ...t },
+        where: { id: entityId, ...t, ...strictPersonTenantWhere(caller) },
         select: { firstName: true, lastName: true, tier: true, deletedAt: true },
       });
       if (!a || (a.deletedAt !== null))
@@ -1146,14 +1153,14 @@ export class FinanceService {
 
     if (entityType === 'EMPLOYEE') {
       const e = await this.prisma.employee.findFirst({ // @tenant-reviewed: phase2171-helper-narrowed (cross-tenant create blocked in pilot mode)
-        where: { id: entityId, deletedAt: null, ...t },
+        where: { id: entityId, deletedAt: null, ...t, ...strictPersonTenantWhere(caller) },
         select: { firstName: true, lastName: true },
       });
       if (!e) throw new NotFoundException(`Employee ${entityId} not found`);
 
       // Try to find the originating applicant via convertedToEmployeeId
       const originApplicant = await this.prisma.applicant.findFirst({ // @tenant-reviewed: phase2171-helper-narrowed (pilot mode constrains by tenantId)
-        where: { convertedToEmployeeId: entityId, ...t },
+        where: { convertedToEmployeeId: entityId, ...t, ...strictPersonTenantWhere(caller) },
         select: { id: true },
       });
 
@@ -1167,7 +1174,7 @@ export class FinanceService {
       // Agencies are not persons — no applicantId, no lifecycle stage.
       // Verify the agency exists so we don't orphan records on bad IDs.
       const ag = await this.prisma.agency.findFirst({ // @tenant-reviewed: phase2171-helper-narrowed (cross-tenant create blocked in pilot mode)
-        where: { id: entityId, ...t },
+        where: { id: entityId, ...t, ...strictCallerTenantWhere(caller) },
         select: { id: true, deletedAt: true },
       });
       if (!ag || ag.deletedAt !== null) throw new NotFoundException(`Agency ${entityId} not found`);

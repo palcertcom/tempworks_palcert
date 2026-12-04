@@ -27,48 +27,121 @@ import { tenantMemberIds } from '../pipeline/workflow-access.policy';
 
 type Db = any;
 
-/** string = owning tenant; null = no tenant can be derived (platform / unknown subject). */
+/**
+ * Phase 2 Package E (REV-046) — explicit subject resolution.
+ *
+ * The audience of a notification depends on WHAT it is about. Resolution
+ * distinguishes:
+ *   PLATFORM       no subject (or a platform subject such as a system
+ *                  backup): BD-08 rules — the caller's scope tenant, else
+ *                  only explicitly authorised platform recipients;
+ *   RESOLVED       the subject exists and its tenant is unambiguous;
+ *   MISSING        a subject id was given but the record does not exist;
+ *   MISSING_OWNER  the record exists but its owner (person, vehicle,
+ *                  employee…) cannot be found / carries no tenant;
+ *   CONFLICT       the stored tenant and the owner's tenant disagree;
+ *   LOOKUP_FAILED  the lookup itself failed (database error);
+ *   UNSUPPORTED    an unknown subject kind with an id.
+ * Every outcome other than PLATFORM / RESOLVED fails closed: nobody is
+ * notified (and no fallback tenant is borrowed).
+ */
+export type SubjectResolution =
+  | { status: 'PLATFORM' }
+  | { status: 'RESOLVED'; tenantId: string }
+  | { status: 'MISSING' | 'MISSING_OWNER' | 'CONFLICT' | 'LOOKUP_FAILED' | 'UNSUPPORTED'; kind: string };
+
+/** Subject kinds that are platform events, never tenant-owned. */
+const PLATFORM_KINDS = new Set(['SYSTEM', 'SYSTEMBACKUP', 'PLATFORM']);
+
+type Partial2 = { stamped: string | null; owner: string | null } | 'MISSING';
+
+function decide(kind: string, r: Partial2): SubjectResolution {
+  if (r === 'MISSING') return { status: 'MISSING', kind };
+  const { stamped, owner } = r;
+  if (stamped && owner && stamped !== owner) return { status: 'CONFLICT', kind };
+  const t = stamped ?? owner;
+  return t ? { status: 'RESOLVED', tenantId: t } : { status: 'MISSING_OWNER', kind };
+}
+
+export async function resolveSubject(
+  db: Db,
+  relatedEntity: string | null | undefined,
+  relatedEntityId: string | null | undefined,
+  depth = 0,
+): Promise<SubjectResolution> {
+  if (!relatedEntity || !relatedEntityId) return { status: 'PLATFORM' };
+  const id = String(relatedEntityId);
+  const kind = String(relatedEntity).toUpperCase().replace(/[^A-Z]/g, '');
+  if (PLATFORM_KINDS.has(kind)) return { status: 'PLATFORM' };
+  if (depth > 2) return { status: 'MISSING_OWNER', kind };
+  const sel = { tenantId: true, agency: { select: { tenantId: true } } };
+  const person = (row: any): Partial2 => (row ? { stamped: row.tenantId ?? null, owner: row.agency?.tenantId ?? null } : 'MISSING');
+  /** A child row: its own stamp vs the tenant of what owns it. */
+  const child = async (stamped: string | null, ownerKind: string, ownerId: string | null): Promise<SubjectResolution> => {
+    if (!ownerId) return decide(kind, { stamped, owner: null });
+    const o = await resolveSubject(db, ownerKind, ownerId, depth + 1);
+    if (o.status === 'RESOLVED') return decide(kind, { stamped, owner: o.tenantId });
+    if (o.status === 'CONFLICT' || o.status === 'LOOKUP_FAILED') return { status: o.status, kind };
+    // The owner is missing or tenant-less: the child's own stamp cannot be
+    // confirmed by its ownership.
+    return { status: 'MISSING_OWNER', kind };
+  };
+  try {
+    switch (kind) {
+      case 'EMPLOYEE':
+        return decide(kind, person(await db.employee.findUnique({ where: { id }, select: sel })));
+      case 'APPLICANT':
+      case 'APPLICATION':
+      case 'CANDIDATE':
+        return decide(kind, person(await db.applicant.findUnique({ where: { id }, select: sel })));
+      case 'VEHICLE':
+        return decide(kind, person(await db.vehicle.findUnique({ where: { id }, select: sel })));
+      case 'AGENCY': {
+        const a = await db.agency.findUnique({ where: { id }, select: { tenantId: true } });
+        return decide(kind, a ? { stamped: a.tenantId ?? null, owner: null } : 'MISSING');
+      }
+      case 'WORKFLOW': {
+        const w = await db.workflow.findUnique({ where: { id }, select: { tenantId: true } });
+        if (!w) return { status: 'MISSING', kind };
+        // A global workflow template (no tenant) is a platform resource.
+        return w.tenantId ? { status: 'RESOLVED', tenantId: w.tenantId } : { status: 'PLATFORM' };
+      }
+      case 'COMPLIANCEALERT': {
+        const c = await db.complianceAlert.findUnique({ where: { id }, select: { tenantId: true, entityType: true, entityId: true } });
+        if (!c) return { status: 'MISSING', kind };
+        return c.entityType && c.entityId ? child(c.tenantId ?? null, String(c.entityType), c.entityId) : decide(kind, { stamped: c.tenantId ?? null, owner: null });
+      }
+      case 'DOCUMENT': {
+        const d = await db.document.findUnique({ where: { id }, select: { tenantId: true, entityType: true, entityId: true } });
+        if (!d) return { status: 'MISSING', kind };
+        return child(d.tenantId ?? null, String(d.entityType ?? ''), d.entityId ?? null);
+      }
+      case 'ATTENDANCE': {
+        const a = await db.attendanceRecord.findUnique({ where: { id }, select: { tenantId: true, employeeId: true } });
+        if (!a) return { status: 'MISSING', kind };
+        return child(a.tenantId ?? null, 'EMPLOYEE', a.employeeId ?? null);
+      }
+      case 'MAINTENANCERECORD': {
+        const m = await db.maintenanceRecord.findUnique({ where: { id }, select: { tenantId: true, vehicleId: true } });
+        if (!m) return { status: 'MISSING', kind };
+        return child(m.tenantId ?? null, 'VEHICLE', m.vehicleId ?? null);
+      }
+      default:
+        return { status: 'UNSUPPORTED', kind };
+    }
+  } catch {
+    return { status: 'LOOKUP_FAILED', kind }; // fail closed: never broadcast on an error
+  }
+}
+
+/** string = owning tenant; null = anything but an unambiguous tenant (see resolveSubject). */
 export async function resolveEntityTenant(
   db: Db,
   relatedEntity: string | null | undefined,
   relatedEntityId: string | null | undefined,
 ): Promise<string | null> {
-  if (!relatedEntity || !relatedEntityId) return null;
-  const id = String(relatedEntityId);
-  const kind = String(relatedEntity).toUpperCase();
-  const person = (row: any) => row?.tenantId ?? row?.agency?.tenantId ?? null;
-  const sel = { tenantId: true, agency: { select: { tenantId: true } } };
-  try {
-    switch (kind) {
-      case 'EMPLOYEE':
-        return person(await db.employee.findUnique({ where: { id }, select: sel }));
-      case 'APPLICANT':
-      case 'APPLICATION':
-      case 'CANDIDATE':
-        return person(await db.applicant.findUnique({ where: { id }, select: sel }));
-      case 'VEHICLE':
-        return person(await db.vehicle.findUnique({ where: { id }, select: sel }));
-      case 'AGENCY':
-        return (await db.agency.findUnique({ where: { id }, select: { tenantId: true } }))?.tenantId ?? null;
-      case 'WORKFLOW':
-        return (await db.workflow.findUnique({ where: { id }, select: { tenantId: true } }))?.tenantId ?? null;
-      case 'COMPLIANCEALERT':
-        return (await db.complianceAlert.findUnique({ where: { id }, select: { tenantId: true } }))?.tenantId ?? null;
-      case 'DOCUMENT': {
-        const d = await db.document.findUnique({ where: { id }, select: { tenantId: true, entityType: true, entityId: true } });
-        if (!d) return null;
-        return d.tenantId ?? (d.entityType && d.entityType !== 'DOCUMENT' ? resolveEntityTenant(db, d.entityType, d.entityId) : null);
-      }
-      case 'ATTENDANCE': {
-        const a = await db.attendanceRecord.findUnique({ where: { id }, select: { tenantId: true, employeeId: true } });
-        return a?.tenantId ?? (a?.employeeId ? resolveEntityTenant(db, 'EMPLOYEE', a.employeeId) : null);
-      }
-      default:
-        return null;
-    }
-  } catch {
-    return null; // fail closed: an unresolvable subject is never broadcast
-  }
+  const r = await resolveSubject(db, relatedEntity, relatedEntityId);
+  return r.status === 'RESOLVED' ? r.tenantId : null;
 }
 
 export interface AudienceRequest {

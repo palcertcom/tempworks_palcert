@@ -6,6 +6,7 @@ import { buildSuperUserTenantWhereDirect, assertRequestedTenantExists } from '..
 import { CreateJobAdDto } from './dto/create-job-ad.dto';
 import { UpdateJobAdDto } from './dto/update-job-ad.dto';
 import { FilterJobAdsDto } from './dto/filter-job-ads.dto';
+import { hasPlatformAuthority } from '../auth/tenant-authority';
 import { PaginatedResponse } from '../common/dto/pagination-response.dto';
 import { JOB_AD_STATUSES, CONTRACT_TYPES, JOB_CATEGORIES, COMMON_CURRENCIES } from './constants';
 
@@ -73,15 +74,17 @@ export class JobAdsService {
    */
   private callerTenantWhere(caller: any): Record<string, any> {
     if (!caller) return {};
-    if (caller.agencyIsSystem) return {}; // PlatformAdmin sees everything
-    // Phase 3.22 — pilot-off rows have tenantId=null; applying the
-    // strict filter would exclude them and make the listing report
-    // zero. Rely on scope().tenantWhere() (which is a no-op when
-    // inactive) for the legacy single-tenant deployment path.
-    if (!this.scope().active) return {};
-    const t = caller.tenantId;
-    if (!t) return {}; // no scope info → behave like legacy until login-v2
-    return { tenantId: t };
+    if (hasPlatformAuthority(caller)) return {}; // PlatformAdmin sees everything (unchanged)
+    // Phase 2 Package E (REV-047): the caller's selected tenant applies
+    // whether or not the read pilot is active (it used to devolve to `{}`
+    // with the pilot off, listing every tenant's ads). A legacy ad with no
+    // stamped tenant stays visible to the tenant its author belongs to.
+    const t = (caller.tenantId ?? '').toString().trim();
+    if (t) {
+      return { AND: [{ OR: [{ tenantId: t }, { tenantId: null, createdBy: { agency: { tenantId: t } } }] }] };
+    }
+    // A tenantless, non-platform session matches no ad (never `{}`).
+    return { tenantId: { in: [] } };
   }
 
   /**

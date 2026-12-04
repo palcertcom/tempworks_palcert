@@ -17,7 +17,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { FeatureFlagsService } from '../saas/feature-flags/feature-flags.service';
 import { TENANT_SAFE_SOURCES } from '../saas/reports/runtime/report-sources';
-import { ReportCaller, reportTenantOf, tableTenantPredicate } from './report-tenant-scope';
+import { ReportCaller, consistencyTerms, reportTenantOf, tableTenantPredicate } from './report-tenant-scope';
 import { tServer, ServerLocale } from '../common/i18n/server-translate';
 import { formatDisplayDate, formatDisplayDateTime } from '../common/i18n/date-format';
 import { buildSuperUserTenantWhere } from '../saas/prisma/super-user-tenant-filter';
@@ -1302,8 +1302,18 @@ export class ReportsService {
     }));
     const cols: string[] = (report.columns ?? []).map((c: any) => c.columnName ?? c).filter(Boolean);
 
+    // Phase 2 Package E (REV-045): stored tenant and ownership must agree on
+    // the primary table and on every tenant-owned joined table. A joined row
+    // in conflict excludes the primary row (a LEFT join without a match
+    // stays). Catalog joins carry no tenant.
+    const engineTerms = [
+      ...consistencyTerms([{ table: m.def.primaryTable, alias: m.def.primaryAlias }]),
+      ...(m.def.tenantAwareJoins ?? [])
+        .filter((j: any) => (j.kind ?? 'tenant-equality') !== 'catalog')
+        .map((j: any) => `"${String(j.alias).replace(/"/g, '')}"."id" IS NULL OR ${consistencyTerms([{ table: j.table, alias: j.alias }])[0] ?? 'TRUE'}`),
+    ];
     const composed = composeReportSql(
-      { def: m.def, filters, columns: cols, page: opts.page, limit: opts.limit },
+      { def: m.def, filters, columns: cols, page: opts.page, limit: opts.limit, engineTerms },
       { tenantId: tenant.id, agencyIds: user?.agencyIds, platformAdmin: !!user?.platformAdmin },
     );
 

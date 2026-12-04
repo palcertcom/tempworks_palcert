@@ -25,6 +25,12 @@ export interface ComposeRequest {
   limit?: number;
   /** Optional sort. Field must be in `def.sortFields` if that list is set. */
   sort?: { field: string; direction: 'ASC' | 'DESC' };
+  /**
+   * Phase 2 Package E (REV-045): additional trusted AND-terms built by the
+   * engine itself (stored-tenant / ownership consistency per table). They
+   * may reference the tenant parameter `$1`; never user input.
+   */
+  engineTerms?: string[];
 }
 
 export interface ComposedReportSql {
@@ -52,7 +58,11 @@ export function composeReportSql(req: ComposeRequest, ctx: BuildContext): Compos
   // Export allow-list (when configured).
   const exportAllowed = def.exportFields ? new Set(def.exportFields) : null;
 
-  const where = buildTenantSafeWhere(def, req.filters ?? [], ctx);
+  const built = buildTenantSafeWhere(def, req.filters ?? [], ctx);
+  // The tenant term stays first; engine terms follow it, before user filters' effect is evaluated (AND is commutative).
+  const where = req.engineTerms?.length
+    ? { sql: [built.sql, ...req.engineTerms.map((t) => `(${t})`)].join(' AND '), params: built.params }
+    : built;
 
   const selectCols = (req.columns?.length ? req.columns : Object.keys(def.fields));
   const selectExpr = selectCols.map((c) => {

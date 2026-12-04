@@ -74,9 +74,10 @@ export class FinanceController {
   async exportExcel(
     @Query() filter: FilterFinancialRecordsDto,
     @Res() res: Response,
+    @CurrentUser() user: any,
     @Headers('accept-language') acceptLanguage?: string,
   ) {
-    const buffer = await this.financeService.exportExcel(filter, resolveAcceptLanguage(acceptLanguage));
+    const buffer = await this.financeService.exportExcel(filter, resolveAcceptLanguage(acceptLanguage), user);
     const filename = `financial-records-${new Date().toISOString().slice(0, 10)}.xlsx`;
     res.set({
       'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -97,8 +98,9 @@ export class FinanceController {
   getTotals(
     @Param('entityType') entityType: string,
     @Param('entityId') entityId: string,
+    @CurrentUser() user: any,
   ) {
-    return this.financeService.getTotals(entityType, entityId);
+    return this.financeService.getTotals(entityType, entityId, user);
   }
 
   // ── Cross-lifecycle person view ───────────────────────────────────────────────
@@ -115,8 +117,8 @@ export class FinanceController {
       'and aggregated totals across all stages.',
   })
   @ApiParam({ name: 'applicantId', description: 'Applicant UUID (stable person reference)' })
-  getPersonRecords(@Param('applicantId') applicantId: string) {
-    return this.financeService.getPersonRecords(applicantId);
+  getPersonRecords(@Param('applicantId') applicantId: string, @CurrentUser() user: any) {
+    return this.financeService.getPersonRecords(applicantId, user);
   }
 
   // ── Single record ─────────────────────────────────────────────────────────────
@@ -135,8 +137,8 @@ export class FinanceController {
   @RequirePermission('finance:read')
   @ApiOperation({ summary: 'Get the audit trail (who did what + when) for a financial record' })
   @ApiParam({ name: 'id', description: 'Financial record UUID' })
-  getHistory(@Param('id') id: string) {
-    return this.financeService.getHistory(id);
+  getHistory(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.financeService.getHistory(id, user);
   }
 
   // ── Create ────────────────────────────────────────────────────────────────────
@@ -150,7 +152,7 @@ export class FinanceController {
     @Body() dto: CreateFinancialRecordDto,
     @CurrentUser() user: any,
   ) {
-    return this.financeService.create(dto, user?.id, user?.tenantId);
+    return this.financeService.create(dto, user?.id, user?.tenantId, user);
   }
 
   // ── Update ────────────────────────────────────────────────────────────────────
@@ -165,7 +167,7 @@ export class FinanceController {
     @Body() dto: UpdateFinancialRecordDto,
     @CurrentUser() user: any,
   ) {
-    return this.financeService.update(id, dto, user?.id);
+    return this.financeService.update(id, dto, user?.id, user);
   }
 
   // ── Status / Deduction ────────────────────────────────────────────────────────
@@ -180,7 +182,7 @@ export class FinanceController {
     @Body() dto: UpdateStatusDto,
     @CurrentUser() user: any,
   ) {
-    return this.financeService.updateStatus(id, dto, user?.id);
+    return this.financeService.updateStatus(id, dto, user?.id, user);
   }
 
   // ── Soft-delete ───────────────────────────────────────────────────────────────
@@ -192,7 +194,7 @@ export class FinanceController {
   @ApiOperation({ summary: 'Soft-delete a financial record' })
   @ApiParam({ name: 'id', description: 'Financial record UUID' })
   remove(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.financeService.remove(id, user?.id);
+    return this.financeService.remove(id, user?.id, user);
   }
 
   // ── Deductions (multi-partial) ────────────────────────────────────────────────
@@ -207,7 +209,7 @@ export class FinanceController {
     @Body() dto: { amount: number; deductionDate: string; payrollReference?: string; notes?: string },
     @CurrentUser() user: any,
   ) {
-    return this.financeService.addDeduction(id, dto, user?.id);
+    return this.financeService.addDeduction(id, dto, user?.id, user);
   }
 
   @Delete('deductions/:deductionId')
@@ -216,7 +218,7 @@ export class FinanceController {
   @ApiOperation({ summary: 'Remove a single partial deduction from a financial record' })
   @ApiParam({ name: 'deductionId', description: 'Deduction row UUID' })
   removeDeduction(@Param('deductionId') deductionId: string, @CurrentUser() user: any) {
-    return this.financeService.removeDeduction(deductionId, user?.id);
+    return this.financeService.removeDeduction(deductionId, user?.id, user);
   }
 
   // ── Attachments ───────────────────────────────────────────────────────────────
@@ -243,7 +245,7 @@ export class FinanceController {
     @CurrentUser() user: any,
   ) {
     if (!file) throw new BadRequestException('No file uploaded');
-    return this.financeService.addAttachment(id, file, user?.id);
+    return this.financeService.addAttachment(id, file, user?.id, user);
   }
 
   @Get(':id/attachments/:attachmentId/file')
@@ -275,6 +277,6 @@ export class FinanceController {
     @Param('attachmentId') attachmentId: string,
     @CurrentUser() user: any,
   ) {
-    return this.financeService.removeAttachment(id, attachmentId, user?.id);
+    return this.financeService.removeAttachment(id, attachmentId, user?.id, user);
   }
 }

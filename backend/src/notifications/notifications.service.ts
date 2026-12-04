@@ -19,7 +19,7 @@ import {
 } from '../saas/jobs';
 import { TenantContext, MissingTenantContextError } from '../saas/context/als';
 import { classifyRuntimeEnv, isStagingClassification } from '../saas/tenancy/env-safety';
-import { platformRecipientIds, resolveEntityTenant, tenantAudience } from './notification-audience';
+import { platformRecipientIds, resolveSubject, tenantAudience } from './notification-audience';
 
 /**
  * Phase 2.10 — fourth tenant-scoped TenantPrisma pilot.
@@ -925,8 +925,17 @@ export class NotificationsService {
     fallbackTenantId?: string | null;
   }): Promise<{ recipients: string[]; tenantId: string | null }> {
     const db = this.legacyPrisma;
-    const tenantId = (await resolveEntityTenant(db, opts.relatedEntity, opts.relatedEntityId))
-      ?? opts.fallbackTenantId ?? this.narrowingTenantId();
+    // Phase 2 Package E (REV-046): a subject that is missing, tenant-less,
+    // in conflict, unsupported or whose lookup failed notifies nobody — the
+    // job / scope tenant is borrowed only for genuine platform events.
+    const subject = await resolveSubject(db, opts.relatedEntity, opts.relatedEntityId);
+    if (subject.status !== 'PLATFORM' && subject.status !== 'RESOLVED') {
+      this.logger.warn(`notification ${opts.eventKey} not delivered: subject ${subject.kind} ${subject.status}`);
+      return { recipients: [], tenantId: null };
+    }
+    const tenantId = subject.status === 'RESOLVED'
+      ? subject.tenantId
+      : (opts.fallbackTenantId ?? this.narrowingTenantId());
     const requiredPermission = metaFor(opts.eventKey).requiredPermission ?? null;
     const out = new Set<string>();
     if (tenantId) {

@@ -65,8 +65,8 @@ export class VehiclesController {
   @Roles(...READ_ROLES)
   @RequirePermission('vehicles:read')
   @ApiOperation({ summary: 'Get vehicle dashboard statistics' })
-  getStats() {
-    return this.vehiclesService.getDashboardStats();
+  getStats(@Request() req: any) {
+    return this.vehiclesService.getDashboardStats(req.user);
   }
 
   @Get('export/excel')
@@ -77,9 +77,10 @@ export class VehiclesController {
   async exportExcel(
     @Query() dto: ExportVehiclesDto,
     @Res() res: Response,
+    @Request() req: any,
     @Headers('accept-language') acceptLanguage?: string,
   ) {
-    const buffer = await this.vehiclesService.exportVehicles(dto, resolveAcceptLanguage(acceptLanguage));
+    const buffer = await this.vehiclesService.exportVehicles(dto, resolveAcceptLanguage(acceptLanguage), req.user);
     res.set({
       'Content-Type':        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'Content-Disposition': `attachment; filename="vehicles-${new Date().toISOString().split('T')[0]}.xlsx"`,
@@ -145,10 +146,11 @@ export class VehiclesController {
     @Query() dto: FilterMaintenanceDto,
     @Query('recordIds') recordIds: string | string[] | undefined,
     @Res() res: Response,
+    @Request() req: any,
     @Headers('accept-language') acceptLanguage?: string,
   ) {
     const ids = !recordIds ? undefined : Array.isArray(recordIds) ? recordIds : recordIds.split(',').filter(Boolean);
-    const buffer = await this.vehiclesService.exportMaintenanceRecordsExcel(dto, ids, resolveAcceptLanguage(acceptLanguage));
+    const buffer = await this.vehiclesService.exportMaintenanceRecordsExcel(dto, ids, resolveAcceptLanguage(acceptLanguage), req.user);
     res.set({
       'Content-Type':        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'Content-Disposition': `attachment; filename="maintenance-records-${new Date().toISOString().split('T')[0]}.xlsx"`,
@@ -166,10 +168,11 @@ export class VehiclesController {
     @Query() dto: FilterMaintenanceDto,
     @Query('recordIds') recordIds: string | string[] | undefined,
     @Res() res: Response,
+    @Request() req: any,
     @Headers('accept-language') acceptLanguage?: string,
   ) {
     const ids = !recordIds ? undefined : Array.isArray(recordIds) ? recordIds : recordIds.split(',').filter(Boolean);
-    const buffer = await this.vehiclesService.exportMaintenanceRecordsPdf(dto, ids, resolveAcceptLanguage(acceptLanguage));
+    const buffer = await this.vehiclesService.exportMaintenanceRecordsPdf(dto, ids, resolveAcceptLanguage(acceptLanguage), req.user);
     res.set({
       'Content-Type':        'application/pdf',
       'Content-Disposition': `attachment; filename="maintenance-records-${new Date().toISOString().split('T')[0]}.pdf"`,
@@ -183,8 +186,8 @@ export class VehiclesController {
   @Roles(...READ_ROLES)
   @RequirePermission('vehicles:read')
   @ApiOperation({ summary: 'Get a single maintenance record' })
-  getMaintenance(@Param('id') id: string) {
-    return this.vehiclesService.getMaintenanceRecord(id);
+  getMaintenance(@Param('id') id: string, @Request() req: any) {
+    return this.vehiclesService.getMaintenanceRecord(id, req.user);
   }
 
   @Post('maintenance/records')
@@ -226,12 +229,13 @@ export class VehiclesController {
   })))
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Upload an attachment (invoice, receipt, etc.) to a maintenance record' })
-  uploadMaintenanceAttachment(
+  async uploadMaintenanceAttachment(
     @Param('id') recordId: string,
     @UploadedFile() file: Express.Multer.File,
     @Request() req: any,
   ) {
     if (!file) throw new BadRequestException('No file uploaded');
+    await this.vehiclesService.getMaintenanceRecord(recordId, req.user); // 404 outside the caller's tenant
     return this.vehiclesService.addMaintenanceAttachment(
       recordId,
       file,
@@ -245,7 +249,8 @@ export class VehiclesController {
   @Roles(...READ_ROLES)
   @RequirePermission('vehicles:read')
   @ApiOperation({ summary: 'List all attachments for a maintenance record' })
-  getMaintenanceAttachments(@Param('id') recordId: string) {
+  async getMaintenanceAttachments(@Param('id') recordId: string, @Request() req: any) {
+    await this.vehiclesService.getMaintenanceRecord(recordId, req.user); // 404 outside the caller's tenant
     return this.vehiclesService.getMaintenanceAttachments(recordId);
   }
 
@@ -353,8 +358,8 @@ export class VehiclesController {
   @Roles(...READ_ROLES)
   @RequirePermission('vehicles:read')
   @ApiOperation({ summary: 'Get driver assignment history for a vehicle' })
-  getDriverHistory(@Param('vehicleId') vehicleId: string) {
-    return this.vehiclesService.getDriverHistory(vehicleId);
+  getDriverHistory(@Param('vehicleId') vehicleId: string, @Request() req: any) {
+    return this.vehiclesService.getDriverHistory(vehicleId, req.user);
   }
 
   @Post(':vehicleId/drivers')
@@ -363,7 +368,7 @@ export class VehiclesController {
   @RequirePermission('vehicles:create')
   @ApiOperation({ summary: 'Assign a driver to a vehicle (replaces current active driver)' })
   assignDriver(@Param('vehicleId') vehicleId: string, @Body() dto: AssignDriverDto, @Request() req: any) {
-    return this.vehiclesService.assignDriver(vehicleId, dto, req.user?.id);
+    return this.vehiclesService.assignDriver(vehicleId, dto, req.user?.id, req.user);
   }
 
   @Delete(':vehicleId/drivers/:assignmentId')
@@ -372,8 +377,8 @@ export class VehiclesController {
   @RequirePermission('vehicles:delete')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'End a driver assignment' })
-  unassignDriver(@Param('vehicleId') vehicleId: string, @Param('assignmentId') assignmentId: string) {
-    return this.vehiclesService.unassignDriver(vehicleId, assignmentId);
+  unassignDriver(@Param('vehicleId') vehicleId: string, @Param('assignmentId') assignmentId: string, @Request() req: any) {
+    return this.vehiclesService.unassignDriver(vehicleId, assignmentId, req.user);
   }
 
   @Post(':vehicleId/documents')
@@ -392,7 +397,7 @@ export class VehiclesController {
     @UploadedFile() file: Express.Multer.File,
     @Request() req: any,
   ) {
-    return this.vehiclesService.addDocument(vehicleId, dto, req.user?.id, file);
+    return this.vehiclesService.addDocument(vehicleId, dto, req.user?.id, file, req.user);
   }
 
   @Get(':vehicleId/documents/:docId/file')
@@ -419,8 +424,9 @@ export class VehiclesController {
     @Param('vehicleId') vehicleId: string,
     @Param('docId') docId: string,
     @Body() dto: UpdateVehicleDocumentDto,
+    @Request() req: any,
   ) {
-    return this.vehiclesService.updateDocument(vehicleId, docId, dto);
+    return this.vehiclesService.updateDocument(vehicleId, docId, dto, req.user);
   }
 
   @Delete(':vehicleId/documents/:docId')
@@ -430,6 +436,6 @@ export class VehiclesController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Soft-delete a vehicle document' })
   deleteDocument(@Param('vehicleId') vehicleId: string, @Param('docId') docId: string, @Request() req: any) {
-    return this.vehiclesService.deleteDocument(vehicleId, docId, req.user?.id);
+    return this.vehiclesService.deleteDocument(vehicleId, docId, req.user?.id, req.user);
   }
 }
