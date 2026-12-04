@@ -46,7 +46,8 @@
     "PASSWORD_NEEDS_DIGIT": "Password must contain at least one digit.",
     "PASSWORD_NEEDS_SPECIAL": "Password must contain at least one special character.",
     "USER_NOT_FOUND": "User not found.",
-    "PRINCIPAL_REQUIRED": "Войдите в систему, чтобы продолжить."
+    "PRINCIPAL_REQUIRED": "Войдите в систему, чтобы продолжить.",
+    "PLATFORM_ADMIN_REQUIRED": "Для этого действия требуются права администратора платформы."
   },
   "validation": {
     "required": "Это поле обязательно.",
@@ -151,7 +152,9 @@
     "BULK_CANCELLED": "Скачивание архива отменено.",
     "BULK_TIMEOUT": "Подготовка архива заняла слишком много времени. Выберите меньше документов.",
     "PUBLIC_UPLOAD_NOT_AUTHORIZED": "Эта загрузка не разрешена для данной заявки. Отправьте заявку повторно.",
-    "PUBLIC_UPLOAD_LIMIT": "Достигнут лимит загрузок для этой заявки."
+    "PUBLIC_UPLOAD_LIMIT": "Достигнут лимит загрузок для этой заявки.",
+    "CONTENT_TYPE_MISMATCH": "Содержимое файла не соответствует допустимому типу файла.",
+    "PUBLIC_PHOTO_ALREADY_SET": "Фотография для заявки уже загружена."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",
@@ -196,5 +199,15 @@
   },
   "file": {
     "NOT_FOUND": "Файл не найден."
+  },
+  "tenant": {
+    "MUTATION_TENANT_REQUIRED": "Выберите арендатора перед созданием записей.",
+    "SELECTION_NOT_AUTHORIZED": "Выбранный арендатор не входит в число разрешённых для вас."
+  },
+  "image": {
+    "NOT_FOUND": "Изображение недоступно."
+  },
+  "log": {
+    "NOT_FOUND": "Запись журнала не найдена."
   }
 }

@@ -46,7 +46,8 @@
     "PASSWORD_NEEDS_DIGIT": "Password must contain at least one digit.",
     "PASSWORD_NEEDS_SPECIAL": "Password must contain at least one special character.",
     "USER_NOT_FOUND": "User not found.",
-    "PRINCIPAL_REQUIRED": "Pre pokračovanie sa prihláste."
+    "PRINCIPAL_REQUIRED": "Pre pokračovanie sa prihláste.",
+    "PLATFORM_ADMIN_REQUIRED": "Táto akcia vyžaduje oprávnenia správcu platformy."
   },
   "validation": {
     "required": "Toto pole je povinné.",
@@ -151,7 +152,9 @@
     "BULK_CANCELLED": "Sťahovanie archívu bolo zrušené.",
     "BULK_TIMEOUT": "Príprava archívu trvala príliš dlho. Vyberte menej dokumentov.",
     "PUBLIC_UPLOAD_NOT_AUTHORIZED": "Toto nahrávanie nie je pre žiadosť povolené. Odošlite žiadosť znova.",
-    "PUBLIC_UPLOAD_LIMIT": "Dosiahol sa limit nahrávania pre túto žiadosť."
+    "PUBLIC_UPLOAD_LIMIT": "Dosiahol sa limit nahrávania pre túto žiadosť.",
+    "CONTENT_TYPE_MISMATCH": "Obsah súboru nezodpovedá povolenému typu súboru.",
+    "PUBLIC_PHOTO_ALREADY_SET": "Fotografia k žiadosti už bola nahraná."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",
@@ -196,5 +199,15 @@
   },
   "file": {
     "NOT_FOUND": "Súbor sa nenašiel."
+  },
+  "tenant": {
+    "MUTATION_TENANT_REQUIRED": "Pred vytvorením záznamov vyberte nájomcu.",
+    "SELECTION_NOT_AUTHORIZED": "Vybraný nájomca je mimo nájomcov, na ktorých máte oprávnenie."
+  },
+  "image": {
+    "NOT_FOUND": "Obrázok nie je k dispozícii."
+  },
+  "log": {
+    "NOT_FOUND": "Záznam denníka sa nenašiel."
   }
 }

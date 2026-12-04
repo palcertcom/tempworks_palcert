@@ -46,7 +46,8 @@
     "PASSWORD_NEEDS_DIGIT": "Password must contain at least one digit.",
     "PASSWORD_NEEDS_SPECIAL": "Password must contain at least one special character.",
     "USER_NOT_FOUND": "User not found.",
-    "PRINCIPAL_REQUIRED": "يرجى تسجيل الدخول للمتابعة."
+    "PRINCIPAL_REQUIRED": "يرجى تسجيل الدخول للمتابعة.",
+    "PLATFORM_ADMIN_REQUIRED": "يتطلب هذا الإجراء صلاحيات مسؤول المنصة."
   },
   "validation": {
     "required": "هذا الحقل مطلوب.",
@@ -151,7 +152,9 @@
     "BULK_CANCELLED": "تم إلغاء تنزيل الأرشيف.",
     "BULK_TIMEOUT": "استغرق تجهيز الأرشيف وقتًا طويلًا. حدد مستندات أقل.",
     "PUBLIC_UPLOAD_NOT_AUTHORIZED": "هذا الرفع غير مصرح به لهذا الطلب. يرجى إرسال الطلب مرة أخرى.",
-    "PUBLIC_UPLOAD_LIMIT": "تم بلوغ الحد الأقصى للرفع لهذا الطلب."
+    "PUBLIC_UPLOAD_LIMIT": "تم بلوغ الحد الأقصى للرفع لهذا الطلب.",
+    "CONTENT_TYPE_MISMATCH": "محتوى الملف لا يطابق نوع ملف مقبولًا.",
+    "PUBLIC_PHOTO_ALREADY_SET": "تم رفع صورة الطلب مسبقًا."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",
@@ -196,5 +199,15 @@
   },
   "file": {
     "NOT_FOUND": "الملف غير موجود."
+  },
+  "tenant": {
+    "MUTATION_TENANT_REQUIRED": "اختر مستأجرًا قبل إنشاء السجلات.",
+    "SELECTION_NOT_AUTHORIZED": "المستأجر المحدد خارج نطاق المستأجرين المصرح لك بهم."
+  },
+  "image": {
+    "NOT_FOUND": "الصورة غير متاحة."
+  },
+  "log": {
+    "NOT_FOUND": "لم يتم العثور على سجل الحدث."
   }
 }

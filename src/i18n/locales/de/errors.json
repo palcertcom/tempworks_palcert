@@ -46,7 +46,8 @@
     "PASSWORD_NEEDS_DIGIT": "Password must contain at least one digit.",
     "PASSWORD_NEEDS_SPECIAL": "Password must contain at least one special character.",
     "USER_NOT_FOUND": "User not found.",
-    "PRINCIPAL_REQUIRED": "Bitte melden Sie sich an, um fortzufahren."
+    "PRINCIPAL_REQUIRED": "Bitte melden Sie sich an, um fortzufahren.",
+    "PLATFORM_ADMIN_REQUIRED": "Für diese Aktion sind Plattform-Administratorrechte erforderlich."
   },
   "validation": {
     "required": "Dieses Feld ist erforderlich.",
@@ -151,7 +152,9 @@
     "BULK_CANCELLED": "Der Archiv-Download wurde abgebrochen.",
     "BULK_TIMEOUT": "Die Erstellung des Archivs hat zu lange gedauert. Wählen Sie weniger Dokumente aus.",
     "PUBLIC_UPLOAD_NOT_AUTHORIZED": "Dieser Upload ist für die Bewerbung nicht autorisiert. Bitte senden Sie die Bewerbung erneut.",
-    "PUBLIC_UPLOAD_LIMIT": "Das Upload-Limit für diese Bewerbung ist erreicht."
+    "PUBLIC_UPLOAD_LIMIT": "Das Upload-Limit für diese Bewerbung ist erreicht.",
+    "CONTENT_TYPE_MISMATCH": "Der Dateiinhalt entspricht keinem zulässigen Dateityp.",
+    "PUBLIC_PHOTO_ALREADY_SET": "Das Bewerbungsfoto wurde bereits hochgeladen."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",
@@ -196,5 +199,15 @@
   },
   "file": {
     "NOT_FOUND": "Datei nicht gefunden."
+  },
+  "tenant": {
+    "MUTATION_TENANT_REQUIRED": "Wählen Sie einen Mandanten aus, bevor Sie Datensätze anlegen.",
+    "SELECTION_NOT_AUTHORIZED": "Der ausgewählte Mandant liegt außerhalb der Mandanten, für die Sie berechtigt sind."
+  },
+  "image": {
+    "NOT_FOUND": "Das Bild ist nicht verfügbar."
+  },
+  "log": {
+    "NOT_FOUND": "Der Protokolleintrag wurde nicht gefunden."
   }
 }

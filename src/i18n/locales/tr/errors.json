@@ -46,7 +46,8 @@
     "PASSWORD_NEEDS_DIGIT": "Password must contain at least one digit.",
     "PASSWORD_NEEDS_SPECIAL": "Password must contain at least one special character.",
     "USER_NOT_FOUND": "User not found.",
-    "PRINCIPAL_REQUIRED": "Devam etmek için lütfen oturum açın."
+    "PRINCIPAL_REQUIRED": "Devam etmek için lütfen oturum açın.",
+    "PLATFORM_ADMIN_REQUIRED": "Bu işlem platform yöneticisi yetkisi gerektirir."
   },
   "validation": {
     "required": "Bu alan zorunludur.",
@@ -151,7 +152,9 @@
     "BULK_CANCELLED": "Arşiv indirme işlemi iptal edildi.",
     "BULK_TIMEOUT": "Arşivin hazırlanması çok uzun sürdü. Daha az belge seçin.",
     "PUBLIC_UPLOAD_NOT_AUTHORIZED": "Bu yükleme başvuru için yetkili değil. Lütfen başvuruyu yeniden gönderin.",
-    "PUBLIC_UPLOAD_LIMIT": "Bu başvuru için yükleme sınırına ulaşıldı."
+    "PUBLIC_UPLOAD_LIMIT": "Bu başvuru için yükleme sınırına ulaşıldı.",
+    "CONTENT_TYPE_MISMATCH": "Dosya içeriği kabul edilen bir dosya türüyle eşleşmiyor.",
+    "PUBLIC_PHOTO_ALREADY_SET": "Başvuru fotoğrafı zaten yüklendi."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",
@@ -196,5 +199,15 @@
   },
   "file": {
     "NOT_FOUND": "Dosya bulunamadı."
+  },
+  "tenant": {
+    "MUTATION_TENANT_REQUIRED": "Kayıt oluşturmadan önce bir kiracı seçin.",
+    "SELECTION_NOT_AUTHORIZED": "Seçilen kiracı, yetkili olduğunuz kiracıların dışında."
+  },
+  "image": {
+    "NOT_FOUND": "Görsel kullanılamıyor."
+  },
+  "log": {
+    "NOT_FOUND": "Günlük kaydı bulunamadı."
   }
 }
