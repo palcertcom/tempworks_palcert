@@ -143,7 +143,13 @@
     "NOT_DELETED": "Obnoviť alebo natrvalo odstrániť možno iba odstránený dokument.",
     "ENTITY_NOT_FOUND": "Záznam, ku ktorému tento dokument patrí, sa nenašiel.",
     "ENTITY_TYPE_INVALID": "Tento typ záznamu nemôže obsahovať dokumenty.",
-    "ACTION_NOT_PERMITTED": "Nemáte oprávnenie vykonať túto akciu s dokumentom."
+    "ACTION_NOT_PERMITTED": "Nemáte oprávnenie vykonať túto akciu s dokumentom.",
+    "BULK_TOO_MANY_FILES": "V jednom archíve je možné stiahnuť najviac {{max}} dokumentov.",
+    "BULK_BUSY": "Pripravuje sa iný archív. Skúste to o chvíľu znova.",
+    "BULK_TOO_LARGE": "Vybrané dokumenty sú pre jeden archív príliš veľké. Vyberte menej dokumentov.",
+    "BULK_FILE_TOO_LARGE": "Jeden z vybraných dokumentov je pre archív príliš veľký. Stiahnite ho samostatne.",
+    "BULK_CANCELLED": "Sťahovanie archívu bolo zrušené.",
+    "BULK_TIMEOUT": "Príprava archívu trvala príliš dlho. Vyberte menej dokumentov."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",

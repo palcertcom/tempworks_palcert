@@ -143,7 +143,13 @@
     "NOT_DELETED": "Nur ein gelöschtes Dokument kann wiederhergestellt oder endgültig gelöscht werden.",
     "ENTITY_NOT_FOUND": "Der Datensatz, zu dem dieses Dokument gehört, wurde nicht gefunden.",
     "ENTITY_TYPE_INVALID": "Dieser Datensatztyp kann keine Dokumente enthalten.",
-    "ACTION_NOT_PERMITTED": "Sie sind nicht berechtigt, diese Dokumentaktion auszuführen."
+    "ACTION_NOT_PERMITTED": "Sie sind nicht berechtigt, diese Dokumentaktion auszuführen.",
+    "BULK_TOO_MANY_FILES": "Es können höchstens {{max}} Dokumente in einem Archiv heruntergeladen werden.",
+    "BULK_BUSY": "Ein anderes Archiv wird gerade erstellt. Bitte versuchen Sie es gleich erneut.",
+    "BULK_TOO_LARGE": "Die ausgewählten Dokumente sind für ein Archiv zu groß. Wählen Sie weniger Dokumente aus.",
+    "BULK_FILE_TOO_LARGE": "Ein ausgewähltes Dokument ist für ein Archiv zu groß. Laden Sie es einzeln herunter.",
+    "BULK_CANCELLED": "Der Archiv-Download wurde abgebrochen.",
+    "BULK_TIMEOUT": "Die Erstellung des Archivs hat zu lange gedauert. Wählen Sie weniger Dokumente aus."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",

@@ -1,5 +1,5 @@
 import {
-  Injectable, NotFoundException, BadRequestException, ConflictException, Logger, Optional, Inject, forwardRef,
+  Injectable, NotFoundException, BadRequestException, ConflictException, Logger, Optional, Inject, forwardRef, HttpException,
 } from '@nestjs/common';
 import AdmZip = require('adm-zip');
 import { PrismaService } from '../prisma/prisma.service';
@@ -1329,50 +1329,130 @@ export class DocumentsService {
 
   // ── Bulk download as ZIP ───────────────────────────────────────────────────
 
-  async createBulkDownloadArchive(ids: string[], caller: DocumentCaller): Promise<Buffer> {
-    // Phase 1.1-B — every id goes through the same decision as the single
-    // file proxy; ids the caller may not read are dropped BEFORE any
-    // storage read (same "silently skipped" contract as before).
-    const allowed: string[] = [];
-    for (const id of [...new Set(ids)]) {
-      try { await this.access.authorize(caller, id, 'download'); allowed.push(id); }
-      catch (err) { if (!(err instanceof NotFoundException)) throw err; }
-    }
-    const docs = allowed.length ? await this.legacyPrisma.document.findMany({
-      where: { id: { in: allowed }, deletedAt: null },
-      include: { documentType: { select: { name: true } } },
-    }) : [];
-    const entityIds = [...new Set(docs.map(d => d.entityId))];
-    const nameMap: Record<string, string> = {};
-    await Promise.all(entityIds.map(async (eid) => {
-      const d = docs.find(x => x.entityId === eid)!;
-      nameMap[eid] = this.sanitize(await this.resolveEntityName(d.entityType as string, eid) || d.entityType);
-    }));
+  // ── Phase 1.1-C (REV-031): bulk ZIP resource limits ─────────────────────
+  //
+  // The archive is built in memory (adm-zip; no new dependency), so every
+  // dimension that drives memory and time is bounded and configurable:
+  //   DOCUMENT_BULK_MAX_FILES        files per request       (default 500, = DTO max)
+  //   DOCUMENT_BULK_MAX_FILE_BYTES   bytes per file          (default 25 MiB)
+  //   DOCUMENT_BULK_MAX_TOTAL_BYTES  uncompressed bytes total (default 100 MiB)
+  //   DOCUMENT_BULK_TIMEOUT_MS       wall time per request   (default 120 s)
+  //   DOCUMENT_BULK_MAX_CONCURRENT   archives per instance   (default 2)
+  //                                  and 1 per user at a time
+  // Worst-case memory per instance ≈ MAX_CONCURRENT × 2 × MAX_TOTAL_BYTES.
+  // Sizes are pre-checked from the stored `fileSize` before any storage read
+  // and enforced again on the bytes actually read. A cancelled request
+  // (client disconnect) stops between files; nothing is written to disk, so
+  // there is nothing to clean up beyond releasing the buffers.
+  static bulkLimits() {
+    const num = (v: string | undefined, d: number) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.floor(n) : d; };
+    return {
+      maxFiles: Math.min(num(process.env.DOCUMENT_BULK_MAX_FILES, 500), 500),
+      maxFileBytes: num(process.env.DOCUMENT_BULK_MAX_FILE_BYTES, 25 * 1024 * 1024),
+      maxTotalBytes: num(process.env.DOCUMENT_BULK_MAX_TOTAL_BYTES, 100 * 1024 * 1024),
+      timeoutMs: num(process.env.DOCUMENT_BULK_TIMEOUT_MS, 120_000),
+      maxConcurrent: num(process.env.DOCUMENT_BULK_MAX_CONCURRENT, 2),
+    };
+  }
 
-    const zip = new AdmZip();
-    const usedPaths = new Set<string>();
-    for (const doc of docs) {
-      let content: Buffer;
-      try {
-        content = await this.readFile(doc);
-      } catch {
-        continue;
-      }
-      const entityFolder = nameMap[doc.entityId] || 'Unknown';
-      const typeFolder   = this.sanitize((doc as any).documentType?.name || 'Documents');
-      const extMatch     = /\.([A-Za-z0-9]{1,10})$/.exec(doc.fileUrl || '');
-      const ext          = extMatch ? `.${extMatch[1]}` : '';
-      const baseName     = ((doc as any).docId ? this.sanitize((doc as any).docId) : this.sanitize(doc.name)) || 'document';
-      let entryPath      = `${entityFolder}/${typeFolder}/${baseName}${ext}`;
-      if (usedPaths.has(entryPath)) {
-        let counter = 2;
-        while (usedPaths.has(`${entityFolder}/${typeFolder}/${baseName}_${counter}${ext}`)) counter++;
-        entryPath = `${entityFolder}/${typeFolder}/${baseName}_${counter}${ext}`;
-      }
-      usedPaths.add(entryPath);
-      zip.addFile(entryPath, content);
+  private static bulkActive = 0;
+  private static bulkActiveUsers = new Set<string>();
+
+  private static bulkError(status: 413 | 429 | 503 | 499, code: string, message: string, params?: Record<string, unknown>): HttpException {
+    return new HttpException({ statusCode: status, code, message, ...(params ? { params } : {}) }, status);
+  }
+
+  async createBulkDownloadArchive(ids: string[], caller: DocumentCaller, signal?: AbortSignal): Promise<Buffer> {
+    const limits = DocumentsService.bulkLimits();
+    const unique = [...new Set(ids)];
+    if (unique.length > limits.maxFiles) {
+      throw DocumentsService.bulkError(413, 'DOCUMENT.BULK_TOO_MANY_FILES', `At most ${limits.maxFiles} documents per archive`, { max: limits.maxFiles });
     }
-    return zip.toBuffer();
+    const userKey = caller.kind === 'user' ? caller.userId : `internal:${caller.purpose}`;
+    if (DocumentsService.bulkActive >= limits.maxConcurrent || DocumentsService.bulkActiveUsers.has(userKey)) {
+      throw DocumentsService.bulkError(429, 'DOCUMENT.BULK_BUSY', 'Another archive is being prepared; try again shortly');
+    }
+    DocumentsService.bulkActive++;
+    DocumentsService.bulkActiveUsers.add(userKey);
+    const deadline = Date.now() + limits.timeoutMs;
+    const checkpoint = () => {
+      if (signal?.aborted) throw DocumentsService.bulkError(499, 'DOCUMENT.BULK_CANCELLED', 'Archive request cancelled');
+      if (Date.now() > deadline) throw DocumentsService.bulkError(503, 'DOCUMENT.BULK_TIMEOUT', 'The archive took too long to prepare; select fewer documents');
+    };
+    try {
+      // Phase 1.1-B — every id goes through the same decision as the single
+      // file proxy; ids the caller may not read are dropped BEFORE any
+      // storage read (same "silently skipped" contract as before).
+      const allowed: string[] = [];
+      for (const id of unique) {
+        checkpoint();
+        try { await this.access.authorize(caller, id, 'download'); allowed.push(id); }
+        catch (err) { if (!(err instanceof NotFoundException)) throw err; }
+      }
+      const docs = allowed.length ? await this.legacyPrisma.document.findMany({
+        where: { id: { in: allowed }, deletedAt: null },
+        include: { documentType: { select: { name: true } } },
+      }) : [];
+      // Pre-check from stored sizes before reading anything.
+      const declared = docs.reduce((n, d) => n + Math.max(0, Number((d as any).fileSize) || 0), 0);
+      if (declared > limits.maxTotalBytes) {
+        throw DocumentsService.bulkError(413, 'DOCUMENT.BULK_TOO_LARGE', 'The selected documents exceed the archive size limit', { maxBytes: limits.maxTotalBytes });
+      }
+      if (docs.some((d) => (Number((d as any).fileSize) || 0) > limits.maxFileBytes)) {
+        throw DocumentsService.bulkError(413, 'DOCUMENT.BULK_FILE_TOO_LARGE', 'A selected document exceeds the per-file archive limit', { maxBytes: limits.maxFileBytes });
+      }
+      const entityIds = [...new Set(docs.map(d => d.entityId))];
+      const nameMap: Record<string, string> = {};
+      await Promise.all(entityIds.map(async (eid) => {
+        const d = docs.find(x => x.entityId === eid)!;
+        nameMap[eid] = this.sanitize(await this.resolveEntityName(d.entityType as string, eid) || d.entityType);
+      }));
+
+      const zip = new AdmZip();
+      const usedPaths = new Set<string>();
+      let total = 0;
+      for (const doc of docs) {
+        checkpoint();
+        let content: Buffer;
+        try {
+          content = await this.storage.readStoredFile(doc.fileUrl, {
+            maxBytes: limits.maxFileBytes,
+            timeoutMs: Math.max(1_000, Math.min(20_000, deadline - Date.now())),
+          });
+        } catch (err) {
+          if (err instanceof StoredFileUnavailableError) {
+            if (err.reason === 'too-large') {
+              throw DocumentsService.bulkError(413, 'DOCUMENT.BULK_FILE_TOO_LARGE', 'A selected document exceeds the per-file archive limit', { maxBytes: limits.maxFileBytes });
+            }
+            this.logger.warn(`bulk archive: document ${doc.id} skipped (${err.reason})`);
+            continue;
+          }
+          throw err;
+        }
+        total += content.length;
+        if (total > limits.maxTotalBytes) {
+          throw DocumentsService.bulkError(413, 'DOCUMENT.BULK_TOO_LARGE', 'The selected documents exceed the archive size limit', { maxBytes: limits.maxTotalBytes });
+        }
+        const entityFolder = nameMap[doc.entityId] || 'Unknown';
+        const typeFolder   = this.sanitize((doc as any).documentType?.name || 'Documents');
+        const extMatch     = /\.([A-Za-z0-9]{1,10})$/.exec(doc.fileUrl || '');
+        const ext          = extMatch ? `.${extMatch[1]}` : '';
+        const baseName     = ((doc as any).docId ? this.sanitize((doc as any).docId) : this.sanitize(doc.name)) || 'document';
+        let entryPath      = `${entityFolder}/${typeFolder}/${baseName}${ext}`;
+        if (usedPaths.has(entryPath)) {
+          let counter = 2;
+          while (usedPaths.has(`${entityFolder}/${typeFolder}/${baseName}_${counter}${ext}`)) counter++;
+          entryPath = `${entityFolder}/${typeFolder}/${baseName}_${counter}${ext}`;
+        }
+        usedPaths.add(entryPath);
+        zip.addFile(entryPath, content);
+      }
+      checkpoint();
+      return zip.toBuffer();
+    } finally {
+      DocumentsService.bulkActive--;
+      DocumentsService.bulkActiveUsers.delete(userKey);
+    }
   }
 
   // ── Expiring documents ─────────────────────────────────────────────────────

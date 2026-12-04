@@ -143,7 +143,13 @@
     "NOT_DELETED": "Yalnızca silinmiş bir belge geri yüklenebilir veya kalıcı olarak silinebilir.",
     "ENTITY_NOT_FOUND": "Bu belgenin ait olduğu kayıt bulunamadı.",
     "ENTITY_TYPE_INVALID": "Bu kayıt türü belge içeremez.",
-    "ACTION_NOT_PERMITTED": "Bu belge işlemini gerçekleştirme yetkiniz yok."
+    "ACTION_NOT_PERMITTED": "Bu belge işlemini gerçekleştirme yetkiniz yok.",
+    "BULK_TOO_MANY_FILES": "Tek bir arşivde en fazla {{max}} belge indirilebilir.",
+    "BULK_BUSY": "Başka bir arşiv hazırlanıyor. Lütfen birazdan tekrar deneyin.",
+    "BULK_TOO_LARGE": "Seçilen belgeler tek bir arşiv için çok büyük. Daha az belge seçin.",
+    "BULK_FILE_TOO_LARGE": "Seçilen bir belge arşive eklenemeyecek kadar büyük. Ayrı olarak indirin.",
+    "BULK_CANCELLED": "Arşiv indirme işlemi iptal edildi.",
+    "BULK_TIMEOUT": "Arşivin hazırlanması çok uzun sürdü. Daha az belge seçin."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",

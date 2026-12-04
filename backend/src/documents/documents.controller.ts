@@ -10,7 +10,7 @@ import {
   ApiTags, ApiOperation, ApiResponse, ApiBearerAuth,
   ApiParam, ApiConsumes, ApiBody,
 } from '@nestjs/swagger';
-import { sendStoredFile } from '../common/storage/file-response';
+import { applyPrivateFileHeaders, sendStoredFile } from '../common/storage/file-response';
 import { DocumentsService } from './documents.service';
 import { CreateDocumentDto } from './dto/create-document.dto';
 import { VerifyDocumentDto } from './dto/verify-document.dto';
@@ -146,11 +146,24 @@ export class DocumentsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Download multiple documents as a structured ZIP archive' })
   async bulkDownload(@Body() dto: BulkDownloadDto, @Res() res: Response, @CurrentUser() user: any) {
-    const buffer = await this.documentsService.createBulkDownloadArchive(dto.ids, documentPrincipal(user));
-    res.setHeader('Content-Type', 'application/zip');
-    res.setHeader('Content-Disposition', `attachment; filename="documents_${Date.now()}.zip"`);
-    res.setHeader('Content-Length', buffer.length);
-    res.end(buffer);
+    // Phase 1.1-C (REV-031): a client that disconnects cancels the build
+    // between files (bounded limits: DocumentsService.bulkLimits()).
+    const ac = new AbortController();
+    // `res` 'close' before end() = the client went away (req 'close' also
+    // fires once the body has been read, so it is not used).
+    const onClose = () => { if (!res.writableEnded) ac.abort(); };
+    res.on('close', onClose);
+    try {
+      const buffer = await this.documentsService.createBulkDownloadArchive(dto.ids, documentPrincipal(user), ac.signal);
+      if (ac.signal.aborted) return;
+      applyPrivateFileHeaders(res);
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Disposition', `attachment; filename="documents_${Date.now()}.zip"`);
+      res.setHeader('Content-Length', buffer.length);
+      res.end(buffer);
+    } finally {
+      res.off('close', onClose);
+    }
   }
 
   // ── Public upload (no auth) ────────────────────────────────────────────────

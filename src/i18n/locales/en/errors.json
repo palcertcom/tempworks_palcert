@@ -101,7 +101,13 @@
     "NOT_DELETED": "Only a deleted document can be restored or permanently deleted.",
     "ENTITY_NOT_FOUND": "The record this document belongs to was not found.",
     "ENTITY_TYPE_INVALID": "This record type cannot hold documents.",
-    "ACTION_NOT_PERMITTED": "You are not permitted to perform this document action."
+    "ACTION_NOT_PERMITTED": "You are not permitted to perform this document action.",
+    "BULK_TOO_MANY_FILES": "At most {{max}} documents can be downloaded in one archive.",
+    "BULK_BUSY": "Another archive is being prepared. Please try again shortly.",
+    "BULK_TOO_LARGE": "The selected documents are too large for one archive. Select fewer documents.",
+    "BULK_FILE_TOO_LARGE": "A selected document is too large to include in an archive. Download it separately.",
+    "BULK_CANCELLED": "The archive download was cancelled.",
+    "BULK_TIMEOUT": "The archive took too long to prepare. Select fewer documents."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",
