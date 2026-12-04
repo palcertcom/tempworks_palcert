@@ -51,8 +51,8 @@ export const EXPECTED_FAILURES = Object.freeze({
   // were REMOVED after all four XPASSed in the full run (the visibility scope
   // is now an AND-ed predicate that a search or the drivers filter can only
   // narrow). See doc 30.
-  'EMP-MASS-DELETEDAT-01': x('SEC-21', 'FIELD_NOT_WRITABLE', { status: [200], details: { changed: ['deletedAt'] } },
-    'employees.controller.ts (Partial<CreateEmployeeDto> body); employees.service.ts:419 data = {...dto}', 'PATCH /employees/:id body is not validated; deletedAt is mass-assignable', 'phase1.0r-observed'),
+  // Phase 1.3 (SEC-21): EMP-MASS-DELETEDAT-01 REMOVED after it XPASSed in the
+  // full run (PATCH /employees/:id now takes the validated UpdateEmployeeDto). See doc 34/35.
 
   // ── Workflow / pipeline (TW-024 L1–L12) ─────────────────────────────────
   // Phase 1.2 (Package B): all 24 workflow entries (SEC-09 L1–L9 and L11,
@@ -63,15 +63,17 @@ export const EXPECTED_FAILURES = Object.freeze({
   // See docs/software2-improvements/28, 29, 30.
 
   // ── Notifications ──────────────────────────────────────────────────────
-  'NOTIF-FANOUT-CROSS-01': x('SEC-06', 'RECIPIENTS_IN_OWNER_TENANT', { includes: { leaked: ['U_B_HR', 'U_B_SYSADMIN'] } }, 'notifications.service.ts:62-68,89-92,1522-1595', 'document notifications go to SA/HRM/CO users in every tenant'),
-  'NOTIF-FANOUT-OWNER-01': x('SEC-06', 'RECIPIENTS_IN_OWNER_TENANT', { includes: { leaked: ['U_A_HR', 'U_A_SYSADMIN'] } }, 'as NOTIF-FANOUT-CROSS-01', 'recipients are not derived from the document owner\'s tenant'),
-  'NOTIF-READ-CROSS-01': x('SEC-29', ROW, { status: [200], details: { changed: ['isRead'] } }, 'notifications.service.ts:440 markAsRead', 'PATCH /notifications/:id/read does not check the recipient', 'phase1.0-observed'),
-  'NOTIF-PREFS-MASS-01': x('SEC-25', ROW, { status: [200], details: { changed: ['rows'] } }, 'notifications.service.ts:606-611', 'updatePreferences passes non-matrix keys (userId) into the update'),
+  // Phase 1.3 (Package B1/B2): NOTIF-FANOUT-CROSS-01, NOTIF-FANOUT-OWNER-01
+  // (SEC-06), NOTIF-READ-CROSS-01 (SEC-29) and NOTIF-PREFS-MASS-01 (SEC-25)
+  // REMOVED after all four XPASSed in the full run (recipients derived from
+  // the subject's tenant; recipient-only read state; validated preferences).
+  // See docs 34/35.
 
   // ── Attendance ─────────────────────────────────────────────────────────
-  'ATT-CREATE-CROSS-01': x('SEC-10', WRITE, { status: [201], details: { created: 1 } }, 'attendance.controller.ts:92; attendance.service.ts:229-237', 'attendance create does not thread the caller; no tenant check'),
-  'ATT-BULKAPPLY-CROSS-01': x('SEC-10', WRITE, { status: [201], details: { created: 1 } }, 'attendance.controller.ts:111; attendance.service.ts:1815-1816', 'bulk-apply parent gate is legacy (no tenant check) with the pilot off', 'phase0-static'),
-  'ATT-INVALID-DATE-01': x('SEC-22', 'INVALID_DATE_REJECTED', { status: [201], details: { storedAs: ['2026-03-02'] } }, 'attendance.service.ts:540-551', 'an overflow date (Feb 30) passes validation and is stored as March'),
+  // Phase 1.3 (Package B4): ATT-CREATE-CROSS-01, ATT-BULKAPPLY-CROSS-01
+  // (SEC-10) and ATT-INVALID-DATE-01 (SEC-22) REMOVED after all three XPASSed
+  // in the full run (tenant gate before every mutation, pilot-independent;
+  // strict calendar dates). See docs 34/35.
 
   // ── Recycle bin ────────────────────────────────────────────────────────
   // Phase 1.1-B: RB-LIST-CROSS-01, RB-RESTORE-CROSS-01 (SEC-07, DOCUMENT
@@ -82,9 +84,11 @@ export const EXPECTED_FAILURES = Object.freeze({
   // COMP-ALERT-UPDATE-CROSS-01 (SEC-32) REMOVED (doc 21).
 
   // ── Audit logs ─────────────────────────────────────────────────────────
-  'LOG-LIST-CROSS-01': x('SEC-30', LEAK, { status: [200], details: { leaked: ['AL_B1'] } }, 'logs.controller.ts:18-20; logs.service.ts:115', 'GET /logs returns other tenants\' audit entries to a tenant HR Manager', 'phase1.0-observed'),
+  // Phase 1.3 (Package B6, SEC-30): LOG-LIST-CROSS-01 REMOVED after it XPASSed
+  // in the full run (session-tenant predicate on list, stats, detail, export).
 
   // ── Reports ────────────────────────────────────────────────────────────
-  'REP-PREVIEW-CROSS-01': x('SEC-08', LEAK, { status: [201], details: { leaked: ['D_B1'] } }, 'reports.service.ts:43-57,175-480', 'legacy report engine has no tenant predicate for document sources'),
-  'REP-RUN-CROSS-DATA-01': x('SEC-08', LEAK, { status: [200, 201], details: { leaked: ['D_B1'] } }, 'reports.service.ts run → executeReport', 'saved-report execution uses the same unscoped engine', 'phase0-static'),
+  // Phase 1.3 (Package B3, SEC-08): REP-PREVIEW-CROSS-01 and REP-RUN-CROSS-DATA-01
+  // REMOVED after both XPASSed in the full run (mandatory engine-level tenant
+  // predicate on every primary and joined table, flag-independent).
 });
