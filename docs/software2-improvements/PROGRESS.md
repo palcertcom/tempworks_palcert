@@ -24,6 +24,7 @@ Status columns:
 | 1.1-A | Authentication and session security: SEC-27, SEC-23, SEC-01, SEC-12; REV-015 … REV-019 | **Done on branch; stopped** (not deployed) | `ad357d8`, `6011e70`, `e9d6db9`, `72d0065`, `33af114`, `b13f601`, tests/docs commit (§7) | Draft PR #1 (same branch) | Not reviewed | BD-11 ✔, BD-43 ✔ (Option A); **BD-02 open (deployment gate)**; deployment not authorized |
 | 1.1-B A | Package A: auth review corrections REV-020 … REV-025 | **Done on branch; stopped** (not deployed) | `d885fbd`, `e400728`, `de6dbca`, `8a5e7a1`, `9761747`, `5a7ecf7`, `49598a1` | Draft PR #1 (same branch) | Not reviewed | Deployment not authorized |
 | 1.1-B B | Package B: document security, SEC-02 (primary) + SEC-05/07/13/14/18/21/25 document paths | **Done on branch; stopped** (not deployed). SEC-16 release blocker, SEC-15 open | `1220da7`, `4dc027d`, `460ed62`, `cb6ca15`, `c141afc`, docs commit (§7) | Draft PR #1 (same branch) | Not reviewed | BD-01/03/05/09/10/45 open; deployment not authorized |
+| 1.1-C | Private storage and document completion: REV-026 … REV-032, SEC-15, SEC-16 (partial) | **Done on branch; stopped** (not deployed). SEC-16 and REV-028 remain release blockers | `bf1063d`, `985cbd6`, `678c525`, `efc574b`, `93fc7d2`, `1b5d699`, `295918a`, `b415af5`, `425aa89`, `57e76f5`, docs commit (§7) | Draft PR #1 (same branch) | Not reviewed | BD-01/03/05/09/10/45/46/47 open; deployment and production operations not authorized |
 | 1.1+ | Other security and tenant-isolation fixes (workflow, attendance, reports, notifications, …) | Not started (**not authorized**) | — | — | — | Pending |
 | 2 | Core bug fixes | Not started | — | — | — | Pending |
 | 3 | Document management | Not started | — | — | — | Pending |
@@ -81,8 +82,8 @@ Status columns:
 | SEC-12 | Medium | 1 | **Closed in code** (1.1-A; not deployed) | `72d0065`, `b13f601` | 1.1-A: 5 × XFAIL → PASS; 2FA/tenant tests (`17` §3) | Not reviewed |
 | SEC-13 | Medium | 1 + data | **Partially remediated** (code owner-authoritative; data = BD-09, report only) | `4dc027d`, `cb6ca15` | 1.1-B: DOCP-ORPHAN/MISMATCH PASS; probes OBSERVED | Not reviewed |
 | SEC-14 | Medium | 1 | **Closed in code** (1.1-B; not deployed) | `4dc027d` | 1.1-B: 1 × XFAIL → PASS | Not reviewed |
-| SEC-15 | Medium | 1 | Open (hardened in 1.1-B: live applicant, tenant stamp) | `4dc027d` | 1.1-B: XFAIL ×1 | Not reviewed |
-| SEC-16 | Medium | 3 (design) / 1 (partial) | Open — **release blocker** (`20` §6, `18` §9) | — | 1.1-B: XFAIL ×1 (static uploads) | Not reviewed |
+| SEC-15 | Medium | 1 | **Closed in code** (1.1-C: application upload capability) | `4dc027d`, `1b5d699` | 1.1-C: XFAIL → PASS; DOCC-PUBLIC-* PASS | Not reviewed |
+| SEC-16 | Medium | 3 (design) / 1 (partial) | Open — **release blocker**; partially remediated in code in 1.1-C (private uploads, static allow-list, authorised streaming); historical objects, BD-46, BD-47 open (`23` §2.4, `24`) | `bf1063d`, `985cbd6`, `295918a` | 1.1-C: static XFAIL → PASS; DOCC-STATIC/FILE/ATT/INVENTORY PASS | Not reviewed |
 | SEC-17 | Medium | 1 (after BD-07) | Open | — | 1.0-R: `12` §3 | Not reviewed |
 | SEC-18 | Medium | 1 | **Closed in code** (1.1-B; not deployed) | `4dc027d` | 1.1-B: 1 × XFAIL → PASS; DOCP-CONTRACT-* PASS | Not reviewed |
 | SEC-19 | Medium | 1 | Open | — | 1.0-R: OBSERVED (role probe); tenant gates PASS | Not reviewed |
@@ -203,6 +204,20 @@ Status columns:
 | 3.7 Tests | Per-operation matrix through the real pipe; synthetic storage canaries | `21` §4 |
 | 4 Gates | Scanner delta (no suppression), harnesses, builds, static checks, validate, full suite; baseline vs new | `20` §9; `21` §2, §6 |
 
+## 6.4 Review items (independent review of Phase 1.1-B, CONDITIONAL GO, scope Phase 1.1-C)
+
+| Item | Requirement | Where addressed | Status |
+|---|---|---|---|
+| REV-026 / SEC-16 | Private storage, static exposure, authorised streaming, inventory tool, operator procedure | `23` §2, `24`, `26` | Code done; **production conversion pending; SEC-16 open** |
+| REV-027 | Action-specific capabilities; attendance-only; purpose-scoped internal principals | `23` §3 | Closed in code |
+| REV-028 | List vs by-id tenant authority; compatibility matrix | `23` §4; `25` §7 | **Open — release blocker (BD-01)** |
+| REV-029 | Owner-authoritative consistency; read-only report | `23` §5 | Closed in code; data BD-09 |
+| REV-030 | Contract link revalidation | `23` §6 | Closed in code |
+| REV-031 | Bulk ZIP limits | `23` §7 | Closed in code |
+| REV-032 | Races: transactions, locks, conditional writes | `23` §8 | Closed in code |
+| SEC-15 | Public upload capability | `23` §9 | Closed in code |
+| Tests and gates | Full suite, builds, static checks vs base, scanner delta, harness | `25` | 234 PASS / 39 XFAIL / 18 OBSERVED |
+
 ## 7. Change log
 
 | Date | Commit | Description |
@@ -236,3 +251,8 @@ Status columns:
 | 2026-12-04 | `cb6ca15` | Phase 1.1-B Package B: read-only document tenant inconsistency report |
 | 2026-12-04 | `c141afc` | Phase 1.1-B Package B: document policy tests; 26 fixed expectations removed |
 | 2026-12-04 | (this commit) | Docs `20`, `21`, `22`; updates to `02`, `04`, `12`, `18`, PROGRESS |
+| 2026-12-04 | `bf1063d`, `985cbd6` | Phase 1.1-C REV-026/SEC-16: asset classes, private uploads, static allow-list, authorised file routes; frontend on authorised fetches |
+| 2026-12-04 | `678c525` | Phase 1.1-C REV-027/028/029: action capabilities, list override switch, owner consistency, report categories |
+| 2026-12-04 | `efc574b`, `93fc7d2`, `1b5d699` | Phase 1.1-C REV-030/032 contracts, REV-031 bulk limits, SEC-15 public upload capability |
+| 2026-12-04 | `295918a`, `b415af5`, `425aa89`, `57e76f5` | Phase 1.1-C storage inventory tool, preview capability fix, tests (`13-private-storage`) |
+| 2026-12-04 | (this commit) | Docs `23`–`26`; updates to `02`, `04`, `08`, `12`, `22`, PROGRESS |

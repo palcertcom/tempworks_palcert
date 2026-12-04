@@ -9,6 +9,7 @@
 | Phase 1.0 update | Findings were reproduced over HTTP against the compiled application in production mode (pilot OFF) on a synthetic local fixture (`09`, `10`). SEC-27 … SEC-32 were added. §1 item 4 and §3.2 now separate confirmed code defects from the unverified incident root cause (REV-004). §7 defines release-blocking criteria (REV-007). |
 | Phase 1.1-A update | SEC-27, SEC-01, SEC-12 and SEC-23 were remediated **in code** on the branch (`16`). Their tests now PASS in the production-mode suite on the synthetic fixture (`17`). Nothing is deployed. SEC-23 remains gated by BD-02 (production secrets unverified). See the note after the register in §4. |
 | Phase 1.1-B update | Package A corrected the auth slice (`19`). Package B remediated the document paths of SEC-02, SEC-05, SEC-14, SEC-18, SEC-31 and SEC-32 **in code**, and partially SEC-07, SEC-13, SEC-21 and SEC-24 (`20`, `21`, `22`). SEC-15, SEC-16 (release blocker) and SEC-25 remain open. Nothing is deployed. See the second note after the register in §4. |
+| Phase 1.1-C update | Private storage and document completion (`23`–`26`). SEC-15 **closed in code**. SEC-16 **remains open — release blocker**: new confidential uploads are private and confidential files are served only through authorised routes, but historical public-read objects, personal images (BD-46) and `fileUrl` in responses (BD-47) remain. REV-028 (BD-01 list override) remains a release blocker. Nothing is deployed; no production object or ACL was touched. See the third note after the register in §4. |
 | Disclosure rule | This document names vulnerability classes, code locations and preconditions. It deliberately contains no ready-to-use exploit payloads. |
 
 ## 1. Executive summary
@@ -162,6 +163,19 @@ Severity reflects production behaviour at the baseline commit. "Cond." = depends
 | SEC-31 | **Closed in code** | Contracts list requires access to the employee | DOC-CONTRACT-LIST-CROSS-01 → PASS | — |
 | SEC-32 | **Closed in code** | Alert update checked within the caller's alert scope; explicit fields | COMP-ALERT-UPDATE-CROSS-01, DOCP-COMP-ALERT-SAME-01 → PASS | — |
 
+**Phase 1.1-C update — private storage and document completion (`23`, `25`).** Code remediation on the branch, behaviourally verified on the synthetic fixture with the local storage driver. Nothing deployed; no production operation performed.
+
+| ID | Status | Fix | Evidence | Remaining |
+|---|---|---|---|---|
+| SEC-15 | **Closed in code** | Short-lived HMAC capability issued by the public submit, bound to the applicant id, verified before any DB or storage work; photo replacement covered; per-applicant cap | DOC-PUBLIC-UPLOAD-01 XFAIL → PASS; DOCC-PUBLIC-* PASS | Token not revocable before expiry (`23` §9) |
+| SEC-16 | **Open — release blocker** (partially remediated in code) | Asset classes from the server-built key; confidential uploads `private`; static `/uploads` allow-list (public assets and personal images only); authorised streaming with `no-store` for documents and all attachment types; frontend moved off stored URLs; read-only inventory tool | DOC-STORAGE-STATIC-UNAUTH-01 XFAIL → PASS; DOCC-STATIC-*, DOCC-FILE-*, DOCC-ATT-*, DOCC-INVENTORY-01 PASS | **Production operation:** convert historical public-read confidential objects (`24` §5), verify S3 on an isolated bucket (`24` §6). **Pending BDs:** BD-46 personal images, BD-47 `fileUrl` in responses |
+| SEC-13 | **Partially remediated** (extended) | Attendance split and owner moves fail closed; report extended (`23` §5) | DOCC-OWNER-* PASS | Data: BD-09 |
+| SEC-18 | **Closed in code** (extended) | Existing inconsistent contract links revalidated on read, not rewritten (REV-030) | DOCC-CONTRACT-LINKS-01 PASS | — |
+| SEC-24 | **Partially remediated** | Restore vs permanent delete race verified | DOCC-RACE-RESTORE-PURGE-01 PASS | Storage purge, retention |
+| SEC-11 / BD-01 (REV-028) | **Open — release blocker** | Switch `DOCUMENT_LIST_OVERRIDE_AUTHORITY=platform-admin` prepared; default unchanged | BD01-DOC-SCOPE-MATRIX OBSERVED | BD-01 |
+
+Also new (REV-027, REV-031): action-specific document capabilities (`23` §3) and bounded bulk archives (`23` §7).
+
 ### 4.1 Workflow-specific (TW-024) summary
 
 The 12 workflow/pipeline paths (L1–L12) are detailed in `02` § TW-024 and its security addendum. Shared templates (`Workflow.tenantId NULL`) must stay readable and usable by every tenant (decision BD-06), while tenant-specific configuration and candidate execution (assignments, progress, approvals, notes) must be scoped to the owning tenant. Today neither distinction is enforced in production.
@@ -231,7 +245,7 @@ Every step must keep platform-admin behaviour working. The step-3 change will re
 
 These criteria apply to every release of Software 2 work, from the first Phase 1.1 slice onwards. They cannot be relaxed at the implementer's or reviewer's discretion. Only the product owner can accept a risk, and only in the way described in rule 3.
 
-1. **Critical findings are never deferred.** A release is blocked while any Critical finding is open in the released code. SEC-01 and SEC-27 are closed in code on the Phase 1.1-A branch. SEC-02 is closed in code for the document paths on the Phase 1.1-B branch (`20`). SEC-23 is closed in code but gated by BD-02 until the secrets are confirmed. **SEC-16** (unauthenticated static `/uploads` and public-read objects) is an explicit **release blocker** for any release that relies on document confidentiality (`20` §6), even though it is rated Medium. A finding counts as closed only when its Phase 1.0 tests are PASS in the production-mode suite on the release commit.
+1. **Critical findings are never deferred.** A release is blocked while any Critical finding is open in the released code. SEC-01 and SEC-27 are closed in code on the Phase 1.1-A branch. SEC-02 is closed in code for the document paths on the Phase 1.1-B branch (`20`). SEC-23 is closed in code but gated by BD-02 until the secrets are confirmed. **SEC-16** (unauthenticated static `/uploads` and public-read objects; after Phase 1.1-C: historical public-read objects, personal images and `fileUrl` in responses, `23` §2.4) is an explicit **release blocker** for any release that relies on document confidentiality (`20` §6), even though it is rated Medium. A finding counts as closed only when its Phase 1.0 tests are PASS in the production-mode suite on the release commit.
 2. **Conditional Criticals stay blocking** until the condition is confirmed in writing (BD-02). Even then, the code fix stays in scope, because configuration can change.
 3. **High findings** block a release unless the product owner signs a written risk acceptance. It must name the finding, the reason, the compensating control and an expiry date not later than the next release. It is recorded in `08` §3 and `PROGRESS.md`. An expired acceptance blocks again.
 4. **The suite is the gate.** On the release commit, `node test/security/run.mjs` must exit 0. There may be no FAIL, XPASS or SETUP_ERROR, and every previously-PASS test must still pass.

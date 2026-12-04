@@ -62,7 +62,7 @@ Legend:
 | 6 | `GET /documents/:id/file` (preview and download proxy) | as 1 | `readDocumentBytes(id, caller)` then `StorageService.readStoredFile` | `authorize('download')`; storage safety (§4) | Live | DOC-FILE-SAME-01, DOC-FILE-CROSS-01, DOC-STORAGE-TRAVERSAL-02, DOC-STORAGE-SSRF-02, DOCP-STORAGE-SYMLINK-01, DOCP-PLATFORM-01 |
 | 7 | `POST /documents/bulk-download` | as 1 | `createBulkDownloadArchive(ids, caller)` | Validated `BulkDownloadDto` (1–500 UUIDs); `authorize('download')` per id; denied ids are skipped silently | Live | DOC-BULK-SAME-01, DOC-BULK-CROSS-01, DOC-STORAGE-TRAVERSAL-01, DOC-STORAGE-SSRF-01, DOCP-ALLOWLIST-BULK-01, DOCP-MISMATCH-MUT-01 |
 | 8 | `POST /documents/upload` | SA, HRM, CO, Recruiter | `create(dto, file, caller)` | `assertCanAttach` **before** storage, then again inside the transaction (owner `FOR SHARE`); `tenantId` is taken **from the owner** with no caller fallback | — | DOC-UPLOAD-SAME-01, DOC-UPLOAD-CROSS-01, DOCP-CANDIDATE-UPLOAD-01 |
-| 9 | `POST /documents/public/upload` (`@Public`) | none | `publicCreate` | `entityId` must be a UUID of a **live applicant**; tenant stamped from the applicant. **No application token: SEC-15 remains OPEN** | Live applicant | DOC-PUBLIC-UPLOAD-01 (XFAIL, SEC-15) |
+| 9 | `POST /documents/public/upload` (`@Public`) | none | `publicCreate` | **Phase 1.1-C:** the `uploadToken` issued by `POST /applicants/public/submit` for this applicant is verified before any DB or storage work (403 `DOCUMENT.PUBLIC_UPLOAD_NOT_AUTHORIZED`); live applicant; tenant stamped from the applicant; per-applicant cap | Live applicant | DOC-PUBLIC-UPLOAD-01, DOCC-PUBLIC-UPLOAD-01, DOCC-PUBLIC-UPLOAD-OK-01, DOCC-PUBLIC-PHOTO-01 |
 | 10 | `PATCH /documents/:id` | SA, HRM, CO or `documents:update` | `update(id, UpdateDocumentMetadataDto, caller)` | `rejectProtectedDocumentFields` (400 `DOCUMENT.FIELD_NOT_EDITABLE`), the pipe, then `withLockedDocument('update')`; `documentTypeId` must exist and not be deleted | Live | DOC-PATCH-SAME-01, DOC-PATCH-CROSS-01, DOC-META-*-01, DOCP-ALLOWLIST-*, DOCP-PERM-READONLY-01, DOCP-PERM-RECRUITER-01, DOCP-PLATFORM-01, DOCP-ORPHAN-01, DOCP-MISMATCH-MUT-01, DOCP-DELETED-LIVE-OPS-01 |
 | 11 | `POST /documents/:id/verify` (approve or reject) | SA, HRM, CO or `documents:update` | `verify(id, dto, caller)` | `withLockedDocument('verify')`; conditional on `status = PENDING`, otherwise 409 `DOCUMENT.STATE_CHANGED`; alerts resolved in the same transaction | Live | DOC-VERIFY-SAME-01, DOC-VERIFY-CROSS-01, DOC-REJECT-CROSS-01, DOCP-PERM-*, DOCP-DELETED-LIVE-OPS-01 |
 | 12 | `POST /documents/:id/renew` | SA, HRM, CO, Recruiter | `renew(id, dto, file, caller)` | `authorize('renew')` before the file is stored; `withLockedDocument('renew')` creates the renewal and archives the original conditionally; renewal tenant = owner tenant | Live | DOC-RENEW-SAME-01, DOC-RENEW-CROSS-01, DOCP-DELETED-LIVE-OPS-01 |
@@ -102,8 +102,8 @@ Legend:
 
 | Path | Why it is not covered | Finding |
 |---|---|---|
-| Static `/uploads/*` (`main.ts`, `express.static`) | Files are served without authentication; Spaces objects are `public-read`. Changing this is a storage-model change (private bucket plus signed or proxied access) | **SEC-16 OPEN: release blocker** (`20` §5) |
-| `POST /documents/public/upload` | An application token requires an apply-flow change | **SEC-15 OPEN** |
+| Historical Spaces objects (`public-read`) | Phase 1.1-C serves confidential files only through authorised routes and writes new ones private, but objects uploaded before stay `public-read` until the operator conversion (`24` §5) | **SEC-16 OPEN: release blocker** |
+| Personal images (photos, avatars) on the static route | BD-46 | SEC-16 (part) |
 | Document notifications (upload, verify, reject, renew, expiry) | Recipient fan-out across tenants | SEC-06 OPEN (notifications package) |
 | Reports engine document sources | Out of scope ("reports security" is excluded by the authorisation) | SEC-08 OPEN |
 | Non-document recycle-bin types (employees, applicants, …) | Not document paths | SEC-07 (non-document part) OPEN |
@@ -131,3 +131,29 @@ Legend:
   - The file is opened with `O_NOFOLLOW`, must be a regular file, and must be within the size cap.
 - **Failure.** Any failure becomes 404 `DOCUMENT.FILE_UNAVAILABLE`; the cause is not echoed.
 - **Defaults.** `DOCUMENT_READ_MAX_BYTES` is 50 MiB and `DOCUMENT_READ_TIMEOUT_MS` is 20 s.
+
+## 5. Phase 1.1-C additions (`23`)
+
+### 5.1 Capability per action (REV-027)
+
+Every row above now also requires the action capability of `23` §3 (tenant **and** capability). `attendance:read` alone reaches only rows 5–6 for ATTENDANCE documents. A capability denial on a readable document is `403 DOCUMENT.ACTION_NOT_PERMITTED`. Row 36 (preview) uses the `restore` capability; row 38 (permanent delete) the `hard-delete` capability.
+
+### 5.2 New and changed paths
+
+| # | Method and path | Guard | Decision | Tests |
+|---|---|---|---|---|
+| 6 | `GET /documents/:id/file` | as before, plus `attendance:read` | `withSharedDocument('download')`; private response headers (`no-store`, nosniff, sandbox CSP); inline only for PDF / raster images; `?download=1` | DOCC-FILE-*, DOCC-CAP-ATTENDANCE-01, DOCC-OWNER-* |
+| 7 | `POST /documents/bulk-download` | as before | plus limits (`23` §7), cancellation, private headers | DOCC-BULK-LIMITS-01 |
+| 21 | `GET /employees/:employeeId/contracts` | as before | link revalidated per contract (`documentLinkStatus`); no storage locator | DOCC-CONTRACT-LINKS-01 |
+| 22–24 | contract create / update / delete | as before | transactional (`23` §8) | DOC-CONTRACT-*, DOCP-CONTRACT-* |
+| 39 | `GET /finance/:id/attachments/:attachmentId/file` | finance read roles + `finance:read` | finance record in caller scope, attachment belongs to it | DOCC-ATT-* |
+| 40 | `GET /vehicles/:vehicleId/documents/:docId/file` | vehicle read roles + `vehicles:read` | vehicle in caller scope, document belongs to it | DOCC-ATT-*, DOCC-ATT-PATH-01 |
+| 41 | `GET /employees/:employeeId/work-history/:entryId/attachments/:attachmentId/file` | employee read roles + `employees:read` | owning employee passes `assertCanAttach`; entry and attachment belong to it | DOCC-ATT-*, DOCC-ATT-PATH-01 |
+| 42 | `GET /profile-notes/attachments/:attachmentId/file` | authenticated | note owner passes `assertCanAttach` | DOCC-ATT-* |
+| 43 | Static `/uploads/*` | none | allow-list: public assets and personal images only; everything else 404 | DOCC-STATIC-*, DOC-STORAGE-STATIC-UNAUTH-01 |
+
+All attachment routes answer one generic `404 FILE.NOT_FOUND`.
+
+### 5.3 BD-01 boundary (REV-028)
+
+Unchanged by default (§3). `DOCUMENT_LIST_OVERRIDE_AUTHORITY=platform-admin` aligns the list override with the by-id paths. Observed matrix: `25` §7.

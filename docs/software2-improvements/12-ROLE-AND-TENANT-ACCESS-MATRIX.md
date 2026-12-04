@@ -88,7 +88,9 @@ Routes where only the permission path applies (roles not in the list): Agency Ma
 | Multi-membership user (`U_MULTI`, `U_REVOKE`, `U_2FA`) | Memberships in A and B | Selected at `login-v2` / `switch-tenant` | Per selected tenant | Foreign switch denied (401) | Phase 1.0: selection lost after refresh and 2FA, and revocation not enforced until the next login (SEC-12). **Phase 1.1-A (code):** selection kept through refresh, switch and 2FA; a removed or suspended membership or a suspended tenant is rejected at the next request (`16` §6) |
 | User with only a REMOVED membership in B (`U_A_NOMEMBER`) | Home tenant A | Tenant A | Tenant A | `login-v2` to B denied (401) | Still received a tenant-B document notification (SEC-06 fan-out) |
 | Platform admin (`U_PLATFORM`, `PlatformAdmin` SUPER) | `PlatformAdmin` row | Home agency's tenant | — | Cross-tenant reads (`AUTH-PLATFORM-01`) | Receives document notifications of customer tenants (`BD08-*`; BD-08 open) |
-| Anonymous | — | — | — | Public upload attaches documents to any **live** applicant (SEC-15, still open after the Phase 1.1-B hardening) | All other tested routes: 401 |
+| Anonymous | — | — | — | **Phase 1.1-C:** public upload only with the capability issued for that application (SEC-15 closed in code); static `/uploads` serves public assets and personal images only | All other tested routes: 401 |
+| Attendance-only principal (`U_A_ATTCLERK`, custom role with `attendance:read`) | Permission | Tenant A | Read / download of tenant-A **attendance** documents only; no list, no mutation, no upload | Denied | Phase 1.1-C (REV-027), `DOCC-CAP-ATTENDANCE-*` |
+| Employees-read-only principal (`U_A_EMPREADER`, custom role with `employees:read`) | Permission | Tenant A | Employee records; **no** documents, directly or through the employee view | Denied | Phase 1.1-C (REV-027), `DOCC-CAP-EMPREADER-01` |
 
 Legacy **NULL-tenant** records:
 
@@ -189,3 +191,19 @@ Source: `.work/evidence/test-results.json` of the final run (`13` §1). Counts a
 **Modules outside the suite** (no HTTP test at all; listed so the gap stays visible): vehicles, finance (including TW-026 bulk transactions), job ads, agencies administration, applicants (except the public upload of SEC-15), backups, platform-admin management, i18n administration. The Phase 0 audit (`03`) covers them statically.
 
 **Approval tests (REV-012)** are listed in `13` §5. Two PASS results in this matrix are qualified there: `WF-APPROVE-CROSS-01` (denied by the approver-list check, not by a tenant check) and `EMP-UPDATE-CROSS-01` (denied by the agency edit-grant gate, which also blocks same-tenant edits without a grant).
+
+## 8. Phase 1.1-C: document capabilities per action (REV-027)
+
+Document access now requires the tenant rule **and** the action capability (`23` §3). Built-in roles keep their previous effective access; custom roles and agency overrides need the listed permission.
+
+| Action | Built-in roles | Permission |
+|---|---|---|
+| read, download | System Admin, HR Manager, Compliance Officer, Recruiter, Finance, Read Only | `documents:read` (attendance documents also with `attendance:read`) |
+| upload, renew | System Admin, HR Manager, Compliance Officer, Recruiter | `documents:create` |
+| update, verify, archive, unarchive | System Admin, HR Manager, Compliance Officer | `documents:update` |
+| delete | System Admin | `documents:delete` |
+| restore, permanent-delete preview | System Admin, HR Manager, Compliance Officer | `recycle-bin:create` |
+| permanent delete | System Admin | `recycle-bin:delete` |
+| link to a contract | System Admin, HR Manager, Recruiter | `employees:update` + read on the document |
+
+"System Admin" is still a role-name bypass for capabilities **within** the caller's tenant; its cross-tenant list override is BD-01 (REV-028, release blocker; observed matrix in `25` §7).
