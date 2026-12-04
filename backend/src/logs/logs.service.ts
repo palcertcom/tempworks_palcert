@@ -33,6 +33,24 @@ function selectionCaller(scope?: CallerScope) {
 }
 
 /**
+ * Phase 1.3 (SEC-30) — THE audit-log tenant predicate, ANDed into every read
+ * (list, stats, by-id, CSV export) independently of the pilot flags and of
+ * the role NAME (a "System Admin" role is no cross-tenant authority, BD-01):
+ *   - platform principal (PlatformAdmin row, level covering the request):
+ *     no predicate here — its own super-tenant filter (?tenantId) applies;
+ *   - everyone else: exactly the SESSION tenant. NULL-stamped legacy rows
+ *     are NOT attributed to any tenant (BD-09 pending) and stay platform-only;
+ *     no session tenant → nothing.
+ * Query filters (userId, entity, action …) are ANDed on top and can only
+ * narrow the result.
+ */
+function auditTenantPredicate(scope?: CallerScope): Record<string, unknown> | null {
+  if (scope?.agencyIsSystem === true) return null;
+  const own = (scope?.sessionTenantId ?? '').toString().trim();
+  return own ? { tenantId: own } : { id: { in: [] as string[] } };
+}
+
+/**
  * Phase 2.52 — Tenant-scoped audit-log read pilot.
  *
  * Read paths (`findAll`, `getStats`) spread `scope.tenantWhere()`
@@ -144,6 +162,8 @@ export class LogsService {
     const superTenantPredicate = buildSuperUserTenantWhereDirect(selectionCaller(scope), filters.tenantId);
     const where: any = { deletedAt: null, ...this.auditTenantWhereForActor(scope) }; // @tenant-reviewed: phase256-audit-log-actor-scope
     if (superTenantPredicate) where.AND = [...(where.AND ?? []), superTenantPredicate];
+    const sessionPredicate = auditTenantPredicate(scope); // Phase 1.3 (SEC-30)
+    if (sessionPredicate) where.AND = [...(where.AND ?? []), sessionPredicate];
 
     // ── Scope restriction ────────────────────────────────────────────────────
     if (scope) {
@@ -211,7 +231,9 @@ export class LogsService {
     await assertRequestedTenantExists(selectionCaller(scope), scope?.tenantId, this.legacyPrisma.tenant);
     const superTenantPredicate = buildSuperUserTenantWhereDirect(selectionCaller(scope), scope?.tenantId);
     let scopeWhere: any = { deletedAt: null, ...tenantWhere };
-    if (superTenantPredicate) scopeWhere = { ...scopeWhere, AND: [superTenantPredicate] };
+    const sessionPredicate = auditTenantPredicate(scope); // Phase 1.3 (SEC-30)
+    const statsAnd = [superTenantPredicate, sessionPredicate].filter(Boolean);
+    if (statsAnd.length) scopeWhere = { ...scopeWhere, AND: statsAnd };
     if (scope) {
       const visibleIds = await this.resolveVisibleUserIds(scope);
       if (visibleIds !== undefined) {
@@ -286,6 +308,8 @@ export class LogsService {
     this.assertAuditReadAccess(scope); // @tenant-reviewed: phase256-audit-log-rbac-tenant-binding
     const tenantWhere = this.auditTenantWhereForActor(scope); // @tenant-reviewed: phase256-audit-log-actor-scope
     const where: any = { id, deletedAt: null, ...tenantWhere };
+    const sessionPredicate = auditTenantPredicate(scope); // Phase 1.3 (SEC-30)
+    if (sessionPredicate) where.AND = [sessionPredicate];
     if (scope) {
       const visibleIds = await this.resolveVisibleUserIds(scope);
       if (visibleIds !== undefined) where.userId = { in: visibleIds };
@@ -314,7 +338,14 @@ export class LogsService {
     // When pilot is inactive or not allow-listed, default to NULL-tenant
     // legacy preview to mirror legacy behaviour. When active, use the
     // ALS tenant id.
-    const tenantId = s.active ? s.tenantId : null;
+    // Phase 1.3 (SEC-30): a non-platform caller previews its SESSION tenant
+    // only (never the NULL-tenant legacy set or another tenant).
+    let tenantId = s.active ? s.tenantId : null;
+    if (scope?.agencyIsSystem !== true) {
+      const own = (scope?.sessionTenantId ?? '').toString().trim();
+      if (!own) throw new ForbiddenException('Audit-log read requires a selected tenant');
+      tenantId = own;
+    }
     return this.tenantAuditLog.previewRetention({ tenantId, days }); // @tenant-reviewed: phase257-audit-log-http-retention-preview
   }
 
@@ -347,14 +378,19 @@ export class LogsService {
     this.assertAuditReadAccess(scope); // @tenant-reviewed: phase256-audit-log-rbac-tenant-binding
     const tenantWhere = this.auditTenantWhereForActor(scope); // @tenant-reviewed: phase256-audit-log-actor-scope
     const where: any = { deletedAt: null, ...tenantWhere };
+    const sessionPredicate = auditTenantPredicate(scope); // Phase 1.3 (SEC-30)
+    if (sessionPredicate) where.AND = [sessionPredicate];
+    let visibleIds: string[] | undefined;
     if (scope) {
-      const visibleIds = await this.resolveVisibleUserIds(scope);
+      visibleIds = await this.resolveVisibleUserIds(scope);
       if (visibleIds !== undefined) where.userId = { in: visibleIds };
     }
     if (filters.entity) where.entity = filters.entity;
     if (filters.entityId) where.entityId = filters.entityId;
     if (filters.action) where.action = { contains: filters.action, mode: 'insensitive' };
-    if (filters.userId) where.userId = filters.userId;
+    // Phase 1.3 (SEC-30): a userId filter narrows; it never replaces the
+    // caller's visible-user restriction (it used to overwrite it).
+    if (filters.userId) where.userId = visibleIds === undefined || visibleIds.includes(filters.userId) ? filters.userId : '__none__';
     if (filters.fromDate || filters.toDate) {
       where.createdAt = {};
       if (filters.fromDate) where.createdAt.gte = new Date(filters.fromDate);
