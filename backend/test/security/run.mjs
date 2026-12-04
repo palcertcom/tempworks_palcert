@@ -48,14 +48,34 @@ function baseEnv(extra = {}) {
   return assertSafeChildEnv({ PATH: process.env.PATH, HOME: CHILD_HOME, TZ: 'UTC', LANG: 'C.UTF-8', NODE_OPTIONS: `--require ${GUARD}`, SECFIX_EGRESS_LOG: EGRESS_LOG, ...extra });
 }
 
+// Cleanup touches ONLY resources owned by this execution (REV-015):
+// - servers and node test groups started by this process (in-process sets);
+// - the fixture instance, and only while this process still holds the lock
+//   it acquired itself (verified against the lock file's token);
+// - the lock, and only if it still carries this process's token.
+// A process that failed to acquire the lock owns nothing and cleans nothing.
+// Every cleanup failure is recorded and makes the run fail.
 async function cleanup(reason) {
-  if (cleanedUp) return; cleanedUp = true;
-  const out = { reason };
-  try { out.servers = await stopAllServers(); } catch (e) { out.serversError = e.message; }
-  try { for (const k of runNodeTests.active) k(); } catch { /* best effort */ }
-  if (!args.has('--keep-db')) { try { out.instance = stopInstance(); } catch (e) { out.instanceError = e.message; } }
-  try { lock?.release(); } catch { /* gone */ }
+  if (cleanedUp) return report.cleanup; cleanedUp = true;
+  const out = { reason, errors: [] };
+  try { out.servers = await stopAllServers(); } catch (e) { out.errors.push(`servers: ${e.message}`); }
+  try { out.nodeGroups = runNodeTests.active.size; for (const k of runNodeTests.active) k(); } catch (e) { out.errors.push(`node groups: ${e.message}`); }
+  if (!lock || lock.inherited) {
+    out.instance = { stopped: false, reason: lock ? 'lock inherited, instance owned by the parent' : 'lock not acquired: this execution owns no fixture resources' };
+  } else if (args.has('--keep-db')) {
+    out.instance = { stopped: false, reason: '--keep-db' };
+  } else if (!lock.held()) {
+    out.errors.push('the fixture lock is no longer held by this execution; the instance was NOT stopped');
+  } else {
+    try { out.instance = stopInstance(); if (out.instance.exit && out.instance.exit !== 0) out.errors.push(`instance stop exit ${out.instance.exit}`); } catch (e) { out.errors.push(`instance: ${e.message}`); }
+  }
+  if (lock && !lock.inherited) {
+    const r = lock.release(); out.lock = r;
+    if (r.error) out.errors.push(`lock: ${r.error}`);
+  }
   report.cleanup = out;
+  for (const e of out.errors) console.error(`  CLEANUP FAILED: ${e}`);
+  return out;
 }
 
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
@@ -175,7 +195,9 @@ try {
   console.error(sanitize(e.stack || String(e), creds));
   code = e instanceof SafetyError ? 2 : 1;
 } finally {
-  await cleanup('end of run');
-  try { writeFileSync(join(EVIDENCE_DIR, 'runner-report.json'), sanitize(JSON.stringify({ ...report, exitCode: code }, null, 2), creds)); } catch { /* evidence only */ }
+  const c = await cleanup('end of run');
+  if (c?.errors?.length && code === 0) { console.error('runner exit forced to 1: cleanup failed'); code = 1; }
+  // Evidence belongs to the lock owner; a rejected runner writes nothing into the shared work directory.
+  if (lock && !lock.inherited) { try { writeFileSync(join(EVIDENCE_DIR, 'runner-report.json'), sanitize(JSON.stringify({ ...report, exitCode: code }, null, 2), creds)); } catch (e) { console.error(`evidence write failed: ${e.message}`); if (code === 0) code = 1; } }
 }
 process.exit(code);

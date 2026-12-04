@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, rmSync, existsSync, mkdirSync, rmdirSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
 import net from 'node:net';
 import dgram from 'node:dgram';
@@ -48,27 +48,70 @@ test('build.mjs and run.mjs take the lock before any destructive step', () => {
 });
 
 // ── Lock ────────────────────────────────────────────────────────────────────
-test('lock: a second holder is refused; a stale lock is taken over; a nested child inherits', () => {
-  const file = join(WORK_DIR, '.selftest.lock');
-  rmSync(file, { force: true });
-  const l = acquireLock('selftest', { file, env: {} });
+const LOCK_T = join(WORK_DIR, '.selftest.lock');
+const childAcquire = (file, env = {}) => spawnSync(process.execPath, ['--input-type=module', '-e',
+  `import { acquireLock } from ${JSON.stringify(join(SECURITY_DIR, 'lib', 'lock.mjs'))};
+   try { acquireLock('child', { file: ${JSON.stringify(file)}, env: ${JSON.stringify(env)} }); process.exit(0); } catch (e) { process.exit(e.name === 'SafetyError' ? 2 : 1); }`],
+{ env: { PATH: process.env.PATH }, encoding: 'utf8' });
+
+test('lock: a second holder is refused; a nested child inherits; a wrong inherited token is refused', () => {
+  rmSync(LOCK_T, { force: true });
+  const l = acquireLock('selftest', { file: LOCK_T, env: {} });
   try {
-    // A live holder (this process) → a separate process must be refused.
-    const child = spawnSync(process.execPath, ['--input-type=module', '-e',
-      `import { acquireLock } from ${JSON.stringify(join(SECURITY_DIR, 'lib', 'lock.mjs'))};
-       try { acquireLock('child', { file: ${JSON.stringify(file)}, env: {} }); process.exit(0); } catch (e) { process.exit(e.name === 'SafetyError' ? 2 : 1); }`],
-    { env: { PATH: process.env.PATH }, encoding: 'utf8' });
-    assert.equal(child.status, 2, `concurrent lock not refused: ${child.stderr}`);
-    // Nested child with the holder's token is accepted.
-    const nested = acquireLock('nested', { file, env: { SECFIX_LOCK_TOKEN: l.token } });
+    assert.equal(childAcquire(LOCK_T).status, 2, 'concurrent lock not refused');
+    const nested = acquireLock('nested', { file: LOCK_T, env: { SECFIX_LOCK_TOKEN: l.token } });
     assert.equal(nested.inherited, true);
-  } finally { l.release(); }
-  // Stale lock: holder pid does not exist.
-  writeFileSync(file, JSON.stringify({ pid: 2 ** 22 + 12345, purpose: 'dead', token: 'x', at: 'then' }));
-  const s = acquireLock('after-stale', { file, env: {} });
-  assert.equal(s.inherited, false);
-  s.release();
-  assert.ok(!existsSync(file));
+    assert.deepEqual(nested.release(), { released: false, reason: 'inherited' }, 'an inherited holder must never release');
+    assert.ok(existsSync(LOCK_T));
+    assert.ok(refusedSync(() => acquireLock('bad-token', { file: LOCK_T, env: { SECFIX_LOCK_TOKEN: 'not-the-token' } })), 'mismatched inherited token accepted');
+    assert.ok(l.held());
+  } finally { assert.equal(l.release().released, true); }
+  assert.ok(!existsSync(LOCK_T));
+});
+
+test('lock: stale holders are taken over (dead pid, reused pid); recent unreadable or in-takeover locks are refused', () => {
+  rmSync(LOCK_T, { force: true });
+  writeFileSync(LOCK_T, JSON.stringify({ pid: 2 ** 22 + 12345, purpose: 'dead', token: 'x', at: 'then' }));
+  let s = acquireLock('after-dead', { file: LOCK_T, env: {} }); assert.equal(s.release().released, true);
+  // pid exists (this process) but its start time differs: the pid was reused → stale.
+  writeFileSync(LOCK_T, JSON.stringify({ pid: process.pid, start: '1', purpose: 'reused', token: 'y', at: 'then' }));
+  s = acquireLock('after-reuse', { file: LOCK_T, env: {} }); assert.equal(s.release().released, true);
+  // Partially written / unreadable lock: refused while recent, taken over when old.
+  writeFileSync(LOCK_T, '{"pid": 12');
+  assert.ok(refusedSync(() => acquireLock('partial', { file: LOCK_T, env: {} })), 'recent partial lock was taken over');
+  utimesSync(LOCK_T, new Date(Date.now() - 120_000), new Date(Date.now() - 120_000));
+  s = acquireLock('after-partial', { file: LOCK_T, env: {} }); assert.equal(s.release().released, true);
+  // Another process is in the middle of a takeover (fresh guard) → refused; dead lock untouched.
+  writeFileSync(LOCK_T, JSON.stringify({ pid: 2 ** 22 + 1, purpose: 'dead', token: 'z', at: 'then' }));
+  mkdirSync(`${LOCK_T}.takeover`);
+  try {
+    assert.ok(refusedSync(() => acquireLock('racing', { file: LOCK_T, env: {} })), 'takeover race not serialised');
+    assert.equal(JSON.parse(readFileSync(LOCK_T, 'utf8')).token, 'z');
+  } finally { rmdirSync(`${LOCK_T}.takeover`); rmSync(LOCK_T, { force: true }); }
+});
+
+test('lock: release never removes a lock that is no longer ours, and reports it', () => {
+  rmSync(LOCK_T, { force: true });
+  const l = acquireLock('mine', { file: LOCK_T, env: {} });
+  writeFileSync(LOCK_T, JSON.stringify({ pid: process.pid, purpose: 'someone else', token: 'other', at: 'now' }));
+  const r = l.release();
+  assert.equal(r.released, false); assert.ok(r.error, 'release must report the foreign lock');
+  assert.equal(JSON.parse(readFileSync(LOCK_T, 'utf8')).token, 'other', 'foreign lock removed');
+  rmSync(LOCK_T, { force: true });
+});
+
+test('lock: many concurrent contenders → exactly one holder', async () => {
+  rmSync(LOCK_T, { force: true });
+  const { spawn } = await import('node:child_process');
+  const code = `import { acquireLock } from ${JSON.stringify(join(SECURITY_DIR, 'lib', 'lock.mjs'))};
+    try { const l = acquireLock('race', { file: ${JSON.stringify(LOCK_T)}, env: {} }); setTimeout(() => { l.release(); process.exit(0); }, 1500); } catch (e) { process.exit(e.name === 'SafetyError' ? 2 : 1); }`;
+  const runs = await Promise.all(Array.from({ length: 8 }, () => new Promise((res) => {
+    const c = spawn(process.execPath, ['--input-type=module', '-e', code], { env: { PATH: process.env.PATH }, stdio: 'ignore' });
+    c.on('close', (st) => res(st));
+  })));
+  assert.equal(runs.filter((x) => x === 0).length, 1, `holders: ${runs}`);
+  assert.equal(runs.filter((x) => x === 2).length, 7, `refusals: ${runs}`);
+  assert.ok(!existsSync(LOCK_T));
 });
 
 // ── Egress guard (this process is started with NODE_OPTIONS=--require guard) ──
@@ -150,4 +193,31 @@ test('LIVE: the fixture instance accepts loopback TCP only, with password', { sk
     assert.equal(s.la, '127.0.0.1'); assert.equal(s.us, '');
   } finally { await c.end(); }
   assert.ok(BACKEND_DIR);
+});
+
+// REV-015: a second runner/builder started while the first holds the lock
+// (this LIVE stage runs inside the first runner, with its instance up) must
+// be refused and must leave the first runner's lock, instance and data intact.
+test('LIVE: a concurrent second runner and builder are refused and leave the first run untouched', { skip: !LIVE }, async () => {
+  const { LOCK_FILE, readLock } = await import('../lib/lock.mjs');
+  const { instanceRunning } = await import('../lib/pg-instance.mjs');
+  const before = readLock(LOCK_FILE);
+  assert.equal(before.state, 'present', 'the first runner must hold the lock during the LIVE stage');
+  const idBefore = readIdentity();
+  assert.ok(instanceRunning(), 'first runner instance not running');
+  const env = { PATH: process.env.PATH, HOME: process.env.HOME || '/tmp' };
+  for (const script of ['run.mjs', join('fixture', 'build.mjs')]) {
+    const r = spawnSync(process.execPath, [join(SECURITY_DIR, script)], { cwd: BACKEND_DIR, env, encoding: 'utf8', timeout: 120_000 });
+    assert.equal(r.status, 2, `${script}: second process not refused (exit ${r.status}) ${r.stderr.slice(-400)}`);
+    assert.match(r.stderr + r.stdout, /another fixture process holds the lock/);
+    const after = readLock(LOCK_FILE);
+    assert.equal(after.state, 'present'); assert.equal(after.holder.token, before.holder.token, `${script} changed the lock`);
+    assert.ok(instanceRunning(), `${script} stopped the first runner's instance`);
+    assert.deepEqual(readIdentity(), idBefore, `${script} changed the instance identity`);
+    const pg = (await import('../lib/paths.mjs')).backendRequire('pg');
+    const creds = readEnvFile();
+    const c = new pg.Client({ connectionString: (await import('../lib/paths.mjs')).dbUrl(creds, 'tw_secfix_main') });
+    await c.connect();
+    try { const m = await c.query('SELECT count(*)::int AS n FROM _secfix_marker'); assert.ok(m.rows[0].n >= 1, 'marker gone'); } finally { await c.end(); }
+  }
 });
