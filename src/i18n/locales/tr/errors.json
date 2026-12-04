@@ -178,7 +178,16 @@
     "APPROVAL_NOT_REQUIRED": "This stage does not require approval.",
     "APPROVAL_PENDING": "Stage \"{{stageName}}\" is awaiting approval. {{approved}} of {{required}} required approver(s) have approved.",
     "RESPONSIBLE_ONLY": "Only the responsible users assigned to \"{{stageName}}\" may advance the candidate.",
-    "NOT_AN_APPROVER": "You are not an approver for \"{{stageName}}\". Only assigned approvers may approve this stage."
+    "NOT_AN_APPROVER": "You are not an approver for \"{{stageName}}\". Only assigned approvers may approve this stage.",
+    "GLOBAL_TEMPLATE_READ_ONLY": "Genel iş akışı şablonlarını yalnızca platform yöneticisi değiştirebilir.",
+    "USER_NOT_TENANT_MEMBER": "Atanan her kullanıcı iş akışının kuruluşunun aktif üyesi olmalıdır.",
+    "TENANT_MISMATCH": "Aday ve iş akışı farklı kuruluşlara ait.",
+    "ASSIGNMENT_NOT_ACTIVE": "Yalnızca aktif bir iş akışı ataması ilerletilebilir.",
+    "STAGE_INACTIVE": "Seçilen aşama etkin değil.",
+    "INVALID_PROGRESS_STATUS": "Aşama durumu geçersiz.",
+    "ASSIGNMENT_HAS_OPEN_STAGE": "Aday bu iş akışının başka bir aşamasında zaten bulunuyor.",
+    "PROGRESS_NOT_OPEN": "Bu aşama aday için zaten kapatıldı.",
+    "APPROVER_NOT_TENANT_MEMBER": "Bu aşamayı yalnızca adayın kuruluşunun bir üyesi onaylayabilir."
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",

@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards, Request } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards, UseInterceptors, Request } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { WorkflowService } from './pipeline.service';
 import {
@@ -14,6 +14,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
+import { WorkflowPrincipalInterceptor } from './workflow-access.policy';
 
 const ALL_ROLES = ['System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Finance', 'Read Only'];
 const WRITE_ROLES = ['System Admin', 'HR Manager', 'Recruiter'];
@@ -22,6 +23,9 @@ const ADMIN_ROLES = ['System Admin', 'HR Manager'];
 @ApiTags('Workflows')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
+// Phase 1.2 (B1): every handler runs inside the request principal the
+// WorkflowAccessPolicy scopes by (pilot-independent tenant isolation).
+@UseInterceptors(WorkflowPrincipalInterceptor)
 @Controller('workflows')
 export class WorkflowController {
   constructor(private readonly workflowService: WorkflowService) {}
@@ -38,6 +42,25 @@ export class WorkflowController {
     @Request() req?: any,
   ) {
     return this.workflowService.listWorkflows(includeArchived === 'true', req?.user, tenantIdQuery);
+  }
+
+  /** Phase 1.2 (B8, FUNC-01 / SEC-09 L10): declared BEFORE @Get(':id') — it
+   *  used to be shadowed by it (GET /workflows/unassigned-candidates resolved to
+   *  getWorkflow('unassigned-candidates') → 404), so the picker never worked.
+   *  Phase 2B (#41) — candidates not yet on any ACTIVE workflow, scoped
+   *  to the WORKFLOW's tenant when workflowId is supplied (correct
+   *  source for the Assign Candidate dialog), otherwise to the caller's
+   *  active tenant. Powers the searchable picker. */
+  @Get('unassigned-candidates')
+  @Roles(...WRITE_ROLES)
+  @RequirePermission('workflow:create')
+  @ApiOperation({ summary: 'List candidates not yet assigned to any active workflow' })
+  listUnassignedCandidates(
+    @Query('search') search: string | undefined,
+    @Query('workflowId') workflowId: string | undefined,
+    @Request() req: any,
+  ) {
+    return this.workflowService.listUnassignedCandidates(search, req.user, workflowId);
   }
 
   @Get(':id')
@@ -194,22 +217,6 @@ export class WorkflowController {
     );
   }
 
-  /** Phase 2B (#41) — candidates not yet on any ACTIVE workflow, scoped
-   *  to the WORKFLOW's tenant when workflowId is supplied (correct
-   *  source for the Assign Candidate dialog), otherwise to the caller's
-   *  active tenant. Powers the searchable picker. */
-  @Get('unassigned-candidates')
-  @Roles(...WRITE_ROLES)
-  @RequirePermission('workflow:create')
-  @ApiOperation({ summary: 'List candidates not yet assigned to any active workflow' })
-  listUnassignedCandidates(
-    @Query('search') search: string | undefined,
-    @Query('workflowId') workflowId: string | undefined,
-    @Request() req: any,
-  ) {
-    return this.workflowService.listUnassignedCandidates(search, req.user, workflowId);
-  }
-
   @Post('assign-bulk')
   @Roles(...WRITE_ROLES)
   @RequirePermission('workflow:create')
@@ -237,8 +244,8 @@ export class WorkflowController {
   @Roles(...WRITE_ROLES)
   @RequirePermission('workflow:delete')
   @ApiOperation({ summary: 'Remove a candidate from a workflow assignment' })
-  removeCandidateAssignment(@Param('candidateId') candidateId: string, @Param('assignmentId') assignmentId: string) {
-    return this.workflowService.removeCandidateAssignment(candidateId, assignmentId);
+  removeCandidateAssignment(@Param('candidateId') candidateId: string, @Param('assignmentId') assignmentId: string, @Request() req: any) {
+    return this.workflowService.removeCandidateAssignment(candidateId, assignmentId, req.user?.id);
   }
 
   // ─── Employee Assignments ─────────────────────────────────────────────────

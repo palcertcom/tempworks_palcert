@@ -178,7 +178,16 @@
     "APPROVAL_NOT_REQUIRED": "This stage does not require approval.",
     "APPROVAL_PENDING": "Stage \"{{stageName}}\" is awaiting approval. {{approved}} of {{required}} required approver(s) have approved.",
     "RESPONSIBLE_ONLY": "Only the responsible users assigned to \"{{stageName}}\" may advance the candidate.",
-    "NOT_AN_APPROVER": "You are not an approver for \"{{stageName}}\". Only assigned approvers may approve this stage."
+    "NOT_AN_APPROVER": "You are not an approver for \"{{stageName}}\". Only assigned approvers may approve this stage.",
+    "GLOBAL_TEMPLATE_READ_ONLY": "Globálne šablóny pracovných postupov môže meniť iba administrátor platformy.",
+    "USER_NOT_TENANT_MEMBER": "Každý priradený používateľ musí byť aktívnym členom organizácie pracovného postupu.",
+    "TENANT_MISMATCH": "Kandidát a pracovný postup patria do rôznych organizácií.",
+    "ASSIGNMENT_NOT_ACTIVE": "Posunúť možno iba aktívne priradenie pracovného postupu.",
+    "STAGE_INACTIVE": "Vybraná fáza je neaktívna.",
+    "INVALID_PROGRESS_STATUS": "Stav fázy je neplatný.",
+    "ASSIGNMENT_HAS_OPEN_STAGE": "Kandidát je už v inej fáze tohto pracovného postupu.",
+    "PROGRESS_NOT_OPEN": "Táto fáza je pre kandidáta už uzavretá.",
+    "APPROVER_NOT_TENANT_MEMBER": "Túto fázu môže schváliť iba člen organizácie kandidáta."
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",

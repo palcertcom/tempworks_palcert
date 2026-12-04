@@ -178,7 +178,16 @@
     "APPROVAL_NOT_REQUIRED": "This stage does not require approval.",
     "APPROVAL_PENDING": "Stage \"{{stageName}}\" is awaiting approval. {{approved}} of {{required}} required approver(s) have approved.",
     "RESPONSIBLE_ONLY": "Only the responsible users assigned to \"{{stageName}}\" may advance the candidate.",
-    "NOT_AN_APPROVER": "You are not an approver for \"{{stageName}}\". Only assigned approvers may approve this stage."
+    "NOT_AN_APPROVER": "You are not an approver for \"{{stageName}}\". Only assigned approvers may approve this stage.",
+    "GLOBAL_TEMPLATE_READ_ONLY": "Globale Workflow-Vorlagen können nur von einem Plattform-Administrator geändert werden.",
+    "USER_NOT_TENANT_MEMBER": "Alle zugewiesenen Benutzer müssen aktive Mitglieder der Organisation des Workflows sein.",
+    "TENANT_MISMATCH": "Kandidat und Workflow gehören zu unterschiedlichen Organisationen.",
+    "ASSIGNMENT_NOT_ACTIVE": "Nur eine aktive Workflow-Zuweisung kann weitergeführt werden.",
+    "STAGE_INACTIVE": "Die ausgewählte Phase ist inaktiv.",
+    "INVALID_PROGRESS_STATUS": "Der Phasenstatus ist ungültig.",
+    "ASSIGNMENT_HAS_OPEN_STAGE": "Der Kandidat befindet sich bereits in einer anderen Phase dieses Workflows.",
+    "PROGRESS_NOT_OPEN": "Diese Phase ist für den Kandidaten bereits abgeschlossen.",
+    "APPROVER_NOT_TENANT_MEMBER": "Nur ein Mitglied der Organisation des Kandidaten darf diese Phase genehmigen."
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",

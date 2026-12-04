@@ -178,7 +178,16 @@
     "APPROVAL_NOT_REQUIRED": "This stage does not require approval.",
     "APPROVAL_PENDING": "Stage \"{{stageName}}\" is awaiting approval. {{approved}} of {{required}} required approver(s) have approved.",
     "RESPONSIBLE_ONLY": "Only the responsible users assigned to \"{{stageName}}\" may advance the candidate.",
-    "NOT_AN_APPROVER": "You are not an approver for \"{{stageName}}\". Only assigned approvers may approve this stage."
+    "NOT_AN_APPROVER": "You are not an approver for \"{{stageName}}\". Only assigned approvers may approve this stage.",
+    "GLOBAL_TEMPLATE_READ_ONLY": "Глобальные шаблоны процессов может изменять только администратор платформы.",
+    "USER_NOT_TENANT_MEMBER": "Каждый назначенный пользователь должен быть активным участником организации процесса.",
+    "TENANT_MISMATCH": "Кандидат и процесс относятся к разным организациям.",
+    "ASSIGNMENT_NOT_ACTIVE": "Продвигать можно только активное назначение процесса.",
+    "STAGE_INACTIVE": "Выбранный этап неактивен.",
+    "INVALID_PROGRESS_STATUS": "Недопустимый статус этапа.",
+    "ASSIGNMENT_HAS_OPEN_STAGE": "Кандидат уже находится на другом этапе этого процесса.",
+    "PROGRESS_NOT_OPEN": "Этот этап для кандидата уже закрыт.",
+    "APPROVER_NOT_TENANT_MEMBER": "Утвердить этот этап может только участник организации кандидата."
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",

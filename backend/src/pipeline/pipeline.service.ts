@@ -15,6 +15,20 @@ import {
   AssignCandidateToWorkflowDto,
   AssignEmployeeToWorkflowDto,
 } from './dto/create-pipeline.dto';
+import {
+  WorkflowScope, resolveWorkflowScope, asPilotScope, personWhere, candidateAssignmentWhere,
+  employeeAssignmentWhere, workflowReadWhere as policyWorkflowReadWhere,
+  workflowMutateWhere as policyWorkflowMutateWhere, globalTemplateReadOnly, tenantMemberIds,
+  userNotTenantMember, pickStageFields, personTenantOf, 
+} from './workflow-access.policy';
+import { requireMutationTenant } from '../auth/tenant-authority';
+
+/** Every value of the CandidateProgressStatus enum (B5: PATCH progress is validated against it). */
+const PROGRESS_STATUSES = ['ACTIVE', 'IN_PROGRESS', 'COMPLETED', 'SKIPPED', 'BLOCKED'] as const;
+/** A progress row the candidate is still "in" (not yet left). */
+const OPEN_PROGRESS = ['ACTIVE', 'IN_PROGRESS', 'BLOCKED'];
+/** A progress row the candidate is currently working on. */
+const ACTIVE_PROGRESS = ['ACTIVE', 'IN_PROGRESS'];
 
 const WORKFLOW_STAGE_INCLUDE = {
   assignedUsers: { include: { user: { select: { id: true, firstName: true, lastName: true, email: true } } } },
@@ -100,8 +114,126 @@ export class WorkflowService {
     return this.pilot.client();
   }
 
+  /**
+   * Phase 1.2 (B1): the effective workflow scope — the active pilot scope,
+   * else the request principal (WorkflowAccessPolicy). Never a role name.
+   */
+  private ws(): WorkflowScope {
+    return resolveWorkflowScope(getPilotScope(this.pilot, 'pipeline'));
+  }
+
   private scope(): PilotScope {
-    return getPilotScope(this.pilot, 'pipeline');
+    return asPilotScope(this.ws());
+  }
+
+  /** The tenant a non-platform caller works in (null: platform, all tenants). */
+  private tid(): string | null {
+    return this.ws().tenantId;
+  }
+
+  /**
+   * B2 / BD-05 — the tenant a NEW tenant-owned workflow record is written to.
+   * Non-platform principals: their session tenant (required). Platform
+   * principals: their session tenant, else none (a global template — the
+   * existing platform semantics; BD-06 pending, nothing new added).
+   */
+  private mutationTenant(callerTenantId?: string | null): string | null {
+    const s = this.ws();
+    if (s.kind === 'tenant' || s.kind === 'pilot') return s.tenantId;
+    if (s.kind === 'platform') return (callerTenantId ?? '').toString().trim() || null;
+    return requireMutationTenant(null);
+  }
+
+  /** B6 / SEC-34: every user must be a member of the workflow's tenant (global template: platform config, not checked here). */
+  private async assertTenantMembers(workflowTenantId: string | null, userIds: string[] | undefined | null): Promise<void> {
+    if (!workflowTenantId || !userIds?.length) return;
+    const ok = await tenantMemberIds(this.legacyPrisma, workflowTenantId, userIds);
+    const bad = [...new Set(userIds)].filter((u) => !ok.has(u));
+    if (bad.length) userNotTenantMember(bad);
+  }
+
+  /**
+   * B7 (REV-035) — stage notes on read paths. Phase 1.2 adds NO privacy
+   * semantics: who may see a note marked private is BD-30 / BD-32 (open), so
+   * each path keeps its existing private-note behaviour (the board hides
+   * private notes; the candidate-assignment and stage-detail views show them
+   * to the tenant). What Phase 1.2 does add: every note path is tenant-scoped
+   * through its progress → assignment, and a soft-deleted note is never
+   * returned (the stage-detail view used to return deleted notes).
+   */
+  private static readonly NOTES_NOT_DELETED = { deletedAt: null } as const;
+  private static readonly NOTES_BOARD = { deletedAt: null, isPrivate: false } as const;
+
+  /** The effective tenant of a candidate assignment: its stamp, else its candidate's, else its workflow's. */
+  private async assignmentTenantOf(assignmentId: string): Promise<string | null> {
+    const a: any = await this.legacyPrisma.candidateWorkflowAssignment.findUnique({ // @tenant-reviewed: phase12-workflow-policy (id already passed the tenant gate)
+      where: { id: assignmentId },
+      select: {
+        tenantId: true,
+        candidate: { select: { tenantId: true, agency: { select: { tenantId: true } } } },
+        workflow: { select: { tenantId: true } },
+      },
+    });
+    return a?.tenantId ?? personTenantOf(a?.candidate) ?? a?.workflow?.tenantId ?? null;
+  }
+
+  /**
+   * B5 (SEC-33) + B6 (SEC-34) — THE transition policy. Every path that takes a
+   * candidate OUT of a stage — advance, and PATCH progress to COMPLETED or
+   * SKIPPED — calls this with the source progress (stage.assignedUsers and
+   * approvals loaded). The rules are the existing advance rules, unchanged:
+   *   1. approvers configured → the approval gate (ANY: minApprovals distinct
+   *      configured approvers; ALL: every configured approver);
+   *   2. otherwise, unless the stage is "any responsible", only a RESPONSIBLE
+   *      user may move the candidate on.
+   * B6: an approval counts only when its author is a CURRENT member of the
+   * assignment's tenant (a foreign or since-removed approver never opens the
+   * gate). A stage flagged requiresApproval with NO configured approver keeps
+   * today's behaviour (BD-31 is pending — no new semantics).
+   */
+  private async assertMayLeaveStage(source: any, actorId: string | undefined, assignmentTenant: string | null): Promise<void> {
+    const srcStage = source.stage;
+    const srcApprovers   = (srcStage.assignedUsers ?? []).filter((u: any) => u.role === 'APPROVER' || u.role === 'REVIEWER');
+    const srcResponsible = (srcStage.assignedUsers ?? []).filter((u: any) => u.role === 'RESPONSIBLE');
+
+    if (srcApprovers.length > 0) {
+      const approverIds = new Set(srcApprovers.map((u: any) => u.userId));
+      let approvedBy = new Set<string>(
+        (source.approvals ?? [])
+          .filter((a: any) => a.decision === 'APPROVED' && a.approvedById && approverIds.has(a.approvedById))
+          .map((a: any) => a.approvedById as string),
+      );
+      if (assignmentTenant && approvedBy.size) {
+        const members = await tenantMemberIds(this.legacyPrisma, assignmentTenant, [...approvedBy]);
+        approvedBy = new Set([...approvedBy].filter((u) => members.has(u)));
+      }
+      const mode = String(srcStage.approvalMode ?? 'ANY').toUpperCase();
+      const required = mode === 'ALL'
+        ? srcApprovers.length
+        : Math.max(1, Math.min(Number(srcStage.minApprovals ?? 1) || 1, srcApprovers.length));
+      if (approvedBy.size < required) {
+        throw new ForbiddenException({
+          code: 'WORKFLOW.APPROVAL_PENDING',
+          message:
+            `Stage "${srcStage.name}" is awaiting approval. ` +
+            `${approvedBy.size} of ${required} required approver(s) have approved` +
+            (mode === 'ALL' ? ' (mode: All approvers).' : '.'),
+          params: { stageName: srcStage.name, approved: approvedBy.size, required, mode },
+        });
+      }
+    }
+
+    const hasApprovers = srcApprovers.length > 0 && srcStage.requiresApproval;
+    if (!hasApprovers && !srcStage.responsibleAny && srcResponsible.length > 0) {
+      const allowed = new Set(srcResponsible.map((u: any) => u.userId));
+      if (!actorId || !allowed.has(actorId)) {
+        throw new ForbiddenException({
+          code: 'WORKFLOW.RESPONSIBLE_ONLY',
+          message: `Only the responsible users assigned to "${srcStage.name}" may advance the candidate.`,
+          params: { stageName: srcStage.name },
+        });
+      }
+    }
   }
 
   /**
@@ -129,9 +261,9 @@ export class WorkflowService {
    *  belongs to the active tenant. Legacy mode (`tenantWhere = {}`)
    *  reduces to a plain by-id check — byte-identical to pre-2.62. */
   private async findCandidateForPipelineMutationOrFail(candidateId: string) {
-    const t = this.scope().tenantWhere();
-    const c = await this.prisma.applicant.findFirst({ // @tenant-reviewed: phase262-pipeline-mutation-pilot (candidate parent gate)
-      where: { id: candidateId, tier: 'CANDIDATE', deletedAt: null, ...t },
+    const c = await this.prisma.applicant.findFirst({ // @tenant-reviewed: phase262-pipeline-mutation-pilot (candidate parent gate; Phase 1.2 policy predicate)
+      where: { id: candidateId, tier: 'CANDIDATE', deletedAt: null, AND: [personWhere(this.tid())] },
+      include: { agency: { select: { tenantId: true } } },
     });
     if (!c) throw new NotFoundException({ code: 'APPLICANT.NOT_FOUND', message: 'Candidate not found' });
     return c;
@@ -139,9 +271,8 @@ export class WorkflowService {
 
   /** Phase 2.62 — assignment parent gate. */
   private async findCandidateAssignmentForMutationOrFail(assignmentId: string) {
-    const t = this.scope().tenantWhere();
-    const a = await this.prisma.candidateWorkflowAssignment.findFirst({ // @tenant-reviewed: phase262-pipeline-mutation-pilot
-      where: { id: assignmentId, ...t },
+    const a = await this.prisma.candidateWorkflowAssignment.findFirst({ // @tenant-reviewed: phase262-pipeline-mutation-pilot (Phase 1.2 policy predicate)
+      where: { id: assignmentId, AND: [candidateAssignmentWhere(this.tid())] },
     });
     if (!a) throw new NotFoundException({ code: 'WORKFLOW.ASSIGNMENT_NOT_FOUND', message: 'Assignment not found' });
     return a;
@@ -156,9 +287,7 @@ export class WorkflowService {
    * Tag: phase263-workflow-tenant-scope + phase263-workflow-global-template.
    */
   private workflowReadWhere(): Record<string, unknown> {
-    const s = this.scope();
-    if (!s.active || !s.tenantId) return {};
-    return { OR: [{ tenantId: s.tenantId }, { tenantId: null }] };
+    return policyWorkflowReadWhere(this.tid());
   }
 
   /** Phase 2.63 — workflow MUTATION predicate. With pilot active,
@@ -166,9 +295,7 @@ export class WorkflowService {
    *  workflows. Legacy mode returns `{}` (no extra filter).
    *  Tag: phase263-workflow-tenant-scope. */
   private workflowMutateWhere(): Record<string, unknown> {
-    const s = this.scope();
-    if (!s.active || !s.tenantId) return {};
-    return { tenantId: s.tenantId };
+    return policyWorkflowMutateWhere(this.tid());
   }
 
   /** Phase 2.63 — assertion helper for stage / access-user routes:
@@ -179,15 +306,22 @@ export class WorkflowService {
     const w = await this.prisma.workflow.findFirst({ // @tenant-reviewed: phase263-workflow-stage-scope (parent gate for stage/access mutations)
       where: { id: workflowId, deletedAt: null, ...this.workflowMutateWhere() },
     });
-    if (!w) throw new NotFoundException({ code: 'WORKFLOW.NOT_FOUND', message: 'Workflow not found' });
+    if (!w) {
+      // B3 (BD-06 pending): a global template is readable but is platform
+      // configuration — a tenant is told so (403) instead of a 404.
+      const readable = await this.prisma.workflow.findFirst({
+        where: { id: workflowId, deletedAt: null, ...this.workflowReadWhere() }, select: { tenantId: true },
+      });
+      if (readable && readable.tenantId === null) throw globalTemplateReadOnly();
+      throw new NotFoundException({ code: 'WORKFLOW.NOT_FOUND', message: 'Workflow not found' });
+    }
     return w;
   }
 
   /** Phase 2.62 — stage-progress parent gate via assignment.tenantId. */
   private async findProgressForMutationOrFail(progressId: string) {
-    const t = this.scope().tenantWhere();
-    const p = await this.prisma.candidateStageProgress.findFirst({ // @tenant-reviewed: phase262-pipeline-transition-pilot (progress gate via assignment.tenantId)
-      where: { id: progressId, assignment: { ...t } },
+    const p = await this.prisma.candidateStageProgress.findFirst({ // @tenant-reviewed: phase262-pipeline-transition-pilot (progress gate via assignment tenant; Phase 1.2 policy predicate)
+      where: { id: progressId, assignment: candidateAssignmentWhere(this.tid()) },
       include: { stage: true },
     });
     if (!p) throw new NotFoundException({ code: 'WORKFLOW.PROGRESS_NOT_FOUND', message: 'Progress record not found' });
@@ -226,10 +360,13 @@ export class WorkflowService {
   }
 
   async createWorkflow(dto: CreateWorkflowDto, createdById?: string, callerTenantId?: string | null) {
+    // Phase 1.2 (B2): the record's tenant is decided first; the default flag
+    // is reset within THAT tenant only (was: every tenant while the pilot is off).
+    const targetTenant = this.mutationTenant(callerTenantId);
     if (dto.isDefault) {
       // @tenant-reviewed: phase263-workflow-tenant-scope (per-tenant default flag only within own scope)
       await this.prisma.workflow.updateMany({
-        where: { isDefault: true, deletedAt: null, ...this.workflowMutateWhere() },
+        where: { isDefault: true, deletedAt: null, tenantId: targetTenant },
         data: { isDefault: false },
       });
     }
@@ -241,11 +378,7 @@ export class WorkflowService {
     // — meaning the workflow showed up under "All Tenants" and never under
     // the creator's own tenant. The user-facing symptom was "Workflows page
     // is empty under any specific tenant even though I just created one."
-    const tdata = this.scope().tenantData();
-    const tenantStamp: { tenantId?: string } =
-      (tdata as any).tenantId
-        ? { tenantId: (tdata as any).tenantId }
-        : (callerTenantId ? { tenantId: callerTenantId } : {});
+    const tenantStamp: { tenantId?: string } = targetTenant ? { tenantId: targetTenant } : {};
     return this.prisma.workflow.create({
       data: {
         name: dto.name,
@@ -305,11 +438,16 @@ export class WorkflowService {
 
     // Same caller-tenant fallback as createWorkflow — without it, pilot-off
     // mode would copy the workflow into the cross-tenant global pool.
-    const tdataCopy = this.scope().tenantData();
-    const tenantStampCopy: { tenantId?: string } =
-      (tdataCopy as any).tenantId
-        ? { tenantId: (tdataCopy as any).tenantId }
-        : (callerTenantId ? { tenantId: callerTenantId } : {});
+    const copyTenant = this.mutationTenant(callerTenantId);
+    const tenantStampCopy: { tenantId?: string } = copyTenant ? { tenantId: copyTenant } : {};
+    // B6 / SEC-34: a copy (typically of a global template) keeps only the
+    // stage users and access users who are members of the copy's tenant.
+    const allUserIds = [
+      ...(source.stages as any[]).flatMap((st: any) => (st.assignedUsers as any[]).map((u: any) => u.userId)),
+      ...(source.accessUsers as any[]).map((u: any) => u.userId),
+    ];
+    const members = copyTenant ? await tenantMemberIds(this.legacyPrisma, copyTenant, allUserIds) : null;
+    const keepUser = (userId: string) => !members || members.has(userId);
     const created = await this.prisma.$transaction(async (tx) => {
       const newWorkflow = await tx.workflow.create({
         data: {
@@ -352,9 +490,10 @@ export class WorkflowService {
           });
         }
 
-        if ((stage.assignedUsers as any[]).length > 0) {
+        const keptStageUsers = (stage.assignedUsers as any[]).filter((au) => keepUser(au.userId));
+        if (keptStageUsers.length > 0) {
           await tx.workflowStageUser.createMany({
-            data: (stage.assignedUsers as any[]).map((au) => ({
+            data: keptStageUsers.map((au) => ({
               stageId: newStage.id,
               userId:  au.userId,
               role:    au.role,
@@ -366,9 +505,10 @@ export class WorkflowService {
 
       // Private access users carry over so a cloned restricted workflow
       // stays accessible to the same set of users.
-      if ((source.accessUsers as any[]).length > 0) {
+      const keptAccess = (source.accessUsers as any[]).filter((au) => keepUser(au.userId));
+      if (keptAccess.length > 0) {
         await (tx as any).workflowAccessUser.createMany({
-          data: (source.accessUsers as any[]).map((au) => ({
+          data: keptAccess.map((au) => ({
             workflowId: newWorkflow.id,
             userId:     au.userId,
           })),
@@ -386,11 +526,11 @@ export class WorkflowService {
   }
 
   async updateWorkflow(id: string, dto: Partial<CreateWorkflowDto>, updatedById?: string) {
-    await this.findMutableWorkflowOrFail(id); // @tenant-reviewed: phase263-workflow-tenant-scope (refuses global templates + cross-tenant)
+    const current = await this.findMutableWorkflowOrFail(id); // @tenant-reviewed: phase263-workflow-tenant-scope (refuses global templates + cross-tenant)
     if (dto.isDefault) {
-      // @tenant-reviewed: phase263-workflow-tenant-scope (per-tenant default flag only within own scope)
+      // @tenant-reviewed: phase263-workflow-tenant-scope (per-tenant default flag only within the workflow's own tenant)
       await this.prisma.workflow.updateMany({
-        where: { isDefault: true, deletedAt: null, id: { not: id }, ...this.workflowMutateWhere() },
+        where: { isDefault: true, deletedAt: null, id: { not: id }, tenantId: current.tenantId ?? null },
         data: { isDefault: false },
       });
     }
@@ -448,9 +588,10 @@ export class WorkflowService {
   }
 
   async addAccessUser(workflowId: string, userId: string, actorId?: string) {
-    await this.findMutableWorkflowOrFail(workflowId); // @tenant-reviewed: phase263-workflow-stage-scope (access-user grant requires mutable parent)
+    const wf = await this.findMutableWorkflowOrFail(workflowId); // @tenant-reviewed: phase263-workflow-stage-scope (access-user grant requires mutable parent)
     const user = await this.prisma.user.findFirst({ where: { id: userId, deletedAt: null } });
     if (!user) throw new NotFoundException({ code: 'USER.NOT_FOUND', message: 'User not found' });
+    await this.assertTenantMembers(wf.tenantId ?? null, [userId]); // B6: access only for members of the workflow's tenant
     try {
       const row = await (this.prisma as any).workflowAccessUser.create({
         data: { workflowId, userId },
@@ -520,7 +661,7 @@ export class WorkflowService {
   // ─── Stages ───────────────────────────────────────────────────────────────
 
   async addStage(workflowId: string, dto: CreateWorkflowStageDto, actorId?: string) {
-    await this.findMutableWorkflowOrFail(workflowId); // @tenant-reviewed: phase263-workflow-stage-scope (stage add requires mutable parent)
+    const wf = await this.findMutableWorkflowOrFail(workflowId); // @tenant-reviewed: phase263-workflow-stage-scope (stage add requires mutable parent)
 
     // Auto-assign order if not provided
     if (dto.order == null) {
@@ -528,22 +669,17 @@ export class WorkflowService {
       dto.order = last ? last.order + 1 : 1;
     }
 
-    // Check for order conflict and shift if needed
-    const conflict = await this.prisma.workflowStage.findFirst({ where: { workflowId, order: dto.order } });
-    if (conflict) {
-      await this.prisma.$executeRaw`
-        UPDATE "workflow_stages"
-        SET "order" = "order" + 1
-        WHERE "workflowId" = ${workflowId} AND "order" >= ${dto.order}
-      `;
-    }
-
     const {
       assignedUserIds, approverUserIds, responsibleUserIds,
-      requiredDocTypeIds, minApprovals, approvalMode, ...stageData
+      requiredDocTypeIds, minApprovals, approvalMode, ...rawStageData
     } = dto as any;
+    // Phase 1.2 (B2): only stage fields are written — never workflowId / ids.
+    const stageData = pickStageFields(rawStageData);
     const effectiveApprovers   = approverUserIds   ?? assignedUserIds ?? [];
     const effectiveResponsible = responsibleUserIds ?? [];
+    // Phase 1.2 (B6 / SEC-34): approvers and responsible users are members of
+    // the workflow's tenant.
+    await this.assertTenantMembers(wf.tenantId ?? null, [...effectiveApprovers, ...effectiveResponsible]);
     const clampedMin = Math.max(
       1,
       Math.min(Number(minApprovals ?? 1) || 1, Math.max(effectiveApprovers.length, 1)),
@@ -558,18 +694,30 @@ export class WorkflowService {
         .filter((userId: string) => !effectiveApprovers.includes(userId))
         .map((userId: string) => ({ userId, role: 'RESPONSIBLE' })),
     ];
-    const stage = await this.prisma.workflowStage.create({
-      data: {
-        ...stageData,
-        workflowId,
-        minApprovals: clampedMin,
-        approvalMode: normalizedMode,
-        assignedUsers: stageUsers.length ? { create: stageUsers } : undefined,
-        requiredDocs: requiredDocTypeIds?.length
-          ? { create: requiredDocTypeIds.map((documentTypeId: string) => ({ documentTypeId })) }
-          : undefined,
-      } as any,
-      include: WORKFLOW_STAGE_INCLUDE,
+    // Phase 1.2 (B4): the order shift and the insert are one transaction.
+    const stage = await this.prisma.$transaction(async (tx) => {
+      const conflict = await tx.workflowStage.findFirst({ where: { workflowId, order: dto.order } });
+      if (conflict) {
+        await tx.$executeRaw`
+          UPDATE "workflow_stages"
+          SET "order" = "order" + 1
+          WHERE "workflowId" = ${workflowId} AND "order" >= ${dto.order}
+        `;
+      }
+      return tx.workflowStage.create({
+        data: {
+          ...stageData,
+          order: dto.order,
+          workflowId,
+          minApprovals: clampedMin,
+          approvalMode: normalizedMode,
+          assignedUsers: stageUsers.length ? { create: stageUsers } : undefined,
+          requiredDocs: requiredDocTypeIds?.length
+            ? { create: requiredDocTypeIds.map((documentTypeId: string) => ({ documentTypeId })) }
+            : undefined,
+        } as any,
+        include: WORKFLOW_STAGE_INCLUDE,
+      });
     });
     if (actorId) {
       await this.auditLog(actorId, 'CREATE', 'WorkflowStage', stage.id, { workflowId }); // @tenant-reviewed: phase262-pipeline-audit-log-pilot
@@ -580,14 +728,16 @@ export class WorkflowService {
   async updateStage(stageId: string, dto: Partial<CreateWorkflowStageDto>, actorId?: string) {
     const stage = await this.prisma.workflowStage.findUnique({ where: { id: stageId } });
     if (!stage) throw new NotFoundException({ code: 'WORKFLOW.STAGE_NOT_FOUND', message: 'Stage not found' });
-    await this.findMutableWorkflowOrFail(stage.workflowId); // @tenant-reviewed: phase263-workflow-stage-scope (stage derives tenant via parent workflow)
+    const wf = await this.findMutableWorkflowOrFail(stage.workflowId); // @tenant-reviewed: phase263-workflow-stage-scope (stage derives tenant via parent workflow)
 
     const {
       assignedUserIds, approverUserIds, responsibleUserIds,
-      requiredDocTypeIds, minApprovals, approvalMode, ...stageData
+      requiredDocTypeIds, minApprovals, approvalMode, ...rawStageData
     } = dto as any;
 
-    const updatePayload: any = { ...stageData };
+    // Phase 1.2 (B2): the body is not validated by the DTO (Partial<>), so only
+    // stage fields are taken — `workflowId`, `id` and anything else are ignored.
+    const updatePayload: any = pickStageFields(rawStageData);
     if (approvalMode !== undefined) {
       const normalized = String(approvalMode).toUpperCase();
       updatePayload.approvalMode = ['ANY', 'ALL'].includes(normalized) ? normalized : 'ANY';
@@ -597,60 +747,63 @@ export class WorkflowService {
       assignedUserIds !== undefined ||
       approverUserIds !== undefined ||
       responsibleUserIds !== undefined;
-    let effectiveApproversCount: number | null = null;
-    if (anyUserListProvided) {
-      const effectiveApprovers   = approverUserIds   ?? assignedUserIds ?? [];
-      const effectiveResponsible = responsibleUserIds ?? [];
-      effectiveApproversCount = effectiveApprovers.length;
-      await this.prisma.workflowStageUser.deleteMany({ where: { stageId } });
-      const rows = [
-        ...effectiveApprovers.map((userId: string) => ({ stageId, userId, role: 'APPROVER' })),
-        ...effectiveResponsible
-          .filter((userId: string) => !effectiveApprovers.includes(userId))
-          .map((userId: string) => ({ stageId, userId, role: 'RESPONSIBLE' })),
-      ];
-      if (rows.length) {
-        await this.prisma.workflowStageUser.createMany({ data: rows, skipDuplicates: true });
-      }
-    }
+    const effectiveApprovers: string[]   = anyUserListProvided ? (approverUserIds ?? assignedUserIds ?? []) : [];
+    const effectiveResponsible: string[] = anyUserListProvided ? (responsibleUserIds ?? []) : [];
+    // Phase 1.2 (B6 / SEC-34): approvers / responsible users are tenant members.
+    if (anyUserListProvided) await this.assertTenantMembers(wf.tenantId ?? null, [...effectiveApprovers, ...effectiveResponsible]);
 
-    // Clamp minApprovals to [1, approvers.length] so the UI can't
-    // ask for a value that can never be satisfied. If the caller
-    // didn't send an approver list, use the current live count.
-    if (minApprovals !== undefined) {
-      if (effectiveApproversCount == null) {
-        effectiveApproversCount = await this.prisma.workflowStageUser.count({
-          where: { stageId, role: { in: ['APPROVER', 'REVIEWER'] } },
-        });
+    // Phase 1.2 (B4): user list, required docs and the stage row change together.
+    return this.prisma.$transaction(async (tx) => {
+      let effectiveApproversCount: number | null = null;
+      if (anyUserListProvided) {
+        effectiveApproversCount = effectiveApprovers.length;
+        await tx.workflowStageUser.deleteMany({ where: { stageId } });
+        const rows = [
+          ...effectiveApprovers.map((userId: string) => ({ stageId, userId, role: 'APPROVER' })),
+          ...effectiveResponsible
+            .filter((userId: string) => !effectiveApprovers.includes(userId))
+            .map((userId: string) => ({ stageId, userId, role: 'RESPONSIBLE' })),
+        ];
+        if (rows.length) {
+          await tx.workflowStageUser.createMany({ data: rows, skipDuplicates: true });
+        }
       }
-      const ceiling = Math.max(effectiveApproversCount, 1);
-      updatePayload.minApprovals = Math.max(1, Math.min(Number(minApprovals) || 1, ceiling));
-    } else if (anyUserListProvided && effectiveApproversCount != null) {
-      // No minApprovals provided but the approver list changed —
-      // make sure the existing value still fits.
-      const current = await this.prisma.workflowStage.findUnique({
-        where: { id: stageId }, select: { minApprovals: true },
+
+      // Clamp minApprovals to [1, approvers.length] so the UI can't
+      // ask for a value that can never be satisfied. If the caller
+      // didn't send an approver list, use the current live count.
+      if (minApprovals !== undefined) {
+        if (effectiveApproversCount == null) {
+          effectiveApproversCount = await tx.workflowStageUser.count({
+            where: { stageId, role: { in: ['APPROVER', 'REVIEWER'] } },
+          });
+        }
+        const ceiling = Math.max(effectiveApproversCount, 1);
+        updatePayload.minApprovals = Math.max(1, Math.min(Number(minApprovals) || 1, ceiling));
+      } else if (anyUserListProvided && effectiveApproversCount != null) {
+        const current = await tx.workflowStage.findUnique({
+          where: { id: stageId }, select: { minApprovals: true },
+        });
+        if (current && current.minApprovals > Math.max(effectiveApproversCount, 1)) {
+          updatePayload.minApprovals = Math.max(effectiveApproversCount, 1);
+        }
+      }
+
+      if (requiredDocTypeIds !== undefined) {
+        await tx.workflowStageRequiredDoc.deleteMany({ where: { stageId } });
+        if (requiredDocTypeIds.length) {
+          await tx.workflowStageRequiredDoc.createMany({
+            data: requiredDocTypeIds.map((documentTypeId: string) => ({ stageId, documentTypeId })),
+            skipDuplicates: true,
+          });
+        }
+      }
+
+      return tx.workflowStage.update({
+        where: { id: stageId },
+        data: updatePayload,
+        include: WORKFLOW_STAGE_INCLUDE,
       });
-      if (current && current.minApprovals > Math.max(effectiveApproversCount, 1)) {
-        updatePayload.minApprovals = Math.max(effectiveApproversCount, 1);
-      }
-    }
-
-    // Replace required docs if provided
-    if (requiredDocTypeIds !== undefined) {
-      await this.prisma.workflowStageRequiredDoc.deleteMany({ where: { stageId } });
-      if (requiredDocTypeIds.length) {
-        await this.prisma.workflowStageRequiredDoc.createMany({
-          data: requiredDocTypeIds.map((documentTypeId) => ({ stageId, documentTypeId })),
-          skipDuplicates: true,
-        });
-      }
-    }
-
-    return this.prisma.workflowStage.update({
-      where: { id: stageId },
-      data: updatePayload,
-      include: WORKFLOW_STAGE_INCLUDE,
     });
   }
 
@@ -664,6 +817,16 @@ export class WorkflowService {
 
   async reorderStages(workflowId: string, orderedIds: string[]) {
     await this.findMutableWorkflowOrFail(workflowId); // @tenant-reviewed: phase263-workflow-stage-scope (reorder requires mutable parent)
+    // Phase 1.2 (B2, SEC-09 L8): every id must be a stage of THIS workflow —
+    // ids of another workflow (another tenant's) are refused, not reordered.
+    const uniqueIds = [...new Set(Array.isArray(orderedIds) ? orderedIds : [])];
+    if (uniqueIds.length !== (orderedIds?.length ?? 0)) {
+      throw new BadRequestException({ code: 'WORKFLOW.STAGE_NOT_IN_WORKFLOW', message: 'Each stage may appear once and must belong to the workflow' });
+    }
+    const own = await this.prisma.workflowStage.count({ where: { workflowId, id: { in: uniqueIds } } });
+    if (own !== uniqueIds.length) {
+      throw new BadRequestException({ code: 'WORKFLOW.STAGE_NOT_IN_WORKFLOW', message: 'Each stage may appear once and must belong to the workflow' });
+    }
     // Use a transaction with sequential updates to avoid intermediate unique-constraint
     // violations on (workflowId, order). First shift all orders to a safe negative
     // range, then assign the final values sequentially.
@@ -693,43 +856,16 @@ export class WorkflowService {
       this.getWorkflow(dto.workflowId),
     ]);
 
-    // Business rule: a candidate is on exactly ONE active workflow at
-    // any time. Reassignment to a different workflow is an
-    // admin-only privilege.
-    const activeAssignments = await this.prisma.candidateWorkflowAssignment.findMany({
-      where: { candidateId: dto.candidateId, status: 'ACTIVE' },
-      include: { workflow: { select: { id: true, name: true } } },
-    });
-
-    const existingOnSame = activeAssignments.find(a => a.workflowId === dto.workflowId);
-    if (existingOnSame) {
-      throw new ConflictException({ code: 'WORKFLOW.ALREADY_ASSIGNED', message: 'Candidate already has an active assignment in this workflow' });
+    // Phase 1.2 (B4 / SEC-28): the candidate and the workflow belong to the
+    // same tenant (a global template takes the candidate's tenant). The
+    // assignment is stamped with the CANDIDATE's tenant — never left NULL
+    // because the pilot is off, never an implicit tenant (BD-03).
+    const candidateTenant = personTenantOf(candidate as any);
+    const workflowTenant = (workflow as any).tenantId ?? null;
+    if (workflowTenant && candidateTenant !== workflowTenant) {
+      throw new BadRequestException({ code: 'WORKFLOW.TENANT_MISMATCH', message: 'The candidate and the workflow belong to different tenants' });
     }
-
-    const existingOnOther = activeAssignments.find(a => a.workflowId !== dto.workflowId);
-    if (existingOnOther) {
-      const isAdmin = actor?.role === 'System Admin';
-      if (!isAdmin) {
-        throw new ForbiddenException({
-          code: 'WORKFLOW.REASSIGN_REQUIRES_ADMIN',
-          message: `Candidate is already assigned to "${existingOnOther.workflow?.name ?? 'another workflow'}". ` +
-            'Only a System Admin can reassign a candidate to a different workflow.',
-          params: { workflowName: existingOnOther.workflow?.name ?? 'another workflow' },
-        });
-      }
-      // Admin reassignment: withdraw the prior assignment (preserves
-      // its stage-progress history) before creating the new one.
-      await this.prisma.candidateWorkflowAssignment.update({
-        where: { id: existingOnOther.id },
-        data: { status: 'WITHDRAWN' as any, completedAt: new Date() },
-      });
-      await this.auditLog(actorId, 'WORKFLOW_REASSIGNED', 'CandidateWorkflowAssignment', existingOnOther.id, { // @tenant-reviewed: phase262-pipeline-audit-log-pilot
-        candidateId: dto.candidateId,
-        fromWorkflowId: existingOnOther.workflowId,
-        toWorkflowId: dto.workflowId,
-        reason: dto.notes ?? null,
-      });
-    }
+    const assignmentTenant = candidateTenant ?? workflowTenant;
 
     // Resolve Stage 1 — always the lowest-order active stage in the
     // workflow, independent of how the `stages` relation happens to
@@ -741,34 +877,81 @@ export class WorkflowService {
       .sort((a: any, b: any) => (a.order ?? 0) - (b.order ?? 0));
     const firstStage = activeStages[0];
 
-    const assignment = await this.prisma.candidateWorkflowAssignment.create({ // @tenant-reviewed: phase262-pipeline-mutation-pilot (tenantData stamping when pilot active)
-      data: {
-        candidateId: dto.candidateId,
-        workflowId: dto.workflowId,
-        assignedById: actorId,
-        notes: dto.notes,
-        ...this.scope().tenantData(),
-        stageProgress: firstStage
-          ? {
-              create: {
-                stageId: firstStage.id,
-                // IN_PROGRESS — the candidate is now working through
-                // Stage 1. Flips to COMPLETED when the stage is
-                // approved / advanced.
-                status: 'IN_PROGRESS' as any,
-                slaDeadline: firstStage.slaHours
-                  ? new Date(Date.now() + firstStage.slaHours * 3600 * 1000)
-                  : undefined,
-              },
-            }
-          : undefined,
-      },
-      include: {
-        candidate: { select: { id: true, firstName: true, lastName: true, email: true, candidateNumber: true } },
-        workflow: { select: { id: true, name: true } },
-        stageProgress: { include: { stage: true } },
-      },
+    // Business rule: a candidate is on exactly ONE active workflow at any
+    // time; reassignment to a different workflow is reserved to the tenant
+    // administrator (the "System Admin" role IN the caller's session tenant —
+    // a tenant role resolved server-side per BD-01/BD-05, not platform
+    // authority) or platform authority.
+    // Phase 1.2 (B4 / B9): the check, the withdrawal of the prior assignment
+    // and the insert are ONE transaction, serialised per candidate by an
+    // advisory lock — two concurrent assignments can never both succeed.
+    const mayReassign = this.ws().kind === 'platform' || actor?.role === 'System Admin';
+    let reassignedFrom: { id: string; workflowId: string } | null = null;
+    const assignment = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'tw:wf-assign:' + dto.candidateId}, 0))`;
+      const activeAssignments = await tx.candidateWorkflowAssignment.findMany({
+        where: { candidateId: dto.candidateId, status: 'ACTIVE' },
+        include: { workflow: { select: { id: true, name: true } } },
+      });
+      if (activeAssignments.some(a => a.workflowId === dto.workflowId)) {
+        throw new ConflictException({ code: 'WORKFLOW.ALREADY_ASSIGNED', message: 'Candidate already has an active assignment in this workflow' });
+      }
+      const existingOnOther = activeAssignments.find(a => a.workflowId !== dto.workflowId);
+      if (existingOnOther) {
+        if (!mayReassign) {
+          throw new ForbiddenException({
+            code: 'WORKFLOW.REASSIGN_REQUIRES_ADMIN',
+            message: `Candidate is already assigned to "${existingOnOther.workflow?.name ?? 'another workflow'}". ` +
+              'Only a System Admin can reassign a candidate to a different workflow.',
+            params: { workflowName: existingOnOther.workflow?.name ?? 'another workflow' },
+          });
+        }
+        // Admin reassignment: withdraw the prior assignment (preserves
+        // its stage-progress history) before creating the new one.
+        await tx.candidateWorkflowAssignment.update({
+          where: { id: existingOnOther.id },
+          data: { status: 'WITHDRAWN' as any, completedAt: new Date() },
+        });
+        reassignedFrom = { id: existingOnOther.id, workflowId: existingOnOther.workflowId };
+      }
+      return tx.candidateWorkflowAssignment.create({ // @tenant-reviewed: phase262-pipeline-mutation-pilot (Phase 1.2: stamped with the candidate's tenant)
+        data: {
+          candidateId: dto.candidateId,
+          workflowId: dto.workflowId,
+          assignedById: actorId,
+          notes: dto.notes,
+          ...(assignmentTenant ? { tenantId: assignmentTenant } : {}),
+          stageProgress: firstStage
+            ? {
+                create: {
+                  stageId: firstStage.id,
+                  // IN_PROGRESS — the candidate is now working through
+                  // Stage 1. Flips to COMPLETED when the stage is
+                  // approved / advanced.
+                  status: 'IN_PROGRESS' as any,
+                  slaDeadline: firstStage.slaHours
+                    ? new Date(Date.now() + firstStage.slaHours * 3600 * 1000)
+                    : undefined,
+                },
+              }
+            : undefined,
+        },
+        include: {
+          candidate: { select: { id: true, firstName: true, lastName: true, email: true, candidateNumber: true } },
+          workflow: { select: { id: true, name: true } },
+          stageProgress: { include: { stage: true } },
+        },
+      });
     });
+    if (reassignedFrom) {
+      const from = reassignedFrom as { id: string; workflowId: string };
+      await this.auditLog(actorId, 'WORKFLOW_REASSIGNED', 'CandidateWorkflowAssignment', from.id, { // @tenant-reviewed: phase262-pipeline-audit-log-pilot
+        candidateId: dto.candidateId,
+        fromWorkflowId: from.workflowId,
+        toWorkflowId: dto.workflowId,
+        reason: dto.notes ?? null,
+      });
+    }
 
     if (actorId) {
       await this.auditLog(actorId, 'ASSIGN', 'CandidateWorkflowAssignment', assignment.id, { candidateId: dto.candidateId, workflowId: dto.workflowId }); // @tenant-reviewed: phase262-pipeline-audit-log-pilot
@@ -823,56 +1006,46 @@ export class WorkflowService {
    * surfaces (name, candidate id, email, phone).
    */
   async listUnassignedCandidates(search: string | undefined, caller: any, workflowId?: string) {
-    const t = this.scope().tenantWhere();
-    // When a workflowId is supplied the picker is opened in the context of
-    // a specific workflow; the right candidate pool is the WORKFLOW'S
-    // tenant, not the caller's session tenant. Otherwise we fall back to
-    // the caller's active tenant. Without this, a SUPER on Tenant A
-    // assigning candidates to a workflow that belongs to Tenant B saw
-    // zero results — Tenant B's candidates were filtered out.
-    let scopedTenantId: string | null = null;
+    // Phase 1.2 (B8, FUNC-01 / SEC-09 L10). The candidate pool is decided by
+    // the WorkflowAccessPolicy, never by a client-supplied id:
+    //   * a tenant principal sees its own tenant's candidates only; a
+    //     workflowId narrows to that workflow's tenant and must itself be
+    //     readable (own or global template) — a foreign workflowId is a 404;
+    //   * a platform principal sees every tenant, or the readable workflow's
+    //     tenant when a workflowId is given.
+    // The tenant predicate and the search are AND-ed (the search used to
+    // overwrite the tenant OR).
+    const s = this.ws();
+    let poolTenant: string | null = s.tenantId;
     if (workflowId) {
-      const wf = await this.prisma.workflow.findUnique({
-        where: { id: workflowId },
-        select: { tenantId: true } as any,
+      const wf = await this.prisma.workflow.findFirst({
+        where: { id: workflowId, deletedAt: null, ...this.workflowReadWhere() },
+        select: { tenantId: true },
       });
-      scopedTenantId = (wf as any)?.tenantId ?? null;
+      if (!wf) throw new NotFoundException({ code: 'WORKFLOW.NOT_FOUND', message: 'Workflow not found' });
+      if (s.kind === 'platform' && wf.tenantId) poolTenant = wf.tenantId;
     }
-    // Platform admins (PlatformAdmin row, level covering the request) see
-    // every unassigned candidate. Phase 1.2 (BD-01): the "System Admin"
-    // role is a tenant administrator and stays tenant-locked like everyone.
-    const isSuper = caller?.agencyIsSystem === true;
-    let tenantClause: any = {};
-    if (!isSuper) {
-      const effectiveTenantId = scopedTenantId ?? caller?.tenantId ?? null;
-      if (effectiveTenantId) {
-        tenantClause = {
-          OR: [
-            { tenantId: effectiveTenantId },
-            { tenantId: null, agency: { tenantId: effectiveTenantId } },
-          ],
-        };
-      }
-    }
-    const where: any = {
-      tier: 'CANDIDATE',
-      deletedAt: null,
-      ...t,
-      ...tenantClause,
-      // Anti-join: only candidates with no ACTIVE workflow assignment.
-      workflowAssignments: { none: { status: 'ACTIVE' as any } },
-    };
+    const and: any[] = [];
+    if (poolTenant) and.push(personWhere(poolTenant));
     if (search && search.trim()) {
       const q = search.trim();
-      where.OR = [
+      and.push({ OR: [
         { firstName: { contains: q, mode: 'insensitive' } },
         { lastName: { contains: q, mode: 'insensitive' } },
         { email: { contains: q, mode: 'insensitive' } },
         { candidateNumber: { contains: q, mode: 'insensitive' } },
         { leadNumber: { contains: q, mode: 'insensitive' } },
-      ];
+      ] });
     }
-    const rows = await this.prisma.applicant.findMany({ // @tenant-reviewed: phase2b-pipeline-picker
+    void caller; // the principal comes from the request context (policy)
+    const where: any = {
+      tier: 'CANDIDATE',
+      deletedAt: null,
+      // Anti-join: only candidates with no ACTIVE workflow assignment.
+      workflowAssignments: { none: { status: 'ACTIVE' as any } },
+      ...(and.length ? { AND: and } : {}),
+    };
+    const rows = await this.prisma.applicant.findMany({ // @tenant-reviewed: phase2b-pipeline-picker (Phase 1.2 policy predicate)
       where, take: 50,
       orderBy: [{ candidateNumber: 'desc' }, { createdAt: 'desc' }],
       select: {
@@ -967,11 +1140,16 @@ export class WorkflowService {
     // Tenant scope is the active ALS frame when available (workflow
     // assignments live in a tenant); undefined falls back to a
     // platform-wide broadcast which the role gates further down.
-    const tid = this.scope().tenantId ?? undefined;
+    // Phase 1.2 (B2): the rollup goes to the workflow's tenant (the caller's
+    // tenant, else the workflow's); with neither (a platform principal on a
+    // global template) only the actor is told — never a platform-wide
+    // broadcast because the pilot is off.
+    const wfTenant = this.tid() ?? ((await this.prisma.workflow.findUnique({ where: { id: dto.workflowId }, select: { tenantId: true } }))?.tenantId ?? null);
     const ok = (summary.errors ?? 0) === 0 && (summary.forbidden ?? 0) === 0;
-    this.notifications?.notifyAllUsers(
-      tid,
-      NOTIF_EVENTS.SYSTEM_BULK_JOB_RESULT,
+    const notifyBulk = (title: string, body: string, entity: string, entityId: string, i18n: any, priority: any) => wfTenant
+      ? this.notifications?.notifyAllUsers(wfTenant, NOTIF_EVENTS.SYSTEM_BULK_JOB_RESULT, title, body, entity, entityId, i18n, priority)
+      : (actorId ? this.notifications?.notifyUsers([actorId], NOTIF_EVENTS.SYSTEM_BULK_JOB_RESULT, title, body, entity, entityId, i18n) : undefined);
+    notifyBulk(
       ok ? 'Bulk candidate assignment completed' : 'Bulk candidate assignment finished with errors',
       `${summary.assigned ?? 0} assigned, ${summary.skipped_same_workflow ?? 0} skipped (same workflow), ${summary.forbidden ?? 0} forbidden, ${summary.errors ?? 0} errors.`,
       'WORKFLOW',
@@ -982,14 +1160,15 @@ export class WorkflowService {
         params: { jobId: `bulk-assign:${dto.workflowId}`, success: ok, ...summary },
       },
       ok ? 'NORMAL' : 'HIGH',
-    ).catch(() => undefined);
+    )?.catch(() => undefined);
 
     return { summary, results };
   }
 
   async getCandidateAssignments(candidateId: string) {
-    return this.prisma.candidateWorkflowAssignment.findMany({
-      where: { candidateId },
+    // Phase 1.2 (B2): only the caller's tenant's assignments (pilot-independent).
+    return this.prisma.candidateWorkflowAssignment.findMany({ // @tenant-reviewed: phase12-workflow-policy
+      where: { candidateId, AND: [candidateAssignmentWhere(this.tid())] },
       include: {
         workflow: {
           select: {
@@ -1013,7 +1192,7 @@ export class WorkflowService {
               take: 1,
               include: { approvedBy: { select: { id: true, firstName: true, lastName: true } } },
             },
-            notes: { where: { deletedAt: null }, orderBy: { createdAt: 'desc' } },
+            notes: { where: WorkflowService.NOTES_NOT_DELETED, orderBy: { createdAt: 'desc' } },
           },
         },
         assignedBy: { select: { id: true, firstName: true, lastName: true } },
@@ -1022,12 +1201,19 @@ export class WorkflowService {
     });
   }
 
-  async removeCandidateAssignment(candidateId: string, assignmentId: string) {
-    const assignment = await this.prisma.candidateWorkflowAssignment.findFirst({
-      where: { id: assignmentId, candidateId },
+  async removeCandidateAssignment(candidateId: string, assignmentId: string, actorId?: string) {
+    // Phase 1.2 (B2): tenant gate before the (existing, hard) delete.
+    const assignment = await this.prisma.candidateWorkflowAssignment.findFirst({ // @tenant-reviewed: phase12-workflow-policy
+      where: { id: assignmentId, candidateId, AND: [candidateAssignmentWhere(this.tid())] },
     });
     if (!assignment) throw new NotFoundException({ code: 'WORKFLOW.ASSIGNMENT_NOT_FOUND', message: 'Assignment not found' });
-    await this.prisma.candidateWorkflowAssignment.delete({ where: { id: assignmentId } });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'tw:wf-assign:' + candidateId}, 0))`;
+      await tx.candidateWorkflowAssignment.delete({ where: { id: assignmentId } });
+    });
+    if (actorId) {
+      await this.auditLog(actorId, 'DELETE', 'CandidateWorkflowAssignment', assignmentId, { candidateId, workflowId: assignment.workflowId }); // @tenant-reviewed: phase262-pipeline-audit-log-pilot
+    }
     return { success: true };
   }
 
@@ -1087,9 +1273,11 @@ export class WorkflowService {
   }
 
   async getEmployeeWorkflows(employeeId: string) {
+    // Phase 1.2 (B2, SEC-09 L7): the legacy employee assignment of the
+    // caller's tenant only; its approvals are read only once it is visible.
     const [assignment, approvals] = await Promise.all([
-      this.prisma.employeeWorkflowAssignment.findFirst({
-        where: { employeeId },
+      this.prisma.employeeWorkflowAssignment.findFirst({ // @tenant-reviewed: phase12-workflow-policy
+        where: { employeeId, AND: [employeeAssignmentWhere(this.tid())] },
         include: {
           workflow: {
             include: {
@@ -1106,7 +1294,7 @@ export class WorkflowService {
           assignedBy: { select: { id: true, firstName: true, lastName: true } },
         },
       }),
-      this.prisma.employeeStageApproval.findMany({
+      this.prisma.employeeStageApproval.findMany({ // @tenant-reviewed: phase12-workflow-policy (dropped below unless the assignment is visible)
         where: { employeeId },
         include: { approvedBy: { select: { id: true, firstName: true, lastName: true } } },
       }),
@@ -1117,8 +1305,17 @@ export class WorkflowService {
   }
 
   async approveEmployeeStage(employeeId: string, stageId: string, actorId: string, notes?: string) {
-    const assignment = await this.prisma.employeeWorkflowAssignment.findUnique({ where: { employeeId } });
+    // Phase 1.2 (B2/B6, SEC-09 L7): tenant gate, and the approver must be a
+    // member of the assignment's tenant.
+    const assignment: any = await this.prisma.employeeWorkflowAssignment.findFirst({ // @tenant-reviewed: phase12-workflow-policy
+      where: { employeeId, AND: [employeeAssignmentWhere(this.tid())] },
+      include: { employee: { select: { tenantId: true, agency: { select: { tenantId: true } } } }, workflow: { select: { tenantId: true } } },
+    });
     if (!assignment) throw new NotFoundException({ code: 'WORKFLOW.ASSIGNMENT_NOT_FOUND', message: 'No workflow assignment found for this employee' });
+    const empTenant = assignment.tenantId ?? personTenantOf(assignment.employee) ?? assignment.workflow?.tenantId ?? null;
+    if (empTenant && actorId && !(await tenantMemberIds(this.legacyPrisma, empTenant, [actorId])).has(actorId)) {
+      throw new ForbiddenException({ code: 'WORKFLOW.APPROVER_NOT_TENANT_MEMBER', message: 'Only a member of the assignment\'s tenant may approve its stages' });
+    }
 
     const stage = await this.prisma.workflowStage.findFirst({
       where: { id: stageId, workflowId: assignment.workflowId },
@@ -1185,8 +1382,8 @@ export class WorkflowService {
   }
 
   async removeEmployeeWorkflow(employeeId: string, workflowId: string, actorId?: string) {
-    const assignment = await this.prisma.employeeWorkflowAssignment.findFirst({
-      where: { employeeId, workflowId },
+    const assignment = await this.prisma.employeeWorkflowAssignment.findFirst({ // @tenant-reviewed: phase12-workflow-policy
+      where: { employeeId, workflowId, AND: [employeeAssignmentWhere(this.tid())] },
     });
     if (!assignment) throw new NotFoundException({ code: 'WORKFLOW.ASSIGNMENT_NOT_FOUND', message: 'Assignment not found' });
     await this.prisma.employeeWorkflowAssignment.delete({ where: { id: assignment.id } });
@@ -1199,7 +1396,7 @@ export class WorkflowService {
   async getWorkflowCandidates(workflowId: string) {
     await this.getWorkflow(workflowId);
     return this.prisma.candidateWorkflowAssignment.findMany({ // @tenant-reviewed: phase261-pipeline-pilot-scope (assignment-keyed; CandidateWorkflowAssignment.tenantId)
-      where: { workflowId, status: 'ACTIVE', ...this.scope().tenantWhere() },
+      where: { workflowId, status: 'ACTIVE', AND: [candidateAssignmentWhere(this.tid())] },
       include: {
         candidate: { select: { id: true, firstName: true, lastName: true, email: true, phone: true, candidateNumber: true, photoUrl: true, nationality: true, status: true } },
         stageProgress: {
@@ -1218,9 +1415,11 @@ export class WorkflowService {
 
     // Fetch ALL employee assignments for this workflow once, group by currentStageId in JS
     // (avoid enum/text cast issue by not filtering status in Prisma)
-    const tenantWhere = this.scope().tenantWhere();
-    const allEmpAssignments = await this.prisma.employeeWorkflowAssignment.findMany({ // @tenant-reviewed: phase261-pipeline-pilot-scope
-      where: { workflowId, ...tenantWhere },
+    // Phase 1.2 (B2): pilot-independent tenant predicates; a legacy NULL
+    // stamp belongs to its candidate's / employee's tenant.
+    const tid = this.tid();
+    const allEmpAssignments = await this.prisma.employeeWorkflowAssignment.findMany({ // @tenant-reviewed: phase12-workflow-policy
+      where: { workflowId, AND: [employeeAssignmentWhere(tid)] },
       select: { currentStageId: true, status: true },
     });
     const empCountByStage = allEmpAssignments
@@ -1237,7 +1436,7 @@ export class WorkflowService {
           // first stage; this filter was ACTIVE-only and hid every newly
           // assigned candidate from the board. Both values mean "the
           // candidate is currently at this stage", matching line 1138.
-          where: { stageId: stage.id, status: { in: ['ACTIVE', 'IN_PROGRESS'] as any }, assignment: { workflowId, ...tenantWhere } },
+          where: { stageId: stage.id, status: { in: ['ACTIVE', 'IN_PROGRESS'] as any }, assignment: { workflowId, AND: [candidateAssignmentWhere(tid)] } },
           include: {
             assignment: {
               include: {
@@ -1245,7 +1444,7 @@ export class WorkflowService {
               },
             },
             approvals: { orderBy: { createdAt: 'desc' }, take: 1 },
-            notes: { where: { deletedAt: null, isPrivate: false }, orderBy: { createdAt: 'desc' }, take: 3 },
+            notes: { where: WorkflowService.NOTES_BOARD, orderBy: { createdAt: 'desc' }, take: 3 },
           },
           orderBy: { enteredAt: 'asc' },
         });
@@ -1285,114 +1484,62 @@ export class WorkflowService {
 
   async advanceToStage(assignmentId: string, stageId: string, actorId?: string) {
     // Phase 2.62 — parent gate: cross-tenant assignment ids raise NotFound BEFORE any write.
-    await this.findCandidateAssignmentForMutationOrFail(assignmentId); // @tenant-reviewed: phase262-pipeline-transition-pilot
-    const assignment = await this.prisma.candidateWorkflowAssignment.findUnique({
-      where: { id: assignmentId },
-      include: {
-        workflow: {
-          include: {
-            stages: {
-              orderBy: { order: 'asc' },
-              include: { assignedUsers: true },
-            },
-          },
+    const gate = await this.findCandidateAssignmentForMutationOrFail(assignmentId); // @tenant-reviewed: phase262-pipeline-transition-pilot
+    const assignmentTenant = await this.assignmentTenantOf(assignmentId);
+
+    // Phase 1.2 (B5 / B9): read, gate, close the source and open the target in
+    // ONE transaction, serialised per candidate (same lock as assign /
+    // reassign) — two concurrent advances cannot both pass the gate or open
+    // two stages, and a refused advance writes nothing (the "already at
+    // stage" 409 and the approval gate run BEFORE the source is closed).
+    const { assignment, stage, sourceProgress, progress } = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'tw:wf-assign:' + gate.candidateId}, 0))`;
+      const assignment: any = await tx.candidateWorkflowAssignment.findUnique({
+        where: { id: assignmentId },
+        include: {
+          workflow: { include: { stages: { orderBy: { order: 'asc' }, include: { assignedUsers: true } } } },
+          stageProgress: { include: { stage: { include: { assignedUsers: true } }, approvals: true } },
         },
-        stageProgress: { include: { stage: { include: { assignedUsers: true } }, approvals: true } },
-      },
-    });
-    if (!assignment) throw new NotFoundException({ code: 'WORKFLOW.ASSIGNMENT_NOT_FOUND', message: 'Assignment not found' });
-
-    const stage = (assignment.workflow as any).stages.find((s: any) => s.id === stageId);
-    if (!stage) throw new BadRequestException({ code: 'WORKFLOW.STAGE_NOT_IN_WORKFLOW', message: 'Stage does not belong to this workflow' });
-
-    // Guard the CURRENT (source) stage's approval + responsibility
-    // rules before allowing advance. The candidate is advanced FROM
-    // the most recent IN_PROGRESS / ACTIVE stage TO the requested
-    // target stage.
-    const sourceProgress = (assignment as any).stageProgress.find(
-      (p: any) => p.status === 'IN_PROGRESS' || p.status === 'ACTIVE',
-    );
-    if (sourceProgress) {
-      const srcStage = sourceProgress.stage;
-      const srcApprovers   = (srcStage.assignedUsers ?? []).filter((u: any) => u.role === 'APPROVER' || u.role === 'REVIEWER');
-      const srcResponsible = (srcStage.assignedUsers ?? []).filter((u: any) => u.role === 'RESPONSIBLE');
-
-      // Rule 1 — approval gate.
-      //   Empty approver list = "None" → Responsible users advance
-      //     the candidate freely.
-      //   approvalMode = "ALL"  → every listed approver must
-      //     individually approve.
-      //   approvalMode = "ANY"  (default) → at least `minApprovals`
-      //     distinct listed approvers must approve.
-      if (srcApprovers.length > 0) {
-        const approverIds = new Set(srcApprovers.map((u: any) => u.userId));
-        const approvedBy = new Set(
-          (sourceProgress.approvals ?? [])
-            .filter((a: any) =>
-              a.decision === 'APPROVED' &&
-              a.approvedById &&
-              approverIds.has(a.approvedById),
-            )
-            .map((a: any) => a.approvedById),
-        );
-        const mode = String(srcStage.approvalMode ?? 'ANY').toUpperCase();
-        const required = mode === 'ALL'
-          ? srcApprovers.length
-          : Math.max(1, Math.min(Number(srcStage.minApprovals ?? 1) || 1, srcApprovers.length));
-        if (approvedBy.size < required) {
-          throw new ForbiddenException({
-            code: 'WORKFLOW.APPROVAL_PENDING',
-            message:
-              `Stage "${srcStage.name}" is awaiting approval. ` +
-              `${approvedBy.size} of ${required} required approver(s) have approved` +
-              (mode === 'ALL' ? ' (mode: All approvers).' : '.'),
-            params: { stageName: srcStage.name, approved: approvedBy.size, required, mode },
-          });
-        }
-      }
-
-      // Rule 2 — responsibility gate. When the stage is not set to
-      // "Any" and no approvers are assigned, only the RESPONSIBLE
-      // users can advance. When approvers exist the responsibility
-      // gate is skipped (Rule 1 already covered it).
-      const hasApprovers = srcApprovers.length > 0 && srcStage.requiresApproval;
-      if (!hasApprovers && !srcStage.responsibleAny && srcResponsible.length > 0) {
-        const allowed = new Set(srcResponsible.map((u: any) => u.userId));
-        if (!actorId || !allowed.has(actorId)) {
-          throw new ForbiddenException({
-            code: 'WORKFLOW.RESPONSIBLE_ONLY',
-            message: `Only the responsible users assigned to "${srcStage.name}" may advance the candidate.`,
-            params: { stageName: srcStage.name },
-          });
-        }
-      }
-
-      // Close out the source stage so the per-stage history reads
-      // cleanly: source → COMPLETED, then target → IN_PROGRESS below.
-      await this.prisma.candidateStageProgress.update({
-        where: { id: sourceProgress.id },
-        data: { status: 'COMPLETED' as any, completedAt: new Date() },
       });
-    }
+      if (!assignment) throw new NotFoundException({ code: 'WORKFLOW.ASSIGNMENT_NOT_FOUND', message: 'Assignment not found' });
+      if (assignment.status !== 'ACTIVE') {
+        throw new ConflictException({ code: 'WORKFLOW.ASSIGNMENT_NOT_ACTIVE', message: 'Only an active workflow assignment can be advanced' });
+      }
 
-    const existing = await this.prisma.candidateStageProgress.findFirst({
-      where: { assignmentId, stageId, status: { in: ['ACTIVE', 'IN_PROGRESS'] as any } },
-    });
-    if (existing) throw new ConflictException({ code: 'WORKFLOW.ALREADY_AT_STAGE', message: 'Candidate is already active in this stage' });
+      const stage = assignment.workflow.stages.find((s: any) => s.id === stageId);
+      if (!stage) throw new BadRequestException({ code: 'WORKFLOW.STAGE_NOT_IN_WORKFLOW', message: 'Stage does not belong to this workflow' });
+      if (stage.isActive === false) throw new BadRequestException({ code: 'WORKFLOW.STAGE_INACTIVE', message: 'The target stage is inactive' });
 
-    const slaDeadline = stage.slaHours ? new Date(Date.now() + stage.slaHours * 3600 * 1000) : null;
+      const open = (assignment.stageProgress as any[]).filter((p) => OPEN_PROGRESS.includes(String(p.status)));
+      if (open.some((p) => p.stageId === stageId)) {
+        throw new ConflictException({ code: 'WORKFLOW.ALREADY_AT_STAGE', message: 'Candidate is already active in this stage' });
+      }
 
-    const progress = await this.prisma.candidateStageProgress.create({
-      data: {
-        assignmentId,
-        stageId,
-        // IN_PROGRESS once the candidate enters the new stage —
-        // aligns with the initial-assignment semantics.
-        status: 'IN_PROGRESS' as any,
-        slaDeadline: slaDeadline ?? undefined,
-        ...(stage.requiresApproval ? { approvals: { create: { decision: 'PENDING' } } } : {}),
-      },
-      include: { stage: true, approvals: true },
+      // The candidate leaves the stage it is in (ACTIVE / IN_PROGRESS first,
+      // else a BLOCKED one — leaving a blocked stage is gated the same way).
+      const sourceProgress = open.find((p) => ACTIVE_PROGRESS.includes(String(p.status))) ?? open[0] ?? null;
+      if (sourceProgress) {
+        await this.assertMayLeaveStage(sourceProgress, actorId, assignmentTenant);
+        await tx.candidateStageProgress.update({
+          where: { id: sourceProgress.id },
+          data: { status: 'COMPLETED' as any, completedAt: new Date() },
+        });
+      }
+
+      const slaDeadline = stage.slaHours ? new Date(Date.now() + stage.slaHours * 3600 * 1000) : null;
+      const progress = await tx.candidateStageProgress.create({
+        data: {
+          assignmentId,
+          stageId,
+          // IN_PROGRESS once the candidate enters the new stage —
+          // aligns with the initial-assignment semantics.
+          status: 'IN_PROGRESS' as any,
+          slaDeadline: slaDeadline ?? undefined,
+          ...(stage.requiresApproval ? { approvals: { create: { decision: 'PENDING' } } } : {}),
+        },
+        include: { stage: true, approvals: true },
+      });
+      return { assignment, stage, sourceProgress, progress };
     });
 
     if (actorId) {
@@ -1467,32 +1614,70 @@ export class WorkflowService {
 
   async updateProgress(progressId: string, dto: UpdateWorkflowStageProgressDto, actorId?: string) {
     // Phase 2.62 — progress parent gate via assignment.tenantId.
-    const progress = await this.findProgressForMutationOrFail(progressId); // @tenant-reviewed: phase262-pipeline-transition-pilot
-
-    const data: any = { status: dto.status };
-    if (dto.status === 'COMPLETED') data.completedAt = new Date();
-    if (dto.flagged !== undefined) data.flagged = dto.flagged;
-    if (dto.flagReason !== undefined) data.flagReason = dto.flagReason;
-
-    // If completing a non-final stage, check if we should auto-complete assignment
-    const updated = await this.prisma.candidateStageProgress.update({
-      where: { id: progressId },
-      data,
-      include: { stage: true, assignment: true },
-    });
-
-    // If final stage completed, complete the assignment
-    if (dto.status === 'COMPLETED' && (progress.stage as any).isFinal) {
-      await this.prisma.candidateWorkflowAssignment.update({
-        where: { id: (updated as any).assignmentId },
-        data: { status: 'COMPLETED', completedAt: new Date() },
+    const gate = await this.findProgressForMutationOrFail(progressId); // @tenant-reviewed: phase262-pipeline-transition-pilot
+    const status = String(dto?.status ?? '').toUpperCase();
+    if (!(PROGRESS_STATUSES as readonly string[]).includes(status)) {
+      throw new BadRequestException({
+        code: 'WORKFLOW.INVALID_PROGRESS_STATUS',
+        message: `status must be one of ${PROGRESS_STATUSES.join(', ')}`,
+        params: { allowed: PROGRESS_STATUSES.join(', ') },
       });
+    }
+    const candidateId = (await this.prisma.candidateWorkflowAssignment.findUnique({ where: { id: gate.assignmentId }, select: { candidateId: true } }))?.candidateId ?? gate.assignmentId;
+    const assignmentTenant = await this.assignmentTenantOf(gate.assignmentId);
+
+    // Phase 1.2 (B5, SEC-33): PATCH progress is a transition path like
+    // advance. Completing or skipping a stage the candidate is still in
+    // passes THE SAME gate (approvals / responsibility); re-opening a closed
+    // stage is refused while another stage of the assignment is open (one
+    // current stage). One transaction, same per-candidate lock as advance.
+    const { updated, progress } = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'tw:wf-assign:' + candidateId}, 0))`;
+      const progress: any = await tx.candidateStageProgress.findUnique({
+        where: { id: progressId },
+        include: { stage: { include: { assignedUsers: true } }, approvals: true },
+      });
+      if (!progress) throw new NotFoundException({ code: 'WORKFLOW.PROGRESS_NOT_FOUND', message: 'Progress record not found' });
+      const wasOpen = OPEN_PROGRESS.includes(String(progress.status));
+      const leaving = wasOpen && (status === 'COMPLETED' || status === 'SKIPPED');
+      if (leaving) await this.assertMayLeaveStage(progress, actorId, assignmentTenant);
+      if (ACTIVE_PROGRESS.includes(status) && !ACTIVE_PROGRESS.includes(String(progress.status))) {
+        const otherOpen = await tx.candidateStageProgress.count({
+          where: { assignmentId: progress.assignmentId, id: { not: progressId }, status: { in: OPEN_PROGRESS as any } },
+        });
+        if (otherOpen > 0) {
+          throw new ConflictException({ code: 'WORKFLOW.ASSIGNMENT_HAS_OPEN_STAGE', message: 'The candidate is already in another stage of this workflow' });
+        }
+      }
+
+      const data: any = { status };
+      if (status === 'COMPLETED' && progress.status !== 'COMPLETED') data.completedAt = new Date();
+      if (dto.flagged !== undefined) data.flagged = dto.flagged;
+      if (dto.flagReason !== undefined) data.flagReason = dto.flagReason;
+
+      const updated = await tx.candidateStageProgress.update({
+        where: { id: progressId },
+        data,
+        include: { stage: true, assignment: true },
+      });
+
+      // If final stage completed, complete the assignment
+      if (status === 'COMPLETED' && leaving && progress.stage?.isFinal) {
+        await tx.candidateWorkflowAssignment.update({
+          where: { id: (updated as any).assignmentId },
+          data: { status: 'COMPLETED', completedAt: new Date() },
+        });
+      }
+      return { updated, progress };
+    });
+    if (actorId) {
+      await this.auditLog(actorId, 'STAGE_PROGRESS_UPDATE', 'CandidateStageProgress', progressId, { from: progress.status, to: status }); // @tenant-reviewed: phase262-pipeline-audit-log-pilot
     }
 
     // Spec §4.11 — Pipeline: a stage progress was rejected. Audience
     // is the workflow's access users + the source stage RESPONSIBLEs,
     // so anyone tracking the candidate hears about it.
-    if (dto.status === 'REJECTED') {
+    if ((status as string) === 'REJECTED') {
       const assignment = await this.prisma.candidateWorkflowAssignment.findUnique({
         where: { id: (updated as any).assignmentId },
         select: { candidateId: true, workflowId: true },
@@ -1532,19 +1717,31 @@ export class WorkflowService {
 
   // ─── Notes ────────────────────────────────────────────────────────────────
 
+  // Phase 1.2 (B7, REV-035 / SEC-09 L5): a note inherits the tenant of its
+  // progress → assignment; add and delete pass the same tenant gate as every
+  // other progress mutation (RBAC unchanged: WRITE roles + workflow:create /
+  // workflow:delete). Who may delete whose note is BD-32 (pending): unchanged.
   async addNote(progressId: string, dto: CreateStageNoteDto, actorId?: string) {
-    const progress = await this.prisma.candidateStageProgress.findUnique({ where: { id: progressId } });
-    if (!progress) throw new NotFoundException({ code: 'WORKFLOW.PROGRESS_NOT_FOUND', message: 'Progress record not found' });
-    return this.prisma.candidateStageNote.create({
+    await this.findProgressForMutationOrFail(progressId); // @tenant-reviewed: phase12-workflow-policy
+    const note = await this.prisma.candidateStageNote.create({
       data: { progressId, content: dto.content, isPrivate: dto.isPrivate ?? false, authorId: actorId },
       include: { author: { select: { id: true, firstName: true, lastName: true } } },
     });
+    if (actorId) {
+      await this.auditLog(actorId, 'CREATE', 'CandidateStageNote', note.id, { progressId, isPrivate: note.isPrivate }); // @tenant-reviewed: phase262-pipeline-audit-log-pilot
+    }
+    return note;
   }
 
   async deleteNote(noteId: string, actorId?: string) {
-    const note = await this.prisma.candidateStageNote.findUnique({ where: { id: noteId } });
+    const note = await this.prisma.candidateStageNote.findFirst({ // @tenant-reviewed: phase12-workflow-policy
+      where: { id: noteId, deletedAt: null, progress: { assignment: candidateAssignmentWhere(this.tid()) } },
+    });
     if (!note) throw new NotFoundException({ code: 'WORKFLOW.NOTE_NOT_FOUND', message: 'Note not found' });
     await this.prisma.candidateStageNote.update({ where: { id: noteId }, data: { deletedAt: new Date() } });
+    if (actorId) {
+      await this.auditLog(actorId, 'DELETE', 'CandidateStageNote', noteId, { progressId: note.progressId }); // @tenant-reviewed: phase262-pipeline-audit-log-pilot
+    }
     return { message: 'Note deleted' };
   }
 
@@ -1606,13 +1803,18 @@ export class WorkflowService {
 
   async submitApproval(progressId: string, dto: CreateStageApprovalDto, actorId?: string) {
     // Phase 2.62 — progress parent gate via assignment.tenantId.
-    await this.findProgressForMutationOrFail(progressId); // @tenant-reviewed: phase262-pipeline-transition-pilot
+    const gate = await this.findProgressForMutationOrFail(progressId); // @tenant-reviewed: phase262-pipeline-transition-pilot
     const progress = await this.prisma.candidateStageProgress.findUnique({
       where: { id: progressId },
       include: { stage: { include: { assignedUsers: true } } },
     });
     if (!progress) throw new NotFoundException({ code: 'WORKFLOW.PROGRESS_NOT_FOUND', message: 'Progress record not found' });
     if (!(progress.stage as any).requiresApproval) throw new BadRequestException({ code: 'WORKFLOW.APPROVAL_NOT_REQUIRED', message: 'This stage does not require approval' });
+    // Phase 1.2 (B5): a decision is recorded only on a stage the candidate is
+    // still in — never on a closed (completed / skipped) progress.
+    if (!OPEN_PROGRESS.includes(String(progress.status))) {
+      throw new ConflictException({ code: 'WORKFLOW.PROGRESS_NOT_OPEN', message: 'This stage is already closed for the candidate' });
+    }
 
     // Only users assigned with role APPROVER (or legacy REVIEWER)
     // may submit approval decisions. Responsible-only users can
@@ -1625,6 +1827,13 @@ export class WorkflowService {
         message: `You are not an approver for "${(progress.stage as any).name}". Only assigned approvers may approve this stage.`,
         params: { stageName: (progress.stage as any).name },
       });
+    }
+    // Phase 1.2 (B6, SEC-34 / SEC-28): the approver must be a CURRENT member of
+    // the assignment's tenant — being listed is not enough (a legacy list may
+    // hold a foreign or since-removed user; new lists are validated on write).
+    const assignmentTenant = await this.assignmentTenantOf(gate.assignmentId);
+    if (!actorId || (assignmentTenant && !(await tenantMemberIds(this.legacyPrisma, assignmentTenant, [actorId])).has(actorId))) {
+      throw new ForbiddenException({ code: 'WORKFLOW.APPROVER_NOT_TENANT_MEMBER', message: 'Only a member of the candidate\'s tenant may approve this stage' });
     }
 
     // Upsert approval for this actor on this progress
@@ -1646,8 +1855,12 @@ export class WorkflowService {
   // ─── WorkflowStage Detail ─────────────────────────────────────────────────
 
   async getWorkflowStageDetails(stageId: string) {
-    const stage = await this.prisma.workflowStage.findUnique({
-      where: { id: stageId },
+    // Phase 1.2 (B2, SEC-09 L3): the stage's workflow must be readable by the
+    // caller (own tenant or a global template), and only the caller's
+    // tenant's people are listed in it.
+    const tid = this.tid();
+    const stage = await this.prisma.workflowStage.findFirst({ // @tenant-reviewed: phase12-workflow-policy
+      where: { id: stageId, workflow: { deletedAt: null, ...this.workflowReadWhere() } },
       include: {
         requiredDocs: { include: { documentType: { select: { id: true, name: true, category: true } } } },
         assignedUsers: { include: { user: { select: { id: true, firstName: true, lastName: true, email: true } } } },
@@ -1670,7 +1883,7 @@ export class WorkflowService {
     const ACTIVE_STAGE_STATUSES = ['ACTIVE', 'IN_PROGRESS'] as any;
     const [progressItems, employeeAssignments] = await Promise.all([
       this.prisma.candidateStageProgress.findMany({
-        where: { stageId, status: { in: ACTIVE_STAGE_STATUSES } },
+        where: { stageId, status: { in: ACTIVE_STAGE_STATUSES }, assignment: candidateAssignmentWhere(tid) },
         include: {
           assignment: {
             include: {
@@ -1687,6 +1900,7 @@ export class WorkflowService {
             include: { approvedBy: { select: { id: true, firstName: true, lastName: true } } },
           },
           notes: {
+            where: WorkflowService.NOTES_NOT_DELETED,
             orderBy: { createdAt: 'desc' },
             take: 5,
             include: { author: { select: { id: true, firstName: true, lastName: true } } },
@@ -1697,7 +1911,7 @@ export class WorkflowService {
       // Active employees whose currentStageId === this stage
       // Note: filter status in JS to avoid Prisma enum/text cast issue with pg adapter
       this.prisma.employeeWorkflowAssignment.findMany({
-        where: { currentStageId: stageId },
+        where: { currentStageId: stageId, AND: [employeeAssignmentWhere(tid)] },
         include: {
           employee: {
             select: {
@@ -1898,18 +2112,20 @@ export class WorkflowService {
 
   async getWorkflowStats(workflowId: string) {
     await this.getWorkflow(workflowId);
-    const tenantWhere = this.scope().tenantWhere(); // @tenant-reviewed: phase261-pipeline-pilot-scope
+    const tid = this.tid(); // @tenant-reviewed: phase12-workflow-policy
+    const cw = candidateAssignmentWhere(tid);
+    const ew = employeeAssignmentWhere(tid);
     const [candidateActive, candidateCompleted, flaggedCount, slaBreached, empAssignments] = await Promise.all([
-      this.prisma.candidateWorkflowAssignment.count({ where: { workflowId, status: 'ACTIVE',    ...tenantWhere } }), // @tenant-reviewed: phase261-pipeline-pilot-scope
-      this.prisma.candidateWorkflowAssignment.count({ where: { workflowId, status: 'COMPLETED', ...tenantWhere } }), // @tenant-reviewed: phase261-pipeline-pilot-scope
+      this.prisma.candidateWorkflowAssignment.count({ where: { workflowId, status: 'ACTIVE',    AND: [cw] } }), // @tenant-reviewed: phase261-pipeline-pilot-scope
+      this.prisma.candidateWorkflowAssignment.count({ where: { workflowId, status: 'COMPLETED', AND: [cw] } }), // @tenant-reviewed: phase261-pipeline-pilot-scope
       // status filter accepts both ACTIVE and IN_PROGRESS — see comment in
       // getWorkflowStageDetails. Stays in sync with the stage details view
       // so badge counts and the in-stage roster never disagree.
-      this.prisma.candidateStageProgress.count({ where: { assignment: { workflowId, ...tenantWhere }, flagged: true, status: { in: ['ACTIVE', 'IN_PROGRESS'] as any } } }), // @tenant-reviewed: phase261-pipeline-pilot-scope
-      this.prisma.candidateStageProgress.count({ where: { assignment: { workflowId, ...tenantWhere }, status: { in: ['ACTIVE', 'IN_PROGRESS'] as any }, slaDeadline: { lt: new Date() } } }), // @tenant-reviewed: phase261-pipeline-pilot-scope
+      this.prisma.candidateStageProgress.count({ where: { assignment: { workflowId, AND: [cw] }, flagged: true, status: { in: ['ACTIVE', 'IN_PROGRESS'] as any } } }), // @tenant-reviewed: phase261-pipeline-pilot-scope
+      this.prisma.candidateStageProgress.count({ where: { assignment: { workflowId, AND: [cw] }, status: { in: ['ACTIVE', 'IN_PROGRESS'] as any }, slaDeadline: { lt: new Date() } } }), // @tenant-reviewed: phase261-pipeline-pilot-scope
       // Fetch employee assignments and filter in JS (avoid enum/text cast issue)
       this.prisma.employeeWorkflowAssignment.findMany({ // @tenant-reviewed: phase261-pipeline-pilot-scope
-        where: { workflowId, ...tenantWhere },
+        where: { workflowId, AND: [ew] },
         select: { status: true },
       }),
     ]);

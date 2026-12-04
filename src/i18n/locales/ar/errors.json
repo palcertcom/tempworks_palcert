@@ -178,7 +178,16 @@
     "APPROVAL_NOT_REQUIRED": "This stage does not require approval.",
     "APPROVAL_PENDING": "Stage \"{{stageName}}\" is awaiting approval. {{approved}} of {{required}} required approver(s) have approved.",
     "RESPONSIBLE_ONLY": "Only the responsible users assigned to \"{{stageName}}\" may advance the candidate.",
-    "NOT_AN_APPROVER": "You are not an approver for \"{{stageName}}\". Only assigned approvers may approve this stage."
+    "NOT_AN_APPROVER": "You are not an approver for \"{{stageName}}\". Only assigned approvers may approve this stage.",
+    "GLOBAL_TEMPLATE_READ_ONLY": "لا يمكن تعديل قوالب سير العمل العامة إلا من قبل مسؤول المنصة.",
+    "USER_NOT_TENANT_MEMBER": "يجب أن يكون كل مستخدم معيَّن عضوًا نشطًا في مؤسسة سير العمل.",
+    "TENANT_MISMATCH": "المرشح وسير العمل ينتميان إلى مؤسستين مختلفتين.",
+    "ASSIGNMENT_NOT_ACTIVE": "لا يمكن نقل إلا إسناد سير عمل نشط إلى مرحلة تالية.",
+    "STAGE_INACTIVE": "المرحلة المحددة غير نشطة.",
+    "INVALID_PROGRESS_STATUS": "حالة المرحلة غير صالحة.",
+    "ASSIGNMENT_HAS_OPEN_STAGE": "المرشح موجود بالفعل في مرحلة أخرى من سير العمل هذا.",
+    "PROGRESS_NOT_OPEN": "هذه المرحلة مغلقة بالفعل لهذا المرشح.",
+    "APPROVER_NOT_TENANT_MEMBER": "لا يحق اعتماد هذه المرحلة إلا لعضو في مؤسسة المرشح."
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",
