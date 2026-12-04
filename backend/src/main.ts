@@ -9,6 +9,8 @@ import { join } from 'path';
 import { mkdirSync } from 'fs';
 import { Client } from 'pg';
 import { resolvePoolSsl } from '../prisma/pg-ssl';
+import { ConfigModule } from '@nestjs/config';
+import { AuthConfigError, getAuthConfig } from './auth/auth-config';
 
 // Same TLS policy as every other database connection (prisma/pg-ssl.ts).
 const resolveStartupSsl = resolvePoolSsl;
@@ -643,6 +645,21 @@ class AllExceptionsFilter implements ExceptionFilter {
 }
 
 async function bootstrap() {
+  // Phase 1.1-A (SEC-23): refuse to start without valid, independent JWT
+  // secrets — before any database work. There is no bypass. The .env file
+  // (if any) is loaded by ConfigModule first; values are never printed.
+  await ConfigModule.envVariablesLoaded;
+  try {
+    getAuthConfig();
+  } catch (err) {
+    if (err instanceof AuthConfigError) {
+      new Logger('AuthConfig').error(`${err.message}\nThe server will not start. See docs/software2-improvements/18-AUTH-DEPLOYMENT-AND-SAFE-ROLLBACK.md.`);
+      process.exitCode = 1;
+      return;
+    }
+    throw err;
+  }
+
   await runStartupMigrations();
 
   const app = await NestFactory.create(AppModule, { logger: ['error', 'warn', 'log'] });

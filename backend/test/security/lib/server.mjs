@@ -47,6 +47,7 @@ export function serverEnv({ port, db = 'main', extra = {} } = {}) {
     DATABASE_URL: url,
     JWT_SECRET: creds.SECFIX_JWT_SECRET,
     JWT_REFRESH_SECRET: creds.SECFIX_JWT_REFRESH_SECRET,
+    JWT_REFRESH_DIGEST_SECRET: creds.SECFIX_JWT_REFRESH_DIGEST_SECRET,
     UPLOAD_STORAGE_DRIVER: 'local',
     FRONTEND_URL: LOCAL_TEST_ORIGIN,
     NODE_OPTIONS: `--require ${GUARD}`,

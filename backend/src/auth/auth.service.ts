@@ -1,4 +1,5 @@
 import {
+  Inject,
   Injectable,
   UnauthorizedException,
   BadRequestException,
@@ -12,6 +13,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { PlatformAdminAccessService } from '../saas/platform-admin/platform-admin-access.service';
 import { AuditLogService } from '../logs/audit-log.service';
 import { EmailService } from '../email/email.service';
+import { AUTH_CONFIG, AuthConfig } from './auth-config';
 
 // ---------------------------------------------------------------------------
 // Date helpers (plain JS — no date-fns dependency required)
@@ -35,6 +37,7 @@ export class AuthService {
     // Phase 3.9 — authority now resolved from PlatformAdmin only.
     // @tenant-reviewed: phase390-platform-admin-only-authority
     private platformAdminAccess: PlatformAdminAccessService,
+    @Inject(AUTH_CONFIG) private authConfig: AuthConfig,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -350,7 +353,8 @@ export class AuthService {
       data: { consumedAt: new Date() },
     });
 
-    const code = String(Math.floor(100000 + Math.random() * 900000)); // 6-digit
+    // Phase 1.1-A (SEC-23): CSPRNG, uniform over 100000..999999.
+    const code = String(crypto.randomInt(100000, 1000000)); // 6-digit
     const codeHash = await bcrypt.hash(code, 10);
     const expiresAt = addMinutes(new Date(), 10);
 
@@ -1156,12 +1160,12 @@ export class AuthService {
 
     const [accessToken, refreshToken] = await Promise.all([
       this.jwtService.signAsync(payload, {
-        secret: process.env.JWT_SECRET || 'default-secret-change-in-prod',
-        expiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '15m',
+        secret: this.authConfig.accessSecret,
+        expiresIn: this.authConfig.accessExpiresIn,
       }),
       this.jwtService.signAsync(payload, {
-        secret: process.env.JWT_REFRESH_SECRET || 'default-refresh-secret-change-in-prod',
-        expiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
+        secret: this.authConfig.refreshSecret,
+        expiresIn: this.authConfig.refreshExpiresIn,
       }),
     ]);
 

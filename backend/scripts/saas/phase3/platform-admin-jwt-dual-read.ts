@@ -30,6 +30,7 @@ import { autoLoadEnv, formatDatabaseUrlMissingMessage } from './../phase1/reconc
 import { PrismaService } from '../../../src/prisma/prisma.service';
 import { PlatformAdminAccessService } from '../../../src/saas/platform-admin/platform-admin-access.service';
 import { JwtStrategy } from '../../../src/auth/strategies/jwt.strategy';
+import { harnessAuthConfig } from './harness-auth-config';
 
 autoLoadEnv(__filename);
 
@@ -126,7 +127,7 @@ async function main(): Promise<void> {
   const prisma = new PrismaService();
   try {
     const counting = new CountingAccess(prisma);
-    const strategy = new JwtStrategy(prisma, counting);
+    const strategy = new JwtStrategy(prisma, counting, harnessAuthConfig());
 
     // Phase 3.9 — `Agency.isSystem` column dropped; uLegacy now stamps false
     // because it has no PlatformAdmin row.
@@ -150,7 +151,7 @@ async function main(): Promise<void> {
     // column dropped). Service always answers PlatformAdmin-only.
     process.env.PLATFORM_ADMIN_DUAL_READ_ENABLED = 'false';
     const legacyOnlyAccess = new PlatformAdminAccessService(prisma);
-    const legacyStrategy = new JwtStrategy(prisma, legacyOnlyAccess);
+    const legacyStrategy = new JwtStrategy(prisma, legacyOnlyAccess, harnessAuthConfig());
     process.env.PLATFORM_ADMIN_DUAL_READ_ENABLED = 'true';
     const r5 = await legacyStrategy.validate({ sub: ID.uNewOnly });
     const r5b = await legacyStrategy.validate({ sub: ID.uLegacy });

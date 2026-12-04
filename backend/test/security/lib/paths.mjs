@@ -42,6 +42,7 @@ export function generateCredentials() {
     SECFIX_DB_PASSWORD: secret(),
     SECFIX_JWT_SECRET: secret(48),
     SECFIX_JWT_REFRESH_SECRET: secret(48),
+    SECFIX_JWT_REFRESH_DIGEST_SECRET: secret(48), // test-only, independent (SEC-23/SEC-27)
     SECFIX_ADMIN_EMAIL: 'platform.admin@secfix.test',
     SECFIX_ADMIN_PASSWORD: `Pa1!${secret(18)}`,
     SECFIX_USER_PASSWORD: `Us1!${secret(18)}`,

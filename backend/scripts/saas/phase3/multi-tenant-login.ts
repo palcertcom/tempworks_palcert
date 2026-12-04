@@ -31,6 +31,7 @@ import { ConfigService } from '@nestjs/config';
 import { AuditLogService } from '../../../src/logs/audit-log.service';
 import { EmailService } from '../../../src/email/email.service';
 import { PlatformAdminAccessService } from '../../../src/saas/platform-admin/platform-admin-access.service';
+import { harnessAuthConfig } from './harness-auth-config';
 
 autoLoadEnv(__filename);
 
@@ -121,7 +122,7 @@ async function main(): Promise<void> {
     const audit = { log: async () => undefined } as unknown as AuditLogService;
     const email = { sendApplicationConfirmation: async () => undefined } as unknown as EmailService;
     const platformAccess = new PlatformAdminAccessService(prisma);
-    const auth = new AuthService(prisma, jwt, config, audit, email, platformAccess);
+    const auth = new AuthService(prisma, jwt, config, audit, email, platformAccess, harnessAuthConfig());
     const tenants = new TenantsService(prisma);
 
     // 1 — schema reachable

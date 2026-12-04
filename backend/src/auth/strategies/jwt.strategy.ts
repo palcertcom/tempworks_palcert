@@ -1,10 +1,11 @@
 import {
-  Injectable, UnauthorizedException, ServiceUnavailableException, Logger,
+  Inject, Injectable, UnauthorizedException, ServiceUnavailableException, Logger,
 } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PlatformAdminAccessService } from '../../saas/platform-admin/platform-admin-access.service';
+import { AUTH_CONFIG, AuthConfig } from '../auth-config';
 
 /**
  * True when an error is a database *connectivity* failure (server
@@ -33,11 +34,13 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     // service answers exclusively from `PlatformAdmin`.
     // Tag: phase390-platform-admin-only-authority
     private platformAdminAccess: PlatformAdminAccessService,
+    @Inject(AUTH_CONFIG) authConfig: AuthConfig,
   ) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: process.env.JWT_SECRET || 'default-secret-change-in-prod',
+      // Phase 1.1-A (SEC-23): validated secret, no default.
+      secretOrKey: authConfig.accessSecret,
     });
   }
 
