@@ -227,6 +227,22 @@ The complete register after Phase 1.3 — status, code evidence, behavioural evi
 
 The security suite has **no** remaining expected failures (0 XFAIL). That does not make the system secure in production: see `36` (zero XFAIL is not complete security).
 
+### Phase 2 status (`38` – `41`)
+
+Phase 2 was functional development; its security work was bounded to the review items REV-045 – REV-049 (`40`). The register is still `36` §1, now with SEC-35.
+
+| Item | Status after Phase 2 | Change | Tests |
+|---|---|---|---|
+| REV-045 (SEC-08 follow-up) | **CLOSED_IN_CODE** | Report rows whose stored tenant conflicts with the owner's tenant are excluded from primary and joined rows | `REP-TENANT-CONFLICT-01` – `-03` |
+| REV-046 (SEC-06 follow-up) | **CLOSED_IN_CODE** | Notification subject resolution with explicit outcomes; unresolved or conflicting subjects notify nobody | `notification-subject.selftest.mjs` (7); legacy `notifications-isolation` cases 9, 11 |
+| REV-047 (SEC-03 / SEC-07 residue) | **CLOSED_IN_CODE for finance, vehicles, workshops, maintenance, job ads** | Strict caller predicates; five real defects fixed (cross-tenant finance update and create, tenantless sessions listing every tenant, unscoped workshop / maintenance detail, unscoped job ads) | `ISO-*` (file 28) |
+| REV-048 (SEC-21 follow-up) | **CLOSED_IN_CODE** (guard) | Static mutation-body guard in the suite; three unsafe bodies fixed (public and staff applicant create, workflow-stage update) | `MASS-*`, guard self-test |
+| REV-049 (dependencies) | OPEN | Inventory re-verified, unchanged; framework upgrade needs BD-14 | `11` §6 |
+| SEC-03 / SEC-07 | PARTIALLY_REMEDIATED | The finance / fleet / job-ads residue now has production-mode HTTP isolation tests and refuses tenantless non-platform sessions; BD-45 (tenant-less session semantics) is still pending | `ISO-*-NOTENANT-01` |
+| **SEC-35 (new)** | **OPEN — release blocker** | Attendance payroll locks are not tenant-scoped: a tenant can lock and unlock another tenant's payroll month and sees the locking user's name and e-mail. Confirmed at runtime; not fixed (needs BD-41 and the B4 index migration; a migration-free mitigation is the first recommended Phase 3 item) | Runtime probe, not committed (`40` §8) |
+
+Phase 2's functional changes added protections that the suite now checks: owner fields cannot be changed through verify / reject, revert needs its own permission (`documents:revert-verification`), document return contexts accept internal routes only and are cleared on logout, login and tenant switch, and the preview uses the protected streaming endpoint (no public file URLs). Totals: 494 tests, 483 PASS, 11 OBSERVED, 0 XFAIL, 0 FAIL (`39` §1). Zero XFAIL still is not complete security (`36`).
+
 ### 4.1 Workflow-specific (TW-024) summary
 
 The 12 workflow/pipeline paths (L1–L12) are detailed in `02` § TW-024 and its security addendum. Shared templates (`Workflow.tenantId NULL`) must stay readable and usable by every tenant (decision BD-06), while tenant-specific configuration and candidate execution (assignments, progress, approvals, notes) must be scoped to the owning tenant. Today neither distinction is enforced in production. **Phase 1.2:** both are enforced in code on the branch by the `WorkflowAccessPolicy`, pilot off (`28`, `29`). Global templates stay readable and assignable, and tenants can no longer modify them (BD-06 itself is still pending). Not deployed.

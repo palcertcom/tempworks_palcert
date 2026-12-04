@@ -48,8 +48,9 @@ Columns: **status**; **code evidence** (where the control lives); **behavioural 
 | SEC-32 | CLOSED_IN_CODE | Alert update within the caller's alert scope | `COMP-ALERT-UPDATE-CROSS-01` | — | Deployment | No |
 | SEC-33 | CLOSED_IN_CODE | One transition gate; atomic approvals (REV-042) | `WF-APPROVAL-BYPASS-COMPLETE-01`, `WF-PROGRESS-SKIP-GATE-01`, `REV042-*` | Stage rules (BD-31) | BD-31 | No |
 | SEC-34 | CLOSED_IN_CODE | Approvers checked at configuration and counted only as current members | `WF-APPROVER-CONFIG-FOREIGN-01`, `WF-APPROVE-XTENANT-*` | Legacy foreign approver lists fail closed until corrected (data) | BD-09 family | No |
+| **SEC-35** (new, Phase 2) | **OPEN** | — (attendance lock routes pass no caller; locks stored without a tenant when the pilot is off) | Runtime probe in the production-mode fixture, not committed (`40` §8) | Tenant stamping and caller scoping of lock / list / unlock; `lockedBy` disclosed across tenants | BD-41; B4 index migration (separate approval) | **Yes** |
 
-Totals (34): CLOSED_IN_CODE 26; PARTIALLY_REMEDIATED 6 (SEC-03, 07, 13, 16, 21, 24); OPEN 2 (SEC-17, SEC-26). SEC-01's dependency on BD-45 is counted under SEC-03. No item is BLOCKED in code; the release blockers are decisions and operations (§2). Phase 1.3 moved SEC-06, 08, 10, 22, 25, 29 and 30 to CLOSED_IN_CODE (they were OPEN or PARTIALLY_REMEDIATED after Phase 1.2, `04`).
+Totals (35, after Phase 2): CLOSED_IN_CODE 26; OPEN 3 with SEC-35 (below). Totals (34) after Phase 1.3: CLOSED_IN_CODE 26; PARTIALLY_REMEDIATED 6 (SEC-03, 07, 13, 16, 21, 24); OPEN 2 (SEC-17, SEC-26). SEC-01's dependency on BD-45 is counted under SEC-03. No item is BLOCKED in code; the release blockers are decisions and operations (§2). Phase 1.3 moved SEC-06, 08, 10, 22, 25, 29 and 30 to CLOSED_IN_CODE (they were OPEN or PARTIALLY_REMEDIATED after Phase 1.2, `04`).
 
 ### 1.1 Focus items (Section 4 of the authorization)
 
@@ -71,6 +72,7 @@ Totals (34): CLOSED_IN_CODE 26; PARTIALLY_REMEDIATED 6 (SEC-03, 07, 13, 16, 21, 
 5. **BD-07** — decision on permission revocation semantics (SEC-17).
 6. **Dependencies** — `11` §6: request-exposed packages (`multer`, `path-to-regexp`, `body-parser` via `@nestjs/platform-express`) need a separately approved framework upgrade (BD-14).
 7. **Deployment runbooks** — `18` (auth), `26` (storage); refresh tokens issued before the release become invalid (`18`).
+8. **SEC-35** (new in Phase 2) — attendance payroll locks are not tenant-scoped (`40` §8); needs BD-41 and a migration for the full fix; a migration-free mitigation is recommended first.
 
 ## 3. SEC-16 operator checklist (not executed — separately authorised operation)
 
@@ -103,3 +105,16 @@ BD-02 and BD-09 remain pending and are not decided by this checklist.
 - Remove localhost development passwords from historical docs and seed comments (SEC-26 c).
 - The dependency maintenance item of `11` §6 (BD-14).
 - Update the attendance and audit-log legacy DB harnesses to the Phase 1.3 semantics (caller / session scope), and repair the pre-existing notification and audit-log-tenancy harness fixtures (`35` §4.3). Their divergences are intentional, not regressions; the HTTP suite covers the behaviour.
+
+## 7. Phase 2 update (`38` – `41`)
+
+Phase 2 (functional development) did not reopen the security programme; its security scope was REV-045 – REV-049 (`40`). Effect on this gate:
+
+- **Suite**: 494 declared, 483 PASS, 11 OBSERVED, **0 XFAIL**, 0 FAIL, 0 XPASS (`39` §1). The header row above is the Phase 1.3 figure.
+- **New release blocker SEC-35** (§1 register, §2 item 8). Not fixed in Phase 2: Package E was bounded, and the full fix needs BD-41 and a migration.
+- **SEC-03 / SEC-07**: the finance, vehicles, workshops, maintenance and job-ads residue now has production-mode HTTP isolation tests; five real defects were fixed (REV-047). Status stays PARTIALLY_REMEDIATED because BD-45 is pending; tenantless non-platform sessions are now refused in those modules rather than given every tenant's rows.
+- **SEC-08**: conflicting stored-tenant / ownership rows are excluded from reports (REV-045).
+- **SEC-06**: notification subjects that cannot be resolved notify nobody (REV-046).
+- **SEC-21**: the structural guard of §5 exists (REV-048, run in the suite); three unsafe bodies fixed, including the public applicant form. 47 reviewed allowlisted bodies remain; status stays PARTIALLY_REMEDIATED.
+- **§5 maintenance proposals**: guard — done; HTTP isolation tests — done; legacy harnesses — done (all 22 pass, `40` §7); SEC-26 c and the dependency item (BD-14, REV-049) — open.
+- **Release blockers otherwise unchanged**: BD-02, BD-07, BD-09, BD-14, BD-44, BD-45, BD-48, SEC-16 (operator checklist), real provider-bucket verification and final operational validation remain pending and are not approved by the Phase 2 authorization.
