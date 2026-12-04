@@ -155,7 +155,8 @@
     "PUBLIC_UPLOAD_NOT_AUTHORIZED": "هذا الرفع غير مصرح به لهذا الطلب. يرجى إرسال الطلب مرة أخرى.",
     "PUBLIC_UPLOAD_LIMIT": "تم بلوغ الحد الأقصى للرفع لهذا الطلب.",
     "CONTENT_TYPE_MISMATCH": "محتوى الملف لا يطابق نوع ملف مقبولًا.",
-    "PUBLIC_PHOTO_ALREADY_SET": "تم رفع صورة الطلب مسبقًا."
+    "PUBLIC_PHOTO_ALREADY_SET": "تم رفع صورة الطلب مسبقًا.",
+    "SEARCH_TOO_BROAD": "البحث يطابق عددًا كبيرًا جدًا من الأشخاص. يرجى إدخال جزء أكبر من الاسم."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",

@@ -2396,7 +2396,7 @@
       },
       "uploadDocument": "Upload Document",
       "clearFilters": "Clear filters",
-      "searchPh": "Search name, doc number, business ID, issuer…",
+      "searchPh": "Search owner name, document name, doc number, business ID, issuer…",
       "docIdPh": "Doc ID (e.g. DOCC2026…)",
       "docNumPh": "Physical doc number",
       "ownerPh": "Owner name / ID",

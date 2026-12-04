@@ -113,7 +113,8 @@
     "PUBLIC_UPLOAD_NOT_AUTHORIZED": "This upload is not authorized for the application. Please submit the application again.",
     "PUBLIC_UPLOAD_LIMIT": "The upload limit for this application has been reached.",
     "CONTENT_TYPE_MISMATCH": "The file content does not match an accepted file type.",
-    "PUBLIC_PHOTO_ALREADY_SET": "The application photo has already been uploaded."
+    "PUBLIC_PHOTO_ALREADY_SET": "The application photo has already been uploaded.",
+    "SEARCH_TOO_BROAD": "The search matches too many people. Please enter more of the name."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",

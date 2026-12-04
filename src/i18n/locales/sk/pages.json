@@ -2424,7 +2424,7 @@
       },
       "uploadDocument": "Nahrať dokument",
       "clearFilters": "Vyčistiť filtre",
-      "searchPh": "Hľadať podľa názvu, čísla dokumentu, IČO, vydavateľa…",
+      "searchPh": "Hľadať meno vlastníka, názov dokumentu, číslo, obchodné ID, vydavateľa…",
       "docIdPh": "ID dokumentu (napr. DOCC2026…)",
       "docNumPh": "Fyzické číslo dokumentu",
       "ownerPh": "Meno / ID vlastníka",

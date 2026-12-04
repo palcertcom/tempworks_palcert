@@ -155,7 +155,8 @@
     "PUBLIC_UPLOAD_NOT_AUTHORIZED": "Toto nahrávanie nie je pre žiadosť povolené. Odošlite žiadosť znova.",
     "PUBLIC_UPLOAD_LIMIT": "Dosiahol sa limit nahrávania pre túto žiadosť.",
     "CONTENT_TYPE_MISMATCH": "Obsah súboru nezodpovedá povolenému typu súboru.",
-    "PUBLIC_PHOTO_ALREADY_SET": "Fotografia k žiadosti už bola nahraná."
+    "PUBLIC_PHOTO_ALREADY_SET": "Fotografia k žiadosti už bola nahraná.",
+    "SEARCH_TOO_BROAD": "Vyhľadávaniu zodpovedá príliš veľa osôb. Zadajte prosím viac z mena."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",

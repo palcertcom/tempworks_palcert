@@ -155,7 +155,8 @@
     "PUBLIC_UPLOAD_NOT_AUTHORIZED": "Dieser Upload ist für die Bewerbung nicht autorisiert. Bitte senden Sie die Bewerbung erneut.",
     "PUBLIC_UPLOAD_LIMIT": "Das Upload-Limit für diese Bewerbung ist erreicht.",
     "CONTENT_TYPE_MISMATCH": "Der Dateiinhalt entspricht keinem zulässigen Dateityp.",
-    "PUBLIC_PHOTO_ALREADY_SET": "Das Bewerbungsfoto wurde bereits hochgeladen."
+    "PUBLIC_PHOTO_ALREADY_SET": "Das Bewerbungsfoto wurde bereits hochgeladen.",
+    "SEARCH_TOO_BROAD": "Die Suche trifft auf zu viele Personen zu. Bitte geben Sie mehr vom Namen ein."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",

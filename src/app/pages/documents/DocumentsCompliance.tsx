@@ -31,6 +31,7 @@ import { Checkbox } from '../../components/ui/checkbox';
 import { useTenantSyncVersion } from '../../contexts/TenantSyncContext';
 import { useSuperUserTenantFilter } from '../../hooks/useSuperUserTenantFilter';
 import { TenantFilterSelect } from '../../components/ui/tenant-filter-select';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 
 
 
@@ -197,39 +198,60 @@ export function DocumentsCompliance() {
   }, []);
 
   // ── Fetch documents ───────────────────────────────────────────────────────
+  // Phase 2 (TW-001, BD-15/16): every filter is applied by the server before
+  // pagination (search incl. owner name, owner, verifier, compliance, issue
+  // dates — formerly filtered on the current page only). Free-text inputs
+  // are debounced; a response for an older filter combination is ignored.
+  const qSearch   = useDebouncedValue(search);
+  const qOwner    = useDebouncedValue(ownerFilter);
+  const qVerifier = useDebouncedValue(verifierFilter);
+  const qDocId    = useDebouncedValue(docIdFilter);
+  const qDocNum   = useDebouncedValue(docNumFilter);
+  const requestSeq = useRef(0);
+
   const load = useCallback(async (p = 1) => {
+    const seq = ++requestSeq.current;
     setLoading(true);
     try {
       const useServerSort = SERVER_SORT_FIELDS.includes(sortBy);
       const params: Record<string, any> = tenant.applyToParams({
         page: p, limit,
         ...(useServerSort ? { sortBy, sortOrder } : { sortBy: 'createdAt', sortOrder: 'desc' }),
-        ...(search       ? { search }                         : {}),
-        ...(statusFilter ? { status: statusFilter }           : {}),
-        ...(typeFilter   ? { documentTypeId: typeFilter }     : {}),
-        ...(entityTypeF  ? { entityType: entityTypeF }        : {}),
-        ...(docIdFilter  ? { docId: docIdFilter }             : {}),
-        ...(docNumFilter ? { documentNumber: docNumFilter }   : {}),
-        ...(expFrom      ? { expiryDateFrom: expFrom }        : {}),
-        ...(expTo        ? { expiryDateTo:   expTo }          : {}),
+        ...(qSearch.trim()   ? { search: qSearch }                 : {}),
+        ...(statusFilter     ? { status: statusFilter }            : {}),
+        ...(typeFilter       ? { documentTypeId: typeFilter }      : {}),
+        ...(entityTypeF      ? { entityType: entityTypeF }         : {}),
+        ...(qDocId.trim()    ? { docId: qDocId.trim() }            : {}),
+        ...(qDocNum.trim()   ? { documentNumber: qDocNum.trim() }  : {}),
+        ...(qOwner.trim()    ? { ownerSearch: qOwner }             : {}),
+        ...(qVerifier.trim() ? { verifierSearch: qVerifier }       : {}),
+        ...(complianceFilter ? { compliance: complianceFilter }    : {}),
+        ...(expFrom          ? { expiryDateFrom: expFrom }         : {}),
+        ...(expTo            ? { expiryDateTo:   expTo }           : {}),
+        ...(issueFrom        ? { issueDateFrom: issueFrom }        : {}),
+        ...(issueTo          ? { issueDateTo:   issueTo }          : {}),
         ...(archivedView !== 'active' ? { archived: archivedView } : {}),
       });
-      const res = await documentsApi.list(params) as any;
+      // KPI tiles reflect the full filtered collection (same server-side
+      // predicate), except the status-like filters each tile applies itself.
+      const { status: _ignoredStatus, compliance: _ignoredCompliance, page: _p, limit: _l, sortBy: _sb, sortOrder: _so, ...kpiParams } = params as any;
+      const [res, k] = await Promise.all([
+        documentsApi.list(params) as Promise<any>,
+        documentsApi.kpis(kpiParams).catch(() => null),
+      ]);
+      if (seq !== requestSeq.current) return; // a newer request superseded this one
       setDocuments(res.data ?? []);
       setMeta(res.meta ?? { total: 0, page: p, limit, totalPages: 1 });
-      // KPI tiles must reflect the full filtered collection, not the
-      // current page. Backend computes expiringSoon/expired by
-      // expiryDate (stored status is usually VERIFIED/PENDING).
-      const { status: _ignoredStatus, page: _p, limit: _l, sortBy: _sb, sortOrder: _so, ...kpiParams } = params as any;
-      documentsApi.kpis(kpiParams).then(setKpis).catch(() => {});
-    } catch {
-      toast.error(tc('toast.loadFailed'));
+      if (k) setKpis(k);
+    } catch (err: any) {
+      if (seq !== requestSeq.current) return;
+      toast.error(apiError(err, tc('toast.loadFailed')));
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
-  }, [search, statusFilter, typeFilter, entityTypeF, docIdFilter, docNumFilter, expFrom, expTo, sortBy, sortOrder, archivedView, tenantVersion, tenant.tenantFilter]);
+  }, [qSearch, statusFilter, typeFilter, entityTypeF, qDocId, qDocNum, qOwner, qVerifier, complianceFilter, expFrom, expTo, issueFrom, issueTo, sortBy, sortOrder, archivedView, tenantVersion, tenant.tenantFilter]);
 
-  useEffect(() => { setPage(1); load(1); }, [search, statusFilter, typeFilter, entityTypeF, docIdFilter, docNumFilter, expFrom, expTo, sortBy, sortOrder, archivedView, tenant.tenantFilter]);
+  useEffect(() => { setPage(1); load(1); }, [qSearch, statusFilter, typeFilter, entityTypeF, qDocId, qDocNum, qOwner, qVerifier, complianceFilter, expFrom, expTo, issueFrom, issueTo, sortBy, sortOrder, archivedView, tenant.tenantFilter]);
 
   const handlePage = (p: number) => { setPage(p); load(p); };
 
@@ -250,41 +272,13 @@ export function DocumentsCompliance() {
     || docIdFilter || docNumFilter || expFrom || expTo
     || issueFrom || issueTo || complianceFilter || ownerFilter || verifierFilter);
 
-  // ── Client-side sort + filter of current page ────────────────────────────
-  const complianceOf = (status: string): string => {
-    if (status === 'VERIFIED')      return 'COMPLIANT';
-    if (status === 'EXPIRING_SOON') return 'AT_RISK';
-    if (status === 'PENDING')       return 'PENDING';
-    return 'NON_COMPLIANT';
-  };
+  // ── Client-side sort of derived columns (current page) ──────────────────
 
   const displayData = useMemo(() => {
     let data = documents;
-
-    // Client-only filters
-    if (complianceFilter) data = data.filter(d => complianceOf(d.status) === complianceFilter);
-    if (ownerFilter) {
-      const q = ownerFilter.toLowerCase();
-      data = data.filter(d => (d.ownerName ?? '').toLowerCase().includes(q)
-        || (d.ownerSystemId ?? '').toLowerCase().includes(q));
-    }
-    if (verifierFilter) {
-      const q = verifierFilter.toLowerCase();
-      data = data.filter(d => {
-        if (!d.verifiedBy) return false;
-        const name = `${d.verifiedBy.firstName ?? ''} ${d.verifiedBy.lastName ?? ''}`.toLowerCase();
-        return name.includes(q);
-      });
-    }
-    if (issueFrom || issueTo) {
-      const from = issueFrom ? new Date(issueFrom).getTime() : -Infinity;
-      const to   = issueTo   ? new Date(issueTo + 'T23:59:59').getTime() : Infinity;
-      data = data.filter(d => {
-        if (!d.issueDate) return false;
-        const t = new Date(d.issueDate).getTime();
-        return t >= from && t <= to;
-      });
-    }
+    // Phase 2 (TW-001): no client-side filtering — owner, verifier,
+    // compliance and issue-date filters are applied by the server before
+    // pagination, so totals, pages and KPI tiles describe the same set.
 
     // Client-side sort for derived fields (server handles the rest)
     if (!SERVER_SORT_FIELDS.includes(sortBy)) {
@@ -303,7 +297,7 @@ export function DocumentsCompliance() {
     }
 
     return data;
-  }, [documents, complianceFilter, ownerFilter, verifierFilter, issueFrom, issueTo, sortBy, sortOrder]);
+  }, [documents, sortBy, sortOrder]);
 
   // ── Actions ───────────────────────────────────────────────────────────────
 

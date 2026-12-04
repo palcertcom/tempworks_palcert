@@ -1,3 +1,4 @@
+import { personSearchWhere, EMPLOYEE_NAME_FIELDS, EMPLOYEE_IDENTIFIER_FIELDS } from '../common/search/name-search';
 import { Injectable, NotFoundException, ConflictException, ForbiddenException, Logger, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../common/storage/storage.service';
@@ -157,14 +158,12 @@ export class EmployeesService {
         ],
       }];
     }
-    if (search) {
-      where.OR = [
-        { firstName: { contains: search, mode: 'insensitive' } },
-        { lastName: { contains: search, mode: 'insensitive' } },
-        { email: { contains: search, mode: 'insensitive' } },
-        { licenseNumber: { contains: search, mode: 'insensitive' } },
-      ];
-    }
+    // Phase 2 (BD-16, BD-29): normalised full-name search (every word in
+    // first or last name) OR employee number / e-mail / licence number.
+    // AND-ed: it narrows the agency, tenant and grant predicates, never
+    // replaces them.
+    const searchWhere = personSearchWhere(search, { nameFields: EMPLOYEE_NAME_FIELDS, identifierFields: EMPLOYEE_IDENTIFIER_FIELDS });
+    if (searchWhere) where.AND = [...(where.AND ?? []), searchWhere];
     if (agencyId) where.agencyId = agencyId;
     if (status) where.status = status;
     if (nationality) where.nationality = { contains: nationality, mode: 'insensitive' };

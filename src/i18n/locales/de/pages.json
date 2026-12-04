@@ -2402,7 +2402,7 @@
       },
       "uploadDocument": "Dokument hochladen",
       "clearFilters": "Filter zurücksetzen",
-      "searchPh": "Name, Dokumentnummer, Firmen-ID, Aussteller suchen…",
+      "searchPh": "Inhabername, Dokumentname, Dokumentnummer, Geschäfts-ID, Aussteller suchen…",
       "docIdPh": "Dokument-ID (z. B. DOCC2026…)",
       "docNumPh": "Physische Dokumentnummer",
       "ownerPh": "Inhabername / ID",

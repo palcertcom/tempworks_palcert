@@ -25,6 +25,28 @@ import { contentMatchesDeclared, photoMimeOf } from '../common/storage/content-s
 import {
   DocumentAccessPolicy, DocumentCaller, DocumentPrincipal, OWNER_ENTITY_TYPES, actorIdOf, documentPrincipal } from './document-access.policy';
 import { DOCUMENT_EDITABLE_FIELDS, UpdateDocumentMetadataDto } from './dto/update-document-metadata.dto';
+import {
+  normalizeSearchTerm, personSearchWhere, textSearchWhere,
+  EMPLOYEE_NAME_FIELDS, APPLICANT_NAME_FIELDS, USER_NAME_FIELDS,
+} from '../common/search/name-search';
+import { Prisma } from '@prisma/client';
+
+/**
+ * Phase 2 (BD-15): upper bound for the owners one search term may resolve
+ * to (per owner kind). A broader term (e.g. one letter in a large tenant) is
+ * refused with a localized "refine your search" error instead of building an
+ * unbounded id list.
+ */
+export const OWNER_SEARCH_LIMIT = 5000;
+/** Document fields matched by the main search box (pre-Phase-2 behaviour, kept). */
+const DOCUMENT_TEXT_FIELDS = ['name', 'documentNumber', 'docId', 'issuer'] as const;
+/** Compliance view → stored statuses (the former client-side page filter, now server-side). */
+export const DOCUMENT_COMPLIANCE_STATUSES: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  COMPLIANT: ['VERIFIED'],
+  AT_RISK: ['EXPIRING_SOON'],
+  PENDING: ['PENDING'],
+  NON_COMPLIANT: ['REJECTED', 'EXPIRED'],
+});
 
 /** Phase 1.2 (REV-034): an application still in its public-submission lifecycle. */
 const PUBLIC_UPLOAD_LIFECYCLE = { deletedAt: null, tier: 'LEAD' as any, status: 'NEW' as any };
@@ -171,6 +193,11 @@ export class DocumentsService {
     // Document has no `agency` relation — use the direct-only variant.
     const superTenantPredicate = buildSuperUserTenantWhereDirect(raw, filter.tenantId);
     const where: any = { ...base, ...this.scope().tenantWhere() };
+    // Phase 2 (BD-15, BD-16): search, owner, verifier and owner-lifecycle
+    // predicates are AND-ed — they narrow the authorized scope below and
+    // never replace it. Applied before pagination, for list, total and KPIs.
+    const searchParts = await this.searchPredicates(filter, caller, raw, (superTenantPredicate as any)?.tenantId ?? null);
+    if (searchParts.length) where.AND = [...(where.AND ?? []), ...searchParts];
     if (!superTenantPredicate) {
       where.AND = [...(where.AND ?? []), await this.aggregateListScope(caller, raw)];
       return where;
@@ -191,6 +218,90 @@ export class DocumentsService {
     if (agencies.length) entityOr.push({ entityType: 'AGENCY',    entityId: { in: agencies.map(a => a.id) } });
     where.AND = [...(where.AND ?? []), { OR: [superTenantPredicate, ...entityOr] }];
     return where;
+  }
+
+  /**
+   * Phase 2 (BD-15) — the tenants an owner-name lookup is bounded to: the
+   * platform-selected tenant, the caller's authorized aggregate set, or its
+   * session tenant. `null` = no bound (platform principal without a tenant,
+   * or a legacy unscoped session). The bound only limits the size of the id
+   * list; authorization comes from the document scope that is AND-ed after.
+   */
+  private ownerTenantBound(caller: DocumentCaller, raw: any, platformTenant: string | null): string[] | null {
+    if (caller.kind !== 'user') return null;
+    if (platformTenant) return [platformTenant];
+    if (!caller.platform && Array.isArray(raw?.readTenants)) return raw.readTenants.map((t: any) => t.tenantId);
+    return caller.selectedTenantId ? [caller.selectedTenantId] : null;
+  }
+
+  /**
+   * Phase 2 (BD-15, BD-16) — document ids-by-owner predicate for a person
+   * search: EMPLOYEE and APPLICANT (applicants and candidates) owners that
+   * are not soft-deleted and whose name contains every word of the term
+   * (optionally also their person number). Returns a Document `where`.
+   */
+  private async ownerMatch(term: string, withNumbers: boolean, bound: string[] | null): Promise<Record<string, any>> {
+    const tenantBound = bound ? { OR: [{ tenantId: { in: bound } }, { tenantId: null, agency: { tenantId: { in: bound } } }] } : null;
+    const empSearch = personSearchWhere(term, { nameFields: EMPLOYEE_NAME_FIELDS, identifierFields: withNumbers ? ['employeeNumber'] : [] });
+    const appSearch = personSearchWhere(term, { nameFields: APPLICANT_NAME_FIELDS, identifierFields: withNumbers ? ['candidateNumber', 'leadNumber'] : [] });
+    const [emps, apps] = await Promise.all([
+      this.legacyPrisma.employee.findMany({ // @tenant-reviewed: phase2-search-owner-ids (ids only; the document scope is AND-ed)
+        where: { deletedAt: null, AND: [empSearch, ...(tenantBound ? [tenantBound] : [])] } as any,
+        select: { id: true }, take: OWNER_SEARCH_LIMIT + 1,
+      }),
+      this.legacyPrisma.applicant.findMany({ // @tenant-reviewed: phase2-search-owner-ids (ids only; the document scope is AND-ed)
+        where: { deletedAt: null, AND: [appSearch, ...(tenantBound ? [tenantBound] : [])] } as any,
+        select: { id: true }, take: OWNER_SEARCH_LIMIT + 1,
+      }),
+    ]);
+    if (emps.length > OWNER_SEARCH_LIMIT || apps.length > OWNER_SEARCH_LIMIT) {
+      throw new BadRequestException({ code: 'DOCUMENT.SEARCH_TOO_BROAD', message: 'The search matches too many people; please refine it', params: { limit: OWNER_SEARCH_LIMIT } });
+    }
+    const or: any[] = [];
+    if (emps.length) or.push({ entityType: 'EMPLOYEE', entityId: { in: emps.map((e) => e.id) } });
+    if (apps.length) or.push({ entityType: 'APPLICANT', entityId: { in: apps.map((a) => a.id) } });
+    return or.length ? { OR: or } : { id: { in: [] } };
+  }
+
+  /**
+   * Phase 2 (BD-15) — ids of live documents whose EMPLOYEE / APPLICANT owner
+   * is soft-deleted. Such documents are excluded from Documents & Compliance
+   * (list, totals, KPIs). Read-only; the documents themselves are unchanged.
+   */
+  private async deletedOwnerDocumentIds(): Promise<string[]> {
+    const rows: Array<{ id: string }> = await this.legacyPrisma.$queryRaw(Prisma.sql`
+      SELECT d."id" FROM "documents" d
+        LEFT JOIN "employees"  e ON d."entityType" = 'EMPLOYEE'  AND e."id" = d."entityId"
+        LEFT JOIN "applicants" a ON d."entityType" = 'APPLICANT' AND a."id" = d."entityId"
+      WHERE d."deletedAt" IS NULL AND (e."deletedAt" IS NOT NULL OR a."deletedAt" IS NOT NULL)`);
+    return rows.map((r) => r.id);
+  }
+
+  /** Phase 2 (BD-15, BD-16): AND-parts for search, owner search, verifier search and owner lifecycle. */
+  private async searchPredicates(filter: FilterDocumentsDto, caller: DocumentCaller, raw: any, platformTenant: string | null): Promise<any[]> {
+    const parts: any[] = [];
+    const bound = this.ownerTenantBound(caller, raw, platformTenant);
+    const search = normalizeSearchTerm(filter.search);
+    if (search) {
+      // Main search: the document's own fields OR its owner's name.
+      parts.push({ OR: [textSearchWhere(search, DOCUMENT_TEXT_FIELDS)!, await this.ownerMatch(search, false, bound)] });
+    }
+    const ownerSearch = normalizeSearchTerm((filter as any).ownerSearch);
+    if (ownerSearch) parts.push(await this.ownerMatch(ownerSearch, true, bound));
+    const verifierSearch = normalizeSearchTerm((filter as any).verifierSearch);
+    if (verifierSearch) {
+      const users = await this.legacyPrisma.user.findMany({ // @tenant-reviewed: phase2-search-verifier-ids (ids only; the document scope is AND-ed)
+        where: personSearchWhere(verifierSearch, { nameFields: USER_NAME_FIELDS }) as any,
+        select: { id: true }, take: OWNER_SEARCH_LIMIT + 1,
+      });
+      if (users.length > OWNER_SEARCH_LIMIT) {
+        throw new BadRequestException({ code: 'DOCUMENT.SEARCH_TOO_BROAD', message: 'The search matches too many people; please refine it', params: { limit: OWNER_SEARCH_LIMIT } });
+      }
+      parts.push({ verifiedById: { in: users.map((u) => u.id) } });
+    }
+    const deletedOwnerDocs = await this.deletedOwnerDocumentIds();
+    if (deletedOwnerDocs.length) parts.push({ id: { notIn: deletedOwnerDocs } });
+    return parts;
   }
 
   private async resolveEntityName(entityType: string, entityId: string): Promise<string> {
@@ -238,14 +349,8 @@ export class DocumentsService {
     else if (filter.archived === 'all') { /* no archive predicate */ }
     else where.archivedAt = null;
 
-    if (filter.search) {
-      where.OR = [
-        { name:           { contains: filter.search, mode: 'insensitive' } },
-        { documentNumber: { contains: filter.search, mode: 'insensitive' } },
-        { docId:          { contains: filter.search, mode: 'insensitive' } },
-        { issuer:         { contains: filter.search, mode: 'insensitive' } },
-      ];
-    }
+    // Phase 2 (BD-15): the text / owner search is built in listWhere
+    // (searchPredicates) and AND-ed; it never occupies the top-level OR.
     if (filter.status === 'EXPIRING_SOON') {
       // Computed state — the dashboard tile counts docs whose
       // expiryDate falls in (now, +60d]. Match that here so clicking
@@ -278,12 +383,21 @@ export class DocumentsService {
     if (filter.issueDateFrom || filter.issueDateTo) {
       where.issueDate = {};
       if (filter.issueDateFrom) where.issueDate.gte = new Date(filter.issueDateFrom);
-      if (filter.issueDateTo)   where.issueDate.lte = new Date(filter.issueDateTo);
+      // A date-only upper bound includes that whole day (the former
+      // client-side filter compared against 23:59:59 of that day).
+      if (filter.issueDateTo)   where.issueDate.lte = /^\d{4}-\d{2}-\d{2}$/.test(filter.issueDateTo) ? new Date(`${filter.issueDateTo}T23:59:59.999Z`) : new Date(filter.issueDateTo);
     }
     if (filter.expiryDateFrom || filter.expiryDateTo) {
-      where.expiryDate = {};
-      if (filter.expiryDateFrom) where.expiryDate.gte = new Date(filter.expiryDateFrom);
-      if (filter.expiryDateTo)   where.expiryDate.lte = new Date(filter.expiryDateTo);
+      // Phase 2: AND-ed so it combines with the EXPIRING_SOON window instead
+      // of replacing it.
+      const range: any = {};
+      if (filter.expiryDateFrom) range.gte = new Date(filter.expiryDateFrom);
+      if (filter.expiryDateTo)   range.lte = new Date(filter.expiryDateTo);
+      where.AND = [...(where.AND ?? []), { expiryDate: range }];
+    }
+    const compliance = (filter as any).compliance as string | undefined;
+    if (compliance && DOCUMENT_COMPLIANCE_STATUSES[compliance]) {
+      where.AND = [...(where.AND ?? []), { status: { in: DOCUMENT_COMPLIANCE_STATUSES[compliance] as any } }];
     }
 
     return where;
@@ -350,7 +464,7 @@ export class DocumentsService {
    */
   async getKpis(filter: FilterDocumentsDto, caller: DocumentCaller) {
     // Strip status from the filter so each tile can apply its own.
-    const baseFilter = { ...filter, status: undefined };
+    const baseFilter = { ...filter, status: undefined, compliance: undefined } as FilterDocumentsDto;
     const where = await this.listWhere(filter, caller, this.buildWhere(baseFilter));
 
     const now = new Date();

@@ -2402,7 +2402,7 @@
       },
       "uploadDocument": "Belge Yükle",
       "clearFilters": "Filtreleri temizle",
-      "searchPh": "Ad, belge numarası, kurumsal ID, düzenleyen ara…",
+      "searchPh": "Sahip adı, belge adı, belge no, iş kimliği, düzenleyen ara…",
       "docIdPh": "Belge ID (örn. DOCC2026…)",
       "docNumPh": "Fiziksel belge numarası",
       "ownerPh": "Sahip adı / ID",

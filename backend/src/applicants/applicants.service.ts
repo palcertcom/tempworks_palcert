@@ -1,3 +1,4 @@
+import { personSearchWhere, APPLICANT_NAME_FIELDS, APPLICANT_IDENTIFIER_FIELDS } from '../common/search/name-search';
 import { redactConfidentialLocatorsInText } from '../common/storage/confidential-locators';
 import { canReachTenantRecord, sessionTenantRecordWhere } from '../auth/tenant-authority';
 import {
@@ -360,16 +361,11 @@ export class ApplicantsService {
     if (sessionPredicate) where.AND = [...(where.AND ?? []), sessionPredicate];
     if (tier) where.tier = tier;
 
-    if (search) {
-      where.OR = [
-        { firstName: { contains: search, mode: 'insensitive' } },
-        { lastName: { contains: search, mode: 'insensitive' } },
-        { email: { contains: search, mode: 'insensitive' } },
-        // Allow searching by lifecycle identifiers (e.g. "A20260400001", "C20260400001")
-        { leadNumber: { contains: search, mode: 'insensitive' } },
-        { candidateNumber: { contains: search, mode: 'insensitive' } },
-      ];
-    }
+    // Phase 2 (BD-16): normalised full-name search (every word in first,
+    // middle or last name) OR e-mail / lifecycle identifiers (e.g.
+    // "A20260400001", "C20260400001"). AND-ed with the scope predicates.
+    const searchWhere = personSearchWhere(search, { nameFields: APPLICANT_NAME_FIELDS, identifierFields: APPLICANT_IDENTIFIER_FIELDS });
+    if (searchWhere) where.AND = [...(where.AND ?? []), searchWhere];
     if (status) where.status = status;
     if (agencyId && !this.isExternalActor(actor)) where.agencyId = agencyId;
     if (nationality) where.nationality = { contains: nationality, mode: 'insensitive' };

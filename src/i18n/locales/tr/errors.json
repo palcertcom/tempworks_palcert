@@ -155,7 +155,8 @@
     "PUBLIC_UPLOAD_NOT_AUTHORIZED": "Bu yükleme başvuru için yetkili değil. Lütfen başvuruyu yeniden gönderin.",
     "PUBLIC_UPLOAD_LIMIT": "Bu başvuru için yükleme sınırına ulaşıldı.",
     "CONTENT_TYPE_MISMATCH": "Dosya içeriği kabul edilen bir dosya türüyle eşleşmiyor.",
-    "PUBLIC_PHOTO_ALREADY_SET": "Başvuru fotoğrafı zaten yüklendi."
+    "PUBLIC_PHOTO_ALREADY_SET": "Başvuru fotoğrafı zaten yüklendi.",
+    "SEARCH_TOO_BROAD": "Arama çok fazla kişiyle eşleşiyor. Lütfen adın daha fazlasını girin."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",
