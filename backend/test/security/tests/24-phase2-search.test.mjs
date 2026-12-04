@@ -133,9 +133,15 @@ secTest('FN-DOCSRCH-COMBINED-01', { area: 'documents', sec: ['TW-001', 'BD-15'],
   const v = await docs(`search=Quinlan&entityType=EMPLOYEE&status=VERIFIED&limit=100`, await A());
   assertOk(v, 'search + EMPLOYEE + VERIFIED');
   sameSet(idSet(v), new Set(P.E1_DOCS.slice(0, 5)), 'search + entity + status');
+  // Phase 2 Package D (BD-17): Applicant = applicants not classified as
+  // candidates; Candidate = tier CANDIDATE. Together they cover the same
+  // owners the former APPLICANT filter covered.
   const app = await docs(`search=Quinlan&entityType=APPLICANT&limit=100`, await A());
   assertOk(app, 'search + APPLICANT');
-  sameSet(idSet(app), new Set([P.LEAD_DOC, P.CAND_DOC]), 'search + APPLICANT');
+  sameSet(idSet(app), new Set([P.LEAD_DOC]), 'search + APPLICANT (leads only, BD-17)');
+  const cand = await docs(`search=Quinlan&entityType=CANDIDATE&limit=100`, await A());
+  assertOk(cand, 'search + CANDIDATE');
+  sameSet(idSet(cand), new Set([P.CAND_DOC]), 'search + CANDIDATE (BD-17)');
   const comp = await docs(`search=Vermeer&compliance=COMPLIANT&limit=100`, await A());
   assertOk(comp, 'search + compliance (server-side)');
   sameSet(idSet(comp), new Set(P.E1_DOCS.slice(0, 5)), 'search + compliance');
