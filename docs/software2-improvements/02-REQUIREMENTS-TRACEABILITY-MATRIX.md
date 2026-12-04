@@ -92,6 +92,43 @@ Phase 1.3 closed the remaining security packages in code (REV-038 – REV-044; S
 | TW-013, TW-022 | Global settings protected from mass assignment (SEC-21); ownership of global configuration proposed as BD-48 | Functional items NOT_STARTED / BLOCKED (BD-48) |
 | TW-024, TW-025 | Security parts CLOSED_IN_CODE; production data (BD-09) and storage (SEC-16) open | Release blocked by `36` §2 |
 
+### Phase 2 status update (approved functional development; `38` – `41`)
+
+Phase 2 implemented the ten authorized requirements under the eleven approved decisions (BD-15, 16, 17, 18, 19, 22, 24, 25, 26, 27, 29; verbatim in `41`). Implementation per requirement is in `38`, test evidence in `39`, review and maintenance in `40`. Part B below keeps the Phase 0 analysis unchanged; where it differs from what was built, `38` is authoritative.
+
+Status values: NOT_STARTED, SECURITY_PREPARED, IN_PROGRESS, PARTIAL, BLOCKED, IMPLEMENTED (in the code and tested; at least one approved criterion not yet demonstrated), VERIFIED (all approved criteria demonstrated).
+
+| ID | Title | Status after Phase 2 | Evidence / what remains |
+|---|---|---|---|
+| TW-001 | Fix document search | **VERIFIED** | `38` §2; server-side owner name search on all pages (BD-15, BD-16) |
+| TW-002 | Candidate entity filter | **VERIFIED** | `38` §5; Applicant / Candidate by the existing tier (BD-17) |
+| TW-003 | Document navigation context | **IMPLEMENTED** | `38` §5; open: browser checks for applicant / candidate profile origins, pagination, browser Back, UI tenant switch (`38` §6) |
+| TW-004 | Preview during editing | **IMPLEMENTED** | `38` §5; open: browser checks for image preview, unsupported type, missing file, save with preview open, Cancel, blob revocation (`38` §6) |
+| TW-005 | Required documents tracking | PARTIAL / BLOCKED | Unchanged (BD-20, BD-31) |
+| TW-006 | Contract attachment integration | SECURITY_PREPARED / PARTIAL | Unchanged (BD-21) |
+| TW-007 | Expired document counter | **IMPLEMENTED** | `38` §4; one Bratislava-day expiry rule for list, KPIs, dashboard, compliance, reports (BD-22). **BLOCKED part**: dashboard-level aggregate counter for multi-tenant users (product decision, `08` Phase 2 status). Follow-up: digest cron predicate |
+| TW-008 | Archived document management | SECURITY_PREPARED / PARTIAL | Unchanged (BD-23, BD-09) |
+| TW-009 | Document approval improvements | **VERIFIED** | `38` §4; owner kept after verify / reject; controlled revert with `documents:revert-verification` (BD-24) |
+| TW-010 | Default employee filters | **VERIFIED** | `38` §3; Active + all authorized tenants; KPIs follow filters (BD-25) |
+| TW-011 | Employee status filter | **VERIFIED** | `38` §3; six statuses, invalid values rejected (BD-26) |
+| TW-012 | Emergency contact | **VERIFIED** | `38` §3; hidden on public form, optional for staff, required before conversion (BD-27) |
+| TW-013 | Job categories | NOT_STARTED / BLOCKED | Unchanged (BD-28, BD-48) |
+| TW-014 | Full-name search | **VERIFIED** | `38` §2; first / last / full name, partial, normalized (BD-16, BD-29) |
+| TW-015 | Workflow main page notes | SECURITY_PREPARED | Unchanged (BD-30) |
+| TW-016 | Workflow stage transition | SECURITY_PREPARED / BLOCKED | Unchanged (BD-31) |
+| TW-017 | Centralized profile notes | SECURITY_PREPARED | Unchanged (BD-32) |
+| TW-018 | Notes preservation | NOT_STARTED | Unchanged (BD-33) |
+| TW-019 | Note reminders | NOT_STARTED | Unchanged (BD-34; migration) |
+| TW-020 | Candidate appointments | NOT_STARTED | Unchanged (BD-35, BD-06; migration) |
+| TW-021 | Weekend notification restrictions | NOT_STARTED | Unchanged (BD-36) |
+| TW-022 | Expiry notification periods | NOT_STARTED / BLOCKED | Unchanged (BD-37, BD-48) |
+| TW-023 | Document-level notification controls | NOT_STARTED | Unchanged (BD-38) |
+| TW-024 | Workflow tenant scope | Security CLOSED_IN_CODE; functional open | Unchanged; REV-047 harnesses re-run green (`40` §7) |
+| TW-025 | Document tenant scope | Security largely CLOSED_IN_CODE | Unchanged; release blocker SEC-16 remains |
+| TW-026 | Bulk non-attendance transactions | SECURITY_PREPARED / BLOCKED | Unchanged (BD-39 – BD-42); **new SEC-35** (attendance locks not tenant-scoped, `40` §8) is release-blocking |
+
+Totals: 7 VERIFIED, 3 IMPLEMENTED, 0 IN_PROGRESS, 16 unchanged.
+
 ## Part B — Detailed traceability records
 
 ### TW-001 — Fix Document Search
