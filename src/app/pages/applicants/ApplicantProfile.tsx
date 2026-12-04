@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useParams, useNavigate } from 'react-router';
+import { useNavigationOrigin, useUrlTab } from '../../hooks/useNavigationContext';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft, Mail, Phone, Globe, Briefcase, Calendar, FileText,
@@ -59,6 +60,10 @@ const docStatusClass = (status: string) => {
 
 // Phase 2 (BD-27): same completeness rule as the server (>= 6 digits; a dial code alone is not a number).
 const hasEmergencyPhone = (v: string) => (v ?? '').replace(/\D/g, '').length >= 6;
+
+/** Phase 2 (TW-003): profile tabs a return link may reopen. */
+const APPLICANT_URL_TABS = ['overview', 'application', 'documents', 'compliance', 'notes'] as const;
+
 export function ApplicantProfile() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -80,7 +85,11 @@ export function ApplicantProfile() {
   const [candidateAssignment, setCandidateAssignment] = useState<any>(null);
   const [allWorkflows, setAllWorkflows] = useState<any[]>([]);
   const [showAssignWorkflow, setShowAssignWorkflow] = useState(false);
-  const [activeTab, setActiveTab] = useState<string>('overview');
+  // Phase 2 (TW-003, BD-18): the tab is URL-addressable so returning from a
+  // document (or a refresh) reopens it.
+  const [activeTab, setActiveTab] = useUrlTab(APPLICANT_URL_TABS, 'overview');
+  // Phase 2 (TW-003): document links carry an opaque return context.
+  const docNav = useNavigationOrigin();
   const scrollToSection = (id: string) => {
     setActiveTab('overview');
     requestAnimationFrame(() => {
@@ -1347,14 +1356,14 @@ export function ApplicantProfile() {
                         )}
                         {can('documents', 'read') && (
                           <Button size="sm" variant="ghost" className="h-7 w-7 p-0" asChild title={t('documents.compliance.view', { ns: 'pages', defaultValue: 'View document' })}>
-                            <Link to={`/dashboard/documents/${doc.id}`} aria-label={t('documents.compliance.viewDocument', { ns: 'pages', defaultValue: 'View document' })}>
+                            <Link to={`/dashboard/documents/${doc.id}${docNav.suffix}`} aria-label={t('documents.compliance.viewDocument', { ns: 'pages', defaultValue: 'View document' })}>
                               <Eye className="w-3.5 h-3.5" />
                             </Link>
                           </Button>
                         )}
                         {canEdit('documents') && (
                           <Button size="sm" variant="ghost" className="h-7 w-7 p-0" asChild title={t('pages:applicants.profile.documentsTab.editTitle')}>
-                            <Link to={`/dashboard/documents/${doc.id}/edit`}><Edit className="w-3.5 h-3.5" /></Link>
+                            <Link to={`/dashboard/documents/${doc.id}/edit${docNav.suffix}`}><Edit className="w-3.5 h-3.5" /></Link>
                           </Button>
                         )}
                         {canDelete('documents') && (

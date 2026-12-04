@@ -2690,7 +2690,8 @@
         "pending": "Pending Review"
       },
       "unableToLoad": "تعذّر تحميل المستند",
-      "owner": "المالك"
+      "owner": "المالك",
+      "noFile": "لا يوجد ملف مرفق بهذا المستند."
     },
     "upload": {
       "title": "رفع وثيقة",
@@ -2744,7 +2745,10 @@
       "saveChanges": "Save Changes",
       "loadFailed": "Failed to load document",
       "updateSuccess": "Document updated successfully",
-      "updateFailed": "Failed to update document"
+      "updateFailed": "Failed to update document",
+      "previewTitle": "المستند الأصلي",
+      "showPreview": "عرض معاينة المستند",
+      "hidePreview": "إخفاء معاينة المستند"
     },
     "compliancePage": {
       "deleteSuccess": "تم حذف الوثيقة",

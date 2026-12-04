@@ -12,6 +12,7 @@
  */
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import { useNavigationOrigin } from '../../hooks/useNavigationContext';
 import { useTranslation } from 'react-i18next';
 import { contractsApi, type ContractRecord } from '../../services/api';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
@@ -69,6 +70,8 @@ function durationLabel(start?: string | null, end?: string | null): string {
 }
 
 export function ContractsTimeline({ employeeId, canWrite }: { employeeId: string; canWrite: boolean }) {
+  // Phase 2 (TW-003, BD-18): document links carry an opaque return context.
+  const docNav = useNavigationOrigin();
   const { t } = useTranslation('pages');
   const [rows, setRows] = useState<ContractRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -259,7 +262,7 @@ export function ContractsTimeline({ employeeId, canWrite }: { employeeId: string
                           )}
                           {c.document && (
                             <Link
-                              to={`/dashboard/documents/${c.document.id}`}
+                              to={`/dashboard/documents/${c.document.id}${docNav.suffix}`}
                               className="inline-flex items-center gap-1 text-blue-600 hover:underline"
                             >
                               <Link2 className="w-3 h-3" />

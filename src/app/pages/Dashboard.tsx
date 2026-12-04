@@ -1,4 +1,5 @@
 import { Link, Navigate } from 'react-router';
+import { useNavigationOrigin } from '../hooks/useNavigationContext';
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -127,6 +128,8 @@ function firstAccessibleRoute(canView: (mod: string) => boolean): string | null 
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export function Dashboard() {
+  // Phase 2 (TW-003, BD-18): document links carry an opaque return context.
+  const docNav = useNavigationOrigin();
   const { t } = useTranslation('dashboard');
   const { t: tc } = useTranslation('common');
   const activityLabel = useActivityLabel();
@@ -616,7 +619,7 @@ export function Dashboard() {
                     const expDate  = doc.expiryDate ? new Date(doc.expiryDate) : null;
                     const daysAgo  = expDate ? Math.floor((Date.now() - expDate.getTime()) / 86400000) : null;
                     return (
-                      <Link key={doc.id} to={`/dashboard/documents/${doc.id}`}>
+                      <Link key={doc.id} to={`/dashboard/documents/${doc.id}${docNav.suffix}`}>
                         <div className="flex items-center justify-between p-3 rounded-lg hover:bg-red-50 transition-colors">
                           <div className="flex-1 min-w-0">
                             <p className="text-sm font-medium text-[#0F172A] truncate">{doc.name}</p>

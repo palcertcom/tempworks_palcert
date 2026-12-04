@@ -159,7 +159,8 @@
     "PUBLIC_PHOTO_ALREADY_SET": "Das Bewerbungsfoto wurde bereits hochgeladen.",
     "SEARCH_TOO_BROAD": "Die Suche trifft auf zu viele Personen zu. Bitte geben Sie mehr vom Namen ein.",
     "REVERT_NOT_ALLOWED": "Nur ein geprüftes oder abgelehntes, nicht archiviertes Dokument kann zurückgesetzt werden.",
-    "REVERT_REASON_REQUIRED": "Für das Zurücksetzen eines Dokuments ist eine Begründung erforderlich."
+    "REVERT_REASON_REQUIRED": "Für das Zurücksetzen eines Dokuments ist eine Begründung erforderlich.",
+    "FILTER_TOO_BROAD": "Zu viele Kandidaten entsprechen diesem Filter. Bitte schränken Sie die Mandantenauswahl ein."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",

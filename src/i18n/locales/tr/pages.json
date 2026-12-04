@@ -2622,7 +2622,8 @@
         "pending": "Pending Review"
       },
       "unableToLoad": "Belge yüklenemedi",
-      "owner": "Sahibi"
+      "owner": "Sahibi",
+      "noFile": "Bu belgeye ekli dosya yok."
     },
     "upload": {
       "title": "Belge Yükle",
@@ -2676,7 +2677,10 @@
       "saveChanges": "Save Changes",
       "loadFailed": "Failed to load document",
       "updateSuccess": "Document updated successfully",
-      "updateFailed": "Failed to update document"
+      "updateFailed": "Failed to update document",
+      "previewTitle": "Orijinal belge",
+      "showPreview": "Belge önizlemesini göster",
+      "hidePreview": "Belge önizlemesini gizle"
     },
     "compliancePage": {
       "deleteSuccess": "Belge silindi",

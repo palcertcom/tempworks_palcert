@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams, Link } from 'react-router';
+import { useNavigationOrigin } from '../../hooks/useNavigationContext';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
@@ -651,6 +652,8 @@ function AttachmentClip({
   onDelete?: (documentId: string) => Promise<void> | void;
   canDelete?: boolean;
 }) {
+  // Phase 2 (TW-003, BD-18): document links carry an opaque return context.
+  const docNav = useNavigationOrigin();
   const { t } = useTranslation('pages');
   const count = files.length;
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -698,7 +701,7 @@ function AttachmentClip({
               <li key={d.id} className="flex items-center justify-between gap-2 border rounded px-2 py-1">
                 <span className="truncate">{d.name}</span>
                 <div className="flex items-center gap-2 shrink-0">
-                  <Link to={`/dashboard/documents/${d.id}`} className="text-xs text-blue-600 hover:underline">
+                  <Link to={`/dashboard/documents/${d.id}${docNav.suffix}`} className="text-xs text-blue-600 hover:underline">
                     {t('attendance.docs.view', { defaultValue: 'View' })}
                   </Link>
                   {canDelete && onDelete && (
@@ -741,6 +744,8 @@ interface AttendanceSheetProps {
 }
 
 export function AttendanceSheet({ employeeId: propEmployeeId, hideBackButton = false }: AttendanceSheetProps = {}) {
+  // Phase 2 (TW-003, BD-18): document links carry an opaque return context.
+  const docNav = useNavigationOrigin();
   const { t } = useTranslation('pages');
   const { t: tc } = useTranslation('common');
   const params = useParams<{ id: string }>();
@@ -1636,7 +1641,7 @@ export function AttendanceSheet({ employeeId: propEmployeeId, hideBackButton = f
                               <Download className="w-3 h-3" />{t('attendance.docs.download', { defaultValue: 'Download' })}
                             </button>
                           )}
-                          <Link to={`/dashboard/documents/${d.id}`} className="text-xs text-blue-600 hover:underline">
+                          <Link to={`/dashboard/documents/${d.id}${docNav.suffix}`} className="text-xs text-blue-600 hover:underline">
                             {t('attendance.docs.view', { defaultValue: 'View' })}
                           </Link>
                           {canEditAtt && editRecord?.id && (

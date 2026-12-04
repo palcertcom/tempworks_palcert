@@ -2616,7 +2616,8 @@
         "pending": "Pending Review"
       },
       "unableToLoad": "Unable to load document",
-      "owner": "Owner"
+      "owner": "Owner",
+      "noFile": "No file is attached to this document."
     },
     "compliancePage": {
       "deleteSuccess": "Document deleted",
@@ -2674,7 +2675,10 @@
       "saveChanges": "Save Changes",
       "loadFailed": "Failed to load document",
       "updateSuccess": "Document updated successfully",
-      "updateFailed": "Failed to update document"
+      "updateFailed": "Failed to update document",
+      "previewTitle": "Original document",
+      "showPreview": "Show document preview",
+      "hidePreview": "Hide document preview"
     },
     "list": {
       "cols": {

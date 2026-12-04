@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef, type RefObject } from 'react';
 import { useNavigate, Link } from 'react-router';
+import { useNavigationOrigin } from '../../hooks/useNavigationContext';
 import { useTranslation } from 'react-i18next';
 import {
   Download, Eye, Search, FileArchive, FileDown, ArrowLeft,
@@ -205,6 +206,8 @@ function triggerZipDownload(blob: Blob, filename: string) {
 }
 
 export function EmployeeDocumentExplorer() {
+  // Phase 2 (TW-003, BD-18): document links carry an opaque return context.
+  const docNav = useNavigationOrigin();
   const { t } = useTranslation('pages');
   const { t: tEnums } = useTranslation('enums');
   const tDX = (key: string, opts?: any) => t(`documents.explorer.${key}`, opts);
@@ -975,7 +978,7 @@ export function EmployeeDocumentExplorer() {
                           <div className="flex items-center gap-1">
                             {/* Phase 3 #10/#25 — View Document. */}
                             <Button size="sm" variant="ghost" className="h-7 w-7 p-0" asChild title={tDX('viewAction', { defaultValue: 'View document' })}>
-                              <Link to={`/dashboard/documents/${doc.id}`} aria-label={tDX('viewAction', { defaultValue: 'View document' })}>
+                              <Link to={`/dashboard/documents/${doc.id}${docNav.suffix}`} aria-label={tDX('viewAction', { defaultValue: 'View document' })}>
                                 <Eye className="w-4 h-4" />
                               </Link>
                             </Button>

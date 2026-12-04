@@ -2656,7 +2656,8 @@
         "pending": "Pending Review"
       },
       "unableToLoad": "Не удалось загрузить документ",
-      "owner": "Владелец"
+      "owner": "Владелец",
+      "noFile": "К этому документу не прикреплён файл."
     },
     "upload": {
       "title": "Загрузить документ",
@@ -2710,7 +2711,10 @@
       "saveChanges": "Save Changes",
       "loadFailed": "Failed to load document",
       "updateSuccess": "Document updated successfully",
-      "updateFailed": "Failed to update document"
+      "updateFailed": "Failed to update document",
+      "previewTitle": "Исходный документ",
+      "showPreview": "Показать предпросмотр документа",
+      "hidePreview": "Скрыть предпросмотр документа"
     },
     "compliancePage": {
       "deleteSuccess": "Документ удалён",

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link, useParams, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Download, FileText, CheckCircle2, XCircle, Edit, Trash2 } from 'lucide-react';
+import { ArrowLeft, Download, CheckCircle2, XCircle, Edit, Trash2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Badge } from '../../components/ui/badge';
@@ -13,7 +13,9 @@ import {
 import { toast } from 'sonner';
 import { confirm } from '../../components/ui/ConfirmDialog';
 import { documentsApi } from '../../services/api';
-import { openProtectedFile, useProtectedFileUrl } from '../../services/protectedFiles';
+import { openProtectedFile } from '../../services/protectedFiles';
+import { DocumentFilePreview } from '../../components/documents/DocumentFilePreview';
+import { useReturnContext } from '../../hooks/useNavigationContext';
 import { usePermissions } from '../../hooks/usePermissions';
 import { apiError } from '../../../i18n/apiError';
 import { formatDate, formatDateTime } from '../../../i18n/formatters';
@@ -28,16 +30,17 @@ export function DocumentPreview() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { canEdit, canDelete, can } = usePermissions();
+  // Phase 2 (TW-003, BD-18): Back and Delete return to the page the document
+  // was opened from (validated internal route), else to the global list.
+  const nav = useReturnContext('/dashboard/documents-compliance');
 
   const [document, setDocument] = useState<any>(null);
   const [loading, setLoading]   = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
 
-  // Phase 1.1-C (REV-026): preview bytes through the authorised file route.
-  const previewable = !!(document?.hasFile ?? !!(document as any)?.fileUrl) && !!id
-    && (document?.mimeType === 'application/pdf' || String(document?.mimeType ?? '').startsWith('image/'));
-  const preview = useProtectedFileUrl(previewable ? { kind: 'document', id: id! } : null);
+  // Phase 1.1-C (REV-026) / Phase 2 (TW-004): the preview pane is the shared
+  // DocumentFilePreview (authorised file route, blob URL revoked on unmount).
   const downloadFile = () => {
     if (!id) return;
     openProtectedFile({ kind: 'document', id }, { download: true, filename: document?.name })
@@ -102,7 +105,7 @@ export function DocumentPreview() {
     try {
       await documentsApi.delete(id!);
       toast.success(t('documents.preview.deleteSuccess'));
-      navigate('/dashboard/documents-compliance');
+      navigate(nav.returnTo, { state: nav.returnState });
     } catch (err: any) {
       toast.error(apiError(err, t('documents.preview.deleteFailed')));
     }
@@ -125,8 +128,8 @@ export function DocumentPreview() {
       <div className="space-y-6">
         <div className="flex items-center gap-4">
           <Button variant="ghost" size="icon" asChild>
-            <Link to="/dashboard/documents-compliance">
-              <ArrowLeft className="w-5 h-5" />
+            <Link to={nav.returnTo} state={nav.returnState} aria-label={tc('actions.back')}>
+              <ArrowLeft className="w-5 h-5 rtl:rotate-180" />
             </Link>
           </Button>
           <h1 className="text-3xl font-semibold text-[#0F172A]">{t('documents.preview.pageTitle')}</h1>
@@ -141,15 +144,13 @@ export function DocumentPreview() {
     );
   }
 
-  const isImage = document.mimeType?.startsWith('image/');
-
   return (
     <div className="space-y-6">
       {/* Page header */}
       <div className="flex items-center gap-4">
         <Button variant="ghost" size="icon" asChild>
-          <Link to="/dashboard/documents-compliance">
-            <ArrowLeft className="w-5 h-5" />
+          <Link to={nav.returnTo} state={nav.returnState} aria-label={tc('actions.back')}>
+            <ArrowLeft className="w-5 h-5 rtl:rotate-180" />
           </Link>
         </Button>
         <div className="flex-1">
@@ -161,7 +162,7 @@ export function DocumentPreview() {
         <div className="flex items-center gap-2">
           {canEdit('documents') && (
             <Button variant="outline" asChild>
-              <Link to={`/dashboard/documents/${id}/edit`}>
+              <Link to={`/dashboard/documents/${id}/edit${nav.suffix}`}>
                 <Edit className="w-4 h-4 me-2" />Edit
               </Link>
             </Button>
@@ -184,31 +185,8 @@ export function DocumentPreview() {
       <div className="grid grid-cols-3 gap-6">
         {/* Preview pane */}
         <div className="col-span-2">
-          <Card className="h-[600px] flex items-center justify-center overflow-hidden">
-            {preview.url && isImage ? (
-              <img
-                src={preview.url}
-                alt={document.name}
-                className="max-h-full max-w-full object-contain"
-              />
-            ) : preview.url && document.mimeType === 'application/pdf' ? (
-              <iframe
-                src={preview.url}
-                title={document.name}
-                className="w-full h-full"
-              />
-            ) : preview.loading ? (
-              <p className="text-muted-foreground">{t('documents.preview.loading')}</p>
-            ) : (
-              <div className="text-center">
-                <FileText className="w-24 h-24 mx-auto text-muted-foreground mb-4" />
-                <p className="text-muted-foreground">{t('documents.preview.previewNotAvailable')}</p>
-                <p className="text-sm text-muted-foreground mt-2">{getDocumentDisplayName(document.name, document.documentType?.name)}</p>
-                <Button variant="outline" className="mt-4" onClick={downloadFile} disabled={!(document.hasFile ?? !!(document as any).fileUrl)}>
-                  <Download className="w-4 h-4 me-2" />{t('documents.preview.downloadToView')}
-                </Button>
-              </div>
-            )}
+          <Card className="h-[600px] overflow-hidden">
+            <DocumentFilePreview doc={{ ...document, id: id! }} className="h-full" />
           </Card>
         </div>
 

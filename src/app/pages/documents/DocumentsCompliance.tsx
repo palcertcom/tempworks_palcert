@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useNavigationOrigin, useRestoredView } from '../../hooks/useNavigationContext';
 import { useTranslation } from 'react-i18next';
 import {
   Search, AlertTriangle, CheckCircle, Clock, FileText,
@@ -112,6 +113,27 @@ function loadVisibleColumns(): Record<ColKey, boolean> {
   }
 }
 
+/** Phase 2 (TW-003, BD-18): the list view saved in a navigation context. */
+interface DocumentsListView extends Record<string, unknown> {
+  search: string; status: string; documentTypeId: string; entityType: string;
+  docId: string; documentNumber: string; expiryDateFrom: string; expiryDateTo: string;
+  issueDateFrom: string; issueDateTo: string; compliance: string;
+  ownerSearch: string; verifierSearch: string; archived: 'active' | 'archived' | 'all';
+  sortBy: string; sortOrder: string; page: number; tenantFilter: string;
+}
+
+// Phase 2 (BD-17): an APPLICANT-owned document whose applicant has tier
+// CANDIDATE is shown (and filtered) as a Candidate; other applicants stay
+// Applicant. No new entity type — the server sends the owner's tier.
+function ownerKind(doc: { entityType: string; ownerTier?: string | null }): string {
+  return doc.entityType === 'APPLICANT' && doc.ownerTier === 'CANDIDATE' ? 'CANDIDATE' : doc.entityType;
+}
+const OWNER_KIND_BADGE: Record<string, string> = {
+  APPLICANT: 'bg-purple-100 text-purple-700',
+  CANDIDATE: 'bg-amber-100 text-amber-700',
+  EMPLOYEE:  'bg-blue-100 text-blue-700',
+};
+
 export function DocumentsCompliance() {
   const { t } = useTranslation('pages');
   const { t: tc } = useTranslation('common');
@@ -121,9 +143,15 @@ export function DocumentsCompliance() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { canCreate, canEdit, canDelete, can } = usePermissions();
   const tenantVersion = useTenantSyncVersion();
+  // Phase 2 (TW-003, BD-18): coming back from a document restores the view
+  // the user left (search, filters, sort, page, tenant) from this tab's
+  // session storage — none of it is put in the URL.
+  const restored = useRestoredView<DocumentsListView>();
+  const rv = <K extends keyof DocumentsListView>(k: K): DocumentsListView[K] | undefined => restored?.[k];
+  const str = (v: unknown, fallback: string) => (typeof v === 'string' ? v : fallback);
   // SPIKE-010 Phase F2/F3 — SUPER USER per-list tenant override.
   // Phase 2 (TW-007): a dashboard card passes the tenant it counted.
-  const tenant = useSuperUserTenantFilter({ aggregate: true, initialTenantId: searchParams.get('tenantId') });
+  const tenant = useSuperUserTenantFilter({ aggregate: true, initialTenantId: searchParams.get('tenantId'), restoreTenantFilter: restored ? str(rv('tenantFilter'), '') : null });
 
   // ── Server-driven state ──────────────────────────────────────────────────
   const [documents,  setDocuments]  = useState<any[]>([]);
@@ -133,23 +161,24 @@ export function DocumentsCompliance() {
   const [docTypes,   setDocTypes]   = useState<{ id: string; name: string; code?: string }[]>([]);
 
   // ── Filters ──────────────────────────────────────────────────────────────
-  const [search,           setSearch]           = useState(searchParams.get('search')         ?? '');
-  const [statusFilter,     setStatusFilter]     = useState(searchParams.get('status')         ?? '');
-  const [typeFilter,       setTypeFilter]       = useState(searchParams.get('documentTypeId') ?? '');
-  const [entityTypeF,      setEntityTypeF]      = useState(searchParams.get('entityType')     ?? '');
-  const [docIdFilter,      setDocIdFilter]      = useState(searchParams.get('docId')          ?? '');
-  const [docNumFilter,     setDocNumFilter]     = useState(searchParams.get('documentNumber') ?? '');
-  const [expFrom,          setExpFrom]          = useState(searchParams.get('expiryDateFrom') ?? '');
-  const [expTo,            setExpTo]            = useState(searchParams.get('expiryDateTo')   ?? '');
-  const [issueFrom,        setIssueFrom]        = useState('');
-  const [issueTo,          setIssueTo]          = useState('');
-  const [complianceFilter, setComplianceFilter] = useState('');
-  const [ownerFilter,      setOwnerFilter]      = useState('');
-  const [verifierFilter,   setVerifierFilter]   = useState('');
+  const [search,           setSearch]           = useState(str(rv('search'), searchParams.get('search')   ?? ''));
+  const [statusFilter,     setStatusFilter]     = useState(str(rv('status'), searchParams.get('status')   ?? ''));
+  const [typeFilter,       setTypeFilter]       = useState(str(rv('documentTypeId'), searchParams.get('documentTypeId') ?? ''));
+  const [entityTypeF,      setEntityTypeF]      = useState(str(rv('entityType'), searchParams.get('entityType')  ?? ''));
+  const [docIdFilter,      setDocIdFilter]      = useState(str(rv('docId'), searchParams.get('docId')   ?? ''));
+  const [docNumFilter,     setDocNumFilter]     = useState(str(rv('documentNumber'), searchParams.get('documentNumber') ?? ''));
+  const [expFrom,          setExpFrom]          = useState(str(rv('expiryDateFrom'), searchParams.get('expiryDateFrom') ?? ''));
+  const [expTo,            setExpTo]            = useState(str(rv('expiryDateTo'), searchParams.get('expiryDateTo') ?? ''));
+  const [issueFrom,        setIssueFrom]        = useState(str(rv('issueDateFrom'), ''));
+  const [issueTo,          setIssueTo]          = useState(str(rv('issueDateTo'), ''));
+  const [complianceFilter, setComplianceFilter] = useState(str(rv('compliance'), ''));
+  const [ownerFilter,      setOwnerFilter]      = useState(str(rv('ownerSearch'), ''));
+  const [verifierFilter,   setVerifierFilter]   = useState(str(rv('verifierSearch'), ''));
   // Archive view: active (default) | archived | all.
-  const [archivedView,     setArchivedView]     = useState<'active' | 'archived' | 'all'>('active');
-  const [sortBy,           setSortBy]           = useState<SortField>((searchParams.get('sortBy') as SortField) ?? 'createdAt');
-  const [sortOrder,        setSortOrder]        = useState<SortOrder>((searchParams.get('sortOrder') as SortOrder) ?? 'desc');
+  const [archivedView,     setArchivedView]     = useState<'active' | 'archived' | 'all'>(
+    (['active', 'archived', 'all'] as const).find((v) => v === rv('archived')) ?? 'active');
+  const [sortBy,           setSortBy]           = useState<SortField>((str(rv('sortBy'), '') || searchParams.get('sortBy') || 'createdAt') as SortField);
+  const [sortOrder,        setSortOrder]        = useState<SortOrder>(rv('sortOrder') === 'asc' || rv('sortOrder') === 'desc' ? rv('sortOrder') as SortOrder : ((searchParams.get('sortOrder') as SortOrder) ?? 'desc'));
   const [page,             setPage]             = useState(1);
   const limit = 30;
 
@@ -257,7 +286,30 @@ export function DocumentsCompliance() {
     }
   }, [qSearch, statusFilter, typeFilter, entityTypeF, qDocId, qDocNum, qOwner, qVerifier, complianceFilter, expFrom, expTo, issueFrom, issueTo, sortBy, sortOrder, archivedView, tenantVersion, tenant.tenantFilter]);
 
-  useEffect(() => { setPage(1); load(1); }, [qSearch, statusFilter, typeFilter, entityTypeF, qDocId, qDocNum, qOwner, qVerifier, complianceFilter, expFrom, expTo, issueFrom, issueTo, sortBy, sortOrder, archivedView, tenant.tenantFilter]);
+  // Phase 2 (TW-003): the first load after a return reopens the page the user
+  // left; any later filter change starts again from page 1.
+  const filterKey = JSON.stringify([qSearch, statusFilter, typeFilter, entityTypeF, qDocId, qDocNum, qOwner, qVerifier, complianceFilter, expFrom, expTo, issueFrom, issueTo, sortBy, sortOrder, archivedView, tenant.tenantFilter]);
+  const restoredPage = useRef<{ key: string; page: number } | null>(
+    Number.isInteger(rv('page')) && (rv('page') as number) > 1 ? { key: filterKey, page: rv('page') as number } : null,
+  );
+  useEffect(() => {
+    const rp = restoredPage.current;
+    const p = rp && rp.key === filterKey ? rp.page : 1;
+    if (rp && rp.key !== filterKey) restoredPage.current = null;
+    setPage(p); load(p);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [qSearch, statusFilter, typeFilter, entityTypeF, qDocId, qDocNum, qOwner, qVerifier, complianceFilter, expFrom, expTo, issueFrom, issueTo, sortBy, sortOrder, archivedView, tenant.tenantFilter]);
+
+  // Phase 2 (TW-003, BD-18): the context document links carry (kept in
+  // session storage under an opaque token; the URL shows only the token).
+  const docView: DocumentsListView = {
+    search, status: statusFilter, documentTypeId: typeFilter, entityType: entityTypeF,
+    docId: docIdFilter, documentNumber: docNumFilter, expiryDateFrom: expFrom, expiryDateTo: expTo,
+    issueDateFrom: issueFrom, issueDateTo: issueTo, compliance: complianceFilter,
+    ownerSearch: ownerFilter, verifierSearch: verifierFilter, archived: archivedView,
+    sortBy, sortOrder, page, tenantFilter: tenant.tenantFilter,
+  };
+  const docNav = useNavigationOrigin(docView);
 
   const handlePage = (p: number) => { setPage(p); load(p); };
 
@@ -586,6 +638,7 @@ export function DocumentsCompliance() {
               <SelectContent>
                 <SelectItem value="__all__">{tDC('allEntities')}</SelectItem>
                 <SelectItem value="APPLICANT">{tEnums('entityType.APPLICANT')}</SelectItem>
+                <SelectItem value="CANDIDATE">{tEnums('entityType.CANDIDATE')}</SelectItem>
                 <SelectItem value="EMPLOYEE">{tEnums('entityType.EMPLOYEE')}</SelectItem>
               </SelectContent>
             </Select>
@@ -876,15 +929,15 @@ export function DocumentsCompliance() {
                           <div className="flex flex-col gap-0.5">
                             <button
                               className="text-start text-sm font-medium hover:text-primary break-words whitespace-normal max-w-[200px]"
-                              onClick={() => setEntityTypeF(doc.entityType)}
+                              onClick={() => setEntityTypeF(ownerKind(doc))}
                             >
                               {doc.ownerName ?? doc.entityId.slice(0, 8) + '…'}
                             </button>
                             {doc.ownerSystemId && (
                               <span className="text-xs text-muted-foreground font-mono">{doc.ownerSystemId}</span>
                             )}
-                            <span className={`text-xs px-1.5 py-0.5 rounded w-fit font-medium ${doc.entityType === 'APPLICANT' ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700'}`}>
-                              {tEnums(`entityType.${doc.entityType}`, { defaultValue: doc.entityType })}
+                            <span className={`text-xs px-1.5 py-0.5 rounded w-fit font-medium ${OWNER_KIND_BADGE[ownerKind(doc)] ?? OWNER_KIND_BADGE.EMPLOYEE}`}>
+                              {tEnums(`entityType.${ownerKind(doc)}`, { defaultValue: ownerKind(doc) })}
                             </span>
                           </div>
                         </TableCell>
@@ -953,8 +1006,8 @@ export function DocumentsCompliance() {
                       )}
                       {col('entityType') && (
                         <TableCell>
-                          <span className={`text-xs px-1.5 py-0.5 rounded font-medium ${doc.entityType === 'APPLICANT' ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700'}`}>
-                            {doc.entityType === 'APPLICANT' ? 'Applicant' : 'Employee'}
+                          <span className={`text-xs px-1.5 py-0.5 rounded font-medium ${OWNER_KIND_BADGE[ownerKind(doc)] ?? OWNER_KIND_BADGE.EMPLOYEE}`}>
+                            {tEnums(`entityType.${ownerKind(doc)}`, { defaultValue: ownerKind(doc) })}
                           </span>
                         </TableCell>
                       )}
@@ -985,14 +1038,14 @@ export function DocumentsCompliance() {
                           </Button>
                           {can('documents', 'read') && (
                             <Button size="sm" variant="ghost" className="h-7 w-7 p-0" asChild title={tDC('view')}>
-                              <Link to={`/dashboard/documents/${doc.id}`} aria-label={tDC('viewDocument')}>
+                              <Link to={`/dashboard/documents/${doc.id}${docNav.suffix}`} aria-label={tDC('viewDocument')}>
                                 <Eye className="w-3.5 h-3.5" />
                               </Link>
                             </Button>
                           )}
                           {canEdit('documents') && (
                             <Button size="sm" variant="ghost" className="h-7 w-7 p-0" asChild title={tDC('edit')}>
-                              <Link to={`/dashboard/documents/${doc.id}/edit`} aria-label={tDC('edit')}><Edit className="w-3.5 h-3.5" /></Link>
+                              <Link to={`/dashboard/documents/${doc.id}/edit${docNav.suffix}`} aria-label={tDC('edit')}><Edit className="w-3.5 h-3.5" /></Link>
                             </Button>
                           )}
                           {canEdit('documents') && (

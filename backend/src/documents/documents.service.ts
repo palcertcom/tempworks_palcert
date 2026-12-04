@@ -39,6 +39,8 @@ import { Prisma } from '@prisma/client';
  * unbounded id list.
  */
 export const OWNER_SEARCH_LIMIT = 5000;
+/** Phase 2 (BD-17): upper bound of the candidate-id list used by the Applicant / Candidate filter. */
+const TIER_FILTER_LIMIT = 20000;
 /** Document fields matched by the main search box (pre-Phase-2 behaviour, kept). */
 const DOCUMENT_TEXT_FIELDS = ['name', 'documentNumber', 'docId', 'issuer'] as const;
 /** Compliance view → stored statuses (the former client-side page filter, now server-side). */
@@ -300,6 +302,21 @@ export class DocumentsService {
       }
       parts.push({ verifiedById: { in: users.map((u) => u.id) } });
     }
+    // Phase 2 (BD-17): Applicant (= not a candidate) / Candidate owner filter,
+    // read live from Applicant.tier within the caller's tenant bound.
+    if (filter.entityType === 'APPLICANT' || filter.entityType === 'CANDIDATE') {
+      const tenantBound = bound ? { OR: [{ tenantId: { in: bound } }, { tenantId: null, agency: { tenantId: { in: bound } } }] } : {};
+      const candidates = await this.legacyPrisma.applicant.findMany({ // @tenant-reviewed: phase2-tier-filter-ids (ids only; the document scope is AND-ed)
+        where: { tier: 'CANDIDATE' as any, ...tenantBound } as any,
+        select: { id: true }, take: TIER_FILTER_LIMIT + 1,
+      });
+      if (candidates.length > TIER_FILTER_LIMIT) {
+        throw new BadRequestException({ code: 'DOCUMENT.FILTER_TOO_BROAD', message: 'Too many candidates to filter by; narrow the tenant selection', params: { limit: TIER_FILTER_LIMIT } });
+      }
+      const candidateIds = candidates.map((a) => a.id);
+      parts.push({ entityType: 'APPLICANT' });
+      parts.push(filter.entityType === 'CANDIDATE' ? { entityId: { in: candidateIds } } : { entityId: { notIn: candidateIds } });
+    }
     const deletedOwnerDocs = await this.deletedOwnerDocumentIds();
     if (deletedOwnerDocs.length) parts.push({ id: { notIn: deletedOwnerDocs } });
     return parts;
@@ -363,7 +380,9 @@ export class DocumentsService {
       where.status = filter.status;
     }
     if (filter.documentTypeId) where.documentTypeId = filter.documentTypeId;
-    if (filter.entityType)     where.entityType     = filter.entityType;
+    // Phase 2 (BD-17): APPLICANT / CANDIDATE need the owner's tier and are
+    // resolved in searchPredicates (async, tenant-bounded).
+    if (filter.entityType && filter.entityType !== 'APPLICANT' && filter.entityType !== 'CANDIDATE') where.entityType = filter.entityType;
     if (filter.entityId)       where.entityId       = filter.entityId;
     if (filter.uploadedById)   where.uploadedById   = filter.uploadedById;
     if (filter.verifiedById)   where.verifiedById   = filter.verifiedById;
@@ -426,7 +445,7 @@ export class DocumentsService {
     const appIds = [...new Set(items.filter(d => d.entityType === 'APPLICANT').map(d => d.entityId))];
     const [emps, apps] = await Promise.all([
       empIds.length ? this.prisma.employee.findMany({ where: { id: { in: empIds }, ...t }, select: { id: true, firstName: true, lastName: true, employeeNumber: true } }) : [], // @tenant-reviewed: phase220-pilot-scope
-      appIds.length ? this.prisma.applicant.findMany({ where: { id: { in: appIds }, ...t }, select: { id: true, firstName: true, lastName: true, candidateNumber: true, leadNumber: true } }) : [], // @tenant-reviewed: phase220-pilot-scope
+      appIds.length ? this.prisma.applicant.findMany({ where: { id: { in: appIds }, ...t }, select: { id: true, firstName: true, lastName: true, candidateNumber: true, leadNumber: true, tier: true } }) : [], // @tenant-reviewed: phase220-pilot-scope
     ]);
     const empMap = Object.fromEntries(emps.map(e => [e.id, e]));
     const appMap = Object.fromEntries(apps.map(a => [a.id, a]));
@@ -434,13 +453,14 @@ export class DocumentsService {
     const enriched = items.map(doc => {
       if (doc.entityType === 'EMPLOYEE') {
         const e = empMap[doc.entityId];
-        return { ...doc, ownerName: e ? `${e.firstName} ${e.lastName}` : null, ownerSystemId: e?.employeeNumber ?? null };
+        return { ...doc, ownerName: e ? `${e.firstName} ${e.lastName}` : null, ownerSystemId: e?.employeeNumber ?? null, ownerTier: null };
       }
       if (doc.entityType === 'APPLICANT') {
         const a = appMap[doc.entityId];
-        return { ...doc, ownerName: a ? `${a.firstName} ${a.lastName}` : null, ownerSystemId: a?.candidateNumber ?? a?.leadNumber ?? null };
+        // Phase 2 (BD-17): the owner's tier lets the UI label Applicant vs Candidate.
+        return { ...doc, ownerName: a ? `${a.firstName} ${a.lastName}` : null, ownerSystemId: a?.candidateNumber ?? a?.leadNumber ?? null, ownerTier: (a as any)?.tier ?? null };
       }
-      return { ...doc, ownerName: null, ownerSystemId: null };
+      return { ...doc, ownerName: null, ownerSystemId: null, ownerTier: null };
     });
 
     return PaginatedResponse.create(enriched, total, page, limit);
@@ -523,16 +543,16 @@ export class DocumentsService {
    * view shows them. Phase 2 (TW-009): also used by the verify / reject /
    * revert responses so the list row keeps its owner after an action.
    */
-  private async ownerFields(doc: { entityType: any; entityId: string }): Promise<{ ownerName: string | null; ownerSystemId: string | null }> {
+  private async ownerFields(doc: { entityType: any; entityId: string }): Promise<{ ownerName: string | null; ownerSystemId: string | null; ownerTier: string | null }> {
     const t = this.scope().tenantWhere();
     if (doc.entityType === 'EMPLOYEE') {
       const e = await this.prisma.employee.findFirst({ where: { id: doc.entityId, ...t }, select: { firstName: true, lastName: true, employeeNumber: true } }); // @tenant-reviewed: phase220-pilot-scope
-      if (e) return { ownerName: `${e.firstName} ${e.lastName}`, ownerSystemId: e.employeeNumber ?? null };
+      if (e) return { ownerName: `${e.firstName} ${e.lastName}`, ownerSystemId: e.employeeNumber ?? null, ownerTier: null };
     } else if (doc.entityType === 'APPLICANT') {
-      const a = await this.prisma.applicant.findFirst({ where: { id: doc.entityId, ...t }, select: { firstName: true, lastName: true, candidateNumber: true, leadNumber: true } }); // @tenant-reviewed: phase220-pilot-scope
-      if (a) return { ownerName: `${a.firstName} ${a.lastName}`, ownerSystemId: a.candidateNumber ?? a.leadNumber ?? null };
+      const a = await this.prisma.applicant.findFirst({ where: { id: doc.entityId, ...t }, select: { firstName: true, lastName: true, candidateNumber: true, leadNumber: true, tier: true } }); // @tenant-reviewed: phase220-pilot-scope
+      if (a) return { ownerName: `${a.firstName} ${a.lastName}`, ownerSystemId: a.candidateNumber ?? a.leadNumber ?? null, ownerTier: (a as any).tier ?? null };
     }
-    return { ownerName: null, ownerSystemId: null };
+    return { ownerName: null, ownerSystemId: null, ownerTier: null };
   }
 
   /** Reads a single document's bytes for the same-origin file proxy (preview / download). */

@@ -117,7 +117,8 @@
     "PUBLIC_PHOTO_ALREADY_SET": "The application photo has already been uploaded.",
     "SEARCH_TOO_BROAD": "The search matches too many people. Please enter more of the name.",
     "REVERT_NOT_ALLOWED": "Only a verified or rejected document that is not archived can be returned to pending.",
-    "REVERT_REASON_REQUIRED": "A reason is required to return a document to pending."
+    "REVERT_REASON_REQUIRED": "A reason is required to return a document to pending.",
+    "FILTER_TOO_BROAD": "Too many candidates match this filter. Please narrow the tenant selection."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",

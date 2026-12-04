@@ -291,6 +291,7 @@
     "APPLICANT": "متقدم",
     "EMPLOYEE": "موظف",
     "VEHICLE": "مركبة",
-    "AGENCY": "وكالة"
+    "AGENCY": "وكالة",
+    "CANDIDATE": "مرشح"
   }
 }

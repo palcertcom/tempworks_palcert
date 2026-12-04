@@ -3,7 +3,10 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { PaginationDto } from '../../common/dto/pagination.dto';
 
 /** Entity-type filter values (the persisted EntityType enum). */
-export const DOCUMENT_ENTITY_FILTERS = ['EMPLOYEE', 'APPLICANT', 'APPLICATION', 'AGENCY', 'USER', 'ATTENDANCE'] as const;
+// Phase 2 (BD-17): CANDIDATE is a virtual owner filter — an APPLICANT-owned
+// document whose applicant has tier CANDIDATE; APPLICANT then means the
+// applicants not classified as candidates (tier LEAD). No new entity type.
+export const DOCUMENT_ENTITY_FILTERS = ['EMPLOYEE', 'APPLICANT', 'CANDIDATE', 'APPLICATION', 'AGENCY', 'USER', 'ATTENDANCE'] as const;
 
 export class FilterDocumentsDto extends PaginationDto {
   /** Filter by document status */

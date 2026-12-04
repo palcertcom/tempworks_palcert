@@ -2656,7 +2656,8 @@
         "pending": "Pending Review"
       },
       "unableToLoad": "Dokument sa nepodarilo načítať",
-      "owner": "Vlastník"
+      "owner": "Vlastník",
+      "noFile": "K tomuto dokumentu nie je priložený žiadny súbor."
     },
     "upload": {
       "title": "Nahrať dokument",
@@ -2710,7 +2711,10 @@
       "saveChanges": "Save Changes",
       "loadFailed": "Failed to load document",
       "updateSuccess": "Document updated successfully",
-      "updateFailed": "Failed to update document"
+      "updateFailed": "Failed to update document",
+      "previewTitle": "Pôvodný dokument",
+      "showPreview": "Zobraziť náhľad dokumentu",
+      "hidePreview": "Skryť náhľad dokumentu"
     },
     "compliancePage": {
       "deleteSuccess": "Dokument odstránený",

@@ -46,7 +46,7 @@ export interface SuperUserTenantFilter {
  * (empty selection) instead of the active tenant. The server derives the
  * authorized set (BD-05); a single-tenant user sees its own tenant either way.
  */
-export function useSuperUserTenantFilter(opts: { aggregate?: boolean; defaultAll?: boolean; initialTenantId?: string | null } = {}): SuperUserTenantFilter {
+export function useSuperUserTenantFilter(opts: { aggregate?: boolean; defaultAll?: boolean; initialTenantId?: string | null; restoreTenantFilter?: string | null } = {}): SuperUserTenantFilter {
   const currentUser = getCurrentUser();
   // Phase 1.2 (BD-01 / BD-05): the cross-tenant filter is offered only to a
   // PlatformAdmin at SUPER level — the "System Admin" role is a tenant
@@ -70,8 +70,11 @@ export function useSuperUserTenantFilter(opts: { aggregate?: boolean; defaultAll
   // view counted (e.g. a dashboard card). Only honoured where the picker is
   // offered; the server still validates the selection (BD-05).
   const linked = (opts.initialTenantId ?? '').trim();
+  // Phase 2 (TW-003, BD-18): returning to a list restores the selection the
+  // user left ('' = All authorized tenants); the server re-validates it.
+  const restored = typeof opts.restoreTenantFilter === 'string' ? opts.restoreTenantFilter : null;
   const [tenantFilter, setTenantFilter] = useState<string>(
-    showTenantFilter ? (linked || (!opts.defaultAll ? initialTenantId : '')) : '',
+    showTenantFilter ? (restored ?? (linked || (!opts.defaultAll ? initialTenantId : ''))) : '',
   );
   const [tenantOptions, setTenantOptions] = useState<Array<{ id: string; name: string }>>(
     Array.isArray(currentUser?.memberships)

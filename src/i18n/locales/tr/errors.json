@@ -159,7 +159,8 @@
     "PUBLIC_PHOTO_ALREADY_SET": "Başvuru fotoğrafı zaten yüklendi.",
     "SEARCH_TOO_BROAD": "Arama çok fazla kişiyle eşleşiyor. Lütfen adın daha fazlasını girin.",
     "REVERT_NOT_ALLOWED": "Yalnızca arşivlenmemiş, onaylanmış veya reddedilmiş bir belge beklemeye geri alınabilir.",
-    "REVERT_REASON_REQUIRED": "Bir belgeyi beklemeye geri almak için gerekçe gereklidir."
+    "REVERT_REASON_REQUIRED": "Bir belgeyi beklemeye geri almak için gerekçe gereklidir.",
+    "FILTER_TOO_BROAD": "Bu filtreyle eşleşen çok fazla aday var. Lütfen kiracı seçimini daraltın."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useParams, useNavigate } from 'react-router';
+import { useNavigationOrigin, useUrlTab } from '../../hooks/useNavigationContext';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Edit, Mail, Phone, MapPin, Calendar, FileText, Shield, Briefcase, Clock, Award, GraduationCap, TrendingUp, ChevronRight, Trash2, Download, Upload, X, DollarSign, Plus, UserCircle, RefreshCw, Archive, ArchiveRestore, Paperclip } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
@@ -32,6 +33,10 @@ import { ProfileNotesList } from '../../components/profile-notes/ProfileNotesLis
 import { ProtectedImage } from '../../components/ui/protected-image';
 import { daysUntilExpiry } from '../../utils/documentExpiry';
 
+
+/** Phase 2 (TW-003): profile tabs a return link may reopen. */
+const EMPLOYEE_URL_TABS = ['overview', 'application', 'documents', 'contracts', 'compliance', 'notes'] as const;
+
 export function EmployeeProfile() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -44,7 +49,11 @@ export function EmployeeProfile() {
   // roles. System Admin bypasses via usePermissions.
   const isFinanceOrAdmin = canView('finance');
   const [employee, setEmployee] = useState<any>(null);
-  const [activeTab, setActiveTab] = useState<string>('overview');
+  // Phase 2 (TW-003, BD-18): the tab is URL-addressable so returning from a
+  // document (or a refresh) reopens it.
+  const [activeTab, setActiveTab] = useUrlTab(EMPLOYEE_URL_TABS, 'overview');
+  // Phase 2 (TW-003): document links carry an opaque return context.
+  const docNav = useNavigationOrigin();
   const scrollToAppSection = (sectionId: string) => {
     setActiveTab('application');
     requestAnimationFrame(() => {
@@ -897,7 +906,7 @@ export function EmployeeProfile() {
                           <Download className="w-4 h-4 me-1" />{t('pages:employees.profile.documents.download')}
                         </Button>
                         <Button variant="ghost" size="sm" asChild>
-                          <Link to={`/dashboard/documents/${doc.id}`}>{t('pages:employees.profile.documents.view')}</Link>
+                          <Link to={`/dashboard/documents/${doc.id}${docNav.suffix}`}>{t('pages:employees.profile.documents.view')}</Link>
                         </Button>
                       </div>
                     </div>
