@@ -1,0 +1,124 @@
+[
+  {
+    "id": "BR-EMP-01",
+    "title": "default Active; ACTIVE/ON_LEAVE/ONBOARDING/PENDING/TERMINATED/All shown, INACTIVE/SUSPENDED hidden",
+    "outcome": "PASS",
+    "observed": {
+      "initial": "Active",
+      "options": [
+        "All Statuses",
+        "Active",
+        "On Leave",
+        "Onboarding",
+        "Pending",
+        "Terminated"
+      ]
+    }
+  },
+  {
+    "id": "BR-EMP-02",
+    "title": "search \"  ea1    SECFIXSON \" finds EA1 Secfixson only; Total KPI = 1",
+    "outcome": "PASS",
+    "observed": {
+      "rows": 1,
+      "total": "1",
+      "first": "ESEA1 Secfixson—e_a1@secfix.test+000 000"
+    }
+  },
+  {
+    "id": "BR-EMP-03",
+    "title": "status All → Reset/Clear → Active",
+    "outcome": "PASS",
+    "observed": {
+      "changed": "All Statuses",
+      "after": "Active",
+      "hasReset": 1
+    }
+  },
+  {
+    "id": "BR-DOC-01",
+    "title": "every row belongs to EA1 Secfixson; at least one row",
+    "outcome": "PASS",
+    "observed": {
+      "rows": 15
+    }
+  },
+  {
+    "id": "BR-DOC-02",
+    "title": "options contain Applicant and Candidate; candidate filter lists only candidate-owned documents",
+    "outcome": "PASS",
+    "observed": {
+      "options": [
+        "All Entities",
+        "Applicant",
+        "Candidate",
+        "Employee"
+      ],
+      "rows": 2
+    }
+  },
+  {
+    "id": "BR-NAV-01",
+    "title": "URL holds only ?from=<24 hex>; after refresh Back returns to D&C with the search restored",
+    "outcome": "PASS",
+    "observed": {
+      "token": 24,
+      "restored": "EA1 Secfixson",
+      "back": "/dashboard/documents-compliance"
+    }
+  },
+  {
+    "id": "BR-NAV-02",
+    "title": "no link points outside the application",
+    "outcome": "PASS",
+    "observed": {
+      "links": 21
+    }
+  },
+  {
+    "id": "BR-EDIT-01",
+    "title": "two-column layout with an inline blob preview and no file input",
+    "outcome": "PASS",
+    "observed": {
+      "grid": 1,
+      "frames": 1,
+      "fileInputs": 0
+    }
+  },
+  {
+    "id": "BR-EDIT-02",
+    "title": "collapsed by default (no preview loaded); expands on tap",
+    "outcome": "PASS",
+    "observed": {
+      "before": "false",
+      "after": "true",
+      "framesBefore": 0,
+      "framesAfter": 1
+    }
+  },
+  {
+    "id": "BR-VERIFY-01",
+    "title": "verify response 2xx, owner shown; dialog requires a reason; document back to PENDING with the same owner",
+    "outcome": "PASS",
+    "observed": {
+      "verify": 201,
+      "ownerShown": 1,
+      "dialogShown": true,
+      "status": "PENDING"
+    }
+  },
+  {
+    "id": "BR-EMERG-01",
+    "title": "no \"Emergency\" text on the public form",
+    "outcome": "PASS",
+    "observed": {}
+  },
+  {
+    "id": "BR-EMERG-02",
+    "title": "dialog marks the emergency contact as required, explains what is missing and blocks confirmation",
+    "outcome": "PASS",
+    "observed": {
+      "disabled": true
+    }
+  }
+]
