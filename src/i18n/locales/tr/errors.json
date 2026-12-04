@@ -45,7 +45,8 @@
     "PASSWORD_NEEDS_LOWERCASE": "Password must contain at least one lowercase letter.",
     "PASSWORD_NEEDS_DIGIT": "Password must contain at least one digit.",
     "PASSWORD_NEEDS_SPECIAL": "Password must contain at least one special character.",
-    "USER_NOT_FOUND": "User not found."
+    "USER_NOT_FOUND": "User not found.",
+    "PRINCIPAL_REQUIRED": "Devam etmek için lütfen oturum açın."
   },
   "validation": {
     "required": "Bu alan zorunludur.",
@@ -135,7 +136,13 @@
     "FILE_TOO_LARGE": "File is too large.",
     "UNSUPPORTED_TYPE": "Unsupported file type.",
     "EXPIRED": "Document has expired.",
-    "REJECTION_REASON_REQUIRED": "A rejection reason is required."
+    "REJECTION_REASON_REQUIRED": "A rejection reason is required.",
+    "FIELD_NOT_EDITABLE": "Bu alanlar burada değiştirilemez: {{fields}}.",
+    "FILE_UNAVAILABLE": "Belge dosyası kullanılamıyor.",
+    "STATE_CHANGED": "Belge bu arada değiştirildi. Yeniden yükleyip tekrar deneyin.",
+    "NOT_DELETED": "Yalnızca silinmiş bir belge geri yüklenebilir veya kalıcı olarak silinebilir.",
+    "ENTITY_NOT_FOUND": "Bu belgenin ait olduğu kayıt bulunamadı.",
+    "ENTITY_TYPE_INVALID": "Bu kayıt türü belge içeremez."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",
@@ -171,5 +178,11 @@
   "job_ad": {
     "NOT_FOUND": "Bu iş ilanı artık mevcut değil.",
     "NOT_OPEN": "Bu iş ilanı başvurulara kapalı."
+  },
+  "contract": {
+    "DOCUMENT_NOT_LINKABLE": "Seçilen belge bu çalışana ait değil."
+  },
+  "compliance": {
+    "ALERT_NOT_FOUND": "Uyumluluk uyarısı bulunamadı."
   }
 }

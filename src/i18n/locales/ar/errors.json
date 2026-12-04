@@ -45,7 +45,8 @@
     "PASSWORD_NEEDS_LOWERCASE": "Password must contain at least one lowercase letter.",
     "PASSWORD_NEEDS_DIGIT": "Password must contain at least one digit.",
     "PASSWORD_NEEDS_SPECIAL": "Password must contain at least one special character.",
-    "USER_NOT_FOUND": "User not found."
+    "USER_NOT_FOUND": "User not found.",
+    "PRINCIPAL_REQUIRED": "يرجى تسجيل الدخول للمتابعة."
   },
   "validation": {
     "required": "هذا الحقل مطلوب.",
@@ -135,7 +136,13 @@
     "FILE_TOO_LARGE": "File is too large.",
     "UNSUPPORTED_TYPE": "Unsupported file type.",
     "EXPIRED": "Document has expired.",
-    "REJECTION_REASON_REQUIRED": "A rejection reason is required."
+    "REJECTION_REASON_REQUIRED": "A rejection reason is required.",
+    "FIELD_NOT_EDITABLE": "لا يمكن تغيير هذه الحقول هنا: {{fields}}.",
+    "FILE_UNAVAILABLE": "ملف المستند غير متاح.",
+    "STATE_CHANGED": "تم تغيير المستند في هذه الأثناء. أعد تحميله وحاول مرة أخرى.",
+    "NOT_DELETED": "لا يمكن استعادة أو حذف مستند نهائيًا إلا إذا كان محذوفًا.",
+    "ENTITY_NOT_FOUND": "لم يتم العثور على السجل الذي ينتمي إليه هذا المستند.",
+    "ENTITY_TYPE_INVALID": "لا يمكن لهذا النوع من السجلات أن يحتوي على مستندات."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",
@@ -171,5 +178,11 @@
   "job_ad": {
     "NOT_FOUND": "هذه الوظيفة لم تعد متاحة.",
     "NOT_OPEN": "هذه الوظيفة غير مفتوحة للتقديم."
+  },
+  "contract": {
+    "DOCUMENT_NOT_LINKABLE": "المستند المحدد لا ينتمي إلى هذا الموظف."
+  },
+  "compliance": {
+    "ALERT_NOT_FOUND": "لم يتم العثور على تنبيه الامتثال."
   }
 }

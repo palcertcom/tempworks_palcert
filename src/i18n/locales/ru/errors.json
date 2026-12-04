@@ -45,7 +45,8 @@
     "PASSWORD_NEEDS_LOWERCASE": "Password must contain at least one lowercase letter.",
     "PASSWORD_NEEDS_DIGIT": "Password must contain at least one digit.",
     "PASSWORD_NEEDS_SPECIAL": "Password must contain at least one special character.",
-    "USER_NOT_FOUND": "User not found."
+    "USER_NOT_FOUND": "User not found.",
+    "PRINCIPAL_REQUIRED": "Войдите в систему, чтобы продолжить."
   },
   "validation": {
     "required": "Это поле обязательно.",
@@ -135,7 +136,13 @@
     "FILE_TOO_LARGE": "File is too large.",
     "UNSUPPORTED_TYPE": "Unsupported file type.",
     "EXPIRED": "Document has expired.",
-    "REJECTION_REASON_REQUIRED": "A rejection reason is required."
+    "REJECTION_REASON_REQUIRED": "A rejection reason is required.",
+    "FIELD_NOT_EDITABLE": "Эти поля нельзя изменить здесь: {{fields}}.",
+    "FILE_UNAVAILABLE": "Файл документа недоступен.",
+    "STATE_CHANGED": "Документ был изменён. Обновите страницу и повторите попытку.",
+    "NOT_DELETED": "Восстановить или окончательно удалить можно только удалённый документ.",
+    "ENTITY_NOT_FOUND": "Запись, к которой относится этот документ, не найдена.",
+    "ENTITY_TYPE_INVALID": "Этот тип записи не может содержать документы."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",
@@ -171,5 +178,11 @@
   "job_ad": {
     "NOT_FOUND": "Эта вакансия больше недоступна.",
     "NOT_OPEN": "Эта вакансия закрыта для откликов."
+  },
+  "contract": {
+    "DOCUMENT_NOT_LINKABLE": "Выбранный документ не принадлежит этому сотруднику."
+  },
+  "compliance": {
+    "ALERT_NOT_FOUND": "Уведомление о соответствии не найдено."
   }
 }

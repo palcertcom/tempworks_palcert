@@ -45,7 +45,8 @@
     "TWO_FACTOR_INVALID": "The verification code is invalid or expired.",
     "TWO_FACTOR_EXPIRED": "Verification session expired. Please sign in again.",
     "TWO_FACTOR_TOO_MANY_ATTEMPTS": "Too many attempts. Please sign in again.",
-    "USER_NOT_FOUND": "User not found."
+    "USER_NOT_FOUND": "User not found.",
+    "PRINCIPAL_REQUIRED": "Please sign in to continue."
   },
   "user": {
     "NOT_FOUND": "User not found.",
@@ -93,7 +94,13 @@
     "FILE_TOO_LARGE": "File is too large.",
     "UNSUPPORTED_TYPE": "Unsupported file type.",
     "EXPIRED": "Document has expired.",
-    "REJECTION_REASON_REQUIRED": "A rejection reason is required."
+    "REJECTION_REASON_REQUIRED": "A rejection reason is required.",
+    "FIELD_NOT_EDITABLE": "These fields cannot be changed here: {{fields}}.",
+    "FILE_UNAVAILABLE": "The document file is not available.",
+    "STATE_CHANGED": "The document was changed in the meantime. Reload it and try again.",
+    "NOT_DELETED": "Only a deleted document can be restored or permanently deleted.",
+    "ENTITY_NOT_FOUND": "The record this document belongs to was not found.",
+    "ENTITY_TYPE_INVALID": "This record type cannot hold documents."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",
@@ -171,5 +178,11 @@
   "job_ad": {
     "NOT_FOUND": "This job posting is no longer available.",
     "NOT_OPEN": "This job posting is not open for applications."
+  },
+  "contract": {
+    "DOCUMENT_NOT_LINKABLE": "The selected document does not belong to this employee."
+  },
+  "compliance": {
+    "ALERT_NOT_FOUND": "Compliance alert not found."
   }
 }
