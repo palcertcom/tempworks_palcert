@@ -81,6 +81,24 @@ const BD32 = [t('profile_notes'), t('profile_note_attachments'),
     what: `CHECK ${name}`,
     sql: `SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = '${name}' AND contype = 'c' AND conrelid = 'profile_notes'::regclass) AS ok` }))];
 
+// Phase 4 (TW-005-SCHEMA): migration saas_tw005_document_procurement.
+const TW005 = [t('document_procurements'),
+  ...['tenantId', 'ownerType', 'ownerId', 'documentTypeId', 'status', 'note', 'createdById', 'updatedById'].map((c) => col('document_procurements', c)),
+  { what: 'enum DocumentProcurementStatus = REQUESTED, APPLIED, IN_PROGRESS, RECEIVED, CANCELLED',
+    sql: `SELECT string_agg(e.enumlabel, ',' ORDER BY e.enumsortorder) = 'REQUESTED,APPLIED,IN_PROGRESS,RECEIVED,CANCELLED' AS ok
+            FROM pg_enum e JOIN pg_type ty ON ty.oid = e.enumtypid WHERE ty.typname = 'DocumentProcurementStatus'` },
+  { what: 'DocumentStatus unchanged (PENDING, VERIFIED, REJECTED, EXPIRED, EXPIRING_SOON)',
+    sql: `SELECT string_agg(e.enumlabel, ',' ORDER BY e.enumlabel) = 'EXPIRED,EXPIRING_SOON,PENDING,REJECTED,VERIFIED' AS ok
+            FROM pg_enum e JOIN pg_type ty ON ty.oid = e.enumtypid WHERE ty.typname = 'DocumentStatus'` },
+  { what: 'unique index document_procurements_ownerType_ownerId_documentTypeId_key',
+    sql: `SELECT EXISTS (SELECT 1 FROM pg_indexes WHERE tablename = 'document_procurements' AND indexname = 'document_procurements_ownerType_ownerId_documentTypeId_key'
+            AND indexdef LIKE 'CREATE UNIQUE INDEX%' AND regexp_replace(indexdef, '^.* USING btree ', '') = '("ownerType", "ownerId", "documentTypeId")') AS ok` },
+  { what: 'FK document_procurements_documentTypeId_fkey -> document_types(id) ON DELETE RESTRICT',
+    sql: `SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'document_procurements_documentTypeId_fkey' AND contype = 'f'
+            AND confrelid = 'document_types'::regclass AND confdeltype = 'r') AS ok` },
+  { what: 'CHECK document_procurements_owner_type_chk',
+    sql: `SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'document_procurements_owner_type_chk' AND contype = 'c') AS ok` }];
+
 export const AREA_PRECONDITIONS = Object.freeze({
   auth: [t('users'), t('tenant_memberships'), col('users', 'refreshToken')],
   documents: [t('documents'), col('documents', 'tenantId'), t('employment_contracts'),
@@ -93,12 +111,13 @@ export const AREA_PRECONDITIONS = Object.freeze({
       sql: `SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'employment_contracts_terminationDocumentId_fkey' AND contype = 'f'
               AND confrelid = 'documents'::regclass AND confdeltype = 'n') AS ok` },
     { what: 'CHECK employment_contracts_termination_not_contract_doc_chk',
-      sql: `SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'employment_contracts_termination_not_contract_doc_chk' AND contype = 'c') AS ok` }],
+      sql: `SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'employment_contracts_termination_not_contract_doc_chk' AND contype = 'c') AS ok` },
+    ...TW005],
   employees: [t('employees'), col('employees', 'tenantId'), t('employee_agency_access')],
   workflow: [t('workflows'), t('workflow_stages'), t('workflow_stage_users'), t('candidate_workflow_assignments'), t('candidate_stage_progress'),
     t('candidate_stage_approvals'), t('candidate_stage_notes'), t('employee_workflow_assignments'), t('employee_stage_approvals'), t('stage_templates'), t('employee_stages'),
     ...BD32],
-  applicants: [t('applicants'), t('identifier_sequences'), ...BD32],
+  applicants: [t('applicants'), t('identifier_sequences'), ...BD32, ...TW005],
   notifications: [t('notifications'), t('notification_preferences')],
   attendance: [t('attendance_records'), t('attendance_locked_periods'), col('attendance_locked_periods', 'tenantId'),
     // Phase 3 (SEC-35): the corrected lock uniqueness (migration saas_sec35_attendance_lock_isolation).

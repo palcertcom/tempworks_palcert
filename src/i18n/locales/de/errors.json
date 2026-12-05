@@ -199,7 +199,11 @@
     "ASSIGNMENT_HAS_OPEN_STAGE": "Der Kandidat befindet sich bereits in einer anderen Phase dieses Workflows.",
     "PROGRESS_NOT_OPEN": "Diese Phase ist für den Kandidaten bereits abgeschlossen.",
     "APPROVER_NOT_TENANT_MEMBER": "Nur ein Mitglied der Organisation des Kandidaten darf diese Phase genehmigen.",
-    "ASSIGNMENT_HAS_UNMIGRATABLE_NOTES": "Diese Workflow-Zuweisung enthält historische Phasennotizen ohne Autor. Sie kann nicht entfernt werden, ohne diese zu verlieren."
+    "ASSIGNMENT_HAS_UNMIGRATABLE_NOTES": "Diese Workflow-Zuweisung enthält historische Phasennotizen ohne Autor. Sie kann nicht entfernt werden, ohne diese zu verlieren.",
+    "STAGE_HAS_NO_ELIGIBLE_APPROVERS": "Die Phase \"{{stageName}}\" erfordert eine Genehmigung, hat aber keinen berechtigten Genehmiger. Sie kann erst abgeschlossen werden, wenn ein Genehmiger festgelegt ist.",
+    "REQUIRED_DOCUMENTS_MISSING": "Die Phase \"{{stageName}}\" kann nicht abgeschlossen werden: {{count}} Pflichtdokument(e) sind nicht verifiziert ({{documents}}).",
+    "STAGE_SKIP_NOT_ALLOWED": "Phasen können nicht übersprungen werden: \"{{stageName}}\" muss zuerst abgeschlossen werden.",
+    "STAGE_NOT_OPEN": "Der Kandidat befindet sich nicht mehr in dieser Phase. Aktualisieren Sie das Board und versuchen Sie es erneut."
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",
@@ -271,5 +275,11 @@
   "report": {
     "SOURCE_NOT_TENANT_SCOPED": "Diese Datenquelle kann nicht auf Ihren Mandanten beschränkt werden und ist nicht verfügbar.",
     "TENANT_REQUIRED": "Wählen Sie einen Mandanten, bevor Sie Berichte ausführen."
+  },
+  "procurement": {
+    "OWNER_TYPE_INVALID": "Die Beschaffung kann nur für einen Kandidaten oder einen Mitarbeiter verfolgt werden.",
+    "OWNER_REQUIRED": "Wählen Sie den Kandidaten oder Mitarbeiter aus.",
+    "DOCUMENT_TYPE_NOT_FOUND": "Dokumenttyp nicht gefunden.",
+    "OWNER_TENANT_UNRESOLVED": "Diese Person ist keinem Unternehmen zugeordnet, daher kann die Beschaffung nicht verfolgt werden."
   }
 }

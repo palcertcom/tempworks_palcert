@@ -199,7 +199,11 @@
     "ASSIGNMENT_HAS_OPEN_STAGE": "Kandidát je už v inej fáze tohto pracovného postupu.",
     "PROGRESS_NOT_OPEN": "Táto fáza je pre kandidáta už uzavretá.",
     "APPROVER_NOT_TENANT_MEMBER": "Túto fázu môže schváliť iba člen organizácie kandidáta.",
-    "ASSIGNMENT_HAS_UNMIGRATABLE_NOTES": "Toto priradenie k pracovnému postupu obsahuje historické poznámky k fázam bez autora. Nemožno ho odstrániť bez ich straty."
+    "ASSIGNMENT_HAS_UNMIGRATABLE_NOTES": "Toto priradenie k pracovnému postupu obsahuje historické poznámky k fázam bez autora. Nemožno ho odstrániť bez ich straty.",
+    "STAGE_HAS_NO_ELIGIBLE_APPROVERS": "Fáza \"{{stageName}}\" vyžaduje schválenie, ale nemá oprávneného schvaľovateľa. Nemožno ju dokončiť, kým nie je nastavený schvaľovateľ.",
+    "REQUIRED_DOCUMENTS_MISSING": "Fázu \"{{stageName}}\" nemožno dokončiť: {{count}} povinný(ch) dokument(ov) nie je overených ({{documents}}).",
+    "STAGE_SKIP_NOT_ALLOWED": "Fázy nemožno preskočiť: najprv je potrebné dokončiť \"{{stageName}}\".",
+    "STAGE_NOT_OPEN": "Kandidát už nie je v tejto fáze. Obnovte nástenku a skúste to znova."
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",
@@ -271,5 +275,11 @@
   "report": {
     "SOURCE_NOT_TENANT_SCOPED": "Tento zdroj údajov nemožno obmedziť na vášho nájomcu, preto nie je dostupný.",
     "TENANT_REQUIRED": "Pred spustením zostáv vyberte nájomcu."
+  },
+  "procurement": {
+    "OWNER_TYPE_INVALID": "Zabezpečenie dokumentu možno sledovať len pre kandidáta alebo zamestnanca.",
+    "OWNER_REQUIRED": "Vyberte kandidáta alebo zamestnanca.",
+    "DOCUMENT_TYPE_NOT_FOUND": "Typ dokumentu sa nenašiel.",
+    "OWNER_TENANT_UNRESOLVED": "Táto osoba nie je priradená k spoločnosti, preto nemožno sledovať zabezpečenie dokumentu."
   }
 }

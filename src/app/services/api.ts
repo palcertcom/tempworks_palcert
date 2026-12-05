@@ -2062,6 +2062,14 @@ export const workflowApi = {
   advanceToStage: (assignmentId: string, stageId: string) =>
     apiFetch<any>(`/workflows/assignments/${assignmentId}/advance`, { method: 'POST', body: JSON.stringify({ stageId }) }),
 
+  /**
+   * Phase 4 (BD-31): "Complete stage" from the board. The server moves the
+   * candidate to the next active stage (never skips) or, on the last / final
+   * stage, completes it; every transition gate applies.
+   */
+  completeStage: (progressId: string) =>
+    apiFetch<{ action: 'ADVANCED' | 'COMPLETED'; progress: any }>(`/workflows/progress/${progressId}/complete`, { method: 'POST' }),
+
   updateProgress: (progressId: string, data: { status: string; flagged?: boolean; flagReason?: string }) =>
     apiFetch<any>(`/workflows/progress/${progressId}`, { method: 'PATCH', body: JSON.stringify(data) }),
 
@@ -2835,6 +2843,37 @@ export interface ProfileNoteUser {
   lastName: string;
   role?: { name: string } | null;
 }
+
+/** Phase 4 (BD-20): one resolved mandatory-document requirement. */
+export type RequirementState = 'SATISFIED' | 'IN_REVIEW' | 'MISSING';
+export interface DocumentRequirement {
+  key: string;
+  documentTypeId: string | null;
+  documentTypeName: string;
+  category: string | null;
+  sources: Array<{ kind: 'STAGE' | 'STAGE_TEMPLATE' | 'JOB_TYPE' | 'JOB_AD'; id: string; label: string }>;
+  state: RequirementState;
+  reason: 'NONE' | 'REJECTED' | 'EXPIRED' | 'UNRESOLVED' | null;
+  documentId: string | null;
+  expiryDate: string | null;
+  /** Information only (TW-005): never satisfies a requirement. */
+  procurement: { status: ProcurementStatus; updatedAt: string } | null;
+}
+export interface DocumentRequirementSummary {
+  requirements: DocumentRequirement[];
+  total: number; satisfied: number; inReview: number; missing: number; complete: boolean;
+}
+/** Phase 4 (TW-005-SCHEMA): procurement states (separate from document verification). */
+export type ProcurementStatus = 'REQUESTED' | 'APPLIED' | 'IN_PROGRESS' | 'RECEIVED' | 'CANCELLED';
+export const PROCUREMENT_STATUSES: ProcurementStatus[] = ['REQUESTED', 'APPLIED', 'IN_PROGRESS', 'RECEIVED', 'CANCELLED'];
+
+/** Phase 4 (BD-20 / TW-005): required documents and procurement tracking of one person. */
+export const documentRequirementsApi = {
+  get: (ownerType: 'APPLICANT' | 'EMPLOYEE', ownerId: string) =>
+    apiFetch<DocumentRequirementSummary>(`/document-procurements/requirements?ownerType=${ownerType}&ownerId=${encodeURIComponent(ownerId)}`),
+  setProcurement: (data: { ownerType: 'APPLICANT' | 'EMPLOYEE'; ownerId: string; documentTypeId: string; status: ProcurementStatus; note?: string }) =>
+    apiFetch<any>('/document-procurements', { method: 'PUT', body: JSON.stringify(data) }),
+};
 
 /** Phase 4 (BD-30 / BD-32): a candidate note as the workflow read paths return it. */
 export interface WorkflowCandidateNote {

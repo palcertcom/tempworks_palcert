@@ -2996,7 +2996,18 @@
       "workflowSettings": "Workflow Settings",
       "candidateIdPlaceholder": "Paste candidate UUID...",
       "notesPlaceholder": "e.g. Referred by agency...",
-      "noteWritePlaceholder": "Write a note..."
+      "noteWritePlaceholder": "Write a note...",
+      "candidatesTitle": "Kandidáti v tomto pracovnom postupe",
+      "colCandidate": "Kandidát",
+      "colStage": "Aktuálna fáza",
+      "colDocuments": "Povinné dokumenty",
+      "colLatestNotes": "Najnovšie poznámky",
+      "colActions": "Akcie",
+      "requiresApproval": "Vyžaduje schválenie",
+      "approvalOnStagePage": "Schváliť na stránke fázy",
+      "completeStage": "Dokončiť fázu",
+      "completing": "Dokončuje sa…",
+      "completeBlockedDocs": "Najprv musia byť overené všetky povinné dokumenty"
     },
     "stage": {
       "title": "Fáza",
@@ -3170,7 +3181,10 @@
       "loadAccessFailed": "Failed to load access list",
       "grantFailed": "Failed to grant access",
       "revokeFailed": "Failed to revoke access",
-      "submitApprovalFailed": "Failed to submit approval"
+      "submitApprovalFailed": "Failed to submit approval",
+      "completeStageFailed": "Fázu sa nepodarilo dokončiť.",
+      "addNoteFailed": "Poznámku sa nepodarilo uložiť.",
+      "procurementFailed": "Stav zabezpečenia sa nepodarilo uložiť."
     },
     "toast": {
       "duplicated": "Created \"{{name}}\"",
@@ -3184,6 +3198,47 @@
       "revokeTitle": "Revoke access?",
       "revokeBody": "{{name}} will no longer be able to use \"{{workflow}}\".",
       "revokeConfirm": "Revoke"
+    },
+    "requirements": {
+      "title": "Povinné dokumenty",
+      "none": "Žiadne povinné dokumenty",
+      "countSatisfied": "{{satisfied}}/{{total}} overených",
+      "state": {
+        "SATISFIED": "Overený",
+        "IN_REVIEW": "V kontrole",
+        "MISSING_NONE": "Chýba",
+        "MISSING_REJECTED": "Zamietnutý",
+        "MISSING_EXPIRED": "Platnosť vypršala",
+        "MISSING_UNRESOLVED": "Neznámy typ dokumentu"
+      },
+      "source": {
+        "STAGE": "Fáza: {{label}}",
+        "STAGE_TEMPLATE": "Šablóna fázy: {{label}}",
+        "JOB_TYPE": "Typ práce: {{label}}",
+        "JOB_AD": "Inzerát: {{label}}"
+      },
+      "procurement": "Zabezpečenie",
+      "procurementNone": "Nesledované",
+      "procurementHint": "Zabezpečenie sa sleduje len informatívne. Nikdy neoverí dokument ani nesplní požiadavku.",
+      "procurementSaved": "Stav zabezpečenia uložený",
+      "procurementStatus": {
+        "REQUESTED": "Vyžiadané",
+        "APPLIED": "Podané",
+        "IN_PROGRESS": "Prebieha",
+        "RECEIVED": "Prijaté (neoverené)",
+        "CANCELLED": "Zrušené"
+      }
+    },
+    "notes": {
+      "unknownAuthor": "Neznámy autor",
+      "stage": "Fáza: {{stage}}",
+      "profileNote": "Poznámka profilu",
+      "private": "Súkromná",
+      "allTitle": "Všetky poznámky — {{name}}",
+      "loadFailed": "Poznámky sa nepodarilo načítať.",
+      "loading": "Načítavajú sa poznámky…",
+      "empty": "Zatiaľ žiadne poznámky",
+      "viewAll": "Zobraziť všetky ({{count}})"
     }
   },
   "vehicles": {

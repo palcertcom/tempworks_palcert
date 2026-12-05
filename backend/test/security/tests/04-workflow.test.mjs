@@ -129,20 +129,28 @@ secTest('WF-UPDATE-CROSS-01', { area: 'workflow', sec: ['SEC-09'], title: 'tenan
 });
 
 // ── Decision-dependent ──────────────────────────────────────────────────────
-decisionProbe('BD06-GLOBAL-TEMPLATE', {
-  area: 'workflow', decision: 'BD-06', sec: ['SEC-09'],
-  title: 'NULL-tenant (global) workflow: visible to and modifiable by a tenant HR Manager?',
-  alternatives: { 'shared-read-only': 'visible, not modifiable by tenants', 'shared-modifiable': 'visible and modifiable by all', 'legacy-hidden': 'not visible to tenants' },
-}, async () => {
+// Phase 4 (BD-06, approved): global templates are usable (readable) by every
+// tenant and modifiable ONLY by an authorized PlatformAdmin. Replaces the
+// decision probe BD06-GLOBAL-TEMPLATE.
+secTest('BD06-GLOBAL-TEMPLATE-01', { area: 'workflow', sec: ['SEC-09', 'BD-06'], title: 'a global template is visible to a tenant but only a PlatformAdmin may modify it' }, async (ctx) => {
   const tok = await A();
-  const visible = containsId((await api('GET', '/workflows', { token: tok })).body, ids.WF_GLOBAL);
-  const upd = await api('PATCH', `/workflows/${ids.WF_GLOBAL}`, { token: tok, body: { description: 'secfix probe' } });
-  const row = await one(`SELECT description FROM workflows WHERE id = $1`, [ids.WF_GLOBAL]);
-  return `visible: ${visible}; PATCH HTTP ${upd.status}; modified: ${row.description === 'secfix probe'}`;
+  violation('GLOBAL_VISIBLE', containsId((await api('GET', '/workflows', { token: tok })).body, ids.WF_GLOBAL), 'the global template is not visible to the tenant');
+  const before = await one(`SELECT description FROM workflows WHERE id = $1`, [ids.WF_GLOBAL]);
+  const upd = await api('PATCH', `/workflows/${ids.WF_GLOBAL}`, { token: tok, body: { description: 'secfix tenant edit' } });
+  ctx.note(`tenant PATCH HTTP ${upd.status} ${upd.body?.code ?? ''}`);
+  violation('TENANT_CANNOT_MODIFY', upd.status === 403 && upd.body?.code === 'WORKFLOW.GLOBAL_TEMPLATE_READ_ONLY'
+    && (await one(`SELECT description FROM workflows WHERE id = $1`, [ids.WF_GLOBAL])).description === before.description, `tenant edit not refused (HTTP ${upd.status})`);
+  const plat = await api('PATCH', `/workflows/${ids.WF_GLOBAL}`, { token: await tokenFor('U_PLATFORM'), body: { description: 'secfix platform edit' } });
+  try {
+    assertOk(plat, 'PlatformAdmin modifies the global template');
+    assert.equal((await one(`SELECT description FROM workflows WHERE id = $1`, [ids.WF_GLOBAL])).description, 'secfix platform edit');
+  } finally {
+    await q(`UPDATE workflows SET description = $2 WHERE id = $1`, [ids.WF_GLOBAL, before.description]);
+  }
 });
 
 // BD31-STAGE-APPROVAL-BYPASS became the security test WF-APPROVAL-GATE-ADVANCE-01
-// and the decision probe BD31-REQUIRES-APPROVAL-NO-APPROVERS (07-…, REV-012).
+// and (Phase 4, BD-31 approved) the security test BD31-REQUIRES-APPROVAL-NO-APPROVERS-01 (07-…).
 
 // Phase 4 (BD-32, approved): only the author or a System Admin of the
 // owning tenant may delete a note. Replaces the decision probe BD32-NOTE-AUTHOR.
@@ -154,8 +162,5 @@ secTest('BD32-NOTE-AUTHOR-01', { area: 'workflow', sec: ['SEC-09', 'BD-32'], tit
   const copy = await one(`SELECT "deletedAt" FROM profile_notes WHERE "sourceStageNoteId" = $1`, [ids.ASG_A_N2]);
   violation('AUTHOR_OR_ADMIN', r.status === 403 && r.body?.code === 'NOTE.AUTHOR_OR_ADMIN_REQUIRED', `non-author delete got HTTP ${r.status} ${r.body?.code ?? ''}`, { status: r.status });
   violation('NOT_DELETED', !!row && row.deletedAt === null && (!copy || copy.deletedAt === null), 'the stage note was deleted by a non-author');
-});
-  const row = await one(`SELECT "deletedAt" FROM candidate_stage_notes WHERE id = $1`, [ids.ASG_A_N2]);
-  return `HTTP ${r.status}; deleted: ${!row || row.deletedAt !== null}`;
 });
 

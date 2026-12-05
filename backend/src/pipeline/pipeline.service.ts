@@ -26,6 +26,7 @@ import { currentWorkflowPrincipal } from './workflow-access.policy';
 import { mayModifyNote, mayReadNote, noteAdminTenants } from '../profile-notes/note-access.policy';
 import { NoteReaderPrincipal, readCandidateNotes, UnifiedCandidateNote } from '../profile-notes/unified-notes.reader';
 import { carryOverStageNotes } from '../profile-notes/stage-note-carryover';
+import { RequirementSubject, resolveRequiredDocuments, subjectKey } from '../documents/required-documents.resolver';
 
 /** Every value of the CandidateProgressStatus enum (B5: PATCH progress is validated against it). */
 const PROGRESS_STATUSES = ['ACTIVE', 'IN_PROGRESS', 'COMPLETED', 'SKIPPED', 'BLOCKED'] as const;
@@ -236,13 +237,41 @@ export class WorkflowService {
    *      user may move the candidate on.
    * B6: an approval counts only when its author is a CURRENT member of the
    * assignment's tenant (a foreign or since-removed approver never opens the
-   * gate). A stage flagged requiresApproval with NO configured approver keeps
-   * today's behaviour (BD-31 is pending — no new semantics).
+   * gate).
+   *
+   * Phase 4 (BD-31, approved 2026-12-05) — for every FORWARD transition
+   * (completing the stage, or advancing to a later stage):
+   *   3. a stage flagged requiresApproval with NO eligible approver (none
+   *      configured, or none a current member of the assignment's tenant) is
+   *      improperly configured and cannot be completed;
+   *   4. the mandatory documents (BD-20: stage ∪ job type ∪ job ad, resolved
+   *      by the canonical resolver) must all be SATISFIED; the satisfying
+   *      documents are held FOR SHARE until the transition commits, so a
+   *      concurrent archive / delete / reversal cannot interleave.
+   * Backward transitions keep the pre-Phase-4 rules (1 and 2) unchanged
+   * (BD-31: backward / reopen semantics are not decided).
    */
-  private async assertMayLeaveStage(source: any, actorId: string | undefined, assignmentTenant: string | null): Promise<void> {
+  private async assertMayLeaveStage(
+    source: any, actorId: string | undefined, assignmentTenant: string | null,
+    forward?: { tx: any; candidateId: string },
+  ): Promise<void> {
     const srcStage = source.stage;
     const srcApprovers   = (srcStage.assignedUsers ?? []).filter((u: any) => u.role === 'APPROVER' || u.role === 'REVIEWER');
     const srcResponsible = (srcStage.assignedUsers ?? []).filter((u: any) => u.role === 'RESPONSIBLE');
+
+    if (forward && srcStage.requiresApproval) {
+      const configured = [...new Set<string>(srcApprovers.map((u: any) => u.userId))];
+      const eligible = assignmentTenant && configured.length
+        ? await tenantMemberIds(this.legacyPrisma, assignmentTenant, configured)
+        : new Set(configured);
+      if (eligible.size === 0) {
+        throw new ConflictException({
+          code: 'WORKFLOW.STAGE_HAS_NO_ELIGIBLE_APPROVERS',
+          message: `Stage "${srcStage.name}" requires approval but has no eligible approver; it cannot be completed until an approver is configured.`,
+          params: { stageName: srcStage.name },
+        });
+      }
+    }
 
     if (srcApprovers.length > 0) {
       const approverIds = new Set(srcApprovers.map((u: any) => u.userId));
@@ -281,6 +310,72 @@ export class WorkflowService {
           params: { stageName: srcStage.name },
         });
       }
+    }
+
+    if (forward) await this.assertStageDocumentsSatisfied(forward.tx, forward.candidateId, srcStage, assignmentTenant);
+  }
+
+  /**
+   * Phase 4 (BD-31 + BD-20): the documents gate of a forward transition. The
+   * canonical resolver decides (VERIFIED, owned, in tenant, not expired /
+   * archived / deleted; PENDING and procurement never satisfy). The
+   * satisfying documents are then locked FOR SHARE in the transition's
+   * transaction and re-checked, so they cannot be archived, deleted or
+   * reverted between the decision and the commit.
+   */
+  private async assertStageDocumentsSatisfied(tx: any, candidateId: string, stage: any, assignmentTenant: string | null): Promise<void> {
+    const cand: any = await tx.applicant.findUnique({ // @tenant-reviewed: phase4-transition-gate (candidate of an assignment that passed the tenant gate)
+      where: { id: candidateId },
+      select: { id: true, jobTypeId: true, jobAdId: true, tenantId: true, agency: { select: { tenantId: true } } },
+    });
+    if (!cand) return;
+    const subject: RequirementSubject = {
+      kind: 'APPLICANT', id: cand.id, tenantId: personTenantOf(cand) ?? assignmentTenant,
+      jobTypeId: cand.jobTypeId, jobAdId: cand.jobAdId, stageId: stage.id,
+    };
+    const refuse = (missing: any[]) => {
+      throw new ConflictException({
+        code: 'WORKFLOW.REQUIRED_DOCUMENTS_MISSING',
+        message: `Stage "${stage.name}" cannot be completed: ${missing.length} mandatory document(s) are not verified (${missing.map((m) => m.documentTypeName).join(', ')}).`,
+        params: {
+          stageName: stage.name, count: missing.length, documents: missing.map((m) => m.documentTypeName).join(', '),
+          // Structured list for the UI (the error envelope carries only code / message / params).
+          missing: missing.map((m) => ({ documentTypeId: m.documentTypeId, name: m.documentTypeName, state: m.state, reason: m.reason, sources: m.sources })),
+        },
+      });
+    };
+    const r = (await resolveRequiredDocuments(tx, [subject])).get(subjectKey(subject))!;
+    if (!r.complete) refuse(r.requirements.filter((x) => x.state !== 'SATISFIED'));
+    const docIds = r.requirements.map((x) => x.documentId).filter((x): x is string => !!x);
+    if (docIds.length) {
+      const held: any[] = await tx.$queryRaw`SELECT "id" FROM "documents"
+         WHERE "id" = ANY(${docIds}::text[]) AND "status" = 'VERIFIED' AND "deletedAt" IS NULL AND "archivedAt" IS NULL
+         FOR SHARE`;
+      if (held.length !== docIds.length) {
+        const again = (await resolveRequiredDocuments(tx, [subject])).get(subjectKey(subject))!;
+        refuse(again.requirements.filter((x) => x.state !== 'SATISFIED'));
+      }
+    }
+  }
+
+  /**
+   * Phase 4 (BD-31): stage skipping is prohibited. A forward move into
+   * `target` is allowed only when every ACTIVE stage ordered before it is
+   * done — the source stage being completed now, every other one COMPLETED
+   * (or, historically, SKIPPED: existing rows are preserved, new SKIPPED
+   * writes are refused). Backward moves are not judged here (unchanged).
+   */
+  private assertNoSkip(stages: any[], progressRows: any[], target: any, sourceStageId: string | null): void {
+    const done = new Set(progressRows.filter((p: any) => ['COMPLETED', 'SKIPPED'].includes(String(p.status))).map((p: any) => p.stageId));
+    if (sourceStageId) done.add(sourceStageId);
+    const pending = stages.filter((s: any) => s.isActive !== false && s.order < target.order && !done.has(s.id));
+    if (pending.length) {
+      const next = pending.sort((a: any, b: any) => a.order - b.order)[0];
+      throw new ConflictException({
+        code: 'WORKFLOW.STAGE_SKIP_NOT_ALLOWED',
+        message: `Stages cannot be skipped: "${next.name}" must be completed before "${target.name}".`,
+        params: { stageName: next.name, targetStage: target.name },
+      });
     }
   }
 
@@ -384,7 +479,10 @@ export class WorkflowService {
     await assertRequestedTenantExists(caller, tenantIdQuery, this.legacyPrisma.tenant);
     const superTenantPredicate = buildSuperUserTenantWhereDirect(caller, tenantIdQuery);
     const where: any = { deletedAt: null, ...this.workflowReadWhere() };
-    if (superTenantPredicate) where.AND = [...(where.AND ?? []), superTenantPredicate];
+    // Phase 4 (BD-06, approved): global templates are usable by every tenant,
+    // so a PlatformAdmin's tenant filter lists that tenant's own workflows
+    // AND the global templates (never another tenant's workflows).
+    if (superTenantPredicate) where.AND = [...(where.AND ?? []), { OR: [superTenantPredicate, { tenantId: null }] }];
     if (!includeArchived) where.status = 'ACTIVE';
     const workflows = await this.prisma.workflow.findMany({
       where,
@@ -1516,7 +1614,8 @@ export class WorkflowService {
           include: {
             assignment: {
               include: {
-                candidate: { select: { id: true, firstName: true, lastName: true, email: true, candidateNumber: true, photoUrl: true, nationality: true } },
+                candidate: { select: { id: true, firstName: true, lastName: true, email: true, candidateNumber: true, photoUrl: true, nationality: true,
+                  jobTypeId: true, jobAdId: true, tenantId: true, agency: { select: { tenantId: true } } } },
               },
             },
             approvals: { orderBy: { createdAt: 'desc' }, take: 1 },
@@ -1559,11 +1658,26 @@ export class WorkflowService {
     // One batched query; scope and privacy are applied before the limit.
     const boardCandidateIds = [...new Set(columns.flatMap((c) => c.candidates.map((x: any) => x.candidate?.id).filter(Boolean)))] as string[];
     const { groups, totals } = await readCandidateNotes(this.legacyPrisma, { candidateIds: boardCandidateIds }, await this.noteReader(caller), WorkflowService.BOARD_NOTES);
+    // Phase 4 (BD-20 / BD-31): each card's mandatory-document state for the
+    // stage it is in (the same resolver the transition gate uses), so the
+    // board shows red / amber / green and offers "Complete stage" only when
+    // the gate can pass. One batched resolution for the whole board.
+    const subjects: RequirementSubject[] = columns.flatMap((col: any) => (col.candidates as any[]).filter((c) => c.candidate).map((c) => ({
+      kind: 'APPLICANT' as const, id: c.candidate.id, tenantId: personTenantOf(c.candidate),
+      jobTypeId: c.candidate.jobTypeId, jobAdId: c.candidate.jobAdId, stageId: col.stage.id,
+    })));
+    const resolved = await resolveRequiredDocuments(this.legacyPrisma, subjects); // candidates already scoped; the resolver applies owner + tenant rules itself
     for (const col of columns) {
       for (const c of col.candidates as any[]) {
         const id = c.candidate?.id;
         c.recentNotes = id ? (groups.get(id) ?? []).map(WorkflowService.presentStageNote) : [];
         c.notesTotal = id ? (totals.get(id) ?? 0) : 0;
+        const r = id ? resolved.get(subjectKey({ kind: 'APPLICANT', id })) : undefined;
+        c.requiredDocs = {
+          total: r?.total ?? 0, satisfied: r?.satisfied ?? 0, inReview: r?.inReview ?? 0, missing: r?.missing ?? 0, complete: r?.complete ?? true,
+          pending: (r?.requirements ?? []).filter((x) => x.state !== 'SATISFIED').map((x) => ({ name: x.documentTypeName, state: x.state, reason: x.reason })),
+        };
+        if (c.candidate) { delete c.candidate.jobAdId; delete c.candidate.tenantId; delete c.candidate.agency; }
       }
     }
 
@@ -1590,7 +1704,39 @@ export class WorkflowService {
 
   // ─── Stage Progress ───────────────────────────────────────────────────────
 
-  async advanceToStage(assignmentId: string, stageId: string, actorId?: string) {
+  /**
+   * Phase 4 (BD-31) — "Complete stage" from the main Workflow Board. The
+   * server decides the destination (the next ACTIVE stage by order — no
+   * skipping by construction); on the last / final stage the stage is
+   * completed (and a final stage completes the assignment). Every rule of a
+   * forward transition applies (approvals, eligible approvers, responsibility,
+   * mandatory documents); the move happens only if the candidate is still in
+   * THIS stage when the transaction runs (a double click or a concurrent move
+   * is refused, never applied twice).
+   */
+  async completeStage(progressId: string, actorId?: string) {
+    const gate = await this.findProgressForMutationOrFail(progressId); // @tenant-reviewed: phase4-board-complete (tenant gate)
+    const p: any = await this.prisma.candidateStageProgress.findUnique({
+      where: { id: progressId },
+      select: { id: true, status: true, assignmentId: true, stage: { select: { id: true, order: true, workflowId: true, isFinal: true } } },
+    });
+    if (!p || !OPEN_PROGRESS.includes(String(p.status))) {
+      throw new ConflictException({ code: 'WORKFLOW.STAGE_NOT_OPEN', message: 'The candidate is no longer in this stage' });
+    }
+    const next = p.stage.isFinal ? null : await this.prisma.workflowStage.findFirst({
+      where: { workflowId: p.stage.workflowId, order: { gt: p.stage.order }, isActive: true },
+      orderBy: { order: 'asc' },
+      select: { id: true },
+    });
+    if (next) {
+      const progress = await this.advanceToStage(gate.assignmentId, next.id, actorId, progressId);
+      return { action: 'ADVANCED' as const, progress };
+    }
+    const progress = await this.updateProgress(progressId, { status: 'COMPLETED' } as any, actorId);
+    return { action: 'COMPLETED' as const, progress };
+  }
+
+  async advanceToStage(assignmentId: string, stageId: string, actorId?: string, expectSourceProgressId?: string) {
     // Phase 2.62 — parent gate: cross-tenant assignment ids raise NotFound BEFORE any write.
     const gate = await this.findCandidateAssignmentForMutationOrFail(assignmentId); // @tenant-reviewed: phase262-pipeline-transition-pilot
     const assignmentTenant = await this.assignmentTenantOf(assignmentId);
@@ -1628,8 +1774,18 @@ export class WorkflowService {
       // The candidate leaves the stage it is in (ACTIVE / IN_PROGRESS first,
       // else a BLOCKED one — leaving a blocked stage is gated the same way).
       const sourceProgress = open.find((p) => ACTIVE_PROGRESS.includes(String(p.status))) ?? open[0] ?? null;
+      if (expectSourceProgressId && sourceProgress?.id !== expectSourceProgressId) {
+        throw new ConflictException({ code: 'WORKFLOW.STAGE_NOT_OPEN', message: 'The candidate is no longer in this stage' });
+      }
+      // Phase 4 (BD-31): a move to a later stage is a forward transition — no
+      // skipping, and the full gate (approvals, eligible approvers,
+      // mandatory documents). A move to an earlier stage keeps the existing
+      // rules (backward semantics are not decided).
+      const sourceOrder = sourceProgress ? Number(sourceProgress.stage?.order ?? 0) : null;
+      const isForward = sourceOrder === null || stage.order > sourceOrder;
+      if (isForward) this.assertNoSkip(assignment.workflow.stages, assignment.stageProgress, stage, sourceProgress?.stageId ?? null);
       if (sourceProgress) {
-        await this.assertMayLeaveStage(sourceProgress, actorId, assignmentTenant);
+        await this.assertMayLeaveStage(sourceProgress, actorId, assignmentTenant, isForward ? { tx, candidateId: gate.candidateId } : undefined);
         await tx.candidateStageProgress.update({
           where: { id: sourceProgress.id },
           data: { status: 'COMPLETED' as any, completedAt: new Date() },
@@ -1751,8 +1907,19 @@ export class WorkflowService {
       });
       if (!progress) throw new NotFoundException({ code: 'WORKFLOW.PROGRESS_NOT_FOUND', message: 'Progress record not found' });
       const wasOpen = OPEN_PROGRESS.includes(String(progress.status));
-      const leaving = wasOpen && (status === 'COMPLETED' || status === 'SKIPPED');
-      if (leaving) await this.assertMayLeaveStage(progress, actorId, assignmentTenant);
+      // Phase 4 (BD-31): skipping is prohibited — no new SKIPPED state
+      // (historical SKIPPED rows are preserved untouched).
+      if (status === 'SKIPPED' && String(progress.status) !== 'SKIPPED') {
+        throw new ConflictException({
+          code: 'WORKFLOW.STAGE_SKIP_NOT_ALLOWED',
+          message: `Stages cannot be skipped: "${progress.stage?.name ?? ''}" must be completed.`,
+          params: { stageName: progress.stage?.name ?? '', targetStage: '' },
+        });
+      }
+      const leaving = wasOpen && status === 'COMPLETED';
+      // A generic progress update is held to the SAME forward gate as advance
+      // (approvals, eligible approvers, mandatory documents).
+      if (leaving) await this.assertMayLeaveStage(progress, actorId, assignmentTenant, { tx, candidateId });
       if (ACTIVE_PROGRESS.includes(status) && !ACTIVE_PROGRESS.includes(String(progress.status))) {
         const otherOpen = await tx.candidateStageProgress.count({
           where: { assignmentId: progress.assignmentId, id: { not: progressId }, status: { in: OPEN_PROGRESS as any } },
@@ -2090,6 +2257,7 @@ export class WorkflowService {
                 select: {
                   id: true, firstName: true, lastName: true, email: true,
                   candidateNumber: true, leadNumber: true, photoUrl: true, nationality: true,
+                  jobTypeId: true, jobAdId: true, tenantId: true, agency: { select: { tenantId: true } },
                 },
               },
             },
@@ -2110,6 +2278,7 @@ export class WorkflowService {
             select: {
               id: true, firstName: true, lastName: true, email: true,
               employeeNumber: true, photoUrl: true, nationality: true, status: true,
+              jobTypeId: true, tenantId: true, agency: { select: { tenantId: true } },
             },
           },
         },
@@ -2117,76 +2286,45 @@ export class WorkflowService {
       }),
     ]);
 
-    const requiredDocTypeIds = (stage.requiredDocs as any[])
-      .filter(rd => rd.isRequired)
-      .map(rd => rd.documentTypeId);
-    const requiredDocsTotal = requiredDocTypeIds.length;
-
-    // Batch load documents for all candidate entityIds at once
+    // Batch load requirements for all people in the stage at once.
     const candidateIds = progressItems
       .map(p => (p.assignment as any)?.candidate?.id)
       .filter(Boolean);
-    const employeeIds = employeeAssignments
-      .map(ea => (ea as any)?.employee?.id)
-      .filter(Boolean);
 
-    const [candidateDocs, employeeDocs] = await Promise.all([
-      candidateIds.length > 0 && requiredDocTypeIds.length > 0
-        ? this.prisma.document.findMany({
-            where: {
-              entityType: 'APPLICANT' as any,
-              entityId:   { in: candidateIds },
-              documentTypeId: { in: requiredDocTypeIds },
-              deletedAt: null,
-            },
-            select: { entityId: true, documentTypeId: true, status: true },
-          })
-        : Promise.resolve([] as any[]),
-      employeeIds.length > 0 && requiredDocTypeIds.length > 0
-        ? this.prisma.document.findMany({
-            where: {
-              entityType: 'EMPLOYEE' as any,
-              entityId:   { in: employeeIds },
-              documentTypeId: { in: requiredDocTypeIds },
-              deletedAt: null,
-            },
-            select: { entityId: true, documentTypeId: true, status: true },
-          })
-        : Promise.resolve([] as any[]),
-    ]);
+    // Phase 4 (BD-20): the canonical resolver — union of this stage's, the
+    // person's job type's and job ad's required documents, with provenance;
+    // VERIFIED + owned + in tenant + not expired / archived / deleted
+    // satisfies, PENDING is in review, procurement never satisfies.
+    const subjects: RequirementSubject[] = [
+      ...progressItems.filter((p: any) => p.assignment?.candidate).map((p: any) => {
+        const c = p.assignment.candidate;
+        return { kind: 'APPLICANT' as const, id: c.id, tenantId: personTenantOf(c), jobTypeId: c.jobTypeId, jobAdId: c.jobAdId, stageId };
+      }),
+      ...employeeAssignments.filter((ea: any) => ea.employee).map((ea: any) => {
+        const e = ea.employee;
+        return { kind: 'EMPLOYEE' as const, id: e.id, tenantId: personTenantOf(e), jobTypeId: e.jobTypeId, stageId };
+      }),
+    ];
+    const resolved = await resolveRequiredDocuments(this.legacyPrisma, subjects); // subjects already scoped; the resolver applies owner + tenant rules itself
 
-    const buildDocSummary = (docs: any[], entityId: string) => {
-      // Count unique required-doc-types that have at least one non-rejected doc
-      const uploadedTypeIds = new Set<string>();
-      const verifiedTypeIds = new Set<string>();
-      const rejectedTypeIds = new Set<string>();
-      for (const d of docs) {
-        if (d.entityId !== entityId) continue;
-        if (d.status === 'REJECTED') {
-          if (!uploadedTypeIds.has(d.documentTypeId)) rejectedTypeIds.add(d.documentTypeId);
-          continue;
-        }
-        uploadedTypeIds.add(d.documentTypeId);
-        if (d.status === 'VERIFIED') verifiedTypeIds.add(d.documentTypeId);
-      }
-      // Overall stage document status: derive from required types
+    const buildDocSummary = (kind: 'APPLICANT' | 'EMPLOYEE', entityId: string) => {
+      const r = resolved.get(subjectKey({ kind, id: entityId }));
+      const total = r?.total ?? 0;
+      const failed = (r?.requirements ?? []).some((x) => x.state === 'MISSING' && (x.reason === 'REJECTED' || x.reason === 'EXPIRED'));
       let overallStatus: 'APPROVED' | 'PENDING_REVIEW' | 'REJECTED' | 'NOT_STARTED';
-      if (requiredDocsTotal === 0) {
-        overallStatus = 'NOT_STARTED';
-      } else if (rejectedTypeIds.size > 0 && uploadedTypeIds.size < requiredDocsTotal) {
-        overallStatus = 'REJECTED';
-      } else if (verifiedTypeIds.size >= requiredDocsTotal) {
-        overallStatus = 'APPROVED';
-      } else if (uploadedTypeIds.size === 0) {
-        overallStatus = 'NOT_STARTED';
-      } else {
-        overallStatus = 'PENDING_REVIEW';
-      }
+      if (total === 0) overallStatus = 'NOT_STARTED';
+      else if (r!.complete) overallStatus = 'APPROVED';
+      else if (failed) overallStatus = 'REJECTED';
+      else if (r!.inReview > 0 || r!.satisfied > 0) overallStatus = 'PENDING_REVIEW';
+      else overallStatus = 'NOT_STARTED';
       return {
-        requiredDocsTotal,
-        requiredDocsUploaded: uploadedTypeIds.size,
-        requiredDocsVerified: verifiedTypeIds.size,
+        requiredDocsTotal: total,
+        requiredDocsUploaded: (r?.satisfied ?? 0) + (r?.inReview ?? 0),
+        requiredDocsVerified: r?.satisfied ?? 0,
+        requiredDocsMissing: r?.missing ?? 0,
+        requiredDocsComplete: r?.complete ?? true,
         documentStatus: overallStatus,
+        requirements: r?.requirements ?? [],
       };
     };
 
@@ -2222,7 +2360,7 @@ export class WorkflowService {
       .map((p) => {
       const daysInStage = Math.floor((Date.now() - new Date(p.enteredAt).getTime()) / 86400000);
       const candidate = (p.assignment as any)?.candidate ?? null;
-      const docSummary = buildDocSummary(candidateDocs as any[], candidate?.id ?? '');
+      const docSummary = buildDocSummary('APPLICANT', candidate?.id ?? '');
       const approvalsArr = (p.approvals as any[]) ?? [];
       const notesArr = (stageNoteGroups.get(candidate?.id ?? '') ?? []).map(WorkflowService.presentStageNote);
       return {
@@ -2258,7 +2396,7 @@ export class WorkflowService {
     const employeeEntries = employeeAssignments.filter(ea => ea.status === 'ACTIVE').map((ea) => {
       const emp = (ea as any).employee;
       const daysInStage = Math.floor((Date.now() - new Date(ea.assignedAt).getTime()) / 86400000);
-      const docSummary = buildDocSummary(employeeDocs as any[], emp?.id ?? '');
+      const docSummary = buildDocSummary('EMPLOYEE', emp?.id ?? '');
       return {
         progressId:  ea.id,
         assignmentId: ea.id,

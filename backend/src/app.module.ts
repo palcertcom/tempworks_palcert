@@ -34,6 +34,7 @@ import { TenancyModule } from './saas/tenancy/tenancy.module';
 import { TenantsModule } from './tenants/tenants.module';
 import { CompanyProfilesModule } from './company-profiles/company-profiles.module';
 import { ProfileNotesModule } from './profile-notes/profile-notes.module';
+import { DocumentProcurementModule } from './document-procurement/document-procurement.module';
 
 @Module({
   imports: [
@@ -79,6 +80,7 @@ import { ProfileNotesModule } from './profile-notes/profile-notes.module';
     CompanyProfilesModule,
     // Multi-note timeline on Employee / Applicant / Candidate profiles.
     ProfileNotesModule,
+    DocumentProcurementModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

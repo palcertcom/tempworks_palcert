@@ -199,7 +199,11 @@
     "ASSIGNMENT_HAS_OPEN_STAGE": "المرشح موجود بالفعل في مرحلة أخرى من سير العمل هذا.",
     "PROGRESS_NOT_OPEN": "هذه المرحلة مغلقة بالفعل لهذا المرشح.",
     "APPROVER_NOT_TENANT_MEMBER": "لا يحق اعتماد هذه المرحلة إلا لعضو في مؤسسة المرشح.",
-    "ASSIGNMENT_HAS_UNMIGRATABLE_NOTES": "يحتوي هذا التعيين في سير العمل على ملاحظات مراحل تاريخية بدون كاتب. لا يمكن إزالته دون فقدانها."
+    "ASSIGNMENT_HAS_UNMIGRATABLE_NOTES": "يحتوي هذا التعيين في سير العمل على ملاحظات مراحل تاريخية بدون كاتب. لا يمكن إزالته دون فقدانها.",
+    "STAGE_HAS_NO_ELIGIBLE_APPROVERS": "تتطلب المرحلة \"{{stageName}}\" موافقة ولكن لا يوجد لها معتمِد مؤهل. لا يمكن إكمالها حتى يتم تعيين معتمِد.",
+    "REQUIRED_DOCUMENTS_MISSING": "لا يمكن إكمال المرحلة \"{{stageName}}\": هناك {{count}} مستند(ات) إلزامية غير موثقة ({{documents}}).",
+    "STAGE_SKIP_NOT_ALLOWED": "لا يمكن تخطي المراحل: يجب إكمال المرحلة \"{{stageName}}\" أولاً.",
+    "STAGE_NOT_OPEN": "لم يعد المرشح في هذه المرحلة. حدّث اللوحة وحاول مرة أخرى."
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",
@@ -271,5 +275,11 @@
   "report": {
     "SOURCE_NOT_TENANT_SCOPED": "لا يمكن قصر مصدر البيانات هذا على المستأجر الخاص بك، لذا فهو غير متاح.",
     "TENANT_REQUIRED": "اختر مستأجرًا قبل تشغيل التقارير."
+  },
+  "procurement": {
+    "OWNER_TYPE_INVALID": "لا يمكن تتبع الاستحصال إلا لمرشح أو موظف.",
+    "OWNER_REQUIRED": "اختر المرشح أو الموظف.",
+    "DOCUMENT_TYPE_NOT_FOUND": "نوع المستند غير موجود.",
+    "OWNER_TENANT_UNRESOLVED": "هذا الشخص غير مرتبط بشركة، لذلك لا يمكن تتبع الاستحصال."
   }
 }

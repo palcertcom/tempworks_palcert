@@ -111,13 +111,20 @@ secTest('WF-APPROVAL-BYPASS-COMPLETE-01', { area: 'workflow', sec: ['SEC-33'], t
     { status: r.status, path: 'patch-progress', completed: row.status === 'COMPLETED', advanced });
 });
 
-decisionProbe('BD31-REQUIRES-APPROVAL-NO-APPROVERS', {
-  area: 'workflow', decision: 'BD-31', sec: ['SEC-09'],
-  title: 'a stage flagged requiresApproval but with NO approver configured: is the flag alone enforced?',
-  alternatives: { enforced: 'advance refused until someone approves', 'not-enforced': 'advance allowed (approval gate keys on configured approvers only)' },
-}, async () => {
+// Phase 4 (BD-31, approved): a stage configured as requiring approval but
+// without an eligible approver is improperly configured and cannot be
+// completed — on advance AND on the generic progress update. Replaces the
+// decision probe BD31-REQUIRES-APPROVAL-NO-APPROVERS.
+secTest('BD31-REQUIRES-APPROVAL-NO-APPROVERS-01', { area: 'workflow', sec: ['SEC-09', 'BD-31'], title: 'a requiresApproval stage with no eligible approver cannot be completed (advance or PATCH), nothing changes' }, async (ctx) => {
+  const before = await progressRows(ids.ASG_A_NOAPR);
   const r = await api('POST', `/workflows/assignments/${ids.ASG_A_NOAPR}/advance`, { token: await A(), body: { stageId: ids.WF_A_NOAPR_S2 } });
-  return `HTTP ${r.status} ${r.body?.code ?? ''}; reached stage 2: ${reached(await progressRows(ids.ASG_A_NOAPR), 'WF_A_NOAPR_S2')}`;
+  ctx.note(`advance: HTTP ${r.status} ${r.body?.code ?? ''}`);
+  violation('ADVANCE_REFUSED', r.status === 409 && r.body?.code === 'WORKFLOW.STAGE_HAS_NO_ELIGIBLE_APPROVERS', `advance got HTTP ${r.status} ${r.body?.code ?? ''}`);
+  const p = await api('PATCH', `/workflows/progress/${ids.ASG_A_NOAPR_P1}`, { token: await A(), body: { status: 'COMPLETED' } });
+  violation('PATCH_REFUSED', p.status === 409 && p.body?.code === 'WORKFLOW.STAGE_HAS_NO_ELIGIBLE_APPROVERS', `PATCH COMPLETED got HTTP ${p.status} ${p.body?.code ?? ''}`);
+  const c = await api('POST', `/workflows/progress/${ids.ASG_A_NOAPR_P1}/complete`, { token: await A() });
+  violation('BOARD_COMPLETE_REFUSED', c.status === 409 && c.body?.code === 'WORKFLOW.STAGE_HAS_NO_ELIGIBLE_APPROVERS', `board complete got HTTP ${c.status} ${c.body?.code ?? ''}`);
+  violation('NOTHING_CHANGED', JSON.stringify(await progressRows(ids.ASG_A_NOAPR)) === JSON.stringify(before), 'progress changed');
 });
 
 decisionProbe('BD09-WF-ASSIGNMENT-MISMATCH', {
@@ -242,11 +249,13 @@ secTest('WF-LEGACY-OVERVIEW-CROSS-01', { area: 'workflow', sec: ['SEC-09'], titl
   violation('NO_FOREIGN_DATA', inProgress <= 1, `in-progress count ${inProgress} includes tenant-B employees`, { status: r.status, leaked: ['count'], count: inProgress });
 });
 
-decisionProbe('BD06-L12-PLATFORM-TENANT-FILTER', {
-  area: 'workflow', decision: 'BD-06', sec: ['SEC-09'],
-  title: 'L12: PlatformAdmin lists workflows filtered to tenant A — are global (NULL-tenant) templates included?',
-  alternatives: { 'include-global': 'WF_A and WF_GLOBAL listed, WF_B not', 'exact-tenant': 'only WF_A listed (global templates disappear)', 'filter-ignored': 'WF_B listed too' },
-}, async () => {
+// Phase 4 (BD-06, approved): global templates are usable by every tenant, so a
+// PlatformAdmin filtering the list to tenant A sees A's workflows AND the
+// global templates, never tenant B's. Replaces the decision probe
+// BD06-L12-PLATFORM-TENANT-FILTER.
+secTest('BD06-L12-PLATFORM-TENANT-FILTER-01', { area: 'workflow', sec: ['SEC-09', 'BD-06'], title: 'L12: PlatformAdmin workflow list filtered to tenant A includes A and the global templates, not B' }, async () => {
   const r = await api('GET', `/workflows?tenantId=${ids.T_A}`, { token: await tokenFor('U_PLATFORM') });
-  return `HTTP ${r.status}; WF_A: ${containsId(r.body, ids.WF_A)}; WF_GLOBAL: ${containsId(r.body, ids.WF_GLOBAL)}; WF_B: ${containsId(r.body, ids.WF_B)}`;
+  assertOk(r, 'filtered list');
+  violation('OWN_AND_GLOBAL', containsId(r.body, ids.WF_A) && containsId(r.body, ids.WF_GLOBAL), 'tenant A workflow or global template missing');
+  violation('NO_FOREIGN_TENANT', !containsId(r.body, ids.WF_B), 'tenant B workflow listed under the tenant-A filter');
 });

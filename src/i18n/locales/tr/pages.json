@@ -2962,7 +2962,18 @@
       "workflowSettings": "Workflow Settings",
       "candidateIdPlaceholder": "Paste candidate UUID...",
       "notesPlaceholder": "e.g. Referred by agency...",
-      "noteWritePlaceholder": "Write a note..."
+      "noteWritePlaceholder": "Write a note...",
+      "candidatesTitle": "Bu iş akışındaki adaylar",
+      "colCandidate": "Aday",
+      "colStage": "Mevcut aşama",
+      "colDocuments": "Zorunlu belgeler",
+      "colLatestNotes": "Son notlar",
+      "colActions": "İşlemler",
+      "requiresApproval": "Onay gerektirir",
+      "approvalOnStagePage": "Aşama sayfasında onaylayın",
+      "completeStage": "Aşamayı tamamla",
+      "completing": "Tamamlanıyor…",
+      "completeBlockedDocs": "Önce tüm zorunlu belgeler doğrulanmalıdır"
     },
     "stage": {
       "title": "Aşama",
@@ -3136,7 +3147,10 @@
       "loadAccessFailed": "Failed to load access list",
       "grantFailed": "Failed to grant access",
       "revokeFailed": "Failed to revoke access",
-      "submitApprovalFailed": "Failed to submit approval"
+      "submitApprovalFailed": "Failed to submit approval",
+      "completeStageFailed": "Aşama tamamlanamadı.",
+      "addNoteFailed": "Not kaydedilemedi.",
+      "procurementFailed": "Temin durumu kaydedilemedi."
     },
     "toast": {
       "duplicated": "Created \"{{name}}\"",
@@ -3150,6 +3164,47 @@
       "revokeTitle": "Revoke access?",
       "revokeBody": "{{name}} will no longer be able to use \"{{workflow}}\".",
       "revokeConfirm": "Revoke"
+    },
+    "requirements": {
+      "title": "Zorunlu belgeler",
+      "none": "Zorunlu belge yok",
+      "countSatisfied": "{{satisfied}}/{{total}} doğrulandı",
+      "state": {
+        "SATISFIED": "Doğrulandı",
+        "IN_REVIEW": "İncelemede",
+        "MISSING_NONE": "Eksik",
+        "MISSING_REJECTED": "Reddedildi",
+        "MISSING_EXPIRED": "Süresi doldu",
+        "MISSING_UNRESOLVED": "Bilinmeyen belge türü"
+      },
+      "source": {
+        "STAGE": "Aşama: {{label}}",
+        "STAGE_TEMPLATE": "Aşama şablonu: {{label}}",
+        "JOB_TYPE": "İş türü: {{label}}",
+        "JOB_AD": "İş ilanı: {{label}}"
+      },
+      "procurement": "Temin",
+      "procurementNone": "Takip edilmiyor",
+      "procurementHint": "Temin yalnızca bilgi amaçlı takip edilir. Hiçbir belgeyi doğrulamaz ve hiçbir gereksinimi karşılamaz.",
+      "procurementSaved": "Temin durumu kaydedildi",
+      "procurementStatus": {
+        "REQUESTED": "Talep edildi",
+        "APPLIED": "Başvuruldu",
+        "IN_PROGRESS": "Devam ediyor",
+        "RECEIVED": "Alındı (doğrulanmadı)",
+        "CANCELLED": "İptal edildi"
+      }
+    },
+    "notes": {
+      "unknownAuthor": "Bilinmeyen yazar",
+      "stage": "Aşama: {{stage}}",
+      "profileNote": "Profil notu",
+      "private": "Özel",
+      "allTitle": "Tüm notlar — {{name}}",
+      "loadFailed": "Notlar yüklenemedi.",
+      "loading": "Notlar yükleniyor…",
+      "empty": "Henüz not yok",
+      "viewAll": "Tümünü gör ({{count}})"
     }
   },
   "vehicles": {

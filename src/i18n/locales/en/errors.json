@@ -157,7 +157,11 @@
     "ASSIGNMENT_HAS_OPEN_STAGE": "The candidate is already in another stage of this workflow.",
     "PROGRESS_NOT_OPEN": "This stage is already closed for the candidate.",
     "APPROVER_NOT_TENANT_MEMBER": "Only a member of the candidate's organisation may approve this stage.",
-    "ASSIGNMENT_HAS_UNMIGRATABLE_NOTES": "This workflow assignment has historical stage notes without an author. It cannot be removed without losing them."
+    "ASSIGNMENT_HAS_UNMIGRATABLE_NOTES": "This workflow assignment has historical stage notes without an author. It cannot be removed without losing them.",
+    "STAGE_HAS_NO_ELIGIBLE_APPROVERS": "Stage \"{{stageName}}\" requires approval but has no eligible approver. It cannot be completed until an approver is configured.",
+    "REQUIRED_DOCUMENTS_MISSING": "Stage \"{{stageName}}\" cannot be completed: {{count}} mandatory document(s) are not verified ({{documents}}).",
+    "STAGE_SKIP_NOT_ALLOWED": "Stages cannot be skipped: \"{{stageName}}\" must be completed first.",
+    "STAGE_NOT_OPEN": "The candidate is no longer in this stage. Refresh the board and try again."
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",
@@ -271,5 +275,11 @@
   "report": {
     "SOURCE_NOT_TENANT_SCOPED": "This data source cannot be restricted to your tenant and is not available.",
     "TENANT_REQUIRED": "Select a tenant before running reports."
+  },
+  "procurement": {
+    "OWNER_TYPE_INVALID": "Procurement can only be tracked for a candidate or an employee.",
+    "OWNER_REQUIRED": "Select the candidate or employee.",
+    "DOCUMENT_TYPE_NOT_FOUND": "Document type not found.",
+    "OWNER_TENANT_UNRESOLVED": "This person is not assigned to a company, so procurement cannot be tracked."
   }
 }

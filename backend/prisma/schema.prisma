@@ -805,8 +805,45 @@ model DocumentType {
   documents         Document[]
   permissions       DocumentTypePermission[]
   workflowStageReqs WorkflowStageRequiredDoc[]
+  procurements      DocumentProcurement[]
 
   @@map("document_types")
+}
+
+/// Phase 4 (TW-005-SCHEMA / BD-20, migration saas_tw005_document_procurement):
+/// procurement tracking of a required document for one applicant / candidate
+/// (ownerType APPLICANT) or employee (EMPLOYEE). Separate from document
+/// verification: a procurement state never verifies a document and never
+/// satisfies a requirement. One row per owner and document type; every change
+/// is written to the audit log in the same transaction.
+enum DocumentProcurementStatus {
+  REQUESTED
+  APPLIED
+  IN_PROGRESS
+  RECEIVED
+  CANCELLED
+}
+
+model DocumentProcurement {
+  id             String                    @id @default(uuid())
+  /// Owning tenant (the owner's authoritative tenant, never the session's).
+  tenantId       String
+  /// 'APPLICANT' | 'EMPLOYEE' (CHECK constraint in the migration).
+  ownerType      EntityType
+  ownerId        String
+  documentTypeId String
+  status         DocumentProcurementStatus
+  note           String?
+  createdById    String
+  updatedById    String?
+  createdAt      DateTime                  @default(now())
+  updatedAt      DateTime                  @updatedAt
+
+  documentType DocumentType @relation(fields: [documentTypeId], references: [id], onDelete: Restrict)
+
+  @@unique([ownerType, ownerId, documentTypeId])
+  @@index([tenantId])
+  @@map("document_procurements")
 }
 
 model Document {

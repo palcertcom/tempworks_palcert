@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { apiError } from '../../../i18n/apiError';
+import { RequirementsList } from '../../components/workflow/RequirementsList';
+import { CandidateNotesDialog, NoteLine } from '../../components/workflow/CandidateNotesDialog';
 import { useTenantSyncVersion } from '../../contexts/TenantSyncContext';
 import {
   ArrowLeft, Users, Clock, AlertTriangle, TrendingUp,
@@ -143,6 +145,8 @@ function CandidateCardCorridor({
   const [flagged, setFlagged] = useState(candidate.flagged);
   const [flagReason, setFlagReason] = useState(candidate.flagReason || '');
   const [togglingFlag, setTogglingFlag] = useState(false);
+  const [showAllNotes, setShowAllNotes] = useState(false);
+  const [noteError, setNoteError] = useState('');
 
   const handleAddNote = async () => {
     if (!quickNote.trim()) return;
@@ -153,9 +157,10 @@ function CandidateCardCorridor({
         isPrivate: false,
       });
       setQuickNote('');
+      setNoteError('');
       onRefresh();
     } catch (err) {
-      console.error('Failed to add note:', err);
+      setNoteError(apiError(err, t('pipelines.errors.addNoteFailed')));
     } finally {
       setSavingNote(false);
     }
@@ -230,6 +235,7 @@ function CandidateCardCorridor({
             {savingNote ? t('pipelines.stage.addingNote') : t('pipelines.stage.addBtn')}
           </Button>
         </div>
+        {noteError && <p className="text-xs text-destructive" role="alert">{noteError}</p>}
       </div>
 
       {/* Document Status */}
@@ -255,6 +261,35 @@ function CandidateCardCorridor({
           </span>
         </div>
       </div>
+
+      {/* Phase 4 (BD-20 / TW-005): each mandatory document with its source and state */}
+      <div className="space-y-2">
+        <label className="block text-sm font-medium text-foreground">{t('pipelines.requirements.title')}</label>
+        <RequirementsList
+          ownerType={candidate.personType === 'EMPLOYEE' ? 'EMPLOYEE' : 'APPLICANT'}
+          ownerId={candidate.personId}
+          requirements={candidate.requirements ?? []}
+          onChanged={onRefresh}
+        />
+      </div>
+
+      {/* Phase 4 (BD-30): latest notes the viewer may read, all stages */}
+      {candidate.personType !== 'EMPLOYEE' && (
+        <div className="space-y-2">
+          <label className="block text-sm font-medium text-foreground">{t('pipelines.board.colLatestNotes')}</label>
+          {(candidate.recentNotes ?? []).length === 0
+            ? <p className="text-xs text-muted-foreground">{t('pipelines.notes.empty')}</p>
+            : <div className="space-y-2">{(candidate.recentNotes ?? []).slice(0, 3).map((n: any) => <NoteLine key={n.id} note={n} compact />)}</div>}
+          {candidate.notesTotal > 0 && (
+            <button type="button" onClick={() => setShowAllNotes(true)} className="text-xs text-[#2563EB] hover:underline">
+              {t('pipelines.notes.viewAll', { count: candidate.notesTotal })}
+            </button>
+          )}
+          {showAllNotes && (
+            <CandidateNotesDialog candidateId={candidate.personId} candidateName={`${candidate.firstName ?? ''} ${candidate.lastName ?? ''}`.trim()} onClose={() => setShowAllNotes(false)} />
+          )}
+        </div>
+      )}
 
       {/* Flag Toggle */}
       <div className="space-y-2">

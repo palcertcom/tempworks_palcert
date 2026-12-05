@@ -1863,6 +1863,12 @@ export class ApplicantsService {
          WHERE "ownerType" IN ('APPLICANT'::"ProfileNoteOwner", 'CANDIDATE'::"ProfileNoteOwner")
            AND "ownerId" = ${id}
            AND (${ownTenant}::text IS NULL OR "tenantId" IS NULL OR "tenantId" = ${ownTenant}::text)`;
+      // Phase 4 (TW-005-SCHEMA): procurement tracking follows the person
+      // (rows of the applicant's own tenant only).
+      await tx.$executeRaw`
+        UPDATE "document_procurements" SET "ownerType" = 'EMPLOYEE'::"EntityType", "ownerId" = ${employee.id}, "updatedAt" = now()
+         WHERE "ownerType" = 'APPLICANT'::"EntityType" AND "ownerId" = ${id}
+           AND (${ownTenant}::text IS NULL OR "tenantId" = ${ownTenant}::text)`;
       // Historical workflow stage notes go to the employee as well (the
       // applicant is now converted, so the carry-over targets the employee).
       const carried = await carryOverStageNotes(tx, { candidateId: id });

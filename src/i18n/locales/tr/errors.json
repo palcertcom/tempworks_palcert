@@ -199,7 +199,11 @@
     "ASSIGNMENT_HAS_OPEN_STAGE": "Aday bu iş akışının başka bir aşamasında zaten bulunuyor.",
     "PROGRESS_NOT_OPEN": "Bu aşama aday için zaten kapatıldı.",
     "APPROVER_NOT_TENANT_MEMBER": "Bu aşamayı yalnızca adayın kuruluşunun bir üyesi onaylayabilir.",
-    "ASSIGNMENT_HAS_UNMIGRATABLE_NOTES": "Bu iş akışı atamasında yazarı olmayan geçmiş aşama notları var. Bunlar kaybolmadan kaldırılamaz."
+    "ASSIGNMENT_HAS_UNMIGRATABLE_NOTES": "Bu iş akışı atamasında yazarı olmayan geçmiş aşama notları var. Bunlar kaybolmadan kaldırılamaz.",
+    "STAGE_HAS_NO_ELIGIBLE_APPROVERS": "\"{{stageName}}\" aşaması onay gerektiriyor ancak uygun bir onaylayıcısı yok. Bir onaylayıcı atanana kadar tamamlanamaz.",
+    "REQUIRED_DOCUMENTS_MISSING": "\"{{stageName}}\" aşaması tamamlanamıyor: {{count}} zorunlu belge doğrulanmadı ({{documents}}).",
+    "STAGE_SKIP_NOT_ALLOWED": "Aşamalar atlanamaz: önce \"{{stageName}}\" tamamlanmalıdır.",
+    "STAGE_NOT_OPEN": "Aday artık bu aşamada değil. Panoyu yenileyip tekrar deneyin."
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",
@@ -271,5 +275,11 @@
   "report": {
     "SOURCE_NOT_TENANT_SCOPED": "Bu veri kaynağı kiracınızla sınırlandırılamadığı için kullanılamıyor.",
     "TENANT_REQUIRED": "Rapor çalıştırmadan önce bir kiracı seçin."
+  },
+  "procurement": {
+    "OWNER_TYPE_INVALID": "Belge temini yalnızca bir aday veya çalışan için takip edilebilir.",
+    "OWNER_REQUIRED": "Adayı veya çalışanı seçin.",
+    "DOCUMENT_TYPE_NOT_FOUND": "Belge türü bulunamadı.",
+    "OWNER_TENANT_UNRESOLVED": "Bu kişi bir şirkete atanmamış, bu nedenle belge temini takip edilemez."
   }
 }

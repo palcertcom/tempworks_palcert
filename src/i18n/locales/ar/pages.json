@@ -3030,7 +3030,18 @@
       "workflowSettings": "إعدادات سير العمل",
       "candidateIdPlaceholder": "ألصق معرف المرشح UUID...",
       "notesPlaceholder": "مثال: مُحال من قبل وكالة...",
-      "noteWritePlaceholder": "اكتب ملاحظة..."
+      "noteWritePlaceholder": "اكتب ملاحظة...",
+      "candidatesTitle": "المرشحون في سير العمل هذا",
+      "colCandidate": "المرشح",
+      "colStage": "المرحلة الحالية",
+      "colDocuments": "المستندات الإلزامية",
+      "colLatestNotes": "أحدث الملاحظات",
+      "colActions": "الإجراءات",
+      "requiresApproval": "يتطلب موافقة",
+      "approvalOnStagePage": "الموافقة من صفحة المرحلة",
+      "completeStage": "إكمال المرحلة",
+      "completing": "جارٍ الإكمال…",
+      "completeBlockedDocs": "يجب توثيق جميع المستندات الإلزامية أولاً"
     },
     "stage": {
       "title": "المرحلة",
@@ -3204,7 +3215,10 @@
       "loadAccessFailed": "Failed to load access list",
       "grantFailed": "Failed to grant access",
       "revokeFailed": "Failed to revoke access",
-      "submitApprovalFailed": "Failed to submit approval"
+      "submitApprovalFailed": "Failed to submit approval",
+      "completeStageFailed": "تعذّر إكمال المرحلة.",
+      "addNoteFailed": "تعذّر حفظ الملاحظة.",
+      "procurementFailed": "تعذّر حفظ حالة الاستحصال."
     },
     "toast": {
       "duplicated": "Created \"{{name}}\"",
@@ -3218,6 +3232,47 @@
       "revokeTitle": "Revoke access?",
       "revokeBody": "{{name}} will no longer be able to use \"{{workflow}}\".",
       "revokeConfirm": "Revoke"
+    },
+    "requirements": {
+      "title": "المستندات الإلزامية",
+      "none": "لا توجد مستندات إلزامية",
+      "countSatisfied": "{{satisfied}}/{{total}} موثقة",
+      "state": {
+        "SATISFIED": "موثّق",
+        "IN_REVIEW": "قيد المراجعة",
+        "MISSING_NONE": "مفقود",
+        "MISSING_REJECTED": "مرفوض",
+        "MISSING_EXPIRED": "منتهي الصلاحية",
+        "MISSING_UNRESOLVED": "نوع مستند غير معروف"
+      },
+      "source": {
+        "STAGE": "المرحلة: {{label}}",
+        "STAGE_TEMPLATE": "قالب المرحلة: {{label}}",
+        "JOB_TYPE": "نوع الوظيفة: {{label}}",
+        "JOB_AD": "إعلان الوظيفة: {{label}}"
+      },
+      "procurement": "الاستحصال",
+      "procurementNone": "غير مُتتبَّع",
+      "procurementHint": "يُتتبَّع الاستحصال للعلم فقط، ولا يوثّق أي مستند ولا يستوفي أي متطلب.",
+      "procurementSaved": "تم حفظ حالة الاستحصال",
+      "procurementStatus": {
+        "REQUESTED": "مطلوب",
+        "APPLIED": "تم التقديم",
+        "IN_PROGRESS": "قيد التنفيذ",
+        "RECEIVED": "تم الاستلام (غير موثّق)",
+        "CANCELLED": "ملغى"
+      }
+    },
+    "notes": {
+      "unknownAuthor": "كاتب غير معروف",
+      "stage": "المرحلة: {{stage}}",
+      "profileNote": "ملاحظة الملف",
+      "private": "خاصة",
+      "allTitle": "كل الملاحظات — {{name}}",
+      "loadFailed": "تعذّر تحميل الملاحظات.",
+      "loading": "جارٍ تحميل الملاحظات…",
+      "empty": "لا توجد ملاحظات بعد",
+      "viewAll": "عرض الكل ({{count}})"
     }
   },
   "vehicles": {

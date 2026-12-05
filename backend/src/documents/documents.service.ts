@@ -3,6 +3,7 @@ import {
 } from '@nestjs/common';
 import { guardAttendanceRecordMutation } from '../attendance/payroll-lock.enforcement';
 import { expiredWhere, expiringSoonWhere, validWhere } from './document-expiry';
+import { resolveRequiredDocuments, subjectKey } from './required-documents.resolver';
 import AdmZip = require('adm-zip');
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService, StoredFileUnavailableError } from '../common/storage/storage.service';
@@ -2154,24 +2155,35 @@ export class DocumentsService {
 
   private async checkAndAutoCompleteStage(entityType: string, entityId: string, actorId: string) {
     let currentStageId: string | null = null;
+    let person: any = null;
     if (entityType === 'EMPLOYEE') {
       const s = await this.legacyPrisma.employeeStage.findFirst({ where: { employeeId: entityId, status: 'IN_PROGRESS' } }); // @tenant-reviewed: phase220-excluded-mutation
       currentStageId = s?.stageId ?? null;
+      person = await this.legacyPrisma.employee.findUnique({ where: { id: entityId }, select: { jobTypeId: true, tenantId: true, agency: { select: { tenantId: true } } } }); // @tenant-reviewed: phase4-required-docs (owner of the verified document)
     } else if (entityType === 'APPLICANT') {
-      const a = await this.legacyPrisma.applicant.findUnique({ where: { id: entityId, deletedAt: null }, select: { currentWorkflowStageId: true } }); // @tenant-reviewed: phase220-excluded-mutation
+      const a = await this.legacyPrisma.applicant.findUnique({ where: { id: entityId, deletedAt: null }, select: { currentWorkflowStageId: true, jobTypeId: true, jobAdId: true, tenantId: true, agency: { select: { tenantId: true } } } }); // @tenant-reviewed: phase220-excluded-mutation
       currentStageId = a?.currentWorkflowStageId ?? null;
+      person = a;
     }
-    if (!currentStageId) return;
+    if (!currentStageId || !person) return;
 
-    const stage = await this.legacyPrisma.stageTemplate.findUnique({ where: { id: currentStageId }, select: { id: true, order: true, requirementsDocuments: true } }); // @tenant-reviewed: phase220-excluded-mutation
+    const stage = await this.legacyPrisma.stageTemplate.findUnique({ where: { id: currentStageId }, select: { id: true, order: true, requirementsDocuments: true, requirementsApprovals: true, requirementsActions: true } }); // @tenant-reviewed: phase220-excluded-mutation
     if (!stage || stage.requirementsDocuments.length === 0) return;
+    // Phase 4 (BD-31): an automatic transition never bypasses a mandatory
+    // approval or action. Legacy stage templates have no approval record, so
+    // a template that names approvals / actions is never auto-completed.
+    if ((stage.requirementsApprovals ?? []).length > 0 || (stage.requirementsActions ?? []).length > 0) return;
 
-    const verifiedDocs = await this.legacyPrisma.document.findMany({ // @tenant-reviewed: phase220-excluded-mutation
-      where: { entityType: entityType as any, entityId, status: 'VERIFIED', deletedAt: null },
-      include: { documentType: { select: { name: true } } },
-    });
-    const verifiedNames = new Set((verifiedDocs as any[]).map(d => d.documentType.name));
-    if (!stage.requirementsDocuments.every(r => verifiedNames.has(r))) return;
+    // Phase 4 (BD-20): the canonical resolver decides — template + job type +
+    // job ad requirements, VERIFIED, owned, in tenant, not expired / archived
+    // / deleted. PENDING or procurement never satisfies.
+    const subject = {
+      kind: entityType as 'APPLICANT' | 'EMPLOYEE', id: entityId,
+      tenantId: person.tenantId ?? person.agency?.tenantId ?? null,
+      jobTypeId: person.jobTypeId ?? null, jobAdId: person.jobAdId ?? null, stageTemplateId: stage.id,
+    };
+    const resolved = (await resolveRequiredDocuments(this.legacyPrisma, [subject])).get(subjectKey(subject));
+    if (!resolved || !resolved.complete) return;
 
     const nextStage = await this.legacyPrisma.stageTemplate.findFirst({ where: { order: { gt: stage.order }, isActive: true }, orderBy: { order: 'asc' } }); // @tenant-reviewed: phase220-excluded-mutation
 

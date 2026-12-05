@@ -4,7 +4,8 @@
 //       (BD-06 pending: no new semantics — only the write is refused)
 //   B4  read-only workflow inconsistency report
 //   B5  one transition policy: PATCH progress is validated and gated like
-//       advance (SKIPPED, invalid status, re-opening a closed stage)
+//       advance (SKIPPED — refused outright since Phase 4 / BD-31 —, invalid
+//       status, re-opening a closed stage)
 //   B7  stage notes: tenant scope on every note path; a soft-deleted note is
 //       never returned (private-note visibility is BD-30/BD-32 — observed only)
 //   B9  deterministic concurrency: N parallel identical requests → exactly
@@ -54,14 +55,17 @@ secTest('WF-PROGRESS-STATUS-INVALID-01', { area: 'workflow', sec: ['SEC-09', 'SE
   violation('INPUT_REJECTED', r.status === 400 && r.body?.code === 'WORKFLOW.INVALID_PROGRESS_STATUS', `HTTP ${r.status} ${r.body?.code ?? ''}`, { status: r.status });
 });
 
-secTest('WF-PROGRESS-SKIP-GATE-01', { area: 'workflow', sec: ['SEC-33'], title: 'B5: SKIPPED is a way out of a stage and passes the same approval gate as advance' }, async (ctx) => {
+// Phase 4 (BD-31, approved): skipping is prohibited outright, so the refusal
+// is now the stricter WORKFLOW.STAGE_SKIP_NOT_ALLOWED (previously the approval
+// gate refused it). The invariant — the stage is not left — is unchanged.
+secTest('WF-PROGRESS-SKIP-GATE-01', { area: 'workflow', sec: ['SEC-33', 'BD-31'], title: 'B5/BD-31: SKIPPED is refused (skipping prohibited); the stage is not left' }, async (ctx) => {
   const tok = await tokenFor('U_A_SYSADMIN'); // same tenant, NOT an approver of WF_A_S1
   need((await q(`SELECT 1 FROM candidate_stage_approvals WHERE "progressId" = $1 AND decision = 'APPROVED'`, [ids.ASG_A_BYP_P1])).length === 0, 'ASG_A_BYP_P1 must have no approval');
   const before = await one(`SELECT status FROM candidate_stage_progress WHERE id = $1`, [ids.ASG_A_BYP_P1]);
   const r = await api('PATCH', `/workflows/progress/${ids.ASG_A_BYP_P1}`, { token: tok, body: { status: 'SKIPPED' } });
   ctx.note(`HTTP ${r.status} ${r.body?.code ?? ''}`);
   rowUnchanged(before, await one(`SELECT status FROM candidate_stage_progress WHERE id = $1`, [ids.ASG_A_BYP_P1]), r.status, 'ASG_A_BYP_P1', 'APPROVAL_GATE_ENFORCED');
-  assert.equal(r.body?.code, 'WORKFLOW.APPROVAL_PENDING', 'refused by the approval gate');
+  assert.equal(r.body?.code, 'WORKFLOW.STAGE_SKIP_NOT_ALLOWED', 'refused: skipping is prohibited (BD-31)');
 });
 
 // ── B7: notes ─────────────────────────────────────────────────────────────
@@ -102,10 +106,6 @@ secTest('BD30-PRIVATE-NOTE-VISIBILITY-01', { area: 'workflow', sec: ['SEC-09', '
     assertOk(r, `GET assignments as ${who}`);
     violation('PRIVATE_NOTE_AUTHORIZED', containsId(r.body, ids.ASG_A_NPRIV), `the ${who} does not see the private note`);
   }
-});
-    out.push(`${path.split('/').slice(2, 4).join('/')}: ${r.status} ${containsId(r.body, ids.ASG_A_NPRIV) ? 'returned' : 'hidden'}`);
-  }
-  return out.join('; ');
 });
 
 // ── B9: deterministic concurrency ─────────────────────────────────────────

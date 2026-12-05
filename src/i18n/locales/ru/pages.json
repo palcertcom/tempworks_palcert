@@ -2996,7 +2996,18 @@
       "workflowSettings": "Workflow Settings",
       "candidateIdPlaceholder": "Paste candidate UUID...",
       "notesPlaceholder": "e.g. Referred by agency...",
-      "noteWritePlaceholder": "Write a note..."
+      "noteWritePlaceholder": "Write a note...",
+      "candidatesTitle": "Кандидаты в этом процессе",
+      "colCandidate": "Кандидат",
+      "colStage": "Текущий этап",
+      "colDocuments": "Обязательные документы",
+      "colLatestNotes": "Последние заметки",
+      "colActions": "Действия",
+      "requiresApproval": "Требует утверждения",
+      "approvalOnStagePage": "Утвердить на странице этапа",
+      "completeStage": "Завершить этап",
+      "completing": "Завершение…",
+      "completeBlockedDocs": "Сначала необходимо проверить все обязательные документы"
     },
     "stage": {
       "title": "Стадия",
@@ -3170,7 +3181,10 @@
       "loadAccessFailed": "Failed to load access list",
       "grantFailed": "Failed to grant access",
       "revokeFailed": "Failed to revoke access",
-      "submitApprovalFailed": "Failed to submit approval"
+      "submitApprovalFailed": "Failed to submit approval",
+      "completeStageFailed": "Не удалось завершить этап.",
+      "addNoteFailed": "Не удалось сохранить заметку.",
+      "procurementFailed": "Не удалось сохранить статус получения."
     },
     "toast": {
       "duplicated": "Created \"{{name}}\"",
@@ -3184,6 +3198,47 @@
       "revokeTitle": "Revoke access?",
       "revokeBody": "{{name}} will no longer be able to use \"{{workflow}}\".",
       "revokeConfirm": "Revoke"
+    },
+    "requirements": {
+      "title": "Обязательные документы",
+      "none": "Нет обязательных документов",
+      "countSatisfied": "{{satisfied}}/{{total}} проверено",
+      "state": {
+        "SATISFIED": "Проверен",
+        "IN_REVIEW": "На проверке",
+        "MISSING_NONE": "Отсутствует",
+        "MISSING_REJECTED": "Отклонён",
+        "MISSING_EXPIRED": "Истёк срок",
+        "MISSING_UNRESOLVED": "Неизвестный тип документа"
+      },
+      "source": {
+        "STAGE": "Этап: {{label}}",
+        "STAGE_TEMPLATE": "Шаблон этапа: {{label}}",
+        "JOB_TYPE": "Тип работы: {{label}}",
+        "JOB_AD": "Вакансия: {{label}}"
+      },
+      "procurement": "Получение",
+      "procurementNone": "Не отслеживается",
+      "procurementHint": "Получение отслеживается только для информации. Оно никогда не подтверждает документ и не выполняет требование.",
+      "procurementSaved": "Статус получения сохранён",
+      "procurementStatus": {
+        "REQUESTED": "Запрошен",
+        "APPLIED": "Подано заявление",
+        "IN_PROGRESS": "В процессе",
+        "RECEIVED": "Получен (не проверен)",
+        "CANCELLED": "Отменён"
+      }
+    },
+    "notes": {
+      "unknownAuthor": "Неизвестный автор",
+      "stage": "Этап: {{stage}}",
+      "profileNote": "Заметка профиля",
+      "private": "Личная",
+      "allTitle": "Все заметки — {{name}}",
+      "loadFailed": "Не удалось загрузить заметки.",
+      "loading": "Загрузка заметок…",
+      "empty": "Заметок пока нет",
+      "viewAll": "Показать все ({{count}})"
     }
   },
   "vehicles": {

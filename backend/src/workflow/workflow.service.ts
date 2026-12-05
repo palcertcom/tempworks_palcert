@@ -8,6 +8,7 @@ import { CreateVisaDto } from './dto/create-visa.dto';
 import { UpdateWorkflowStageDto } from './dto/update-workflow-stage.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { PaginatedResponse } from '../common/dto/pagination-response.dto';
+import { RequirementSubject, ResolvedRequirement, resolveRequiredDocuments, subjectKey } from '../documents/required-documents.resolver';
 import {
   resolveWorkflowScope, asPilotScope, personWhere, personTenantOf, tenantMemberIds, userNotTenantMember,
 } from '../pipeline/workflow-access.policy';
@@ -297,7 +298,6 @@ export class WorkflowService {
   }
 
   async getStageDetails(stageId: string) {
-    const t = this.scope().tenantWhere();
     const pw = personWhere(this.tid());
     const employeeFilter = this.employeeStageWhere();
     const stage = await this.prisma.stageTemplate.findUnique({ where: { id: stageId } }); // @tenant-reviewed: phase226-global
@@ -306,46 +306,46 @@ export class WorkflowService {
     const [applicants, employeeStages] = await Promise.all([
       this.prisma.applicant.findMany({ // @tenant-reviewed: phase226-pilot-scope
         where: { currentWorkflowStageId: stageId, deletedAt: null, AND: [pw] },
-        include: { jobType: { select: { id: true, name: true } } },
+        include: { jobType: { select: { id: true, name: true } }, agency: { select: { tenantId: true } } },
         orderBy: { createdAt: 'asc' },
       }),
       this.prisma.employeeStage.findMany({ // @tenant-reviewed: phase226-pilot-scope (relation filter via employee.tenantId)
         where: { stageId, status: 'IN_PROGRESS', ...employeeFilter },
         include: {
-          employee: { select: { id: true, firstName: true, lastName: true, email: true, nationality: true, photoUrl: true, status: true } },
+          employee: { select: { id: true, firstName: true, lastName: true, email: true, nationality: true, photoUrl: true, status: true, jobTypeId: true, tenantId: true, agency: { select: { tenantId: true } } } },
         },
         orderBy: { startedAt: 'asc' },
       }),
     ]);
 
-    // Build document checklist for each person if the stage has required docs
-    const buildDocChecklist = async (entityType: string, entityId: string) => {
-      if (stage.requirementsDocuments.length === 0) return [];
-      const docs = await this.prisma.document.findMany({ // @tenant-reviewed: phase226-pilot-scope
-        where: { entityType: entityType as any, entityId, deletedAt: null, ...t },
-        include: { documentType: { select: { name: true } } },
-      });
-      return stage.requirementsDocuments.map(reqName => {
-        const doc = (docs as any[]).find(d => d.documentType.name === reqName);
-        return { name: reqName, status: doc?.status ?? 'MISSING', documentId: doc?.id ?? null };
-      });
-    };
+    // Phase 4 (BD-20): the checklist comes from the canonical resolver
+    // (template + job type + job ad requirements, with provenance and the
+    // single satisfaction rule), in one batch for every person listed.
+    const subjects: RequirementSubject[] = [
+      ...applicants.map((a: any) => ({ kind: 'APPLICANT' as const, id: a.id, tenantId: personTenantOf(a), jobTypeId: a.jobTypeId, jobAdId: a.jobAdId, stageTemplateId: stage.id })),
+      ...employeeStages.map((es: any) => ({ kind: 'EMPLOYEE' as const, id: es.employee.id, tenantId: personTenantOf(es.employee), jobTypeId: es.employee.jobTypeId, stageTemplateId: stage.id })),
+    ];
+    const resolved = await resolveRequiredDocuments(this.legacyPrisma, subjects); // subjects already scoped; the resolver applies owner + tenant rules itself
+    const legacyStatus = (r: ResolvedRequirement) =>
+      r.state === 'SATISFIED' ? 'VERIFIED' : r.state === 'IN_REVIEW' ? 'PENDING'
+        : r.reason === 'REJECTED' ? 'REJECTED' : r.reason === 'EXPIRED' ? 'EXPIRED' : 'MISSING';
+    const buildDocChecklist = (entityType: 'APPLICANT' | 'EMPLOYEE', entityId: string) =>
+      (resolved.get(subjectKey({ kind: entityType, id: entityId }))?.requirements ?? []).map((r) => ({
+        name: r.documentTypeName,
+        status: legacyStatus(r),
+        state: r.state,
+        reason: r.reason,
+        sources: r.sources,
+        documentId: r.documentId,
+      }));
 
-    const enrichedApplicants = await Promise.all(
-      applicants.map(async (a: any) => ({
-        ...a,
-        docChecklist: await buildDocChecklist('APPLICANT', a.id),
-      })),
-    );
-
-    const enrichedEmployees = await Promise.all(
-      employeeStages.map(async (es: any) => ({
-        ...es.employee,
-        startedAt: es.startedAt,
-        stageStatus: es.status,
-        docChecklist: await buildDocChecklist('EMPLOYEE', es.employee.id),
-      })),
-    );
+    const enrichedApplicants = applicants.map((a: any) => ({ ...a, docChecklist: buildDocChecklist('APPLICANT', a.id) }));
+    const enrichedEmployees = employeeStages.map((es: any) => ({
+      ...es.employee,
+      startedAt: es.startedAt,
+      stageStatus: es.status,
+      docChecklist: buildDocChecklist('EMPLOYEE', es.employee.id),
+    }));
 
     return {
       stage,

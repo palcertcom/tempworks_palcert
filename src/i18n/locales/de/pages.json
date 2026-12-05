@@ -2962,7 +2962,18 @@
       "workflowSettings": "Workflow Settings",
       "candidateIdPlaceholder": "Paste candidate UUID...",
       "notesPlaceholder": "e.g. Referred by agency...",
-      "noteWritePlaceholder": "Write a note..."
+      "noteWritePlaceholder": "Write a note...",
+      "candidatesTitle": "Kandidaten in diesem Workflow",
+      "colCandidate": "Kandidat",
+      "colStage": "Aktuelle Phase",
+      "colDocuments": "Pflichtdokumente",
+      "colLatestNotes": "Neueste Notizen",
+      "colActions": "Aktionen",
+      "requiresApproval": "Genehmigung erforderlich",
+      "approvalOnStagePage": "Auf der Phasenseite genehmigen",
+      "completeStage": "Phase abschließen",
+      "completing": "Wird abgeschlossen…",
+      "completeBlockedDocs": "Zuerst müssen alle Pflichtdokumente verifiziert sein"
     },
     "stage": {
       "title": "Stufe",
@@ -3136,7 +3147,10 @@
       "loadAccessFailed": "Failed to load access list",
       "grantFailed": "Failed to grant access",
       "revokeFailed": "Failed to revoke access",
-      "submitApprovalFailed": "Failed to submit approval"
+      "submitApprovalFailed": "Failed to submit approval",
+      "completeStageFailed": "Die Phase konnte nicht abgeschlossen werden.",
+      "addNoteFailed": "Die Notiz konnte nicht gespeichert werden.",
+      "procurementFailed": "Der Beschaffungsstatus konnte nicht gespeichert werden."
     },
     "toast": {
       "duplicated": "Created \"{{name}}\"",
@@ -3150,6 +3164,47 @@
       "revokeTitle": "Revoke access?",
       "revokeBody": "{{name}} will no longer be able to use \"{{workflow}}\".",
       "revokeConfirm": "Revoke"
+    },
+    "requirements": {
+      "title": "Pflichtdokumente",
+      "none": "Keine Pflichtdokumente",
+      "countSatisfied": "{{satisfied}}/{{total}} verifiziert",
+      "state": {
+        "SATISFIED": "Verifiziert",
+        "IN_REVIEW": "In Prüfung",
+        "MISSING_NONE": "Fehlt",
+        "MISSING_REJECTED": "Abgelehnt",
+        "MISSING_EXPIRED": "Abgelaufen",
+        "MISSING_UNRESOLVED": "Unbekannter Dokumenttyp"
+      },
+      "source": {
+        "STAGE": "Phase: {{label}}",
+        "STAGE_TEMPLATE": "Phasenvorlage: {{label}}",
+        "JOB_TYPE": "Berufsart: {{label}}",
+        "JOB_AD": "Stellenanzeige: {{label}}"
+      },
+      "procurement": "Beschaffung",
+      "procurementNone": "Nicht verfolgt",
+      "procurementHint": "Die Beschaffung wird nur zur Information verfolgt. Sie verifiziert nie ein Dokument und erfüllt keine Anforderung.",
+      "procurementSaved": "Beschaffungsstatus gespeichert",
+      "procurementStatus": {
+        "REQUESTED": "Angefordert",
+        "APPLIED": "Beantragt",
+        "IN_PROGRESS": "In Bearbeitung",
+        "RECEIVED": "Erhalten (nicht verifiziert)",
+        "CANCELLED": "Storniert"
+      }
+    },
+    "notes": {
+      "unknownAuthor": "Unbekannter Verfasser",
+      "stage": "Phase: {{stage}}",
+      "profileNote": "Profilnotiz",
+      "private": "Privat",
+      "allTitle": "Alle Notizen — {{name}}",
+      "loadFailed": "Die Notizen konnten nicht geladen werden.",
+      "loading": "Notizen werden geladen…",
+      "empty": "Noch keine Notizen",
+      "viewAll": "Alle anzeigen ({{count}})"
     }
   },
   "vehicles": {

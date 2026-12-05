@@ -22,6 +22,8 @@ import {
 import { Card, CardContent } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
 import { Progress } from '../../components/ui/progress';
+import { RequiredDocsBadge } from '../../components/workflow/RequiredDocsBadge';
+import { CandidateNotesDialog, NoteLine } from '../../components/workflow/CandidateNotesDialog';
 
 // ─── Add Note Modal ───────────────────────────────────────────────────────────
 
@@ -31,14 +33,18 @@ function NoteModal({ progressId, onClose }: { progressId: string; onClose: () =>
   const [content, setContent] = useState('');
   const [isPrivate, setIsPrivate] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!content.trim()) return;
     setSaving(true);
+    setError('');
     try {
       await workflowApi.addNote(progressId, { content, isPrivate });
       onClose();
+    } catch (err: any) {
+      setError(apiError(err, t('pipelines.errors.addNoteFailed')));
     } finally {
       setSaving(false);
     }
@@ -48,6 +54,7 @@ function NoteModal({ progressId, onClose }: { progressId: string; onClose: () =>
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
       <div className="bg-card border border-border rounded-xl shadow-2xl w-full max-w-sm mx-4 p-5">
         <h3 className="text-base font-semibold text-foreground mb-3">{t('pipelines.board.addNote')}</h3>
+        {error && <p className="text-sm text-destructive mb-2" role="alert">{error}</p>}
         <form onSubmit={handleSubmit} className="space-y-3">
           <textarea
             className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 resize-none"
@@ -322,6 +329,121 @@ function StageCard({ col, totalStages, totalActive }: { col: any; totalStages: n
   );
 }
 
+// ─── Candidate rows (Phase 4: BD-30 notes, BD-20 documents, BD-31 complete) ──
+
+/**
+ * Every candidate currently on the board, one row each: its stage, the
+ * mandatory-document state (red / amber / green), the three latest notes the
+ * viewer may read (all stages; the server applies scope and privacy before
+ * the limit), "View all", "Add note" and — for a stage that does not require
+ * approval — "Complete stage". The server re-checks every rule; the button is
+ * only disabled when the board already knows the gate cannot pass.
+ */
+function CandidateRows({ columns, onAddNote, onViewAll, onChanged }: {
+  columns: any[];
+  onAddNote: (progressId: string) => void;
+  onViewAll: (c: { id: string; name: string }) => void;
+  onChanged: () => void;
+}) {
+  const { t } = useTranslation('pages');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [rowError, setRowError] = useState<{ id: string; msg: string } | null>(null);
+  const rows = columns.flatMap((col: any) => (col.candidates ?? []).map((c: any) => ({ ...c, stage: col.stage })));
+  if (rows.length === 0) return null;
+
+  const complete = async (r: any) => {
+    setBusy(r.progressId);
+    setRowError(null);
+    try {
+      await workflowApi.completeStage(r.progressId);
+      onChanged();
+    } catch (err: any) {
+      setRowError({ id: r.progressId, msg: apiError(err, t('pipelines.errors.completeStageFailed')) });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <Card>
+      <CardContent className="p-0">
+        <div className="px-5 py-3 border-b border-border flex items-center justify-between">
+          <h2 className="font-semibold text-[#0F172A]">{t('pipelines.board.candidatesTitle')}</h2>
+          <span className="text-xs text-muted-foreground">{t('pipelines.board.activeCount', { count: rows.length })}</span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm" data-testid="board-candidate-rows">
+            <thead className="bg-muted/40 text-xs text-muted-foreground">
+              <tr>
+                <th className="text-start font-medium px-4 py-2">{t('pipelines.board.colCandidate')}</th>
+                <th className="text-start font-medium px-4 py-2">{t('pipelines.board.colStage')}</th>
+                <th className="text-start font-medium px-4 py-2">{t('pipelines.board.colDocuments')}</th>
+                <th className="text-start font-medium px-4 py-2 w-[40%]">{t('pipelines.board.colLatestNotes')}</th>
+                <th className="text-end font-medium px-4 py-2">{t('pipelines.board.colActions')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r: any) => {
+                const name = `${r.candidate?.firstName ?? ''} ${r.candidate?.lastName ?? ''}`.trim();
+                const needsApproval = !!r.stage?.requiresApproval;
+                const docsBlocked = r.requiredDocs && !r.requiredDocs.complete;
+                return (
+                  <tr key={r.progressId} className="border-t border-border align-top" data-testid="board-candidate-row" data-candidate-id={r.candidate?.id}>
+                    <td className="px-4 py-3">
+                      <Link to={`/dashboard/applicants/${r.candidate?.id}`} className="font-medium text-[#2563EB] hover:underline">{name}</Link>
+                      {r.candidate?.candidateNumber && <div className="text-xs text-muted-foreground">{r.candidate.candidateNumber}</div>}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full" style={{ background: r.stage?.color ?? '#6366F1' }} />
+                        {r.stage?.name}
+                      </span>
+                      {needsApproval && <div className="text-[11px] text-muted-foreground mt-0.5">{t('pipelines.board.requiresApproval')}</div>}
+                    </td>
+                    <td className="px-4 py-3"><RequiredDocsBadge summary={r.requiredDocs} /></td>
+                    <td className="px-4 py-3">
+                      {(r.recentNotes ?? []).length === 0
+                        ? <span className="text-xs text-muted-foreground">{t('pipelines.notes.empty')}</span>
+                        : <div className="space-y-1.5" data-testid="board-latest-notes">{(r.recentNotes ?? []).map((n: any) => <NoteLine key={n.id} note={n} compact />)}</div>}
+                      {r.notesTotal > 0 && (
+                        <button type="button" onClick={() => onViewAll({ id: r.candidate?.id, name })} className="mt-1 text-xs text-[#2563EB] hover:underline" data-testid="notes-view-all-button">
+                          {t('pipelines.notes.viewAll', { count: r.notesTotal })}
+                        </button>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-end whitespace-nowrap">
+                      <div className="inline-flex flex-col items-end gap-1.5">
+                        <button type="button" onClick={() => onAddNote(r.progressId)} className="inline-flex items-center gap-1 text-xs border border-border rounded-lg px-2 py-1 hover:bg-muted">
+                          <MessageSquare className="w-3.5 h-3.5" />{t('pipelines.board.addNote')}
+                        </button>
+                        {needsApproval ? (
+                          <Link to={`/dashboard/workflows/stage/${r.stage?.id}`} className="text-xs text-muted-foreground hover:text-foreground">{t('pipelines.board.approvalOnStagePage')}</Link>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => complete(r)}
+                            disabled={busy === r.progressId || docsBlocked}
+                            title={docsBlocked ? t('pipelines.board.completeBlockedDocs') : undefined}
+                            className="inline-flex items-center gap-1 text-xs bg-primary text-primary-foreground rounded-lg px-2 py-1 hover:bg-primary/90 disabled:opacity-50"
+                            data-testid="board-complete-stage"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />{busy === r.progressId ? t('pipelines.board.completing') : t('pipelines.board.completeStage')}
+                          </button>
+                        )}
+                        {rowError?.id === r.progressId && <p className="text-xs text-destructive max-w-[16rem] whitespace-normal text-end" role="alert">{rowError.msg}</p>}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export function WorkflowBoardPage() {
@@ -338,6 +460,7 @@ export function WorkflowBoardPage() {
   const [noteProgressId, setNoteProgressId] = useState<string | null>(null);
   const [advanceState,   setAdvanceState]   = useState<{ assignmentId: string } | null>(null);
   const [showAssign,     setShowAssign]     = useState(false);
+  const [viewAll,        setViewAll]        = useState<{ id: string; name: string } | null>(null);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -486,9 +609,16 @@ export function WorkflowBoardPage() {
         </div>
       )}
 
+      {columns.length > 0 && (
+        <CandidateRows columns={columns} onAddNote={setNoteProgressId} onViewAll={setViewAll} onChanged={load} />
+      )}
+
       {/* Modals */}
       {noteProgressId && (
-        <NoteModal progressId={noteProgressId} onClose={() => setNoteProgressId(null)} />
+        <NoteModal progressId={noteProgressId} onClose={() => { setNoteProgressId(null); load(); }} />
+      )}
+      {viewAll && (
+        <CandidateNotesDialog candidateId={viewAll.id} candidateName={viewAll.name} onClose={() => setViewAll(null)} />
       )}
       {advanceState && (
         <AdvanceModal

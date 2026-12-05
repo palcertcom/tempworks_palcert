@@ -2956,7 +2956,18 @@
       "workflowSettings": "Workflow Settings",
       "candidateIdPlaceholder": "Paste candidate UUID...",
       "notesPlaceholder": "e.g. Referred by agency...",
-      "noteWritePlaceholder": "Write a note..."
+      "noteWritePlaceholder": "Write a note...",
+      "candidatesTitle": "Candidates in this workflow",
+      "colCandidate": "Candidate",
+      "colStage": "Current stage",
+      "colDocuments": "Mandatory documents",
+      "colLatestNotes": "Latest notes",
+      "colActions": "Actions",
+      "requiresApproval": "Requires approval",
+      "approvalOnStagePage": "Approve on the stage page",
+      "completeStage": "Complete stage",
+      "completing": "Completing…",
+      "completeBlockedDocs": "All mandatory documents must be verified first"
     },
     "stage": {
       "title": "Stage",
@@ -3130,7 +3141,10 @@
       "loadAccessFailed": "Failed to load access list",
       "grantFailed": "Failed to grant access",
       "revokeFailed": "Failed to revoke access",
-      "submitApprovalFailed": "Failed to submit approval"
+      "submitApprovalFailed": "Failed to submit approval",
+      "completeStageFailed": "The stage could not be completed.",
+      "addNoteFailed": "The note could not be saved.",
+      "procurementFailed": "The procurement status could not be saved."
     },
     "toast": {
       "duplicated": "Created \"{{name}}\"",
@@ -3144,6 +3158,47 @@
       "revokeTitle": "Revoke access?",
       "revokeBody": "{{name}} will no longer be able to use \"{{workflow}}\".",
       "revokeConfirm": "Revoke"
+    },
+    "requirements": {
+      "title": "Mandatory documents",
+      "none": "No mandatory documents",
+      "countSatisfied": "{{satisfied}}/{{total}} verified",
+      "state": {
+        "SATISFIED": "Verified",
+        "IN_REVIEW": "In review",
+        "MISSING_NONE": "Missing",
+        "MISSING_REJECTED": "Rejected",
+        "MISSING_EXPIRED": "Expired",
+        "MISSING_UNRESOLVED": "Unknown document type"
+      },
+      "source": {
+        "STAGE": "Stage: {{label}}",
+        "STAGE_TEMPLATE": "Stage template: {{label}}",
+        "JOB_TYPE": "Job type: {{label}}",
+        "JOB_AD": "Job ad: {{label}}"
+      },
+      "procurement": "Procurement",
+      "procurementNone": "Not tracked",
+      "procurementHint": "Procurement is tracked for information only. It never verifies a document or satisfies a requirement.",
+      "procurementSaved": "Procurement status saved",
+      "procurementStatus": {
+        "REQUESTED": "Requested",
+        "APPLIED": "Applied",
+        "IN_PROGRESS": "In progress",
+        "RECEIVED": "Received (not verified)",
+        "CANCELLED": "Cancelled"
+      }
+    },
+    "notes": {
+      "unknownAuthor": "Unknown author",
+      "stage": "Stage: {{stage}}",
+      "profileNote": "Profile note",
+      "private": "Private",
+      "allTitle": "All notes — {{name}}",
+      "loadFailed": "Could not load the notes.",
+      "loading": "Loading notes…",
+      "empty": "No notes yet",
+      "viewAll": "View all ({{count}})"
     }
   },
   "vehicles": {

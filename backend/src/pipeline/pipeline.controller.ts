@@ -320,6 +320,14 @@ export class WorkflowController {
     return this.workflowService.updateProgress(progressId, dto, req.user?.id);
   }
 
+  @Post('progress/:progressId/complete')
+  @Roles(...WRITE_ROLES)
+  @RequirePermission('workflow:update')
+  @ApiOperation({ summary: 'Complete the candidate\'s current stage from the board (moves to the next active stage; never skips; all transition gates apply)' })
+  completeStage(@Param('progressId') progressId: string, @Request() req: any) {
+    return this.workflowService.completeStage(progressId, req.user?.id);
+  }
+
   // ─── Notes ────────────────────────────────────────────────────────────────
 
   @Post('progress/:progressId/notes')
