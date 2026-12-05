@@ -18,6 +18,7 @@ import {
 } from '../../services/api';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
+import { DateInput } from '../ui/date-input';
 import { Textarea } from '../ui/textarea';
 import { Label } from '../ui/label';
 import { Switch } from '../ui/switch';
@@ -179,7 +180,7 @@ export function AppointmentFormDialog({ open, onClose, ownerType, ownerId, editi
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="appointment-date">{t('appointments.date')}</Label>
-              <Input id="appointment-date" type="date" dir="ltr" value={draft.date} data-testid="appointment-date"
+              <DateInput id="appointment-date" dir="ltr" value={draft.date} data-testid="appointment-date"
                 onChange={(e) => { set({ date: e.target.value, disambiguation: '' }); setAmbiguous((a) => ({ ...a, start: false })); }} />
             </div>
             <div className="space-y-1.5">
@@ -221,7 +222,7 @@ export function AppointmentFormDialog({ open, onClose, ownerType, ownerId, editi
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <Label htmlFor="appointment-reminder-date">{t('appointments.reminderDate')}</Label>
-                    <Input id="appointment-reminder-date" type="date" dir="ltr" value={draft.reminderDate} data-testid="appointment-reminder-date"
+                    <DateInput id="appointment-reminder-date" dir="ltr" value={draft.reminderDate} data-testid="appointment-reminder-date"
                       onChange={(e) => { set({ reminderDate: e.target.value, reminderDisambiguation: '' }); setAmbiguous((a) => ({ ...a, reminder: false })); }} />
                   </div>
                   <div className="space-y-1.5">

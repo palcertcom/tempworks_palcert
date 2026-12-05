@@ -17,6 +17,7 @@ import {
 } from '../../services/api';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
+import { DateInput } from '../ui/date-input';
 import { Textarea } from '../ui/textarea';
 import { Label } from '../ui/label';
 import { Badge } from '../ui/badge';
@@ -207,7 +208,7 @@ export function NoteReminders({ noteId, reminders, canCreate, onChanged }: Props
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="note-reminder-date">{t('noteReminders.date')}</Label>
-                <Input id="note-reminder-date" type="date" dir="ltr" value={draft.date} data-testid="note-reminder-date"
+                <DateInput id="note-reminder-date" dir="ltr" value={draft.date} data-testid="note-reminder-date"
                   onChange={(e) => { setDraft((d) => ({ ...d, date: e.target.value, disambiguation: '' })); setAmbiguous(false); }} />
               </div>
               <div className="space-y-1.5">

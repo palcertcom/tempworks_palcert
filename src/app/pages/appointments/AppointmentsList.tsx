@@ -17,6 +17,7 @@ import {
 import { Card, CardContent } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
+import { DateInput } from '../../components/ui/date-input';
 import { Label } from '../../components/ui/label';
 import { Badge } from '../../components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
@@ -120,11 +121,11 @@ export function AppointmentsList() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="appointments-from">{t('appointments.filters.from')}</Label>
-            <Input id="appointments-from" type="date" dir="ltr" value={filters.from ?? ''} onChange={(e) => setFilter({ from: e.target.value || undefined })} data-testid="appointments-from" />
+            <DateInput id="appointments-from" dir="ltr" value={filters.from ?? ''} onChange={(e) => setFilter({ from: e.target.value || undefined })} data-testid="appointments-from" />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="appointments-to">{t('appointments.filters.to')}</Label>
-            <Input id="appointments-to" type="date" dir="ltr" value={filters.to ?? ''} onChange={(e) => setFilter({ to: e.target.value || undefined })} data-testid="appointments-to" />
+            <DateInput id="appointments-to" dir="ltr" value={filters.to ?? ''} onChange={(e) => setFilter({ to: e.target.value || undefined })} data-testid="appointments-to" />
           </div>
           <div className="space-y-1.5">
             <Label>{t('appointments.filters.personType')}</Label>
