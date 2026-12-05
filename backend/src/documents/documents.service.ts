@@ -1334,7 +1334,7 @@ export class DocumentsService {
     // Phase 1.1-B (SEC-05) — authorise, check state and write under one
     // lock; the status change is conditional on the document still being
     // PENDING, so two concurrent decisions cannot both win.
-    const { doc, updated } = await this.access.withLockedDocument(caller, id, 'verify', async (tx) => {
+    const { doc, updated, resolvedAlerts } = await this.access.withLockedDocument(caller, id, 'verify', async (tx) => {
       const doc: any = await tx.document.findUnique({ where: { id }, include: this.docInclude });
       if (doc.status !== 'PENDING') {
         throw new BadRequestException({
@@ -1356,14 +1356,21 @@ export class DocumentsService {
         },
       });
       if (r.count !== 1) throw new ConflictException({ code: 'DOCUMENT.STATE_CHANGED', message: 'The document changed; reload and try again', params: { id } });
-      if (isApprove) {
-        await tx.complianceAlert.updateMany({
-          where: { documentId: id, status: 'OPEN' },
-          data: { status: 'RESOLVED', resolvedAt: new Date(), resolvedById: verifiedById },
-        });
-      }
+      // Approval resolves the document's OPEN alerts (unchanged). Phase 3
+      // (REV-051): any new decision (verify or reject) also completes the
+      // review asked for by a verification reversal, open or acknowledged.
+      const resolved = await tx.complianceAlert.updateMany({ // @tenant-reviewed: phase3-revert-alert (alerts of this authorized document)
+        where: {
+          documentId: id,
+          OR: [
+            ...(isApprove ? [{ status: 'OPEN' as any }] : []),
+            { alertType: 'DOCUMENT_VERIFICATION_REVERTED', status: { in: ['OPEN', 'ACKNOWLEDGED'] as any } },
+          ],
+        },
+        data: { status: 'RESOLVED', resolvedAt: new Date(), resolvedById: verifiedById },
+      });
       const updated = await tx.document.findUnique({ where: { id }, include: this.docInclude });
-      return { doc, updated };
+      return { doc, updated, resolvedAlerts: resolved.count };
     });
 
     if (isApprove) {
@@ -1376,7 +1383,7 @@ export class DocumentsService {
       action: isApprove ? 'VERIFY_DOCUMENT' : 'REJECT_DOCUMENT',
       entity: 'Document',
       entityId: id,
-      changes: { status: newStatus, docId: (doc as any).docId, reason: dto.reason },
+      changes: { status: newStatus, docId: (doc as any).docId, reason: dto.reason, resolvedAlerts },
     });
 
     // Spec §4.11 — Documents & Compliance: notify the uploader + the
@@ -1466,7 +1473,7 @@ export class DocumentsService {
       throw new BadRequestException({ code: 'DOCUMENT.REVERT_REASON_REQUIRED', message: 'A reason is required to return a document to pending' });
     }
     const revertedAt = new Date();
-    const result = await this.access.withLockedDocument(caller, id, 'revert-verification', async (tx) => {
+    const result = await this.access.withLockedDocument(caller, id, 'revert-verification', async (tx, _facts, owner) => {
       const doc: any = await tx.document.findUnique({ where: { id }, include: { documentType: { select: { name: true } } } });
       if (doc.archivedAt || !['VERIFIED', 'REJECTED'].includes(doc.status)) {
         throw new BadRequestException({
@@ -1484,29 +1491,49 @@ export class DocumentsService {
       });
       if (r.count !== 1) throw new ConflictException({ code: 'DOCUMENT.STATE_CHANGED', message: 'The document changed; reload and try again', params: { id } });
 
-      // Completed workflow stages that required this document type (flag only).
-      let workflowReview = false;
-      const typeName = doc.documentType?.name;
-      if (typeName) {
-        const stages = await tx.stageTemplate.findMany({ where: { requirementsDocuments: { has: typeName } }, select: { id: true } }); // @tenant-reviewed: phase2-revert-flag (global templates)
-        const stageIds = stages.map((x: any) => x.id);
-        if (stageIds.length && doc.entityType === 'EMPLOYEE') {
-          workflowReview = (await tx.employeeStage.count({ where: { employeeId: doc.entityId, stageId: { in: stageIds }, status: 'COMPLETED' } })) > 0; // @tenant-reviewed: phase2-revert-flag (owner gated by the policy)
-        } else if (stageIds.length && doc.entityType === 'APPLICANT') {
-          const a = await tx.applicant.findUnique({ where: { id: doc.entityId }, select: { currentWorkflowStageId: true } }); // @tenant-reviewed: phase2-revert-flag (owner gated by the policy)
-          workflowReview = !!a?.currentWorkflowStageId;
-        }
-      }
+      // Phase 3 (REV-050): completed workflow stages of the SAME owner (in
+      // the owner's tenant) that required this document type — modern
+      // workflows and the legacy stage templates. Flag only; nothing is
+      // rolled back (BD-24).
+      const ownerTenantId: string | null = owner?.tenantId ?? doc.tenantId ?? null;
+      const impacted = await this.workflowImpactOf(tx, doc, ownerTenantId);
+      const workflowReview = impacted.length > 0;
+
+      // Phase 3 (REV-051): one open review alert per document. A repeated
+      // reversal updates the open (or acknowledged) alert instead of adding
+      // a duplicate; severity only rises. Attributed to the owner's tenant.
       const alertTypeRevert = 'DOCUMENT_VERIFICATION_REVERTED';
-      await tx.complianceAlert.create({ // @tenant-reviewed: phase2-revert-flag (document tenant)
-        data: {
-          entityType: doc.entityType, entityId: doc.entityId, documentId: id,
-          alertType: alertTypeRevert, severity: workflowReview ? 'HIGH' as any : 'MEDIUM' as any, status: 'OPEN' as any,
-          message: `Verification of ${doc.docId ? `document ${doc.docId}` : 'a document'} was returned to pending`
-            + (workflowReview ? '; review the workflow stages that relied on it' : ''),
-          tenantId: doc.tenantId ?? null,
-        },
+      const message = `Verification of ${doc.docId ? `document ${doc.docId}` : 'a document'} was returned to pending`
+        + (workflowReview ? '; review the workflow stages that relied on it' : '');
+      const severity = workflowReview ? 'HIGH' : 'MEDIUM';
+      const existingAlert: any = await tx.complianceAlert.findFirst({ // @tenant-reviewed: phase3-revert-alert (alerts of this authorized document)
+        where: { documentId: id, alertType: alertTypeRevert, status: { in: ['OPEN', 'ACKNOWLEDGED'] as any } },
+        orderBy: { createdAt: 'asc' },
       });
+      let alertId: string;
+      let alertAction: 'CREATED' | 'UPDATED';
+      if (existingAlert) {
+        const keep = existingAlert.severity === 'CRITICAL' || (existingAlert.severity === 'HIGH' && severity === 'MEDIUM');
+        await tx.complianceAlert.update({ // @tenant-reviewed: phase3-revert-alert
+          where: { id: existingAlert.id },
+          data: {
+            severity: (keep ? existingAlert.severity : severity) as any,
+            message, status: 'OPEN' as any,
+            entityType: doc.entityType, entityId: doc.entityId,
+            tenantId: ownerTenantId,
+          },
+        });
+        alertId = existingAlert.id; alertAction = 'UPDATED';
+      } else {
+        const created = await tx.complianceAlert.create({ // @tenant-reviewed: phase2-revert-flag (owner tenant)
+          data: {
+            entityType: doc.entityType, entityId: doc.entityId, documentId: id,
+            alertType: alertTypeRevert, severity: severity as any, status: 'OPEN' as any,
+            message, tenantId: ownerTenantId,
+          },
+        });
+        alertId = created.id; alertAction = 'CREATED';
+      }
       await tx.auditLog.create({ // @tenant-reviewed: phase2-revert-audit (document tenant)
         data: {
           userId: actorId,
@@ -1523,18 +1550,96 @@ export class DocumentsService {
             previousVerifiedById: doc.verifiedById ?? null,
             previousVerifiedAt: doc.verifiedAt ? new Date(doc.verifiedAt).toISOString() : null,
             workflowReview,
+            affectedStages: impacted,
+            complianceAlert: { id: alertId, action: alertAction },
           } as any,
-          ...(doc.tenantId ? { tenantId: doc.tenantId } : {}),
+          ...(ownerTenantId ? { tenantId: ownerTenantId } : {}),
         },
       });
       const updated = await tx.document.findUnique({ where: { id }, include: this.docInclude });
-      return { updated, previousStatus, workflowReview };
+      return { updated, previousStatus, workflowReview, affectedStageCount: impacted.length };
     });
     return {
       ...result.updated,
       ...(await this.ownerFields(result.updated as any)),
-      revert: { previousStatus: result.previousStatus, workflowReview: result.workflowReview },
+      revert: { previousStatus: result.previousStatus, workflowReview: result.workflowReview, affectedStageCount: result.affectedStageCount },
     };
+  }
+
+  /**
+   * Phase 3 (REV-050): completed workflow stages that required `doc`'s
+   * document type for the same owner, inside the owner's tenant only.
+   *   - Candidate workflows (CandidateWorkflowAssignment → COMPLETED
+   *     CandidateStageProgress → WorkflowStage.requiredDocs). For an
+   *     employee document also the candidate workflows of the applicant
+   *     that was converted into this employee.
+   *   - Employee workflows (EmployeeWorkflowAssignment → approved stages,
+   *     or every stage of a COMPLETED assignment).
+   *   - Legacy stage templates (EmployeeStage COMPLETED; an applicant past
+   *     the template in its legacy stage order).
+   * Withdrawn assignments, other owners, other tenants' workflows and
+   * optional (isRequired = false) requirements are ignored.
+   */
+  private async workflowImpactOf(tx: any, doc: any, ownerTenantId: string | null): Promise<Array<{ source: string; workflowId: string | null; stageId: string }>> {
+    const out: Array<{ source: string; workflowId: string | null; stageId: string }> = [];
+    const typeId: string | null = doc.documentTypeId ?? null;
+    const typeName: string | null = doc.documentType?.name ?? null;
+    const inTenant = ownerTenantId
+      ? { OR: [{ tenantId: ownerTenantId }, { tenantId: null, workflow: { OR: [{ tenantId: ownerTenantId }, { tenantId: null }] } }] }
+      : { tenantId: null, workflow: { tenantId: null } };
+    const needsType = typeId ? { requiredDocs: { some: { documentTypeId: typeId, isRequired: true } } } : null;
+
+    let candidateIds: string[] = [];
+    if (doc.entityType === 'APPLICANT') candidateIds = [doc.entityId];
+    else if (doc.entityType === 'EMPLOYEE') {
+      const src = await tx.applicant.findMany({ // @tenant-reviewed: phase3-revert-impact (source applicant of the authorized employee, same tenant)
+        where: { convertedToEmployeeId: doc.entityId, ...(ownerTenantId ? { tenantId: ownerTenantId } : { tenantId: null }) },
+        select: { id: true },
+      });
+      candidateIds = src.map((a: any) => a.id);
+    }
+    if (needsType && candidateIds.length) {
+      const rows = await tx.candidateStageProgress.findMany({ // @tenant-reviewed: phase3-revert-impact (owner + tenant filtered)
+        where: {
+          status: 'COMPLETED',
+          stage: needsType,
+          assignment: { candidateId: { in: candidateIds }, status: { in: ['ACTIVE', 'COMPLETED'] }, AND: [inTenant] },
+        },
+        select: { stageId: true, assignment: { select: { workflowId: true } } },
+      });
+      for (const r of rows) out.push({ source: 'CANDIDATE_WORKFLOW', workflowId: r.assignment.workflowId, stageId: r.stageId });
+    }
+    if (needsType && doc.entityType === 'EMPLOYEE') {
+      const a = await tx.employeeWorkflowAssignment.findFirst({ // @tenant-reviewed: phase3-revert-impact (owner + tenant filtered)
+        where: { employeeId: doc.entityId, status: { in: ['ACTIVE', 'COMPLETED'] }, AND: [inTenant] },
+        select: { workflowId: true, status: true },
+      });
+      if (a) {
+        const stages = await tx.workflowStage.findMany({ // @tenant-reviewed: phase3-revert-impact (stages of the owner's assignment)
+          where: {
+            workflowId: a.workflowId, ...needsType,
+            ...(a.status === 'COMPLETED' ? {} : { employeeStageApprovals: { some: { employeeId: doc.entityId } } }),
+          },
+          select: { id: true },
+        });
+        for (const st of stages) out.push({ source: 'EMPLOYEE_WORKFLOW', workflowId: a.workflowId, stageId: st.id });
+      }
+    }
+    if (typeName) {
+      const templates = await tx.stageTemplate.findMany({ where: { requirementsDocuments: { has: typeName } }, select: { id: true, order: true } }); // @tenant-reviewed: phase2-revert-flag (global templates)
+      if (templates.length && doc.entityType === 'EMPLOYEE') {
+        const done = await tx.employeeStage.findMany({ // @tenant-reviewed: phase2-revert-flag (owner gated by the policy)
+          where: { employeeId: doc.entityId, stageId: { in: templates.map((x: any) => x.id) }, status: 'COMPLETED' },
+          select: { stageId: true },
+        });
+        for (const d of done) out.push({ source: 'LEGACY_STAGE', workflowId: null, stageId: d.stageId });
+      } else if (templates.length && doc.entityType === 'APPLICANT') {
+        const a = await tx.applicant.findUnique({ where: { id: doc.entityId }, select: { currentWorkflowStage: { select: { order: true } } } }); // @tenant-reviewed: phase2-revert-flag (owner gated by the policy)
+        const cur = a?.currentWorkflowStage?.order;
+        if (typeof cur === 'number') for (const t of templates) if (t.order < cur) out.push({ source: 'LEGACY_STAGE', workflowId: null, stageId: t.id });
+      }
+    }
+    return out;
   }
 
   // ── Renew a document ───────────────────────────────────────────────────────
