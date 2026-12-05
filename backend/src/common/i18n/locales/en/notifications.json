@@ -79,6 +79,10 @@
     "noteReminderDue": {
       "title": "Note reminder due",
       "body": "A note reminder assigned to you is due ({{dueLocal}}, {{timeZone}}). Open the profile to view the note."
+    },
+    "appointmentReminderDue": {
+      "title": "Appointment reminder",
+      "body": "You have an appointment on {{dueLocal}} ({{timeZone}}). Open the profile to view the appointment."
     }
   }
 }

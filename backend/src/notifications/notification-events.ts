@@ -63,6 +63,7 @@ export const NOTIF_EVENTS = {
 
   // Reminders (Phase 6)
   NOTE_REMINDER_DUE:         'NOTE_REMINDER_DUE',
+  APPOINTMENT_REMINDER_DUE:  'APPOINTMENT_REMINDER_DUE',
 
   // System & Administration
   SYSTEM_MAINTENANCE:        'SYSTEM_MAINTENANCE',
@@ -270,6 +271,13 @@ export const NOTIF_EVENT_META: NotifEventMeta[] = [
   { key: NOTIF_EVENTS.NOTE_REMINDER_DUE, type: 'INFO', category: 'Reminders',
     label: 'Note reminder due',
     description: 'A note reminder assigned to you is due. The note text is never included.',
+    requiredPermission: null, defaultInApp: true, defaultEmail: true },
+  // Phase 6 (TW-020 / BD-35): the recipient is the appointment's responsible
+  // user, re-validated (active member of the appointment's tenant with the
+  // person module's read capability) at claim time and before delivery.
+  { key: NOTIF_EVENTS.APPOINTMENT_REMINDER_DUE, type: 'INFO', category: 'Reminders',
+    label: 'Appointment reminder',
+    description: 'A reminder for an appointment you are responsible for. Only the date and time are included.',
     requiredPermission: null, defaultInApp: true, defaultEmail: true },
 
   // ── System & Administration ─────────────────────────────────────────────

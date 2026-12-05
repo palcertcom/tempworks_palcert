@@ -29,6 +29,7 @@ import { documentReminderSubject, dueDocumentReminder, lifecycleOf } from './doc
 import {
   NOTE_REMINDER_SUBJECT, lifecycleOfVersion, noteReminderEligibility, versionOfLifecycle,
 } from '../profile-notes/note-reminder-eligibility';
+import { APPOINTMENT_REMINDER_SUBJECT, appointmentReminderEligibility } from '../appointments/appointment-reminder-eligibility';
 
 /**
  * Phase 2.10 — fourth tenant-scoped TenantPrisma pilot.
@@ -1461,6 +1462,7 @@ export class NotificationsService {
       ['pipelineDeadlines',   () => this.checkPipelineDeadlines()],
       ['employeeContracts',   () => this.checkEmployeeContracts()],
       ['noteReminders',       async () => { await this.checkNoteReminders(); }],
+      ['appointmentReminders',async () => { await this.checkAppointmentReminders(); }],
     ];
     for (const [name, run] of checks) {
       try {
@@ -1560,6 +1562,9 @@ export class NotificationsService {
       try { await this.checkNoteReminders(); } catch (error: any) {
         console.warn(`Notification check 'noteReminders' failed (will retry on next tick): ${error?.message ?? error}`);
       }
+      try { await this.checkAppointmentReminders(); } catch (error: any) {
+        console.warn(`Notification check 'appointmentReminders' failed (will retry on next tick): ${error?.message ?? error}`);
+      }
     };
     if (!this.tenantAwareSchedulerActive()) { await run(); return; }
     const tenants = await this.legacyPrisma.tenant.findMany({ // @tenant-reviewed: phase6-reminder-tick (tenant catalog discovery)
@@ -1600,6 +1605,7 @@ export class NotificationsService {
       await this.checkPipelineDeadlines();
       await this.checkEmployeeContracts();
       await this.checkNoteReminders();
+      await this.checkAppointmentReminders();
     } catch (error) {
       // Re-throw so the batch runner records the failure per tenant.
       throw error;
@@ -2227,6 +2233,15 @@ export class NotificationsService {
       const e = await noteReminderEligibility(db, s.subjectId, version);
       return e.ok && e.reminder.assigneeId === s.userId;
     }],
+    // Phase 6 (TW-020): an appointment reminder — the appointment still
+    // SCHEDULED with this reminder version, its person in the appointment's
+    // tenant, and the recipient still its responsible user with access.
+    [APPOINTMENT_REMINDER_SUBJECT, async (db, s) => {
+      const version = versionOfLifecycle(s.lifecycle);
+      if (version == null) return false;
+      const e = await appointmentReminderEligibility(db, s.subjectId, version);
+      return e.ok && e.appointment.responsibleUserId === s.userId;
+    }],
   ]);
 
   registerSubjectValidator(subjectType: string, fn: (db: any, s: { subjectId: string; lifecycle: string; event: string; userId: string }) => Promise<boolean>): void {
@@ -2505,51 +2520,78 @@ export class NotificationsService {
   }
 
   private async deliverNoteReminder(id: string, version: number, now: Date): Promise<'DELIVERED' | 'SUPPRESSED' | 'PENDING'> {
+    const decide = async (db: any) => {
+      const e = await noteReminderEligibility(db, id, version);
+      return e.ok
+        ? { ok: true, tenantId: e.reminder.tenantId, recipientId: e.reminder.assigneeId, relatedEntity: e.ownerType, relatedEntityId: e.ownerId,
+            dueLocal: `${e.reminder.localDate} ${e.reminder.localTime}` }
+        : { ok: false, reason: e.reason };
+    };
+    return this.deliverDueReminder({
+      id, version, now, subjectType: NOTE_REMINDER_SUBJECT, event: NOTIF_EVENTS.NOTE_REMINDER_DUE,
+      titleKey: 'events.noteReminderDue.title', messageKey: 'events.noteReminderDue.body', idParam: 'reminderId',
+      table: 'profile_note_reminders', transient: NotificationsService.NOTE_REMINDER_TRANSIENT, decide,
+      settle: (outcome) => this.settleNoteReminder(id, version, now, outcome),
+    });
+  }
+
+  /**
+   * One due reminder version (note reminders, appointment reminders): the
+   * eligibility decision, per channel the recipient's preference, one
+   * ledger claim per channel (subject `subjectType`, lifecycle
+   * `v<version>`, so a version is delivered at most once per channel), the
+   * whole decision repeated inside each claim with the reminder row locked
+   * FOR SHARE, and the outcome settled only when still deliverable. An
+   * unreadable preference claims nothing and leaves the reminder pending;
+   * an ineligible reminder is suppressed with its reason, a transient one
+   * ("changed meanwhile") is left for the next scan.
+   */
+  private async deliverDueReminder(spec: {
+    id: string; version: number; now: Date; subjectType: string; event: string; titleKey: string; messageKey: string; idParam: string;
+    table: string; transient: Set<string>;
+    decide: (db: any) => Promise<{ ok: boolean; reason?: string; tenantId?: string; recipientId?: string; relatedEntity?: string; relatedEntityId?: string; dueLocal?: string }>;
+    settle: (outcome: { suppressed: string } | { delivered: { decisions: Record<string, string>; claimed: Record<string, boolean> } }) => Promise<boolean>;
+  }): Promise<'DELIVERED' | 'SUPPRESSED' | 'PENDING'> {
     const db = this.legacyPrisma;
-    const e = await noteReminderEligibility(db, id, version);
+    const { id, version, event, titleKey, messageKey } = spec;
+    const e = await spec.decide(db);
     if (!e.ok) {
-      if (NotificationsService.NOTE_REMINDER_TRANSIENT.has(e.reason)) return 'PENDING';
-      return (await this.settleNoteReminder(id, version, now, { suppressed: e.reason })) ? 'SUPPRESSED' : 'PENDING';
+      if (spec.transient.has(e.reason!)) return 'PENDING';
+      return (await spec.settle({ suppressed: e.reason! })) ? 'SUPPRESSED' : 'PENDING';
     }
-    const rem = e.reminder;
-    const event = NOTIF_EVENTS.NOTE_REMINDER_DUE;
+    const recipient = e.recipientId!;
+    const tenantId = e.tenantId!;
     const lifecycle = lifecycleOfVersion(version);
-    const dueLocal = `${rem.localDate} ${rem.localTime}`;
-    const titleKey = 'events.noteReminderDue.title';
-    const messageKey = 'events.noteReminderDue.body';
-    const params = { dueLocal, timeZone: 'Europe/Bratislava', reminderId: id, subjectType: NOTE_REMINDER_SUBJECT, subjectId: id, lifecycle };
-    const key = { tenantId: rem.tenantId, userId: rem.assigneeId, subjectType: NOTE_REMINDER_SUBJECT, subjectId: id, lifecycle, event, interval: 0 };
-    // Inside the claim: the reminder row is locked FOR SHARE (a concurrent
-    // complete / cancel / reschedule commits first or waits) and the whole
-    // decision is made again on current data.
+    const params = { dueLocal: e.dueLocal, timeZone: 'Europe/Bratislava', [spec.idParam]: id, subjectType: spec.subjectType, subjectId: id, lifecycle };
+    const key = { tenantId, userId: recipient, subjectType: spec.subjectType, subjectId: id, lifecycle, event, interval: 0 };
     const still = async (tx: any) => {
-      await tx.$queryRawUnsafe(`SELECT 1 FROM "profile_note_reminders" WHERE id = $1 FOR SHARE`, id);
-      const again = await noteReminderEligibility(tx, id, version);
-      if (!again.ok || again.reminder.assigneeId !== rem.assigneeId) throw new ReminderIneligible('note reminder changed');
+      await tx.$queryRawUnsafe(`SELECT 1 FROM "${spec.table}" WHERE id = $1 FOR SHARE`, id);
+      const again = await spec.decide(tx);
+      if (!again.ok || again.recipientId !== recipient) throw new ReminderIneligible(`${spec.subjectType} changed`);
     };
     const decisions: Record<string, string> = {};
     const claimed: Record<string, boolean> = {};
-    decisions.in_app = await this.channelDecision(rem.assigneeId, event, 'in_app');
+    decisions.in_app = await this.channelDecision(recipient, event, 'in_app');
     if (decisions.in_app === 'YES') {
       claimed.in_app = await this.withSubjectLedgerClaim({ ...key, channel: 'IN_APP' }, async (tx) => {
         await still(tx);
         await tx.notification.create({ data: {
-          userId: rem.assigneeId, title: tServer(titleKey, params, 'en'), message: tServer(messageKey, params, 'en'),
+          userId: recipient, title: tServer(titleKey, params, 'en'), message: tServer(messageKey, params, 'en'),
           titleKey, messageKey, params: params as any, type: 'INFO', channel: 'in_app', eventType: event,
-          relatedEntity: e.ownerType, relatedEntityId: e.ownerId, tenantId: rem.tenantId,
+          relatedEntity: e.relatedEntity, relatedEntityId: e.relatedEntityId, tenantId,
         } });
       });
     }
-    decisions.email = await this.channelDecision(rem.assigneeId, event, 'email');
+    decisions.email = await this.channelDecision(recipient, event, 'email');
     if (decisions.email === 'YES') {
-      const u = await db.user.findUnique({ where: { id: rem.assigneeId }, select: { preferredLanguage: true } as any }) as any;
+      const u = await db.user.findUnique({ where: { id: recipient }, select: { preferredLanguage: true } as any }) as any;
       const locale = (u?.preferredLanguage ?? 'en') as ServerLocale;
       claimed.email = await this.withSubjectLedgerClaim({ ...key, channel: 'EMAIL' }, async (tx, ledgerId) => {
         await still(tx);
         const outboxId = await this.insertOutboxInTx(tx, {
-          tenantId: rem.tenantId, userId: rem.assigneeId, event,
+          tenantId, userId: recipient, event,
           title: tServer(titleKey, params, locale), message: tServer(messageKey, params, locale),
-          relatedEntity: e.ownerType, relatedEntityId: e.ownerId, params: { titleKey, messageKey, ...params },
+          relatedEntity: e.relatedEntity, relatedEntityId: e.relatedEntityId, params: { titleKey, messageKey, ...params },
         });
         await tx.$executeRawUnsafe(`UPDATE "notification_subject_ledger" SET "outboxId" = $2 WHERE id = $1`, ledgerId, outboxId);
       });
@@ -2557,13 +2599,12 @@ export class NotificationsService {
     if (Object.values(decisions).includes('UNKNOWN')) return 'PENDING';
     // Settled only when the reminder is STILL deliverable: a change that
     // raced the claims is decided by the next scan (or suppresses now).
-    const after = await noteReminderEligibility(db, id, version);
+    const after = await spec.decide(db);
     if (!after.ok) {
-      if (NotificationsService.NOTE_REMINDER_TRANSIENT.has(after.reason)) return 'PENDING';
-      return (await this.settleNoteReminder(id, version, now, { suppressed: after.reason })) ? 'SUPPRESSED' : 'PENDING';
+      if (spec.transient.has(after.reason!)) return 'PENDING';
+      return (await spec.settle({ suppressed: after.reason! })) ? 'SUPPRESSED' : 'PENDING';
     }
-    const settled = await this.settleNoteReminder(id, version, now, { delivered: { decisions, claimed } });
-    return settled ? 'DELIVERED' : 'PENDING';
+    return (await spec.settle({ delivered: { decisions, claimed } })) ? 'DELIVERED' : 'PENDING';
   }
 
   /** Record the outcome of one version (conditional: exactly once per version) and its history event. */
@@ -2589,6 +2630,93 @@ export class NotificationsService {
            VALUES (gen_random_uuid()::text, $1, $2, NULL, $3, $4::jsonb, $5)`,
         id, suppressed ? 'SUPPRESSED' : 'DISPATCHED', version,
         JSON.stringify(suppressed ? { reason: (outcome as any).suppressed } : (outcome as any).delivered), now,
+      );
+      return true;
+    });
+  }
+
+  // ── Appointment reminders (Phase 6, TW-020 / BD-35) ──────────────────────
+  //
+  // One optional explicit reminder per appointment, for its responsible
+  // user. Delivered ONCE per reminder version (subject APPOINTMENT_REMINDER,
+  // lifecycle `v<reminderVersion>`): rescheduling, a new reminder time or a
+  // new responsible user raises the version, so the obsolete delivery can
+  // no longer be sent; a completed or cancelled appointment is never
+  // reminded. Same engine as note reminders (preferences, weekend e-mail
+  // deferral of the SCHEDULED class, ledger dedup, outbox retry and
+  // pre-transport re-validation). Only the date and time are included.
+
+  static readonly APPOINTMENT_REMINDER_SCAN_LIMIT = 500;
+  private static readonly APPOINTMENT_REMINDER_TRANSIENT = new Set(['APPOINTMENT_MISSING', 'APPOINTMENT_NOT_SCHEDULED', 'REMINDER_CHANGED', 'CHECK_FAILED']);
+
+  async checkAppointmentReminders(opts: { now?: Date } = {}): Promise<{ scanned: number; delivered: number; suppressed: number; pending: number }> {
+    const tid = this.narrowingTenantId();
+    const now = opts.now ?? this.clock.now();
+    const out = { scanned: 0, delivered: 0, suppressed: 0, pending: 0 };
+    const rows: Array<{ id: string; reminderVersion: number }> = await this.legacyPrisma.$queryRawUnsafe(
+      `SELECT id, "reminderVersion" FROM "appointments"
+        WHERE status = 'SCHEDULED' AND "reminderAt" IS NOT NULL AND "reminderAt" <= $1
+          AND ("reminderDispatchedVersion" IS NULL OR "reminderDispatchedVersion" < "reminderVersion")
+          AND ($2::text IS NULL OR "tenantId" = $2::text)
+        ORDER BY "reminderAt" ASC, id ASC LIMIT ${NotificationsService.APPOINTMENT_REMINDER_SCAN_LIMIT}`,
+      now, tid,
+    );
+    for (const row of rows) {
+      out.scanned += 1;
+      try {
+        const r = await this.deliverAppointmentReminder(row.id, row.reminderVersion, now);
+        if (r === 'DELIVERED') out.delivered += 1;
+        else if (r === 'SUPPRESSED') out.suppressed += 1;
+        else out.pending += 1;
+      } catch (err) {
+        out.pending += 1;
+        this.logger.warn(`appointment reminder delivery failed (${row.id}): ${(err as Error)?.message}`);
+      }
+    }
+    if (out.delivered || out.suppressed) this.logger.log(`[appointment-reminders] delivered ${out.delivered}, suppressed ${out.suppressed}`);
+    return out;
+  }
+
+  private async deliverAppointmentReminder(id: string, version: number, now: Date): Promise<'DELIVERED' | 'SUPPRESSED' | 'PENDING'> {
+    const decide = async (db: any) => {
+      const e = await appointmentReminderEligibility(db, id, version);
+      return e.ok
+        ? { ok: true, tenantId: e.appointment.tenantId, recipientId: e.appointment.responsibleUserId, relatedEntity: e.appointment.ownerType,
+            relatedEntityId: e.appointment.ownerId, dueLocal: `${e.appointment.localDate} ${e.appointment.localTime}` }
+        : { ok: false, reason: e.reason };
+    };
+    return this.deliverDueReminder({
+      id, version, now, subjectType: APPOINTMENT_REMINDER_SUBJECT, event: NOTIF_EVENTS.APPOINTMENT_REMINDER_DUE,
+      titleKey: 'events.appointmentReminderDue.title', messageKey: 'events.appointmentReminderDue.body', idParam: 'appointmentId',
+      table: 'appointments', transient: NotificationsService.APPOINTMENT_REMINDER_TRANSIENT, decide,
+      settle: (outcome) => this.settleAppointmentReminder(id, version, now, outcome),
+    });
+  }
+
+  /** Record the outcome of one reminder version (exactly once) and its appointment history event. */
+  private async settleAppointmentReminder(
+    id: string, version: number, now: Date,
+    outcome: { suppressed: string } | { delivered: { decisions: Record<string, string>; claimed: Record<string, boolean> } },
+  ): Promise<boolean> {
+    return this.legacyPrisma.$transaction(async (tx: any) => {
+      const suppressed = 'suppressed' in outcome;
+      const rows: Array<{ version: number }> = await tx.$queryRawUnsafe(
+        `UPDATE "appointments"
+            SET "reminderDispatchedVersion" = $2,
+                "reminderDeliveredAt"      = ${suppressed ? 'NULL' : '$3'},
+                "reminderSuppressedAt"     = ${suppressed ? '$3' : 'NULL'},
+                "reminderSuppressedReason" = ${suppressed ? '$4' : 'NULL'}
+          WHERE id = $1 AND "reminderVersion" = $2 AND status = 'SCHEDULED' AND "reminderAt" IS NOT NULL
+            AND ("reminderDispatchedVersion" IS NULL OR "reminderDispatchedVersion" < $2)
+        RETURNING version`,
+        id, version, now, ...(suppressed ? [(outcome as any).suppressed] : []),
+      );
+      if (rows.length !== 1) return false;
+      await tx.$executeRawUnsafe(
+        `INSERT INTO "appointment_events" (id, "appointmentId", action, "actorId", version, details, "createdAt")
+           VALUES (gen_random_uuid()::text, $1, $2, NULL, $3, $4::jsonb, $5)`,
+        id, suppressed ? 'REMINDER_SUPPRESSED' : 'REMINDER_DISPATCHED', rows[0].version,
+        JSON.stringify({ reminderVersion: version, ...(suppressed ? { reason: (outcome as any).suppressed } : (outcome as any).delivered) }), now,
       );
       return true;
     });

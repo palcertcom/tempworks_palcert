@@ -79,6 +79,10 @@
     "noteReminderDue": {
       "title": "Not hatırlatıcısının zamanı geldi",
       "body": "Size atanan bir not hatırlatıcısının zamanı geldi ({{dueLocal}}, {{timeZone}}). Notu görüntülemek için profili açın."
+    },
+    "appointmentReminderDue": {
+      "title": "Randevu hatırlatıcısı",
+      "body": "{{dueLocal}} ({{timeZone}}) tarihinde bir randevunuz var. Randevuyu görüntülemek için profili açın."
     }
   }
 }

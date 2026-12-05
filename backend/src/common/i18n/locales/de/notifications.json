@@ -79,6 +79,10 @@
     "noteReminderDue": {
       "title": "Notiz-Erinnerung fällig",
       "body": "Eine Ihnen zugewiesene Notiz-Erinnerung ist fällig ({{dueLocal}}, {{timeZone}}). Öffnen Sie das Profil, um die Notiz anzuzeigen."
+    },
+    "appointmentReminderDue": {
+      "title": "Terminerinnerung",
+      "body": "Sie haben einen Termin am {{dueLocal}} ({{timeZone}}). Öffnen Sie das Profil, um den Termin anzuzeigen."
     }
   }
 }

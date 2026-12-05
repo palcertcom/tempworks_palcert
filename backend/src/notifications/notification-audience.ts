@@ -151,6 +151,8 @@ export interface AudienceRequest {
   userIds?: readonly string[];
   /** The event's required permission (null = membership is enough). */
   requiredPermission?: string | null;
+  /** Users whose role IN THE TENANT is one of these are left out (Phase 6, TW-020). */
+  excludeRoles?: readonly string[];
 }
 
 /** Recipients of a tenant event (see file header). */
@@ -194,6 +196,7 @@ export async function tenantAudience(db: Db, tenantId: string, req: AudienceRequ
       requiredPlatformLevel: 'SUPER',
     });
     if (roleFilter && (tr.source === 'none' || !roleFilter.has(tr.roleName))) continue;
+    if (req.excludeRoles && tr.source !== 'none' && req.excludeRoles.includes(tr.roleName)) continue;
     if (req.requiredPermission) {
       if (tr.source === 'none') continue;
       if (tr.roleName !== 'System Admin') {

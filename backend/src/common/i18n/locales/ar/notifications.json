@@ -79,6 +79,10 @@
     "noteReminderDue": {
       "title": "حان موعد تذكير بملاحظة",
       "body": "حان موعد تذكير بملاحظة مُسند إليك ({{dueLocal}}، {{timeZone}}). افتح الملف الشخصي لعرض الملاحظة."
+    },
+    "appointmentReminderDue": {
+      "title": "تذكير بموعد",
+      "body": "لديك موعد في {{dueLocal}} ({{timeZone}}). افتح الملف الشخصي لعرض الموعد."
     }
   }
 }
