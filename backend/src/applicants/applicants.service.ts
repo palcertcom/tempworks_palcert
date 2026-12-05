@@ -27,6 +27,7 @@ import { BulkActionDto, BulkActionType, AssignAgencyDto, ConvertLeadDto } from '
 import { PaginatedResponse } from '../common/dto/pagination-response.dto';
 import { StorageService } from '../common/storage/storage.service';
 import { issuePublicUploadToken } from './public-application-capability';
+import { convertAppointmentsInTx, lockConversionAppointments } from '../appointments/appointments.service';
 import { carryOverStageNotes } from '../profile-notes/stage-note-carryover';
 import { attributedToSql, profileNoteAttributionValues } from '../profile-notes/note-attribution';
 import { revalidateActorInTx } from '../auth/actor-revalidation';
@@ -1812,6 +1813,9 @@ export class ApplicantsService {
       if (scopeTenant && scopeTenant !== authTenant) {
         throw new ConflictException({ code: 'APPLICANT.CONVERT_TENANT_CONFLICT', message: 'The candidate and its agency belong to different organisations. The conversion was refused; nothing was changed.', params: { applicantId: id } });
       }
+      // Phase 6 (TW-020): the candidate's appointments, locked; one stamped
+      // with another tenant refuses the conversion (nothing moves across tenants).
+      const appointmentIds = await lockConversionAppointments(tx, id, authTenant);
 
       // The employee number is allocated in this transaction, after every
       // check: a refusal consumes no number, and a rollback also rolls the
@@ -1949,6 +1953,10 @@ export class ApplicantsService {
       // Historical workflow stage notes go to the employee as well (the
       // applicant is now converted, so the carry-over targets the employee).
       const carried = await carryOverStageNotes(tx, { candidateId: id });
+      // Phase 6 (TW-020): appointments follow the person — identity, schedule,
+      // type, status, responsible user, notes, reminder state and history are
+      // kept; applicantId stays as provenance; a CONVERTED event is recorded.
+      const appointmentsConverted = await convertAppointmentsInTx(tx, appointmentIds, id, employee.id, authTenant, { id: actorId }, employeeConvertedAt);
 
       await this.tenantAuditLog.writeInTx(tx, {
         userId: actorId, action: 'CONVERT_TO_EMPLOYEE', entity: 'Applicant', entityId: id,
@@ -1966,6 +1974,7 @@ export class ApplicantsService {
           stageNotesCarried: carried.carried,
           stageNotesNotCarried: carried.authorless,
           stageNotesConflicting: carried.conflicting,
+          appointmentsConverted,
           ...(opts.agencyOverride ? { agencyId: opts.agencyOverride } : {}),
         },
       });
