@@ -203,7 +203,11 @@ secTest('FN-EXPIRY-UI-01', { area: 'documents', sec: ['TW-007', 'BD-22'], title:
   const dash = readFileSync(`${root}src/app/pages/Dashboard.tsx`, 'utf8');
   assert.match(dash, /docListLink\('EXPIRED'\)/);
   assert.match(dash, /docListLink\('EXPIRING_SOON'\)/);
-  assert.match(dash, /q\.set\('tenantId'/);
+  // Phase 3 (TW-007, decision 1.1): the card link carries exactly the scope
+  // parameters the counters were fetched with (tenantId or tenantScope=all).
+  // Behaviour is covered by P3-DASH-SCOPES-01 (HTTP) and the browser run.
+  assert.match(dash, /documentsApi\.counters\(docParams\(\)\)/);
+  assert.match(dash, /for \(const \[k, v\] of Object\.entries\(docParams\(\)\)\) if \(v\) q\.set\(k, String\(v\)\)/);
   const dc = readFileSync(`${root}src/app/pages/documents/DocumentsCompliance.tsx`, 'utf8');
   assert.match(dc, /initialTenantId:\s*searchParams\.get\('tenantId'\)/);
   for (const f of ['src/app/pages/documents/DocumentsCompliance.tsx', 'src/app/pages/employees/EmployeeProfile.tsx', 'src/app/pages/applicants/CandidateProfile.tsx']) {

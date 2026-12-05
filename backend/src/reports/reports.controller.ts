@@ -38,7 +38,7 @@ export class ReportsController {
   @Roles(...ALL_REPORT_ROLES)
   @RequirePermission('reports:read')
   @ApiOperation({ summary: 'Live dashboard KPIs (employee/applicant/compliance counts)' })
-  getDashboard(
+  async getDashboard(
     @Query('tenantId') tenantIdQuery: string | undefined,
     @CurrentUser() user: any,
   ) {
@@ -60,7 +60,9 @@ export class ReportsController {
       agencyId: user?.agencyId,
       agencyIsSystem: user?.agencyIsSystem,
       tenantId: effectiveTenantId,
-    }, documentPrincipal(user), isSuper ? (effectiveTenantId ?? null) : null);
+    }, documentPrincipal(user), isSuper ? (effectiveTenantId ?? null) : null,
+    // Phase 3 (TW-007): document figures only with document-read authority.
+    await this.reportsService.canReadDocuments(user));
   }
 
   @Get('data-sources')

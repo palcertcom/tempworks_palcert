@@ -25,7 +25,7 @@ import {
   CreateReportDto, UpdateReportDto, RunReportDto, ExportFormat,
   ReportFilterDto, ReportColumnDto, ReportSortingDto,
 } from './dto/report.dto';
-import { sessionTenantRecordWhere } from '../auth/tenant-authority';
+import { sessionTenantRecordWhere, resolveEffectivePermissions } from '../auth/tenant-authority';
 
 // ─── Phase 3 Reports Hardening — Phase A ──────────────────────────────────────
 // Limits enforced server-side regardless of what the client sends.
@@ -1526,10 +1526,28 @@ export class ReportsService {
 
   // ── Dashboard ─────────────────────────────────────────────────────────────
 
+  /**
+   * Phase 3 (TW-007, approved decision 1.1): document figures on the mixed
+   * dashboard need the same authority as the document list (the list's role
+   * set or `documents:read` in the session tenant, as RolesGuard decides
+   * it); `reports:read` alone grants no confidential document counters.
+   */
+  async canReadDocuments(user: any): Promise<boolean> {
+    if (!user) return false;
+    const DOC_ROLES = ['System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Finance', 'Read Only'];
+    if (DOC_ROLES.includes(String(user.role ?? ''))) return true;
+    try {
+      return (await resolveEffectivePermissions(this.prisma as any, user)).has('documents:read');
+    } catch {
+      return false; // fail closed
+    }
+  }
+
   async getDashboard(
     actor?: { role?: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null },
     docCaller?: DocumentCaller,
     docTenantId?: string | null,
+    includeDocuments = true,
   ) {
     const now              = new Date();
     const startOfThisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -1781,7 +1799,8 @@ export class ReportsService {
 
       // Widget 4: Expiring Documents
       // Widget 8: Expired Documents (not yet renewed)
-      documents: {
+      // Phase 3 (TW-007): null without document-read authority.
+      documents: !includeDocuments ? null : {
         // Phase 2 (BD-22): expiry date today … today+60 (Europe/Bratislava)
         expiringSoon:          expiringSoonCount,
         // Phase 2 (BD-22): expiry date before today (Europe/Bratislava) or
@@ -1814,7 +1833,7 @@ export class ReportsService {
       recentEmployees,
 
       // Widget 8: Expired Documents List
-      expiredDocuments: expiredDocsList.map(doc => ({
+      expiredDocuments: (includeDocuments ? expiredDocsList : []).map(doc => ({
         id:           doc.id,
         docId:        doc.docId,
         name:         doc.name,

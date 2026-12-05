@@ -96,5 +96,15 @@
     "minutesAgo": "{{count}}m ago",
     "hoursAgo": "{{count}}h ago",
     "daysAgo": "{{count}}d ago"
+  },
+  "scope": {
+    "documentsActive": "Document counters: {{name}}",
+    "documentsSelected": "Document counters: {{name}} (selected tenant)",
+    "documentsAll": "Document counters: all authorized tenants ({{count}}: {{names}})",
+    "documentsPlatformAll": "Document counters: all tenants (platform)",
+    "otherActive": "Employee, applicant and workflow figures: {{name}} (active tenant)",
+    "otherPlatformAll": "Employee, applicant and workflow figures: all tenants (platform)",
+    "documentScopeLabel": "Document counter scope",
+    "allAuthorizedOption": "All authorized tenants"
   }
 }

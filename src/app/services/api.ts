@@ -1011,6 +1011,24 @@ export const documentsApi = {
     return apiFetch<{ valid: number; expiringSoon: number; expired: number; pending: number; total: number }>(`/documents/kpis${qs}`);
   },
 
+  /**
+   * Phase 3 (TW-007, approved decision 1.1): the dashboard's document
+   * counters with the tenant scope they were computed for. Same scope and
+   * rules as the list (`tenantScope=all` = every tenant in which the caller
+   * may read documents; `tenantId` = one selected tenant).
+   */
+  counters: (params?: Record<string, any>) => {
+    const clean = params
+      ? Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v != null))
+      : {};
+    const qs = Object.keys(clean).length ? '?' + new URLSearchParams(clean).toString() : '';
+    return apiFetch<{
+      counters: { valid: number; expiringSoon: number; expired: number; pending: number; total: number };
+      expiredDocuments: Array<any>;
+      scope: { mode: 'ACTIVE' | 'SELECTED' | 'ALL_AUTHORIZED' | 'PLATFORM_ALL'; tenants: Array<{ id: string; name: string }> };
+    }>(`/documents/counters${qs}`);
+  },
+
   get: (id: string) => apiFetch<any>(`/documents/${id}`),
 
   upload: (formData: FormData) =>

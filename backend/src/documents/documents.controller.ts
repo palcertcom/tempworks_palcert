@@ -93,6 +93,19 @@ export class DocumentsController {
     return this.documentsService.getKpis(filter, documentPrincipal(user));
   }
 
+  // Phase 3 (TW-007, approved decision 1.1): the dashboard's document
+  // counters. Same roles / permission and the same aggregate read scope as
+  // the list and KPIs (RolesGuard evaluates documents:read per tenant for
+  // ?tenantScope=all), so the dashboard permission alone grants nothing here.
+  @TenantAggregateRead()
+  @Get('counters')
+  @Roles('System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Finance', 'Read Only')
+  @RequirePermission('documents:read')
+  @ApiOperation({ summary: 'Dashboard document counters with their tenant scope (same scope and rules as the list)' })
+  getCounters(@Query() filter: FilterDocumentsDto, @Query('tenantScope') tenantScope: string | undefined, @CurrentUser() user: any) {
+    return this.documentsService.dashboardCounters(filter, documentPrincipal(user), { scopeAll: String(tenantScope ?? '').trim().toLowerCase() === 'all' });
+  }
+
   @Get('entity/:entityType/:entityId')
   @Roles('System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Finance', 'Read Only')
   @RequirePermission('documents:read')

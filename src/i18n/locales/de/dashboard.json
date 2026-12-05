@@ -96,5 +96,15 @@
     "minutesAgo": "vor {{count}} Min",
     "hoursAgo": "vor {{count}} Std",
     "daysAgo": "vor {{count}} T"
+  },
+  "scope": {
+    "documentsActive": "Dokumentzähler: {{name}}",
+    "documentsSelected": "Dokumentzähler: {{name}} (ausgewählter Mandant)",
+    "documentsAll": "Dokumentzähler: alle berechtigten Mandanten ({{count}}: {{names}})",
+    "documentsPlatformAll": "Dokumentzähler: alle Mandanten (Plattform)",
+    "otherActive": "Mitarbeiter-, Bewerber- und Workflow-Zahlen: {{name}} (aktiver Mandant)",
+    "otherPlatformAll": "Mitarbeiter-, Bewerber- und Workflow-Zahlen: alle Mandanten (Plattform)",
+    "documentScopeLabel": "Bereich der Dokumentzähler",
+    "allAuthorizedOption": "Alle berechtigten Mandanten"
   }
 }

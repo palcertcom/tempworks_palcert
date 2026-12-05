@@ -11,11 +11,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../co
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Progress } from '../components/ui/progress';
-import { dashboardApi, getCurrentUser } from '../services/api';
+import { dashboardApi, documentsApi, getCurrentUser } from '../services/api';
 import { usePermissions } from '../hooks/usePermissions';
 import { useTenantSyncVersion } from '../contexts/TenantSyncContext';
 import { useSuperUserTenantFilter } from '../hooks/useSuperUserTenantFilter';
 import { TenantFilterSelect } from '../components/ui/tenant-filter-select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { enumLabel } from '../../i18n/enumLabel';
 import { formatDate } from '../../i18n/formatters';
 import { ProtectedImage } from '../components/ui/protected-image';
@@ -179,14 +180,39 @@ export function Dashboard() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [tenantVersion, tenant.tenantFilter]);
 
+  // Phase 3 (TW-007, approved decision 1.1) — the document counters come
+  // from the document endpoint with their own, explicitly labelled scope:
+  // a member of several tenants sees them over every tenant in which it may
+  // read documents (each tenant's permission evaluated by the server) and
+  // may narrow to one tenant; a platform SUPER user's tenant selection
+  // drives them. Shown only with document-read permission.
+  const canDocs = canView('documents');
+  const docTenant = useSuperUserTenantFilter({ aggregate: true, defaultAll: true });
+  const [docData, setDocData] = useState<any>(null);
+  const [docLoading, setDocLoading] = useState(true);
+  const docParams = (): Record<string, any> =>
+    tenant.isPlatformSuper ? tenant.applyToParams({}) : docTenant.applyToParams({});
+  const loadDocs = async () => {
+    if (!canDocs) { setDocData(null); setDocLoading(false); return; }
+    setDocLoading(true);
+    try {
+      setDocData(await documentsApi.counters(docParams()));
+    } catch {
+      setDocData(null);
+    } finally {
+      setDocLoading(false);
+    }
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { loadDocs(); }, [tenantVersion, tenant.tenantFilter, docTenant.tenantFilter, canDocs]);
+
   // ── Derived values ─────────────────────────────────────────────────────────
 
   const employees      = data?.employees   ?? {};
   const applicants     = data?.applicants  ?? {};
-  const documents      = data?.documents   ?? {};
   const workflow       = data?.pipeline    ?? {};
   const recentEmps     = data?.recentEmployees   ?? [];
-  const expiredDocs    = data?.expiredDocuments  ?? [];
+  const expiredDocs: any[] = docData?.expiredDocuments ?? [];
   const recentActivity = data?.recentActivity    ?? [];
 
   const totalEmp       = employees.total        ?? 0;
@@ -197,18 +223,36 @@ export function Dashboard() {
   const totalApps      = applicants.total        ?? 0;
   const appByStatus: { status: string; count: number }[] = applicants.byStatus ?? [];
 
-  const expiringSoon        = documents.expiringSoon          ?? 0;
-  const expiredUnrenewed    = documents.expiredUnrenewedCount ?? 0;
-  // Phase 2 (TW-007): the document cards open the Documents & Compliance list
-  // with the same status and — for a platform user, who can pick a tenant —
-  // the tenant the counters were computed for, so card = list.
+  const expiringSoon        = docData?.counters?.expiringSoon ?? 0;
+  const expiredUnrenewed    = docData?.counters?.expired      ?? 0;
+  // Phase 3 (TW-007): a card opens Documents & Compliance with exactly the
+  // scope the counters were computed for (the same parameters the counter
+  // request carried: tenantScope=all or tenantId) and the counted status.
   const docListLink = (status?: string) => {
     const q = new URLSearchParams();
     if (status) q.set('status', status);
-    if (tenant.isPlatformSuper && documents.tenantId) q.set('tenantId', String(documents.tenantId));
+    for (const [k, v] of Object.entries(docParams())) if (v) q.set(k, String(v));
     const qs = q.toString();
     return `/dashboard/documents-compliance${qs ? `?${qs}` : ''}`;
   };
+
+  // Scope labels: document counters vs. the rest of the dashboard.
+  const membershipName = (id?: string | null) =>
+    (currentUser?.memberships ?? []).find((m: any) => m.tenantId === id)?.name ?? null;
+  const activeTenantName =
+    (tenant.isPlatformSuper && tenant.tenantFilter ? tenant.tenantNameById[tenant.tenantFilter] : null)
+    ?? membershipName((currentUser as any)?.activeTenantId)
+    ?? membershipName((currentUser as any)?.primaryTenantId)
+    ?? null;
+  const docScope = docData?.scope as { mode: string; tenants: Array<{ id: string; name: string }> } | undefined;
+  const docScopeLabel = !docScope ? '' :
+    docScope.mode === 'ALL_AUTHORIZED' ? t('scope.documentsAll', { count: docScope.tenants.length, names: docScope.tenants.map((x) => x.name).join(', ') })
+    : docScope.mode === 'PLATFORM_ALL' ? t('scope.documentsPlatformAll')
+    : docScope.mode === 'SELECTED' ? t('scope.documentsSelected', { name: docScope.tenants[0]?.name ?? '—' })
+    : t('scope.documentsActive', { name: docScope.tenants[0]?.name ?? activeTenantName ?? '—' });
+  const otherScopeLabel = tenant.isPlatformSuper && !tenant.tenantFilter
+    ? t('scope.otherPlatformAll')
+    : t('scope.otherActive', { name: activeTenantName ?? '—' });
 
   const workflowStages: any[]    = workflow.stages           ?? [];
   const avgDays:         number | null = workflow.avgProcessingDays ?? null;
@@ -262,7 +306,20 @@ export function Dashboard() {
               options={tenant.tenantOptions}
             />
           )}
-          <Button variant="outline" size="sm" onClick={() => load(true)} disabled={refreshing}>
+          {canDocs && docTenant.canAggregate && (
+            <Select value={docTenant.tenantFilter || '__all__'} onValueChange={(v) => docTenant.setTenantFilter(v === '__all__' ? '' : v)}>
+              <SelectTrigger className="w-56" aria-label={t('scope.documentScopeLabel')} data-testid="dashboard-doc-scope">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__all__">{t('scope.allAuthorizedOption')}</SelectItem>
+                {docTenant.tenantOptions.map((o) => (
+                  <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          <Button variant="outline" size="sm" onClick={() => { load(true); loadDocs(); }} disabled={refreshing}>
             <RefreshCw className={`w-4 h-4 me-2 ${refreshing ? 'animate-spin' : ''}`} />
             {t('refresh')}
           </Button>
@@ -274,6 +331,12 @@ export function Dashboard() {
           {t('loadFailed')} <button className="underline" onClick={() => load()}>{t('retry')}</button>
         </div>
       )}
+
+      {/* Phase 3 (TW-007): the populations the cards are computed for. */}
+      <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-muted-foreground" data-testid="dashboard-scope">
+        <span data-testid="dashboard-other-scope">{otherScopeLabel}</span>
+        {canDocs && docScopeLabel && <span data-testid="dashboard-doc-scope-label">{docScopeLabel}</span>}
+      </div>
 
       {/* ── Widget Row 1: Summary KPI Cards ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
@@ -339,6 +402,7 @@ export function Dashboard() {
           </Card>
         </Link>
 
+        {canDocs && (<>
         {/* 4. Expired Documents — already past expiry. */}
         <Link to={docListLink('EXPIRED')} className="group">
           <Card className={`hover:shadow-md transition-shadow cursor-pointer h-full ${expiredUnrenewed > 0 ? 'border-red-300' : ''}`}>
@@ -347,7 +411,7 @@ export function Dashboard() {
               <AlertTriangle className={`w-4 h-4 ${expiredUnrenewed > 0 ? 'text-red-500' : 'text-muted-foreground'}`} />
             </CardHeader>
             <CardContent>
-              {loading
+              {docLoading
                 ? <Skeleton />
                 : <div className={`text-3xl font-bold ${expiredUnrenewed > 0 ? 'text-red-600' : 'text-[#0F172A]'}`}>{expiredUnrenewed}</div>
               }
@@ -369,7 +433,7 @@ export function Dashboard() {
               <AlertTriangle className={`w-4 h-4 ${expiringSoon > 0 ? 'text-amber-500' : 'text-muted-foreground'}`} />
             </CardHeader>
             <CardContent>
-              {loading
+              {docLoading
                 ? <Skeleton />
                 : <div className={`text-3xl font-bold ${expiringSoon > 0 ? 'text-amber-600' : 'text-[#0F172A]'}`}>{expiringSoon}</div>
               }
@@ -382,6 +446,7 @@ export function Dashboard() {
             </CardContent>
           </Card>
         </Link>
+        </>)}
       </div>
 
       {/* ── Widget Row 2: Applicants Overview ── */}
@@ -588,6 +653,7 @@ export function Dashboard() {
         </Card>
 
         {/* 8. Expired Documents (not yet renewed) */}
+        {canDocs && (
         <Card className={expiredUnrenewed > 0 ? 'border-red-200' : ''}>
           <CardHeader>
             <div className="flex items-center justify-between">
@@ -597,7 +663,7 @@ export function Dashboard() {
                   {t('expiredDocuments.title')}
                 </CardTitle>
                 <CardDescription>
-                  {loading ? t('expiredDocuments.subtitleLoading') : t('expiredDocuments.subtitleCount', { count: expiredUnrenewed })}
+                  {docLoading ? t('expiredDocuments.subtitleLoading') : t('expiredDocuments.subtitleCount', { count: expiredUnrenewed })}
                 </CardDescription>
               </div>
               <Button asChild variant="ghost" size="sm">
@@ -606,7 +672,7 @@ export function Dashboard() {
             </div>
           </CardHeader>
           <CardContent>
-            {loading
+            {docLoading
               ? <div className="space-y-3">
                   {[1,2,3].map(i => <div key={i} className="h-14 bg-muted animate-pulse rounded" />)}
                 </div>
@@ -650,6 +716,7 @@ export function Dashboard() {
             }
           </CardContent>
         </Card>
+        )}
       </div>
 
       {/* ── Widget Row 5: Quick Actions ── */}

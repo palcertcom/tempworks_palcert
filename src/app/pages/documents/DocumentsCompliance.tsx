@@ -152,7 +152,9 @@ export function DocumentsCompliance() {
   const str = (v: unknown, fallback: string) => (typeof v === 'string' ? v : fallback);
   // SPIKE-010 Phase F2/F3 — SUPER USER per-list tenant override.
   // Phase 2 (TW-007): a dashboard card passes the tenant it counted.
-  const tenant = useSuperUserTenantFilter({ aggregate: true, initialTenantId: searchParams.get('tenantId'), restoreTenantFilter: restored ? str(rv('tenantFilter'), '') : null });
+  // Phase 3 (TW-007): a dashboard card computed over all authorized tenants
+  // links with ?tenantScope=all; the list then opens on the same scope.
+  const tenant = useSuperUserTenantFilter({ aggregate: true, defaultAll: searchParams.get('tenantScope') === 'all', initialTenantId: searchParams.get('tenantId'), restoreTenantFilter: restored ? str(rv('tenantFilter'), '') : null });
 
   // ── Server-driven state ──────────────────────────────────────────────────
   const [documents,  setDocuments]  = useState<any[]>([]);

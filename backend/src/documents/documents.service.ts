@@ -516,7 +516,62 @@ export class DocumentsService {
       take,
       include: { documentType: { select: { name: true, code: true } } },
     });
-    return { expired: k.expired, expiringSoon: k.expiringSoon, expiredDocuments };
+    return { ...k, expiredDocuments };
+  }
+
+  /**
+   * Phase 3 (TW-007, approved dashboard decision 1.1) — the dashboard's
+   * document counters, from a dedicated document endpoint instead of the
+   * mixed dashboard. Every figure is the Documents & Compliance list's own
+   * (listWhere: the same authorized tenant scope, per-tenant role evaluation
+   * for an aggregate read, lifecycle exclusions and the shared Bratislava
+   * expiry rule), so a card always equals the list it opens.
+   *
+   * `scope` names the population the figures were computed for:
+   *   ACTIVE          the session tenant;
+   *   SELECTED        one explicitly selected tenant (a member's other
+   *                   tenant, or a platform principal's selection);
+   *   ALL_AUTHORIZED  every tenant in which the caller may read documents
+   *                   (BD-05, evaluated per tenant by RolesGuard);
+   *   PLATFORM_ALL    a platform principal without a selection (every tenant).
+   */
+  async dashboardCounters(filter: FilterDocumentsDto, caller: DocumentCaller, opts: { scopeAll: boolean }) {
+    const raw = this.rawUser(caller);
+    const user = this.requireUser(caller);
+    const ov = await this.expiryOverview(filter, caller, 5);
+    let mode: 'ACTIVE' | 'SELECTED' | 'ALL_AUTHORIZED' | 'PLATFORM_ALL';
+    let tenantIds: string[] = [];
+    if (user.platform) {
+      const sel = (filter.tenantId ?? '').trim();
+      if (sel) { mode = 'SELECTED'; tenantIds = [sel]; } else { mode = 'PLATFORM_ALL'; }
+    } else if (Array.isArray(raw?.readTenants)) {
+      tenantIds = raw.readTenants.map((t: any) => t.tenantId);
+      mode = opts.scopeAll ? 'ALL_AUTHORIZED' : 'SELECTED';
+    } else {
+      mode = 'ACTIVE';
+      tenantIds = user.selectedTenantId ? [user.selectedTenantId] : [];
+    }
+    const tenants = tenantIds.length
+      ? await this.legacyPrisma.tenant.findMany({ where: { id: { in: tenantIds } }, select: { id: true, name: true }, orderBy: { name: 'asc' } }) // @tenant-reviewed: phase3-dashboard-scope (names of the caller's own authorized tenants)
+      : [];
+    // Owner display names of the (already authorized) expired rows.
+    const docs = ov.expiredDocuments as any[];
+    const eIds = docs.filter((d) => d.entityType === 'EMPLOYEE').map((d) => d.entityId);
+    const aIds = docs.filter((d) => d.entityType === 'APPLICANT').map((d) => d.entityId);
+    const [emps, apps] = await Promise.all([
+      eIds.length ? this.legacyPrisma.employee.findMany({ where: { id: { in: eIds } }, select: { id: true, firstName: true, lastName: true } }) : [], // @tenant-reviewed: phase3-dashboard-owner-names (ids of authorized documents)
+      aIds.length ? this.legacyPrisma.applicant.findMany({ where: { id: { in: aIds } }, select: { id: true, firstName: true, lastName: true } }) : [], // @tenant-reviewed: phase3-dashboard-owner-names (ids of authorized documents)
+    ]);
+    const names = new Map<string, string>([...emps, ...apps].map((o: any) => [o.id, `${o.firstName} ${o.lastName}`]));
+    return {
+      counters: { valid: ov.valid, expiringSoon: ov.expiringSoon, expired: ov.expired, pending: ov.pending, total: ov.total },
+      expiredDocuments: docs.map((d) => ({
+        id: d.id, docId: d.docId ?? null, name: d.name, expiryDate: d.expiryDate, status: d.status,
+        entityType: d.entityType, entityId: d.entityId, ownerName: names.get(d.entityId) ?? null,
+        documentType: d.documentType ?? null, tenantId: d.tenantId ?? null,
+      })),
+      scope: { mode, tenants },
+    };
   }
 
   async findOne(id: string, caller: DocumentCaller) {
