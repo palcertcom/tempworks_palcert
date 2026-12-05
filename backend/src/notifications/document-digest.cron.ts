@@ -19,12 +19,10 @@
  *      it included so subsequent passes skip them.
  *
  * Design notes:
- *   - Tenant isolation: every `notifications.tenantId` was already
- *     stamped by the upstream fanout (`notifyUploaderAndRoles` runs
- *     `users.agency.tenantId = tid`). We do not widen that scope —
- *     a user only ever receives rows that were fanned out to them,
- *     so SUPER users keep whatever scope they were emitted under and
- *     agency users see only their own tenant.
+ *   - Tenant isolation (Phase 3, REV-053): the digest is a live scan;
+ *     each document's tenant is its owner's, and recipients are the
+ *     tenant's current authorised members (tenantAudience) — see
+ *     runOnce(). The notification-row description above is historical.
  *   - Dedup: by (userId, documentId, eventType). One scan may emit
  *     DOCUMENT_EXPIRING_SOON at tier 30 and later DOCUMENT_EXPIRED;
  *     both are valid table rows. Two rows with the same eventType
@@ -44,6 +42,10 @@ import { PrismaService } from '../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
 import { NotificationsService } from './notifications.service';
 import { NOTIF_EVENTS } from './notification-events';
+import { tenantAudience, platformRecipientIds } from './notification-audience';
+import {
+  ACTIVE_DOCUMENT_WHERE, EXPIRING_SOON_DAYS, expiredWhere, expiringSoonWhere, isExpiredAt, zonedDate, zonedDayStart,
+} from '../documents/document-expiry';
 
 /** Events the digest covers — used only to read each recipient's
  *  per-event email channel preference. The table content itself comes
@@ -58,9 +60,8 @@ const DIGEST_EVENT_TYPES: string[] = [
  *  document-notify group the upload/expiry emitters already fan out to. */
 const DIGEST_NOTIFY_ROLES: string[] = ['System Admin', 'HR Manager', 'Compliance Officer'];
 
-/** Expiring-soon window (days) — matches the Documents & Compliance
- *  dashboard's "expiring soon" tile so the email and the dashboard agree. */
-const EXPIRING_WINDOW_DAYS = 60;
+// Expiring-soon window: EXPIRING_SOON_DAYS from document-expiry.ts — the
+// same window as the Documents & Compliance tile, so email and dashboard agree.
 
 interface DigestRow {
   documentName: string;
@@ -221,43 +222,57 @@ export class DocumentDigestCron implements OnModuleInit {
   }
   /**
    * One digest pass — a LIVE scan of the current document-compliance
-   * state (not a replay of notification rows). Each recipient receives
-   * a table of the documents in their tenant that are, right now,
-   * expired / expiring within the window / rejected — guaranteeing the
-   * email matches the Documents & Compliance dashboard.
+   * state (not a replay of notification rows).
    *
-   * Tenant resolution mirrors the dashboard: a document's owning tenant
-   * is taken from its linked Employee/Applicant (Document.tenantId is a
-   * denorm that is NULL until backfill, so it can't be relied on). A
-   * platform-authority recipient (System Admin with no single tenant)
-   * sees every tenant's documents, each annotated with its tenant.
+   * Phase 3 (REV-053) — the digest follows the same rules as the
+   * Documents & Compliance dashboard and the notification fan-out:
    *
-   * @param opts.onlyUserId  Scope the run to a single recipient
-   *   (the SUPER-user "Send Me" button). Omitted = every active user
-   *   in the document-notify roles ("Send All" / scheduled run).
+   *   Expiry      the shared BD-22 rule (document-expiry.ts): a document
+   *               is valid through the end of its expiry day in
+   *               Europe/Bratislava (DST-safe); "expiring soon" is the
+   *               same 60-day window as the dashboard tile.
+   *   Lifecycle   archived and soft-deleted documents are excluded
+   *               (ACTIVE_DOCUMENT_WHERE), as are documents whose owner
+   *               (employee / applicant) is missing or soft-deleted, and
+   *               documents of any other owner kind.
+   *   Tenant      the owner's tenant, resolved like resolveSubject(): the
+   *               person's own tenantId vs its agency's tenant, and the
+   *               document's stamped tenantId vs the owner's tenant. Any
+   *               disagreement, or no tenant at all, fails closed — the
+   *               document is left out rather than sent to a guessed
+   *               tenant.
+   *   Recipients  per tenant, tenantAudience(): users who are CURRENT
+   *               members of that tenant (ACTIVE membership or home
+   *               agency; suspended / removed memberships excluded),
+   *               whose role in that tenant is a document-notify role and
+   *               who hold documents:read there. A global role or a home
+   *               agency alone no longer qualifies a user.
+   *               Platform recipients keep the existing semantics (BD-08
+   *               is pending): an active PlatformAdmin with no home
+   *               tenant and a document-notify role sees every tenant
+   *               ("Send Me": the calling platform user, whatever the role).
+   *   Preferences unchanged — the per-event email channel preference.
+   *
+   * @param opts.onlyUserId  Scope the run to a single recipient (the
+   *   platform "Send Me" button). As before, the role is not required;
+   *   tenant documents still need current membership and documents:read
+   *   in that tenant.
+   * @param opts.now  Evaluation instant (tests); defaults to the clock.
    */
-  async runOnce(opts: { onlyUserId?: string } = {}): Promise<DigestRunResult> {
-    const recipients = await this.loadRecipients(opts.onlyUserId);
-    if (!recipients.length) {
-      return { recipients: 0, rows: 0, emailsSent: 0, skippedNoOptIn: 0 };
-    }
-
-    const now = new Date();
-    const fwd = new Date(now.getTime() + EXPIRING_WINDOW_DAYS * 24 * 60 * 60 * 1000);
+  async runOnce(opts: { onlyUserId?: string; now?: Date } = {}): Promise<DigestRunResult> {
+    const now = opts.now ?? new Date();
+    const empty: DigestRunResult = { recipients: 0, rows: 0, emailsSent: 0, skippedNoOptIn: 0 };
 
     // One global scan of every document in a compliance-alert state,
-    // enriched with the owning person + that person's tenant. Reused
-    // across all recipients (filtered per recipient below).
-    const alerts = await this.scanAndEnrich(now, fwd);
-    if (!alerts.length) {
-      return { recipients: 0, rows: 0, emailsSent: 0, skippedNoOptIn: 0 };
-    }
+    // enriched with the owning person and that person's tenant.
+    const alerts = await this.scanAndEnrich(now);
+    if (!alerts.length) return empty;
 
-    // Tenant display-name map for annotation / subject lines.
-    const tenantIds = Array.from(new Set(alerts.map(a => a.tenantId).filter((x): x is string => !!x)));
-    const tenants = tenantIds.length
-      ? await this.prisma.tenant.findMany({ where: { id: { in: tenantIds } }, select: { id: true, name: true } })
-      : [];
+    const alertTenants = Array.from(new Set(alerts.map(a => a.tenantId)));
+    const { users, tenantsByUser, platformAll } = await this.loadRecipients(alertTenants, opts.onlyUserId);
+    if (!users.length) return empty;
+
+    const tenants = await this.prisma.tenant.findMany({ where: { id: { in: alertTenants } }, select: { id: true, name: true } });
     const tenantNameById = new Map(tenants.map(t => [t.id, t.name]));
 
     let emailsSent = 0;
@@ -265,25 +280,17 @@ export class DocumentDigestCron implements OnModuleInit {
     let totalRows = 0;
     let recipientsWithData = 0;
 
-    for (const u of recipients) {
+    for (const u of users) {
+      const scopeAll = platformAll.has(u.id);
+      const scope = tenantsByUser.get(u.id) ?? new Set<string>();
+      const visible = scopeAll ? alerts : alerts.filter(a => scope.has(a.tenantId));
+      if (!visible.length) continue;
       if (!u.email) { skipped += 1; continue; }
       if (!(await this.recipientWantsDigestEmail(u.id))) { skipped += 1; continue; }
 
-      // Scope: a PlatformAdmin with no single tenant sees every tenant;
-      // everyone else is scoped to their own tenant. A non-platform user
-      // with no tenant can't be scoped safely → skip. Phase 1.2 (BD-01):
-      // the "System Admin" role name is not platform authority.
-      const homeTenant: string | null = (u as any).agency?.tenantId ?? null;
-      const isPlatform = (u as any).isPlatformAdmin === true;
-      let scopeAll = false;
-      let scopeTenant: string | null = null;
-      if (homeTenant) scopeTenant = homeTenant;
-      else if (isPlatform) scopeAll = true;
-      else continue;
-
-      const visible = scopeAll ? alerts : alerts.filter(a => a.tenantId === scopeTenant);
-      if (!visible.length) continue;
-
+      // Label the tenant / agency on each row when the recipient's
+      // digest spans more than one tenant.
+      const spans = scopeAll || new Set(visible.map(a => a.tenantId)).size > 1 || scope.size > 1;
       const tableRows: DigestRow[] = visible.map(a => ({
         documentName: a.documentName,
         documentType: a.documentType,
@@ -293,17 +300,14 @@ export class DocumentDigestCron implements OnModuleInit {
         expiryDate: a.expiryDate,
         documentPath: a.documentPath,
         personPath: a.personPath,
-        // Annotate the tenant/agency when the recipient spans tenants
-        // (platform view) or the doc is from another tenant.
-        tenantLabel: (scopeAll || a.tenantId !== scopeTenant)
-          ? (a.tenantId ? (tenantNameById.get(a.tenantId) ?? null) : null)
-          : null,
-        agencyLabel: (scopeAll || a.tenantId !== scopeTenant) ? a.agencyName : null,
+        tenantLabel: spans ? (tenantNameById.get(a.tenantId) ?? null) : null,
+        agencyLabel: spans ? a.agencyName : null,
       }));
 
-      recipientsWithData += 1;
-      const recipientTenantLabel = scopeTenant ? (tenantNameById.get(scopeTenant) ?? null) : null;
+      const single = !spans ? visible[0].tenantId : null;
+      const recipientTenantLabel = single ? (tenantNameById.get(single) ?? null) : null;
       const fullName = `${u.firstName ?? ''} ${u.lastName ?? ''}`.trim() || u.email;
+      recipientsWithData += 1;
       try {
         await this.email.sendDocumentDigestEmail(
           u.email,
@@ -315,7 +319,7 @@ export class DocumentDigestCron implements OnModuleInit {
         emailsSent += 1;
         totalRows += tableRows.length;
       } catch (e) {
-        this.logger.warn(`[document-digest] send failed for ${u.email}: ${(e as Error)?.message ?? e}`);
+        this.logger.warn(`[document-digest] send failed for user ${u.id}: ${(e as Error)?.message ?? e}`);
       }
     }
 
@@ -323,29 +327,46 @@ export class DocumentDigestCron implements OnModuleInit {
   }
 
   /**
-   * Recipients for the run. "Send Me" (onlyUserId) targets exactly that
-   * user regardless of role — the SUPER-only button gates access. The
-   * scheduled / "Send All" run targets every ACTIVE user holding a
-   * document-notify role; each is scoped to their tenant downstream.
+   * Recipients for the tenants that have alerts. For each tenant the
+   * existing notification audience decides who is a current, authorised
+   * member (see runOnce). Platform recipients: active PlatformAdmin rows
+   * with no home tenant and a document-notify role (existing semantics).
+   * With onlyUserId, only that user is evaluated, without the role filter.
    */
-  private async loadRecipients(onlyUserId?: string) {
-    const where: any = onlyUserId
-      ? { id: onlyUserId }
-      : { status: 'ACTIVE', deletedAt: null, role: { name: { in: DIGEST_NOTIFY_ROLES } } };
-    const rows = await this.prisma.user.findMany({
-      where,
-      select: {
-        id: true, email: true, firstName: true, lastName: true, preferredLanguage: true,
-        role: { select: { name: true } },
-        agency: { select: { name: true, tenantId: true } },
-      },
-    });
-    // Phase 1.2 (BD-01): platform scope comes from a PlatformAdmin row only.
-    const pa = await (this.prisma as any).platformAdmin.findMany({ // @tenant-reviewed: phase12-tenant-authority
-      where: { userId: { in: rows.map((r: any) => r.id) } }, select: { userId: true },
-    });
-    const platformIds = new Set<string>(pa.map((p: any) => p.userId));
-    return rows.map((r: any) => ({ ...r, roleName: r.role?.name ?? null, isPlatformAdmin: platformIds.has(r.id) }));
+  private async loadRecipients(alertTenants: string[], onlyUserId?: string) {
+    const tenantsByUser = new Map<string, Set<string>>();
+    for (const t of alertTenants) {
+      // "Send Me" keeps its existing semantics (the caller, whatever their
+      // role) but still needs current membership and documents:read.
+      const ids = await tenantAudience(this.prisma, t, onlyUserId
+        ? { userIds: [onlyUserId], requiredPermission: 'documents:read' }
+        : { roles: DIGEST_NOTIFY_ROLES, requiredPermission: 'documents:read' });
+      for (const id of ids) {
+        if (!tenantsByUser.has(id)) tenantsByUser.set(id, new Set());
+        tenantsByUser.get(id)!.add(t);
+      }
+    }
+
+    // Platform recipients (BD-08 pending — existing semantics only).
+    const platformAll = new Set<string>();
+    const platformIds = await platformRecipientIds(this.prisma, onlyUserId ? [onlyUserId] : undefined); // @tenant-reviewed: phase12-tenant-authority
+    if (platformIds.length) {
+      const pu = await this.prisma.user.findMany({
+        where: { id: { in: platformIds }, ...(onlyUserId ? {} : { role: { name: { in: DIGEST_NOTIFY_ROLES } } }) },
+        select: { id: true, agency: { select: { tenantId: true } } },
+      });
+      for (const p of pu as any[]) if (!p.agency?.tenantId) platformAll.add(p.id);
+    }
+
+    const ids = Array.from(new Set([...tenantsByUser.keys(), ...platformAll]));
+    const users = ids.length
+      ? await this.prisma.user.findMany({
+          where: { id: { in: ids }, status: 'ACTIVE', deletedAt: null },
+          select: { id: true, email: true, firstName: true, lastName: true, preferredLanguage: true },
+          orderBy: { id: 'asc' },
+        })
+      : [];
+    return { users, tenantsByUser, platformAll };
   }
 
   /** True if the user has email enabled for at least one digest event. */
@@ -358,100 +379,102 @@ export class DocumentDigestCron implements OnModuleInit {
   }
 
   /**
-   * Scan every document currently in a compliance-alert state
-   * (rejected / stored-EXPIRED / past expiry / expiring within the
-   * window), then enrich each with its owning Employee/Applicant name
-   * and that person's tenant. Returns flat, display-ready rows.
+   * Scan every active document currently in a compliance-alert state
+   * (rejected / expired / expiring within the window, by the shared
+   * BD-22 rule), then keep only those whose owner exists, is not
+   * deleted and has one unambiguous tenant. Returns display-ready rows.
    */
-  private async scanAndEnrich(now: Date, fwd: Date): Promise<Array<{
-    documentName: string; documentType: string;
-    personName: string; personType: DigestRow['personType'];
-    reason: string; expiryDate: string | null;
-    tenantId: string | null; agencyName: string | null;
-    documentPath: string | null; personPath: string | null;
-  }>> {
+  private async scanAndEnrich(now: Date): Promise<DigestAlert[]> {
     const docs = await this.prisma.document.findMany({
       where: {
-        deletedAt: null,
-        archivedAt: null, // archived ("no longer valid") docs drop out of the digest
+        ...ACTIVE_DOCUMENT_WHERE,
+        entityType: { in: ['EMPLOYEE', 'APPLICANT'] as any },
         OR: [
           { status: 'REJECTED' as any },
-          { status: 'EXPIRED' as any },
-          { expiryDate: { not: null, lt: now } },
-          { expiryDate: { not: null, gt: now, lte: fwd } },
+          expiredWhere(now),
+          expiringSoonWhere(now, EXPIRING_SOON_DAYS),
         ],
       },
       select: {
-        id: true, docId: true, name: true, expiryDate: true, status: true,
+        id: true, name: true, expiryDate: true, status: true,
         entityType: true, entityId: true, tenantId: true,
         documentType: { select: { name: true } },
       },
-      orderBy: { expiryDate: 'asc' },
+      orderBy: [{ expiryDate: 'asc' }, { id: 'asc' }],
       take: 5000,
     });
     if (!docs.length) return [];
 
+    const ownerSelect = { id: true, firstName: true, lastName: true, tenantId: true, deletedAt: true, agency: { select: { name: true, tenantId: true } } };
     const empIds = Array.from(new Set(docs.filter((d: any) => d.entityType === 'EMPLOYEE').map((d: any) => d.entityId)));
     const appIds = Array.from(new Set(docs.filter((d: any) => d.entityType === 'APPLICANT').map((d: any) => d.entityId)));
     const [emps, apps] = await Promise.all([
-      empIds.length
-        ? this.prisma.employee.findMany({ where: { id: { in: empIds } }, select: { id: true, firstName: true, lastName: true, tenantId: true, agency: { select: { name: true, tenantId: true } } } })
-        : Promise.resolve([] as any[]),
-      appIds.length
-        ? this.prisma.applicant.findMany({ where: { id: { in: appIds } }, select: { id: true, firstName: true, lastName: true, tenantId: true, agency: { select: { name: true, tenantId: true } } } })
-        : Promise.resolve([] as any[]),
+      empIds.length ? this.prisma.employee.findMany({ where: { id: { in: empIds } }, select: ownerSelect }) : Promise.resolve([] as any[]),
+      appIds.length ? this.prisma.applicant.findMany({ where: { id: { in: appIds } }, select: ownerSelect }) : Promise.resolve([] as any[]),
     ]);
     const empById = new Map(emps.map((e: any) => [e.id, e]));
     const appById = new Map(apps.map((a: any) => [a.id, a]));
 
-    return docs.map((d: any) => {
-      let personName = '—';
-      let personType: DigestRow['personType'] = 'Other';
-      let tenantId: string | null = d.tenantId ?? null;
-      let agencyName: string | null = null;
-      if (d.entityType === 'EMPLOYEE') {
-        const e: any = empById.get(d.entityId);
-        personType = 'Employee';
-        personName = e ? (`${e.firstName ?? ''} ${e.lastName ?? ''}`.trim() || 'Employee') : 'Employee';
-        tenantId = e?.tenantId ?? e?.agency?.tenantId ?? d.tenantId ?? null;
-        agencyName = e?.agency?.name ?? null;
-      } else if (d.entityType === 'APPLICANT') {
-        const a: any = appById.get(d.entityId);
-        personType = 'Applicant';
-        personName = a ? (`${a.firstName ?? ''} ${a.lastName ?? ''}`.trim() || 'Candidate') : 'Candidate';
-        tenantId = a?.tenantId ?? a?.agency?.tenantId ?? d.tenantId ?? null;
-        agencyName = a?.agency?.name ?? null;
-      }
-      // Deep-link targets (relative SPA paths; EmailService adds the
-      // frontend origin). Document → the document detail view; person
-      // → their employee / candidate profile.
-      const documentPath = `/dashboard/documents/${d.id}`;
-      const personPath =
-        d.entityType === 'EMPLOYEE'  ? `/dashboard/employees/${d.entityId}` :
-        d.entityType === 'APPLICANT' ? `/dashboard/applicants/${d.entityId}` :
-        null;
-
-      return {
+    const out: DigestAlert[] = [];
+    for (const d of docs as any[]) {
+      const isEmp = d.entityType === 'EMPLOYEE';
+      const owner: any = isEmp ? empById.get(d.entityId) : appById.get(d.entityId);
+      if (!owner || owner.deletedAt) continue; // missing or deleted owner
+      const tenantId = DocumentDigestCron.ownerTenant(d.tenantId ?? null, owner);
+      if (!tenantId) continue; // conflicting or missing tenant — fail closed
+      const personType: DigestRow['personType'] = isEmp ? 'Employee' : 'Applicant';
+      out.push({
         documentName: d.name || '—',
         documentType: d.documentType?.name || '—',
-        personName,
+        personName: `${owner.firstName ?? ''} ${owner.lastName ?? ''}`.trim() || (isEmp ? 'Employee' : 'Candidate'),
         personType,
-        reason: DocumentDigestCron.deriveReason(d, now, fwd),
-        expiryDate: d.expiryDate ? new Date(d.expiryDate).toISOString().slice(0, 10) : null,
+        reason: DocumentDigestCron.deriveReason(d, now),
+        expiryDate: d.expiryDate ? zonedDate(new Date(d.expiryDate)) : null,
         tenantId,
-        agencyName,
-        documentPath,
-        personPath,
-      };
-    });
+        agencyName: owner.agency?.name ?? null,
+        // Deep-link targets (relative SPA paths; EmailService adds the
+        // frontend origin).
+        documentPath: `/dashboard/documents/${d.id}`,
+        personPath: isEmp ? `/dashboard/employees/${d.entityId}` : `/dashboard/applicants/${d.entityId}`,
+      });
+    }
+    return out;
   }
 
-  /** Human reason string from a document's live compliance state. */
-  private static deriveReason(d: any, now: Date, fwd: Date): string {
+  /**
+   * The owning tenant of a document, by the resolveSubject() rule: the
+   * person's own tenantId and its agency's tenant must agree, and the
+   * document's stamped tenantId (when set) must agree with the owner's.
+   * null = conflicting or absent: the caller leaves the document out.
+   */
+  static ownerTenant(docTenant: string | null, owner: { tenantId?: string | null; agency?: { tenantId?: string | null } | null }): string | null {
+    const stamped = owner.tenantId ?? null;
+    const viaAgency = owner.agency?.tenantId ?? null;
+    if (stamped && viaAgency && stamped !== viaAgency) return null;
+    const ownerTenant = stamped ?? viaAgency;
+    if (!ownerTenant) return null;
+    if (docTenant && docTenant !== ownerTenant) return null;
+    return ownerTenant;
+  }
+
+  /** Human reason string from a document's live compliance state (BD-22 rule). */
+  static deriveReason(d: { status?: string | null; expiryDate?: Date | string | null }, now: Date): string {
     if (d.status === 'REJECTED') return 'Rejected';
-    if (d.status === 'EXPIRED') return 'Expired';
-    if (d.expiryDate && new Date(d.expiryDate).getTime() < now.getTime()) return 'Expired';
-    if (d.expiryDate && new Date(d.expiryDate).getTime() <= fwd.getTime()) return 'Expiring soon';
+    if (d.status === 'EXPIRED' || isExpiredAt(d.expiryDate ?? null, now)) return 'Expired';
+    if (d.expiryDate && new Date(d.expiryDate).getTime() < zonedDayStart(now, EXPIRING_SOON_DAYS + 1).getTime()) return 'Expiring soon';
     return 'Document notification';
   }
+}
+
+interface DigestAlert {
+  documentName: string;
+  documentType: string;
+  personName: string;
+  personType: DigestRow['personType'];
+  reason: string;
+  expiryDate: string | null;
+  tenantId: string;
+  agencyName: string | null;
+  documentPath: string;
+  personPath: string;
 }
