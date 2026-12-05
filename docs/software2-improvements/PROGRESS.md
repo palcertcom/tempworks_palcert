@@ -4,7 +4,7 @@
 |---|---|
 | Baseline | `63527e88f8b4b93c02cddeb78912b69be2028526` |
 | Branch | `claude/tempworks-software2-improvements` |
-| Current phase | **Phase 4 (authorized 2026-12-05, review decision CONDITIONAL GO): "Authorized Workflow, Required Documents and Unified Notes" — ten decisions (TW-006-SCHEMA, REV-054, BD-41-B partial, BD-06, BD-20, BD-30, BD-31, BD-32, BD-33, TW-005-SCHEMA). Implemented on the branch; stopped.** No deployment, no merge, no production migration, backfill or operation |
+| Current phase | **Phase 6 (authorized 2026-12-05, review decision CONDITIONAL GO): "Authorized Final Functional Development and Notification Reliability Completion" — eleven decisions (BD-34, BD-35, BD-39, BD-40, BD-41-C, BD-42, P6-SCHEMA, P6-DOCUMENT-TYPE-SCHEMA, P6-LOCALIZED-ERRORS, P6-DIGEST-POLICY, P6-NOTIFICATION-SCHEMA) and corrections REV-066 – REV-071, R-3, R-4, F-1. Implemented on the branch; stopped. Phase 7 not started (proposal `67` only).** No deployment, no merge, no production migration, backfill or operation |
 | Last updated | 2026-12-05 |
 
 Status columns:
@@ -355,6 +355,32 @@ No deployment or production operation is authorized. A locally successful migrat
 
 No deployment or production operation is authorized. A locally successful migration is not authorization to run it in production. VERIFIED is not production readiness. Phase 6 has not started.
 
+## 6.11 Phase 6 (authorized 2026-12-05; `60` – `67`)
+
+| Item | Requirement | Where addressed | Status |
+|---|---|---|---|
+| Package A | REV-066 – REV-071, R-3, R-4: per-event digest preferences, no repeat, durable runs, bounded processing, revalidation before delivery, platform level in the transaction, subject ledger, claim / lease / settlement | `60` §1, `62` | VERIFIED (test 48: 18 PASS) |
+| Package B | B1 F-1 localized API errors; B2 stable `documentTypeId` references (TW-005) | `60` §2 – §3, `65` | VERIFIED (F-1 check 183 / 0; test 49: 8 PASS; P6BR-15, P6BR-16) |
+| Package C | TW-019 note reminders (BD-34) | `60` §4, `63` Part C | VERIFIED (test 50: 13 PASS; P6BR-01 – 04) |
+| Package D | TW-020 appointments (BD-35) | `60` §5, `63` Part D | VERIFIED (test 51: 13 PASS; P6BR-05 – 09) |
+| Package E | TW-026 bulk finance (BD-39, BD-40, BD-41-C, BD-42); attendance/bulk DTO | `60` §6, `64` | VERIFIED (test 52: 14, test 08: 3 new PASS; P6BR-10 – 14) |
+| Schema | Five additive migrations (P6-SCHEMA, P6-NOTIFICATION-SCHEMA, P6-DOCUMENT-TYPE-SCHEMA) | `65` | Validated locally only (executor 157 / 157); production not authorized |
+| Decisions | The eleven decisions, Arabic verbatim + English interpretation; BD-41-C is a partial approval of BD-41 | `66`, `08` | Approved |
+| Tests and gates | Suite, negative controls, browser, migrations, harnesses, builds, static checks | `61` | **Suite:** 703 / 698 PASS / 5 OBSERVED / 0 XFAIL / 0 FAIL / 0 INFRA. **Negative controls:** 32 / 33 caught (NC-07: database constraint, not a test); restored build green. **Browser:** 17 / 17. **Migrations (local):** executor 157 / 157, SEC-35 62 / 62, Phase 4 102 / 102. **Harnesses:** 22 / 22 (298 cases); contracts 34 / 0; digest 17 / 0 (also under `America/Los_Angeles`); `saas:validate` 6 / 6. **Builds:** green. **Static checks:** the same 8 fail as at baseline |
+| Readiness | TW-001 … TW-026 | `02` Phase 6 update, `37` §7 | **24 VERIFIED, 2 OPERATIONALLY_PENDING** (TW-024, TW-025) |
+| Phase 7 | Release-readiness proposal | `67` | Proposal only; not started |
+
+**Corrections disclosed** (`61` §10): reminder history on a lost concurrent scan (`085b47a`); `tenant:check`, `dto-tenant:check` and `date:check` regressions (`8d49542`, `b69695f`); an unreadable preference at delivery cancelled non-digest e-mail instead of retrying (`24affb2`), whose first version made a malformed stored matrix retryable (caught by the suite, `5a05873`); the framework's English "Forbidden resource" shown to users (browser gate, `d627034`); NC-20 corrected and NC-30 redesigned; browser script defects in the first runs (no assertion weakened).
+
+**Release blockers after Phase 6** (`36` §11):
+- BD-02, BD-07, BD-09, BD-14, BD-44, BD-45; production configuration ownership (BD-48, operational part)
+- the SEC-16 historical migration, real provider-bucket verification and the RR-01 restore fix
+- the twelve pending production migrations in the order of `67` §8, with preflights and outside start-up (L-1), and the BD-32 historical backfill
+- `finance:bulk-create` permission synchronization and role assignment; the document-type reconciliation report on real data
+- final operational validation
+
+No deployment or production operation is authorized. A locally successful migration is not authorization to run it in production. VERIFIED is not production readiness. Phase 7 has not started and requires independent review and explicit product-owner authorization.
+
 ## 7. Change log
 
 | Date | Commit | Description |
@@ -438,3 +464,13 @@ No deployment or production operation is authorized. A locally successful migrat
 | 2026-12-05 | `ddb795e` | Phase 5 browser acceptance (14 checks), screenshots `screenshots/phase5/` |
 | 2026-12-05 | `e65ba56`, `7865936` | Phase 5 gate corrections: note mutations authorize on the transaction connection (pool exhaustion under parallel deletes); test 47 outbox rows inside the worker batch |
 | 2026-12-05 | docs commit | Docs `54` – `59`; updates to `02`, `04`, `08`, `12`, `29`, `36`, `37`, `53`, PROGRESS |
+| 2026-12-05 | `812bafb` – `c8d6a63` | Phase 6 A: notification reliability (durable digest runs, per-row preferences, subject ledger, platform level in the transaction, Send All SUPER-only); test 48 |
+| 2026-12-05 | `1e87c5c`, `db16740` – `fdb2cd2` | Phase 6 B: F-1 localized API errors; stable `documentTypeId` references and reconciliation; test 49 |
+| 2026-12-05 | `6f17b69` – `2681d59` | Phase 6 C: TW-019 note reminders; test 50 |
+| 2026-12-05 | `a945fee` – `367bb1f` | Phase 6 D: TW-020 appointments; test 51 |
+| 2026-12-05 | `ddd73c4` – `b8844ab` | Phase 6 E: TW-026 bulk finance, BD-41-C payroll locks, attendance/bulk DTO; test 52, test 08 |
+| 2026-12-05 | `085b47a`, `c695fed` | Phase 6: reminder history per channel; negative controls NC-16 – NC-29 |
+| 2026-12-05 | `8d49542`, `b69695f`, `24affb2`, `9fec191`, `d446a7a`, `5a05873`, `d627034` | Phase 6 gate corrections (static checks, delivery-time preference retry, malformed matrix, NC-20 / NC-30, framework error texts) |
+| 2026-12-05 | `70d9f73` | Phase 6 browser acceptance (17 checks), screenshots `screenshots/phase6/` |
+| 2026-12-05 | `282dd8f`, `ec7ae2d` | Negative controls NC-11, NC-13, NC-15 re-anchored / redesigned for the Phase 6 code; final run 32 / 33 caught |
+| 2026-12-05 | docs commits | Evidence `evidence/phase6/`; docs `60` – `67`; updates to `02`, `04`, `08`, `12`, `15`, `29`, `36`, `37`, `44`, `47`, `56`, `59`, `63`, PROGRESS |

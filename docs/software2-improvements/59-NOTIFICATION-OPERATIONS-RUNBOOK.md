@@ -92,3 +92,62 @@ SELECT "recipientUserId", "expiryLifecycle", "eventType", "intervalDays", "creat
 | R-4 | Daily digest has no cross-instance lock | Two instances at the same scheduled minute can each send a digest (pre-existing). The weekend deferral run is single-instance |
 | R-5 | Role defaults read `users.roleId`, not the membership role | Pre-existing preference default resolution |
 | R-6 | No public holidays, no quiet hours | As decided (BD-36) |
+
+## 7. Phase 6 additions (`62` §5, `63`)
+
+Phase 6 replaces §3 and changes §6. Still written for a **future** authorized deployment; every query was run only on the local fixture.
+
+### 7.1 Components (updated)
+
+| Component | Schedule | Notes |
+|---|---|---|
+| Document digest (`DocumentDigestCron`) | Daily run slot per Bratislava day (`SCHEDULED:<date>`), plus a 5-minute due-run check that also resumes recovered runs | Scan batches of 500 (persisted cursor), flush batches of 100 recipients, `DOCUMENT_DIGEST_MAX_ITEMS` per e-mail (50–500, default 200). Claim token and 10-minute lease; one `RUNNING` run at a time; 5 claims → `FAILED` |
+| Reminder tick (`checkNoteReminders`, `checkAppointmentReminders`) | Every minute | Due note and appointment reminders; one ledger claim per channel and version in `notification_subject_ledger` |
+| Contract and workflow deadline checks | Unchanged schedule | Dedup in `notification_subject_ledger` (R-3) |
+| E-mail outbox worker | Unchanged | Since `24affb2`, an unreadable preference at delivery leaves a non-digest row `PENDING` (retried each tick) instead of cancelling it |
+
+### 7.2 Digest runs (replaces §3)
+
+```sql
+-- Recent runs (or GET /notifications/admin/document-digest/runs as PlatformAdmin OPERATOR)
+SELECT "slotKey", status, phase, "eligibleAt", "attemptCount", "leaseUntil", "lastError", counters
+  FROM notification_digest_runs ORDER BY "scheduledFor" DESC LIMIT 14;
+-- Items of one run by state
+SELECT status, "cancelReason", count(*) FROM notification_digest_items WHERE "runId" = $1 GROUP BY 1, 2;
+```
+
+| Observation | Action |
+|---|---|
+| `PENDING`, `deferred: true` on a weekend | Expected; eligible Monday 08:00 Europe/Bratislava |
+| `PENDING` with `lease expired; recovered …` | A crashed run; the next due-run check (≤ 5 min) resumes it. Do nothing |
+| `RUNNING` past `leaseUntil` | Will be recovered by the next check; investigate the instance logs (`[document-digest]`) |
+| `FAILED` | Five claims without completion. No reset action exists (`60` §10 item 2); its `PENDING` items are flushed by the next successful run. Investigate `lastError` |
+| Items `QUEUED` for a long time | Preference unreadable at delivery (retried every 15 min) or outbox backlog |
+
+- **Never delete runs, items or ledger rows** to force a re-send: the run row is what prevents a duplicate digest.
+- The Phase 5 key `notifications.documentDigestDeferredUntil` is no longer read. Before cut-over, check that it is absent; a deferral pending under it would not be executed (`62` §5.2).
+- **Send All** needs PlatformAdmin **SUPER**; a second request while one runs gets 409 `NOTIFICATIONS.DIGEST_SEND_ALL_RUNNING`. Send Me and Send All are snapshots and consume nothing.
+
+### 7.3 Note and appointment reminders
+
+```sql
+SELECT status, count(*) FROM profile_note_reminders GROUP BY 1;
+SELECT "reminderId", action, version, details, "createdAt" FROM profile_note_reminder_events WHERE "reminderId" = $1 ORDER BY "createdAt";
+SELECT status, "reminderAt" IS NOT NULL AS with_reminder, count(*) FROM appointments GROUP BY 1, 2;
+```
+
+- A reminder history entry `SUPPRESSED` with a reason (`ASSIGNEE_INACTIVE`, `ASSIGNEE_NOT_AUTHORIZED`, `ASSIGNEE_NO_NOTE_ACCESS`, `RESPONSIBLE_NOT_AUTHORIZED`, …) means the recipient lost eligibility; the reminder is never reassigned automatically. A manager reassigns it in the UI.
+- After a conversion the recipient needs `employees:read`; otherwise the reminder is suppressed (`60` §10 item 10).
+- Reminders and appointments have no delete; cancel keeps the row and history.
+
+### 7.4 Residuals (updates §6)
+
+| Id | Status after Phase 6 |
+|---|---|
+| R-1 | Unchanged (ledger catch-up after deployment) |
+| R-2 | Unchanged: at-least-once; `P6-DIGEST-DELIVERY-OUTCOMES-01` shows a re-send after a lost settlement |
+| R-3 | **Closed in code**: subject ledger |
+| R-4 | **Closed in code**: durable runs with claim and lease (`P6-DIGEST-INSTANCES-01`, `-CRASH-RESUME-01`) |
+| R-5, R-6 | Unchanged |
+| R-7 (new) | Non-digest retries after an unreadable preference have no back-off (every worker tick) |
+| R-8 (new) | Real provider behaviour (30 s timeout, error responses) not exercised in any test |

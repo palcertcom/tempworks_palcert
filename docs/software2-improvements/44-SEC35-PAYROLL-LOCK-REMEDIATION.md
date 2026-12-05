@@ -352,5 +352,7 @@ See `47` §6. In short:
 | Historical NULL-tenant / global semantics, finance and locks | **Pending** (BD-41 remainder) |
 | Tenant-wide lock enforcement (BD-41-B, Phase 4) | Implemented and verified: `41-phase4-tenant-payroll-lock` (8), lock self-test, legacy `phase249` 13/13, negative controls NC-06A/B (`49`) |
 | Local re-validation at the Phase 4 tree | `sec35/migration-validation.mjs` 62/62 (`49` §6) |
+| Financial mutations under the payroll lock (BD-41-C, Phase 6) | Implemented and verified (`64` §8): bulk financial creation and the individual create, update, soft delete, status change with a deduction, add and remove deduction of an employee record take the same advisory keys in the same order and are refused (400 `FINANCE.PERIOD_LOCKED`, fail closed 503 `FINANCE.LOCK_STATE_UNAVAILABLE`) by an employee lock or a tenant-wide lock of the employee's authoritative tenant. No new lock table; `LEGACY_GLOBAL` rows not reinterpreted. Tests `P6-BULK-LOCK-EMPLOYEE-01`, `-LOCK-TENANT-01`, `-LOCK-CONCURRENT-01`, `P6-FIN-LOCK-INDIVIDUAL-01`; NC-28, NC-29; browser P6BR-13 (`61`) |
+| Remaining BD-41 decisions | Historical global-lock semantics and attribution; payroll-exempt transaction types (all employee records are treated as payroll-affecting) — **pending** |
 
 **SEC-35 stays a release blocker until the operational migration and its production verification are separately authorized and completed.** A locally successful migration is not authorization to run it against production.

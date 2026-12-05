@@ -211,6 +211,34 @@ Totals after Phase 5: **21 VERIFIED** (some limited to the approved scope or to 
 
 VERIFIED is not production readiness.
 
+### Phase 6 status update (eleven approved decisions of 2026-12-05; `60` – `67`)
+
+Phase 6 implemented the decisions recorded in `66` (Arabic verbatim, with the English interpretation): BD-34, BD-35, BD-39, BD-40, BD-41-C (a **partial** approval of BD-41), BD-42, P6-SCHEMA, P6-DOCUMENT-TYPE-SCHEMA, P6-LOCALIZED-ERRORS, P6-DIGEST-POLICY, P6-NOTIFICATION-SCHEMA; and the review corrections REV-066 – REV-071, R-3, R-4 and F-1.
+
+Results (`61`):
+- **Suite:** 703 declared / 703 executed: **698 PASS**, 5 OBSERVED (pending decisions, unchanged), **0 XFAIL**, 0 FAIL, 0 XPASS, 0 SETUP_ERROR, 0 INFRA_ERROR. Phase 6 files: 48: 18, 49: 8, 50: 13, 51: 13, 52: 14, 08: 3 new, all PASS.
+- **Browser:** 17 / 17 (`61` §4), English and Arabic RTL, desktop and phone width.
+- **Negative controls:** 32 of 33 caught with assertion evidence (NC-01 – NC-30, one run on the final build); NC-07 not caught by a test (refused by the database constraint, reported separately); restored build green (`61` §3).
+- **Migrations:** the five Phase 6 migrations are validated **locally only** (`65`; executor self-test 157 / 157 over all 11 managed migrations). Production application is not authorized.
+
+Only the rows whose status changed or was strengthened are listed. A requirement verified in an earlier phase is not counted again.
+
+| ID | Title | Status after Phase 6 | Evidence / what remains |
+|---|---|---|---|
+| TW-019 | Note reminders | **VERIFIED** (approved scope BD-34; migration local only) | One assignee, Europe/Bratislava date and time with DST refusal, versioned delivery on the notification engine, revalidation of the assignee and note access at delivery, history and audit, conversion continuity (`63` Part C). Test 50 (13), NC-23, P6BR-01 – 04, 09, 15, 17. **Pending:** production migration `saas_twp6_3_note_reminders`. Recurring reminders not approved |
+| TW-020 | Candidate and employee appointments | **VERIFIED** (approved scope BD-35; migration local only) | Appointment API, list, profile tab, optional explicit reminder to the responsible user, tenant scope before filters, conversion carry-over in the conversion transaction, visa date read-only (`63` Part D). Test 51 (13), NC-24, P6BR-05 – 09, 17. **Pending:** production migration `saas_twp6_4_appointments`. External calendar integration not approved |
+| TW-026 | Bulk non-attendance transactions | **VERIFIED** (approved scope BD-39, BD-40, BD-41-C, BD-42; migration local only) | Server preview, stale-token confirmation, one transaction, idempotency, payroll locks on the bulk and the individual paths, aggregate and per-record audit, `finance:bulk-create` (`64`). Tests 52 (14) and 08 (3), NC-25 – NC-29, P6BR-10 – 14, 17. **Pending:** production migration `saas_twp6_5_financial_batches`; production permission synchronization and role assignment (separate operations); historical global locks and the rest of BD-41; CSV import (not approved) |
+| TW-005 | Required documents tracking | **VERIFIED** (strengthened; migration local only) | Required documents referenced by `documentTypeId` (`document_requirement_refs`): a rename keeps the requirement, legacy names resolve strictly, unknown names fail closed, reconciliation guesses nothing (`60` §3). Test 49 (8), NC-22, P6BR-16. **Pending:** production migration `saas_twp6_2_document_requirement_refs` and the reconciliation report on real data (Phase 7) |
+| TW-016 | Workflow stage transition | **VERIFIED** (forward transitions; strengthened) | Stage-template requirements use the same id references, so a renamed type cannot silently drop a transition gate (`P6-DTREF-*`). Backward transitions and reopening unchanged by decision |
+| TW-018 | Notes preservation | **VERIFIED** (strengthened) | Note reminders and appointments move with the person inside the conversion transaction; a failed conversion leaves them untouched (`P6-REM-CONVERSION-01`, `P6-APT-CONVERSION-01`, `-02`, P6BR-09) |
+| TW-021 | Weekend notification restrictions | **VERIFIED** (strengthened; migrations local only) | Durable digest runs with Monday 08:00 eligibility; weekend intervals not lost (REV-068; `P6-DIGEST-MONDAY-EARLY-01`, `-WEEKEND-INTERVALS-01`, `-CALENDAR-01`; NC-18) |
+| TW-022 | Expiry notification periods | **VERIFIED** (strengthened; migrations local only) | E-mail ledger keys per logical reminder and interval: no repeat, no retrospective reminder (REV-067; `P6-DIGEST-NO-REPEAT-01`; NC-17) |
+| TW-023 | Document-level notification controls | **VERIFIED** (strengthened; migrations local only) | Per-event preference per digest row; `UNKNOWN` neither delivers nor is consumed and is retried; one ownership and eligibility rule revalidated before delivery (REV-066, REV-070; NC-16, NC-20, NC-30) |
+| TW-024 | Workflow tenant scope | **OPERATIONALLY_PENDING** | Security closed in code and verified; release gates not yet demonstrated (BD-09 dry run, production configuration, final operational validation; `36` §11) |
+| TW-025 | Document tenant visibility | **OPERATIONALLY_PENDING** | Security closed in code and verified; release gates not yet demonstrated (SEC-16 historical migration and real provider-bucket verification; `36` §11) |
+
+Totals after Phase 6: **24 VERIFIED** (TW-001 – TW-023 and TW-026; several for the approved scope only or with local-only migration validation, as stated) and **2 OPERATIONALLY_PENDING** (TW-024, TW-025). This is a development result, not production readiness: the production migrations, the release gates (`36` §11) and final operational validation remain.
+
 ## Part B — Detailed traceability records
 
 ### TW-001 — Fix Document Search

@@ -67,8 +67,8 @@ Status legend:
 | BD-31 | TW-016 | Does required-document completeness mean "uploaded" or "verified"? May users skip stages or move backwards? Is "approval not required" defined by the flag or by having approvers? Who may complete a stage (the responsible user only, or any write role)? Is the legacy employee workflow in scope? | Verified; no skipping from the main page (backward moves stay on the profile page); the flag is authoritative and approvers without the flag are rejected at save; any write role; legacy employee workflow out of scope | Phase 4 | Open. Unchanged in Phase 1.2 (probe `BD31-REQUIRES-APPROVAL-NO-APPROVERS`) |
 | BD-32 | TW-017 | One note store or a federated view? Stage-tagging of notes created on the profile? Who sees private notes? Edit window and rights? Surface approval notes as notes? | Single store (`ProfileNote` with optional source stage/progress), additive migration with an idempotent backfill | Phase 4 | Open. No author rule was introduced for stage or profile notes (probe `BD32-NOTE-AUTHOR`) |
 | BD-33 | TW-018 | Move notes on conversion, or federate them? Who may see pre-hire notes on the employee profile (for example medical or legal categories)? Rehire and recycle-bin restore in scope? | Move (re-link, never delete) inside the conversion transaction; category-based visibility later | Phase 4 | Open |
-| BD-34 | TW-019 | Recurrence? Multiple assignees? Time zone? Email or in-app only? Overdue escalation? | One assignee, no recurrence, Europe/Bratislava, in-app plus email according to preferences, no escalation in v1 | Phase 6 | Open |
-| BD-35 | TW-020 | Calendar view needed? Link appointments to workflow stages? Employees too? ICS/email invites? Relation to the existing `Visa.appointmentDate`? | List view, candidates and employees, no ICS in v1; keep the Visa field read-only and show it alongside | Phase 6 | Open |
+| BD-34 | TW-019 | Recurrence? Multiple assignees? Time zone? Email or in-app only? Overdue escalation? | One assignee, no recurrence, Europe/Bratislava, in-app plus email according to preferences, no escalation in v1 | Phase 6 | **Approved 2026-12-05** (Phase 6; `66` §1.1); implemented and verified (`63`, `61`) |
+| BD-35 | TW-020 | Calendar view needed? Link appointments to workflow stages? Employees too? ICS/email invites? Relation to the existing `Visa.appointmentDate`? | List view, candidates and employees, no ICS in v1; keep the Visa field read-only and show it alongside | Phase 6 | **Approved 2026-12-05** (`66` §1.2); implemented and verified (`63`, `61`). Final type catalogue and agency-role access pending |
 
 ### Notifications
 
@@ -82,10 +82,10 @@ Status legend:
 
 | ID | Req. | Question | Recommendation | Blocks | Status |
 |---|---|---|---|---|---|
-| BD-39 | TW-026 | Does TW-026 mean finance transactions in bulk, attendance leave types in bulk, or both? | **Must be answered first.** The implementer's reading: non-attendance **finance** transactions (deductions, bonuses, advances) for many employees at once. | Phase 6 | Open |
-| BD-40 | TW-026 | All-or-nothing, or partial success with a per-row report? Which entity types? Where is the selection made? Same amount for everyone, or per row (CSV)? | All-or-nothing transaction with a preview; employees only; selection from the employee list; same amount, CSV later | Phase 6 | Open |
-| BD-41 | TW-026 | Should finance transactions respect attendance payroll locks or get their own period lock? Should legacy global attendance locks block writes again? Should transaction types become tenant-scoped? | Respect the payroll lock for the same month; per-employee lock model kept; types stay global for now | Phase 6 | **Partially approved 2026-12-05 as BD-41-A (Phase 3 decision 1.5; `46` §5)**: tenant-isolated payroll locks and the SEC-35 migration (local only). Finance locks, historical global/NULL-tenant semantics, tenant-wide lock enforcement and production remediation stay **pending** |
-| BD-42 | TW-026 | New permission `finance:bulk-create`, or reuse `finance:create`? Notifications for a bulk run? Remove or fix the unused `POST /attendance/bulk`? Skip public holidays in bulk-apply? | New permission; one summary audit row and no notification; fix `POST /attendance/bulk` validation (keep the endpoint); holidays later | Phase 2 (bulk fix) / 6 | Open |
+| BD-39 | TW-026 | Does TW-026 mean finance transactions in bulk, attendance leave types in bulk, or both? | **Must be answered first.** The implementer's reading: non-attendance **finance** transactions (deductions, bonuses, advances) for many employees at once. | Phase 6 | **Approved 2026-12-05** (`66` §1.3); implemented with existing types (`64`). Bonuses not representable in the current model: pending |
+| BD-40 | TW-026 | All-or-nothing, or partial success with a per-row report? Which entity types? Where is the selection made? Same amount for everyone, or per row (CSV)? | All-or-nothing transaction with a preview; employees only; selection from the employee list; same amount, CSV later | Phase 6 | **Approved 2026-12-05** (`66` §1.4); implemented and verified (`64`, `61`). CSV import pending |
+| BD-41 | TW-026 | Should finance transactions respect attendance payroll locks or get their own period lock? Should legacy global attendance locks block writes again? Should transaction types become tenant-scoped? | Respect the payroll lock for the same month; per-employee lock model kept; types stay global for now | Phase 6 | **Partially approved 2026-12-05 as BD-41-A (Phase 3 decision 1.5; `46` §5)**: tenant-isolated payroll locks and the SEC-35 migration (local only). Finance locks, historical global/NULL-tenant semantics, tenant-wide lock enforcement and production remediation stay **pending**. **BD-41-B** (Phase 4) and **BD-41-C** (Phase 6, `66` §1.5: financial mutations respect the employee and tenant-wide payroll locks) are further partial approvals. Historical global-lock semantics stay pending |
+| BD-42 | TW-026 | New permission `finance:bulk-create`, or reuse `finance:create`? Notifications for a bulk run? Remove or fix the unused `POST /attendance/bulk`? Skip public holidays in bulk-apply? | New permission; one summary audit row and no notification; fix `POST /attendance/bulk` validation (keep the endpoint); holidays later | Phase 2 (bulk fix) / 6 | **Approved 2026-12-05** (`66` §1.6); implemented and verified (`64`, `61`). Default role grant pending |
 
 ## 3. Decision log
 
@@ -223,3 +223,39 @@ Proposals surfaced by Phase 5 (not decided):
 | Ledger retention | Dedup ledger rows are never deleted | `59` §4 | Decide a retention rule (for example rows of documents deleted more than N months ago) |
 | Contract and pipeline deadline dedup (R-3) | Their notification probes still have the pre-Phase-5 pattern | `54` §1 I-10 | Move them onto the ledger in a later phase |
 | Ledger catch-up at deployment (R-1) | One possible repeat reminder per document after the first deployment | `56` §6 | Accept, or authorize a ledger backfill |
+
+### Phase 6 status (see `60` – `67`)
+
+The Phase 6 authorization (2026-12-05, CONDITIONAL GO, reviewed head `799b3cc`) approved **eleven decisions**. The product owner's wording is **Arabic** and is recorded verbatim in `66` §1; the English interpretation is in `66` §2. Where they differ, the Arabic text prevails.
+
+| Decision | Register entry | Status |
+|---|---|---|
+| BD-34 note reminders | BD-34 | **Approved**, implemented and verified (`63` Part C; test 50; NC-23; P6BR-01 – 04) |
+| BD-35 appointments | BD-35 | **Approved**, implemented and verified (`63` Part D; test 51; NC-24; P6BR-05 – 09) |
+| BD-39 bulk transaction scope | BD-39 | **Approved**; implemented with the existing transaction types (`64`). Bonuses are not representable in the current model (pending, below) |
+| BD-40 atomic bulk transactions | BD-40 | **Approved**, implemented and verified (`64`; test 52; NC-26, NC-27; P6BR-10 – 13) |
+| BD-41-C finance and payroll locks | BD-41 | **Partial approval of BD-41**, implemented and verified (`64` §8; NC-28, NC-29; P6BR-13). Historical global-lock semantics stay pending |
+| BD-42 bulk authorization, audit, attendance/bulk | BD-42 | **Approved**, implemented and verified (`64`; tests 52 and 08; NC-25; P6BR-14) |
+| P6-SCHEMA | — | **Approved**; three migrations validated **locally only** (`65`) |
+| P6-DOCUMENT-TYPE-SCHEMA | Phase 4 proposal "Required-document lists by name" | **Approved**; migration validated locally only; reconciliation tool local-only (`65`; test 49; NC-22; P6BR-16) |
+| P6-LOCALIZED-ERRORS | Phase 5 proposal "Localized API errors (F-1)" | **Approved**, implemented and verified (`60` §2; 175-check script; P6BR-03, P6BR-15) |
+| P6-DIGEST-POLICY | — | **Approved**, implemented and verified (`62`; test 48; NC-16 – NC-18, NC-20, NC-30) |
+| P6-NOTIFICATION-SCHEMA | Phase 5 proposal "Contract and pipeline deadline dedup (R-3)" | **Approved**; migration validated locally only (`65`); R-3 implemented and verified (`62` §2.7) |
+
+Production application of every Phase 3 – 6 migration remains **not authorized** (`67` §G, proposal only).
+
+Still pending: BD-02, BD-07, BD-08, BD-09, BD-14, BD-44, BD-45; the remainders of BD-31 and BD-41 (historical global locks); tenant-scoped notification rules and intervals; public holidays and quiet hours; procurement rules and notifications; backward workflow transitions; retention, legal holds and physical destruction (BD-23 remainder); recurring reminders; external calendar synchronization; CSV bulk financial import; ledger retention; the R-1 ledger catch-up.
+
+Questions raised by Phase 6 (not decided; `66` §3):
+
+| Topic | Question | Found in | Recommendation |
+|---|---|---|---|
+| Bonus transactions | The finance model has no type or record semantics for an amount owed to the employee | `64` §1, §12 | Decide whether bonuses belong to this module and with which sign and status rules |
+| Payroll-exempt transaction types | All employee records are treated as payroll-affecting (no per-type classification) | `64` §1 | Keep, or approve a per-type flag |
+| Default grant of `finance:bulk-create` | Granted to no role by default (tenant System Admin holds every permission) | `64` §3 | Decide per role |
+| Aggregate bulk-finance notification | No notification is sent for a batch | `64` §9 | Decide recipients, if any |
+| Appointment type catalogue | The shipped list is a provisional allowlist | `63` | Approve the final list |
+| Appointment access for agency-side roles | Agency User and Agency Manager have no appointment capability | `63` | Decide |
+| Automatic appointment reminder offset | Only an explicitly entered reminder time is supported | `63` | Decide a default offset, if any |
+| Historical migration chain (MIG-01) | A fresh database cannot be built from the historical migration chain alone (Mode A fails at `profile_notes`) | `61` §9, `67` §A | Authorize the repair in Phase 7 |
+| Restore script ACL (RR-01) | `backend/scripts/dr/spaces-sync.mjs` re-uploads restored objects as `public-read` | `67`, `04` | Fix before any restore is used on confidential storage (release blocker) |

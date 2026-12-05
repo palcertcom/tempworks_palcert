@@ -70,3 +70,14 @@ Priority: **P1** blocks reliable fresh installs or DR; **P2** is a correctness g
 - It **does** claim that every Phase 1.0-R result was produced against Mode B on a fresh, dedicated, disposable instance, with each deviation listed in §3 and in `fixture-build.json`.
 - It **does not** claim that Mode B is identical to production. Unknowns include: migrations or manual changes applied only in production, production data volumes and legacy rows, production configuration flags (`09` §4.1), and the presence of the partial index from MIG-02.
 - Results for the **attendance** area are **qualified** by MIG-02. Results for other areas depend on none of the failures above.
+
+## 6. Phase 6 update (`65`, `67` §2, §8)
+
+- **Unchanged.** MIG-01 (Mode A still fails at `profile_notes`), MIG-02, FIX-01 (`qualification B5:finance_transaction_types` still in the fixture log), FIX-02 (schema diff now +697 / −25 lines), FIX-03 and MRB-01 – MRB-08 are unchanged; none was repaired (the authorization forbids repairing the historical chain in Phase 6).
+- **Five new folder migrations** (`saas_twp6_1` – `saas_twp6_5`), each with a guarded `migration.down.sql`, a manifest entry and an expected catalogue; validated locally only (`65`). Twelve folder migrations are now pending for production, in the order of `67` §8.1.
+
+| ID | Priority | Item | Proposed approach | Verification | Dependencies |
+|---|---|---|---|---|---|
+| MRB-09 | P1 | `backend/docker-entrypoint.sh` runs `prisma migrate deploy` on every container start unless `SKIP_MIGRATIONS=1` (L-1) | Deploy the release image with `SKIP_MIGRATIONS=1` until each pending migration's preflight has passed; apply migrations as a separate, authorized step | Release runbook check; staging rehearsal (`67` §9) | Phase 7 authorization |
+| MRB-10 | P1 | No production-capable migration tool: the guarded executor, the Phase 4 preflight and the document-type reconciliation refuse non-loopback hosts (L-2) | Decide the production execution mechanism (`67` §8.4) | Staging rehearsal | Phase 7 authorization |
+| MRB-11 | P2 | Document-type requirement reconciliation (`reconcile.mjs --report`) must run read-only on a production copy before `saas_twp6_2` is relied on | Read-only report; resolve ambiguous and unresolved names by decision, not by guess | Report attached to the release record | BD-09 |

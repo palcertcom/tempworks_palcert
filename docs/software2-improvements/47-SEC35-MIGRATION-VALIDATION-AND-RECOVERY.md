@@ -92,3 +92,4 @@ Further evidence:
 - Production preflight, migration and verification: **not performed, not authorized**. SEC-35 stays a release blocker (`36`).
 - Historical NULL-tenant / global lock semantics and remediation: **pending** (BD-41 remainder, BD-09).
 - Phase 4 re-validation at the final tree: 62/62 PASS (`49` §6). BD-41-B (tenant-wide lock enforcement) needed no schema change and uses this migration's partial unique indexes.
+- Phase 6: BD-41-C reuses the lock rows and advisory keys for financial mutations and adds **no** schema change to `attendance_locked_periods`. The SEC-35 migration is still the first of the twelve pending migrations in the required order (`67` §8.1); its preflight, recovery and status above are unchanged. The Phase 6 fixture built with all folder migrations, including SEC-35, and reported `qualified` (`61` §1). Phase 6 migration recovery is in `65`.

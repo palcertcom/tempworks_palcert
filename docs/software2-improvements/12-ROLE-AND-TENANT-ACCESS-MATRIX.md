@@ -299,3 +299,30 @@ Every row requires the tenant scope and the action permission of §9 / §10 **in
 | See a muted document, its alerts and counters | Unchanged: anyone who could see them before (muting is not hiding) | — |
 | Receive an e-mail from the outbox | Re-checked immediately before delivery: active, same address, current member of the row's tenant with the event's permission, preference on, subject unchanged, document eligible | Row CANCELLED with the reason |
 | Tenant-specific settings (for example the documents ↔ contracts mapping) | Unchanged tenant authorization | — |
+
+## 13. Phase 6: reminders, appointments, bulk finance, platform revalidation (`60` – `66`)
+
+Every row requires the tenant scope and the action permission of §9 / §10 **in addition** to the rule shown. "Owner module" is `employees` for an employee and `applicants` for an applicant or candidate. No new permission was added except `finance:bulk-create`.
+
+| Action | Who may do it | Refusal |
+|---|---|---|
+| List or read a note's reminders, read their history | A caller who may read the note under the canonical note policy (§11) | 404 `NOTE_REMINDER.NOT_FOUND` (foreign tenant, private note, deleted note; existence not revealed) |
+| Create a note reminder; list eligible assignees | Read the note **and** the owner module's `:update` | 403 `NOTE.ACTION_NOT_PERMITTED` |
+| Reschedule, reassign or cancel a reminder | As create, **and** the reminder's creator or a System Admin of the owning tenant | 403 `NOTE_REMINDER.NOT_PERMITTED` |
+| Complete a reminder | Read the note, the owner module's `:read`, **and** the assignee, the creator or an owning-tenant System Admin | 403 `NOTE_REMINDER.NOT_PERMITTED` |
+| Be assigned a reminder | Active user, current member of the reminder's tenant with the owner module's `:read`, **able to read the note** (private note: author or owning-tenant System Admin only). Assignment never grants note access | 400 `NOTE_REMINDER.ASSIGNEE_NOT_AUTHORIZED`; at delivery the reminder is suppressed, never reassigned |
+| Delete a reminder | Nobody (no route) | 404 |
+| List appointments | A selected tenant and `employees:read` and/or `applicants:read`; only readable person types; scope applied before filters and pagination | 403 without either read permission |
+| Read a person's appointments, an appointment or its history | Person in the caller's selected tenant **and** the person's current tenant equals the appointment's tenant; the module's `:read` | 404 (existence not revealed). Employee-sharing grants (BD-10) give no access |
+| Create, edit, reschedule, reassign, complete or cancel an appointment | As read, with the module's `:update` | 403 `APPOINTMENT.NOT_PERMITTED`; 404 outside scope |
+| Be the responsible user | Active current member of the appointment's tenant with the module's `:read`; agency-side roles (Agency User, Agency Manager) excluded in this release | 400 `APPOINTMENT.RESPONSIBLE_NOT_AUTHORIZED` |
+| See visa appointment dates on the person view | `workflow:read`; read-only, never written | Omitted |
+| Delete an appointment | Nobody (no route) | 404 |
+| Preview or confirm a bulk financial transaction | **`finance:bulk-create`** (granted to no role by default; a tenant System Admin holds every permission). `finance:create` does not imply it. Agency-side roles refused. Session tenant only: a body `tenantId` first passes the BD-05 selection check | 403 `FINANCE.BULK_NOT_PERMITTED`; 403 `TENANT.SELECTION_NOT_AUTHORIZED` (tenant user naming another or unknown tenant); platform operator: 400 `TENANT.NOT_FOUND` / `FINANCE.BULK_TENANT_MISMATCH`; aggregate scope refused |
+| Read a financial batch | Finance read roles and `finance:read`; a batch of the selected tenant only | 404 |
+| Create, update, delete, change status or deductions of an employee financial record in a locked month | Nobody: an employee lock or a tenant-wide lock of the employee's authoritative tenant blocks it (BD-41-C) | 400 `FINANCE.PERIOD_LOCKED`; 503 `FINANCE.LOCK_STATE_UNAVAILABLE` |
+| Write attendance through `POST /attendance/bulk` | Unchanged authority; every record validated with the single-record DTO (at most 500) | 400 on any invalid record; nothing written |
+| Send the document digest to all recipients (Send All) | **PlatformAdmin SUPER** only (was OPERATOR) | 403 `AUTH.PLATFORM_ADMIN_REQUIRED` |
+| Send Me digest snapshot; read digest runs | PlatformAdmin OPERATOR (unchanged class gate) | 403 |
+| A platform operation inside a transaction that calls `revalidateActorInTx` (conversion, bulk finance, …) | The caller's `platform_admins` row is re-read `FOR SHARE` and must still meet the operation's level | 403 `AUTH.PLATFORM_AUTHORITY_REVOKED`. Attendance-lock, document and individual finance paths do not call it (`60` §10 item 7) |
+| Change a document type's name | Unchanged (BD-48: PlatformAdmin OPERATOR). Requirements referencing the type by id are unaffected | 403 |

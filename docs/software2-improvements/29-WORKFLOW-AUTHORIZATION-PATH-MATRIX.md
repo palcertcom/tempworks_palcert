@@ -148,3 +148,14 @@ The controller has no `@Roles` / `@RequirePermission` gate (JWT only). Phase 1.2
 | Stage-note carry-over and BD-32 backfill | internal | Conflicting attribution is refused, never coalesced (REV-062) | `P5-STAGE-NOTE-CONFLICT-01` |
 | Required-documents resolver (stage, job type, job ad) | unchanged | Fails closed on configuration problems with explicit reasons; `documentTypeId` canonical; foreign stage / job ad flagged without its name; re-checked under the transition locks (REV-063, P4-DOCUMENT-TYPE-ID) | `P5-RD-*` |
 | Board Advance dialog | — | Removed (P4-ADVANCE-DIALOG). Complete covers every approved function; backward transitions unchanged | Test 45 |
+
+## 10. Phase 6 changes (`60` §3, §5)
+
+| Path | Guard (route) | Change | Tests |
+|---|---|---|---|
+| Required-documents resolver (stage template, job type, job ad) | unchanged | A source with `document_requirement_refs` rows is resolved from them by `documentTypeId` only: a rename or translation of the type does not change the requirement; an unresolved or soft-deleted reference stays a requirement and fails closed. Sources without reference rows keep the Phase 4 / 5 name rules. The transition gate uses the same resolver (TW-016) | `P6-DTREF-RENAME-01`, `-FAILCLOSED-01`, `-STAGE-TEMPLATE-01`; NC-22; P6BR-16 |
+| `PATCH` / `POST` stage templates (`settings/workflow-stages`) with `requirementDocumentTypeIds` | unchanged (`@PlatformOnly('OPERATOR')`, BD-48) | Ids validated against existing, non-deleted types in the source's transaction; a legacy name list is resolved strictly (ambiguous, deleted, unknown → refused, nothing written) | `P6-DTREF-REFUSE-01`, `P6-DTREF-BD48-01` |
+| Candidate → employee conversion (single and bulk) | unchanged | Appointments of the candidate are locked inside the conversion transaction; a foreign tenant stamp refuses the whole conversion (409 `APPOINTMENT.CONVERSION_TENANT_CONFLICT`); appointments move to the employee with identity, schedule, reminder state and history kept. Note reminders follow their note (same id). On the platform branch the actor's platform row is re-read `FOR SHARE` (REV-071) | `P6-APT-CONVERSION-01`, `-02`, `P6-REM-CONVERSION-01`, `P6-PLATFORM-*`; P6BR-09 |
+| Workflow deadline reminders | internal (scheduler) | Deduplicated by `notification_subject_ledger` (R-3) instead of the notification-table probe | `P6-SUBJECT-WORKFLOW-01` |
+
+**Unchanged (pending):** backward transitions and reopening (BD-31 remainder); procurement transitions and notifications.

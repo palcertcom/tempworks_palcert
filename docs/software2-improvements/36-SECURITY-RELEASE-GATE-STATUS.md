@@ -201,3 +201,30 @@ Phase 5 implemented the eight decisions of 2026-12-05 (`58`). Effect on this gat
   - final operational validation.
 
 Zero XFAIL is not sufficient evidence of production readiness.
+
+## 11. Phase 6 update (`60` – `67`)
+
+Phase 6 implemented the eleven decisions of 2026-12-05 (`66`) and the Phase 5 review corrections REV-066 – REV-071, R-3, R-4 and F-1. Effect on this gate:
+
+- **Suite:** 703 declared / 703 executed: **698 PASS**, 5 OBSERVED (BD-07, BD-08, BD-09 ×3: decisions pending, unchanged), **0 XFAIL**, 0 FAIL, 0 XPASS, 0 SETUP_ERROR, 0 INFRA_ERROR (`61` §1). One OBSERVED probe (`BD42-ATT-BULK-UPSERT`) was converted into three behavioural tests because BD-42 was approved.
+- **Negative controls:** 32 of 33 caught with assertion evidence in one run of NC-01 – NC-30 on the final build; NC-07 not caught by a test (refused by the database constraint, reported separately); restored build green, 131 / 131 (`61` §3). NC-11, NC-13 and NC-15 were re-anchored or redesigned for the Phase 6 code (disclosed).
+- **Browser:** 17 / 17 (`61` §4).
+- **Closed in code and verified:**
+  - REV-066 (per-event digest preferences; `UNKNOWN` neither delivers nor is consumed, and is retried at delivery), REV-067 (no repeated or retrospective reminders; Send All restricted), REV-068 (durable digest runs, Monday eligibility), REV-069 (bounded processing, persisted cursors), REV-070 (one ownership and eligibility rule, revalidated before delivery), REV-071 (platform authority re-read with its level inside the transaction);
+  - R-3 (subject ledger for contract and workflow-deadline reminders), R-4 (claim, lease, token-conditional settlement, per-message outcomes);
+  - F-1 (API errors shown in the user's language from stable codes; internal and framework texts never shown);
+  - the attendance bulk upsert DTO (BD-42) and the payroll locks on every financial mutation of an employee (BD-41-C, partial approval of BD-41).
+- **Defects found and fixed by the gates** (disclosed in `61` §10): reminder history on a lost concurrent scan (`085b47a`); static-gate regressions (`8d49542`, `b69695f`); an unreadable preference cancelling non-digest e-mail (`24affb2`) and its follow-on regression on malformed matrices (`5a05873`); the framework's English "Forbidden resource" shown to users (`d627034`).
+- **Schema:** exactly the five authorized Phase 6 migrations (`65`), validated locally only. No dependency, manifest or lockfile change.
+- **Pre-existing, unchanged:** the fresh migration chain still fails at `profile_notes` (MIG-01; repair proposed in `67` §A); the same 8 static checks fail as at baseline; one pre-existing scoped frontend type error.
+- **New finding, not fixed:** RR-01 — the DR storage restore (`backend/scripts/dr/spaces-sync.mjs`) re-uploads every object as `public-read` (`67` §7.4). It is a release blocker for SEC-16.
+- **Hazard recorded:** L-1 — the container entrypoint runs `prisma migrate deploy` on every start, which would apply all twelve pending migrations without their preflights (`67` §2).
+- **Release blockers:**
+  - BD-02, BD-07, BD-09, BD-14, BD-44, BD-45; production configuration ownership (BD-48, operational part);
+  - the SEC-16 historical migration, real provider-bucket verification and the RR-01 fix;
+  - the twelve pending production migrations in the order of `67` §8 (SEC-35 / BD-41-A, TW-006, BD-32, TW-005, TW-023, TW-022, TW-021 and the five Phase 6 ones), with their preflights and outside start-up (L-1), and the BD-32 historical backfill;
+  - the `finance:bulk-create` permission synchronization and role assignment, and the document-type reconciliation report on real data;
+  - final operational validation (`67` §9 – §10).
+- **TW-024 and TW-025** stay **OPERATIONALLY_PENDING** until these gates are demonstrated.
+
+Zero XFAIL is not sufficient evidence of production readiness, and is not a claim that the system is secure as a whole.

@@ -291,6 +291,32 @@ Zero XFAIL is not sufficient evidence of production readiness.
 
 Zero XFAIL is not sufficient evidence of production readiness.
 
+### Phase 6 status (`60` – `67`)
+
+| Item | Status after Phase 6 | Change | Tests |
+|---|---|---|---|
+| REV-066 (digest preferences per event) | **CLOSED_IN_CODE (Verified)** | Each digest row filtered on its own event's preference; an unreadable preference never delivers, never consumes, and is retried at delivery (digest; non-digest e-mail since `24affb2`) | `P6-DIGEST-PREF-*` (3), `P6-REM-RETRY-01`; NC-16 |
+| REV-067 (e-mail intervals, dedup) | **CLOSED_IN_CODE (Verified)** | One `EMAIL` ledger key per logical reminder; Send Me / Send All are snapshots; **Send All needs SUPER** | `P6-DIGEST-NO-REPEAT-01`, `-SEND-ALL-AUTH-01`; NC-17 |
+| REV-068 / R-4 (durable digest, multi-instance) | **CLOSED_IN_CODE (Verified)**; delivery at least once, exactly-once not claimed | Durable runs, claim token and lease, token-conditional settlement | `P6-DIGEST-INSTANCES-01`, `-CRASH-RESUME-01`; NC-18, NC-19 |
+| REV-069 (bounded processing) | **CLOSED_IN_CODE (Verified)**; memory not measured | Batches, cursors, per-message limit | `P6-DIGEST-BOUNDED-01` |
+| REV-070 (ownership, delivery revalidation) | **CLOSED_IN_CODE (Verified)**; delivery does not re-check the document type or interval configuration (`60` §10 item 3) | One ownership rule for in-app, digest and manual paths; revalidation before transport | `P6-DIGEST-REVALIDATE-01`, `P6-INAPP-OWNERSHIP-01`; NC-20, NC-30 |
+| REV-071 (platform authority revalidation) | **CLOSED_IN_CODE (Verified)** for the paths that call `revalidateActorInTx`; attendance-lock, document and individual finance paths do not call it (`60` §10 item 7) | Platform row re-read `FOR SHARE` with level check | `P6-PLATFORM-DOWNGRADE-01`, `-REMOVED-01`; NC-21 |
+| R-3 (contract and workflow deadline dedup) | **CLOSED_IN_CODE (Verified)** | Subject ledger; `LIMIT 5000` removed | `P6-SUBJECT-*` (2) |
+| F-1 (localized API errors) | **CLOSED (Verified)**; not a security defect. Server text that looks internal is never shown | Structured error, sanitized parameters, six-language catalogue | 175-check script; P6BR-03, P6BR-15 |
+| Note reminders (TW-019) | **Verified**: private-note confidentiality, tenant scope, no note text in notifications | Canonical note policy; assignee must read the note | test 50 (13); NC-23 |
+| Appointments (TW-020) | **Verified**: tenant scope before filters; 404 on foreign scope; BD-10 grants give no access; conversion under lock | — | test 51 (13); NC-24 |
+| Bulk finance (TW-026) | **Verified**: separate permission, BD-05 tenant selection, one transaction, idempotency, payroll locks on bulk and individual paths, aggregate + per-record audit | — | test 52 (14); NC-25 – NC-29; P6BR-10 – 14 |
+| SEC-35 follow-up (BD-41-C) | Financial mutations of employee records respect the employee and tenant-wide payroll locks; historical global locks unchanged | — | `P6-BULK-LOCK-*`, `P6-FIN-LOCK-INDIVIDUAL-01` |
+| **RR-01 (new)** | **OPEN — release blocker for SEC-16** (rule 7) | `backend/scripts/dr/spaces-sync.mjs` (`upload`, line 129), called by `restore.sh:325`, re-uploads every restored object with `ACL: 'public-read'`. A disaster-recovery restore would re-expose confidential documents and personal images. Pre-existing since the imported snapshot; not fixed (code change needs its own review and authorization) | None; proposed restore test in `67` §7 |
+| **L-1 (new, operational)** | **OPEN — release gate** | `backend/docker-entrypoint.sh` runs `prisma migrate deploy` on every container start unless `SKIP_MIGRATIONS=1`; deploying the image would apply the twelve pending migrations without their preflights | `67` §2.3, §8.4 |
+| **L-2 (new, operational)** | **OPEN** | No production-capable migration tool: the guarded executor, preflight and reconciliation refuse non-loopback hosts | `67` §2.3 |
+
+**Known limitations kept open (not security fixes):** retry of a non-digest e-mail with an unreadable preference has no back-off; the 30 s provider timeout and stale settlement after a recovered outbox claim are untested; a `FAILED` digest run has no operator reset (`60` §10).
+
+**New migrations.** Five Phase 6 migrations are validated **locally only** (`65`). Their production application is not authorized; with SEC-35, TW-006, BD-32, TW-005, TW-021 – TW-023 there are twelve pending migrations (`67` §8). MIG-01 is unchanged.
+
+Zero XFAIL is not sufficient evidence of production readiness.
+
 ### 4.1 Workflow-specific (TW-024) summary
 
 The 12 workflow/pipeline paths (L1–L12) are detailed in `02` § TW-024 and its security addendum. Shared templates (`Workflow.tenantId NULL`) must stay readable and usable by every tenant (decision BD-06), while tenant-specific configuration and candidate execution (assignments, progress, approvals, notes) must be scoped to the owning tenant. Today neither distinction is enforced in production. **Phase 1.2:** both are enforced in code on the branch by the `WorkflowAccessPolicy`, pilot off (`28`, `29`). Global templates stay readable and assignable, and tenants can no longer modify them (BD-06 itself is still pending). Not deployed.

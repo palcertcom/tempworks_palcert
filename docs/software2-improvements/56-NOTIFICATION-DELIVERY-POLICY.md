@@ -98,3 +98,25 @@ Every notification event has exactly one class (`EVENT_CLASS` in `delivery-polic
 ## 9. Global configuration authority (BD-48)
 
 Create, update and delete of global document types, job categories and notification rules, and the global reminder intervals, require `@PlatformOnly('OPERATOR')` in addition to the existing role and permission. A tenant System Admin or HR Manager gets 403 `AUTH.PLATFORM_ADMIN_REQUIRED` and nothing is written (P5-BD48-GLOBAL-CONFIG-01, NC-14). Reads are unchanged. The UI shows these screens read-only to everyone else (`55` §4, browser checks 06–08). Tenant-specific settings (for example the documents ↔ contracts mapping) keep their tenant authorization.
+
+## 10. Phase 6 changes (`62`, `63`; decisions P6-DIGEST-POLICY, P6-NOTIFICATION-SCHEMA, BD-34, BD-35)
+
+Phase 6 changes several rules above. Where this section differs from §3, §6 or §8, this section applies.
+
+| Topic | Rule after Phase 6 | Replaces |
+|---|---|---|
+| Preference decision | `channelDecision` returns `YES`, `NO` or `UNKNOWN` (the read failed). A stored matrix that is present but malformed is `NO` (persistent, fail closed, final for that message). `NO` excludes; `UNKNOWN` never delivers and never consumes a reminder | §8 (fail closed without telling an opt-out from a read failure) |
+| Preference at delivery | Digest: `UNKNOWN` → the outbox row is retried after 15 min, items stay `QUEUED`. Other e-mail (R-3 contract and workflow reminders, note and appointment reminders): `UNKNOWN` → `REVALIDATION_FAILED`, the row stays `PENDING` and is retried on the next worker tick (`24affb2`). Only a readable `NO` cancels with `PREFERENCE_OFF` | §7 "Revalidation" for the preference step |
+| Digest preference | Per row, on that row's own event (`DOCUMENT_EXPIRING_SOON`, `DOCUMENT_EXPIRED`, `DOCUMENT_REJECTED`), in the scheduled digest, Send Me and Send All | "Any digest event enabled" (REV-066) |
+| Scheduled digest content | Only due, previously unsent logical reminders by the BD-37 intervals; one `EMAIL` key per logical reminder in `notification_dedup_ledger` | The daily digest of all visible alerts (REV-067); §6 "the `EMAIL` channel … unused" |
+| Send Me / Send All | Live snapshots that write no ledger key or item. Send All needs **PlatformAdmin SUPER**; it has a durable lock (409 while running) | — |
+| Weekend digest | One durable run per Bratislava day in `notification_digest_runs`; a weekend run becomes eligible at Monday 08:00 Europe/Bratislava. The `system_settings` key `notifications.documentDigestDeferredUntil` is no longer read | §3 (deferral key) |
+| Multi-instance | Claim token and lease on runs and outbox rows, one `RUNNING` run (partial unique index), token-conditional writes; delivery **at least once**, exactly-once not claimed | — |
+| Bounded processing | Scan batches of 500 with a persisted cursor; flush batches of 100 recipients; at most `DOCUMENT_DIGEST_MAX_ITEMS` (50–500, default 200) rows per e-mail | — |
+| Ownership | One rule (`documentOwnerTenant`, `documentReminderSubject`, `reminderStillCurrent`) for the in-app scan, the scheduled digest, the manual digest and delivery. A document whose tenant stamp conflicts with its owner reminds nobody | — |
+| Contract and workflow deadlines (R-3) | Deduplicated in `notification_subject_ledger`; the contract scan's `LIMIT 5000` removed | §6 "Out of scope" |
+| Note reminders (BD-34) | Event `NOTE_REMINDER_DUE`, class `SCHEDULED` (e-mail deferred on weekends; in-app immediate), category `Reminders`; one ledger claim per channel and reminder version; the assignee's eligibility re-checked at delivery; an ineligible reminder is suppressed with a reason, never reassigned; no note text, person name or note id in the content | — |
+| Appointment reminders (BD-35) | Event `APPOINTMENT_REMINDER_DUE`, same path and rules; sent only at the explicitly entered reminder time; content excludes type, location, notes and the person's name | — |
+| Bulk finance (BD-42) | No notification per record in a batch | — |
+
+**Still not done:** public holidays and quiet hours; tenant-specific rules and intervals; recurring reminders; a back-off for non-digest retries; a re-check of the document type and interval configuration at digest delivery (`60` §10). BD-08 (platform recipients) pending.

@@ -149,3 +149,21 @@ Summary (26) after Phase 5:
 - **3 not started or blocked:** TW-019 (BD-34), TW-020 (BD-35) and TW-026 (BD-39 – BD-42).
 
 VERIFIED means the approved acceptance criteria were demonstrated locally. It does **not** mean production ready: the production migrations, the release gates (`36` §10) and final operational validation remain.
+
+## 7. Phase 6 update (`60` – `67`)
+
+Phase 6 implemented the eleven decisions approved on 2026-12-05 (`66`: BD-34, BD-35, BD-39, BD-40, BD-41-C, BD-42, P6-SCHEMA, P6-DOCUMENT-TYPE-SCHEMA, P6-LOCALIZED-ERRORS, P6-DIGEST-POLICY, P6-NOTIFICATION-SCHEMA) and the Phase 5 review corrections REV-066 – REV-071, R-3, R-4 and F-1.
+
+| TW | Status after Phase 6 | Evidence | What remains |
+|---|---|---|---|
+| TW-019 Note reminders | **VERIFIED** (approved scope; migration local only) | `63` Part C; test 50 (13); NC-23; P6BR-01 – 04, 09, 15, 17 | Production migration. Recurring reminders not approved |
+| TW-020 Appointments | **VERIFIED** (approved scope; migration local only) | `63` Part D; test 51 (13); NC-24; P6BR-05 – 09, 17 | Production migration. External calendar not approved |
+| TW-026 Bulk non-attendance transactions | **VERIFIED** (approved scope; migration local only) | `64`; tests 52 (14), 08 (3); NC-25 – NC-29; P6BR-10 – 14, 17 | Production migration; permission synchronization and role assignment; historical global locks (rest of BD-41); CSV import not approved |
+
+Strengthened, not counted again: TW-005 (id references, test 49, NC-22, P6BR-16), TW-016 (stage-template gates use the same references), TW-018 (reminders and appointments move inside the conversion transaction), TW-021 – TW-023 (REV-066 – REV-070, R-3, R-4; test 48).
+
+Summary (26) after Phase 6:
+- **24 VERIFIED:** TW-001 – TW-023 and TW-026. Several are verified for their approved scope only, or with local-only migration validation (TW-005, TW-006, TW-017, TW-019 – TW-023, TW-026).
+- **2 OPERATIONALLY_PENDING:** TW-024 and TW-025 (security closed in code; release gates `36` §11 not yet demonstrated).
+
+VERIFIED means the approved acceptance criteria were demonstrated locally. It does **not** mean production ready. Phase 7 (`67`) is a proposal only and needs independent review and explicit product-owner authorization.
