@@ -30,6 +30,7 @@ import { Checkbox } from '../../components/ui/checkbox';
 import { formatPhoneDisplay } from '../../data/phoneCodes';
 import { getDocumentDisplayName } from '../../utils/documentDisplay';
 import { ProfileNotesList } from '../../components/profile-notes/ProfileNotesList';
+import { ProfileAppointments } from '../../components/appointments/ProfileAppointments';
 import { ProtectedImage } from '../../components/ui/protected-image';
 import { daysUntilExpiry } from '../../utils/documentExpiry';
 
@@ -520,6 +521,7 @@ export function EmployeeProfile() {
               <DollarSign className="w-3 h-3 me-1" />{t('pages:employees.profile.tabs.financial')}
             </TabsTrigger>
           )}
+          <TabsTrigger value="appointments" data-testid="tab-appointments">{t('pages:appointments.tab')}</TabsTrigger>
           <TabsTrigger value="notes">{t('pages:employees.profile.tabs.notes')}</TabsTrigger>
         </TabsList>
 
@@ -1068,6 +1070,10 @@ export function EmployeeProfile() {
         )}
 
         {/* Notes */}
+        <TabsContent value="appointments">
+          <ProfileAppointments ownerType="EMPLOYEE" ownerId={id!} />
+        </TabsContent>
+
         <TabsContent value="notes">
           <ProfileNotesList ownerType="EMPLOYEE" ownerId={id!} canWrite={canEdit('employees')} />
         </TabsContent>

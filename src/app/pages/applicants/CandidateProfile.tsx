@@ -35,6 +35,7 @@ import { DateInput } from '../../components/ui/date-input';
 import { formatPhoneDisplay } from '../../data/phoneCodes';
 import { getDocumentDisplayName } from '../../utils/documentDisplay';
 import { ProfileNotesList } from '../../components/profile-notes/ProfileNotesList';
+import { ProfileAppointments } from '../../components/appointments/ProfileAppointments';
 import { ProtectedImage } from '../../components/ui/protected-image';
 import { daysUntilExpiry } from '../../utils/documentExpiry';
 
@@ -857,6 +858,7 @@ export function CandidateProfile() {
           <TabsTrigger value="history" onClick={loadAgencyHistory}>
             <History className="w-3 h-3 me-1" />{t('pages:applicants.profile.tabs.agencyHistory')}
           </TabsTrigger>
+          <TabsTrigger value="appointments" data-testid="tab-appointments">{t('pages:appointments.tab')}</TabsTrigger>
           <TabsTrigger value="notes">{t('pages:applicants.profile.tabs.notes')}</TabsTrigger>
         </TabsList>
 
@@ -1812,6 +1814,10 @@ export function CandidateProfile() {
         </TabsContent>
 
         {/* Notes */}
+        <TabsContent value="appointments">
+          <ProfileAppointments ownerType="APPLICANT" ownerId={id!} />
+        </TabsContent>
+
         <TabsContent value="notes">
           <ProfileNotesList ownerType="CANDIDATE" ownerId={id!} canWrite={canEdit('applicants')} />
         </TabsContent>

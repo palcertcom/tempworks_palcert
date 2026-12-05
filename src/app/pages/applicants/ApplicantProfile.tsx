@@ -35,6 +35,7 @@ import { DateInput } from '../../components/ui/date-input';
 import { formatPhoneDisplay } from '../../data/phoneCodes';
 import { getDocumentDisplayName } from '../../utils/documentDisplay';
 import { ProfileNotesList } from '../../components/profile-notes/ProfileNotesList';
+import { ProfileAppointments } from '../../components/appointments/ProfileAppointments';
 import { ProtectedImage } from '../../components/ui/protected-image';
 
 const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1').replace('/api/v1', '');
@@ -873,6 +874,7 @@ export function ApplicantProfile() {
           <TabsTrigger value="history" onClick={loadAgencyHistory}>
             <History className="w-3 h-3 me-1" />{t('pages:applicants.profile.tabs.agencyHistory')}
           </TabsTrigger>
+          <TabsTrigger value="appointments" data-testid="tab-appointments">{t('pages:appointments.tab')}</TabsTrigger>
           <TabsTrigger value="notes">{t('pages:applicants.profile.tabs.notes')}</TabsTrigger>
         </TabsList>
 
@@ -1821,6 +1823,10 @@ export function ApplicantProfile() {
         </TabsContent>
 
         {/* Notes */}
+        <TabsContent value="appointments">
+          <ProfileAppointments ownerType="APPLICANT" ownerId={id!} />
+        </TabsContent>
+
         <TabsContent value="notes">
           <ProfileNotesList ownerType="APPLICANT" ownerId={id!} canWrite={canEdit('applicants')} />
         </TabsContent>

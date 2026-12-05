@@ -27,6 +27,7 @@ import {
   Wrench,
   Factory,
   Globe,
+  CalendarClock,
 } from 'lucide-react';
 import { cn } from '../ui/utils';
 import { useAuthContext } from '../../contexts/AuthContext';
@@ -45,6 +46,8 @@ interface NavItem {
   labelKey: string;
   path: string;
   permission: string | null;
+  /** Visible with ANY of these permissions (instead of `permission`). */
+  anyPermission?: string[];
   roles?: string[];
   /** Hide this item for users whose role is in this list, regardless of permissions. */
   hideForRoles?: string[];
@@ -69,6 +72,8 @@ const allNavigationItems: NavItem[] = [
   { icon: UserCheck,       labelKey: 'candidates',          path: '/dashboard/candidates',       permission: 'applicants:read' },
   { icon: Users,           labelKey: 'employees',           path: '/dashboard/employees',        permission: 'employees:read' },
   { icon: ClipboardList,   labelKey: 'attendanceSheets',    path: '/dashboard/attendance',       permission: 'attendance:read' },
+  // Phase 6 (TW-020): appointments of candidates / applicants and employees.
+  { icon: CalendarClock,   labelKey: 'appointments',        path: '/dashboard/appointments',     permission: null, anyPermission: ['employees:read', 'applicants:read'], hideForRoles: AGENCY_ROLES },
   {
     icon: Truck, labelKey: 'vehicles', path: '/dashboard/vehicles', permission: 'vehicles:read',
     children: [
@@ -146,6 +151,7 @@ export function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
     // Role-based blocklist takes precedence — agency users must never see
     // internal-only items (e.g. Leads) even if their permission set allows it.
     if (item.hideForRoles && item.hideForRoles.includes(userRole)) return false;
+    if (item.anyPermission) return isAdmin || item.anyPermission.some((p) => permissions.includes(p));
     if (!item.permission) {
       // No permission gate — respect the role allow-list when present so
       // entries like "Tenant Members" can be limited to System Admin.

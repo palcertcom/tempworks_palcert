@@ -2995,3 +2995,98 @@ export const noteRemindersApi = {
   history: (id: string) =>
     apiFetch<NoteReminderEvent[]>(`/profile-notes/reminders/${encodeURIComponent(id)}/history`),
 };
+
+/**
+ * Phase 6 (TW-020 / BD-35): appointments of candidates / applicants and
+ * employees. One Europe/Bratislava date and time, one responsible user,
+ * one optional explicit reminder. The server decides every permission.
+ */
+export type AppointmentOwnerType = 'APPLICANT' | 'EMPLOYEE';
+export type AppointmentStatus = 'SCHEDULED' | 'COMPLETED' | 'CANCELLED';
+export interface AppointmentUser { id: string; firstName?: string | null; lastName?: string | null }
+export interface AppointmentReminderInfo {
+  at: string; localDate: string; localTime: string; timeZone: string;
+  state: 'PENDING' | 'SENT' | 'SUPPRESSED' | 'NOT_SENT';
+  deliveredAt: string | null; suppressedReason: string | null;
+}
+export interface Appointment {
+  id: string;
+  ownerType: AppointmentOwnerType;
+  ownerId: string;
+  applicantId: string | null;
+  employeeId: string | null;
+  person: { id: string; firstName?: string | null; lastName?: string | null; isCandidate?: boolean } | null;
+  type: string;
+  typeDetail: string | null;
+  startsAt: string;
+  localDate: string;
+  localTime: string;
+  timeZone: string;
+  location: string | null;
+  notes: string | null;
+  responsible: AppointmentUser | null;
+  status: AppointmentStatus;
+  version: number;
+  reminder: AppointmentReminderInfo | null;
+  createdBy: AppointmentUser | null;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+  convertedAt: string | null;
+  overdue: boolean;
+  canEdit: boolean;
+}
+export interface VisaAppointmentEntry {
+  source: 'VISA'; visaId: string; visaType: string; visaStatus: string; appointmentDate: string; embassy: string | null;
+}
+export interface AppointmentEvent {
+  id: string;
+  action: 'CREATED' | 'UPDATED' | 'RESCHEDULED' | 'REASSIGNED' | 'COMPLETED' | 'CANCELLED' | 'CONVERTED' | 'REMINDER_DISPATCHED' | 'REMINDER_SUPPRESSED';
+  version: number;
+  createdAt: string;
+  actor: AppointmentUser | null;
+  details: Record<string, any> | null;
+}
+export interface AppointmentInput {
+  type: string;
+  typeDetail?: string | null;
+  date: string;
+  time: string;
+  disambiguation?: ReminderDisambiguation;
+  location?: string | null;
+  notes?: string | null;
+  responsibleUserId: string;
+  reminderDate?: string;
+  reminderTime?: string;
+  reminderDisambiguation?: ReminderDisambiguation;
+}
+export interface AppointmentListQuery {
+  ownerType?: AppointmentOwnerType; ownerId?: string; from?: string; to?: string; type?: string; status?: string;
+  responsibleUserId?: string; search?: string; page?: number; limit?: number;
+}
+
+export const appointmentsApi = {
+  list: (q: AppointmentListQuery) => {
+    const sp = new URLSearchParams();
+    for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== null && v !== '') sp.set(k, String(v));
+    return apiFetch<{ data: Appointment[]; total: number; page: number; limit: number; totalPages: number }>(`/appointments?${sp.toString()}`);
+  },
+  types: () => apiFetch<{ types: string[]; timeZone: string }>('/appointments/types'),
+  forPerson: (ownerType: AppointmentOwnerType, ownerId: string) =>
+    apiFetch<{ appointments: Appointment[]; visaAppointments: VisaAppointmentEntry[]; canCreate: boolean }>(
+      `/appointments/person?ownerType=${encodeURIComponent(ownerType)}&ownerId=${encodeURIComponent(ownerId)}`),
+  responsibleOptions: (ownerType?: AppointmentOwnerType, ownerId?: string) =>
+    apiFetch<AppointmentUser[]>(`/appointments/responsible-options${ownerType && ownerId ? `?ownerType=${encodeURIComponent(ownerType)}&ownerId=${encodeURIComponent(ownerId)}` : ''}`),
+  create: (data: AppointmentInput & { ownerType: AppointmentOwnerType; ownerId: string; idempotencyKey: string }) =>
+    apiFetch<Appointment>('/appointments', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id: string, data: Partial<AppointmentInput> & { version: number; clearReminder?: boolean }) =>
+    apiFetch<Appointment>(`/appointments/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  complete: (id: string, version?: number) =>
+    apiFetch<Appointment>(`/appointments/${encodeURIComponent(id)}/complete`, { method: 'POST', body: JSON.stringify({ version }) }),
+  cancel: (id: string, data: { reason?: string; version?: number }) =>
+    apiFetch<Appointment>(`/appointments/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: JSON.stringify(data) }),
+  history: (id: string) =>
+    apiFetch<AppointmentEvent[]>(`/appointments/${encodeURIComponent(id)}/history`),
+};

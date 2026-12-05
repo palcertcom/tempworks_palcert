@@ -10,6 +10,7 @@ import { EmployeeTrainingHistory } from './pages/employees/EmployeeTrainingHisto
 import { EmployeeComplianceTimeline } from './pages/employees/EmployeeComplianceTimeline';
 import { EmployeePerformanceReview } from './pages/employees/EmployeePerformanceReview';
 import { ApplicantsList } from './pages/applicants/ApplicantsList';
+import { AppointmentsList } from './pages/appointments/AppointmentsList';
 import { CandidatesList } from './pages/applicants/CandidatesList';
 import { ApplicantProfile } from './pages/applicants/ApplicantProfile';
 import { CandidateProfile } from './pages/applicants/CandidateProfile';
@@ -184,6 +185,9 @@ export const router = createBrowserRouter([
       { path: 'workflows/:id', Component: WorkflowBoardPage },
       { path: 'workflows/stage/:stageId', Component: WorkflowStageDetailsPage },
       { path: 'settings/workflows/:id', Component: WorkflowSettingsPage },
+
+      // Phase 6 (TW-020): appointments
+      { path: 'appointments', Component: AppointmentsList },
 
       // Workflow routes
       { path: 'workflow', Component: WorkflowOverview },

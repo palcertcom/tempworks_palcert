@@ -394,5 +394,33 @@
     "TOO_MANY": "Bu notta zaten en fazla {{max}} açık hatırlatıcı var.",
     "NOTHING_TO_CHANGE": "Hiçbir şey değiştirilmedi.",
     "REASON_TOO_LONG": "Neden en fazla {{max}} karakter olabilir."
+  },
+  "appointment": {
+    "NOT_FOUND": "Randevu bulunamadı.",
+    "OWNER_NOT_FOUND": "Kişi bulunamadı.",
+    "OWNER_TYPE_INVALID": "Kişi türü geçersiz.",
+    "OWNER_REQUIRED": "Bir kişi seçin.",
+    "TYPE_INVALID": "Bir randevu türü seçin.",
+    "NOT_PERMITTED": "Bu randevu işlemini yapma yetkiniz yok.",
+    "TIME_INVALID": "Geçerli bir tarih ve saat girin.",
+    "TIME_NONEXISTENT": "Saatler ileri alındığı için bu saat o gün Europe/Bratislava saatinde yoktur. Başka bir saat seçin.",
+    "TIME_AMBIGUOUS": "Saatler geri alındığı için bu saat o gün Europe/Bratislava saatinde iki kez yaşanır. İlkini veya ikincisini seçin.",
+    "TIME_IN_PAST": "Randevu gelecekte olmalıdır.",
+    "TIME_TOO_FAR": "Bir randevu en fazla {{maxYears}} yıl sonrası için planlanabilir.",
+    "REMINDER_TIME_INVALID": "Geçerli bir hatırlatma tarihi ve saati girin.",
+    "REMINDER_TIME_NONEXISTENT": "Saatler ileri alındığı için bu saat o gün Europe/Bratislava saatinde yoktur. Başka bir saat seçin.",
+    "REMINDER_TIME_AMBIGUOUS": "Saatler geri alındığı için bu saat o gün Europe/Bratislava saatinde iki kez yaşanır. İlkini veya ikincisini seçin.",
+    "REMINDER_IN_PAST": "Hatırlatma zamanı gelecekte olmalıdır.",
+    "REMINDER_AFTER_START": "Hatırlatma, randevu saatinde veya öncesinde olmalıdır.",
+    "RESPONSIBLE_INVALID": "Sorumlu kişi olarak aktif bir kullanıcı seçin.",
+    "RESPONSIBLE_NOT_AUTHORIZED": "Seçilen kullanıcı bu kişiyi göremediği için randevudan sorumlu olamaz.",
+    "TENANT_REQUIRED": "Randevular yalnızca bir kuruluş içinde kullanılabilir. Bir kuruluş seçip tekrar deneyin.",
+    "CHANGED": "Randevu başka biri tarafından değiştirildi. Yeniden yükleyip tekrar deneyin.",
+    "ALREADY_CLOSED": "Bu randevu zaten tamamlandı veya iptal edildi.",
+    "NOTHING_TO_CHANGE": "Hiçbir şey değiştirilmedi.",
+    "REASON_TOO_LONG": "Neden en fazla {{max}} karakter olabilir.",
+    "DUPLICATE": "Bu kişinin bu saatte bu türde zaten bir randevusu var.",
+    "IDEMPOTENCY_KEY_REUSED": "Bu istek zaten farklı bir randevu için kullanıldı. Formu kapatıp tekrar deneyin.",
+    "CONVERSION_TENANT_CONFLICT": "Bu adayın bir randevusu başka bir kuruluşa ait. Dönüştürme reddedildi ve hiçbir şey değiştirilmedi."
   }
 }
