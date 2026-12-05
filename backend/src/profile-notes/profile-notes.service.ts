@@ -96,7 +96,8 @@ export class ProfileNotesService {
     private readonly storage: StorageService,
   ) {}
 
-  private async assertCapability(caller: any, ownerType: string, action: NoteAction, db: any = this.prisma): Promise<void> {
+  /** Also used by note reminders (Phase 6, TW-019). */
+  async assertCapability(caller: any, ownerType: string, action: NoteAction, db: any = this.prisma): Promise<void> {
     const permission = `${ownerModule(ownerType)}:${action}`;
     if (caller?.role === 'System Admin') return;
     const effective = await resolveEffectivePermissions(db, caller);
@@ -131,7 +132,8 @@ export class ProfileNotesService {
    * author or an owning-tenant admin. Private notes the caller may not read
    * are 404; a readable note the caller may not modify is 403.
    */
-  private async liveNoteFor(caller: any, id: string, action: NoteAction, db: any = this.prisma): Promise<any> {
+  /** Also used by note reminders (Phase 6, TW-019). */
+  async liveNoteFor(caller: any, id: string, action: NoteAction, db: any = this.prisma): Promise<any> {
     const note: any = await db.profileNote.findFirst({ where: { id, deletedAt: null } });
     if (!note) throw noteNotFound();
     let ownerTenant: string | null;
