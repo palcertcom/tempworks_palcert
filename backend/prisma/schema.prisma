@@ -1773,19 +1773,25 @@ model AttendanceLockedPeriod {
 
   lockedBy User? @relation("AttendanceLockedBy", fields: [lockedById], references: [id])
 
-  // Phase 2.49 — per-tenant payroll locks. NULL retained for legacy
-  // global rows. The composite `@@unique([tenantId, year, month])` permits
-  // multiple NULL-tenant rows per (year, month) under standard NULLS
-  // DISTINCT semantics; the pre-2.49 invariant "one GLOBAL lock per
-  // (year, month)" is preserved by a partial unique index defined in
-  // the migration SQL: `(year, month) WHERE tenantId IS NULL`.
+  // Phase 2.49 — per-tenant payroll locks. NULL retained for legacy rows.
   tenantId   String?
-  // Phase 2C (#33) — per-employee lock. NULL = legacy/global lock
-  // covering every employee for (tenantId, year, month). New locks
-  // should be employee-specific. isPeriodLocked() ORs the two paths.
+  // Phase 2C (#33) — per-employee lock. NULL = tenant-wide (tenantId set)
+  // or legacy global (tenantId NULL) record.
   employeeId String?
 
-  @@unique([tenantId, year, month], map: "attendance_locked_periods_tenant_year_month_key")
+  // Phase 3 (SEC-35, BD-41-A) — uniqueness is defined by three PARTIAL
+  // unique indexes in migration saas_sec35_attendance_lock_isolation
+  // (Prisma cannot express partial indexes, so they are not declared here):
+  //   attendance_locked_periods_employee_month_uq
+  //     ("employeeId", year, month) WHERE "employeeId" IS NOT NULL
+  //   attendance_locked_periods_tenant_month_uq
+  //     ("tenantId", year, month) WHERE "employeeId" IS NULL AND "tenantId" IS NOT NULL
+  //   attendance_locked_periods_legacy_global_month_uq
+  //     (year, month) WHERE "employeeId" IS NULL AND "tenantId" IS NULL
+  // The former @@unique([tenantId, year, month]) is removed: it allowed only
+  // one lock per tenant and month, so several employees of one tenant could
+  // not be locked in the same month.
+  @@index([tenantId, year, month], map: "attendance_locked_periods_tenant_year_month_idx")
   @@index([tenantId])
   @@index([year, month])
   @@index([employeeId])

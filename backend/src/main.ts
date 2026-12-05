@@ -245,10 +245,11 @@ async function runStartupMigrations(attempt = 1) {
         "reason"     text
       )
     `);
-    await client.query(`
-      CREATE UNIQUE INDEX IF NOT EXISTS "attendance_locked_periods_year_month_key"
-        ON "attendance_locked_periods"("year", "month")
-    `);
+    // Phase 3 (SEC-35): the boot no longer (re)creates the pre-2.49 global
+    // UNIQUE (year, month) index. It allowed one lock per month across ALL
+    // tenants and employees, and recreating it on every boot silently undid
+    // migration saas_phase249 and the SEC-35 index set. Lock uniqueness is
+    // owned by migration saas_sec35_attendance_lock_isolation only.
     await client.query(`
       CREATE INDEX IF NOT EXISTS "attendance_locked_periods_year_month_idx"
         ON "attendance_locked_periods"("year", "month")

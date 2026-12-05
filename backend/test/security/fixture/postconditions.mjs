@@ -62,6 +62,11 @@ export const TABLE_AREAS = Object.freeze({
 });
 
 const t = (table) => ({ what: `table ${table} exists`, sql: `SELECT to_regclass('public.${table}') IS NOT NULL AS ok` });
+const sec35Index = (name, tail) => ({
+  what: `unique index ${name} ${tail}`,
+  sql: `SELECT EXISTS (SELECT 1 FROM pg_indexes WHERE tablename = 'attendance_locked_periods' AND indexname = '${name}'
+          AND indexdef LIKE 'CREATE UNIQUE INDEX%' AND regexp_replace(indexdef, '^.* USING btree ', '') = '${tail.replace(/'/g, "''")}') AS ok`,
+});
 const col = (table, column) => ({ what: `column ${table}."${column}" exists`, sql: `SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = '${table}' AND column_name = '${column}') AS ok` });
 
 export const AREA_PRECONDITIONS = Object.freeze({
@@ -71,7 +76,16 @@ export const AREA_PRECONDITIONS = Object.freeze({
   workflow: [t('workflows'), t('workflow_stages'), t('workflow_stage_users'), t('candidate_workflow_assignments'), t('candidate_stage_progress'),
     t('candidate_stage_approvals'), t('candidate_stage_notes'), t('employee_workflow_assignments'), t('employee_stage_approvals'), t('stage_templates'), t('employee_stages')],
   notifications: [t('notifications'), t('notification_preferences')],
-  attendance: [t('attendance_records'), t('attendance_locked_periods'), col('attendance_locked_periods', 'tenantId')],
+  attendance: [t('attendance_records'), t('attendance_locked_periods'), col('attendance_locked_periods', 'tenantId'),
+    // Phase 3 (SEC-35): the corrected lock uniqueness (migration saas_sec35_attendance_lock_isolation).
+    sec35Index('attendance_locked_periods_employee_month_uq', '("employeeId", year, month) WHERE ("employeeId" IS NOT NULL)'),
+    sec35Index('attendance_locked_periods_tenant_month_uq', '("tenantId", year, month) WHERE (("employeeId" IS NULL) AND ("tenantId" IS NOT NULL))'),
+    sec35Index('attendance_locked_periods_legacy_global_month_uq', '(year, month) WHERE (("employeeId" IS NULL) AND ("tenantId" IS NULL))'),
+    { what: 'no other unique index on attendance_locked_periods (pre-SEC-35 tenant-month / global-month uniques absent)',
+      sql: `SELECT NOT EXISTS (SELECT 1 FROM pg_index x JOIN pg_class c ON c.oid = x.indexrelid
+              WHERE x.indrelid = 'attendance_locked_periods'::regclass AND x.indisunique AND NOT x.indisprimary
+                AND c.relname NOT IN ('attendance_locked_periods_employee_month_uq', 'attendance_locked_periods_tenant_month_uq',
+                                      'attendance_locked_periods_legacy_global_month_uq')) AS ok` }],
   'recycle-bin': [col('documents', 'deletedAt')],
   compliance: [t('compliance_alerts')],
   'profile-notes': [t('profile_notes')],
