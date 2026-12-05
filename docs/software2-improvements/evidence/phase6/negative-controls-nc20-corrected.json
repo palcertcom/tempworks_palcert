@@ -1,0 +1,96 @@
+{
+  "startedAt": "2026-12-05T13:01:48.892Z",
+  "controls": [
+    {
+      "id": "NC-20",
+      "priority": "incorrect document ownership",
+      "gate": "a reminder follows the authoritative owner tenant; a document stamped with another tenant reminds nobody (REV-070)",
+      "mutation": "the document's own tenant stamp wins over its owner",
+      "mutatedFiles": [
+        "dist/src/notifications/document-reminder-eligibility.js"
+      ],
+      "testFiles": [
+        "48-phase6-notification-reliability.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-DIGEST-REVALIDATE-01"
+      ],
+      "caughtBy": [
+        "P6-DIGEST-REVALIDATE-01"
+      ],
+      "caughtHow": [
+        "P6-DIGEST-REVALIDATE-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-DIGEST-REVALIDATE-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-DIGEST-REVALIDATE-01:ASSERTION",
+      "counts": {
+        "PASS": 17,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P6-DIGEST-REVALIDATE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [OWNER_MOVED] SENT:"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 118
+    },
+    {
+      "id": "NC-30",
+      "priority": "incorrect document ownership (in-app scanner)",
+      "gate": "the in-app expiry scanner reminds only the authoritative owner tenant; a foreign-stamped document reminds nobody (REV-070)",
+      "mutation": "the document's own tenant stamp wins over its owner AND the in-app audience-tenant guard is removed",
+      "mutatedFiles": [
+        "dist/src/notifications/document-reminder-eligibility.js",
+        "dist/src/notifications/notifications.service.js"
+      ],
+      "testFiles": [
+        "48-phase6-notification-reliability.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-INAPP-OWNERSHIP-01"
+      ],
+      "caughtBy": [],
+      "caughtHow": [],
+      "evidence": [],
+      "verdict": "NOT_CAUGHT",
+      "verdictReason": "every guarding test still passes",
+      "counts": {
+        "PASS": 17,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P6-DIGEST-REVALIDATE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [OWNER_MOVED] SENT:"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 117
+    }
+  ],
+  "restored": {
+    "testFiles": [
+      "48-phase6-notification-reliability.test.mjs"
+    ],
+    "counts": {
+      "PASS": 18
+    },
+    "notPassing": [],
+    "loadFailures": 0,
+    "green": true
+  },
+  "finishedAt": "2026-12-05T13:07:41.447Z"
+}
