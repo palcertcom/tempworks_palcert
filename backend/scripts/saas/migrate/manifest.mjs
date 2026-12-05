@@ -203,4 +203,48 @@ export const MANIFEST = {
       return blockers;
     },
   },
+  saas_twp6_4_appointments: {
+    // Additive: two new tables; tenants, applicants, employees and users are
+    // only referenced (their rows must be unchanged; visas.appointmentDate is
+    // never touched); no data is written.
+    touches: ['tenants', 'applicants', 'employees', 'users'],
+    objects: {
+      tables: ['appointments', 'appointment_events'],
+      indexes: ['appointments_tenantId_startsAt_idx', 'appointments_applicantId_idx', 'appointments_employeeId_idx',
+        'appointments_responsibleUserId_status_idx', 'appointments_status_reminderAt_idx', 'appointments_idempotency_key',
+        'appointment_events_appointmentId_createdAt_idx'],
+      constraints: [
+        ['appointments', 'appointments_chk'],
+        ['appointments', 'appointments_tenantId_fkey'],
+        ['appointments', 'appointments_applicantId_fkey'],
+        ['appointments', 'appointments_employeeId_fkey'],
+        ['appointments', 'appointments_responsibleUserId_fkey'],
+        ['appointments', 'appointments_createdById_fkey'],
+        ['appointment_events', 'appointment_events_chk'],
+        ['appointment_events', 'appointment_events_appointmentId_fkey'],
+      ],
+    },
+    async preflight(c) {
+      const blockers = [];
+      for (const t of ['tenants', 'applicants', 'employees', 'users']) {
+        if (!(await tableExists(c, t))) blockers.push({ code: 'DEPENDENCY_MISSING', object: t });
+      }
+      // Rows already present (a partial earlier attempt) must satisfy the CHECK.
+      const cols = ['ownerType', 'applicantId', 'employeeId', 'status', 'version', 'completedAt', 'completedById', 'cancelledAt', 'cancelledById', 'reminderVersion', 'reminderDispatchedVersion'];
+      let shaped = await tableExists(c, 'appointments');
+      for (const k of cols) if (shaped && !(await columnExists(c, 'appointments', k))) shaped = false;
+      if (shaped) {
+        const bad = await one(c, `SELECT count(*)::int n FROM "appointments"
+          WHERE "ownerType" NOT IN ('APPLICANT','EMPLOYEE')
+             OR ("ownerType" = 'APPLICANT' AND ("applicantId" IS NULL OR "employeeId" IS NOT NULL))
+             OR ("ownerType" = 'EMPLOYEE' AND "employeeId" IS NULL)
+             OR "status" NOT IN ('SCHEDULED','COMPLETED','CANCELLED') OR "version" < 1 OR "reminderVersion" < 1
+             OR ("reminderDispatchedVersion" IS NOT NULL AND ("reminderDispatchedVersion" < 1 OR "reminderDispatchedVersion" > "reminderVersion"))
+             OR (("status" = 'COMPLETED') <> ("completedAt" IS NOT NULL AND "completedById" IS NOT NULL))
+             OR (("status" = 'CANCELLED') <> ("cancelledAt" IS NOT NULL AND "cancelledById" IS NOT NULL))`);
+        if (bad.n) blockers.push({ code: 'APPOINTMENTS_VIOLATE_CHECK', object: 'appointments', count: bad.n });
+      }
+      return blockers;
+    },
+  },
 };

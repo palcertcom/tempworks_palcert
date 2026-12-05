@@ -34,7 +34,7 @@ if (EVDIR) mkdirSync(EVDIR, { recursive: true });
 const P4 = ['saas_tw006_contract_termination_document', 'saas_bd32_unified_profile_notes', 'saas_tw005_document_procurement'];
 const P5 = ['saas_tw021_notification_delivery_controls', 'saas_tw022_expiry_reminder_intervals', 'saas_tw023_document_notification_mute'];
 // Phase 6: additive, each depends on the Phase 5 notification ledger.
-const P6 = ['saas_twp6_1_notification_reliability', 'saas_twp6_2_document_requirement_refs', 'saas_twp6_3_note_reminders'];
+const P6 = ['saas_twp6_1_notification_reliability', 'saas_twp6_2_document_requirement_refs', 'saas_twp6_3_note_reminders', 'saas_twp6_4_appointments'];
 const ALL = [...P4, ...P5, ...P6];
 const N = ALL.length;
 const PRE_P4_REV = '3802023';
@@ -109,6 +109,7 @@ async function seed(c) {
   await insert(c, 'employees', { id: ID('emp-1'), agencyId: ID('agency-A'), tenantId: ID('tenant-A'), email: 'emp1@p5val.example.invalid' });
   for (const d of ['D1', 'D2']) await insert(c, 'documents', { id: ID(d), documentTypeId: ID('DT1'), entityType: 'EMPLOYEE', entityId: ID('emp-1'), uploadedById: ID('UA'), status: 'VERIFIED', tenantId: ID('tenant-A') });
   await insert(c, 'employment_contracts', { id: ID('K1'), employeeId: ID('emp-1'), documentId: ID('D1'), tenantId: ID('tenant-A') });
+  await insert(c, 'applicants', { id: ID('app-1'), agencyId: ID('agency-A'), tenantId: ID('tenant-A'), email: 'app1@p5val.example.invalid' });
   await insert(c, 'profile_notes', { id: ID('N1'), ownerType: 'EMPLOYEE', ownerId: ID('emp-1'), text: 'synthetic note', createdById: ID('UA'), tenantId: ID('tenant-A') });
   await insert(c, 'profile_note_attachments', { id: ID('NA1'), noteId: ID('N1') });
   await insert(c, 'system_settings', { id: ID('S1'), key: 'p5val.unrelated', value: 'x', category: 'p5val' });
@@ -311,6 +312,40 @@ async function main() {
         check('C9', 'reminder history: an event accepted; unknown action / version 0 refused (23514); unknown reminder refused (23503)',
           await ev({}) === null && await ev({ action: 'REOPENED' }) === '23514' && await ev({ version: 0 }) === '23514' && await ev({ reminderId: 'p6val-missing' }) === '23503');
         check('C9', 'reminder: a reminder with history cannot be hard-deleted (23503, RESTRICT)', await err(`DELETE FROM profile_note_reminders WHERE id = $1`, [remId]) === '23503');
+        // C10: Phase 6 appointments (TW-020)
+        const appt = (o) => {
+          const r = { tenantId: ID('tenant-A'), ownerType: 'APPLICANT', applicantId: ID('app-1'), type: 'MEDICAL_EXAMINATION', startsAt: '2027-03-01 08:00',
+            localDate: '2027-03-01', localTime: '09:00', responsibleUserId: ID('UA'), createdById: ID('UA'), ...o };
+          const k = Object.keys(r);
+          return err(`INSERT INTO appointments (id, ${k.map((x) => `"${x}"`).join(', ')}) VALUES (gen_random_uuid()::text, ${k.map((_, i) => `$${i + 1}`).join(', ')})`, k.map((x) => r[x]));
+        };
+        check('C10', 'appointment: applicant and employee appointments accepted', await appt({}) === null && await appt({ ownerType: 'EMPLOYEE', applicantId: null, employeeId: ID('emp-1') }) === null);
+        check('C10', 'appointment: owner type / owner columns mismatch refused (23514)',
+          await appt({ ownerType: 'EMPLOYEE' }) === '23514' && await appt({ employeeId: ID('emp-1') }) === '23514' && await appt({ ownerType: 'PERSON' }) === '23514'
+          && await appt({ convertedAt: '2027-01-01' }) === '23514' && await appt({ ownerType: 'EMPLOYEE', applicantId: null, employeeId: ID('emp-1'), convertedAt: '2027-01-01' }) === '23514');
+        check('C10', 'appointment: malformed type, over-long detail / location / notes refused (23514)',
+          await appt({ type: 'medical' }) === '23514' && await appt({ typeDetail: 'x'.repeat(121) }) === '23514' && await appt({ location: 'x'.repeat(201) }) === '23514' && await appt({ notes: 'x'.repeat(2001) }) === '23514');
+        check('C10', 'appointment: unknown status, version 0, COMPLETED / CANCELLED without attribution, a reason when not cancelled refused (23514)',
+          await appt({ status: 'NO_SHOW' }) === '23514' && await appt({ version: 0 }) === '23514' && await appt({ status: 'COMPLETED' }) === '23514'
+          && await appt({ status: 'CANCELLED', cancelledAt: '2027-01-01' }) === '23514' && await appt({ cancelReason: 'x' }) === '23514');
+        check('C10', 'appointment: malformed local values and another time zone refused (23514)',
+          await appt({ localDate: '1.3.2027' }) === '23514' && await appt({ localTime: '9:00' }) === '23514' && await appt({ timeZone: 'UTC' }) === '23514');
+        check('C10', 'appointment: a reminder needs both local values, may not follow the start, and is dispatched within its version (23514)',
+          await appt({ reminderAt: '2027-02-28 08:00' }) === '23514' && await appt({ reminderAt: '2027-03-02 08:00', reminderLocalDate: '2027-03-02', reminderLocalTime: '09:00' }) === '23514'
+          && await appt({ reminderDispatchedVersion: 2 }) === '23514' && await appt({ reminderSuppressedAt: '2027-01-01' }) === '23514'
+          && await appt({ reminderAt: '2027-02-28 08:00', reminderLocalDate: '2027-02-28', reminderLocalTime: '09:00' }) === null);
+        check('C10', 'appointment: one idempotency key per (tenant, creator) (23505); short keys refused (23514)',
+          await appt({ idempotencyKey: 'p6val-key-0001' }) === null && await appt({ idempotencyKey: 'p6val-key-0001' }) === '23505' && await appt({ idempotencyKey: 'short' }) === '23514');
+        check('C10', 'appointment: unknown tenant / applicant / employee / responsible user refused (FK 23503)',
+          await appt({ tenantId: 'p6val-missing' }) === '23503' && await appt({ applicantId: 'p6val-missing' }) === '23503'
+          && await appt({ ownerType: 'EMPLOYEE', applicantId: null, employeeId: 'p6val-missing' }) === '23503' && await appt({ responsibleUserId: 'p6val-missing' }) === '23503');
+        const apptId = (await c.query(`SELECT id FROM appointments WHERE "applicantId" = $1 LIMIT 1`, [ID('app-1')])).rows[0].id;
+        check('C10', 'appointment: the applicant, the employee and the responsible user cannot be hard-deleted (23503, RESTRICT)',
+          await err(`DELETE FROM applicants WHERE id = $1`, [ID('app-1')]) === '23503' && await err(`DELETE FROM employees WHERE id = $1`, [ID('emp-1')]) === '23503');
+        const aev = (o) => err(`INSERT INTO appointment_events (id, "appointmentId", action, version) VALUES (gen_random_uuid()::text, $1, $2, $3)`, [o.appointmentId ?? apptId, o.action ?? 'CREATED', o.version ?? 1]);
+        check('C10', 'appointment history: an event accepted; unknown action / version 0 refused (23514); unknown appointment refused (23503)',
+          await aev({}) === null && await aev({ action: 'DELETED' }) === '23514' && await aev({ version: 0 }) === '23514' && await aev({ appointmentId: 'p6val-missing' }) === '23503');
+        check('C10', 'appointment: an appointment with history cannot be hard-deleted (23503, RESTRICT)', await err(`DELETE FROM appointments WHERE id = $1`, [apptId]) === '23503');
         await c.query('ROLLBACK');
       });
       // C5: concurrency on the ledger key (20 parallel connections, ON CONFLICT DO NOTHING)
@@ -389,6 +424,8 @@ async function main() {
       ['X18', P6[1], `CREATE TABLE document_requirement_refs (id TEXT PRIMARY KEY, "sourceKind" TEXT NOT NULL, "sourceId" TEXT NOT NULL, extra TEXT)`],
       ['X19', P6[1], `CREATE TABLE document_requirement_refs (id TEXT NOT NULL, "sourceKind" TEXT NOT NULL, "sourceId" TEXT NOT NULL, "jobTypeId" TEXT, "jobAdId" TEXT, "stageTemplateId" TEXT, "documentTypeId" TEXT, resolution TEXT NOT NULL, "unresolvedKey" TEXT, "legacyValue" TEXT, origin TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0, "createdById" TEXT, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT document_requirement_refs_pkey PRIMARY KEY (id)); ALTER TABLE document_requirement_refs ADD CONSTRAINT "document_requirement_refs_documentTypeId_fkey" FOREIGN KEY ("documentTypeId") REFERENCES document_types(id) ON DELETE CASCADE`],
       ['X20', P6[2], `CREATE TABLE profile_note_reminders (id TEXT PRIMARY KEY, "noteId" TEXT NOT NULL, extra TEXT)`],
+      ['X22', P6[3], `CREATE TABLE appointments (id TEXT PRIMARY KEY, "tenantId" TEXT NOT NULL, extra TEXT)`],
+      ['X23', P6[3], `CREATE TABLE appointment_events (id TEXT PRIMARY KEY, "appointmentId" TEXT NOT NULL, action TEXT NOT NULL, "actorId" TEXT, version INTEGER NOT NULL, details JSONB, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP); ALTER TABLE appointment_events ADD CONSTRAINT "appointment_events_chk" CHECK (action <> '')`],
       ['X21', P6[2], `CREATE TABLE profile_note_reminders (id TEXT NOT NULL, "noteId" TEXT NOT NULL, "tenantId" TEXT NOT NULL, "assigneeId" TEXT NOT NULL, "remindAt" TIMESTAMP(3) NOT NULL, "localDate" TEXT NOT NULL, "localTime" TEXT NOT NULL, "timeZone" TEXT NOT NULL DEFAULT 'Europe/Bratislava', status TEXT NOT NULL DEFAULT 'SCHEDULED', version INTEGER NOT NULL DEFAULT 1, "dispatchedVersion" INTEGER, "deliveredAt" TIMESTAMP(3), "suppressedAt" TIMESTAMP(3), "suppressedReason" TEXT, "createdById" TEXT NOT NULL, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedById" TEXT, "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "completedById" TEXT, "completedAt" TIMESTAMP(3), "cancelledById" TEXT, "cancelledAt" TIMESTAMP(3), "cancelReason" TEXT, CONSTRAINT profile_note_reminders_pkey PRIMARY KEY (id)); ALTER TABLE profile_note_reminders ADD CONSTRAINT "profile_note_reminders_noteId_fkey" FOREIGN KEY ("noteId") REFERENCES profile_notes(id) ON DELETE CASCADE`],
       ['X15', P5[0], `CREATE TABLE notification_dedup_ledger (id TEXT NOT NULL, "tenantKey" TEXT NOT NULL, "recipientUserId" TEXT NOT NULL, "documentId" TEXT NOT NULL, "expiryLifecycle" TEXT NOT NULL, "eventType" TEXT NOT NULL, "intervalDays" INTEGER NOT NULL, channel TEXT NOT NULL, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT notification_dedup_ledger_pkey PRIMARY KEY (id)); ALTER TABLE notification_dedup_ledger ADD CONSTRAINT notification_dedup_ledger_extra_chk CHECK ("intervalDays" > 1000)`],
     ];
@@ -460,6 +497,8 @@ async function main() {
           `DELETE FROM document_requirement_refs WHERE id = 'p6val-REF1'`],
         [P6[2], `INSERT INTO profile_note_reminders (id, "noteId", "tenantId", "assigneeId", "createdById", "remindAt", "localDate", "localTime") VALUES ('p6val-NR1', '${ID('N1')}', '${ID('tenant-A')}', '${ID('UA')}', '${ID('UA')}', '2027-03-01 08:00', '2027-03-01', '09:00')`, /P6_3_RECOVERY_REFUSED: note reminders present/,
           `DELETE FROM profile_note_reminders WHERE id = 'p6val-NR1'`],
+        [P6[3], `INSERT INTO appointments (id, "tenantId", "ownerType", "applicantId", type, "startsAt", "localDate", "localTime", "responsibleUserId", "createdById") VALUES ('p6val-AP1', '${ID('tenant-A')}', 'APPLICANT', '${ID('app-1')}', 'VISA', '2027-03-01 08:00', '2027-03-01', '09:00', '${ID('UA')}', '${ID('UA')}')`, /P6_4_RECOVERY_REFUSED: appointments present/,
+          `DELETE FROM appointments WHERE id = 'p6val-AP1'`],
         [P4[1], `UPDATE profile_notes SET "isPrivate" = true WHERE id = '${ID('N1')}'`, /BD32_RECOVERY_REFUSED: BD-32 data present/,
           `UPDATE profile_notes SET "isPrivate" = false WHERE id = '${ID('N1')}'`],
       ];
@@ -510,7 +549,7 @@ async function main() {
       const g = spawnSync('grep', ['-rlE', 'scripts/saas/migrate|guarded-executor', join(BACKEND, 'src')], { encoding: 'utf8' });
       check('K1', 'no application source references the executor (never run at start-up)', g.stdout.trim() === '');
       const boot = readFileSync(join(BACKEND, 'src', 'prisma', 'prisma.service.ts'), 'utf8');
-      check('K1', 'the boot DDL does not create any Phase 5 or Phase 6 object', !/notBefore|claimToken|notification_dedup_ledger|notificationsMuted|expiryReminderDays|notification_digest_runs|notification_digest_items|notification_subject_ledger|document_requirement_refs|profile_note_reminder/.test(boot));
+      check('K1', 'the boot DDL does not create any Phase 5 or Phase 6 object', !/notBefore|claimToken|notification_dedup_ledger|notificationsMuted|expiryReminderDays|notification_digest_runs|notification_digest_items|notification_subject_ledger|document_requirement_refs|profile_note_reminder|appointment_events|"appointments"/.test(boot));
     }
   } finally {
     for (const db of [...created]) await dropDb(db).catch(() => {});

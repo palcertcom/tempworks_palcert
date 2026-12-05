@@ -254,6 +254,9 @@ model User {
   /// Phase 6 (TW-019): note reminders assigned to / created by this user.
   noteRemindersAssigned ProfileNoteReminder[] @relation("NoteReminderAssignee")
   noteRemindersCreated  ProfileNoteReminder[] @relation("NoteReminderCreatedBy")
+  /// Phase 6 (TW-020): appointments this user is responsible for / created.
+  appointmentsResponsible Appointment[] @relation("AppointmentResponsible")
+  appointmentsCreated     Appointment[] @relation("AppointmentCreatedBy")
   profileNotesUpdated ProfileNote[]   @relation("ProfileNoteUpdatedBy")
   assignedStages      EmployeeStage[] @relation("AssignedStages")
 
@@ -504,6 +507,9 @@ model Employee {
   // and through Phase 1; promoted to NOT NULL in Phase 2.
   tenantId String?
 
+  /// Phase 6 (TW-020): appointments of this employee.
+  appointments Appointment[]
+
   @@index([tenantId])
   @@index([tenantId, status])
   @@map("employees")
@@ -743,6 +749,9 @@ model Applicant {
 
   // SaaS Phase 1 transitional column. NULL until backfill; NOT NULL in Phase 2.
   tenantId String?
+
+  /// Phase 6 (TW-020): appointments of this applicant / candidate (kept as provenance after a conversion).
+  appointments Appointment[]
 
   @@index([tenantId])
   @@index([tenantId, status, createdAt(sort: Desc)])
@@ -2600,6 +2609,8 @@ model Tenant {
 
   /// Phase 6 (TW-019): note reminders attributed to this tenant.
   noteReminders ProfileNoteReminder[]
+  /// Phase 6 (TW-020): appointments attributed to this tenant.
+  appointments  Appointment[]
   @@map("tenants")
 }
 
@@ -3023,4 +3034,80 @@ model ProfileNoteReminderEvent {
 
   @@index([reminderId, createdAt])
   @@map("profile_note_reminder_events")
+}
+
+/// Phase 6 (TW-020 / BD-35): an appointment of one applicant / candidate or
+/// employee. Never deleted (cancellation is a state). One optional,
+/// explicitly entered reminder for the responsible user; its delivery
+/// version changes whenever the reminder time, the appointment time or the
+/// responsible user changes. CHECK constraints in the migration.
+model Appointment {
+  id                        String    @id @default(uuid())
+  tenantId                  String
+  /// APPLICANT | EMPLOYEE
+  ownerType                 String
+  applicantId               String?
+  employeeId                String?
+  type                      String
+  typeDetail                String?
+  startsAt                  DateTime
+  localDate                 String
+  localTime                 String
+  timeZone                  String    @default("Europe/Bratislava")
+  location                  String?
+  notes                     String?
+  responsibleUserId         String
+  /// SCHEDULED | COMPLETED | CANCELLED
+  status                    String    @default("SCHEDULED")
+  version                   Int       @default(1)
+  reminderAt                DateTime?
+  reminderLocalDate         String?
+  reminderLocalTime         String?
+  reminderVersion           Int       @default(1)
+  reminderDispatchedVersion Int?
+  reminderDeliveredAt       DateTime?
+  reminderSuppressedAt      DateTime?
+  reminderSuppressedReason  String?
+  idempotencyKey            String?
+  createdById               String
+  createdAt                 DateTime  @default(now())
+  updatedById               String?
+  updatedAt                 DateTime  @default(now()) @updatedAt
+  completedById             String?
+  completedAt               DateTime?
+  cancelledById             String?
+  cancelledAt               DateTime?
+  cancelReason              String?
+  convertedAt               DateTime?
+
+  tenant      Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  applicant   Applicant?         @relation(fields: [applicantId], references: [id], onDelete: Restrict)
+  employee    Employee?          @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  responsible User               @relation("AppointmentResponsible", fields: [responsibleUserId], references: [id], onDelete: Restrict)
+  createdBy   User               @relation("AppointmentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  events      AppointmentEvent[]
+
+  @@index([tenantId, startsAt])
+  @@index([applicantId])
+  @@index([employeeId])
+  @@index([responsibleUserId, status])
+  @@index([status, reminderAt])
+  @@map("appointments")
+}
+
+/// Phase 6 (TW-020): append-only appointment history.
+model AppointmentEvent {
+  id            String   @id @default(uuid())
+  appointmentId String
+  /// CREATED | UPDATED | RESCHEDULED | REASSIGNED | COMPLETED | CANCELLED | CONVERTED | REMINDER_DISPATCHED | REMINDER_SUPPRESSED
+  action        String
+  actorId       String?
+  version       Int
+  details       Json?
+  createdAt     DateTime @default(now())
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
+
+  @@index([appointmentId, createdAt])
+  @@map("appointment_events")
 }

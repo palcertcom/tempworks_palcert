@@ -1,0 +1,454 @@
+{
+  "columns": {},
+  "tables": {
+    "appointments": {
+      "columns": [
+        {
+          "column_name": "applicantId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "cancelReason",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "cancelledAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "cancelledById",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "completedAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "completedById",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "convertedAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "createdAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "NO",
+          "column_default": "CURRENT_TIMESTAMP",
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "createdById",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "employeeId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "id",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "idempotencyKey",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "localDate",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "localTime",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "location",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "notes",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "ownerType",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "reminderAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "reminderDeliveredAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "reminderDispatchedVersion",
+          "data_type": "integer",
+          "udt_name": "int4",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": 32
+        },
+        {
+          "column_name": "reminderLocalDate",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "reminderLocalTime",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "reminderSuppressedAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "reminderSuppressedReason",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "reminderVersion",
+          "data_type": "integer",
+          "udt_name": "int4",
+          "is_nullable": "NO",
+          "column_default": "1",
+          "character_maximum_length": null,
+          "numeric_precision": 32
+        },
+        {
+          "column_name": "responsibleUserId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "startsAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "status",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": "'SCHEDULED'::text",
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "tenantId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "timeZone",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": "'Europe/Bratislava'::text",
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "type",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "typeDetail",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "updatedAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "NO",
+          "column_default": "CURRENT_TIMESTAMP",
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "updatedById",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "version",
+          "data_type": "integer",
+          "udt_name": "int4",
+          "is_nullable": "NO",
+          "column_default": "1",
+          "character_maximum_length": null,
+          "numeric_precision": 32
+        }
+      ],
+      "indexes": {
+        "appointments_applicantId_idx": "CREATE INDEX \"appointments_applicantId_idx\" ON appointments USING btree (\"applicantId\")",
+        "appointments_employeeId_idx": "CREATE INDEX \"appointments_employeeId_idx\" ON appointments USING btree (\"employeeId\")",
+        "appointments_idempotency_key": "CREATE UNIQUE INDEX appointments_idempotency_key ON appointments USING btree (\"tenantId\", \"createdById\", \"idempotencyKey\") WHERE (\"idempotencyKey\" IS NOT NULL)",
+        "appointments_pkey": "CREATE UNIQUE INDEX appointments_pkey ON appointments USING btree (id)",
+        "appointments_responsibleUserId_status_idx": "CREATE INDEX \"appointments_responsibleUserId_status_idx\" ON appointments USING btree (\"responsibleUserId\", status)",
+        "appointments_status_reminderAt_idx": "CREATE INDEX \"appointments_status_reminderAt_idx\" ON appointments USING btree (status, \"reminderAt\")",
+        "appointments_tenantId_startsAt_idx": "CREATE INDEX \"appointments_tenantId_startsAt_idx\" ON appointments USING btree (\"tenantId\", \"startsAt\")"
+      },
+      "constraints": {
+        "appointments_applicantId_fkey": "f:FOREIGN KEY (\"applicantId\") REFERENCES applicants(id) ON UPDATE CASCADE ON DELETE RESTRICT",
+        "appointments_chk": "c:CHECK (((((\"ownerType\" = 'APPLICANT'::text) AND (\"applicantId\" IS NOT NULL) AND (\"employeeId\" IS NULL) AND (\"convertedAt\" IS NULL)) OR ((\"ownerType\" = 'EMPLOYEE'::text) AND (\"employeeId\" IS NOT NULL) AND ((\"convertedAt\" IS NULL) OR (\"applicantId\" IS NOT NULL)))) AND (type ~ '^[A-Z][A-Z_]{1,39}$'::text) AND ((\"typeDetail\" IS NULL) OR (length(\"typeDetail\") <= 120)) AND ((location IS NULL) OR (length(location) <= 200)) AND ((notes IS NULL) OR (length(notes) <= 2000)) AND (status = ANY (ARRAY['SCHEDULED'::text, 'COMPLETED'::text, 'CANCELLED'::text])) AND (version >= 1) AND ((status = 'COMPLETED'::text) = ((\"completedAt\" IS NOT NULL) AND (\"completedById\" IS NOT NULL))) AND ((status = 'CANCELLED'::text) = ((\"cancelledAt\" IS NOT NULL) AND (\"cancelledById\" IS NOT NULL))) AND ((status = 'CANCELLED'::text) OR (\"cancelReason\" IS NULL)) AND ((\"cancelReason\" IS NULL) OR (length(\"cancelReason\") <= 500)) AND (\"localDate\" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'::text) AND (\"localTime\" ~ '^[0-9]{2}:[0-9]{2}$'::text) AND (\"timeZone\" = 'Europe/Bratislava'::text) AND (((\"reminderAt\" IS NULL) = (\"reminderLocalDate\" IS NULL)) AND ((\"reminderAt\" IS NULL) = (\"reminderLocalTime\" IS NULL))) AND ((\"reminderLocalDate\" IS NULL) OR (\"reminderLocalDate\" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'::text)) AND ((\"reminderLocalTime\" IS NULL) OR (\"reminderLocalTime\" ~ '^[0-9]{2}:[0-9]{2}$'::text)) AND ((\"reminderAt\" IS NULL) OR (\"reminderAt\" <= \"startsAt\")) AND (\"reminderVersion\" >= 1) AND ((\"reminderDispatchedVersion\" IS NULL) OR ((\"reminderDispatchedVersion\" >= 1) AND (\"reminderDispatchedVersion\" <= \"reminderVersion\"))) AND ((\"reminderSuppressedAt\" IS NULL) = (\"reminderSuppressedReason\" IS NULL)) AND ((\"idempotencyKey\" IS NULL) OR ((length(\"idempotencyKey\") >= 8) AND (length(\"idempotencyKey\") <= 100)))))",
+        "appointments_createdById_fkey": "f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT",
+        "appointments_employeeId_fkey": "f:FOREIGN KEY (\"employeeId\") REFERENCES employees(id) ON UPDATE CASCADE ON DELETE RESTRICT",
+        "appointments_pkey": "p:PRIMARY KEY (id)",
+        "appointments_responsibleUserId_fkey": "f:FOREIGN KEY (\"responsibleUserId\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT",
+        "appointments_tenantId_fkey": "f:FOREIGN KEY (\"tenantId\") REFERENCES tenants(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+      }
+    },
+    "appointment_events": {
+      "columns": [
+        {
+          "column_name": "action",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "actorId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "appointmentId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "createdAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "NO",
+          "column_default": "CURRENT_TIMESTAMP",
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "details",
+          "data_type": "jsonb",
+          "udt_name": "jsonb",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "id",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "version",
+          "data_type": "integer",
+          "udt_name": "int4",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": 32
+        }
+      ],
+      "indexes": {
+        "appointment_events_appointmentId_createdAt_idx": "CREATE INDEX \"appointment_events_appointmentId_createdAt_idx\" ON appointment_events USING btree (\"appointmentId\", \"createdAt\")",
+        "appointment_events_pkey": "CREATE UNIQUE INDEX appointment_events_pkey ON appointment_events USING btree (id)"
+      },
+      "constraints": {
+        "appointment_events_appointmentId_fkey": "f:FOREIGN KEY (\"appointmentId\") REFERENCES appointments(id) ON UPDATE CASCADE ON DELETE RESTRICT",
+        "appointment_events_chk": "c:CHECK (((action = ANY (ARRAY['CREATED'::text, 'UPDATED'::text, 'RESCHEDULED'::text, 'REASSIGNED'::text, 'COMPLETED'::text, 'CANCELLED'::text, 'CONVERTED'::text, 'REMINDER_DISPATCHED'::text, 'REMINDER_SUPPRESSED'::text])) AND (version >= 1)))",
+        "appointment_events_pkey": "p:PRIMARY KEY (id)"
+      }
+    }
+  },
+  "indexes": {
+    "appointments_tenantId_startsAt_idx": "appointments:CREATE INDEX \"appointments_tenantId_startsAt_idx\" ON appointments USING btree (\"tenantId\", \"startsAt\")",
+    "appointments_applicantId_idx": "appointments:CREATE INDEX \"appointments_applicantId_idx\" ON appointments USING btree (\"applicantId\")",
+    "appointments_employeeId_idx": "appointments:CREATE INDEX \"appointments_employeeId_idx\" ON appointments USING btree (\"employeeId\")",
+    "appointments_responsibleUserId_status_idx": "appointments:CREATE INDEX \"appointments_responsibleUserId_status_idx\" ON appointments USING btree (\"responsibleUserId\", status)",
+    "appointments_status_reminderAt_idx": "appointments:CREATE INDEX \"appointments_status_reminderAt_idx\" ON appointments USING btree (status, \"reminderAt\")",
+    "appointments_idempotency_key": "appointments:CREATE UNIQUE INDEX appointments_idempotency_key ON appointments USING btree (\"tenantId\", \"createdById\", \"idempotencyKey\") WHERE (\"idempotencyKey\" IS NOT NULL)",
+    "appointment_events_appointmentId_createdAt_idx": "appointment_events:CREATE INDEX \"appointment_events_appointmentId_createdAt_idx\" ON appointment_events USING btree (\"appointmentId\", \"createdAt\")"
+  },
+  "constraints": {
+    "appointments.appointments_chk": [
+      "appointments:c:CHECK (((((\"ownerType\" = 'APPLICANT'::text) AND (\"applicantId\" IS NOT NULL) AND (\"employeeId\" IS NULL) AND (\"convertedAt\" IS NULL)) OR ((\"ownerType\" = 'EMPLOYEE'::text) AND (\"employeeId\" IS NOT NULL) AND ((\"convertedAt\" IS NULL) OR (\"applicantId\" IS NOT NULL)))) AND (type ~ '^[A-Z][A-Z_]{1,39}$'::text) AND ((\"typeDetail\" IS NULL) OR (length(\"typeDetail\") <= 120)) AND ((location IS NULL) OR (length(location) <= 200)) AND ((notes IS NULL) OR (length(notes) <= 2000)) AND (status = ANY (ARRAY['SCHEDULED'::text, 'COMPLETED'::text, 'CANCELLED'::text])) AND (version >= 1) AND ((status = 'COMPLETED'::text) = ((\"completedAt\" IS NOT NULL) AND (\"completedById\" IS NOT NULL))) AND ((status = 'CANCELLED'::text) = ((\"cancelledAt\" IS NOT NULL) AND (\"cancelledById\" IS NOT NULL))) AND ((status = 'CANCELLED'::text) OR (\"cancelReason\" IS NULL)) AND ((\"cancelReason\" IS NULL) OR (length(\"cancelReason\") <= 500)) AND (\"localDate\" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'::text) AND (\"localTime\" ~ '^[0-9]{2}:[0-9]{2}$'::text) AND (\"timeZone\" = 'Europe/Bratislava'::text) AND (((\"reminderAt\" IS NULL) = (\"reminderLocalDate\" IS NULL)) AND ((\"reminderAt\" IS NULL) = (\"reminderLocalTime\" IS NULL))) AND ((\"reminderLocalDate\" IS NULL) OR (\"reminderLocalDate\" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'::text)) AND ((\"reminderLocalTime\" IS NULL) OR (\"reminderLocalTime\" ~ '^[0-9]{2}:[0-9]{2}$'::text)) AND ((\"reminderAt\" IS NULL) OR (\"reminderAt\" <= \"startsAt\")) AND (\"reminderVersion\" >= 1) AND ((\"reminderDispatchedVersion\" IS NULL) OR ((\"reminderDispatchedVersion\" >= 1) AND (\"reminderDispatchedVersion\" <= \"reminderVersion\"))) AND ((\"reminderSuppressedAt\" IS NULL) = (\"reminderSuppressedReason\" IS NULL)) AND ((\"idempotencyKey\" IS NULL) OR ((length(\"idempotencyKey\") >= 8) AND (length(\"idempotencyKey\") <= 100)))))"
+    ],
+    "appointments.appointments_tenantId_fkey": [
+      "appointments:f:FOREIGN KEY (\"tenantId\") REFERENCES tenants(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+    ],
+    "appointments.appointments_applicantId_fkey": [
+      "appointments:f:FOREIGN KEY (\"applicantId\") REFERENCES applicants(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+    ],
+    "appointments.appointments_employeeId_fkey": [
+      "appointments:f:FOREIGN KEY (\"employeeId\") REFERENCES employees(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+    ],
+    "appointments.appointments_responsibleUserId_fkey": [
+      "appointments:f:FOREIGN KEY (\"responsibleUserId\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+    ],
+    "appointments.appointments_createdById_fkey": [
+      "appointments:f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+    ],
+    "appointment_events.appointment_events_chk": [
+      "appointment_events:c:CHECK (((action = ANY (ARRAY['CREATED'::text, 'UPDATED'::text, 'RESCHEDULED'::text, 'REASSIGNED'::text, 'COMPLETED'::text, 'CANCELLED'::text, 'CONVERTED'::text, 'REMINDER_DISPATCHED'::text, 'REMINDER_SUPPRESSED'::text])) AND (version >= 1)))"
+    ],
+    "appointment_events.appointment_events_appointmentId_fkey": [
+      "appointment_events:f:FOREIGN KEY (\"appointmentId\") REFERENCES appointments(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+    ]
+  },
+  "enums": {}
+}
