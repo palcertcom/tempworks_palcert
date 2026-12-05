@@ -74,9 +74,9 @@ Status legend:
 
 | ID | Req. | Question | Recommendation | Blocks | Status |
 |---|---|---|---|---|---|
-| BD-36 | TW-021 | Which events are "applicable" (scheduled reminders only, or event-driven ones too; email only, or in-app too)? Suppress or defer? Which time zone (tenant, recipient, or Europe/Bratislava)? Public holidays? Monday send hour? Exempt events (security, transactional, maintenance)? Per tenant or platform-wide? Who may change it? | Defer scheduled and digest emails to Monday 08:00 Europe/Bratislava; in-app rows still created; transactional and security emails exempt; platform-wide setting; holidays later | Phase 5 | Open |
-| BD-37 | TW-022 | Intervals global, per tenant, or per document type (and precedence over `renewalPeriodDays`)? Maximum number of tiers and allowed range? Post-expiry repeats? Who is an "authorized admin"? Contract tiers configurable too? | Global default plus an optional per-document-type override; at most 6 tiers between 1 and 365 days; PlatformAdmin and tenant administrator (per BD-01) | Phase 5 | Open |
-| BD-38 | TW-023 | Should muting suppress only notifications, or also compliance alerts and dashboard counts? Auto-expiry of a mute (for example until the next renewal)? Who may mute, and is a reason mandatory? On archive, auto-resolve open alerts and dismiss unread notifications? Treat `DocumentType.trackExpiry=false` as a type-level mute? | Notifications only; the mute clears on renewal; HR Manager and up, with a mandatory reason; archiving resolves alerts; honour `trackExpiry` | Phase 5 | Open |
+| BD-36 | TW-021 | Which events are "applicable" (scheduled reminders only, or event-driven ones too; email only, or in-app too)? Suppress or defer? Which time zone (tenant, recipient, or Europe/Bratislava)? Public holidays? Monday send hour? Exempt events (security, transactional, maintenance)? Per tenant or platform-wide? Who may change it? | Defer scheduled and digest emails to Monday 08:00 Europe/Bratislava; in-app rows still created; transactional and security emails exempt; platform-wide setting; holidays later | Phase 5 | **Approved** 2026-12-05 (Phase 5; Arabic wording in `58` §1.1). Implemented: `56` §3 |
+| BD-37 | TW-022 | Intervals global, per tenant, or per document type (and precedence over `renewalPeriodDays`)? Maximum number of tiers and allowed range? Post-expiry repeats? Who is an "authorized admin"? Contract tiers configurable too? | Global default plus an optional per-document-type override; at most 6 tiers between 1 and 365 days; PlatformAdmin and tenant administrator (per BD-01) | Phase 5 | **Approved** 2026-12-05 (Phase 5; `58` §1.2). Implemented: `56` §4. Editing is PlatformAdmin-only (BD-48), not the tenant administrator recommended here |
+| BD-38 | TW-023 | Should muting suppress only notifications, or also compliance alerts and dashboard counts? Auto-expiry of a mute (for example until the next renewal)? Who may mute, and is a reason mandatory? On archive, auto-resolve open alerts and dismiss unread notifications? Treat `DocumentType.trackExpiry=false` as a type-level mute? | Notifications only; the mute clears on renewal; HR Manager and up, with a mandatory reason; archiving resolves alerts; honour `trackExpiry` | Phase 5 | **Approved** 2026-12-05 (Phase 5; `58` §1.3). Implemented: `56` §5. Muting does **not** hide the document from counters or compliance (alerts stay open); archiving resolves open alerts |
 
 ### Attendance and transactions
 
@@ -124,7 +124,7 @@ The Phase 1.3 authorization used only the approved decisions BD-01, BD-03, BD-05
 
 | ID | Req. | Question | Recommendation | Blocks | Status |
 |---|---|---|---|---|---|
-| BD-48 | Security (SEC-21, found in Phase 1.3) | Global job types, document types and notification rules (no tenant) can be created and edited by **tenant** HR Managers, so one tenant changes configuration every tenant sees. Should global configuration be platform-only, with tenant-specific overrides as a feature? | Make global configuration platform-only (`@PlatformOnly('OPERATOR')`) and plan tenant overrides as a functional item; until then the risk is documented (`36` §4) | SEC-21 full closure; TW-005, TW-022 configuration design | **Proposed** |
+| BD-48 | Security (SEC-21, found in Phase 1.3) | Global job types, document types and notification rules (no tenant) can be created and edited by **tenant** HR Managers, so one tenant changes configuration every tenant sees. Should global configuration be platform-only, with tenant-specific overrides as a feature? | Make global configuration platform-only (`@PlatformOnly('OPERATOR')`) and plan tenant overrides as a functional item; until then the risk is documented (`36` §4) | SEC-21 full closure; TW-005, TW-022 configuration design | **Approved** 2026-12-05 (Phase 5; `58` §1.4): global document types, job categories, notification rules and reminder intervals are PlatformAdmin-only (`56` §9). Production configuration ownership stays a release-gate item |
 
 ### Phase 2 status (see `38` – `41`)
 
@@ -197,3 +197,29 @@ Decisions surfaced by Phase 4 (proposals for the product owner, not decided):
 | Procurement transitions and notifications | Which state changes are allowed (for example `CANCELLED` → `APPLIED`), and who is notified? | `50` §2 | Decide before procurement is used operationally; until then any approved state can be recorded and nobody is notified |
 | Required-document lists by name | Job types and job ads list required documents by **name**, so a renamed document type becomes "unresolved" (shown red) | `50` §5 | Approve a later migration to type ids, or a rename guard |
 | Board Advance dialog | The board's Advance dialog has no opener (dead code) | `48` §10 | Remove it, or define an advance action on the board |
+
+### Phase 5 status (see `54` – `59`)
+
+The Phase 5 authorization (2026-12-05, review decision CONDITIONAL GO, reviewed head `7f7b24e`) approved **eight decisions**. The product owner's original wording is **Arabic** and is recorded verbatim in `58` §1; the English implementation interpretation is in `58` §2. Where they differ, the Arabic text prevails.
+
+| Decision | Register entry | Status |
+|---|---|---|
+| BD-36 weekend notification policy | BD-36 | **Approved**, implemented and verified (`56` §3; tests `P5-OUTBOX-WEEKEND-01`, `P5-DIGEST-WEEKEND-01`; NC-09) |
+| BD-37 configurable expiry intervals | BD-37 | **Approved**, implemented and verified (`56` §4; P5BR-09 – 12) |
+| BD-38 per-document notification controls | BD-38 | **Approved**, implemented and verified (`56` §5; P5BR-01 – 05) |
+| BD-48 global configuration authority | BD-48 | **Approved** for code, implemented and verified (`56` §9; NC-14). Operational ownership of production configuration stays a release-gate item |
+| P5-NOTIFICATION-SCHEMA | — | **Approved**; three migrations validated **locally only** (`57`). Production application not authorized |
+| P4-DOB (confirms the Phase 4 proposal "Date of birth at conversion") | Phase 4 proposal above | **Approved**, implemented and verified |
+| P4-DOCUMENT-TYPE-ID (answers "Required-document lists by name") | Phase 4 proposal above | **Approved**: `documentTypeId` canonical, names compatible and reported. The stable-reference migration is a **proposal only** (`57` §6), not authorized |
+| P4-ADVANCE-DIALOG (answers "Board Advance dialog") | Phase 4 proposal above | **Approved**; the dialog was removed |
+
+Still pending: tenant-scoped notification rules and intervals; public holidays and quiet hours; BD-02, BD-07, BD-08, BD-09, BD-14, BD-44, BD-45; BD-34, BD-35, BD-39, BD-40, BD-42; the remainders of BD-31 and BD-41; procurement rules and notifications; retention (BD-23 remainder); the stable document-type-reference migration.
+
+Proposals surfaced by Phase 5 (not decided):
+
+| Topic | Question | Found in | Recommendation |
+|---|---|---|---|
+| Localized API errors (F-1) | `apiFetch` drops the server's error `code` and `params`, so the six-language error catalogue (`errors.json`) is never used for API errors and the server's English message is shown (pre-existing since the imported snapshot) | `55` §4 | Pass `code` / `params` through in `apiFetch`; app-wide behaviour change, so approve and test it separately |
+| Ledger retention | Dedup ledger rows are never deleted | `59` §4 | Decide a retention rule (for example rows of documents deleted more than N months ago) |
+| Contract and pipeline deadline dedup (R-3) | Their notification probes still have the pre-Phase-5 pattern | `54` §1 I-10 | Move them onto the ledger in a later phase |
+| Ledger catch-up at deployment (R-1) | One possible repeat reminder per document after the first deployment | `56` §6 | Accept, or authorize a ledger backfill |

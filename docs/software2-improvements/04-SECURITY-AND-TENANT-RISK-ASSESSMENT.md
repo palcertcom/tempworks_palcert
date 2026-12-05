@@ -277,6 +277,20 @@ Release gates stay pending:
 
 Zero XFAIL is not sufficient evidence of production readiness.
 
+### Phase 5 status (`54` – `59`)
+
+| Item | Status after Phase 5 | Change | Tests |
+|---|---|---|---|
+| **SEC-21** (global configuration) | **Global configuration part CLOSED_IN_CODE (Verified)**; the rest of SEC-21 unchanged | BD-48: create / update / delete of global document types, job categories and notification rules, and the reminder intervals, need `@PlatformOnly('OPERATOR')` | `P5-BD48-GLOBAL-CONFIG-01`, `SET-JOBTYPE-MASS-01` (now as PlatformAdmin, assertion unchanged); NC-14 |
+| REV-059 (notification delivery) | **CLOSED_IN_CODE (Verified)** | Digest cursor batches (no 5,000 ceiling); preferences fail closed; recipient, permission, preference, subject and document revalidated immediately before delivery; durable dedup ledger; SENT only on transport acceptance; claim token and lease | `47-phase5-notifications` (25); NC-08, NC-10 – NC-12, NC-15 |
+| SEC-06 follow-up | Unchanged (CLOSED_IN_CODE) and strengthened: the audience is re-checked at delivery | — | `P5-AUDIENCE-01`, `P5-OUTBOX-REVALIDATE-01` |
+| REV-060 – REV-063 | **CLOSED_IN_CODE (Verified)** | Conversion tenant integrity under lock; one note ownership policy; conflicting stage-note attribution refused; required documents fail closed | `46-phase5-package-a` (15) |
+| F-1 (new, pre-existing) | **OPEN** (not a security defect) | `apiFetch` drops the error `code`, so the localized error catalogue is unused for API errors | Browser P5BR-13 observation |
+
+**New migrations.** TW-023, TW-022 and TW-021 are validated **locally only** (`57`). Their production application is not authorized.
+
+Zero XFAIL is not sufficient evidence of production readiness.
+
 ### 4.1 Workflow-specific (TW-024) summary
 
 The 12 workflow/pipeline paths (L1–L12) are detailed in `02` § TW-024 and its security addendum. Shared templates (`Workflow.tenantId NULL`) must stay readable and usable by every tenant (decision BD-06), while tenant-specific configuration and candidate execution (assignments, progress, approvals, notes) must be scoped to the owning tenant. Today neither distinction is enforced in production. **Phase 1.2:** both are enforced in code on the branch by the `WorkflowAccessPolicy`, pilot off (`28`, `29`). Global templates stay readable and assignable, and tenants can no longer modify them (BD-06 itself is still pending). Not deployed.

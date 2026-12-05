@@ -128,3 +128,24 @@ Summary (26) after Phase 4:
    - the BD-32 backfill;
    - final operational validation.
 5. **Repository health:** the fresh migration chain fails at `profile_notes` (MIG-01). Repairing it needs its own approval, because it touches migration history.
+
+## 6. Phase 5 update (`54` – `59`)
+
+Phase 5 implemented the eight decisions approved on 2026-12-05 (`58`: BD-36, BD-37, BD-38, BD-48, P5-NOTIFICATION-SCHEMA, P4-DOB, P4-DOCUMENT-TYPE-ID, P4-ADVANCE-DIALOG) and the Phase 4 review corrections REV-059 – REV-065.
+
+| TW | Status after Phase 5 | Evidence | What remains |
+|---|---|---|---|
+| TW-021 Weekend notification restrictions | **VERIFIED** (approved scope; migration local only) | Event classes; deferrable e-mail enqueued on a Bratislava weekend is held to Monday 08:00 and re-checked at delivery; in-app immediate; security / transactional never deferred; weekend digest deferred once (`56` §2–§3). `P5-OUTBOX-WEEKEND-01`, `P5-DIGEST-WEEKEND-01`, `P5-INAPP-NOT-DEFERRED-01`, `P5-POLICY-*`; NC-09 | TW-021 production migration (not authorized). Public holidays not in scope (BD-36). The UI is not evidence of scheduling; the evidence is the outbox tests |
+| TW-022 Expiry notification periods | **VERIFIED** (approved scope; migration local only) | Global and per-type lists, 1–6 values 1..365, precedence type → global → built-in, closest reached interval only, one reminder per document / lifecycle / interval / recipient (`56` §4, §6). `P5-EXPIRY-*`, `P5-DEDUP-CONCURRENT-01`; P5BR-09 – 12; NC-08 | TW-022 production migration. Tenant-scoped intervals not approved |
+| TW-023 Document-level notification controls | **VERIFIED** (approved scope; migration local only) | Mute with a mandatory audited reason; nothing hidden from counters or compliance; renewal clears; archived documents excluded and their open alerts resolved with history kept (`56` §5). The dedup key defect AD-1 is fixed by the ledger. `P5-MUTE-*`, `P5-ARCHIVE-ALERTS-01`; P5BR-01 – 05, 14; NC-13 | TW-023 production migration |
+
+Other requirements:
+- **TW-005, TW-015, TW-016, TW-017, TW-018** keep VERIFIED. Phase 5 Package A made them stricter (REV-060 – REV-063): conversion decided under lock, one note ownership policy, required documents fail closed and are referenced by type id.
+- **TW-013**: BD-48 makes job categories platform-managed. The approved TW-013 scope is unchanged.
+
+Summary (26) after Phase 5:
+- **21 VERIFIED:** TW-001 – TW-018 and TW-021 – TW-023. Several are verified for their approved scope only, or with local-only migration validation (TW-005, TW-006, TW-017, TW-021, TW-022, TW-023).
+- **2 with security work closed and operational blockers:** TW-024 and TW-025.
+- **3 not started or blocked:** TW-019 (BD-34), TW-020 (BD-35) and TW-026 (BD-39 – BD-42).
+
+VERIFIED means the approved acceptance criteria were demonstrated locally. It does **not** mean production ready: the production migrations, the release gates (`36` §10) and final operational validation remain.

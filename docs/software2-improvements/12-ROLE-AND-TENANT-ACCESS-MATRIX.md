@@ -260,7 +260,7 @@ Rows derive from `prisma/sync-permissions.ts`. An agency override can add or rem
 | Attendance | Session tenant | Session tenant + agency, every mutation | Invalid dates 400; bulk all-or-nothing |
 | Audit logs | Session tenant (list, stats, detail, export, retention preview) | Unchanged (SEC-20) | NULL-stamped rows: platform only |
 | Company export profiles | Session tenant (SUPER: any) | Session tenant (SUPER: any) | Allowlisted fields |
-| Global settings (job / document types, notification rules) | Global | **Tenant HR Managers can edit global rows** (proposed BD-48) | Mass-assignment closed |
+| Global settings (job / document types, notification rules) | Global | **Tenant HR Managers can edit global rows** (proposed BD-48). **Closed in Phase 5** (BD-48 approved): PlatformAdmin OPERATOR only, §12 | Mass-assignment closed |
 
 The "System Admin" role **name** grants nothing cross-tenant in any of these modules (BD-01).
 
@@ -284,3 +284,18 @@ Every row requires the tenant scope and the action permission listed in §9 / §
 | End a contract with a termination document | Unchanged contract permission plus the document upload capability for the employee | 409 `CONTRACT.TERMINATION_ALREADY_RECORDED` on a second termination |
 | Write attendance in a locked month | Nobody: an employee lock, or a tenant-wide lock of the employee's **own** tenant, blocks every writer, including supporting-document changes | 400 `ATTENDANCE.PERIOD_LOCKED` (`params.scope` = `EMPLOYEE` / `TENANT`); 503 `ATTENDANCE.LOCK_STATE_UNAVAILABLE` if the lock state cannot be read |
 | Lock or unlock a month | Unchanged (SEC-35): the caller's own tenant only; the audit row is written in the same transaction | 403 / 404 across tenants |
+
+## 12. Phase 5: notifications, mute and global configuration (`54` – `59`)
+
+Every row requires the tenant scope and the action permission of §9 / §10 **in addition** to the rule shown.
+
+| Action | Who may do it | Refusal |
+|---|---|---|
+| Create, update, delete a global document type, job category (JobType) or notification rule | **PlatformAdmin OPERATOR** (or SUPER) only (BD-48), in addition to the existing role and permission | Tenant System Admin / HR Manager: 403 `AUTH.PLATFORM_ADMIN_REQUIRED`, nothing written |
+| Read global document types, job categories, notification rules | Unchanged (settings readers) | — |
+| Read the global reminder intervals (`GET /settings/notifications/expiry-reminder-days`) | Settings readers | — |
+| Change the global or per-type reminder intervals | PlatformAdmin OPERATOR only, audited `{from, to}` | 403 `AUTH.PLATFORM_ADMIN_REQUIRED`; invalid list 400 `SETTINGS.REMINDER_DAYS_INVALID` |
+| Mute / unmute a document's notifications | The document `update` capability in the document's tenant (System Admin, HR Manager, Compliance Officer with `documents:update`), decided under the row lock. No new grant | Read-only role, Recruiter: 403; another tenant: 404; blank reason: 400 `DOCUMENT.MUTE_REASON_REQUIRED`; archived / deleted: 409 `DOCUMENT.MUTE_NOT_ACTIVE` |
+| See a muted document, its alerts and counters | Unchanged: anyone who could see them before (muting is not hiding) | — |
+| Receive an e-mail from the outbox | Re-checked immediately before delivery: active, same address, current member of the row's tenant with the event's permission, preference on, subject unchanged, document eligible | Row CANCELLED with the reason |
+| Tenant-specific settings (for example the documents ↔ contracts mapping) | Unchanged tenant authorization | — |

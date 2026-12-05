@@ -138,3 +138,13 @@ The controller has no `@Roles` / `@RequirePermission` gate (JWT only). Phase 1.2
 | Execution data on a global template | unchanged | Assignments, progress, approvals and notes are tenant-stamped and isolated per tenant (BD-06) | `BD06-EXECUTION-ISOLATION-01` |
 
 **Unchanged (pending, BD-31):** backward transitions and reopening keep the Phase 1.2 / 1.3 gate without the documents check.
+
+## 9. Phase 5 changes (`54` §2)
+
+| Path | Guard (route) | Change | Tests |
+|---|---|---|---|
+| Candidate → employee conversion (single and bulk) | unchanged | Decided on the candidate row locked `FOR UPDATE`: tenant unresolved or conflicting → 409 `APPLICANT.CONVERT_TENANT_CONFLICT` (nothing created, no number consumed); state or tier changed → refused; the actor's capability revalidated; date of birth and nationality required (P4-DOB) | `P5-CONVERT-*`, `P5-DOB-*`, P5BR-13 |
+| Note reads and mutations (profile, stage, board, View All) | unchanged | One ownership policy on every path; a note attributed to more than one tenant is foreign everywhere; mutations revalidated under lock (REV-061) | `P5-NOTE-*` |
+| Stage-note carry-over and BD-32 backfill | internal | Conflicting attribution is refused, never coalesced (REV-062) | `P5-STAGE-NOTE-CONFLICT-01` |
+| Required-documents resolver (stage, job type, job ad) | unchanged | Fails closed on configuration problems with explicit reasons; `documentTypeId` canonical; foreign stage / job ad flagged without its name; re-checked under the transition locks (REV-063, P4-DOCUMENT-TYPE-ID) | `P5-RD-*` |
+| Board Advance dialog | — | Removed (P4-ADVANCE-DIALOG). Complete covers every approved function; backward transitions unchanged | Test 45 |

@@ -32,7 +32,7 @@ Status columns:
 | 2 (original roadmap) | Core bug fixes | Superseded by the authorized Phase 2 row above | — | — | — | — |
 | 3 (authorized 2026-12-05) | Packages A – E: SEC-35 (`44`, `47`), Phase 2 acceptance completion (`45`), TW-006 / TW-008 (`42` §3), TW-013 (`42` §4), REV-053 / REV-054 / TW-005 (`42` §5 – §7); decisions in `46` | **Done on branch; stopped** (not deployed). 12 VERIFIED in total, TW-006 IMPLEMENTED (link blocked pending schema); SEC-35 fixed in code, production migration not authorized | `fdf2433` … `cbffb81` (§7) | Draft PR #1 (same branch) | Not reviewed | Five decisions approved 2026-12-05 (BD-41-A partial); release pending |
 | 4 (authorized 2026-12-05) | Packages A – E: TW-006 link + REV-058, BD-41-B + REV-055/056/057, TW-003 entry point (`48` §2); REV-054 conversion, BD-32 unified notes (`48` §3, `51`); BD-06, BD-20, TW-005 procurement (`48` §4, `50`); BD-31 transitions (`48` §5); BD-30, BD-33 (`48` §6); decisions in `53` | **Done on branch; stopped** (not deployed). 18 VERIFIED in total (some limited to the approved scope or local migration validation); three migrations validated locally only; production migrations and backfill not authorized | `ac02376` … docs commit (§7) | Draft PR #1 (same branch) | Not reviewed | Ten decisions approved 2026-12-05 (BD-41-B partial; TW-005 transition rules and notifications not approved); release pending |
-| 5 | Notification engine | Not started | — | — | — | Pending |
+| 5 (authorized 2026-12-05) | Package A: REV-060 – REV-065, P4-DOB, P4-DOCUMENT-TYPE-ID, P4-ADVANCE-DIALOG (`54` §2); Packages B – E: notification engine REV-059, BD-48, TW-023 mute, TW-022 intervals, TW-021 weekend deferral (`54` §3 – §7, `56`); decisions in `58` | **Done on branch; stopped** (not deployed). TW-021 / 022 / 023 VERIFIED (migrations local only) | `161aab7` … `6990ccf`, `87b1bbe` … `7865936`, docs commit (§7) | Draft PR #1 (same branch) | Not reviewed | Eight decisions approved 2026-12-05; production not authorized |
 | 6 | New features and enhancements | Not started | — | — | — | Pending |
 | 7 | Final system validation | Not started | — | — | — | Pending |
 
@@ -60,9 +60,9 @@ Status columns:
 | TW-018 | Notes Preservation | `CONFIRMED_BUG` | 4 | BD-33 | VERIFIED (Phase 4 B/E; conversion atomic, REV-054) | `a3e62b2` | `43-phase4-conversion`, `42-phase4-unified-notes` PASS; P4BR-12 – -15 PASS; NC-05 (`49`) | Not reviewed | BD-33, REV-054 approved 2026-12-05; release pending |
 | TW-019 | Note Reminders | `NEW_FEATURE_REQUIRED` | 6 | BD-34 | Not started | — | — | Not reviewed | Pending |
 | TW-020 | Candidate Appointments | `NEW_FEATURE_REQUIRED` | 6 | BD-35 | Not started | — | — | Not reviewed | Pending |
-| TW-021 | Weekend Notification Restrictions | `NEW_FEATURE_REQUIRED` | 5 | BD-36 | Not started | — | — | Not reviewed | Pending |
-| TW-022 | Expiry Notification Periods | `PARTIALLY_IMPLEMENTED` | 5 | BD-37 | Not started | — | — | Not reviewed | Pending |
-| TW-023 | Document-Level Notification Controls | `PARTIALLY_IMPLEMENTED` | 5 (AD-1 fix in 2) | BD-38 | Not started | — | — | Not reviewed | Pending |
+| TW-021 | Weekend Notification Restrictions | `NEW_FEATURE_REQUIRED` | 5 | BD-36 | VERIFIED for the approved scope (Phase 5 E, `56` §3); TW-021 production migration not authorized | `161aab7`, `87b1bbe` | `P5-OUTBOX-*`, `P5-DIGEST-WEEKEND-01`, `P5-POLICY-*` PASS; NC-09, NC-11 (`55`) | Not reviewed | BD-36 approved 2026-12-05; release pending |
+| TW-022 | Expiry Notification Periods | `PARTIALLY_IMPLEMENTED` | 5 | BD-37, BD-48 | VERIFIED for the approved scope (Phase 5 D, `56` §4); TW-022 production migration not authorized | `161aab7`, `87b1bbe`, `bc312f9`, `a679e01` | `P5-EXPIRY-*`, `P5-DEDUP-CONCURRENT-01` PASS; P5BR-06 – 12; NC-08, NC-14 (`55`) | Not reviewed | BD-37, BD-48 approved 2026-12-05; release pending |
+| TW-023 | Document-Level Notification Controls | `PARTIALLY_IMPLEMENTED` | 5 (AD-1 fix in 2) | BD-38 | VERIFIED for the approved scope (Phase 5 C, `56` §5); AD-1 fixed by the dedup ledger; TW-023 production migration not authorized | `161aab7`, `432b670`, `a679e01`, `7d638ea` | `P5-MUTE-*`, `P5-ARCHIVE-ALERTS-01` PASS; P5BR-01 – 05, 14; NC-13 (`55`) | Not reviewed | BD-38 approved 2026-12-05; release pending |
 | TW-024 | Workflow Tenant Scope | `CONFIRMED_BUG` | 1 | BD-01, BD-06 | **Secure foundations done on branch (1.2 B)**; BD-06 VERIFIED (Phase 4 C) | `3994927`, `d2d97e6`, `101e4da`, `4235c31`, `488077f` | 1.2: 24 workflow XFAIL → PASS; `17-workflow-policy` PASS (`30`); `BD06-*` PASS (`49`) | Not reviewed | BD-06 approved 2026-12-05; release pending |
 | TW-025 | Document Tenant Scope | `CONFIRMED_BUG` (code); incident root cause NOT_YET_VERIFIED | 1 | BD-01…BD-05, BD-08…BD-11 | **Code done for the approved decisions (1.1-B, 1.1-C, 1.2 A)**; SEC-16 production closure open; root cause NOT_YET_VERIFIED | see §1 | 1.2: `14`, `15`, `16` PASS; S3 emulator 7/7 (`30`, `27`) | Not reviewed | Pending |
 | TW-026 | Bulk Non-Attendance Transactions | `BUSINESS_CLARIFICATION_REQUIRED` | 6 (bugs in 2 / security gating in 1) | BD-39…BD-42 | BLOCKED; BD-41-B tenant-wide lock enforced (Phase 4 A2); bulk finance not started | `ac02376` | `41-phase4-tenant-payroll-lock` PASS; NC-06A/B (`49`) | Not reviewed | BD-41-B approved 2026-12-05 (partial); rest pending |
@@ -91,7 +91,7 @@ Status columns:
 | SEC-18 | Medium | 1 | **Closed in code** (1.1-B; not deployed) | `4dc027d` | 1.1-B: 1 × XFAIL → PASS; DOCP-CONTRACT-* PASS | Not reviewed |
 | SEC-19 | Medium | 1 | **CLOSED_IN_CODE** (1.2 B7: scope, permission, lifecycle); author rule BD-32 open | `ec5764b` | 1.2: probe → `PN-READONLY-NOTE-01`; 10 `PN-*` PASS | Not reviewed |
 | SEC-20 | Medium | 1 | **CLOSED_IN_CODE** (delete paths, 1.2 A) | `b038c80`, `5b70d7b` | 1.2: 4 tests PASS | Not reviewed |
-| SEC-21 | Medium | 1 (mutation routes) | **PARTIALLY_REMEDIATED** (documents 1.1-B; workflow 1.2; employees, settings, work permits, visas, company profiles, preferences 1.3; BD-48 proposed) | `4dc027d`, `3994927`, `b56fb9f` | `EMP-MASS-DELETEDAT-01` XFAIL → PASS; `SET/WP/VISA/CP-*` | Phase 1.3 review pending |
+| SEC-21 | Medium | 1 (mutation routes) | **PARTIALLY_REMEDIATED** (documents 1.1-B; workflow 1.2; employees, settings, work permits, visas, company profiles, preferences 1.3; global configuration platform-only under BD-48, Phase 5 `bc312f9`) | `4dc027d`, `3994927`, `b56fb9f` | `EMP-MASS-DELETEDAT-01` XFAIL → PASS; `SET/WP/VISA/CP-*` | Phase 1.3 review pending |
 | SEC-22 | Medium | 1 | **CLOSED_IN_CODE** (workflow 1.2; attendance 1.3 B4) | `3994927`, `2d8aed5` | `ATT-INVALID-DATE-01` XFAIL → PASS; `ATT-BULKAPPLY-INVALID-*` | Phase 1.3 review pending |
 | SEC-23 | Low (cond.) | 1 | **Closed in code; deployment gated by BD-02** (production values unverified) | `6011e70` | 1.1-A: 2 × XFAIL → PASS; 6 `AUTH-CFG-*` PASS | Not reviewed |
 | SEC-24 | Low | 1 / 3 | **Partially remediated** (deleted-only guard; purge and references open) | `4dc027d` | 1.1-B: 1 × XFAIL → PASS | Not reviewed |
@@ -316,7 +316,7 @@ No deployment or production operation is authorized. Zero XFAIL is not sufficien
 | Package C | BD-06 templates; BD-20 resolver; TW-005-SCHEMA procurement | `48` §4, `50` | VERIFIED. Procurement transition rules and notifications BLOCKED (not approved) |
 | Package D | BD-31 transition policy, document and approval gates, board Complete | `48` §5, `50` §3 | VERIFIED for forward transitions; backward and reopening pending |
 | Package E | BD-30 board notes; BD-33 preservation; note-migration verification | `48` §6, `51` §3 – §4, `52` §5 | VERIFIED |
-| REV-059 | Digest limits | `48` §9 | Deferred to Phase 5, as instructed |
+| REV-059 | Digest limits | `48` §9 | Deferred to Phase 5, as instructed; **closed in Phase 5** (`54` §3) |
 | Decisions | The ten decisions, verbatim (English only) | `53`, `08` | Approved; BD-41-B is a partial approval |
 | Tests and gates | Suite, negative controls, browser, migrations, harnesses, builds, static checks | `49` | **Suite:** 595 / 589 PASS / 6 OBSERVED / 0 XFAIL / 0 FAIL. **Phase 4 HTTP:** 46 PASS. **Negative controls:** 10 / 10 caught. **Browser:** 19 / 19. **Migrations:** Phase 4 99 / 99, SEC-35 62 / 62 (local). **Harnesses:** 22 / 22. **Builds:** green. **Static checks:** the same 8 fail as at baseline |
 | Readiness | TW-001 … TW-026 | `02` Phase 4 update, `37` §5 | 18 VERIFIED, 8 not done |
@@ -330,6 +330,30 @@ No deployment or production operation is authorized. Zero XFAIL is not sufficien
 - final operational validation
 
 No deployment or production operation is authorized. A locally successful migration is not authorization to run it in production. Zero XFAIL is not sufficient evidence of production readiness.
+
+## 6.10 Phase 5 (authorized 2026-12-05; `54` – `59`)
+
+| Item | Requirement | Where addressed | Status |
+|---|---|---|---|
+| Package A | REV-060 conversion under lock + P4-DOB; REV-061 / 062 note attribution; REV-063 + P4-DOCUMENT-TYPE-ID; P4-ADVANCE-DIALOG; REV-064 control evidence; REV-065 guarded executor | `54` §2, `57` | VERIFIED (test 46: 15 PASS; executor 74 / 74) |
+| Package B | Notification inventory; REV-059 (digest batches, revalidation, fail-closed preferences, durable dedup); BD-48 platform-only configuration | `54` §1, §3; `56` | VERIFIED |
+| Package C | TW-023 per-document mute (BD-38); archive resolves open alerts | `54` §4, `56` §5 | VERIFIED |
+| Package D | TW-022 configurable intervals (BD-37) | `54` §5, `56` §4 | VERIFIED |
+| Package E | TW-021 weekend deferral (BD-36); durable outbox (claim, lease, acceptance) | `54` §6, `56` §2 – §3, §7 | VERIFIED |
+| Schema | P5-NOTIFICATION-SCHEMA: TW-023, TW-022, TW-021 migrations | `57` | Validated locally only; production not authorized |
+| Decisions | The eight decisions, Arabic verbatim + English interpretation | `58`, `08`, note in `53` | Approved |
+| Tests and gates | Suite, negative controls, browser, migrations, harnesses, builds, static checks | `55` | **Suite:** 635 / 629 PASS / 6 OBSERVED / 0 XFAIL / 0 FAIL / 0 INFRA. **Phase 5 HTTP:** 46: 15, 47: 25 PASS. **Negative controls:** 17 / 18 caught (NC-07: database constraint, not a test). **Browser:** 14 / 14. **Migrations (local):** executor 74 / 74, Phase 4 102 / 102. **Harnesses:** 22 / 22. **Builds:** green. **Static checks:** the same 8 fail as at baseline |
+| Readiness | TW-001 … TW-026 | `02` Phase 5 update, `37` §6 | 21 VERIFIED, 5 not done |
+
+**Corrections disclosed** (`54` §8): ledger conflict target (index, not constraint) caught by test 47 before commit; mute semantics corrected before commit (mute no longer dismisses alerts or hides the document from the alert scan); test 23 `SET-JOBTYPE-MASS-01` runs as the PlatformAdmin (assertion unchanged); an accidental negative-control start was stopped and the build restored; the full gate found a Package A pool-exhaustion regression (fixed, `e65ba56`) and a test 47 isolation defect (fixed, `7865936`); the harness fixture now runs the application's start-up DDL; the Phase 4 "English only" wording is clarified in `58` §0. Found, not fixed: F-1 (`55` §4).
+
+**Release blockers after Phase 5** (`36` §10):
+- BD-02, BD-07, BD-09, BD-14, BD-44, BD-45; production configuration ownership (BD-48, operational part)
+- the SEC-16 historical migration and real provider-bucket verification
+- the SEC-35 / BD-41-B, TW-006, BD-32, TW-005, TW-023, TW-022 and TW-021 production migrations, and the BD-32 historical backfill
+- final operational validation
+
+No deployment or production operation is authorized. A locally successful migration is not authorization to run it in production. VERIFIED is not production readiness. Phase 6 has not started.
 
 ## 7. Change log
 
@@ -403,3 +427,14 @@ No deployment or production operation is authorized. A locally successful migrat
 | 2026-12-05 | `f23e99a`, `9217ac2` | Phase 4 gate: lock self-test and legacy harness on BD-41-B, advance refusals shown, negative controls, metadata check delegation |
 | 2026-12-05 | `ae69b3b` | Phase 4 browser acceptance (19 checks), screenshots `screenshots/phase4/` |
 | 2026-12-05 | `f1ce23e`, docs commit | Docs `48` – `53`; updates to `02`, `04`, `08`, `12`, `29`, `36`, `37`, `44`, `47`, PROGRESS |
+| 2026-12-05 | `161aab7` | Phase 5: additive notification migrations TW-023 / TW-022 / TW-021 (P5-NOTIFICATION-SCHEMA) |
+| 2026-12-05 | `aa26d0a` | Phase 5 (REV-065): guarded local migration executor, guarded BD-32 recovery, self-test 74 / 74 |
+| 2026-12-05 | `072f82f`, `bce204f`, `428b492`, `fe06ff6`, `6990ccf` | Phase 5 Package A: REV-060 (P4-DOB), REV-061 / 062, REV-063 (P4-DOCUMENT-TYPE-ID), REV-064, Advance dialog removal, test 46 |
+| 2026-12-05 | `87b1bbe` | Phase 5: notification delivery engine (classes, weekend deferral, ledger, outbox claim / lease / acceptance, revalidation, digest batches) |
+| 2026-12-05 | `bc312f9` | Phase 5: BD-48 platform-only global configuration; TW-022 reminder intervals |
+| 2026-12-05 | `432b670` | Phase 5: TW-023 per-document mute; archive resolves open alerts |
+| 2026-12-05 | `a679e01`, `7d638ea` | Phase 5 UI and six-locale text (mute dialog, interval editors, read-only configuration) |
+| 2026-12-05 | `1dee4a0` | Phase 5: test 47 (25), negative controls NC-08 – NC-15, test 23 run as PlatformAdmin |
+| 2026-12-05 | `ddb795e` | Phase 5 browser acceptance (14 checks), screenshots `screenshots/phase5/` |
+| 2026-12-05 | `e65ba56`, `7865936` | Phase 5 gate corrections: note mutations authorize on the transaction connection (pool exhaustion under parallel deletes); test 47 outbox rows inside the worker batch |
+| 2026-12-05 | docs commit | Docs `54` – `59`; updates to `02`, `04`, `08`, `12`, `29`, `36`, `37`, `53`, PROGRESS |

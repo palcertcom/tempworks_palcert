@@ -188,6 +188,29 @@ Totals after Phase 4: **18 VERIFIED** (some limited to the approved scope or to 
 - TW-024 and TW-025: security closed in code; release blockers BD-09 and SEC-16 remain.
 - TW-026: blocked.
 
+### Phase 5 status update (eight approved decisions of 2026-12-05; `54` – `59`)
+
+Phase 5 implemented the decisions recorded in `58` (Arabic verbatim, with the English interpretation): BD-36, BD-37, BD-38, BD-48, P5-NOTIFICATION-SCHEMA, P4-DOB, P4-DOCUMENT-TYPE-ID, P4-ADVANCE-DIALOG.
+
+Results:
+- **Tests (`55`):** 635 declared / 635 executed: **629 PASS**, 6 OBSERVED (pending decisions, unchanged), **0 XFAIL**, 0 FAIL, 0 XPASS, 0 SETUP_ERROR, 0 INFRA_ERROR; 15 Package A HTTP tests (46) and 25 notification tests (47); 14 / 14 browser checks; 17 of 18 caught with assertion evidence (NC-08 – NC-15: 8 / 8; NC-01 – NC-07B: 9 / 10); NC-07 not caught by a test (refused by the database constraint, reported separately); restored builds green.
+- **Migrations:** TW-023, TW-022 and TW-021 are validated **locally only** (`57`; executor self-test 74 / 74, Phase 4 validation 102 / 102). Production application is not authorized.
+
+Only the rows whose status changed are listed.
+
+| ID | Title | Status after Phase 5 | Evidence / what remains |
+|---|---|---|---|
+| TW-021 | Weekend notification restrictions | **VERIFIED** (approved scope; migration local only) | `56` §2–§3; `P5-OUTBOX-WEEKEND-01`, `P5-DIGEST-WEEKEND-01`, `P5-INAPP-NOT-DEFERRED-01`; NC-09. **Pending:** production migration; holidays (not in scope) |
+| TW-022 | Expiry notification periods | **VERIFIED** (approved scope; migration local only) | `56` §4; `P5-EXPIRY-*`, `P5-DEDUP-CONCURRENT-01`, P5BR-09 – 12; NC-08. **Pending:** production migration; tenant-scoped intervals (not approved) |
+| TW-023 | Document-level notification controls | **VERIFIED** (approved scope; migration local only) | `56` §5; AD-1 fixed by the ledger; `P5-MUTE-*`, `P5-ARCHIVE-ALERTS-01`, P5BR-01 – 05; NC-13. **Pending:** production migration |
+
+Totals after Phase 5: **21 VERIFIED** (some limited to the approved scope or to local migration validation, as stated), **5 not done**:
+- TW-019 and TW-020: not started; BD-34 and BD-35 pending;
+- TW-024 and TW-025: security closed in code; release blockers BD-09 and SEC-16 remain;
+- TW-026: blocked.
+
+VERIFIED is not production readiness.
+
 ## Part B — Detailed traceability records
 
 ### TW-001 — Fix Document Search
@@ -1491,6 +1514,8 @@ Reusable infrastructure [V]:
 
 ### TW-021 — Weekend Notification Restrictions
 
+> **Phase 5 (2026-12-05):** VERIFIED for the approved scope, migration validated locally only (Part A, Phase 5 status update; `56` §2–§3, `54` §6). The audit record below is the Phase 0 baseline and is kept unchanged.
+
 > Source: Phase 0 audit notes `A5-notifications.md` lines 88-154, inspected commit `63527e88f8b4b93c02cddeb78912b69be2028526`.
 
 **Field 1 — Requirement (TW-021, as stated by the product owner):** Prevent applicable notifications from being delivered on Saturdays and Sundays. Investigate existing scheduling behavior, time zones, deferred delivery, and necessary exceptions for transactional or security-related notifications before implementation.
@@ -1561,6 +1586,8 @@ Reusable infrastructure [V]:
 
 ### TW-022 — Expiry Notification Periods
 
+> **Phase 5 (2026-12-05):** VERIFIED for the approved scope, migration validated locally only (Part A, Phase 5 status update; `56` §4, `54` §5). The audit record below is the Phase 0 baseline and is kept unchanged.
+
 > Source: Phase 0 audit notes `A5-notifications.md` lines 155-212, inspected commit `63527e88f8b4b93c02cddeb78912b69be2028526`.
 
 **Field 1 — Requirement (TW-022, as stated by the product owner):** Allow authorized administrators to configure document-expiry notification intervals. Investigate existing notification settings before designing new configuration models.
@@ -1621,6 +1648,8 @@ Reusable infrastructure [V]:
 17. **Open business decisions**: global vs per-tenant vs per-document-type intervals (and precedence with `renewalPeriodDays`)? Max number of tiers and allowed range? Does "expired" (day 0) and post-expiry repeat reminders count? Who is "authorized admin" (tenant System Admin, HR Manager, Compliance Officer, platform SUPER)? Should contract tiers (`[30,14,7]`) be configurable too? Should the compliance-alert severity cut-offs follow?
 
 ### TW-023 — Document-Level Notification Controls
+
+> **Phase 5 (2026-12-05):** VERIFIED for the approved scope, migration validated locally only (Part A, Phase 5 status update; `56` §5, `54` §4). The audit record below is the Phase 0 baseline and is kept unchanged.
 
 > Source: Phase 0 audit notes `A5-notifications.md` lines 213-283, inspected commit `63527e88f8b4b93c02cddeb78912b69be2028526`.
 

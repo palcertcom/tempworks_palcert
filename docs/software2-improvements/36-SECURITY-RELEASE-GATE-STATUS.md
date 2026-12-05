@@ -175,3 +175,29 @@ Phase 4 implemented the ten decisions of 2026-12-05 (`53`). Effect on this gate:
   - final operational validation.
 
 Zero XFAIL is not sufficient evidence of production readiness.
+
+## 10. Phase 5 update (`54` – `59`)
+
+Phase 5 implemented the eight decisions of 2026-12-05 (`58`). Effect on this gate:
+
+- **Suite:** 635 declared / 635 executed: **629 PASS**, 6 OBSERVED (pending decisions, unchanged), **0 XFAIL**, 0 FAIL, 0 XPASS, 0 SETUP_ERROR, 0 INFRA_ERROR (`55` §1).
+- **Negative controls:** 17 of 18 caught with assertion evidence (NC-08 – NC-15: 8 / 8; NC-01 – NC-07B: 9 / 10); NC-07 not caught by a test (refused by the database constraint, reported separately); restored builds green (`55` §3).
+- **Browser:** 14 / 14 (`55` §4).
+- **Closed in code and verified:**
+  - REV-059 (digest without a scan ceiling; per-event preferences fail closed; recipient revalidation before delivery; durable dedup);
+  - REV-060 – REV-063 (conversion under lock, note ownership, stage-note conflicts, required documents fail closed);
+  - REV-064 (negative-control verdicts need assertion evidence);
+  - REV-065 (guarded local migration executor);
+  - **SEC-21 / BD-48:** global document types, job categories, notification rules and reminder intervals are PlatformAdmin-only (`P5-BD48-GLOBAL-CONFIG-01`, NC-14). BD-48 leaves the list of pending **decisions**; production configuration ownership stays an operational item.
+- **New operational release blockers:** the production migrations `saas_tw023_document_notification_mute`, `saas_tw022_expiry_reminder_intervals` and `saas_tw021_notification_delivery_controls` (preflight, then apply with the guarded executor outside start-up; `57` §7). None is authorized.
+- **Delivery:** at-least-once from the outbox; exactly-once delivery by the provider is not claimed (`56` §7).
+- **Schema:** exactly the three authorized notification migrations. No dependency, manifest or lockfile change.
+- **Pre-existing:** the fresh migration chain still fails at `profile_notes` (MIG-01), not repaired. The boot DDL for the outbox is unchanged and creates no Phase 5 object.
+- **Found, not fixed** (pre-existing, outside the scope): `apiFetch` drops error codes, so API errors are shown in the server's English (`55` §4 F-1).
+- **Release blockers:**
+  - BD-02, BD-07, BD-09, BD-14, BD-44, BD-45; production configuration ownership (BD-48, operational part);
+  - the SEC-16 historical migration and real provider-bucket verification;
+  - the SEC-35 / BD-41-B, TW-006, BD-32, TW-005, TW-023, TW-022 and TW-021 production migrations, and the BD-32 historical backfill;
+  - final operational validation.
+
+Zero XFAIL is not sufficient evidence of production readiness.

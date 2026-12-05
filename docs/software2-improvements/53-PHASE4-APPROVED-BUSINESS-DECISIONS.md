@@ -12,6 +12,8 @@
 
 ## Language of the authorization
 
+> **Note (Phase 5, `58` §0).** The product owner's original decisions were expressed in Arabic, although the development authorization received by the implementation agent was in English. "English only" below describes the text the agent received; it does not mean that no approved Arabic wording exists. The distinction between the original product-owner approval and its English implementation interpretation is kept in `58`.
+
 The authorization asks for each decision to be recorded "with their exact approved Arabic wording, faithful English interpretation, approval date and product-owner attribution".
 
 **The authorization was received in English only. No Arabic wording of these decisions was supplied.** This register therefore records the English text as received, verbatim. It does **not** contain an Arabic version of the decisions, because a translation written here would not be the product owner's approved wording. If the product owner has an approved Arabic text, it should be added to this document as received and marked as the official wording.
