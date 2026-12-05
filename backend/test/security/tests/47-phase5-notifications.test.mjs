@@ -118,8 +118,11 @@ async function outboxRow(label, over = {}) {
   const r = { tenantId: ids.T_A, userId: ids.U_A_HR, email: null, eventType: 'DOCUMENT_UPLOADED', eventClass: 'INFORMATIONAL', relatedEntity: 'EMPLOYEE', relatedEntityId: P.E_A, documentId: null, notBefore: TUE, status: 'PENDING', attemptCount: 0, claimedAt: null, claimToken: null, ...over };
   const email = r.email ?? (await one(`SELECT email FROM users WHERE id = $1`, [r.userId])).email;
   await q(`DELETE FROM notification_email_outbox WHERE id = $1`, [id]);
-  await q(`INSERT INTO notification_email_outbox (id, "tenantId", "userId", email, name, "eventType", title, message, locale, "relatedEntity", "relatedEntityId", params, status, "attemptCount", "eventClass", "notBefore", "documentId", "claimedAt", "claimToken")
-           VALUES ($1,$2,$3,$4,'Synthetic',$5,$15,'P5N synthetic body','en',$6,$7,NULL,$8,$9,$10,$11,$12,$13,$14)`,
+  // createdAt far in the past: the worker claims the 50 oldest due rows, and
+  // in a full-suite run earlier tests leave many due rows queued by the
+  // shared server; the synthetic rows must be inside the batch under test.
+  await q(`INSERT INTO notification_email_outbox (id, "tenantId", "userId", email, name, "eventType", title, message, locale, "relatedEntity", "relatedEntityId", params, status, "attemptCount", "eventClass", "notBefore", "documentId", "claimedAt", "claimToken", "createdAt")
+           VALUES ($1,$2,$3,$4,'Synthetic',$5,$15,'P5N synthetic body','en',$6,$7,NULL,$8,$9,$10,$11,$12,$13,$14,'2000-01-01T00:00:00Z')`,
     [id, r.tenantId, r.userId, email, r.eventType, r.relatedEntity, r.relatedEntityId, r.status, r.attemptCount, r.eventClass, r.notBefore, r.documentId, r.claimedAt, r.claimToken, `P5N ${label}`]);
   return id;
 }
