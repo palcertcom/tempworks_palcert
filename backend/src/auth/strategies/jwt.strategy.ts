@@ -204,6 +204,8 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       agencyIsSystem,
       // The PlatformAdmin row's level (null = none), whatever this request needs.
       platformLevel,
+      // Phase 6 (REV-071): the level this request was authorized at.
+      requiredPlatformLevel,
       // Phase 3.17 — active tenant + membership stamped at login or
       // tenant-switch time. Undefined on legacy tokens issued before
       // 3.17 (single-tenant fallback still works).

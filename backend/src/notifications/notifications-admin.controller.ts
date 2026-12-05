@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Param, Post, Put, Request, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Get, Param, Post, Put, Request, UseGuards } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -64,15 +64,33 @@ export class NotificationsAdminController {
   }
 
   /**
-   * "Send All" — run the full scheduled digest immediately, for every
-   * recipient with un-digested document notifications. Same code path
-   * the cron fires on its daily schedule.
+   * "Send All" — a live snapshot digest to every digest recipient of every
+   * tenant, now. Phase 6 (REV-067): platform SUPER only (it e-mails every
+   * tenant), one at a time across instances (durable lock; 409 while one is
+   * running) and audited in platform_audit_logs. It does not touch the
+   * scheduled digest's runs or reminders.
    */
   @Post('document-digest/send-all')
   @Roles('System Admin')
-  async digestSendAll() {
-    const result = await this.documentDigest.runOnce();
+  @PlatformOnly('SUPER')
+  async digestSendAll(@Request() req: any) {
+    const result = await this.documentDigest.runSendAllLocked();
+    if (!result) throw new ConflictException({ code: 'NOTIFICATIONS.DIGEST_SEND_ALL_RUNNING', message: 'A Send All digest is already running.' });
+    try {
+      await (this.prisma as any).platformAuditLog.create({ data: {
+        actorId: req.user?.id ?? 'unknown', tenantId: null, action: 'NOTIFICATIONS_DIGEST_SEND_ALL',
+        reason: 'manual document digest (Send All)', target: { ...result } as any,
+        ip: req.ip ?? null, userAgent: String(req.headers?.['user-agent'] ?? '').slice(0, 300) || null,
+      } });
+    } catch { /* audit is best-effort after the send; the send itself is not undone */ }
     return { scope: 'all', ...result };
+  }
+
+  /** Phase 6 (REV-069): the recent scheduled digest runs and their delivery state. */
+  @Get('document-digest/runs')
+  @Roles('System Admin')
+  async digestRuns() {
+    return this.documentDigest.recentRuns();
   }
 
   /** Current daily-digest schedule (hour/minute/timezone). */

@@ -1334,7 +1334,7 @@ export class ApplicantsService {
 
   // ── Bulk Actions ──────────────────────────────────────────────────────────────
 
-  async bulkAction(dto: BulkActionDto, actorId?: string, actor?: { role: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null; membershipId?: string | null }) {
+  async bulkAction(dto: BulkActionDto, actorId?: string, actor?: { role: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null; membershipId?: string | null; requiredPlatformLevel?: any }) {
     const { ids, action, value, agencyId } = dto;
     const results: { id: string; success: boolean; error?: string; employeeId?: string; candidateNumber?: string; employeeNumber?: string }[] = [];
 
@@ -1714,7 +1714,7 @@ export class ApplicantsService {
    */
   async convertToEmployee(
     id: string, dto: ConvertToEmployeeDto, actorId?: string,
-    actor?: { role: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null; membershipId?: string | null },
+    actor?: { role: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null; membershipId?: string | null; requiredPlatformLevel?: any },
     opts: { agencyOverride?: string } = {},
   ) {
     // Only agency-side role names are blocked from converting. Tenant

@@ -6,8 +6,9 @@
  * start of the request. A long-running mutation (conversion, note changes)
  * re-reads, with row locks, the rows that decision depends on:
  *   - the user row (FOR SHARE): not deleted, ACTIVE;
- *   - platform principals: still a platform principal (their agency is a
- *     platform agency) — no tenant membership is involved;
+ *   - platform principals: still a platform principal (their agency is
+ *     unchanged) AND their PlatformAdmin row (FOR SHARE) still exists at the
+ *     level the operation was authorized at (Phase 6, REV-071);
  *   - tenant principals: the session tenant's membership row and the tenant
  *     row (FOR SHARE): both ACTIVE; a concurrent revocation or suspension
  *     therefore either commits first and refuses the write, or waits until
@@ -20,7 +21,9 @@
  */
 import { ForbiddenException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { CapabilityRequirement, authorizedTenantRoles, hasPlatformAuthority, tenantRoleSatisfies } from './tenant-authority';
+import {
+  CapabilityRequirement, PlatformLevel, authorizedTenantRoles, hasPlatformAuthority, isPlatformLevel, platformLevelAtLeast, tenantRoleSatisfies,
+} from './tenant-authority';
 
 export interface RevalidationCaller {
   id?: string | null;
@@ -28,6 +31,8 @@ export interface RevalidationCaller {
   membershipId?: string | null;
   agencyId?: string | null;
   agencyIsSystem?: boolean;
+  /** Phase 6 (REV-071): the platform level the request was authorized at. */
+  requiredPlatformLevel?: PlatformLevel | null;
 }
 
 function revoked(): ForbiddenException {
@@ -37,7 +42,7 @@ function revoked(): ForbiddenException {
 export async function revalidateActorInTx(
   tx: any,
   caller: RevalidationCaller | null | undefined,
-  opts: { recordTenantId?: string | null; requirement?: CapabilityRequirement } = {},
+  opts: { recordTenantId?: string | null; requirement?: CapabilityRequirement; platformLevel?: PlatformLevel } = {},
 ): Promise<void> {
   if (!caller?.id) throw revoked();
   const users: Array<{ status: string; deletedAt: Date | null; agencyId: string | null }> = await tx.$queryRaw(Prisma.sql`
@@ -49,6 +54,17 @@ export async function revalidateActorInTx(
   if (hasPlatformAuthority(caller)) {
     // Platform authority is bound to the user's (platform) agency; it must be unchanged.
     if ((u.agencyId ?? null) !== (caller.agencyId ?? null)) throw revoked();
+    // Phase 6 (REV-071): the PlatformAdmin row itself is re-read and locked
+    // (FOR SHARE): a concurrent removal or downgrade below the level this
+    // operation was authorized at either commits first and refuses the
+    // write, or waits until the write has committed.
+    const need: PlatformLevel = opts.platformLevel
+      ?? (isPlatformLevel(caller.requiredPlatformLevel) ? caller.requiredPlatformLevel : 'OPERATOR');
+    const pa: Array<{ level: string }> = await tx.$queryRaw(Prisma.sql`
+      SELECT p."level"::text AS "level" FROM "platform_admins" p WHERE p."userId" = ${String(caller.id)} FOR SHARE`);
+    if (!pa[0] || !platformLevelAtLeast(pa[0].level as PlatformLevel, need)) {
+      throw new ForbiddenException({ code: 'AUTH.PLATFORM_AUTHORITY_REVOKED', message: 'Platform authority is no longer valid' });
+    }
     return;
   }
 
