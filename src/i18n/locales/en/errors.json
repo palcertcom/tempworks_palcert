@@ -422,5 +422,25 @@
     "DUPLICATE": "This person already has an appointment of this type at this time.",
     "IDEMPOTENCY_KEY_REUSED": "This request was already used for a different appointment. Close the form and try again.",
     "CONVERSION_TENANT_CONFLICT": "An appointment of this candidate belongs to another organisation. The conversion was refused and nothing was changed."
+  },
+  "finance": {
+    "PERIOD_LOCKED": "The payroll period {{month}}/{{year}} is locked. The financial change was not saved.",
+    "LOCK_STATE_UNAVAILABLE": "The payroll lock state could not be verified, so the financial change was not saved. Try again shortly.",
+    "EMPLOYEE_TENANT_CONFLICT": "The employee's organisation assignment is inconsistent, so the financial change was refused. Contact an administrator.",
+    "BULK_EMPLOYEES_NOT_FOUND": "Some selected employees were not found in the selected organisation. Refresh the list and select again.",
+    "BULK_NOT_PERMITTED": "You are not permitted to create bulk financial transactions.",
+    "BULK_TENANT_REQUIRED": "Bulk financial transactions are available only within an organisation. Select an organisation and try again.",
+    "BULK_TENANT_MISMATCH": "The selected organisation does not match your current organisation.",
+    "BULK_EMPTY": "Select at least one employee.",
+    "BULK_TOO_LARGE": "A bulk transaction can include at most {{max}} employees.",
+    "BULK_EMPLOYEE_INVALID": "The employee selection contains an invalid entry.",
+    "BULK_DUPLICATE_EMPLOYEES": "An employee is selected more than once.",
+    "BULK_AMOUNT_INVALID": "Enter an amount greater than zero with at most two decimal places.",
+    "BULK_CURRENCY_UNSUPPORTED": "This currency is not supported.",
+    "BULK_DATE_INVALID": "Enter a valid transaction date.",
+    "BULK_TYPE_INVALID": "Choose an active transaction type.",
+    "BULK_PREVIEW_STALE": "The data changed after the preview. Refresh the preview and confirm again.",
+    "BULK_BATCH_NOT_FOUND": "The bulk transaction was not found.",
+    "IDEMPOTENCY_KEY_REUSED": "This confirmation was already used for different data. Refresh the preview and confirm again."
   }
 }

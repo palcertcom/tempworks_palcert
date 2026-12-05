@@ -8,7 +8,7 @@ const EMPLOYEES_COL_DEFAULTS = {
 };
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Plus, Search, Download, Eye, Edit, Trash2, RefreshCw, ArrowUp, ArrowDown, ArrowUpDown, X, Columns2, Check, FileText, Loader2 } from 'lucide-react';
+import { Plus, Search, Download, Eye, Edit, Trash2, RefreshCw, ArrowUp, ArrowDown, ArrowUpDown, X, Columns2, Check, FileText, Loader2, Banknote } from 'lucide-react';
 import { toast } from 'sonner';
 import { confirm } from '../../components/ui/ConfirmDialog';
 import { exportRecordsAsPdfZip, safeFilename } from '../../utils/bulkPdfExport';
@@ -25,7 +25,8 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '../../components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
-import { employeesApi, agenciesApi, settingsApi, getAccessToken, documentsApi } from '../../services/api';
+import { employeesApi, agenciesApi, settingsApi, getAccessToken, documentsApi, getCurrentUser } from '../../services/api';
+import { BulkFinancialDialog } from '../../components/finance/BulkFinancialDialog';
 import { apiError } from '../../../i18n/apiError';
 import { usePermissions } from '../../hooks/usePermissions';
 import { DateInput } from '../../components/ui/date-input';
@@ -101,7 +102,7 @@ function SortableHead({ label, field, sortBy, sortOrder, onSort, colKey, style, 
 }
 
 export function EmployeesList() {
-  const { canCreate, canEdit, canDelete } = usePermissions();
+  const { canCreate, canEdit, canDelete, can } = usePermissions();
   const { t } = useTranslation('pages');
   const { t: tc } = useTranslation('common');
   const { t: tEnums } = useTranslation('enums');
@@ -176,6 +177,7 @@ export function EmployeesList() {
 
   // Row selection for 'Export Selected'
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkFinanceOpen, setBulkFinanceOpen] = useState(false);
   const toggleSelect = (id: string) =>
     setSelected(prev => {
       const next = new Set(prev);
@@ -377,6 +379,16 @@ export function EmployeesList() {
   const visibleIds = displayData.map(e => e.id);
   const allVisibleSelected = visibleIds.length > 0 && visibleIds.every(id => selected.has(id));
   const someVisibleSelected = !allVisibleSelected && visibleIds.some(id => selected.has(id));
+  // Phase 6 (TW-026): bulk financial transaction — independent permission
+  // (finance:bulk-create; the server is the authority). Only rows that are
+  // explicitly selected AND visible are submitted (no hidden "select all"),
+  // and only while the list shows the session's own tenant: an aggregate
+  // multi-tenant view never becomes a cross-tenant mutation scope.
+  const canBulkFinance = can('finance', 'bulk-create');
+  const activeTenantId = (getCurrentUser() as any)?.activeTenantId ?? null;
+  const bulkTenantScoped = !tenant.showTenantFilter || (!!tenant.tenantFilter && tenant.tenantFilter === activeTenantId);
+  const bulkFinanceIds = displayData.filter(e => selected.has(e.id)).map(e => e.id);
+
   const toggleSelectAllVisible = () => {
     setSelected(prev => {
       if (allVisibleSelected) {
@@ -498,6 +510,19 @@ export function EmployeesList() {
                   : <FileText className="w-4 h-4 me-2" />}
                 {t('employees.list.exportPdfs')} ({selected.size})
               </Button>
+
+              {canBulkFinance && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setBulkFinanceOpen(true)}
+                  disabled={bulkFinanceIds.length === 0 || !bulkTenantScoped}
+                  title={!bulkTenantScoped ? t('finance.bulk.tenantScopeRequired') : bulkFinanceIds.length === 0 ? t('finance.bulk.selectFirst') : undefined}
+                  data-testid="bulk-finance-open"
+                >
+                  <Banknote className="w-4 h-4 me-2" />{t('finance.bulk.button')} ({bulkFinanceIds.length})
+                </Button>
+              )}
 
               {/* Column picker */}
               <div className="relative" ref={colPickerRef}>
@@ -723,6 +748,15 @@ export function EmployeesList() {
           </div>
         </CardContent>
       </Card>
+
+      {canBulkFinance && (
+        <BulkFinancialDialog
+          open={bulkFinanceOpen}
+          onOpenChange={setBulkFinanceOpen}
+          employeeIds={bulkFinanceIds}
+          onCommitted={() => setSelected(new Set())}
+        />
+      )}
     </div>
   );
 }

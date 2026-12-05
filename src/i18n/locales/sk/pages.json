@@ -5702,6 +5702,64 @@
         "payrollRef": "Ref. mzdy",
         "createdAt": "Vytvorené"
       }
+    },
+    "bulk": {
+      "button": "Hromadná finančná transakcia",
+      "selectFirst": "Najprv vyberte zamestnancov v zozname",
+      "tenantScopeRequired": "Na použitie hromadných transakcií zobrazte vo filtri organizácie iba vašu aktuálnu organizáciu",
+      "title": "Hromadná finančná transakcia",
+      "formDescription": "Jedna transakcia rovnakého typu, dátumu, sumy a meny pre každého z vybraných zamestnancov ({{n}}). Pred potvrdením náhľadu sa nič neuloží.",
+      "previewDescription": "Skontrolujte náhľad vypočítaný serverom. Celá dávka sa uloží naraz alebo vôbec.",
+      "doneDescription": "Hromadná transakcia bola uložená.",
+      "fields": {
+        "transactionType": "Typ transakcie",
+        "selectType": "Vyberte typ",
+        "transactionDate": "Dátum transakcie",
+        "currency": "Mena",
+        "amount": "Suma na zamestnanca",
+        "amountHelp": "Napríklad 125.50 (najviac dve desatinné miesta).",
+        "description": "Popis (voliteľné)"
+      },
+      "preview": {
+        "tenant": "Organizácia",
+        "amountPerEmployee": "Suma na zamestnanca",
+        "employees": "Zamestnanci",
+        "eligibleOf": "{{eligible}} z {{n}} spôsobilých",
+        "total": "Celková suma",
+        "lockedTitle": "Uzamknuté mzdové obdobia bránia tejto dávke",
+        "lockTenant": "Mzdy organizácie uzamknuté za {{period}}",
+        "lockEmployee": "Mzda zamestnanca uzamknutá za {{period}}",
+        "affected": "dotknutí zamestnanci: {{n}}",
+        "allOrNothing": "Dávka sa uloží celá alebo vôbec: odstráňte dotknutých zamestnancov z výberu alebo požiadajte o odomknutie obdobia.",
+        "employee": "Zamestnanec",
+        "amount": "Suma",
+        "state": "Stav",
+        "eligible": "Spôsobilý",
+        "notEligible": "Nespôsobilý"
+      },
+      "result": {
+        "committed": "V jednej dávke sa vytvorilo finančných záznamov: {{n}}.",
+        "replayed": "Táto dávka už bola uložená; nevytvorili sa žiadne ďalšie záznamy.",
+        "batchId": "ID dávky",
+        "records": "Záznamy"
+      },
+      "actions": {
+        "cancel": "Zrušiť",
+        "preview": "Náhľad",
+        "back": "Späť",
+        "refresh": "Obnoviť náhľad",
+        "confirm": "Potvrdiť pre zamestnancov: {{n}}",
+        "close": "Zavrieť"
+      },
+      "errors": {
+        "noSelection": "Vyberte aspoň jedného zamestnanca.",
+        "typeRequired": "Vyberte typ transakcie.",
+        "dateRequired": "Zadajte dátum transakcie.",
+        "amountInvalid": "Zadajte sumu väčšiu ako nula s najviac dvoma desatinnými miestami, napríklad 125.50.",
+        "currencyRequired": "Vyberte menu.",
+        "previewFailed": "Náhľad sa nepodarilo vypočítať.",
+        "confirmFailed": "Hromadná transakcia sa neuložila."
+      }
     }
   },
   "tenants": {

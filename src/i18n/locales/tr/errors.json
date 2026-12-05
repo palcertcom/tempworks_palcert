@@ -422,5 +422,25 @@
     "DUPLICATE": "Bu kişinin bu saatte bu türde zaten bir randevusu var.",
     "IDEMPOTENCY_KEY_REUSED": "Bu istek zaten farklı bir randevu için kullanıldı. Formu kapatıp tekrar deneyin.",
     "CONVERSION_TENANT_CONFLICT": "Bu adayın bir randevusu başka bir kuruluşa ait. Dönüştürme reddedildi ve hiçbir şey değiştirilmedi."
+  },
+  "finance": {
+    "PERIOD_LOCKED": "{{month}}/{{year}} bordro dönemi kilitli. Finansal değişiklik kaydedilmedi.",
+    "LOCK_STATE_UNAVAILABLE": "Bordro kilidi durumu doğrulanamadığı için finansal değişiklik kaydedilmedi. Kısa süre sonra tekrar deneyin.",
+    "EMPLOYEE_TENANT_CONFLICT": "Çalışanın kuruluş ataması tutarsız olduğu için finansal değişiklik reddedildi. Bir yöneticiyle iletişime geçin.",
+    "BULK_EMPLOYEES_NOT_FOUND": "Seçilen bazı çalışanlar seçili kuruluşta bulunamadı. Listeyi yenileyip yeniden seçin.",
+    "BULK_NOT_PERMITTED": "Toplu finansal işlem oluşturma yetkiniz yok.",
+    "BULK_TENANT_REQUIRED": "Toplu finansal işlemler yalnızca bir kuruluş içinde kullanılabilir. Bir kuruluş seçip tekrar deneyin.",
+    "BULK_TENANT_MISMATCH": "Seçilen kuruluş mevcut kuruluşunuzla eşleşmiyor.",
+    "BULK_EMPTY": "En az bir çalışan seçin.",
+    "BULK_TOO_LARGE": "Bir toplu işlem en fazla {{max}} çalışan içerebilir.",
+    "BULK_EMPLOYEE_INVALID": "Çalışan seçimi geçersiz bir giriş içeriyor.",
+    "BULK_DUPLICATE_EMPLOYEES": "Bir çalışan birden fazla kez seçildi.",
+    "BULK_AMOUNT_INVALID": "En fazla iki ondalık basamaklı, sıfırdan büyük bir tutar girin.",
+    "BULK_CURRENCY_UNSUPPORTED": "Bu para birimi desteklenmiyor.",
+    "BULK_DATE_INVALID": "Geçerli bir işlem tarihi girin.",
+    "BULK_TYPE_INVALID": "Etkin bir işlem türü seçin.",
+    "BULK_PREVIEW_STALE": "Önizlemeden sonra veriler değişti. Önizlemeyi yenileyip tekrar onaylayın.",
+    "BULK_BATCH_NOT_FOUND": "Toplu işlem bulunamadı.",
+    "IDEMPOTENCY_KEY_REUSED": "Bu onay farklı veriler için zaten kullanıldı. Önizlemeyi yenileyip tekrar onaylayın."
   }
 }

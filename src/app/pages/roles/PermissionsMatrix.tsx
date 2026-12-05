@@ -39,7 +39,7 @@ const MODULE_CATEGORIES: Record<string, string> = {
   'recycle-bin': 'System',
 };
 
-const ACTION_ORDER = ['read', 'create', 'update', 'delete', 'export', 'approve', 'verify', 'revert-verification', 'resolve', 'convert', 'bulk-action', 'override', 'status', 'restore', 'publish', 'manage-permissions', 'manage-agency-access'];
+const ACTION_ORDER = ['read', 'create', 'update', 'delete', 'export', 'approve', 'verify', 'revert-verification', 'resolve', 'convert', 'bulk-action', 'bulk-create', 'override', 'status', 'restore', 'publish', 'manage-permissions', 'manage-agency-access'];
 const sortActions = (a: string, b: string) => {
   const ai = ACTION_ORDER.indexOf(a); const bi = ACTION_ORDER.indexOf(b);
   return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);

@@ -5656,6 +5656,64 @@
         "payrollRef": "Bordro Ref.",
         "createdAt": "Oluşturuldu"
       }
+    },
+    "bulk": {
+      "button": "Toplu finansal işlem",
+      "selectFirst": "Önce listeden çalışanları seçin",
+      "tenantScopeRequired": "Toplu işlemleri kullanmak için kuruluş filtresinde yalnızca mevcut kuruluşunuzu gösterin",
+      "title": "Toplu finansal işlem",
+      "formDescription": "Seçilen {{n}} çalışanın her biri için aynı tür, tarih, tutar ve para biriminde bir işlem. Önizlemeyi onaylamadan hiçbir şey kaydedilmez.",
+      "previewDescription": "Sunucunun hesapladığı önizlemeyi kontrol edin. Tüm toplu işlem ya birlikte kaydedilir ya da hiç kaydedilmez.",
+      "doneDescription": "Toplu işlem kaydedildi.",
+      "fields": {
+        "transactionType": "İşlem türü",
+        "selectType": "Bir tür seçin",
+        "transactionDate": "İşlem tarihi",
+        "currency": "Para birimi",
+        "amount": "Çalışan başına tutar",
+        "amountHelp": "Örneğin 125.50 (en fazla iki ondalık basamak).",
+        "description": "Açıklama (isteğe bağlı)"
+      },
+      "preview": {
+        "tenant": "Kuruluş",
+        "amountPerEmployee": "Çalışan başına tutar",
+        "employees": "Çalışanlar",
+        "eligibleOf": "{{n}} çalışandan {{eligible}} uygun",
+        "total": "Toplam tutar",
+        "lockedTitle": "Kilitli bordro dönemleri bu toplu işlemi engelliyor",
+        "lockTenant": "Kuruluş bordrosu {{period}} için kilitli",
+        "lockEmployee": "Çalışan bordrosu {{period}} için kilitli",
+        "affected": "etkilenen çalışan: {{n}}",
+        "allOrNothing": "Toplu işlem ya tamamen ya hiç uygulanır: etkilenen çalışanları seçimden çıkarın veya dönemin kilidinin açılmasını isteyin.",
+        "employee": "Çalışan",
+        "amount": "Tutar",
+        "state": "Durum",
+        "eligible": "Uygun",
+        "notEligible": "Uygun değil"
+      },
+      "result": {
+        "committed": "Tek bir toplu işlemde {{n}} finansal kayıt oluşturuldu.",
+        "replayed": "Bu toplu işlem zaten kaydedilmişti; ek kayıt oluşturulmadı.",
+        "batchId": "Toplu işlem kimliği",
+        "records": "Kayıtlar"
+      },
+      "actions": {
+        "cancel": "İptal",
+        "preview": "Önizle",
+        "back": "Geri",
+        "refresh": "Önizlemeyi yenile",
+        "confirm": "{{n}} çalışan için onayla",
+        "close": "Kapat"
+      },
+      "errors": {
+        "noSelection": "En az bir çalışan seçin.",
+        "typeRequired": "Bir işlem türü seçin.",
+        "dateRequired": "İşlem tarihini girin.",
+        "amountInvalid": "En fazla iki ondalık basamaklı, sıfırdan büyük bir tutar girin; örneğin 125.50.",
+        "currencyRequired": "Bir para birimi seçin.",
+        "previewFailed": "Önizleme hesaplanamadı.",
+        "confirmFailed": "Toplu işlem kaydedilmedi."
+      }
     }
   },
   "tenants": {

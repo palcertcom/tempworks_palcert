@@ -5684,6 +5684,64 @@
         "payrollRef": "Payroll Ref",
         "createdAt": "Created"
       }
+    },
+    "bulk": {
+      "button": "Bulk financial transaction",
+      "selectFirst": "Select the employees in the list first",
+      "tenantScopeRequired": "Show only your current organisation in the organisation filter to use bulk transactions",
+      "title": "Bulk financial transaction",
+      "formDescription": "One transaction of the same type, date, amount and currency for each of the {{n}} selected employees. Nothing is saved before you confirm the preview.",
+      "previewDescription": "Check the preview calculated by the server. The whole batch is saved together or not at all.",
+      "doneDescription": "The bulk transaction was saved.",
+      "fields": {
+        "transactionType": "Transaction type",
+        "selectType": "Select a type",
+        "transactionDate": "Transaction date",
+        "currency": "Currency",
+        "amount": "Amount per employee",
+        "amountHelp": "For example 125.50 (at most two decimal places).",
+        "description": "Description (optional)"
+      },
+      "preview": {
+        "tenant": "Organisation",
+        "amountPerEmployee": "Amount per employee",
+        "employees": "Employees",
+        "eligibleOf": "{{eligible}} of {{n}} eligible",
+        "total": "Total amount",
+        "lockedTitle": "Locked payroll periods prevent this batch",
+        "lockTenant": "Organisation payroll locked for {{period}}",
+        "lockEmployee": "Employee payroll locked for {{period}}",
+        "affected": "employees affected: {{n}}",
+        "allOrNothing": "The batch is all-or-nothing: remove the affected employees from the selection or ask for the period to be unlocked.",
+        "employee": "Employee",
+        "amount": "Amount",
+        "state": "State",
+        "eligible": "Eligible",
+        "notEligible": "Not eligible"
+      },
+      "result": {
+        "committed": "{{n}} financial records were created in one batch.",
+        "replayed": "This batch had already been saved; no additional records were created.",
+        "batchId": "Batch ID",
+        "records": "Records"
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "preview": "Preview",
+        "back": "Back",
+        "refresh": "Refresh preview",
+        "confirm": "Confirm for {{n}} employees",
+        "close": "Close"
+      },
+      "errors": {
+        "noSelection": "Select at least one employee.",
+        "typeRequired": "Choose a transaction type.",
+        "dateRequired": "Enter the transaction date.",
+        "amountInvalid": "Enter an amount greater than zero with at most two decimal places, for example 125.50.",
+        "currencyRequired": "Choose a currency.",
+        "previewFailed": "The preview could not be calculated.",
+        "confirmFailed": "The bulk transaction was not saved."
+      }
     }
   },
   "tenants": {

@@ -422,5 +422,25 @@
     "DUPLICATE": "Diese Person hat zu dieser Zeit bereits einen Termin dieser Art.",
     "IDEMPOTENCY_KEY_REUSED": "Diese Anfrage wurde bereits für einen anderen Termin verwendet. Schließen Sie das Formular und versuchen Sie es erneut.",
     "CONVERSION_TENANT_CONFLICT": "Ein Termin dieses Kandidaten gehört zu einer anderen Organisation. Die Umwandlung wurde abgelehnt; es wurde nichts geändert."
+  },
+  "finance": {
+    "PERIOD_LOCKED": "Die Lohnperiode {{month}}/{{year}} ist gesperrt. Die finanzielle Änderung wurde nicht gespeichert.",
+    "LOCK_STATE_UNAVAILABLE": "Der Status der Lohnsperre konnte nicht geprüft werden, daher wurde die finanzielle Änderung nicht gespeichert. Versuchen Sie es in Kürze erneut.",
+    "EMPLOYEE_TENANT_CONFLICT": "Die Organisationszuordnung des Mitarbeiters ist widersprüchlich, daher wurde die finanzielle Änderung abgelehnt. Wenden Sie sich an einen Administrator.",
+    "BULK_EMPLOYEES_NOT_FOUND": "Einige ausgewählte Mitarbeiter wurden in der gewählten Organisation nicht gefunden. Aktualisieren Sie die Liste und wählen Sie erneut.",
+    "BULK_NOT_PERMITTED": "Sie sind nicht berechtigt, Sammelbuchungen anzulegen.",
+    "BULK_TENANT_REQUIRED": "Sammelbuchungen sind nur innerhalb einer Organisation verfügbar. Wählen Sie eine Organisation und versuchen Sie es erneut.",
+    "BULK_TENANT_MISMATCH": "Die gewählte Organisation stimmt nicht mit Ihrer aktuellen Organisation überein.",
+    "BULK_EMPTY": "Wählen Sie mindestens einen Mitarbeiter aus.",
+    "BULK_TOO_LARGE": "Eine Sammelbuchung kann höchstens {{max}} Mitarbeiter umfassen.",
+    "BULK_EMPLOYEE_INVALID": "Die Mitarbeiterauswahl enthält einen ungültigen Eintrag.",
+    "BULK_DUPLICATE_EMPLOYEES": "Ein Mitarbeiter ist mehrfach ausgewählt.",
+    "BULK_AMOUNT_INVALID": "Geben Sie einen Betrag größer als null mit höchstens zwei Nachkommastellen ein.",
+    "BULK_CURRENCY_UNSUPPORTED": "Diese Währung wird nicht unterstützt.",
+    "BULK_DATE_INVALID": "Geben Sie ein gültiges Buchungsdatum ein.",
+    "BULK_TYPE_INVALID": "Wählen Sie eine aktive Buchungsart.",
+    "BULK_PREVIEW_STALE": "Die Daten haben sich nach der Vorschau geändert. Aktualisieren Sie die Vorschau und bestätigen Sie erneut.",
+    "BULK_BATCH_NOT_FOUND": "Die Sammelbuchung wurde nicht gefunden.",
+    "IDEMPOTENCY_KEY_REUSED": "Diese Bestätigung wurde bereits für andere Daten verwendet. Aktualisieren Sie die Vorschau und bestätigen Sie erneut."
   }
 }

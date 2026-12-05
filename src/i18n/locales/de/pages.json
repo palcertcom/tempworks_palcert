@@ -5656,6 +5656,64 @@
         "payrollRef": "Lohnreferenz",
         "createdAt": "Erstellt"
       }
+    },
+    "bulk": {
+      "button": "Sammelbuchung",
+      "selectFirst": "Wählen Sie zuerst die Mitarbeiter in der Liste aus",
+      "tenantScopeRequired": "Zeigen Sie im Organisationsfilter nur Ihre aktuelle Organisation an, um Sammelbuchungen zu verwenden",
+      "title": "Sammelbuchung",
+      "formDescription": "Je eine Buchung gleicher Art, gleichen Datums, Betrags und gleicher Währung für jeden der {{n}} ausgewählten Mitarbeiter. Vor der Bestätigung der Vorschau wird nichts gespeichert.",
+      "previewDescription": "Prüfen Sie die vom Server berechnete Vorschau. Der gesamte Stapel wird vollständig oder gar nicht gespeichert.",
+      "doneDescription": "Die Sammelbuchung wurde gespeichert.",
+      "fields": {
+        "transactionType": "Buchungsart",
+        "selectType": "Art auswählen",
+        "transactionDate": "Buchungsdatum",
+        "currency": "Währung",
+        "amount": "Betrag pro Mitarbeiter",
+        "amountHelp": "Zum Beispiel 125.50 (höchstens zwei Nachkommastellen).",
+        "description": "Beschreibung (optional)"
+      },
+      "preview": {
+        "tenant": "Organisation",
+        "amountPerEmployee": "Betrag pro Mitarbeiter",
+        "employees": "Mitarbeiter",
+        "eligibleOf": "{{eligible}} von {{n}} zulässig",
+        "total": "Gesamtbetrag",
+        "lockedTitle": "Gesperrte Lohnperioden verhindern diesen Stapel",
+        "lockTenant": "Lohnabrechnung der Organisation für {{period}} gesperrt",
+        "lockEmployee": "Lohnabrechnung des Mitarbeiters für {{period}} gesperrt",
+        "affected": "betroffene Mitarbeiter: {{n}}",
+        "allOrNothing": "Der Stapel gilt ganz oder gar nicht: Entfernen Sie die betroffenen Mitarbeiter aus der Auswahl oder lassen Sie die Periode entsperren.",
+        "employee": "Mitarbeiter",
+        "amount": "Betrag",
+        "state": "Status",
+        "eligible": "Zulässig",
+        "notEligible": "Nicht zulässig"
+      },
+      "result": {
+        "committed": "{{n}} Finanzdatensätze wurden in einem Stapel angelegt.",
+        "replayed": "Dieser Stapel war bereits gespeichert; es wurden keine weiteren Datensätze angelegt.",
+        "batchId": "Stapel-ID",
+        "records": "Datensätze"
+      },
+      "actions": {
+        "cancel": "Abbrechen",
+        "preview": "Vorschau",
+        "back": "Zurück",
+        "refresh": "Vorschau aktualisieren",
+        "confirm": "Für {{n}} Mitarbeiter bestätigen",
+        "close": "Schließen"
+      },
+      "errors": {
+        "noSelection": "Wählen Sie mindestens einen Mitarbeiter aus.",
+        "typeRequired": "Wählen Sie eine Buchungsart.",
+        "dateRequired": "Geben Sie das Buchungsdatum ein.",
+        "amountInvalid": "Geben Sie einen Betrag größer als null mit höchstens zwei Nachkommastellen ein, zum Beispiel 125.50.",
+        "currencyRequired": "Wählen Sie eine Währung.",
+        "previewFailed": "Die Vorschau konnte nicht berechnet werden.",
+        "confirmFailed": "Die Sammelbuchung wurde nicht gespeichert."
+      }
     }
   },
   "tenants": {

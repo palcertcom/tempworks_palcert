@@ -1732,6 +1732,42 @@ export const reportsApi = {
 
 // ─── Finance API ──────────────────────────────────────────────────────────────
 
+// Phase 6 (TW-026) — bulk financial transaction payloads. Amounts are
+// decimal strings; the client never computes authoritative totals.
+export interface BulkFinancialRequest {
+  employeeIds: string[];
+  transactionType: string;
+  transactionDate: string;
+  amount: string;
+  currency: string;
+  description?: string;
+}
+export interface BulkFinancialPreview {
+  tenant: { id: string; name: string | null };
+  transactionType: string;
+  transactionDate: string;
+  amount: string;
+  currency: string;
+  description: string | null;
+  employees: Array<{ id: string; firstName: string | null; lastName: string | null; status: string | null; eligible: boolean; lock: { scope: 'EMPLOYEE' | 'TENANT'; year: number; month: number } | null }>;
+  employeeCount: number;
+  eligibleCount: number;
+  totalAmount: string;
+  issues: Array<{ code: string; scope: 'EMPLOYEE' | 'TENANT'; year: number; month: number; employeeIds: string[] }>;
+  canConfirm: boolean;
+  previewToken: string;
+  maxEmployees: number;
+}
+export interface BulkFinancialResult {
+  batch: {
+    id: string; tenantId: string; transactionType: string; transactionDate: string; currency: string;
+    amountPerEmployee: string; employeeCount: number; totalAmount: string; description: string | null; createdAt: string;
+    actor: { id: string; firstName: string | null; lastName: string | null } | null;
+  };
+  records: Array<{ id: string; employeeId: string; firstName: string | null; lastName: string | null; amount: string; currency: string; status: string; deleted: boolean }>;
+  replayed?: boolean;
+}
+
 export const financeApi = {
   // Constants (transaction types, payment methods, currencies, statuses)
   getConstants: () => apiFetch<any>('/finance/constants'),
@@ -1771,6 +1807,16 @@ export const financeApi = {
   // Soft-delete a record
   delete: (id: string) =>
     apiFetch<any>(`/finance/${id}`, { method: 'DELETE' }),
+
+  // Phase 6 (TW-026) — bulk financial transaction (finance:bulk-create).
+  // The server computes the preview (exact decimal totals, payroll locks);
+  // confirm revalidates everything against the previewToken and commits the
+  // whole batch atomically, once per idempotencyKey.
+  bulkPreview: (data: BulkFinancialRequest) =>
+    apiFetch<BulkFinancialPreview>('/finance/bulk/preview', { method: 'POST', body: JSON.stringify(data) }),
+  bulkConfirm: (data: BulkFinancialRequest & { previewToken: string; idempotencyKey: string }) =>
+    apiFetch<BulkFinancialResult>('/finance/bulk', { method: 'POST', body: JSON.stringify(data) }),
+  getBulk: (batchId: string) => apiFetch<BulkFinancialResult>(`/finance/bulk/${batchId}`),
 
   // Append a partial deduction. Multiple calls allowed — the backend
   // keeps SUM(amount) ≤ companyDisbursedAmount and flips status to

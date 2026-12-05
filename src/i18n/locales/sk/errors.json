@@ -422,5 +422,25 @@
     "DUPLICATE": "Táto osoba už má v tomto čase termín tohto typu.",
     "IDEMPOTENCY_KEY_REUSED": "Táto požiadavka už bola použitá pre iný termín. Zatvorte formulár a skúste to znova.",
     "CONVERSION_TENANT_CONFLICT": "Termín tohto kandidáta patrí inej organizácii. Konverzia bola zamietnutá a nič sa nezmenilo."
+  },
+  "finance": {
+    "PERIOD_LOCKED": "Mzdové obdobie {{month}}/{{year}} je uzamknuté. Finančná zmena sa neuložila.",
+    "LOCK_STATE_UNAVAILABLE": "Stav mzdového zámku sa nepodarilo overiť, preto sa finančná zmena neuložila. Skúste to o chvíľu znova.",
+    "EMPLOYEE_TENANT_CONFLICT": "Priradenie zamestnanca k organizácii je nekonzistentné, preto bola finančná zmena odmietnutá. Kontaktujte administrátora.",
+    "BULK_EMPLOYEES_NOT_FOUND": "Niektorí vybraní zamestnanci sa vo vybranej organizácii nenašli. Obnovte zoznam a vyberte znova.",
+    "BULK_NOT_PERMITTED": "Nemáte oprávnenie vytvárať hromadné finančné transakcie.",
+    "BULK_TENANT_REQUIRED": "Hromadné finančné transakcie sú dostupné len v rámci organizácie. Vyberte organizáciu a skúste to znova.",
+    "BULK_TENANT_MISMATCH": "Vybraná organizácia sa nezhoduje s vašou aktuálnou organizáciou.",
+    "BULK_EMPTY": "Vyberte aspoň jedného zamestnanca.",
+    "BULK_TOO_LARGE": "Hromadná transakcia môže zahŕňať najviac {{max}} zamestnancov.",
+    "BULK_EMPLOYEE_INVALID": "Výber zamestnancov obsahuje neplatnú položku.",
+    "BULK_DUPLICATE_EMPLOYEES": "Zamestnanec je vybraný viackrát.",
+    "BULK_AMOUNT_INVALID": "Zadajte sumu väčšiu ako nula s najviac dvoma desatinnými miestami.",
+    "BULK_CURRENCY_UNSUPPORTED": "Táto mena nie je podporovaná.",
+    "BULK_DATE_INVALID": "Zadajte platný dátum transakcie.",
+    "BULK_TYPE_INVALID": "Vyberte aktívny typ transakcie.",
+    "BULK_PREVIEW_STALE": "Údaje sa po náhľade zmenili. Obnovte náhľad a potvrďte znova.",
+    "BULK_BATCH_NOT_FOUND": "Hromadná transakcia sa nenašla.",
+    "IDEMPOTENCY_KEY_REUSED": "Toto potvrdenie už bolo použité pre iné údaje. Obnovte náhľad a potvrďte znova."
   }
 }
