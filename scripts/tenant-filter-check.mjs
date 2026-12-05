@@ -52,8 +52,17 @@ for (const f of [
   if (!/tenantId\?:/.test(dto)) fail('filter-applicants.dto.ts: missing tenantId field (whitelist would strip it)');
   else ok('filter-applicants.dto.ts: accepts tenantId');
 
+  // findAll's query type is either written inline in the controller or, since
+  // Phase 3 (TW-013), the shared EmployeeListQuery exported by the service.
+  // Either way the type findAll actually uses must declare tenantId.
   const ctrl = read('backend/src/employees/employees.controller.ts');
-  if (!/tenantId\?:\s*string/.test(ctrl)) fail('employees.controller.ts: findAll query type missing tenantId');
+  const findAllType = (ctrl.match(/findAll\(\s*@Query\(\)\s*query:\s*([^,]+),/) || [])[1] || '';
+  let typeSrc = findAllType;
+  if (/^\s*EmployeeListQuery\s*$/.test(findAllType)) {
+    const svc = read('backend/src/employees/employees.service.ts');
+    typeSrc = (svc.match(/export type EmployeeListQuery = [^{]*\{[^}]*\};/) || [])[0] || '';
+  }
+  if (!/tenantId\?:\s*string/.test(typeSrc)) fail('employees.controller.ts: findAll query type missing tenantId');
   else ok('employees.controller.ts: findAll accepts tenantId');
 }
 
