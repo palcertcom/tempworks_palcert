@@ -107,8 +107,10 @@ export class EmailService {
       relatedEntityId?: string | null;
       params?: Record<string, any> | null;
     },
-  ): Promise<void> {
-    await this.sendMail(to, title, this.buildNotificationTemplate(name, title, message, eventType, locale, context));
+  ): Promise<boolean> {
+    // Phase 5: the transport outcome is returned (false = not accepted) so
+    // the outbox worker never records SENT for a rejected / failed send.
+    return (await this.sendMail(to, title, this.buildNotificationTemplate(name, title, message, eventType, locale, context))) !== false;
   }
 
   /**
@@ -181,23 +183,30 @@ export class EmailService {
     }>,
     tenantLabel?: string | null,
     locale?: EmailLocale,
-  ): Promise<void> {
-    if (!rows.length) return;
+  ): Promise<boolean> {
+    if (!rows.length) return false;
     const subject = tenantLabel
       ? `Daily Document Notifications Summary — ${tenantLabel}`
       : 'Daily Document Notifications Summary';
-    await this.sendMail(to, subject, this.buildDocumentDigestTemplate(name, rows, locale));
+    return (await this.sendMail(to, subject, this.buildDocumentDigestTemplate(name, rows, locale))) !== false;
   }
 
   // ---------------------------------------------------------------------------
   // Core send — calls Resend REST API directly (no SDK, no SMTP)
   // ---------------------------------------------------------------------------
 
-  private sendMail(to: string, subject: string, html: string): Promise<void> {
+  /**
+   * Resolves true when the transport accepted the message (provider 2xx, or
+   * the log-only fallback of a key-less environment) and false otherwise.
+   * It never rejects: callers on a main flow keep ignoring the result.
+   * Acceptance by the provider is not delivery to the mailbox, and no
+   * exactly-once guarantee is claimed.
+   */
+  private sendMail(to: string, subject: string, html: string): Promise<boolean> {
     if (!this.apiKey) {
       const preview = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().substring(0, 500);
       this.logger.log(`[EMAIL FALLBACK] To: ${to} | Subject: ${subject}\nPreview: ${preview}`);
-      return Promise.resolve();
+      return Promise.resolve(true);
     }
 
     const payload = JSON.stringify({ from: this.from, to, subject, html });
@@ -218,7 +227,8 @@ export class EmailService {
           let body = '';
           res.on('data', (chunk) => { body += chunk; });
           res.on('end', () => {
-            if (res.statusCode && res.statusCode < 300) {
+            const accepted = !!(res.statusCode && res.statusCode < 300);
+            if (accepted) {
               try {
                 const parsed = JSON.parse(body);
                 this.logger.log(`Email sent to ${to} | id: ${parsed?.id ?? 'n/a'}`);
@@ -228,14 +238,14 @@ export class EmailService {
             } else {
               this.logger.error(`Resend API error ${res.statusCode} for ${to}: ${body}`);
             }
-            resolve();
+            resolve(accepted);
           });
         },
       );
 
       req.on('error', (err) => {
         this.logger.error(`Failed to send email to ${to}: ${err.message}`);
-        resolve(); // Graceful — never let email failure break main flow
+        resolve(false); // Graceful — never let email failure break main flow
       });
 
       req.write(payload);

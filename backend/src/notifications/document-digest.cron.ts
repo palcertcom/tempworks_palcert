@@ -35,7 +35,7 @@
  *     halfway through a batch, the surviving rows stay un-digested
  *     and roll into the next pass.
  */
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { CronJob } from 'cron';
 import { PrismaService } from '../prisma/prisma.service';
@@ -46,6 +46,7 @@ import { tenantAudience, platformRecipientIds } from './notification-audience';
 import {
   ACTIVE_DOCUMENT_WHERE, EXPIRING_SOON_DAYS, expiredWhere, expiringSoonWhere, isExpiredAt, zonedDate, zonedDayStart,
 } from '../documents/document-expiry';
+import { type Clock, systemClock, weekendDeferralUntil } from './delivery-policy';
 
 /** Events the digest covers — used only to read each recipient's
  *  per-event email channel preference. The table content itself comes
@@ -105,7 +106,7 @@ export interface DigestRunResult {
 }
 
 @Injectable()
-export class DocumentDigestCron implements OnModuleInit {
+export class DocumentDigestCron implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger('DocumentDigestCron');
   private static readonly JOB_NAME = 'document-digest';
   /** system_settings key holding {hour, minute, timezone} as JSON. */
@@ -124,12 +125,66 @@ export class DocumentDigestCron implements OnModuleInit {
     } catch (err: any) {
       this.logger.warn(`[document-digest] initial schedule failed: ${err?.message ?? err}`);
     }
+    this.deferredTimer = setInterval(() => {
+      this.runDeferredIfDue().catch((e) => this.logger.warn(`[document-digest] deferred run failed: ${(e as Error)?.message}`));
+    }, DocumentDigestCron.DEFERRED_CHECK_MS);
+    this.deferredTimer.unref?.();
+  }
+
+  onModuleDestroy(): void {
+    if (this.deferredTimer) { clearInterval(this.deferredTimer); this.deferredTimer = null; }
+  }
+
+  /** Phase 5: the injected clock. */
+  clock: Clock = systemClock;
+  /** system_settings key holding the pending weekend deferral (ISO instant). */
+  static readonly DEFERRED_KEY = 'notifications.documentDigestDeferredUntil';
+  /** How often a pending deferral is checked (it fires at the first check at / after its instant). */
+  private static readonly DEFERRED_CHECK_MS = 5 * 60_000;
+  private deferredTimer: NodeJS.Timeout | null = null;
+
+  /**
+   * Phase 5 (BD-36) — the SCHEDULED digest. On a Saturday or Sunday in
+   * Europe/Bratislava it is not sent: one deferral to Monday 08:00 is
+   * recorded instead (system_settings, durable across restarts; a second
+   * weekend tick keeps the same instant). The digest is a live scan, so the
+   * deferred run sends the state current at that moment. A weekday run
+   * consumes a pending deferral first (one digest per recipient: with the
+   * default 08:00 schedule both coincide). "Send Me" / "Send All" are
+   * explicit operator actions and are not deferred.
+   */
+  async scheduledRun(now: Date = this.clock.now()): Promise<DigestRunResult & { deferredUntil?: string }> {
+    const until = weekendDeferralUntil(now);
+    if (until) {
+      await this.prisma.systemSetting.upsert({
+        where: { key: DocumentDigestCron.DEFERRED_KEY },
+        update: { value: until.toISOString() },
+        create: { key: DocumentDigestCron.DEFERRED_KEY, value: until.toISOString(), description: 'Weekend-deferred document digest (BD-36).', category: 'notifications', isPublic: false },
+      });
+      return { recipients: 0, rows: 0, emailsSent: 0, skippedNoOptIn: 0, deferredUntil: until.toISOString() };
+    }
+    await this.prisma.systemSetting.deleteMany({ where: { key: DocumentDigestCron.DEFERRED_KEY } });
+    return this.runOnce({ now });
+  }
+
+  /**
+   * Run the weekend-deferred digest once it is due. The pending row is
+   * removed atomically (DELETE … RETURNING), so of several instances exactly
+   * one runs it. Returns null when nothing was due.
+   */
+  async runDeferredIfDue(now: Date = this.clock.now()): Promise<DigestRunResult | null> {
+    const rows = await this.prisma.$queryRawUnsafe<Array<{ value: string }>>(
+      `DELETE FROM "system_settings" WHERE "key" = $1 AND "value"::timestamptz <= $2 RETURNING "value"`,
+      DocumentDigestCron.DEFERRED_KEY, now,
+    );
+    if (!rows.length) return null;
+    return this.runOnce({ now });
   }
 
   /** Cron callback. Runs the full (all-recipients) digest. */
   private async tick(): Promise<void> {
     try {
-      const result = await this.runOnce();
+      const result = await this.scheduledRun();
       this.logger.log(
         `[document-digest] users=${result.recipients} rows=${result.rows} sent=${result.emailsSent} skipped=${result.skippedNoOptIn}`,
       );
@@ -260,7 +315,7 @@ export class DocumentDigestCron implements OnModuleInit {
    * @param opts.now  Evaluation instant (tests); defaults to the clock.
    */
   async runOnce(opts: { onlyUserId?: string; now?: Date } = {}): Promise<DigestRunResult> {
-    const now = opts.now ?? new Date();
+    const now = opts.now ?? this.clock.now();
     const empty: DigestRunResult = { recipients: 0, rows: 0, emailsSent: 0, skippedNoOptIn: 0 };
 
     // One global scan of every document in a compliance-alert state,
@@ -309,13 +364,14 @@ export class DocumentDigestCron implements OnModuleInit {
       const fullName = `${u.firstName ?? ''} ${u.lastName ?? ''}`.trim() || u.email;
       recipientsWithData += 1;
       try {
-        await this.email.sendDocumentDigestEmail(
+        const accepted = await this.email.sendDocumentDigestEmail(
           u.email,
           fullName,
           tableRows,
           recipientTenantLabel,
           ((u as any).preferredLanguage ?? 'en') as any,
         );
+        if (accepted === false) throw new Error('the email transport did not accept the message');
         emailsSent += 1;
         totalRows += tableRows.length;
       } catch (e) {
@@ -372,7 +428,8 @@ export class DocumentDigestCron implements OnModuleInit {
   /** True if the user has email enabled for at least one digest event. */
   private async recipientWantsDigestEmail(userId: string): Promise<boolean> {
     for (const ev of DIGEST_EVENT_TYPES) {
-      const wants = await this.notifications.wantsChannel(userId, ev, 'email').catch(() => true);
+      // Phase 5: an error is never permission to deliver (fail closed).
+      const wants = await this.notifications.wantsChannel(userId, ev, 'email').catch(() => false);
       if (wants) return true;
     }
     return false;
@@ -384,33 +441,56 @@ export class DocumentDigestCron implements OnModuleInit {
    * BD-22 rule), then keep only those whose owner exists, is not
    * deleted and has one unambiguous tenant. Returns display-ready rows.
    */
+  /** REV-059: cursor batch size of the digest scan (no ceiling on the total). */
+  static readonly SCAN_BATCH = 1000;
+
   private async scanAndEnrich(now: Date): Promise<DigestAlert[]> {
-    const docs = await this.prisma.document.findMany({
-      where: {
-        ...ACTIVE_DOCUMENT_WHERE,
-        entityType: { in: ['EMPLOYEE', 'APPLICANT'] as any },
-        OR: [
-          { status: 'REJECTED' as any },
-          expiredWhere(now),
-          expiringSoonWhere(now, EXPIRING_SOON_DAYS),
-        ],
-      },
-      select: {
-        id: true, name: true, expiryDate: true, status: true,
-        entityType: true, entityId: true, tenantId: true,
-        documentType: { select: { name: true } },
-      },
-      orderBy: [{ expiryDate: 'asc' }, { id: 'asc' }],
-      take: 5000,
-    });
+    // Phase 5 (REV-059): every document in an alert state is read, in
+    // id-ordered cursor batches — the former 5,000-row ceiling silently
+    // dropped the rest. Muted documents (TW-023) are left out.
+    const docs: any[] = [];
+    let cursor: string | null = null;
+    for (;;) {
+      const batch: any[] = await this.prisma.document.findMany({
+        where: {
+          ...ACTIVE_DOCUMENT_WHERE,
+          notificationsMutedAt: null,
+          entityType: { in: ['EMPLOYEE', 'APPLICANT'] as any },
+          OR: [
+            { status: 'REJECTED' as any },
+            expiredWhere(now),
+            expiringSoonWhere(now, EXPIRING_SOON_DAYS),
+          ],
+          ...(cursor ? { id: { gt: cursor } } : {}),
+        },
+        select: {
+          id: true, name: true, expiryDate: true, status: true,
+          entityType: true, entityId: true, tenantId: true,
+          documentType: { select: { name: true } },
+        },
+        orderBy: { id: 'asc' },
+        take: DocumentDigestCron.SCAN_BATCH,
+      });
+      docs.push(...batch);
+      if (batch.length < DocumentDigestCron.SCAN_BATCH) break;
+      cursor = batch[batch.length - 1].id;
+    }
     if (!docs.length) return [];
+    // The digest table keeps its former order: expiry date, then id.
+    docs.sort((a, b) => (a.expiryDate?.getTime?.() ?? Infinity) - (b.expiryDate?.getTime?.() ?? Infinity) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
     const ownerSelect = { id: true, firstName: true, lastName: true, tenantId: true, deletedAt: true, agency: { select: { name: true, tenantId: true } } };
     const empIds = Array.from(new Set(docs.filter((d: any) => d.entityType === 'EMPLOYEE').map((d: any) => d.entityId)));
     const appIds = Array.from(new Set(docs.filter((d: any) => d.entityType === 'APPLICANT').map((d: any) => d.entityId)));
+    // Owners are read in chunks too (bounded bind-parameter lists).
+    const chunked = async (ids: string[], read: (part: string[]) => Promise<any[]>) => {
+      const all: any[] = [];
+      for (let i = 0; i < ids.length; i += DocumentDigestCron.SCAN_BATCH) all.push(...(await read(ids.slice(i, i + DocumentDigestCron.SCAN_BATCH))));
+      return all;
+    };
     const [emps, apps] = await Promise.all([
-      empIds.length ? this.prisma.employee.findMany({ where: { id: { in: empIds } }, select: ownerSelect }) : Promise.resolve([] as any[]),
-      appIds.length ? this.prisma.applicant.findMany({ where: { id: { in: appIds } }, select: ownerSelect }) : Promise.resolve([] as any[]),
+      chunked(empIds, (part) => this.prisma.employee.findMany({ where: { id: { in: part } }, select: ownerSelect })),
+      chunked(appIds, (part) => this.prisma.applicant.findMany({ where: { id: { in: part } }, select: ownerSelect })),
     ]);
     const empById = new Map(emps.map((e: any) => [e.id, e]));
     const appById = new Map(apps.map((a: any) => [a.id, a]));

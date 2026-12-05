@@ -20,6 +20,11 @@ import {
 import { TenantContext, MissingTenantContextError } from '../saas/context/als';
 import { classifyRuntimeEnv, isStagingClassification } from '../saas/tenancy/env-safety';
 import { platformRecipientIds, resolveSubject, tenantAudience } from './notification-audience';
+import {
+  type Clock, systemClock, bratislavaDate, calendarDaysUntil, dueInterval, effectiveReminderDays,
+  parseStoredReminderDays, GLOBAL_REMINDER_DAYS_KEY, MAX_REMINDER_DAY, eventClassOf, emailNotBefore,
+} from './delivery-policy';
+import { zonedDayStart } from '../documents/document-expiry';
 
 /**
  * Phase 2.10 — fourth tenant-scoped TenantPrisma pilot.
@@ -58,6 +63,9 @@ export class NotificationsService {
      *  a configured FeatureFlagsService to drive the new path. */
     private readonly flags?: FeatureFlagsService,
   ) {}
+
+  /** Phase 5: the injected clock every scheduling decision is made against (tests replace it). */
+  clock: Clock = systemClock;
 
   /** True iff Phase 2.14's tenant-aware scheduler path is engaged. */
   private tenantAwareSchedulerActive(): boolean {
@@ -637,7 +645,7 @@ export class NotificationsService {
   /** Raw-SQL read of the per-event preferences JSON. Returns null when
    *  the user has never saved a matrix, so callers fall back to
    *  defaults via `mergeWithDefaults`. */
-  private async readMatrix(userId: string): Promise<Partial<UserNotifPrefs> | null> {
+  private async readMatrix(userId: string, strict = false): Promise<Partial<UserNotifPrefs> | null> {
     try {
       const rows = await this.legacyPrisma.$queryRawUnsafe<{ preferences: any }[]>(
         `SELECT "preferences" FROM "notification_preferences" WHERE "userId" = $1 LIMIT 1`,
@@ -647,9 +655,13 @@ export class NotificationsService {
       if (!raw) return null;
       // pg's JSONB driver returns the parsed value directly; string
       // form only appears in older deployments using TEXT columns.
-      return typeof raw === 'string' ? JSON.parse(raw) : raw;
+      const v = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (strict && (v === null || typeof v !== 'object' || Array.isArray(v))) throw new Error('preferences are not an object');
+      return v;
     } catch (e) {
       this.logger.warn(`readMatrix failed for user ${userId}: ${(e as Error)?.message}`);
+      // Phase 5: for a DELIVERY decision an unreadable preference is never permission.
+      if (strict) throw e;
       return null;
     }
   }
@@ -673,10 +685,18 @@ export class NotificationsService {
     event: NotifEventKey,
     channel: 'in_app' | 'email' | 'sms',
   ): Promise<boolean> {
-    const matrix = await this.resolveEffectiveMatrix(userId);
-    const slot = matrix[event];
-    if (!slot) return getDefaultPrefs()[event]?.[channel] ?? false;
-    return slot[channel] === true;
+    // Phase 5: per-event preference, FAIL CLOSED — a read error or a
+    // malformed stored matrix means "do not deliver" (logged), never a
+    // fall-back to the defaults.
+    try {
+      const matrix = await this.resolveEffectiveMatrix(userId, true);
+      const slot = matrix[event];
+      if (!slot) return getDefaultPrefs()[event]?.[channel] === true;
+      return slot[channel] === true;
+    } catch (e) {
+      this.logger.warn(`preference unavailable for ${userId}/${event}/${channel}; not delivering: ${(e as Error)?.message}`);
+      return false;
+    }
   }
 
   /** Public wrapper for callers outside this service (e.g. the email
@@ -704,10 +724,10 @@ export class NotificationsService {
    *
    * SMS is force-false regardless of any saved value (no provider).
    */
-  private async resolveEffectiveMatrix(userId: string): Promise<UserNotifPrefs> {
+  private async resolveEffectiveMatrix(userId: string, strict = false): Promise<UserNotifPrefs> {
     const [userSaved, roleDefaults] = await Promise.all([
-      this.readMatrix(userId),
-      this.readRoleDefaultsForUser(userId),
+      this.readMatrix(userId, strict),
+      this.readRoleDefaultsForUser(userId, strict),
     ]);
     const globalDefaults = getDefaultPrefs();
     const out = {} as UserNotifPrefs;
@@ -729,7 +749,7 @@ export class NotificationsService {
    *  column was added by healAdditiveDrift and isn't in the Prisma
    *  schema. Returns null when no defaults are stored, so the
    *  resolver falls through to the global registry defaults. */
-  private async readRoleDefaultsForUser(userId: string): Promise<Partial<UserNotifPrefs> | null> {
+  private async readRoleDefaultsForUser(userId: string, strict = false): Promise<Partial<UserNotifPrefs> | null> {
     try {
       const rows = await this.legacyPrisma.$queryRawUnsafe<{ defaults: any }[]>(
         `SELECT r."notificationDefaults" AS defaults
@@ -740,9 +760,12 @@ export class NotificationsService {
       );
       const raw = rows?.[0]?.defaults;
       if (!raw) return null;
-      return typeof raw === 'string' ? JSON.parse(raw) : raw;
+      const v = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (strict && (v === null || typeof v !== 'object' || Array.isArray(v))) throw new Error('role defaults are not an object');
+      return v;
     } catch (e) {
       this.logger.warn(`readRoleDefaultsForUser failed for ${userId}: ${(e as Error)?.message}`);
+      if (strict) throw e;
       return null;
     }
   }
@@ -866,6 +889,11 @@ export class NotificationsService {
       // than swallowing the email — better to over-send than to drop
       // a critical notification because of a registry mismatch.
     }
+    // Phase 5 (BD-36): the event class decides whether a weekend email is
+    // deferred to Monday 08:00 Europe/Bratislava (the in-app row is not).
+    const eventClass = eventClassOf(event);
+    const notBefore = emailNotBefore(eventClass, this.clock.now());
+    const documentId = typeof i18n?.params?.documentId === 'string' ? (i18n.params.documentId as string) : null;
     try {
       const u = await this.legacyPrisma.user.findUnique({
         where: { id: userId },
@@ -886,8 +914,9 @@ export class NotificationsService {
       await this.legacyPrisma.$executeRawUnsafe(
         `INSERT INTO "notification_email_outbox"
             ("tenantId","userId","email","name","eventType","title","message",
-             "locale","relatedEntity","relatedEntityId","params","status")
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,'PENDING')`,
+             "locale","relatedEntity","relatedEntityId","params","status",
+            "eventClass","notBefore","deferredReason","documentId")
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,'PENDING',$12,$13,$14,$15)`,
         tenantId,
         userId,
         u.email,
@@ -899,6 +928,10 @@ export class NotificationsService {
         relatedEntity ?? null,
         relatedEntityId ?? null,
         params,
+        eventClass,
+        notBefore,
+        notBefore ? 'WEEKEND' : null,
+        documentId,
       );
     } catch (e) {
       this.logger.warn(`enqueueEmail failed for ${userId}/${event}: ${(e as Error)?.message}`);
@@ -948,6 +981,53 @@ export class NotificationsService {
     if (opts.roles?.length) for (const u of await platformRecipientIds(db)) candidates.add(u);
     for (const u of await this.filterByEventPermission([...candidates], opts.eventKey)) out.add(u);
     return { recipients: [...out], tenantId: null };
+  }
+
+  /**
+   * Phase 5 (TW-021) — revalidation immediately before an outbox email is
+   * handed to the transport. Every condition that admitted the row at
+   * enqueue time is checked again against the CURRENT data; any failure
+   * (or error) means "do not deliver" with a reason:
+   *   RECIPIENT_INACTIVE   the user is gone, inactive, or its address changed;
+   *   SUBJECT_CHANGED      the subject no longer resolves to the row's tenant;
+   *   RECIPIENT_REVOKED    not a current member with the event permission;
+   *   PREFERENCE_OFF       the per-event email preference is off (or unreadable);
+   *   DOCUMENT_INELIGIBLE  the document is deleted, or — for an expiry email —
+   *                        archived or muted (TW-023).
+   */
+  async revalidateOutboxDelivery(row: {
+    userId: string; email: string; tenantId: string | null; eventType: string;
+    relatedEntity: string | null; relatedEntityId: string | null; documentId: string | null; eventClass: string | null;
+  }): Promise<{ ok: true } | { ok: false; reason: string }> {
+    const db = this.legacyPrisma;
+    try {
+      const u = await db.user.findUnique({ where: { id: row.userId }, select: { status: true, deletedAt: true, email: true } });
+      if (!u || u.deletedAt || u.status !== 'ACTIVE' || !u.email || u.email.toLowerCase() !== String(row.email ?? '').toLowerCase()) {
+        return { ok: false, reason: 'RECIPIENT_INACTIVE' };
+      }
+      const subject = await resolveSubject(db, row.relatedEntity, row.relatedEntityId);
+      if (subject.status === 'RESOLVED') {
+        if (subject.tenantId !== row.tenantId) return { ok: false, reason: 'SUBJECT_CHANGED' };
+      } else if (subject.status !== 'PLATFORM') {
+        return { ok: false, reason: 'SUBJECT_CHANGED' };
+      }
+      let requiredPermission: string | null = null;
+      try { requiredPermission = metaFor(row.eventType as NotifEventKey).requiredPermission ?? null; } catch { requiredPermission = null; }
+      const still = row.tenantId
+        ? (await tenantAudience(db, row.tenantId, { userIds: [row.userId], requiredPermission })).includes(row.userId)
+        : (await this.filterByEventPermission([row.userId], row.eventType as NotifEventKey)).includes(row.userId);
+      if (!still) return { ok: false, reason: 'RECIPIENT_REVOKED' };
+      if (!(await this.userWantsChannel(row.userId, row.eventType as NotifEventKey, 'email'))) return { ok: false, reason: 'PREFERENCE_OFF' };
+      if (row.documentId) {
+        const d = await db.document.findUnique({ where: { id: row.documentId }, select: { deletedAt: true, archivedAt: true, notificationsMutedAt: true } });
+        if (!d || d.deletedAt) return { ok: false, reason: 'DOCUMENT_INELIGIBLE' };
+        if (row.eventClass === 'EXPIRY' && (d.archivedAt || d.notificationsMutedAt)) return { ok: false, reason: 'DOCUMENT_INELIGIBLE' };
+      }
+      return { ok: true };
+    } catch (e) {
+      this.logger.warn(`outbox revalidation failed for ${row.userId}/${row.eventType}: ${(e as Error)?.message}`);
+      return { ok: false, reason: 'REVALIDATION_FAILED' };
+    }
   }
 
   /** Filter a candidate recipient set to those who hold the event's
@@ -1339,7 +1419,7 @@ export class NotificationsService {
       ['serviceDue',          () => this.checkServiceDue()],
       ['scheduledMaintenance',() => this.checkScheduledMaintenance()],
       ['overdue',             () => this.checkOverdue()],
-      ['documentExpiry',      () => this.checkDocumentExpiry()],
+      ['documentExpiry',      async () => { await this.checkDocumentExpiry(); }],
       ['pipelineDeadlines',   () => this.checkPipelineDeadlines()],
       ['employeeContracts',   () => this.checkEmployeeContracts()],
     ];
@@ -1794,201 +1874,164 @@ export class NotificationsService {
   // tenant-aware paths) every 6 hours and emits one notification per
   // (document, tier) pair the first time it crosses the threshold.
 
-  private static readonly DOC_EXPIRY_TIERS = [60, 30, 14, 7] as const;
   private static readonly DOC_NOTIFY_ROLES_FOR_SCAN =
     ['System Admin', 'HR Manager', 'Compliance Officer'];
+  /** REV-059: documents are read in id-ordered cursor batches of this size — no ceiling. */
+  static readonly DOC_SCAN_BATCH = 500;
 
-  /**
-   * Has a tiered DOCUMENT_EXPIRING_SOON notification already been
-   * emitted for this (documentId, tierDays) pair?
-   *
-   * Uses raw SQL because Prisma JSONB-key equality requires a Prisma
-   * version-specific helper that doesn't ship in our generated client.
-   * The `params->>'tierDays'` lookup is dialect-portable on Postgres.
-   * Returns false on any error so a transient query failure leans
-   * toward "re-emit" rather than "silently skip".
-   */
-  private async wasExpiryTierNotified(
-    documentId: string,
-    tierDays: number,
-    tenantId: string | null,
-  ): Promise<boolean> {
-    try {
-      const rows = await this.legacyPrisma.$queryRawUnsafe<{ exists: boolean }[]>(
-        `SELECT EXISTS(
-           SELECT 1 FROM "notifications"
-            WHERE "relatedEntityId" = $1
-              AND "eventType" = 'DOCUMENT_EXPIRING_SOON'
-              AND "deletedAt" IS NULL
-              AND ("params"->>'tierDays') = $2
-              AND ($3::text IS NULL OR "tenantId" = $3::text)
-            LIMIT 1
-         ) AS "exists"`,
-        documentId,
-        String(tierDays),
-        tenantId,
-      );
-      return !!rows?.[0]?.exists;
-    } catch (e) {
-      this.logger.warn(`wasExpiryTierNotified probe failed: ${(e as Error)?.message}`);
-      return false;
-    }
-  }
-
-  /** Same probe for the already-expired tier so DOCUMENT_EXPIRED
-   *  doesn't re-fire on every scan once a doc passes its date. */
-  private async wasExpiredNotified(
-    documentId: string,
-    tenantId: string | null,
-  ): Promise<boolean> {
-    try {
-      const rows = await this.legacyPrisma.$queryRawUnsafe<{ exists: boolean }[]>(
-        `SELECT EXISTS(
-           SELECT 1 FROM "notifications"
-            WHERE "relatedEntityId" = $1
-              AND "eventType" = 'DOCUMENT_EXPIRED'
-              AND "deletedAt" IS NULL
-              AND ($2::text IS NULL OR "tenantId" = $2::text)
-            LIMIT 1
-         ) AS "exists"`,
-        documentId,
-        tenantId,
-      );
-      return !!rows?.[0]?.exists;
-    } catch (e) {
-      this.logger.warn(`wasExpiredNotified probe failed: ${(e as Error)?.message}`);
-      return false;
-    }
+  /** BD-37: the stored global default, or null when unset / invalid (then the built-in applies). */
+  async readGlobalReminderDays(): Promise<number[] | null> {
+    const row = await this.legacyPrisma.systemSetting.findUnique({ where: { key: GLOBAL_REMINDER_DAYS_KEY }, select: { value: true } });
+    if (!row) return null;
+    const v = parseStoredReminderDays(row.value);
+    if (!v) this.logger.warn(`[document-expiry] stored ${GLOBAL_REMINDER_DAYS_KEY} is invalid; the built-in default applies`);
+    return v;
   }
 
   /**
-   * Walk the document set for tenant-scoped (or all-tenants legacy)
-   * documents with an expiryDate inside the alert window, and emit
-   * one notification per (doc, tier) pair the first time the tier
-   * is crossed.
-   *
-   * Trigger semantics:
-   *   - For each doc, find the smallest tier T with daysLeft <= T
-   *     that hasn't already fired. Emit that tier only and stop.
-   *     This avoids emitting both tier 60 AND tier 30 on the same
-   *     scan when the doc was uploaded mid-window.
-   *   - When daysLeft <= 0 (already expired), emit DOCUMENT_EXPIRED
-   *     instead — once.
-   *
-   * The audience is the uploader + DOC_NOTIFY_ROLES, mirroring the
-   * upload-time emission. Stage 1's permission gate filters recipients
-   * who don't hold `documents:read`; Stage 1's matrix lets them opt
-   * out of in-app for this event.
+   * Phase 5 — durable dedup. Claims one (tenant, recipient, document,
+   * expiry lifecycle, event, interval, channel) key in
+   * notification_dedup_ledger and, only when the claim is new, runs
+   * `effect` in the SAME transaction: the in-app row and its ledger key
+   * commit or roll back together, so a retry after a crash neither loses
+   * nor duplicates the notification.
    */
-  async checkDocumentExpiry(): Promise<void> {
-    const tid = this.narrowingTenantId();
-    const now = new Date();
-    const horizonDays = Math.max(...NotificationsService.DOC_EXPIRY_TIERS);
-    const horizon = new Date(now.getTime() + horizonDays * 24 * 60 * 60 * 1000);
-
-    // Pull a tight slice: documents in the alert window plus those
-    // already expired so the EXPIRED branch fires too. REJECTED docs
-    // are skipped — a rejected doc is no longer in the compliance
-    // pipeline. We don't filter by status='EXPIRED' on the read so we
-    // can detect freshly-expired rows that the upload-time emitter
-    // missed.
-    const docs = await this.legacyPrisma.document.findMany({
-      where: {
-        deletedAt: null,
-        archivedAt: null, // archived docs no longer raise expiry reminders
-        expiryDate: { not: null, lte: horizon },
-        status: { not: 'REJECTED' as any },
-        ...(tid ? { tenantId: tid } : {}),
-      },
-      select: {
-        id: true, docId: true, name: true, expiryDate: true,
-        uploadedById: true, entityType: true, entityId: true, tenantId: true,
-        documentType: { select: { name: true } },
-      },
-      take: 5000, // safety ceiling per scan; cron re-runs every 6h.
+  private async withLedgerClaim(
+    key: { tenantId: string | null; userId: string; documentId: string; lifecycle: string; event: string; intervalDays: number; channel: 'IN_APP' | 'EMAIL' },
+    effect: (tx: any) => Promise<void>,
+  ): Promise<boolean> {
+    return this.legacyPrisma.$transaction(async (tx: any) => {
+      const claimed = await tx.$queryRawUnsafe(
+        `INSERT INTO "notification_dedup_ledger"
+            ("id","tenantKey","recipientUserId","documentId","expiryLifecycle","eventType","intervalDays","channel")
+          VALUES (gen_random_uuid()::text, $1, $2, $3, $4, $5, $6, $7)
+          ON CONFLICT ("tenantKey", "recipientUserId", "documentId", "expiryLifecycle", "eventType", "intervalDays", "channel") DO NOTHING
+          RETURNING "id"`,
+        key.tenantId ?? 'PLATFORM', key.userId, key.documentId, key.lifecycle, key.event, key.intervalDays, key.channel,
+      ) as Array<{ id: string }>;
+      if (!claimed.length) return false;
+      await effect(tx);
+      return true;
     });
+  }
 
-    const msPerDay = 24 * 60 * 60 * 1000;
-    let emitted = 0;
-    for (const doc of docs) {
-      if (!doc.expiryDate) continue;
-      const daysLeft = Math.ceil((doc.expiryDate.getTime() - now.getTime()) / msPerDay);
+  /**
+   * Phase 5 (TW-021/022/023, REV-059) — the document expiry reminder scan.
+   *
+   *   Batching   every eligible document is visited, in id-ordered cursor
+   *              batches (no 5,000 ceiling); one tenant per scheduler pass
+   *              on the tenant-aware path, every tenant on the legacy path.
+   *   Eligible   not deleted, not archived, not REJECTED, not muted
+   *              (TW-023), with an expiry date.
+   *   Calendar   calendar days in Europe/Bratislava; a document is valid
+   *              through its expiry day (BD-22), expired from the next day.
+   *   Intervals  the type's override, else the global default, else
+   *              [60,30,14,7] (BD-37); only the CLOSEST reached interval is
+   *              emitted (no burst).
+   *   Audience   unchanged: uploader + document-notify roles, current
+   *              members of the document owner's tenant with the event's
+   *              permission (resolveAudience); per-event in-app preference,
+   *              fail closed.
+   *   Dedup      the durable ledger: one reminder per document lifecycle
+   *              (its expiry date), event, interval, recipient and channel.
+   *              EXPIRED is interval 0. A renewed document is a new
+   *              document; a changed expiry date is a new lifecycle.
+   *   Email      these events are digest-only: their email is the daily
+   *              digest, never a per-row email.
+   */
+  async checkDocumentExpiry(opts: { now?: Date } = {}): Promise<{ scanned: number; emitted: number; batches: number }> {
+    const tid = this.narrowingTenantId();
+    const now = opts.now ?? this.clock.now();
+    const globalDays = await this.readGlobalReminderDays();
+    const maxHorizon = MAX_REMINDER_DAY;
+    // Upper bound for the read: the longest any interval can reach (filtered exactly per type below).
+    const horizon = zonedDayStart(now, maxHorizon + 1);
 
-      if (daysLeft <= 0) {
-        if (await this.wasExpiredNotified(doc.id, doc.tenantId ?? null)) continue;
-        await this.notifyUploaderAndRoles(
-          doc.uploadedById ?? '',
-          NotificationsService.DOC_NOTIFY_ROLES_FOR_SCAN,
-          NOTIF_EVENTS.DOCUMENT_EXPIRED,
-          'Document Expired',
-          `Document "${doc.name}" (${doc.docId}) is past its expiry date.`,
-          doc.entityType as string,
-          doc.entityId,
-          {
-            titleKey: 'events.documentExpired.title',
-            messageKey: 'events.documentExpired.body',
-            // Full document context so the daily digest can render
-            // every column without re-deriving it. relatedEntityId
-            // is the PERSON id (entityId) — the digest reads the
-            // document fields from here, not from a doc-id lookup.
-            params: {
-              documentName: doc.name,
-              docId: doc.docId,
-              documentId: doc.id,
-              documentType: doc.documentType?.name ?? null,
-              expiryDate: doc.expiryDate ? doc.expiryDate.toISOString() : null,
-              entityType: doc.entityType,
-              entityId: doc.entityId,
-            },
-          },
-        ).catch(e => this.logger.warn(`document-expiry expired emit failed (${doc.id}): ${(e as Error)?.message}`));
-        emitted += 1;
-        continue;
+    let cursor: string | null = null;
+    let scanned = 0, emitted = 0, batches = 0;
+    for (;;) {
+      const docs: any[] = await this.legacyPrisma.document.findMany({
+        where: {
+          deletedAt: null,
+          archivedAt: null,
+          notificationsMutedAt: null,
+          expiryDate: { not: null, lt: horizon },
+          status: { not: 'REJECTED' as any },
+          ...(tid ? { tenantId: tid } : {}),
+          ...(cursor ? { id: { gt: cursor } } : {}),
+        },
+        select: {
+          id: true, docId: true, name: true, expiryDate: true, status: true,
+          uploadedById: true, entityType: true, entityId: true, tenantId: true,
+          documentType: { select: { name: true, expiryReminderDays: true } },
+        },
+        orderBy: { id: 'asc' },
+        take: NotificationsService.DOC_SCAN_BATCH,
+      });
+      if (!docs.length) break;
+      batches += 1;
+      cursor = docs[docs.length - 1].id;
+      for (const doc of docs) {
+        scanned += 1;
+        try {
+          emitted += await this.emitDocumentExpiry(doc, now, globalDays);
+        } catch (e) {
+          this.logger.warn(`document-expiry emit failed (${doc.id}): ${(e as Error)?.message}`);
+        }
       }
+      if (docs.length < NotificationsService.DOC_SCAN_BATCH) break;
+    }
+    if (emitted > 0) this.logger.log(`[document-expiry] emitted ${emitted} notification(s) over ${scanned} document(s)`);
+    return { scanned, emitted, batches };
+  }
 
-      // Pick the SMALLEST tier (most urgent) still un-fired. Walking
-      // ascending lets us emit tier 7 in preference to tier 14 if both
-      // hadn't fired (catch-up on a doc that slipped past the longer
-      // tiers).
-      for (const tier of NotificationsService.DOC_EXPIRY_TIERS.slice().sort((a, b) => a - b)) {
-        if (daysLeft > tier) continue;
-        if (await this.wasExpiryTierNotified(doc.id, tier, doc.tenantId ?? null)) continue;
-        await this.notifyUploaderAndRoles(
-          doc.uploadedById ?? '',
-          NotificationsService.DOC_NOTIFY_ROLES_FOR_SCAN,
-          NOTIF_EVENTS.DOCUMENT_EXPIRING_SOON,
-          'Document Expiring Soon',
-          `Document "${doc.name}" (${doc.docId}) expires in ${daysLeft} day${daysLeft === 1 ? '' : 's'}.`,
-          doc.entityType as string,
-          doc.entityId,
-          {
-            titleKey: 'events.documentExpiringSoon.title',
-            messageKey: 'events.documentExpiringSoon.body',
-            // tierDays is the dedup key for future scans — see
-            // wasExpiryTierNotified above. daysUntilExpiry is the
-            // human number rendered in the message; they aren't the
-            // same (a doc with 8 days left fires tier 14 with
-            // daysUntilExpiry=8).
-            params: {
-              documentName: doc.name,
-              docId: doc.docId,
-              documentId: doc.id,
-              documentType: doc.documentType?.name ?? null,
-              expiryDate: doc.expiryDate ? doc.expiryDate.toISOString() : null,
-              entityType: doc.entityType,
-              entityId: doc.entityId,
-              tierDays: tier,
-              daysUntilExpiry: daysLeft,
-            },
-          },
-        ).catch(e => this.logger.warn(`document-expiry tier${tier} emit failed (${doc.id}): ${(e as Error)?.message}`));
-        emitted += 1;
-        break; // most-urgent tier only per doc per scan
-      }
+  /** One document: decide the due notice, resolve the audience, emit once per recipient. */
+  private async emitDocumentExpiry(doc: any, now: Date, globalDays: number[] | null): Promise<number> {
+    const daysLeft = calendarDaysUntil(doc.expiryDate, now);
+    const expired = daysLeft < 0 || doc.status === 'EXPIRED';
+    let event: NotifEventKey; let interval: number;
+    if (expired) {
+      event = NOTIF_EVENTS.DOCUMENT_EXPIRED; interval = 0;
+    } else {
+      const due = dueInterval(daysLeft, effectiveReminderDays(doc.documentType?.expiryReminderDays, globalDays));
+      if (due == null) return 0;
+      event = NOTIF_EVENTS.DOCUMENT_EXPIRING_SOON; interval = due;
     }
-    if (emitted > 0) {
-      this.logger.log(`[document-expiry] emitted ${emitted} notification(s)`);
+    const relatedEntity = doc.entityType as string;
+    const { recipients, tenantId } = await this.resolveAudience({
+      roles: NotificationsService.DOC_NOTIFY_ROLES_FOR_SCAN, uploaderId: doc.uploadedById || undefined,
+      eventKey: event, relatedEntity, relatedEntityId: doc.entityId,
+    });
+    const params: Record<string, unknown> = {
+      documentName: doc.name, docId: doc.docId, documentId: doc.id,
+      documentType: doc.documentType?.name ?? null,
+      expiryDate: doc.expiryDate ? doc.expiryDate.toISOString() : null,
+      entityType: doc.entityType, entityId: doc.entityId,
+      ...(expired ? {} : { tierDays: interval, daysUntilExpiry: daysLeft }),
+    };
+    const title = expired ? 'Document Expired' : 'Document Expiring Soon';
+    const message = expired
+      ? `Document "${doc.name}" (${doc.docId}) is past its expiry date.`
+      : `Document "${doc.name}" (${doc.docId}) expires in ${daysLeft} day${daysLeft === 1 ? '' : 's'}.`;
+    const titleKey = expired ? 'events.documentExpired.title' : 'events.documentExpiringSoon.title';
+    const messageKey = expired ? 'events.documentExpired.body' : 'events.documentExpiringSoon.body';
+    const type = (EVENT_TO_TYPE[event] || 'INFO') as NotificationType;
+    const lifecycle = bratislavaDate(doc.expiryDate);
+    let n = 0;
+    for (const userId of recipients) {
+      if (!(await this.userWantsChannel(userId, event, 'in_app'))) continue;
+      const created = await this.withLedgerClaim(
+        { tenantId, userId, documentId: doc.id, lifecycle, event, intervalDays: interval, channel: 'IN_APP' },
+        async (tx) => {
+          await tx.notification.create({ data: {
+            userId, title, message, titleKey, messageKey, params: params as any, type, channel: 'in_app',
+            relatedEntity, relatedEntityId: doc.entityId, ...(tenantId ? { tenantId } : {}),
+          } });
+        },
+      );
+      if (created) n += 1;
     }
+    return n;
   }
 
   // ── Pipeline stage SLA tiers ─────────────────────────────────────────────
