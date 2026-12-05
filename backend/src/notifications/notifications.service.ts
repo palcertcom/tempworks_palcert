@@ -2597,6 +2597,20 @@ export class NotificationsService {
       });
     }
     if (Object.values(decisions).includes('UNKNOWN')) return 'PENDING';
+    // The history records the version's delivery per channel, not this
+    // worker's share of it: when two scans race, the one that claimed
+    // nothing (the other already had the keys) may settle first. A channel
+    // counts as claimed when its ledger key for this version exists.
+    for (const ch of ['in_app', 'email'] as const) {
+      if (decisions[ch] !== 'YES' || claimed[ch]) continue;
+      const k = await db.$queryRawUnsafe(
+        `SELECT 1 FROM "notification_subject_ledger"
+          WHERE "tenantKey" = $1 AND "recipientUserId" = $2 AND "subjectType" = $3 AND "subjectId" = $4
+            AND "lifecycle" = $5 AND "eventType" = $6 AND "interval" = $7 AND "channel" = $8 LIMIT 1`,
+        key.tenantId ?? 'PLATFORM', key.userId, key.subjectType, key.subjectId, key.lifecycle, key.event, key.interval, ch === 'in_app' ? 'IN_APP' : 'EMAIL',
+      ) as unknown[];
+      claimed[ch] = k.length > 0;
+    }
     // Settled only when the reminder is STILL deliverable: a change that
     // raced the claims is decided by the next scan (or suppresses now).
     const after = await spec.decide(db);

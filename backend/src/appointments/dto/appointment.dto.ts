@@ -13,7 +13,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
  *
  * Appointment types: a code from the provisional catalog below plus an
  * optional free-text detail. The catalog itself is a PENDING business
- * decision (doc 62): it is an application-level allowlist, not a schema
+ * decision (doc 63): it is an application-level allowlist, not a schema
  * enum, so it can be changed without a migration.
  */
 export const APPOINTMENT_TYPES = [
