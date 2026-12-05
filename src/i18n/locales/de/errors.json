@@ -172,7 +172,9 @@
     "REVERT_NOT_ALLOWED": "Nur ein geprüftes oder abgelehntes, nicht archiviertes Dokument kann zurückgesetzt werden.",
     "REVERT_REASON_REQUIRED": "Für das Zurücksetzen eines Dokuments ist eine Begründung erforderlich.",
     "FILTER_TOO_BROAD": "Zu viele Kandidaten entsprechen diesem Filter. Bitte schränken Sie die Mandantenauswahl ein.",
-    "RESTORE_SUPERSEDED": "Ein anderes Dokument dieser Erneuerungskette ist aktiv. Archivieren Sie es zuerst und stellen Sie dann dieses Dokument wieder her."
+    "RESTORE_SUPERSEDED": "Ein anderes Dokument dieser Erneuerungskette ist aktiv. Archivieren Sie es zuerst und stellen Sie dann dieses Dokument wieder her.",
+    "MUTE_REASON_REQUIRED": "Geben Sie einen Grund (bis zu 500 Zeichen) an, um die Benachrichtigungen für dieses Dokument stummzuschalten.",
+    "MUTE_NOT_ACTIVE": "Nur ein aktives Dokument kann stummgeschaltet werden. Archivierte und gelöschte Dokumente senden keine Erinnerungen."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",
@@ -292,5 +294,8 @@
     "OWNER_REQUIRED": "Wählen Sie den Kandidaten oder Mitarbeiter aus.",
     "DOCUMENT_TYPE_NOT_FOUND": "Dokumenttyp nicht gefunden.",
     "OWNER_TENANT_UNRESOLVED": "Diese Person ist keinem Unternehmen zugeordnet, daher kann die Beschaffung nicht verfolgt werden."
+  },
+  "settings": {
+    "REMINDER_DAYS_INVALID": "Erinnerungsintervalle müssen 1 bis 6 verschiedene ganze Tageszahlen zwischen 1 und 365 sein."
   }
 }

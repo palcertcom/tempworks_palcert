@@ -2507,6 +2507,22 @@
         "reverting": "Wird zurückgesetzt…",
         "reasonRequired": "Eine Begründung ist erforderlich",
         "done": "\"{{name}}\" ist wieder zur Prüfung ausstehend"
+      },
+      "mute": {
+        "action": "Benachrichtigungen stummschalten",
+        "badge": "Benachrichtigungen stumm",
+        "title": "Benachrichtigungen für dieses Dokument stummschalten?",
+        "body": "Ablauferinnerungen für „{{name}}“ werden beendet, bis die Stummschaltung aufgehoben oder das Dokument erneuert wird. Offene Compliance-Warnungen werden verworfen und bleiben im Verlauf erhalten.",
+        "reasonLabel": "Grund",
+        "reasonPh": "Warum sollen die Erinnerungen für dieses Dokument enden?",
+        "confirm": "Stummschalten",
+        "muting": "Wird stummgeschaltet…",
+        "success": "Benachrichtigungen für dieses Dokument stummgeschaltet",
+        "failed": "Die Benachrichtigungseinstellung konnte nicht geändert werden",
+        "unmute": "Benachrichtigungen fortsetzen",
+        "unmuteTitle": "Benachrichtigungen fortsetzen?",
+        "unmuteBody": "Ablauferinnerungen für „{{name}}“ werden ab der nächsten Prüfung fortgesetzt.",
+        "unmuteSuccess": "Benachrichtigungen fortgesetzt"
       }
     },
     "explorer": {
@@ -5239,6 +5255,30 @@
       "saving": "Saving…",
       "loading": "Loading…",
       "empty": "No maintenance types defined yet. Create one above."
+    },
+    "reminderDays": {
+      "globalTitle": "Ablauf-Erinnerungsintervalle (alle Dokumenttypen)",
+      "globalHelp": "Tage vor Ablauf, an denen eine Erinnerung gesendet wird. Ein Dokumenttyp kann diese Liste überschreiben. Nur das nächste erreichte Intervall sendet eine Erinnerung.",
+      "current": "Aktuell: {{days}} Tage",
+      "sourceGlobal": "von einem Plattformadministrator festgelegt",
+      "sourceBuiltin": "integrierter Standard",
+      "label": "Tage vor Ablauf",
+      "save": "Speichern",
+      "reset": "Auf Standard zurücksetzen",
+      "saved": "Erinnerungsintervalle gespeichert",
+      "saveFailed": "Die Erinnerungsintervalle konnten nicht gespeichert werden",
+      "platformOnly": "Nur ein Plattformadministrator kann diese Werte ändern.",
+      "typeLabel": "Erinnerungsintervalle für diesen Typ (Tage vor Ablauf)",
+      "typePlaceholder": "Leer = globale Intervalle verwenden",
+      "typeHelp": "Bis zu 6 verschiedene Zahlen zwischen 1 und 365, durch Kommas getrennt, z. B. 90, 30, 7.",
+      "error": {
+        "TOO_MANY": "Höchstens 6 Intervalle.",
+        "NOT_AN_INTEGER": "Nur ganze Zahlen verwenden.",
+        "OUT_OF_RANGE": "Jedes Intervall muss zwischen 1 und 365 Tagen liegen.",
+        "DUPLICATE": "Jedes Intervall darf nur einmal vorkommen.",
+        "EMPTY": "Geben Sie mindestens ein Intervall ein.",
+        "NOT_A_LIST": "Geben Sie die Intervalle als Zahlenliste ein."
+      }
     }
   },
   "profile": {

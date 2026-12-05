@@ -7,7 +7,7 @@ import {
   Download, Upload, RefreshCw, Edit, Trash2, CheckCircle2, XCircle, Eye,
   ChevronLeft, ChevronRight, ArrowUp, ArrowDown, ArrowUpDown, Filter, X, ArrowLeft,
   Columns2, Check, Archive, ArchiveRestore,
-  Undo2,
+  Undo2, BellOff, Bell,
 } from 'lucide-react';
 import { useColumnWidths, ResizeHandle } from '../../hooks/useColumnWidths';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
@@ -223,6 +223,10 @@ export function DocumentsCompliance() {
   const [revertDialog,    setRevertDialog]   = useState<{ open: boolean; doc: any | null }>({ open: false, doc: null });
   const [revertReason,    setRevertReason]   = useState('');
   const [renewDialog,     setRenewDialog]    = useState<{ open: boolean; doc: any | null }>({ open: false, doc: null });
+  // Phase 5 (TW-023): per-document notification mute (reason mandatory).
+  const [muteDialog,      setMuteDialog]     = useState<{ open: boolean; doc: any | null }>({ open: false, doc: null });
+  const [muteReason,      setMuteReason]     = useState('');
+  const [muting,          setMuting]         = useState(false);
   const [renewForm,       setRenewForm]      = useState({ name: '', issueDate: '', expiryDate: '', documentNumber: '', issueCountry: '', issuer: '', notes: '' });
   const [renewing,        setRenewing]       = useState(false);
   const [renewFile,       setRenewFile]      = useState<File | null>(null);
@@ -433,6 +437,37 @@ export function DocumentsCompliance() {
       load(page);
     } catch (err: any) {
       toast.error(apiError(err, t('documents.compliancePage.archiveFailed', { defaultValue: 'Failed to archive' })));
+    }
+  };
+
+  const handleMute = async () => {
+    const doc = muteDialog.doc;
+    if (!doc || !muteReason.trim()) return;
+    setMuting(true);
+    try {
+      await documentsApi.muteNotifications(doc.id, muteReason.trim());
+      toast.success(tDC('mute.success'));
+      setMuteDialog({ open: false, doc: null });
+      load(page);
+    } catch (err: any) {
+      toast.error(apiError(err, tDC('mute.failed')));
+    } finally {
+      setMuting(false);
+    }
+  };
+
+  const handleUnmute = async (doc: any) => {
+    if (!(await confirm({
+      title: tDC('mute.unmuteTitle'),
+      description: tDC('mute.unmuteBody', { name: doc.docId ?? doc.name }),
+      confirmText: tDC('mute.unmute'),
+    }))) return;
+    try {
+      await documentsApi.unmuteNotifications(doc.id);
+      toast.success(tDC('mute.unmuteSuccess'));
+      load(page);
+    } catch (err: any) {
+      toast.error(apiError(err, tDC('mute.failed')));
     }
   };
 
@@ -803,6 +838,26 @@ export function DocumentsCompliance() {
         </DialogContent>
       </Dialog>
 
+      {/* Phase 5 (TW-023): mute dialog — the reason is mandatory and audited */}
+      <Dialog open={muteDialog.open} onOpenChange={open => !open && setMuteDialog({ open: false, doc: null })}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>{tDC('mute.title')}</DialogTitle></DialogHeader>
+          <div className="space-y-4 py-2">
+            <p className="text-sm text-muted-foreground">{tDC('mute.body', { name: muteDialog.doc?.docId ?? muteDialog.doc?.name ?? '' })}</p>
+            <div className="space-y-2">
+              <Label htmlFor="mute-reason">{tDC('mute.reasonLabel')} <span className="text-destructive">*</span></Label>
+              <Textarea id="mute-reason" placeholder={tDC('mute.reasonPh')} value={muteReason} maxLength={500} onChange={e => setMuteReason(e.target.value)} rows={3} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setMuteDialog({ open: false, doc: null })}>{tc('actions.cancel')}</Button>
+            <Button onClick={handleMute} disabled={muting || !muteReason.trim()}>
+              <BellOff className="w-4 h-4 me-2" />{muting ? tDC('mute.muting') : tDC('mute.confirm')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Renew dialog */}
       <Dialog open={renewDialog.open} onOpenChange={open => !open && setRenewDialog(s => ({ ...s, open: false }))}>
         <DialogContent className="max-w-md">
@@ -948,6 +1003,11 @@ export function DocumentsCompliance() {
                       {col('document') && (
                         <TableCell>
                           <p className="font-medium break-words whitespace-normal max-w-[220px]" title={getDocumentDisplayName(doc.name, doc.documentType?.name)}>{getDocumentDisplayName(doc.name, doc.documentType?.name)}</p>
+                          {doc.notificationsMutedAt && (
+                            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground" title={doc.notificationsMuteReason ?? ''} data-testid="doc-muted-badge">
+                              <BellOff className="w-3 h-3" />{tDC('mute.badge')}
+                            </span>
+                          )}
                           <p className="text-xs text-muted-foreground">{(doc.fileSize / 1024).toFixed(1)} KB</p>
                         </TableCell>
                       )}
@@ -1059,6 +1119,17 @@ export function DocumentsCompliance() {
                             ) : (
                               <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-amber-500 hover:text-amber-700 hover:bg-amber-50" onClick={() => handleArchive(doc)} title={t('documents.compliancePage.archive', { defaultValue: 'Archive (No longer valid)' })} aria-label={t('documents.compliancePage.archive', { defaultValue: 'Archive' })}>
                                 <Archive className="w-3.5 h-3.5" />
+                              </Button>
+                            )
+                          )}
+                          {canEdit('documents') && !doc.archivedAt && !doc.deletedAt && (
+                            doc.notificationsMutedAt ? (
+                              <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => handleUnmute(doc)} title={tDC('mute.unmute')} aria-label={tDC('mute.unmute')} data-testid="doc-unmute">
+                                <Bell className="w-3.5 h-3.5" />
+                              </Button>
+                            ) : (
+                              <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-slate-500" onClick={() => { setMuteDialog({ open: true, doc }); setMuteReason(''); }} title={tDC('mute.action')} aria-label={tDC('mute.action')} data-testid="doc-mute">
+                                <BellOff className="w-3.5 h-3.5" />
                               </Button>
                             )
                           )}

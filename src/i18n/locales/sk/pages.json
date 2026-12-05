@@ -2537,6 +2537,22 @@
         "reverting": "Vracia sa…",
         "reasonRequired": "Dôvod je povinný",
         "done": "„{{name}}“ bol vrátený na kontrolu"
+      },
+      "mute": {
+        "action": "Stlmiť upozornenia",
+        "badge": "Upozornenia stlmené",
+        "title": "Stlmiť upozornenia pre tento dokument?",
+        "body": "Pripomienky platnosti pre „{{name}}“ sa zastavia, kým sa stlmenie nezruší alebo sa dokument neobnoví. Jeho otvorené upozornenia na súlad sa zamietnu a zostanú v histórii.",
+        "reasonLabel": "Dôvod",
+        "reasonPh": "Prečo sa majú pripomienky pre tento dokument zastaviť?",
+        "confirm": "Stlmiť",
+        "muting": "Stlmuje sa…",
+        "success": "Upozornenia pre tento dokument sú stlmené",
+        "failed": "Nastavenie upozornení sa nepodarilo zmeniť",
+        "unmute": "Obnoviť upozornenia",
+        "unmuteTitle": "Obnoviť upozornenia?",
+        "unmuteBody": "Pripomienky platnosti pre „{{name}}“ sa obnovia od nasledujúcej kontroly.",
+        "unmuteSuccess": "Upozornenia obnovené"
       }
     },
     "explorer": {
@@ -5284,6 +5300,30 @@
       "saving": "Saving…",
       "loading": "Loading…",
       "empty": "No maintenance types defined yet. Create one above."
+    },
+    "reminderDays": {
+      "globalTitle": "Intervaly pripomienok platnosti (všetky typy dokumentov)",
+      "globalHelp": "Dni pred uplynutím platnosti, keď sa odošle pripomienka. Typ dokumentu môže tento zoznam prepísať. Pripomienku odošle len najbližší dosiahnutý interval.",
+      "current": "Aktuálne: {{days}} dní",
+      "sourceGlobal": "nastavené administrátorom platformy",
+      "sourceBuiltin": "predvolená hodnota",
+      "label": "Dni pred uplynutím platnosti",
+      "save": "Uložiť",
+      "reset": "Obnoviť predvolené",
+      "saved": "Intervaly pripomienok uložené",
+      "saveFailed": "Intervaly pripomienok sa nepodarilo uložiť",
+      "platformOnly": "Tieto hodnoty môže zmeniť iba administrátor platformy.",
+      "typeLabel": "Intervaly pripomienok pre tento typ (dni pred uplynutím platnosti)",
+      "typePlaceholder": "Prázdne = použiť globálne intervaly",
+      "typeHelp": "Najviac 6 rôznych čísel od 1 do 365 oddelených čiarkami, napr. 90, 30, 7.",
+      "error": {
+        "TOO_MANY": "Najviac 6 intervalov.",
+        "NOT_AN_INTEGER": "Používajte iba celé čísla.",
+        "OUT_OF_RANGE": "Každý interval musí byť od 1 do 365 dní.",
+        "DUPLICATE": "Každý interval sa môže vyskytnúť iba raz.",
+        "EMPTY": "Zadajte aspoň jeden interval.",
+        "NOT_A_LIST": "Zadajte intervaly ako zoznam čísel."
+      }
     }
   },
   "profile": {

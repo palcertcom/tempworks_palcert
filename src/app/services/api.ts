@@ -1078,6 +1078,11 @@ export const documentsApi = {
   /** Restore an archived document to the active set. */
   unarchive: (id: string) =>
     apiFetch<any>(`/documents/${id}/unarchive`, { method: 'POST' }),
+  // Phase 5 (TW-023): per-document notification mute (reason mandatory, audited).
+  muteNotifications: (id: string, reason: string) =>
+    apiFetch<any>(`/documents/${id}/notifications/mute`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  unmuteNotifications: (id: string) =>
+    apiFetch<any>(`/documents/${id}/notifications/mute`, { method: 'DELETE' }),
 
   /**
    * Renew a document — creates a new PENDING document linked to the original.
@@ -1594,6 +1599,11 @@ export const settingsApi = {
   },
 
   // Notification Rules
+  // Phase 5 (BD-37 / BD-48): global expiry reminder intervals (platform-managed).
+  getExpiryReminderDays: () =>
+    apiFetch<{ days: number[]; source: 'GLOBAL' | 'BUILTIN'; builtin: number[]; storedInvalid: boolean }>('/settings/notifications/expiry-reminder-days'),
+  setExpiryReminderDays: (days: number[] | null) =>
+    apiFetch<{ days: number[]; source: 'GLOBAL' | 'BUILTIN'; builtin: number[]; storedInvalid: boolean }>('/settings/notifications/expiry-reminder-days', { method: 'PUT', body: JSON.stringify({ days }) }),
   getNotificationRules: () => apiFetch<any[]>('/settings/notification-rules'),
   createNotificationRule: (data: any) =>
     apiFetch<any>('/settings/notification-rules', { method: 'POST', body: JSON.stringify(data) }),

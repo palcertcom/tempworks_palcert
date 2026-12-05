@@ -2507,6 +2507,22 @@
         "reverting": "Geri alınıyor…",
         "reasonRequired": "Gerekçe zorunludur",
         "done": "\"{{name}}\" yeniden incelemeye alındı"
+      },
+      "mute": {
+        "action": "Bildirimleri sessize al",
+        "badge": "Bildirimler sessizde",
+        "title": "Bu belgenin bildirimleri sessize alınsın mı?",
+        "body": "\"{{name}}\" için son kullanma hatırlatmaları, sessiz kaldırılana veya belge yenilenene kadar durur. Açık uyum uyarıları kapatılır ve geçmişte saklanır.",
+        "reasonLabel": "Neden",
+        "reasonPh": "Bu belge için hatırlatmalar neden durdurulmalı?",
+        "confirm": "Sessize al",
+        "muting": "Sessize alınıyor…",
+        "success": "Bu belgenin bildirimleri sessize alındı",
+        "failed": "Bildirim ayarı değiştirilemedi",
+        "unmute": "Bildirimleri sürdür",
+        "unmuteTitle": "Bildirimler sürdürülsün mü?",
+        "unmuteBody": "\"{{name}}\" için son kullanma hatırlatmaları bir sonraki taramadan itibaren sürer.",
+        "unmuteSuccess": "Bildirimler sürdürüldü"
       }
     },
     "explorer": {
@@ -5239,6 +5255,30 @@
       "saving": "Saving…",
       "loading": "Loading…",
       "empty": "No maintenance types defined yet. Create one above."
+    },
+    "reminderDays": {
+      "globalTitle": "Son kullanma hatırlatma aralıkları (tüm belge türleri)",
+      "globalHelp": "Son kullanma tarihinden kaç gün önce hatırlatma gönderileceği. Bir belge türü bu listeyi geçersiz kılabilir. Yalnızca ulaşılan en yakın aralık hatırlatma gönderir.",
+      "current": "Geçerli: {{days}} gün",
+      "sourceGlobal": "bir platform yöneticisi tarafından ayarlandı",
+      "sourceBuiltin": "yerleşik varsayılan",
+      "label": "Son kullanma tarihinden önceki günler",
+      "save": "Kaydet",
+      "reset": "Varsayılana sıfırla",
+      "saved": "Hatırlatma aralıkları kaydedildi",
+      "saveFailed": "Hatırlatma aralıkları kaydedilemedi",
+      "platformOnly": "Bu değerleri yalnızca bir platform yöneticisi değiştirebilir.",
+      "typeLabel": "Bu tür için hatırlatma aralıkları (son kullanma tarihinden önceki günler)",
+      "typePlaceholder": "Boş = genel aralıkları kullan",
+      "typeHelp": "1 ile 365 arasında, virgülle ayrılmış en fazla 6 farklı sayı, ör. 90, 30, 7.",
+      "error": {
+        "TOO_MANY": "En fazla 6 aralık.",
+        "NOT_AN_INTEGER": "Yalnızca tam sayı kullanın.",
+        "OUT_OF_RANGE": "Her aralık 1 ile 365 gün arasında olmalıdır.",
+        "DUPLICATE": "Her aralık yalnızca bir kez yer alabilir.",
+        "EMPTY": "En az bir aralık girin.",
+        "NOT_A_LIST": "Aralıkları sayı listesi olarak girin."
+      }
     }
   },
   "profile": {

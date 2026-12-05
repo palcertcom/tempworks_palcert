@@ -2501,6 +2501,22 @@
         "reverting": "Returning…",
         "reasonRequired": "A reason is required",
         "done": "\"{{name}}\" was returned to pending review"
+      },
+      "mute": {
+        "action": "Mute notifications",
+        "badge": "Notifications muted",
+        "title": "Mute notifications for this document?",
+        "body": "Expiry reminders for \"{{name}}\" will stop until the mute is lifted or the document is renewed. Its open compliance alerts are dismissed and kept in history.",
+        "reasonLabel": "Reason",
+        "reasonPh": "Why should reminders stop for this document?",
+        "confirm": "Mute",
+        "muting": "Muting…",
+        "success": "Notifications muted for this document",
+        "failed": "Could not change the notification setting",
+        "unmute": "Resume notifications",
+        "unmuteTitle": "Resume notifications?",
+        "unmuteBody": "Expiry reminders for \"{{name}}\" resume from the next scan.",
+        "unmuteSuccess": "Notifications resumed"
       }
     },
     "explorer": {
@@ -5267,6 +5283,30 @@
       "noPercent": "The final ZIP size is not known yet, so a percentage is unavailable. Keep this page open.",
       "pageTitle": "Backup downloads",
       "pageSubtitle": "Download database and uploaded files as ZIP archives, and review download activity."
+    },
+    "reminderDays": {
+      "globalTitle": "Expiry reminder intervals (all document types)",
+      "globalHelp": "Days before expiry when a reminder is sent. A document type can override this list. Only the closest reached interval sends a reminder.",
+      "current": "Current: {{days}} days",
+      "sourceGlobal": "set by a platform administrator",
+      "sourceBuiltin": "built-in default",
+      "label": "Days before expiry",
+      "save": "Save",
+      "reset": "Reset to built-in",
+      "saved": "Reminder intervals saved",
+      "saveFailed": "Could not save the reminder intervals",
+      "platformOnly": "Only a platform administrator can change these values.",
+      "typeLabel": "Reminder intervals for this type (days before expiry)",
+      "typePlaceholder": "Empty = use the global intervals",
+      "typeHelp": "Up to 6 different numbers between 1 and 365, separated by commas, e.g. 90, 30, 7.",
+      "error": {
+        "TOO_MANY": "At most 6 intervals.",
+        "NOT_AN_INTEGER": "Use whole numbers only.",
+        "OUT_OF_RANGE": "Each interval must be between 1 and 365 days.",
+        "DUPLICATE": "Each interval may appear only once.",
+        "EMPTY": "Enter at least one interval.",
+        "NOT_A_LIST": "Enter the intervals as a list of numbers."
+      }
     }
   },
   "profile": {

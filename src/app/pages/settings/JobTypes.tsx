@@ -41,7 +41,8 @@ import {
 } from '../../components/ui/alert-dialog';
 import { Label } from '../../components/ui/label';
 import { Switch } from '../../components/ui/switch';
-import { settingsApi } from '../../services/api';
+import { hasPlatformLevel } from '../../utils/platformAuthority';
+import { getCurrentUser, settingsApi } from '../../services/api';
 import { toast } from 'sonner';
 import { formatDate } from '../../../i18n/formatters';
 
@@ -80,7 +81,13 @@ const DOCUMENT_OPTIONS = [
 export function JobTypes() {
   const { t } = useTranslation('pages');
   const { t: tc } = useTranslation('common');
-  const { canCreate, canEdit, canDelete } = usePermissions();
+  const perms = usePermissions();
+  // Phase 5 (BD-48): global configuration is managed by an authorized
+  // PlatformAdmin only; others see it read-only (the backend enforces it).
+  const platformManaged = hasPlatformLevel(getCurrentUser(), 'OPERATOR');
+  const canCreate = (m: string) => platformManaged && perms.canCreate(m as any);
+  const canEdit = (m: string) => platformManaged && perms.canEdit(m as any);
+  const canDelete = (m: string) => platformManaged && perms.canDelete(m as any);
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [jobTypes, setJobTypes] = useState<JobType[]>([]);

@@ -172,7 +172,9 @@
     "REVERT_NOT_ALLOWED": "Yalnızca arşivlenmemiş, onaylanmış veya reddedilmiş bir belge beklemeye geri alınabilir.",
     "REVERT_REASON_REQUIRED": "Bir belgeyi beklemeye geri almak için gerekçe gereklidir.",
     "FILTER_TOO_BROAD": "Bu filtreyle eşleşen çok fazla aday var. Lütfen kiracı seçimini daraltın.",
-    "RESTORE_SUPERSEDED": "Bu yenileme zincirindeki başka bir belge etkin. Önce onu arşivleyin, ardından bu belgeyi geri yükleyin."
+    "RESTORE_SUPERSEDED": "Bu yenileme zincirindeki başka bir belge etkin. Önce onu arşivleyin, ardından bu belgeyi geri yükleyin.",
+    "MUTE_REASON_REQUIRED": "Bu belgenin bildirimlerini sessize almak için bir neden girin (en fazla 500 karakter).",
+    "MUTE_NOT_ACTIVE": "Yalnızca etkin bir belge sessize alınabilir. Arşivlenmiş ve silinmiş belgeler hatırlatma göndermez."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",
@@ -292,5 +294,8 @@
     "OWNER_REQUIRED": "Adayı veya çalışanı seçin.",
     "DOCUMENT_TYPE_NOT_FOUND": "Belge türü bulunamadı.",
     "OWNER_TENANT_UNRESOLVED": "Bu kişi bir şirkete atanmamış, bu nedenle belge temini takip edilemez."
+  },
+  "settings": {
+    "REMINDER_DAYS_INVALID": "Hatırlatma aralıkları 1 ile 365 arasında, 1 ila 6 farklı tam gün sayısı olmalıdır."
   }
 }

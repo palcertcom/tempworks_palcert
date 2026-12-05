@@ -172,7 +172,9 @@
     "REVERT_NOT_ALLOWED": "Na kontrolu možno vrátiť iba overený alebo zamietnutý dokument, ktorý nie je archivovaný.",
     "REVERT_REASON_REQUIRED": "Na vrátenie dokumentu na kontrolu je potrebný dôvod.",
     "FILTER_TOO_BROAD": "Tomuto filtru zodpovedá príliš veľa kandidátov. Zúžte výber nájomcu.",
-    "RESTORE_SUPERSEDED": "Iný dokument tohto reťazca obnovy je aktívny. Najprv ho archivujte a potom obnovte tento dokument."
+    "RESTORE_SUPERSEDED": "Iný dokument tohto reťazca obnovy je aktívny. Najprv ho archivujte a potom obnovte tento dokument.",
+    "MUTE_REASON_REQUIRED": "Zadajte dôvod (najviac 500 znakov) na stlmenie upozornení pre tento dokument.",
+    "MUTE_NOT_ACTIVE": "Stlmiť možno iba aktívny dokument. Archivované a odstránené dokumenty neposielajú pripomienky."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",
@@ -292,5 +294,8 @@
     "OWNER_REQUIRED": "Vyberte kandidáta alebo zamestnanca.",
     "DOCUMENT_TYPE_NOT_FOUND": "Typ dokumentu sa nenašiel.",
     "OWNER_TENANT_UNRESOLVED": "Táto osoba nie je priradená k spoločnosti, preto nemožno sledovať zabezpečenie dokumentu."
+  },
+  "settings": {
+    "REMINDER_DAYS_INVALID": "Intervaly pripomienok musia byť 1 až 6 rôznych celých počtov dní od 1 do 365."
   }
 }

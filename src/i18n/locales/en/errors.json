@@ -130,7 +130,9 @@
     "REVERT_NOT_ALLOWED": "Only a verified or rejected document that is not archived can be returned to pending.",
     "REVERT_REASON_REQUIRED": "A reason is required to return a document to pending.",
     "FILTER_TOO_BROAD": "Too many candidates match this filter. Please narrow the tenant selection.",
-    "RESTORE_SUPERSEDED": "Another document of this renewal chain is active. Archive it first, then restore this document."
+    "RESTORE_SUPERSEDED": "Another document of this renewal chain is active. Archive it first, then restore this document.",
+    "MUTE_REASON_REQUIRED": "Enter a reason (up to 500 characters) to mute notifications for this document.",
+    "MUTE_NOT_ACTIVE": "Only an active document can be muted. Archived and deleted documents do not send reminders."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",
@@ -292,5 +294,8 @@
     "OWNER_REQUIRED": "Select the candidate or employee.",
     "DOCUMENT_TYPE_NOT_FOUND": "Document type not found.",
     "OWNER_TENANT_UNRESOLVED": "This person is not assigned to a company, so procurement cannot be tracked."
+  },
+  "settings": {
+    "REMINDER_DAYS_INVALID": "Reminder intervals must be 1 to 6 different whole numbers of days between 1 and 365."
   }
 }
