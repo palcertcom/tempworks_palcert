@@ -96,20 +96,20 @@ export class ProfileNotesService {
     private readonly storage: StorageService,
   ) {}
 
-  private async assertCapability(caller: any, ownerType: string, action: NoteAction): Promise<void> {
+  private async assertCapability(caller: any, ownerType: string, action: NoteAction, db: any = this.prisma): Promise<void> {
     const permission = `${ownerModule(ownerType)}:${action}`;
     if (caller?.role === 'System Admin') return;
-    const effective = await resolveEffectivePermissions(this.prisma as any, caller);
+    const effective = await resolveEffectivePermissions(db, caller);
     if (effective.has(permission)) return;
     throw new ForbiddenException({ code: 'NOTE.ACTION_NOT_PERMITTED', message: 'You are not permitted to perform this note action', params: { action } });
   }
 
   /** The owner must exist and be in the caller's tenant scope; returns its tenant. */
-  private async ownerTenantInScope(caller: any, ownerType: string, ownerId: string): Promise<string | null> {
+  private async ownerTenantInScope(caller: any, ownerType: string, ownerId: string, db: any = this.prisma): Promise<string | null> {
     const entityType = ownerType === 'EMPLOYEE' ? 'EMPLOYEE' : 'APPLICANT';
     const policy = new DocumentAccessPolicy(this.prisma);
     try {
-      const owner = await policy.assertCanAttach(documentPrincipal(caller), entityType, ownerId);
+      const owner = await policy.assertCanAttach(documentPrincipal(caller), entityType, ownerId, db);
       return owner.tenantId ?? null;
     } catch {
       throw new NotFoundException({ code: 'NOTE.OWNER_NOT_FOUND', message: `${ownerType.toLowerCase()} not found` });
@@ -117,10 +117,10 @@ export class ProfileNotesService {
   }
 
   /** Scope first (404, so a refusal never confirms a foreign id), then capability (403). */
-  private async authorize(caller: any, ownerType: string, ownerId: string, action: NoteAction): Promise<string | null> {
+  private async authorize(caller: any, ownerType: string, ownerId: string, action: NoteAction, db: any = this.prisma): Promise<string | null> {
     if (!caller?.id) throw new ForbiddenException('Authentication required');
-    const tenantId = await this.ownerTenantInScope(caller, ownerType, ownerId);
-    await this.assertCapability(caller, ownerType, action);
+    const tenantId = await this.ownerTenantInScope(caller, ownerType, ownerId, db);
+    await this.assertCapability(caller, ownerType, action, db);
     return tenantId;
   }
 
@@ -136,7 +136,7 @@ export class ProfileNotesService {
     if (!note) throw noteNotFound();
     let ownerTenant: string | null;
     try {
-      ownerTenant = await this.authorize(caller, note.ownerType, note.ownerId, action);
+      ownerTenant = await this.authorize(caller, note.ownerType, note.ownerId, action, db);
     } catch (e) {
       if (e instanceof NotFoundException) throw noteNotFound();
       throw e;
@@ -173,7 +173,9 @@ export class ProfileNotesService {
       // Scope + capability on the (now locked) owner, then attribution and policy on the current note.
       let ownerTenant: string | null;
       try {
-        ownerTenant = await this.authorize(caller, note.ownerType, note.ownerId, 'update');
+        // On the transaction's own connection: a second pool connection per
+        // request would exhaust the pool under parallel mutations.
+        ownerTenant = await this.authorize(caller, note.ownerType, note.ownerId, 'update', tx);
       } catch (e) {
         if (e instanceof NotFoundException) throw noteNotFound();
         throw e;
@@ -303,7 +305,7 @@ export class ProfileNotesService {
       const ownerTable = Prisma.raw(dto.ownerType === 'EMPLOYEE' ? '"employees"' : '"applicants"');
       const owner: Array<{ deletedAt: Date | null }> = await tx.$queryRaw(Prisma.sql`SELECT "deletedAt" FROM ${ownerTable} WHERE "id" = ${dto.ownerId} FOR SHARE`);
       if (!owner.length || owner[0].deletedAt) throw new NotFoundException({ code: 'NOTE.OWNER_NOT_FOUND', message: `${String(dto.ownerType).toLowerCase()} not found` });
-      const again = await this.authorize(caller, dto.ownerType, dto.ownerId, 'update');
+      const again = await this.authorize(caller, dto.ownerType, dto.ownerId, 'update', tx);
       if (again !== entityTenantId) throw new ConflictException({ code: 'NOTE.CHANGED', message: 'The profile was changed by another request; reload and try again' });
       await revalidateActorInTx(tx, caller, { recordTenantId: entityTenantId });
       return tx.profileNote.create({
