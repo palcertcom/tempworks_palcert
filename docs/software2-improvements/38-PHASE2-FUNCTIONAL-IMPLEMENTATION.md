@@ -27,7 +27,7 @@ Status values follow the authorization: **VERIFIED** only when every approved ac
 
 Seven of the ten requirements are VERIFIED; three are IMPLEMENTED with the open criteria listed in their sections. None is BLOCKED as a whole; one criterion of TW-007 is blocked by a product decision.
 
-Security regression for every requirement: the complete security suite on the final tree (`39` §1: 493 declared, 493 executed, 0 FAIL / XFAIL / XPASS / SETUP_ERROR / INFRA_ERROR). Every Phase 2 HTTP test runs as a real, production-mode request through the fixture API with tenant-A, tenant-B, multi-membership, revoked-membership, partner-agency and platform principals.
+Security regression for every requirement: the complete security suite on the final tree (`39` §1: 494 declared, 494 executed, 0 FAIL / XFAIL / XPASS / SETUP_ERROR / INFRA_ERROR). Every Phase 2 HTTP test runs as a real, production-mode request through the fixture API with tenant-A, tenant-B, multi-membership, revoked-membership, partner-agency and platform principals.
 
 ## 2. Package A — TW-001 and TW-014 (search)
 
@@ -153,6 +153,8 @@ Security regression for every requirement: the complete security suite on the fi
 | TW-003 | Applicant / Candidate profile origins; pagination restore; browser Back button; tenant switch in the UI | Browser checks |
 | TW-004 | Image, unsupported type, missing file, save with preview open, Cancel → origin, blob revocation | Browser / component checks |
 
+**Phase 3 update (2026-12-05):** every criterion above was completed in Phase 3 Package B. The TW-007 aggregation was unblocked by approved decision 1.1. Criteria, evidence and the one remaining source-only item (the attendance entry point of TW-003) are in `45`; final results in `43`.
+
 ## 7. Localization and UI
 
 Every new label, button, dialog, validation message, confirmation, empty state, error code and success message is present in en, ar, de, sk, ru and tr; `i18n:check-literals` and `ui:error-check` pass, and the key check shows no new missing key in the six supported locales (`39` §5). RTL: the new icons that point in a direction use `rtl:-scale-x-100`. The existing visual design system is used throughout (no new component library).
@@ -160,3 +162,7 @@ Every new label, button, dialog, validation message, confirmation, empty state, 
 ## 8. Out of scope and unchanged
 
 No other TW item was started. No workflow, notes, notification, appointment or bulk-transaction feature was touched. No schema, migration, manifest, lockfile or dependency change. No production system, credential, bucket or data was accessed.
+
+## 9. Corrections
+
+- **2026-12-05 (Phase 3):** §1 previously cited "493 declared, 493 executed". The final Phase 2 suite count recorded in `39` §1 is **494 declared / 494 executed**; §1 now says so.

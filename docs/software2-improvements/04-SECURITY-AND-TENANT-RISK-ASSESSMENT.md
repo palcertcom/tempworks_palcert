@@ -243,6 +243,18 @@ Phase 2 was functional development; its security work was bounded to the review 
 
 Phase 2's functional changes added protections that the suite now checks: owner fields cannot be changed through verify / reject, revert needs its own permission (`documents:revert-verification`), document return contexts accept internal routes only and are cleared on logout, login and tenant switch, and the preview uses the protected streaming endpoint (no public file URLs). Totals: 494 tests, 483 PASS, 11 OBSERVED, 0 XFAIL, 0 FAIL (`39` §1). Zero XFAIL still is not complete security (`36`).
 
+### Phase 3 status (`42` – `47`)
+
+| Item | Status after Phase 3 | Change | Tests |
+|---|---|---|---|
+| **SEC-35** | **Fixed in code; release blocker until the production migration is authorized and verified** | Caller-aware lock / unlock / list / enforcement, cross-tenant operations refused, fail-closed lock checks, advisory-lock serialisation, no cross-tenant locker identity, boot DDL removed. The uniqueness migration (the only authorized schema change, BD-41-A) was validated locally on synthetic databases | `29-phase3-payroll-locks` (18), legacy `phase249` (13/13), migration validation 62/62 (`47`) |
+| REV-053 (notifications) | **CLOSED_IN_CODE** | Document digest: shared tenant audience (membership, per-tenant `documents:read`), owner-tenant consistency, shared Bratislava expiry rule, removed and suspended users excluded | `35-phase3-document-digest` (7), digest rules harness (17) |
+| REV-054 (conversion integrity) | **OPEN — recorded** | A candidate without nationality fails conversion with an unhandled 500 after an employee number is consumed; no employee is created. Design proposed (`42` §6.2), not implemented (decision pending) | `P3-CONVERT-NATIONALITY` (OBSERVED) |
+| Dashboard document figures | **Tightened** | Document counters need per-tenant document-read authority; `reports:read` alone no longer yields them | `30-phase3-dashboard-counters` (7) |
+| SEC-24 (retention) | PARTIALLY_REMEDIATED (unchanged) | Archive / restore audited; restore into an active renewal chain refused; no storage destruction path exists. Retention, legal hold and destruction stay pending (BD-23 remainder) | `33-phase3-archive-lifecycle` (9) |
+
+Every other register status is unchanged. Release gates stay pending: BD-02, BD-07, BD-09, BD-14, BD-44, BD-45, BD-48, the SEC-16 historical migration, real provider-bucket verification, the SEC-35 operational migration and production verification, and final operational validation. Zero XFAIL is not sufficient evidence of production readiness.
+
 ### 4.1 Workflow-specific (TW-024) summary
 
 The 12 workflow/pipeline paths (L1–L12) are detailed in `02` § TW-024 and its security addendum. Shared templates (`Workflow.tenantId NULL`) must stay readable and usable by every tenant (decision BD-06), while tenant-specific configuration and candidate execution (assignments, progress, approvals, notes) must be scoped to the owning tenant. Today neither distinction is enforced in production. **Phase 1.2:** both are enforced in code on the branch by the `WorkflowAccessPolicy`, pilot off (`28`, `29`). Global templates stay readable and assignable, and tenants can no longer modify them (BD-06 itself is still pending). Not deployed.

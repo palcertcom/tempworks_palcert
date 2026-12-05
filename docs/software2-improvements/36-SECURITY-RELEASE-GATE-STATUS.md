@@ -118,3 +118,31 @@ Phase 2 (functional development) did not reopen the security programme; its secu
 - **SEC-21**: the structural guard of §5 exists (REV-048, run in the suite); three unsafe bodies fixed, including the public applicant form. 47 reviewed allowlisted bodies remain; status stays PARTIALLY_REMEDIATED.
 - **§5 maintenance proposals**: guard — done; HTTP isolation tests — done; legacy harnesses — done (all 22 pass, `40` §7); SEC-26 c and the dependency item (BD-14, REV-049) — open.
 - **Release blockers otherwise unchanged**: BD-02, BD-07, BD-09, BD-14, BD-44, BD-45, BD-48, SEC-16 (operator checklist), real provider-bucket verification and final operational validation remain pending and are not approved by the Phase 2 authorization.
+
+## 8. Phase 3 update (`42` – `47`)
+
+Phase 3 implemented the SEC-35 remediation under the partial approval BD-41-A (`46` §5). Effect on this gate:
+
+- **Suite:** 556 declared / 556 executed: 543 PASS, 13 OBSERVED (11 pre-existing + 2 Phase 3 records), **0 XFAIL**, 0 FAIL, 0 XPASS, 0 SETUP_ERROR, 0 INFRA_ERROR (`43` §1). The header row above is still the Phase 1.3 figure.
+- **SEC-35 — code fixed, release blocker stays.**
+  - Lock, unlock, list and enforcement now carry the caller and refuse cross-tenant operations.
+  - Lock checks fail closed (503 `ATTENDANCE.LOCK_STATE_UNAVAILABLE`).
+  - Locks are serialised against attendance writes with transaction-scoped advisory locks.
+  - The locker identity is no longer shown across tenants.
+  - The boot-time DDL that recreated `UNIQUE (year, month)` is removed.
+  - The uniqueness migration `saas_sec35_attendance_lock_isolation` was validated on disposable local databases only (62/62, `47` §5).
+  - **Still pending:** the production preflight, migration and verification (not authorized), and the historical NULL-tenant / global semantics (BD-41 remainder, BD-09).
+  - Details are in `44`; the runbook is in `47`.
+- **Notifications (REV-053):** the document digest now uses the shared tenant audience: membership, per-tenant `documents:read` and owner-tenant consistency. It no longer reads every document for every recipient (`42` §5).
+- **Documents:**
+  - Archive and restore are audited, and a restore that would create two active documents in one renewal chain is refused.
+  - No path destroys storage objects (`46` §6.3). SEC-24 (retention, storage purge) stays PARTIALLY_REMEDIATED.
+- **Dashboard:** document figures now need per-tenant document-read authority. `reports:read` alone no longer yields them (`45` §3).
+- **Schema:** the SEC-35 migration is the only schema change. No dependency, manifest or lockfile change.
+- **Release blockers unchanged otherwise:**
+  - BD-02, BD-07, BD-09, BD-14, BD-44, BD-45, BD-48
+  - SEC-16 historical migration (§3 checklist) and real provider-bucket verification
+  - the SEC-35 operational migration and its production verification
+  - final operational validation
+
+Zero XFAIL is not sufficient evidence of production readiness.

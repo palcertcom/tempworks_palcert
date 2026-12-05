@@ -129,6 +129,35 @@ Status values: NOT_STARTED, SECURITY_PREPARED, IN_PROGRESS, PARTIAL, BLOCKED, IM
 
 Totals: 7 VERIFIED, 3 IMPLEMENTED, 0 IN_PROGRESS, 16 unchanged.
 
+### Phase 3 status update (approved decisions 1.1 – 1.5; `42` – `47`)
+
+Phase 3 implemented the five approved decisions recorded verbatim in `46`:
+- 1.1: dashboard document-counter aggregation
+- BD-21: contract and termination documents
+- BD-23: archived documents
+- BD-28: job-category filter
+- BD-41-A: tenant-isolated payroll locks (a partial approval)
+
+It also completed the open Phase 2 acceptance criteria (`45`), and handled the review items of Package E:
+- REV-053 fixed
+- REV-054 recorded
+- TW-005 documented
+
+Test results are in `43`. Only the requirements whose status changed are listed below; every other row of the Phase 2 table is unchanged.
+
+| ID | Title | Status after Phase 3 | Evidence / what remains |
+|---|---|---|---|
+| TW-003 | Document navigation context | **VERIFIED** | `45` §1. Browser checks `BR3-NAV-*` cover the profile origins, history, Back / Forward / refresh, tenant switch, session replacement, expiry and revocation. One gap: the attendance entry point has source evidence only |
+| TW-004 | Preview during editing | **VERIFIED** | `45` §2; browser checks `BR3-PREV-*` |
+| TW-005 | Required documents tracking | PARTIAL / BLOCKED | Architecture and proposed design in `42` §7 (documentation only). Finding: archived documents still satisfy stage requirements (not changed; BD-20 / BD-31) |
+| TW-006 | Contract attachment integration | **IMPLEMENTED** (part BLOCKED) | `42` §3.1. The termination file is a separate document and never overwrites the contract's document (BD-21). **BLOCKED:** the contract-history reference needs an additive column, proposed in `46` §6.2 and not authorized |
+| TW-007 | Expired document counter | **VERIFIED** | `45` §3. Authorized aggregation with explicit scope labels (decision 1.1) |
+| TW-008 | Archived document management | **VERIFIED** (approved scope) | `42` §3.2. Active / Archived / All views on every surface; audited archive and restore; superseded restores refused. Retention, legal hold and destruction stay pending (BD-23 remainder, BD-09) |
+| TW-013 | Job categories | **VERIFIED** (approved scope) | `42` §4. Server-side filter with No Category, totals and KPIs follow it, category copied on conversion, no backfill. Tenant-scoped categories and BD-48 stay pending |
+| TW-026 | Bulk non-attendance transactions | SECURITY_PREPARED / BLOCKED | Unchanged (BD-39 – BD-42). **SEC-35 is fixed in code** under BD-41-A (`44`); its production migration is not authorized, so it stays a release blocker |
+
+Totals after Phase 3: 12 VERIFIED, 1 IMPLEMENTED (TW-006, part blocked), 0 IN_PROGRESS, 13 unchanged.
+
 ## Part B — Detailed traceability records
 
 ### TW-001 — Fix Document Search

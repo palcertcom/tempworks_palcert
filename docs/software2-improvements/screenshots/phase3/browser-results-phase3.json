@@ -1,0 +1,432 @@
+[
+  {
+    "id": "BR3-NAV-APPLICANT",
+    "title": "applicant profile origin + tab restored after a refresh of the document page",
+    "outcome": "PASS",
+    "observed": {
+      "onDoc": true,
+      "landed": "/dashboard/applicants/<id>?tab=documents"
+    }
+  },
+  {
+    "id": "BR3-NAV-CANDIDATE",
+    "title": "candidate profile origin + tab restored after a refresh of the document page",
+    "outcome": "PASS",
+    "observed": {
+      "onDoc": true,
+      "landed": "/dashboard/candidates/<id>?tab=documents"
+    }
+  },
+  {
+    "id": "BR3-NAV-EMPLOYEE",
+    "title": "employee profile origin + tab restored after a refresh of the document page",
+    "outcome": "PASS",
+    "observed": {
+      "onDoc": true,
+      "landed": "/dashboard/employees/<id>?tab=documents"
+    }
+  },
+  {
+    "id": "BR3-NAV-HISTORY",
+    "title": "archive-view filter, sort (same first row) and page 2 restored by browser Back and after a refresh; Forward reopens the document",
+    "outcome": "PASS",
+    "observed": {
+      "before": {
+        "search": "",
+        "page": "2",
+        "combos": [
+          "All Statuses",
+          "All Types",
+          "All Entities",
+          "Active + Archived",
+          "All Compliance"
+        ],
+        "sorted": [],
+        "firstRow": "—\t | ECA Secfixson | Employee"
+      },
+      "page1Sorted": [],
+      "afterBack": {
+        "page": "2",
+        "sorted": [],
+        "combos": [
+          "All Statuses",
+          "All Types",
+          "All Entities",
+          "Active + Archived",
+          "All Compliance"
+        ]
+      },
+      "forward": "/dashboard/documents/<id>?from=<token>",
+      "afterReload": {
+        "page": "2",
+        "sorted": []
+      }
+    }
+  },
+  {
+    "id": "BR3-NAV-PREVIEW-EDIT",
+    "title": "preview → edit → Cancel → same preview URL → Back → D&C with search restored",
+    "outcome": "PASS",
+    "observed": {
+      "onEdit": true,
+      "preview": "/dashboard/documents/<id>?from=<token>",
+      "afterCancel": "/dashboard/documents/<id>?from=<token>",
+      "search": "EA1 Secfixson"
+    }
+  },
+  {
+    "id": "BR3-NAV-EDIT-DIRECT",
+    "title": "Cancel → D&C (search + status kept); Save → D&C (search + status kept)",
+    "outcome": "PASS",
+    "observed": {
+      "view": {
+        "search": "EA1 Secfixson",
+        "combos": [
+          "Pending Verification",
+          "All Types",
+          "All Entities",
+          "Active + Archived",
+          "All Compliance"
+        ]
+      },
+      "afterCancel": {
+        "path": "/dashboard/documents-compliance",
+        "search": "EA1 Secfixson"
+      },
+      "afterSave": {
+        "path": "/dashboard/documents-compliance",
+        "search": "EA1 Secfixson"
+      }
+    }
+  },
+  {
+    "id": "BR3-NAV-ENTRY",
+    "title": "every document link found on these pages carries ?from=<token>; the dashboard widget round-trips",
+    "outcome": "PASS",
+    "observed": {
+      "counts": {
+        "dashboard": 1,
+        "verification": 20,
+        "employeeContracts": 1
+      },
+      "withContext": 22,
+      "dashBack": "/dashboard"
+    }
+  },
+  {
+    "id": "BR3-NAV-TENANT-UI",
+    "title": "after switching to tenant B the old document URL's Back restores nothing (empty search)",
+    "outcome": "PASS",
+    "observed": {
+      "switched": true,
+      "keysAfterSwitch": 1,
+      "search": "",
+      "path": "/dashboard/documents-compliance"
+    }
+  },
+  {
+    "id": "BR3-NAV-TENANT-OTHER-TAB",
+    "title": "tab 1 still holds its context in sessionStorage but restores nothing after tab 2 switched tenant",
+    "outcome": "PASS",
+    "observed": {
+      "switched": true,
+      "keysTab1": 2,
+      "search": ""
+    }
+  },
+  {
+    "id": "BR3-NAV-SESSION-REPLACED",
+    "title": "old preview blob revoked; Back after the replacement restores no search",
+    "outcome": "PASS",
+    "observed": {
+      "blobsBefore": 1,
+      "blobsAfter": 0,
+      "oldAlive": false,
+      "keys": 2,
+      "search": ""
+    }
+  },
+  {
+    "id": "BR3-NAV-LOGOUT-OTHER-TAB",
+    "title": "tab 1 leaves the preview for /login; after another user signs in, the old URL restores no search",
+    "outcome": "PASS",
+    "observed": {
+      "out": true,
+      "tab1AtLogin": true,
+      "previewGone": true,
+      "search": ""
+    }
+  },
+  {
+    "id": "BR3-NAV-EXPIRED",
+    "title": "redirect to /login; contexts dropped; no restore after the next sign-in",
+    "outcome": "PASS",
+    "observed": {
+      "atLogin": true,
+      "keys": 0,
+      "search": ""
+    }
+  },
+  {
+    "id": "BR3-NAV-REVOKED",
+    "title": "requests in the revoked tenant end the session (login page) and the stored contexts are dropped",
+    "outcome": "PASS",
+    "observed": {
+      "atLogin": true,
+      "keys": 0
+    }
+  },
+  {
+    "id": "BR3-PREV-PDF",
+    "title": "one blob iframe; form present; no file input",
+    "outcome": "PASS",
+    "observed": {
+      "blobs": [
+        "blob:http://127.0.0.1:5173/05951e43-8848-461f-a967-e88a48e6af7a"
+      ],
+      "iframe": 1,
+      "img": 0,
+      "error": 0,
+      "text": "",
+      "form": 1,
+      "fileInputs": 0
+    }
+  },
+  {
+    "id": "BR3-PREV-IMAGE",
+    "title": "one blob <img>",
+    "outcome": "PASS",
+    "observed": {
+      "blobs": [
+        "blob:http://127.0.0.1:5173/8b3b05b2-d5dc-4afe-b8d9-f2395bccf1d6"
+      ],
+      "iframe": 0,
+      "img": 1,
+      "error": 0,
+      "text": "",
+      "form": 1,
+      "fileInputs": 0
+    }
+  },
+  {
+    "id": "BR3-PREV-UNSUPPORTED",
+    "title": "no iframe / img / blob; \"Preview not available\"",
+    "outcome": "PASS",
+    "observed": {
+      "blobs": [],
+      "iframe": 0,
+      "img": 0,
+      "error": 0,
+      "text": "Preview not available\n\nSECFIX D_C_HTML\n\nDownload to view",
+      "form": 1,
+      "fileInputs": 0
+    }
+  },
+  {
+    "id": "BR3-PREV-MISSING",
+    "title": "error panel; no blob",
+    "outcome": "PASS",
+    "observed": {
+      "blobs": [],
+      "iframe": 0,
+      "img": 0,
+      "error": 1,
+      "text": "The file could not be loaded.\n\nDocument file is not available",
+      "form": 1,
+      "fileInputs": 0
+    }
+  },
+  {
+    "id": "BR3-PREV-CROSS-TENANT",
+    "title": "load error instead of a form; no blob; no file request",
+    "outcome": "PASS",
+    "observed": {
+      "blobs": [],
+      "iframe": 0,
+      "img": 0,
+      "error": 0,
+      "text": "",
+      "form": 0,
+      "fileInputs": 0,
+      "fileRequests": 0
+    }
+  },
+  {
+    "id": "BR3-PREV-UNAUTHORIZED",
+    "title": "no editable form; no blob",
+    "outcome": "PASS",
+    "observed": {
+      "blobs": [],
+      "iframe": 0,
+      "img": 0,
+      "error": 0,
+      "text": "",
+      "form": 0,
+      "fileInputs": 0
+    }
+  },
+  {
+    "id": "BR3-PREV-SAVE",
+    "title": "preview visible while editing; notes saved; file fields unchanged",
+    "outcome": "PASS",
+    "observed": {
+      "blobs": 1,
+      "stillShown": 1,
+      "saved": true,
+      "mime": "application/pdf"
+    }
+  },
+  {
+    "id": "BR3-PREV-DOC-CHANGE",
+    "title": "first blob revoked after the change; second blob revoked after leaving",
+    "outcome": "PASS",
+    "observed": {
+      "first": true,
+      "second": true,
+      "firstAlive": false,
+      "secondAlive": false
+    }
+  },
+  {
+    "id": "BR3-PREV-MOBILE",
+    "title": "false/0 → true/1 → false/0",
+    "outcome": "PASS",
+    "observed": {
+      "st0": {
+        "expanded": "false",
+        "blobs": 0,
+        "requests": 0
+      },
+      "st1": {
+        "expanded": "true",
+        "blobs": 1
+      },
+      "st2": {
+        "expanded": "false",
+        "blobs": 0
+      }
+    }
+  },
+  {
+    "id": "BR3-PREV-LOGOUT",
+    "title": "login page; old blob URL no longer readable",
+    "outcome": "PASS",
+    "observed": {
+      "out": true,
+      "alive": false
+    }
+  },
+  {
+    "id": "BR3-DASH-AGG",
+    "title": "labels name active tenant then all authorized tenants; link has status=EXPIRED&tenantScope=all; list total = card number; tenant-B row present",
+    "outcome": "PASS",
+    "observed": {
+      "labelActive": "Document counters: Secfix Tenant A (active tenant)",
+      "labelAll": "Document counters: all authorized tenants (2: Secfix Tenant A, Secfix Tenant B)",
+      "otherLabel": "Employee, applicant and workflow figures: Secfix Tenant A (active tenant)",
+      "href": "/dashboard/documents-compliance?status=EXPIRED&tenantScope=all",
+      "cardNum": "2",
+      "listTotal": "2"
+    }
+  },
+  {
+    "id": "BR3-DASH-SELECTED",
+    "title": "label names tenant B; link tenantId=B; list total = card; no tenant-A expired row",
+    "outcome": "PASS",
+    "observed": {
+      "label": "Document counters: Secfix Tenant B (selected tenant)",
+      "cardNum": "1",
+      "listTotal": "1"
+    }
+  },
+  {
+    "id": "BR3-TERM-DIALOG",
+    "title": "contract endDate set; contract documentId unchanged; one termination document of the chosen type; original document active; termination listed",
+    "outcome": "PASS",
+    "observed": {
+      "endDate": "2026-11-30",
+      "contractDocKept": true,
+      "termination": true,
+      "listed": true,
+      "help": true
+    }
+  },
+  {
+    "id": "BR3-ARCH-APPLICANT",
+    "title": "applicant profile: hidden in Active; shown with badge in Archived; restored → Active; DB archivedAt cleared; UNARCHIVE audit row",
+    "outcome": "PASS",
+    "observed": {
+      "inActive": false,
+      "shown": true,
+      "badge": 1,
+      "restoredVisible": true,
+      "audit": 1
+    }
+  },
+  {
+    "id": "BR3-ARCH-CANDIDATE",
+    "title": "candidate profile: hidden in Active; shown with badge in Archived; restored → Active; DB archivedAt cleared; UNARCHIVE audit row",
+    "outcome": "PASS",
+    "observed": {
+      "inActive": false,
+      "shown": true,
+      "badge": 1,
+      "restoredVisible": true,
+      "audit": 1
+    }
+  },
+  {
+    "id": "BR3-ARCH-ARCHIVE-ACTION",
+    "title": "confirmation shown; gone from Active; listed under Archived; ARCHIVE audit row",
+    "outcome": "PASS",
+    "observed": {
+      "confirmShown": 1,
+      "stillActive": false,
+      "underArchived": true,
+      "audit": 1
+    }
+  },
+  {
+    "id": "BR3-ARCH-EXPLORER",
+    "title": "archived document absent from the Active view; present with badge in the Archived view; its link carries ?from=<token>",
+    "outcome": "PASS",
+    "observed": {
+      "shown": true,
+      "badge": 1,
+      "href": "/dashboard/documents/<id>?from=<token>"
+    }
+  },
+  {
+    "id": "BR3-ARCH-READONLY",
+    "title": "archived document listed in Active + Archived; zero archive/restore buttons",
+    "outcome": "PASS",
+    "observed": {
+      "listed": true,
+      "buttons": 0
+    }
+  },
+  {
+    "id": "BR3-JOBCAT",
+    "title": "All = 4 synthetic rows; Forklift = the two CAT1 rows; No Category = the CATN row; the request carries jobTypeId",
+    "outcome": "PASS",
+    "observed": {
+      "all": 4,
+      "category": 2,
+      "none": 1,
+      "reqs": [
+        "6156424c-0534-4bf3-ac29-90da53f4a0dd",
+        "NONE"
+      ]
+    }
+  },
+  {
+    "id": "BR3-JOBCAT-RTL",
+    "title": "dir=rtl; first and last options translated (no English fallback)",
+    "outcome": "PASS",
+    "observed": {
+      "dir": "rtl",
+      "first": "جميع فئات الوظائف",
+      "last": "بدون فئة"
+    }
+  }
+]

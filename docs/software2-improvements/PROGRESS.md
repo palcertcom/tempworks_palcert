@@ -4,8 +4,8 @@
 |---|---|
 | Baseline | `63527e88f8b4b93c02cddeb78912b69be2028526` |
 | Branch | `claude/tempworks-software2-improvements` |
-| Current phase | **Phase 2 (authorized functional development: TW-001, 002, 003, 004, 007, 009, 010, 011, 012, 014 under BD-15, 16, 17, 18, 19, 22, 24, 25, 26, 27, 29; Package E REV-045 – REV-049) implemented on the branch; stopped.** No deployment, no merge, no production access. Phase 3 not started. Previous: Phase 1.3 (remaining security remediation) |
-| Last updated | 2026-12-04 |
+| Current phase | **Phase 3 (authorized 2026-12-05, review decision CONDITIONAL GO): SEC-35 under BD-41-A; Phase 2 acceptance completion (TW-003, 004, 007, 009); TW-006 (BD-21), TW-008 (BD-23), TW-013 (BD-28); REV-053, REV-054, TW-005 documentation. Implemented on the branch; stopped.** No deployment, no merge, no production migration or operation |
+| Last updated | 2026-12-05 |
 
 Status columns:
 - **Phase 0 status:** the classification from `02`.
@@ -30,7 +30,7 @@ Status columns:
 | 1.2+ | Attendance, reports, notification security; other fixes | Not started (**not authorized**) | — | — | — | Pending |
 | 2 (authorized 2026-12-04) | Functional development: Packages A – D (ten TW items, `38`) and Package E (REV-045 – REV-049, `40`) | **Done on branch; stopped** (not deployed). 7 VERIFIED, 3 IMPLEMENTED; new release blocker SEC-35 | `1bf618e` … `0b40fd2` (§7) | Draft PR #1 (same branch) | Not reviewed | Phase 2 and its 11 decisions approved; release pending |
 | 2 (original roadmap) | Core bug fixes | Superseded by the authorized Phase 2 row above | — | — | — | — |
-| 3 | Document management | Not started | — | — | — | Pending |
+| 3 (authorized 2026-12-05) | Packages A – E: SEC-35 (`44`, `47`), Phase 2 acceptance completion (`45`), TW-006 / TW-008 (`42` §3), TW-013 (`42` §4), REV-053 / REV-054 / TW-005 (`42` §5 – §7); decisions in `46` | **Done on branch; stopped** (not deployed). 12 VERIFIED in total, TW-006 IMPLEMENTED (link blocked pending schema); SEC-35 fixed in code, production migration not authorized | `fdf2433` … `cbffb81` (§7) | Draft PR #1 (same branch) | Not reviewed | Five decisions approved 2026-12-05 (BD-41-A partial); release pending |
 | 4 | Workflow and notes | Not started | — | — | — | Pending |
 | 5 | Notification engine | Not started | — | — | — | Pending |
 | 6 | New features and enhancements | Not started | — | — | — | Pending |
@@ -42,17 +42,17 @@ Status columns:
 |---|---|---|---|---|---|---|---|---|---|
 | TW-001 | Fix Document Search | `CONFIRMED_BUG` | 2 | BD-15, BD-16 | VERIFIED (Phase 2 A) | `1bf618e`, `aa02f35` | `FN-DOCSRCH-*` (15), `name-search.selftest.mjs` PASS (`39`) | Not reviewed | Decisions approved 2026-12-04; release pending |
 | TW-002 | Candidate Entity Filter | `NEW_FEATURE_REQUIRED` | 3 | BD-17 | VERIFIED (Phase 2 D) | `c1d2dc0`, `eabde94` | `FN-CAND-FILTER-01` – `-09`, `FN-CAND-UI-01` PASS; browser (`39`) | Not reviewed | Decisions approved 2026-12-04; release pending |
-| TW-003 | Document Navigation Context | `NEW_FEATURE_REQUIRED` | 3 | BD-18 | IMPLEMENTED (Phase 2 D); browser checks pending (`38` §6) | `c1d2dc0`, `eabde94`, `386f3b3`, `b086cb1` | `FN-NAV-01` – `-03`, navigation self-test; BR-NAV-01 – 04 PASS (`39`) | Not reviewed | Decisions approved 2026-12-04; release pending |
-| TW-004 | Document Preview During Editing | `NEW_FEATURE_REQUIRED` | 3 | BD-19 | IMPLEMENTED (Phase 2 D); browser checks pending (`38` §6) | `c1d2dc0`, `eabde94` | `FN-PREVIEW-01`, `-02` PASS; browser (`39`) | Not reviewed | Decisions approved 2026-12-04; release pending |
-| TW-005 | Required Documents Tracking | `PARTIALLY_IMPLEMENTED` | 3 | BD-20 | Not started | — | — | Not reviewed | Pending |
-| TW-006 | Contract Attachment Integration | `PARTIALLY_IMPLEMENTED` | 2 (bug) / 3 (integration) | BD-21 | Not started | — | — | Not reviewed | Pending |
-| TW-007 | Expired Document Counter | `CONFIRMED_BUG` | 2 | BD-22 | IMPLEMENTED (Phase 2 C); dashboard aggregate counter BLOCKED (product decision) | `9c72c5a`, `7a2c23b` | `FN-EXPIRY-*` (7) PASS; `document-expiry.selftest.mjs` 9/9 (`39`) | Not reviewed | Decisions approved 2026-12-04; release pending |
-| TW-008 | Archived Document Management | `PARTIALLY_IMPLEMENTED` | 3 | BD-23 | Not started | — | — | Not reviewed | Pending |
+| TW-003 | Document Navigation Context | `NEW_FEATURE_REQUIRED` | 3 | BD-18 | VERIFIED (Phase 3 B; attendance entry point source-only, `45` §1) | `c1d2dc0`, `eabde94`, `386f3b3`, `b086cb1`, `431b3b2`, `2d4014b` | `BR3-NAV-*` (13) browser PASS (`43`); navigation self-test 11/11; `FN-NAV-01` – `-03` PASS | Not reviewed | Decisions approved 2026-12-04; release pending |
+| TW-004 | Document Preview During Editing | `NEW_FEATURE_REQUIRED` | 3 | BD-19 | VERIFIED (Phase 3 B, `45` §2) | `c1d2dc0`, `eabde94`, `431b3b2` | `BR3-PREV-*` (10) browser PASS (`43`); `FN-PREVIEW-01`, `-02` PASS | Not reviewed | Decisions approved 2026-12-04; release pending |
+| TW-005 | Required Documents Tracking | `PARTIALLY_IMPLEMENTED` | 3 | BD-20 | Documentation only (Phase 3 E, `42` §7); BD-20 / BD-31 pending | — | — | Not reviewed | Pending |
+| TW-006 | Contract Attachment Integration | `PARTIALLY_IMPLEMENTED` | 2 (bug) / 3 (integration) | BD-21 | IMPLEMENTED (Phase 3 C, BD-21 approved 2026-12-05); contract-history link BLOCKED pending schema approval (`46` §6.2) | `9abe8dc` | `32-phase3-contract-termination` (6 PASS + 1 OBSERVED); `BR3-TERM-DIALOG` PASS (`43`) | Not reviewed | BD-21 approved 2026-12-05; schema for the link pending; release pending |
+| TW-007 | Expired Document Counter | `CONFIRMED_BUG` | 2 | BD-22 | VERIFIED (Phase 3 B; decision 1.1 approved 2026-12-05) | `9c72c5a`, `7a2c23b`, `5053158` | `FN-EXPIRY-*` (7), `30-phase3-dashboard-counters` (7) PASS; `BR3-DASH-AGG`, `BR3-DASH-SELECTED` PASS (`43`) | Not reviewed | Decisions approved 2026-12-04; release pending |
+| TW-008 | Archived Document Management | `PARTIALLY_IMPLEMENTED` | 3 | BD-23 | VERIFIED for the approved scope (Phase 3 C, BD-23 approved 2026-12-05); retention / destruction pending | `a1aec50` | `33-phase3-archive-lifecycle` (9) PASS; `BR3-ARCH-*` (5) PASS (`43`) | Not reviewed | BD-23 approved 2026-12-05; retention pending; release pending |
 | TW-009 | Document Approval Improvements | `CONFIRMED_BUG` | 2 (owner bug) / 3 (revert) | BD-24 | VERIFIED (Phase 2 C) | `9c72c5a`, `7a2c23b`, `851e731`, `5f2e8ca`, `0b40fd2` | `FN-VERIFY-OWNER-*` (2), `FN-REVERT-*` (8) PASS (`39`) | Not reviewed | Decisions approved 2026-12-04; release pending |
 | TW-010 | Default Employee Filters | `PARTIALLY_IMPLEMENTED` | 2 | BD-05, BD-25 | VERIFIED (Phase 2 B) | `5e5249b`, `c3447d5` | `FN-EMPLIST-*` (9) PASS; browser (`39`) | Not reviewed | Decisions approved 2026-12-04; release pending |
 | TW-011 | Employee Status Filter | `CONFIRMED_BUG` | 2 | BD-26 | VERIFIED (Phase 2 B) | `5e5249b`, `c3447d5` | `FN-EMPSTATUS-*` (2), `FN-EMPLIST-STATUS-CHANGE-01` PASS (`39`) | Not reviewed | Decisions approved 2026-12-04; release pending |
 | TW-012 | Emergency Contact | `NEW_FEATURE_REQUIRED` | 2 | BD-27 | VERIFIED (Phase 2 B) | `5e5249b`, `c3447d5` | `FN-EMERG-*` (5) PASS; browser (`39`) | Not reviewed | Decisions approved 2026-12-04; release pending |
-| TW-013 | Job Categories | `PARTIALLY_IMPLEMENTED` | 2 | BD-28 | Not started | — | — | Not reviewed | Pending |
+| TW-013 | Job Categories | `PARTIALLY_IMPLEMENTED` | 2 | BD-28 | VERIFIED for the approved scope (Phase 3 D, BD-28 approved 2026-12-05); no backfill | `5c2e028` | `34-phase3-employee-job-category` (6) PASS; `BR3-JOBCAT`, `BR3-JOBCAT-RTL` PASS (`43`) | Not reviewed | BD-28 approved 2026-12-05; release pending |
 | TW-014 | Full-Name Search | `CONFIRMED_BUG` | 2 (after the Phase 1 scope fix SEC-04) | BD-16, BD-29 | VERIFIED (Phase 2 A) | `1bf618e`, `aa02f35` | `FN-DOCSRCH-FIRSTNAME/SURNAME/FULLNAME-01`, `FN-EMPSRCH-*`, `FN-APPSRCH-FULLNAME-01` PASS (`39`) | Not reviewed | Decisions approved 2026-12-04; release pending |
 | TW-015 | Workflow Main Page Notes | `PARTIALLY_IMPLEMENTED` | 4 | BD-30 | Security prerequisite done (1.2 B: board and stage details scoped, deleted notes hidden); feature not started | `3994927` | 1.2: `WF-NOTE-*`, `WF-STAGE-DETAILS-*` PASS | Not reviewed | Pending |
 | TW-016 | Workflow Stage Transition | `PARTIALLY_IMPLEMENTED` | 4 | BD-13, BD-31 | Security prerequisite done (1.2 B: one transition gate); feature not started | `3994927` | 1.2: `WF-APPROVAL-BYPASS-COMPLETE-01`, `WF-PROGRESS-SKIP-GATE-01` PASS | Not reviewed | Pending |
@@ -106,6 +106,7 @@ Status columns:
 
 | **SEC-33** | High (new, 1.0-R) | 1 | **CLOSED_IN_CODE** (1.2 B; not deployed) | `3994927` | 1.2: XFAIL ×1 → PASS; `WF-PROGRESS-SKIP-GATE-01` PASS | Not reviewed |
 | **SEC-34** | Medium (new, 1.0-R) | 1 | **CLOSED_IN_CODE** (1.2 B; not deployed) | `3994927` | 1.2: XFAIL ×1 → PASS; `WF-APPROVE-XTENANT-*` PASS | Not reviewed |
+| SEC-35 | High (new, Phase 2) | 3 | **Fixed in code (Phase 3 A, BD-41-A; not deployed). Release blocker** until the production migration is separately authorized and verified | `fdf2433`, `8e77e5b`, `7ed6be2`, `c42a7d8`, `bcb4fde` | `29-phase3-payroll-locks` 18 PASS; legacy `phase249` 13/13; migration validation 62/62 (`43`, `47`) | Not reviewed |
 
 "Open" means the defect is still in the code. Test evidence counts refer to the Phase 1.0-R final run (`13` §1). They count XFAIL **tests** per primary SEC id (79 tests → 27 findings), not vulnerabilities. A fix closes an entry only when its XFAIL tests become PASS (`04` §7). Functional defect found in 1.0-R: **FUNC-01**, the candidate picker route is shadowed (`13` §10).
 
@@ -282,6 +283,30 @@ Status columns:
 
 **Release blockers after Phase 2** (`36` §2, §7): BD-02, BD-07, BD-09, BD-14, BD-44, BD-45, BD-48, SEC-16 operational conversion, real provider-bucket verification, final operational validation, and **SEC-35**. No deployment authorized. Phase 3 not started.
 
+## 6.8 Phase 3 (authorized 2026-12-05; `42` – `47`)
+
+| Item | Requirement | Where addressed | Status |
+|---|---|---|---|
+| Package A | SEC-35 tenant-isolated payroll locks (BD-41-A) | `44`, `47` | Fixed in code and tested. Migration validated locally (62 / 62). Production migration **not authorized**; stays a release blocker |
+| Package B | Phase 2 acceptance: TW-003, TW-004, TW-007 (decision 1.1), TW-009 (REV-050, REV-051) | `45` | VERIFIED. One gap: the TW-003 attendance entry point has source evidence only |
+| Package C | TW-006 (BD-21) | `42` §3.1 | IMPLEMENTED. The contract-history link is BLOCKED pending schema approval |
+| Package C | TW-008 (BD-23) | `42` §3.2 | VERIFIED (approved scope); retention pending |
+| Package D | TW-013 (BD-28) | `42` §4 | VERIFIED (approved scope); no backfill |
+| Package E | REV-053 digest | `42` §5 | CLOSED_IN_CODE, tested |
+| Package E | REV-054 conversion | `42` §6 | Recorded (OBSERVED); design proposed; decision pending |
+| Package E | TW-005 | `42` §7 | Documentation only |
+| Decisions | 1.1, BD-21, BD-23, BD-28, BD-41-A | `46`, `08` | Approved (verbatim); BD-41-A is a partial approval |
+| Tests and gates | Suite, self-tests, browser, migration validation, builds, static checks, harnesses | `43` | **Suite:** 556 / 543 PASS / 13 OBSERVED / 0 XFAIL / 0 FAIL. **Browser:** 33 / 33 and Phase 2 rerun 14 / 14. **Migration:** 62 / 62. **Harnesses:** 22 / 22. **Builds:** green. **Static checks:** 8 fail exactly as at baseline |
+| Readiness | TW-001 … TW-026 | `02` Phase 3 update, `37` §4 | 12 VERIFIED, 1 IMPLEMENTED, 13 unchanged |
+
+**Release blockers after Phase 3** (`36` §2, §8):
+- BD-02, BD-07, BD-09, BD-14, BD-44, BD-45, BD-48
+- the SEC-16 historical migration and real provider-bucket verification
+- the **SEC-35 operational migration and production verification**
+- final operational validation
+
+No deployment or production operation is authorized. Zero XFAIL is not sufficient evidence of production readiness.
+
 ## 7. Change log
 
 | Date | Commit | Description |
@@ -340,3 +365,10 @@ Status columns:
 | 2026-12-04 | `f900bc1`, `b086cb1` | Phase 2 browser acceptance runner and synthetic screenshots |
 | 2026-12-04 | `851e731`, `99efdbb`, `5f2e8ca`, `386f3b3`, `0b40fd2` | Phase 2 gate corrections and additional acceptance tests |
 | 2026-12-04 | docs commits | Docs `38` – `41`; updates to `02`, `04`, `08`, `36`, `37`, PROGRESS |
+| 2026-12-05 | `fdf2433`, `8e77e5b`, `7ed6be2`, `c42a7d8`, `bcb4fde` | Phase 3 Package A: SEC-35 authorization, migration and preflight, serialisation, UI, tests and migration validation |
+| 2026-12-05 | `5053158`, `002afef`, `431b3b2`, `2d4014b` | Phase 3 Package B: TW-007 aggregation, TW-009 REV-050/051, TW-003/TW-004 completion, test 27 follows the editor exit |
+| 2026-12-05 | `9abe8dc`, `a1aec50` | Phase 3 Package C: TW-006 termination document, TW-008 archive management |
+| 2026-12-05 | `5c2e028` | Phase 3 Package D: TW-013 job-category filter |
+| 2026-12-05 | `2685aab`, `9325f84` | Phase 3 Package E: REV-053 digest, REV-054 record |
+| 2026-12-05 | `2a57ea2`, `cbffb81` | Phase 3 browser checks for Packages C/D; tenant-filter check follows the shared query type |
+| 2026-12-05 | docs commit | Docs `42` – `47`; updates to `02`, `04`, `08`, `36`, `37`, `38` (494 correction), PROGRESS; screenshots `screenshots/phase3/` |
