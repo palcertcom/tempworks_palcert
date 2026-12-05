@@ -376,7 +376,13 @@ secTest('P6-REM-RETRY-01', { area: 'notifications', sec: ['TW-019', 'R-4'], titl
   await scan(new Date(T_RETRY.getTime() + 5 * MIN)); // "restart": a fresh service instance
   violation('RECOVERED', (await inApp(r.id)).length === 1 && (await outbox(r.id)).length === 1 && (await row(r.id)).dispatchedVersion === 1,
     'the restarted scan sends the e-mail once and does not repeat the in-app notification');
-  violation('ONE_DISPATCH', (await events(r.id)).filter((e) => e.action === 'DISPATCHED').length === 1, 'one DISPATCHED entry');
+  const disp = (await events(r.id)).filter((e) => e.action === 'DISPATCHED');
+  violation('ONE_DISPATCH', disp.length === 1, 'one DISPATCHED entry');
+  // The in-app channel was claimed by the EARLIER scan; the settling scan
+  // claimed only the e-mail. The history records the version's delivery
+  // per channel (ledger), not the settling worker's share of it.
+  violation('HISTORY_RECORDS_DELIVERY', disp[0]?.details?.claimed?.in_app === true && disp[0]?.details?.claimed?.email === true,
+    'the DISPATCHED entry records both channels as delivered', { claimed: disp[0]?.details?.claimed });
 });
 
 const T_SUPP = at('2027-09-07T07:00:00Z'); // Tue
