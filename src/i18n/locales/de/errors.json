@@ -269,6 +269,7 @@
   "tenant": {
     "MUTATION_TENANT_REQUIRED": "Wählen Sie einen Mandanten aus, bevor Sie Datensätze anlegen.",
     "SELECTION_NOT_AUTHORIZED": "Der ausgewählte Mandant liegt außerhalb der Mandanten, für die Sie berechtigt sind.",
+    "ASSOCIATION_REQUIRED": "Ihr Konto ist keiner Organisation zugeordnet. Bitten Sie einen Administrator, Sie hinzuzufügen.",
     "AGGREGATE_NOT_SUPPORTED": "Diese Ansicht kann nicht mehrere Mandanten kombinieren. Wählen Sie einen Mandanten.",
     "DOMAIN_TAKEN": "Diese Domain wird bereits von einer anderen Organisation verwendet.",
     "HAS_ACTIVE_MEMBERS": "Diese Organisation hat noch aktive Mitglieder.",
@@ -440,7 +441,15 @@
     "BULK_DATE_INVALID": "Geben Sie ein gültiges Buchungsdatum ein.",
     "BULK_TYPE_INVALID": "Wählen Sie eine aktive Buchungsart.",
     "BULK_PREVIEW_STALE": "Die Daten haben sich nach der Vorschau geändert. Aktualisieren Sie die Vorschau und bestätigen Sie erneut.",
+    "BULK_PREVIEW_INVALID": "Diese Bestätigung passt zu keiner Vorschau, die Ihnen ausgestellt wurde. Erstellen Sie die Vorschau erneut.",
+    "BULK_PREVIEW_EXPIRED": "Die Vorschau ist abgelaufen. Erstellen Sie die Vorschau erneut.",
     "BULK_BATCH_NOT_FOUND": "Die Sammelbuchung wurde nicht gefunden.",
-    "IDEMPOTENCY_KEY_REUSED": "Diese Bestätigung wurde bereits für andere Daten verwendet. Aktualisieren Sie die Vorschau und bestätigen Sie erneut."
+    "IDEMPOTENCY_KEY_REUSED": "Diese Bestätigung wurde bereits für andere Daten verwendet. Aktualisieren Sie die Vorschau und bestätigen Sie erneut.",
+    "BULK_TENANT_INACTIVE": "Die ausgewählte Organisation ist nicht aktiv; es können keine Finanzbuchungen angelegt werden.",
+    "INVALID_DATE": "Ein Datum dieser Finanzänderung ist ungültig. Es wurde nichts gespeichert.",
+    "DATE_REQUIRED": "Diese Finanzänderung benötigt ein gültiges Datum zur Prüfung der Abrechnungsperiode. Es wurde nichts gespeichert.",
+    "RECORD_NOT_FOUND": "Finanzbuchung nicht gefunden.",
+    "DEDUCTION_AMOUNT_INVALID": "Geben Sie einen Abzugsbetrag größer als null mit höchstens zwei Nachkommastellen ein.",
+    "DEDUCTION_EXCEEDS_DISBURSED": "Die Abzüge würden den ausgezahlten Betrag ({{disbursed}}) übersteigen. Verbleibend: {{remaining}}."
   }
 }

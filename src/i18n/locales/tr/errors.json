@@ -269,6 +269,7 @@
   "tenant": {
     "MUTATION_TENANT_REQUIRED": "Kayıt oluşturmadan önce bir kiracı seçin.",
     "SELECTION_NOT_AUTHORIZED": "Seçilen kiracı, yetkili olduğunuz kiracıların dışında.",
+    "ASSOCIATION_REQUIRED": "Hesabınız herhangi bir kuruluşa bağlı değil. Bir yöneticiden sizi eklemesini isteyin.",
     "AGGREGATE_NOT_SUPPORTED": "Bu görünüm birden fazla kiracıyı birleştiremez. Bir kiracı seçin.",
     "DOMAIN_TAKEN": "Bu alan adı başka bir kuruluş tarafından zaten kullanılıyor.",
     "HAS_ACTIVE_MEMBERS": "Bu kuruluşun hâlâ etkin üyeleri var.",
@@ -440,7 +441,15 @@
     "BULK_DATE_INVALID": "Geçerli bir işlem tarihi girin.",
     "BULK_TYPE_INVALID": "Etkin bir işlem türü seçin.",
     "BULK_PREVIEW_STALE": "Önizlemeden sonra veriler değişti. Önizlemeyi yenileyip tekrar onaylayın.",
+    "BULK_PREVIEW_INVALID": "Bu onay, size verilen bir önizlemeyle eşleşmiyor. İşlemi yeniden önizleyin.",
+    "BULK_PREVIEW_EXPIRED": "Önizlemenin süresi doldu. İşlemi yeniden önizleyin.",
     "BULK_BATCH_NOT_FOUND": "Toplu işlem bulunamadı.",
-    "IDEMPOTENCY_KEY_REUSED": "Bu onay farklı veriler için zaten kullanıldı. Önizlemeyi yenileyip tekrar onaylayın."
+    "IDEMPOTENCY_KEY_REUSED": "Bu onay farklı veriler için zaten kullanıldı. Önizlemeyi yenileyip tekrar onaylayın.",
+    "BULK_TENANT_INACTIVE": "Seçilen kuruluş aktif değil; finansal kayıt oluşturulamaz.",
+    "INVALID_DATE": "Bu finansal değişikliğin bir tarihi geçerli değil. Hiçbir şey kaydedilmedi.",
+    "DATE_REQUIRED": "Bu finansal değişiklik, bordro dönemini kontrol etmek için geçerli bir tarih gerektirir. Hiçbir şey kaydedilmedi.",
+    "RECORD_NOT_FOUND": "Finansal kayıt bulunamadı.",
+    "DEDUCTION_AMOUNT_INVALID": "Sıfırdan büyük, en fazla iki ondalıklı bir kesinti tutarı girin.",
+    "DEDUCTION_EXCEEDS_DISBURSED": "Kesintiler ödenen tutarı ({{disbursed}}) aşacak. Kalan: {{remaining}}."
   }
 }

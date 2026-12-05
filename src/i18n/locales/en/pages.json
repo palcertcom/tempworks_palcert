@@ -5691,6 +5691,7 @@
       "tenantScopeRequired": "Show only your current organisation in the organisation filter to use bulk transactions",
       "title": "Bulk financial transaction",
       "formDescription": "One transaction of the same type, date, amount and currency for each of the {{n}} selected employees. Nothing is saved before you confirm the preview.",
+      "payrollScope": "Every employee transaction counts toward payroll and is checked against locked payroll periods. Employee bonuses are not part of bulk transactions.",
       "previewDescription": "Check the preview calculated by the server. The whole batch is saved together or not at all.",
       "doneDescription": "The bulk transaction was saved.",
       "fields": {

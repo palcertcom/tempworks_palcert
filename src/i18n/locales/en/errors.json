@@ -269,6 +269,7 @@
   "tenant": {
     "MUTATION_TENANT_REQUIRED": "Select a tenant before creating records.",
     "SELECTION_NOT_AUTHORIZED": "The selected tenant is outside the tenants you are authorized for.",
+    "ASSOCIATION_REQUIRED": "Your account is not linked to an organization. Ask an administrator to add you to one.",
     "AGGREGATE_NOT_SUPPORTED": "This view cannot combine several tenants. Select one tenant.",
     "DOMAIN_TAKEN": "This domain is already used by another organization.",
     "HAS_ACTIVE_MEMBERS": "This organization still has active members.",
@@ -440,7 +441,15 @@
     "BULK_DATE_INVALID": "Enter a valid transaction date.",
     "BULK_TYPE_INVALID": "Choose an active transaction type.",
     "BULK_PREVIEW_STALE": "The data changed after the preview. Refresh the preview and confirm again.",
+    "BULK_PREVIEW_INVALID": "This confirmation does not match a preview issued to you. Preview the transaction again.",
+    "BULK_PREVIEW_EXPIRED": "The preview has expired. Preview the transaction again.",
     "BULK_BATCH_NOT_FOUND": "The bulk transaction was not found.",
-    "IDEMPOTENCY_KEY_REUSED": "This confirmation was already used for different data. Refresh the preview and confirm again."
+    "IDEMPOTENCY_KEY_REUSED": "This confirmation was already used for different data. Refresh the preview and confirm again.",
+    "BULK_TENANT_INACTIVE": "The selected company is not active; no financial records can be created.",
+    "INVALID_DATE": "A date of this financial change is not valid. Nothing was saved.",
+    "DATE_REQUIRED": "This financial change needs a valid date to check the payroll period. Nothing was saved.",
+    "RECORD_NOT_FOUND": "Financial record not found.",
+    "DEDUCTION_AMOUNT_INVALID": "Enter a deduction amount greater than zero with at most two decimals.",
+    "DEDUCTION_EXCEEDS_DISBURSED": "Deductions would exceed the disbursed amount ({{disbursed}}). Remaining: {{remaining}}."
   }
 }

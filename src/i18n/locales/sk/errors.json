@@ -269,6 +269,7 @@
   "tenant": {
     "MUTATION_TENANT_REQUIRED": "Pred vytvorením záznamov vyberte nájomcu.",
     "SELECTION_NOT_AUTHORIZED": "Vybraný nájomca je mimo nájomcov, na ktorých máte oprávnenie.",
+    "ASSOCIATION_REQUIRED": "Váš účet nie je priradený k žiadnej organizácii. Požiadajte administrátora, aby vás pridal.",
     "AGGREGATE_NOT_SUPPORTED": "Toto zobrazenie nemôže kombinovať viacerých nájomcov. Vyberte jedného nájomcu.",
     "DOMAIN_TAKEN": "Túto doménu už používa iná organizácia.",
     "HAS_ACTIVE_MEMBERS": "Táto organizácia má stále aktívnych členov.",
@@ -440,7 +441,15 @@
     "BULK_DATE_INVALID": "Zadajte platný dátum transakcie.",
     "BULK_TYPE_INVALID": "Vyberte aktívny typ transakcie.",
     "BULK_PREVIEW_STALE": "Údaje sa po náhľade zmenili. Obnovte náhľad a potvrďte znova.",
+    "BULK_PREVIEW_INVALID": "Toto potvrdenie nezodpovedá náhľadu, ktorý vám bol vydaný. Zobrazte náhľad znova.",
+    "BULK_PREVIEW_EXPIRED": "Platnosť náhľadu vypršala. Zobrazte náhľad znova.",
     "BULK_BATCH_NOT_FOUND": "Hromadná transakcia sa nenašla.",
-    "IDEMPOTENCY_KEY_REUSED": "Toto potvrdenie už bolo použité pre iné údaje. Obnovte náhľad a potvrďte znova."
+    "IDEMPOTENCY_KEY_REUSED": "Toto potvrdenie už bolo použité pre iné údaje. Obnovte náhľad a potvrďte znova.",
+    "BULK_TENANT_INACTIVE": "Vybraná organizácia nie je aktívna; finančné záznamy nemožno vytvoriť.",
+    "INVALID_DATE": "Dátum tejto finančnej zmeny je neplatný. Nič sa neuložilo.",
+    "DATE_REQUIRED": "Táto finančná zmena potrebuje platný dátum na kontrolu mzdového obdobia. Nič sa neuložilo.",
+    "RECORD_NOT_FOUND": "Finančný záznam sa nenašiel.",
+    "DEDUCTION_AMOUNT_INVALID": "Zadajte sumu zrážky väčšiu ako nula s najviac dvoma desatinnými miestami.",
+    "DEDUCTION_EXCEEDS_DISBURSED": "Zrážky by prekročili vyplatenú sumu ({{disbursed}}). Zostáva: {{remaining}}."
   }
 }

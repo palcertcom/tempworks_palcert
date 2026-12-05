@@ -5663,6 +5663,7 @@
       "tenantScopeRequired": "Zeigen Sie im Organisationsfilter nur Ihre aktuelle Organisation an, um Sammelbuchungen zu verwenden",
       "title": "Sammelbuchung",
       "formDescription": "Je eine Buchung gleicher Art, gleichen Datums, Betrags und gleicher Währung für jeden der {{n}} ausgewählten Mitarbeiter. Vor der Bestätigung der Vorschau wird nichts gespeichert.",
+      "payrollScope": "Jede Mitarbeiterbuchung wirkt sich auf die Lohnabrechnung aus und wird gegen gesperrte Abrechnungsperioden geprüft. Prämien für Mitarbeitende sind nicht Teil von Sammelbuchungen.",
       "previewDescription": "Prüfen Sie die vom Server berechnete Vorschau. Der gesamte Stapel wird vollständig oder gar nicht gespeichert.",
       "doneDescription": "Die Sammelbuchung wurde gespeichert.",
       "fields": {

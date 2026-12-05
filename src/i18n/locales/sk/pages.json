@@ -5709,6 +5709,7 @@
       "tenantScopeRequired": "Na použitie hromadných transakcií zobrazte vo filtri organizácie iba vašu aktuálnu organizáciu",
       "title": "Hromadná finančná transakcia",
       "formDescription": "Jedna transakcia rovnakého typu, dátumu, sumy a meny pre každého z vybraných zamestnancov ({{n}}). Pred potvrdením náhľadu sa nič neuloží.",
+      "payrollScope": "Každá transakcia zamestnanca sa započítava do miezd a kontroluje sa voči uzamknutým mzdovým obdobiam. Odmeny zamestnancov nie sú súčasťou hromadných transakcií.",
       "previewDescription": "Skontrolujte náhľad vypočítaný serverom. Celá dávka sa uloží naraz alebo vôbec.",
       "doneDescription": "Hromadná transakcia bola uložená.",
       "fields": {

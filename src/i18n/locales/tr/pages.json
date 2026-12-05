@@ -5663,6 +5663,7 @@
       "tenantScopeRequired": "Toplu işlemleri kullanmak için kuruluş filtresinde yalnızca mevcut kuruluşunuzu gösterin",
       "title": "Toplu finansal işlem",
       "formDescription": "Seçilen {{n}} çalışanın her biri için aynı tür, tarih, tutar ve para biriminde bir işlem. Önizlemeyi onaylamadan hiçbir şey kaydedilmez.",
+      "payrollScope": "Her çalışan işlemi bordroya yansır ve kilitli bordro dönemlerine göre kontrol edilir. Çalışan primleri toplu işlemlere dahil değildir.",
       "previewDescription": "Sunucunun hesapladığı önizlemeyi kontrol edin. Tüm toplu işlem ya birlikte kaydedilir ya da hiç kaydedilmez.",
       "doneDescription": "Toplu işlem kaydedildi.",
       "fields": {

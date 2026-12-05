@@ -136,6 +136,13 @@ export function BulkFinancialDialog({ open, onOpenChange, employeeIds, onCommitt
         </DialogHeader>
 
         {step === 'form' && (
+          // Phase 7A (P7-FINANCE-SCOPE, approved 2026-12-05): every employee
+          // transaction affects payroll and is checked against payroll locks;
+          // employee bonuses are out of scope (separate development).
+          <p className="text-xs text-muted-foreground" data-testid="bulk-finance-payroll-scope">{t('finance.bulk.payrollScope')}</p>
+        )}
+
+        {step === 'form' && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1 md:col-span-2">
               <Label className="text-xs">{t('finance.bulk.fields.transactionType')}</Label>
