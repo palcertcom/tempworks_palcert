@@ -2506,7 +2506,7 @@
         "action": "Mute notifications",
         "badge": "Notifications muted",
         "title": "Mute notifications for this document?",
-        "body": "Expiry reminders for \"{{name}}\" will stop until the mute is lifted or the document is renewed. Its open compliance alerts are dismissed and kept in history.",
+        "body": "Expiry reminders for \"{{name}}\" will stop until the mute is lifted or the document is renewed. The document stays in counters, compliance alerts and reports.",
         "reasonLabel": "Reason",
         "reasonPh": "Why should reminders stop for this document?",
         "confirm": "Mute",

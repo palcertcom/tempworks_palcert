@@ -2542,7 +2542,7 @@
         "action": "Stlmiť upozornenia",
         "badge": "Upozornenia stlmené",
         "title": "Stlmiť upozornenia pre tento dokument?",
-        "body": "Pripomienky platnosti pre „{{name}}“ sa zastavia, kým sa stlmenie nezruší alebo sa dokument neobnoví. Jeho otvorené upozornenia na súlad sa zamietnu a zostanú v histórii.",
+        "body": "Pripomienky platnosti pre „{{name}}“ sa zastavia, kým sa stlmenie nezruší alebo sa dokument neobnoví. Dokument zostáva v počítadlách, upozorneniach na súlad a v prehľadoch.",
         "reasonLabel": "Dôvod",
         "reasonPh": "Prečo sa majú pripomienky pre tento dokument zastaviť?",
         "confirm": "Stlmiť",

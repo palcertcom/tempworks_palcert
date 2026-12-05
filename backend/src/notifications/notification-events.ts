@@ -120,7 +120,7 @@ export const NOTIF_EVENT_META: NotifEventMeta[] = [
   // ── Documents & Compliance ───────────────────────────────────────────────
   { key: NOTIF_EVENTS.DOCUMENT_EXPIRING_SOON, type: 'DOCUMENT_EXPIRY', category: 'Documents',
     label: 'Document expiring soon',
-    description: 'Tiered reminders 60/30/14/7 days before a tracked document expires.',
+    description: 'Reminders at the configured intervals (BD-37; built-in 60/30/14/7) before a tracked document expires.',
     requiredPermission: 'documents:read', defaultInApp: true, defaultEmail: true,
     digestOnly: true },
   { key: NOTIF_EVENTS.DOCUMENT_EXPIRED, type: 'DOCUMENT_EXPIRY', category: 'Documents',

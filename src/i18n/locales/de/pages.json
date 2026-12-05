@@ -2512,7 +2512,7 @@
         "action": "Benachrichtigungen stummschalten",
         "badge": "Benachrichtigungen stumm",
         "title": "Benachrichtigungen für dieses Dokument stummschalten?",
-        "body": "Ablauferinnerungen für „{{name}}“ werden beendet, bis die Stummschaltung aufgehoben oder das Dokument erneuert wird. Offene Compliance-Warnungen werden verworfen und bleiben im Verlauf erhalten.",
+        "body": "Ablauferinnerungen für „{{name}}“ werden gestoppt, bis die Stummschaltung aufgehoben oder das Dokument erneuert wird. Das Dokument bleibt in Zählern, Compliance-Warnungen und Berichten sichtbar.",
         "reasonLabel": "Grund",
         "reasonPh": "Warum sollen die Erinnerungen für dieses Dokument enden?",
         "confirm": "Stummschalten",

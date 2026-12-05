@@ -2512,7 +2512,7 @@
         "action": "Bildirimleri sessize al",
         "badge": "Bildirimler sessizde",
         "title": "Bu belgenin bildirimleri sessize alınsın mı?",
-        "body": "\"{{name}}\" için son kullanma hatırlatmaları, sessiz kaldırılana veya belge yenilenene kadar durur. Açık uyum uyarıları kapatılır ve geçmişte saklanır.",
+        "body": "\"{{name}}\" için son kullanma hatırlatmaları, sessize alma kaldırılana veya belge yenilenene kadar durur. Belge sayaçlarda, uyum uyarılarında ve raporlarda görünmeye devam eder.",
         "reasonLabel": "Neden",
         "reasonPh": "Bu belge için hatırlatmalar neden durdurulmalı?",
         "confirm": "Sessize al",
