@@ -337,7 +337,7 @@ phase_recover() {
   s3env rec-uploads
   PGPASSWORD="$PG_SUPERUSER_PASSWORD" "$APPB/scripts/dr/restore.sh" "$PKGIN" \
     --target-url "postgresql://postgres:$PG_SUPERUSER_PASSWORD@127.0.0.1:$REC_PG/tempworks?sslmode=disable" \
-    --create-db --roles --yes --source-location "$SRCLOC" \
+    --create-db --roles --yes --source-location "$SRCLOC" --storage-target-bucket rec-uploads \
     >"$EV/recover-restore.log" 2>&1 || { tail -40 "$EV/recover-restore.log"; die "restore failed"; }
   grep -E "✓|RESTORE OK|remap|skipped provider|catalog" "$EV/recover-restore.log" | sed 's/^.*\[dr\] //' | tail -14
   record_time recover_restore "$(dur "$t" "$(now)")"

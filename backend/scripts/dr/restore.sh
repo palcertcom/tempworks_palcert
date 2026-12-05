@@ -25,6 +25,14 @@
 #                    For spaces, set UPLOAD_STORAGE_DRIVER=spaces + creds and the
 #                    files are pushed to the bucket instead.
 #   --drop-existing  DROP and recreate the target database first (DANGEROUS).
+#   --storage-target-bucket NAME
+#                    REQUIRED for a full restore with UPLOAD_STORAGE_DRIVER=spaces:
+#                    the recovery bucket, named explicitly; it must equal
+#                    DO_SPACES_BUCKET (Phase 7A, RR-01). Objects are written with
+#                    the ACL of their storage class (confidential, personal
+#                    images and unknown keys private; only approved logos and
+#                    branding public-read), then each object's size, checksum
+#                    and effective ACL are verified.
 # ─────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -40,11 +48,13 @@ UPLOADS_DEST=""
 STORAGE_BASE_TO=""
 ROLE_MAP=""
 SOURCE_LOCATION=""
+STORAGE_TARGET_BUCKET=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --source-location) SOURCE_LOCATION="$2"; shift 2 ;;
     --role-map) ROLE_MAP="$2"; shift 2 ;;
     --storage-base-to) STORAGE_BASE_TO="${2%/}"; shift 2 ;;
+    --storage-target-bucket) STORAGE_TARGET_BUCKET="$2"; shift 2 ;;
     --target-url) TARGET_URL="$2"; shift 2 ;;
     --create-db) CREATE_DB=1; shift ;;
     --roles) APPLY_ROLES=1; shift ;;
@@ -63,7 +73,25 @@ done
 CLEANUP=""
 if [ -f "$PKG_IN" ] && echo "$PKG_IN" | grep -qE '\.tar\.gz$'; then
   TMP="$(mktemp -d)"; CLEANUP="$TMP"
-  log "extracting $PKG_IN …"; tar -xzf "$PKG_IN" -C "$TMP"
+  # Phase 7A: inspect every archive member BEFORE extracting. Only regular
+  # files and directories under one top-level package directory are accepted:
+  # no absolute path, no '..', no symbolic or hard link, no device — so an
+  # archive can never write outside the extraction directory.
+  python3 - "$PKG_IN" <<'PYX' || die "Refusing to extract $PKG_IN: unsafe archive member (see above)."
+import sys, tarfile
+bad = []; tops = set()
+with tarfile.open(sys.argv[1], 'r:gz') as t:
+    for m in t:
+        n = m.name
+        parts = [p for p in n.split('/') if p not in ('', '.')]
+        if n.startswith('/') or '..' in parts or not parts: bad.append(f'path {n!r}')
+        elif not (m.isfile() or m.isdir()): bad.append(f'type {n!r}')
+        else: tops.add(parts[0])
+if len(tops) > 1: bad.append(f'{len(tops)} top-level entries (expected one package directory)')
+for b in bad[:20]: print(f'  unsafe archive member: {b}', file=sys.stderr)
+sys.exit(1 if bad else 0)
+PYX
+  log "extracting $PKG_IN …"; tar --no-same-owner -xzf "$PKG_IN" -C "$TMP"
   PKG="$(find "$TMP" -maxdepth 1 -mindepth 1 -type d | head -n1)"
 else
   PKG="$PKG_IN"
@@ -86,6 +114,15 @@ if [ "$KIND" = "full" ] && [ "$PKG_DRIVER" = "spaces" ] && [ -z "${UPLOAD_STORAG
   die "This package's files came from object storage, but UPLOAD_STORAGE_DRIVER is not set for the recovery target. \
 Set UPLOAD_STORAGE_DRIVER=spaces plus DO_SPACES_* for the RECOVERY bucket (DO_SPACES_PUBLIC_URL = its public base), \
 or UPLOAD_STORAGE_DRIVER=local to restore the files onto local disk. Refusing to guess."
+fi
+
+# Phase 7A (RR-01): a full restore into object storage needs the recovery
+# bucket named explicitly and the application's storage policy available —
+# checked BEFORE the database is touched.
+if [ "$KIND" = "full" ] && [ "${UPLOAD_STORAGE_DRIVER:-local}" = "spaces" ]; then
+  [ -n "$STORAGE_TARGET_BUCKET" ] || die "UPLOAD_STORAGE_DRIVER=spaces: name the recovery bucket with --storage-target-bucket <name> (it must equal DO_SPACES_BUCKET)."
+  [ "$STORAGE_TARGET_BUCKET" = "${DO_SPACES_BUCKET:-}" ] || die "--storage-target-bucket '$STORAGE_TARGET_BUCKET' does not match DO_SPACES_BUCKET '${DO_SPACES_BUCKET:-}'. Refusing."
+  [ -f "$BACKEND_DIR/dist/src/common/storage/storage-asset-policy.js" ] || die "storage asset policy not built (dist/src/common/storage/storage-asset-policy.js); objects cannot be restored with class ACLs."
 fi
 
 # ── Point PG* at the TARGET ────────────────────────────────────────────────────
@@ -322,7 +359,11 @@ if [ "$KIND" = "full" ] && [ -d "$PKG/uploads" ]; then
   if [ "$DRIVER" = "spaces" ]; then
     log "pushing uploaded files to object-storage bucket '${DO_SPACES_BUCKET:-?}'…"
     [ -d "$BACKEND_DIR/node_modules/@aws-sdk/client-s3" ] || die "driver=spaces but @aws-sdk missing; run 'npm ci' in backend first."
-    node "$HERE/spaces-sync.mjs" upload "$PKG/uploads" 2>$DR_TMP/dr_up_err || die "object-storage upload failed: $(tail -n2 $DR_TMP/dr_up_err)"
+    UP_MANIFEST=(); [ -f "$PKG/uploads.manifest.json" ] && UP_MANIFEST=(--manifest "$PKG/uploads.manifest.json")
+    DR_RESTORE_TARGET_BUCKET="$STORAGE_TARGET_BUCKET" node "$HERE/spaces-sync.mjs" upload "$PKG/uploads" "${UP_MANIFEST[@]}" \
+      --report "$DR_TMP/dr_up_report.json" >/dev/null 2>$DR_TMP/dr_up_err \
+      || die "object-storage restore FAILED (database restored, objects incomplete — re-run the restore): $(tail -n2 $DR_TMP/dr_up_err)"
+    sed 's/^/     /' $DR_TMP/dr_up_err >&2 || true
   else
     log "restoring uploaded files into $LOCAL_DEST …"
     copy_tree "$PKG/uploads" "$LOCAL_DEST"
