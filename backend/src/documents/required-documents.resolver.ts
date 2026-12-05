@@ -60,10 +60,18 @@
  * StageTemplate.requirementsDocuments) an entry that equals a document type
  * id is resolved BY ID (stable across renames); any other entry is a legacy
  * name, still supported, and reported when unresolved / ambiguous / deleted.
- * Adding dedicated id columns to those three tables needs a schema change
- * that is NOT authorized: it is a separate proposal (doc 57 §5).
+ *
+ * Phase 6 (P6-DOCUMENT-TYPE-SCHEMA) — those three sources now have STABLE
+ * references (document_requirement_refs, document-requirement-refs.ts). A
+ * source that has reference rows is resolved from them only, by id: renaming
+ * or translating a document type never changes the requirement, and an
+ * unresolved row (UNRESOLVED / AMBIGUOUS / MALFORMED, or a referenced type
+ * soft-deleted since) fails closed with its reason. A source without
+ * reference rows keeps the name rules above (same classifier). This stays
+ * the one resolver: no consumer resolves requirements by itself.
  */
 import { isExpiredAt } from './document-expiry';
+import { classifyEntry, loadTypeIndex, parseNameList, refsOfSources, type RefRow, type TypeIndex } from './document-requirement-refs';
 
 export type RequirementSourceKind = 'STAGE' | 'STAGE_TEMPLATE' | 'JOB_TYPE' | 'JOB_AD';
 export type RequirementState = 'SATISFIED' | 'IN_REVIEW' | 'MISSING';
@@ -123,19 +131,7 @@ export interface RequirementSummary {
 export const subjectKey = (s: { kind: string; id: string }) => `${s.kind}:${s.id}`;
 
 /** Parse a name list. `null` means the stored value is malformed (fail closed, REV-063). */
-function parseNames(raw: unknown): string[] | null {
-  if (raw === null || raw === undefined) return [];
-  if (Array.isArray(raw)) return raw.every((x) => typeof x === 'string') ? raw as string[] : null;
-  if (typeof raw !== 'string') return null;
-  if (!raw.trim()) return [];
-  try {
-    const v = JSON.parse(raw);
-    if (v === null) return [];
-    return Array.isArray(v) && v.every((x) => typeof x === 'string') ? v : null;
-  } catch {
-    return null;
-  }
-}
+const parseNames = parseNameList;
 
 const norm = (n: string) => n.trim().toLowerCase();
 
@@ -176,22 +172,17 @@ export async function resolveRequiredDocuments(
       : [],
   ]);
 
-  // Name / id → document type (only when some list-based requirement exists).
-  const anyNames = templates.some((t: any) => (t.requirementsDocuments ?? []).length) || jobTypes.some((j: any) => (j.requiredDocuments ?? []).length) || jobAds.some((a: any) => (parseNames(a.requiredDocuments) ?? ['?']).length);
-  const liveByName = new Map<string, Array<{ id: string; name: string; category: string | null }>>();
-  const deletedByName = new Map<string, { id: string; name: string; category: string | null }>();
-  const typeById = new Map<string, { id: string; name: string; category: string | null; deletedAt: Date | null }>();
-  if (anyNames) {
-    const types = await db.documentType.findMany({ select: { id: true, name: true, category: true, deletedAt: true } });
-    for (const t of types) {
-      typeById.set(t.id, t);
-      const k = norm(t.name);
-      if (t.deletedAt) { deletedByName.set(k, t); continue; }
-      const list = liveByName.get(k) ?? [];
-      list.push(t);
-      liveByName.set(k, list);
-    }
-  }
+  // Phase 6: stable references of the name-based sources (by id).
+  const [tplRefs, jtRefs, adRefs] = await Promise.all([
+    refsOfSources(db, 'STAGE_TEMPLATE', templates.map((t: any) => t.id)),
+    refsOfSources(db, 'JOB_TYPE', jobTypes.map((j: any) => j.id)),
+    refsOfSources(db, 'JOB_AD', jobAds.map((a: any) => a.id)),
+  ]);
+  // Name / id → document type (only when a source without references has a name list).
+  const anyNames = templates.some((t: any) => !tplRefs.has(t.id) && (t.requirementsDocuments ?? []).length)
+    || jobTypes.some((j: any) => !jtRefs.has(j.id) && (j.requiredDocuments ?? []).length)
+    || jobAds.some((a: any) => !adRefs.has(a.id) && (parseNames(a.requiredDocuments) ?? ['?']).length);
+  const typeIndex: TypeIndex | null = anyNames ? await loadTypeIndex(db) : null;
   const stageName = new Map<string, string>(stages.map((s: any) => [s.id, s.name]));
   const stageById = new Map<string, any>(stages.map((s: any) => [s.id, s]));
 
@@ -215,20 +206,28 @@ export async function resolveRequiredDocuments(
   };
   const addByName = (m: Map<string, ResolvedRequirement>, rawName: string, src: RequirementSource) => {
     const name = String(rawName ?? '').trim();
-    if (!name) return;
-    // P4-DOCUMENT-TYPE-ID: an entry equal to a document type id is resolved by id.
-    const byId = typeById.get(name);
-    if (byId) {
-      if (byId.deletedAt) addInvalid(m, `deleted:${byId.id}`, byId.name, 'TYPE_DELETED', src);
-      else add(m, byId.id, byId.name, byId.category ?? null, src);
-      return;
+    if (!name || !typeIndex) return;
+    // P4-DOCUMENT-TYPE-ID: an entry equal to a document type id is resolved by id (classifyEntry).
+    const c = classifyEntry(typeIndex, name);
+    if (c.resolution === 'RESOLVED') add(m, c.type.id, c.type.name, c.type.category ?? null, src);
+    else if (c.resolution === 'TYPE_DELETED') addInvalid(m, `deleted:${c.type.id}`, c.type.name, 'TYPE_DELETED', src);
+    else if (c.resolution === 'AMBIGUOUS') addInvalid(m, `ambiguous:${norm(name)}`, name, 'AMBIGUOUS', src);
+    else add(m, null, name, null, src); // UNRESOLVED (reason set by blank())
+  };
+  /** Phase 6: a source with reference rows — by id; unresolved rows fail closed. */
+  const addByRefs = (m: Map<string, ResolvedRequirement>, refs: RefRow[], src: RequirementSource) => {
+    for (const r of refs) {
+      const t = r.documentType;
+      if (t) {
+        if (t.deletedAt) addInvalid(m, `deleted:${t.id}`, t.name, 'TYPE_DELETED', src);
+        else add(m, t.id, t.name, t.category ?? null, src);
+        continue;
+      }
+      const label = String(r.legacyValue ?? '').trim();
+      if (r.resolution === 'AMBIGUOUS') addInvalid(m, `ambiguous:${norm(label)}`, label, 'AMBIGUOUS', src);
+      else if (r.resolution === 'MALFORMED') addInvalid(m, `source:${src.kind}:${src.id}`, src.label, 'INVALID_CONFIGURATION', src);
+      else add(m, null, label || '?', null, src); // UNRESOLVED
     }
-    const live = liveByName.get(norm(name)) ?? [];
-    if (live.length === 1) { add(m, live[0].id, live[0].name, live[0].category ?? null, src); return; }
-    if (live.length > 1) { addInvalid(m, `ambiguous:${norm(name)}`, name, 'AMBIGUOUS', src); return; }
-    const del = deletedByName.get(norm(name));
-    if (del) { addInvalid(m, `deleted:${del.id}`, del.name, 'TYPE_DELETED', src); return; }
-    add(m, null, name, null, src); // UNRESOLVED (reason set by blank())
   };
 
   for (const s of subjects) {
@@ -254,12 +253,14 @@ export async function resolveRequiredDocuments(
       const tpl = templates.find((t: any) => t.id === s.stageTemplateId);
       const src: RequirementSource = { kind: 'STAGE_TEMPLATE', id: s.stageTemplateId, label: tpl?.name ?? '' };
       if (!tpl) addInvalid(m, `source:STAGE_TEMPLATE:${s.stageTemplateId}`, '', 'SOURCE_MISSING', src);
+      else if (tplRefs.has(tpl.id)) addByRefs(m, tplRefs.get(tpl.id)!, src);
       else for (const n of tpl.requirementsDocuments ?? []) addByName(m, n, src);
     }
     if (s.jobTypeId) {
       const jt = jobTypes.find((j: any) => j.id === s.jobTypeId);
       const src: RequirementSource = { kind: 'JOB_TYPE', id: s.jobTypeId, label: jt?.name ?? '' };
       if (!jt) addInvalid(m, `source:JOB_TYPE:${s.jobTypeId}`, '', 'SOURCE_MISSING', src);
+      else if (jtRefs.has(jt.id)) addByRefs(m, jtRefs.get(jt.id)!, src);
       else for (const n of jt.requiredDocuments ?? []) addByName(m, n, src);
     }
     if (s.jobAdId) {
@@ -271,6 +272,8 @@ export async function resolveRequiredDocuments(
         // REV-063: an ad of ANOTHER tenant is a configuration conflict (fail closed), not "no requirements".
         // Its title is another tenant's data: flagged, never disclosed.
         addInvalid(m, `source:JOB_AD:${ad.id}`, '', 'SOURCE_TENANT_CONFLICT', { ...src, label: '' });
+      } else if (adRefs.has(ad.id)) {
+        addByRefs(m, adRefs.get(ad.id)!, src);
       } else {
         const names = parseNames(ad.requiredDocuments);
         if (names === null) addInvalid(m, `source:JOB_AD:${ad.id}`, ad.title, 'INVALID_CONFIGURATION', src);

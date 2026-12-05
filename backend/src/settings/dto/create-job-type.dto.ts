@@ -1,11 +1,14 @@
 import { PartialType } from '@nestjs/swagger';
-import { IsString, IsOptional, IsBoolean, IsArray } from 'class-validator';
+import { IsString, IsOptional, IsBoolean, IsArray, ArrayMaxSize } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateJobTypeDto {
   @ApiProperty() @IsString() name: string;
   @ApiPropertyOptional() @IsOptional() @IsString() description?: string;
-  @ApiPropertyOptional() @IsOptional() @IsArray() @IsString({ each: true }) requiredDocuments?: string[];
+  /** Legacy: document type NAMES (resolved strictly to ids on write). */
+  @ApiPropertyOptional() @IsOptional() @IsArray() @ArrayMaxSize(50) @IsString({ each: true }) requiredDocuments?: string[];
+  /** Phase 6 (P6-DOCUMENT-TYPE-SCHEMA): required document types BY ID (preferred). */
+  @ApiPropertyOptional() @IsOptional() @IsArray() @ArrayMaxSize(50) @IsString({ each: true }) requiredDocumentTypeIds?: string[];
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isActive?: boolean;
 }
 

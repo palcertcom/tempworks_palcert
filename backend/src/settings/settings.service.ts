@@ -16,6 +16,7 @@ function reminderDaysInvalid(reason: string) {
 }
 import { BatchUpdateSettingsDto } from './dto/update-settings.dto';
 import { CreateJobTypeDto } from './dto/create-job-type.dto';
+import { refNames, refsOfSources, refView, replaceSourceRefs, requestedTypes, type RequirementSourceKindRef, type TypeRow } from '../documents/document-requirement-refs';
 import { CreateDocumentTypeDto } from './dto/create-document-type.dto';
 import { CreateNotificationRuleDto } from './dto/create-notification-rule.dto';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -312,37 +313,78 @@ export class SettingsService {
     await this.ensureJobTypeSoftDeleteColumns();
     const where: any = { deletedAt: null };
     if (!opts?.includeInactive) where.isActive = true;
-    return this.prisma.jobType.findMany({
+    const rows = await this.prisma.jobType.findMany({
       where,
       orderBy: { name: 'asc' },
       include: { _count: { select: { applicants: true } } },
     });
+    return this.withRequirementRefs('JOB_TYPE', rows, 'requiredDocuments');
+  }
+
+  /**
+   * Phase 6 (P6-DOCUMENT-TYPE-SCHEMA): attach the stable requirement
+   * references of name-based sources. A source with references reports its
+   * CURRENT type names in the name field (so a renamed type shows its new
+   * name) plus `requiredDocumentTypeIds` and `requiredDocumentRefs`
+   * (with the resolution of unresolved reconciled entries).
+   */
+  private async withRequirementRefs<T extends { id: string }>(kind: RequirementSourceKindRef, rows: T[], nameField: string): Promise<Array<T & { requiredDocumentTypeIds: string[]; requiredDocumentRefs: ReturnType<typeof refView> | null }>> {
+    const refs = await refsOfSources(this.prisma, kind, rows.map((r) => r.id));
+    return rows.map((r) => {
+      const list = refs.get(r.id);
+      if (!list) return { ...r, requiredDocumentTypeIds: [], requiredDocumentRefs: null };
+      return {
+        ...r, [nameField]: refNames(list),
+        requiredDocumentTypeIds: list.filter((x) => x.documentTypeId && !x.documentType?.deletedAt).map((x) => x.documentTypeId!),
+        requiredDocumentRefs: refView(list),
+      };
+    });
+  }
+
+  /** Phase 6: write a source's requirements BY ID (with its name list kept in step), in one transaction. */
+  private async writeWithRequirements(
+    kind: RequirementSourceKindRef, nameField: 'requiredDocuments' | 'requirementsDocuments',
+    types: TypeRow[] | undefined, actorId: string | undefined,
+    write: (tx: any, names: string[] | undefined) => Promise<any>,
+  ): Promise<any> {
+    return this.prisma.$transaction(async (tx: any) => {
+      const names = types?.map((t) => t.name);
+      const row = await write(tx, names);
+      if (types) await replaceSourceRefs(tx, kind, row.id, types, actorId ?? null);
+      return row;
+    });
   }
 
   async createJobType(dto: CreateJobTypeDto, actorId?: string) {
-    const jt = await this.prisma.jobType.create({ data: { ...dto, isActive: dto.isActive ?? true } });
+    const { requiredDocumentTypeIds, requiredDocuments, ...rest } = dto as CreateJobTypeDto & { requiredDocumentTypeIds?: string[] };
+    const types = (await requestedTypes(this.prisma, requiredDocumentTypeIds, requiredDocuments)) ?? [];
+    const jt = await this.writeWithRequirements('JOB_TYPE', 'requiredDocuments', types, actorId,
+      (tx, names) => tx.jobType.create({ data: { ...rest, requiredDocuments: names ?? [], isActive: dto.isActive ?? true } }));
     await this.auditLog.log({
       userId: actorId,
       action: 'CREATE',
       entity: 'JobType',
       entityId: jt.id,
-      changes: { name: jt.name },
+      changes: { name: jt.name, requiredDocumentTypeIds: types.map((t) => t.id) },
     });
-    return jt;
+    return (await this.withRequirementRefs('JOB_TYPE', [jt], 'requiredDocuments'))[0];
   }
 
   async updateJobType(id: string, dto: Partial<CreateJobTypeDto>, actorId?: string) {
     const jt = await this.prisma.jobType.findUnique({ where: { id } });
     if (!jt) throw new NotFoundException('Job type not found');
-    const updated = await this.prisma.jobType.update({ where: { id }, data: dto });
+    const { requiredDocumentTypeIds, requiredDocuments, ...rest } = dto as Partial<CreateJobTypeDto> & { requiredDocumentTypeIds?: string[] };
+    const types = await requestedTypes(this.prisma, requiredDocumentTypeIds, requiredDocuments);
+    const updated = await this.writeWithRequirements('JOB_TYPE', 'requiredDocuments', types, actorId,
+      (tx, names) => tx.jobType.update({ where: { id }, data: { ...rest, ...(names ? { requiredDocuments: names } : {}) } }));
     await this.auditLog.log({
       userId: actorId,
       action: 'UPDATE',
       entity: 'JobType',
       entityId: id,
-      changes: dto as any,
+      changes: { ...rest, ...(types ? { requiredDocumentTypeIds: types.map((t) => t.id) } : {}) } as any,
     });
-    return updated;
+    return (await this.withRequirementRefs('JOB_TYPE', [updated], 'requiredDocuments'))[0];
   }
 
   /**
@@ -685,24 +727,26 @@ export class SettingsService {
 
   // ─── Workflow Stages ─────────────────────────────────────────────────────────
   async findWorkflowStages() {
-    return this.prisma.stageTemplate.findMany({ orderBy: { order: 'asc' } });
+    const rows = await this.prisma.stageTemplate.findMany({ orderBy: { order: 'asc' } });
+    return this.withRequirementRefs('STAGE_TEMPLATE', rows, 'requirementsDocuments');
   }
 
   async createWorkflowStage(dto: any, actorId?: string) {
     const maxOrder = await this.prisma.stageTemplate.aggregate({ _max: { order: true } });
     const nextOrder = (maxOrder._max.order ?? 0) + 1;
-    const stage = await this.prisma.stageTemplate.create({
+    const types = (await requestedTypes(this.prisma, dto?.requirementDocumentTypeIds, dto?.requirementsDocuments)) ?? [];
+    const stage = await this.writeWithRequirements('STAGE_TEMPLATE', 'requirementsDocuments', types, actorId, (tx, names) => tx.stageTemplate.create({
       data: {
         name: dto.name,
         description: dto.description,
         color: dto.color ?? '#2563EB',
         order: nextOrder,
         category: dto.category ?? 'INITIAL',
-        requirementsDocuments: dto.requirementsDocuments ?? [],
+        requirementsDocuments: names ?? [],
         requirementsActions: dto.requirementsActions ?? [],
         requirementsApprovals: dto.requirementsApprovals ?? [],
       },
-    });
+    }));
     await this.auditLog.log({
       userId: actorId,
       action: 'CREATE',
@@ -719,10 +763,14 @@ export class SettingsService {
     // Phase 2 Package E (REV-048 / SEC-21): only the template's editable
     // scalar fields; never its id, timestamps or nested relation writes.
     const data: Record<string, any> = {};
-    for (const k of ['name', 'description', 'color', 'category', 'isActive', 'order', 'requirementsDocuments', 'requirementsActions', 'requirementsApprovals']) {
+    // Phase 6: required documents are written BY ID (requirementDocumentTypeIds;
+    // names from older clients are resolved strictly), the name list kept in step.
+    for (const k of ['name', 'description', 'color', 'category', 'isActive', 'order', 'requirementsActions', 'requirementsApprovals']) {
       if (dto && Object.prototype.hasOwnProperty.call(dto, k) && dto[k] !== undefined) data[k] = dto[k];
     }
-    const updated = await this.prisma.stageTemplate.update({ where: { id }, data });
+    const types = await requestedTypes(this.prisma, dto?.requirementDocumentTypeIds, dto?.requirementsDocuments);
+    const updated = await this.writeWithRequirements('STAGE_TEMPLATE', 'requirementsDocuments', types, actorId,
+      (tx, names) => tx.stageTemplate.update({ where: { id }, data: { ...data, ...(names ? { requirementsDocuments: names } : {}) } }));
     await this.auditLog.log({
       userId: actorId,
       action: 'UPDATE',

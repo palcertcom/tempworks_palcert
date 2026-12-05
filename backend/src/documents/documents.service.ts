@@ -1670,8 +1670,19 @@ export class DocumentsService {
         for (const st of stages) out.push({ source: 'EMPLOYEE_WORKFLOW', workflowId: a.workflowId, stageId: st.id });
       }
     }
-    if (typeName) {
-      const templates = await tx.stageTemplate.findMany({ where: { requirementsDocuments: { has: typeName } }, select: { id: true, order: true } }); // @tenant-reviewed: phase2-revert-flag (global templates)
+    if (typeName || typeId) {
+      // Phase 6 (P6-DOCUMENT-TYPE-SCHEMA): a template with stable references
+      // requires the type BY ID; a template without references by its name list.
+      const refTpl = typeId
+        ? await tx.documentRequirementRef.findMany({ where: { sourceKind: 'STAGE_TEMPLATE', documentTypeId: typeId }, select: { sourceId: true } }) // @tenant-reviewed: phase6-document-type-refs (global templates)
+        : [];
+      const byName = typeName
+        ? await tx.stageTemplate.findMany({ where: { requirementsDocuments: { has: typeName }, requirementRefs: { none: {} } }, select: { id: true, order: true } }) // @tenant-reviewed: phase2-revert-flag (global templates)
+        : [];
+      const byRef = refTpl.length
+        ? await tx.stageTemplate.findMany({ where: { id: { in: refTpl.map((r: any) => r.sourceId) } }, select: { id: true, order: true } }) // @tenant-reviewed: phase6-document-type-refs (global templates)
+        : [];
+      const templates = [...new Map([...byName, ...byRef].map((t: any) => [t.id, t])).values()];
       if (templates.length && doc.entityType === 'EMPLOYEE') {
         const done = await tx.employeeStage.findMany({ // @tenant-reviewed: phase2-revert-flag (owner gated by the policy)
           where: { employeeId: doc.entityId, stageId: { in: templates.map((x: any) => x.id) }, status: 'COMPLETED' },
@@ -2288,7 +2299,9 @@ export class DocumentsService {
     if (!currentStageId || !person) return;
 
     const stage = await this.legacyPrisma.stageTemplate.findUnique({ where: { id: currentStageId }, select: { id: true, order: true, requirementsDocuments: true, requirementsApprovals: true, requirementsActions: true } }); // @tenant-reviewed: phase220-excluded-mutation
-    if (!stage || stage.requirementsDocuments.length === 0) return;
+    // Phase 6: a template's requirements may be stable references (by id).
+    const refCount = stage ? await this.legacyPrisma.documentRequirementRef.count({ where: { sourceKind: 'STAGE_TEMPLATE', sourceId: stage.id } }) : 0; // @tenant-reviewed: phase6-document-type-refs (global template)
+    if (!stage || (stage.requirementsDocuments.length === 0 && refCount === 0)) return;
     // Phase 4 (BD-31): an automatic transition never bypasses a mandatory
     // approval or action. Legacy stage templates have no approval record, so
     // a template that names approvals / actions is never auto-completed.
