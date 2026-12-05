@@ -222,11 +222,20 @@ secTest('P3-DIGEST-LINKS-01', { area: 'notifications', sec: ['REV-053'], title: 
   violation('RENDERED', a.html.includes(`${FRONTEND}/dashboard/documents/${P.D_YESTERDAY}`) && a.html.includes(`${FRONTEND}/dashboard/applicants/${P.AP_A}`), 'the rendered e-mail does not carry the deep links');
 });
 
-secTest('P3-DIGEST-PLATFORM-01', { area: 'notifications', sec: ['REV-053', 'BD-08'], title: 'platform recipients keep the existing semantics; Send Me is limited to the caller' }, async () => {
+// Phase 7A (BD-08, approved 2026-12-05): a document digest carries company
+// data, so it needs a current membership of that company plus the permission
+// there — platform authority gives NO automatic blanket digest. This replaces
+// the Phase 3 expectation (platform recipients saw every tenant), which BD-08
+// left pending until now.
+secTest('P3-DIGEST-PLATFORM-01', { area: 'notifications', sec: ['REV-053', 'BD-08'], title: 'BD-08: a platform administrator receives company document rows only as a current, permitted member of that company; Send Me is limited to the caller' }, async () => {
   const { mails } = await base();
-  const pa = names(mailTo(mails, 'U_PA_NOTENANT'));
-  violation('PLATFORM_EXISTING', pa.has('P3G_YESTERDAY') && pa.has('P3G_B') && pa.has('P3G_C'), 'platform recipient without a tenant no longer sees every tenant');
-  violation('PLATFORM_LABELS', rowFor(mailTo(mails, 'U_PA_NOTENANT'), 'P3G_C')?.tenantLabel === 'Secfix Tenant C', 'platform rows are not labelled');
+  for (const label of ['U_PA_NOTENANT', 'U_PA_SUPPORT_NT']) {
+    const m = mailTo(mails, label);
+    violation('BD08_NO_BLANKET_ACCESS', !m || names(m).size === 0, `${label} (platform authority, no company membership) received company document rows: ${[...names(m)].join(', ')}`);
+  }
+  // U_PA_OPERATOR is a member of tenant A only: never rows of B or C.
+  const op = names(mailTo(mails, 'U_PA_OPERATOR'));
+  violation('BD08_MEMBERSHIP_REQUIRED', !op.has('P3G_B') && !op.has('P3G_C'), `platform operator received rows of a company it is not a member of: ${[...op].join(', ')}`);
   const me = await run({ now: BEFORE_MIDNIGHT, onlyUserId: ids.U_B_HR });
   violation('SEND_ME_ONLY_CALLER', me.transport.length === 1 && me.transport[0].to === ids.EMAIL.U_B_HR, `Send Me reached ${me.transport.length} recipient(s)`);
   violation('SEND_ME_SCOPE', names(me.mails[0]).has('P3G_B') && !names(me.mails[0]).has('P3G_YESTERDAY'), 'Send Me widened the caller scope');

@@ -25,8 +25,9 @@
  *             closest reached interval, REJECTED / EXPIRED interval 0);
  *             ownership / lifecycle by the current data. Recipients: the
  *             owner tenant's current members with a digest role and
- *             documents:read; platform recipients keep the existing BD-08
- *             semantics. Per (recipient, event): the email preference —
+ *             documents:read (Phase 7A, BD-08 approved 2026-12-05: a
+ *             platform principal receives a tenant's items only as such a
+ *             member — no automatic cross-tenant digest). Per (recipient, event): the email preference —
  *             NO skips, an unreadable preference skips WITHOUT consuming
  *             the reminder (retried at the next run). Each logical reminder
  *             is one EMAIL key of notification_dedup_ledger plus one
@@ -69,7 +70,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
 import { NotificationsService } from './notifications.service';
 import { NOTIF_EVENTS } from './notification-events';
-import { tenantAudience, platformRecipientIds } from './notification-audience';
+import { tenantAudience } from './notification-audience';
 import {
   ACTIVE_DOCUMENT_WHERE, EXPIRING_SOON_DAYS, expiredWhere, expiringSoonWhere, isExpiredAt, zonedDate, zonedDayStart,
 } from '../documents/document-expiry';
@@ -219,8 +220,54 @@ export class DocumentDigestCron implements OnModuleInit, OnModuleDestroy {
     return rows[0] ?? null;
   }
 
+  /**
+   * Phase 7A (C3) — compatibility with the Phase 5 weekend deferral. Phase 5
+   * stored a pending weekend digest as the system_settings key
+   * `notifications.documentDigestDeferredUntil` (an ISO instant, Monday
+   * 08:00 Europe/Bratislava) and ran the digest once that instant passed. A
+   * key left in a database at cut-over is ADOPTED here, once, as a durable
+   * run evaluated at that instant: the key is removed and the run inserted
+   * in ONE transaction (DELETE … RETURNING: of several instances exactly one
+   * adopts it; a failure leaves the key in place). The dedup ledger keeps a
+   * reminder from being sent twice by this run and the Monday scheduled run.
+   * The run takes the slot of the instant's Bratislava date
+   * (`SCHEDULED:YYYY-MM-DD`, the only slot form the
+   * notification_digest_runs_state_chk constraint admits) with
+   * scheduledFor = eligibleAt = the instant; ON CONFLICT DO NOTHING: when
+   * that day's regular run already exists it covers the deferred digest
+   * (the scan evaluates current document state), and the regular cron of
+   * that day reuses the adopted run. A value that is not a valid instant is
+   * left untouched and reported — it is never guessed. Called from the
+   * periodic due-run check, not at start-up (no start-up writes).
+   */
+  static readonly LEGACY_DEFERRED_KEY = 'notifications.documentDigestDeferredUntil';
+  async adoptLegacyDeferral(): Promise<{ adopted: string | null; slotKey?: string; invalid?: string }> {
+    const rows = await this.prisma.$queryRawUnsafe<Array<{ value: string }>>(
+      `SELECT "value" FROM "system_settings" WHERE "key" = $1`, DocumentDigestCron.LEGACY_DEFERRED_KEY);
+    if (!rows.length) return { adopted: null };
+    const until = new Date(String(rows[0].value ?? '').trim());
+    if (Number.isNaN(until.getTime())) {
+      this.logger.warn(`[document-digest] legacy deferral key has an invalid value; left in place for an operator`);
+      return { adopted: null, invalid: 'INVALID_INSTANT' };
+    }
+    const adopted = await this.prisma.$transaction(async (tx: any) => {
+      const del = await tx.$queryRawUnsafe(
+        `DELETE FROM "system_settings" WHERE "key" = $1 RETURNING "value"`, DocumentDigestCron.LEGACY_DEFERRED_KEY) as Array<{ value: string }>;
+      if (!del.length) return null; // another instance adopted it
+      await tx.$executeRawUnsafe(
+        `INSERT INTO "notification_digest_runs" ("id","slotKey","scheduledFor","eligibleAt","status","phase")
+           VALUES ($1, $2, $3, $3, 'PENDING', 'SCAN') ON CONFLICT ("slotKey") DO NOTHING`,
+        randomUUID(), `SCHEDULED:${bratislavaDate(until)}`, until,
+      );
+      return until.toISOString();
+    });
+    if (adopted) this.logger.log(`[document-digest] adopted the Phase 5 weekend deferral (${adopted}) as a durable run`);
+    return adopted ? { adopted, slotKey: `SCHEDULED:${bratislavaDate(until)}` } : { adopted };
+  }
+
   /** Recover expired leases, then claim and process due runs until none is left. */
   async executeDueRuns(now: Date = this.clock.now(), opts: { maxRuns?: number } = {}): Promise<number> {
+    try { await this.adoptLegacyDeferral(); } catch (e) { this.logger.warn(`[document-digest] legacy deferral adoption failed: ${(e as Error)?.message}`); }
     await this.recoverExpiredRuns(now);
     let n = 0;
     for (;;) {
@@ -374,7 +421,6 @@ export class DocumentDigestCron implements OnModuleInit, OnModuleDestroy {
     const owners = await this.notifications.reminderOwners(this.prisma, docs);
     const audienceCache = new Map<string, string[]>();
     const prefCache = new Map<string, 'YES' | 'NO' | 'UNKNOWN'>();
-    const platform = await this.platformDigestRecipients();
     type Cand = { tenantId: string; userId: string; documentId: string; event: string; interval: number; lifecycle: string };
     const cands: Cand[] = [];
     for (const d of docs) {
@@ -389,7 +435,7 @@ export class DocumentDigestCron implements OnModuleInit, OnModuleDestroy {
         aud = await tenantAudience(this.prisma, subject.tenantId, { roles: DIGEST_NOTIFY_ROLES, requiredPermission: 'documents:read' });
         audienceCache.set(subject.tenantId, aud);
       }
-      for (const userId of new Set([...aud, ...platform])) {
+      for (const userId of new Set(aud)) {
         const pk = `${userId}|${due.event}`;
         let pref = prefCache.get(pk);
         if (!pref) { pref = await this.notifications.channelDecision(userId, due.event, 'email'); prefCache.set(pk, pref); }
@@ -536,16 +582,12 @@ export class DocumentDigestCron implements OnModuleInit, OnModuleDestroy {
     return out;
   }
 
-  /** Platform digest recipients (BD-08 pending — existing semantics): active PlatformAdmin, no home tenant, a digest role. */
-  private async platformDigestRecipients(onlyUserId?: string): Promise<string[]> {
-    const ids = await platformRecipientIds(this.prisma, onlyUserId ? [onlyUserId] : undefined); // @tenant-reviewed: phase12-tenant-authority
-    if (!ids.length) return [];
-    const pu = await this.prisma.user.findMany({
-      where: { id: { in: ids }, ...(onlyUserId ? {} : { role: { name: { in: DIGEST_NOTIFY_ROLES } } }) },
-      select: { id: true, agency: { select: { tenantId: true } } },
-    });
-    return (pu as any[]).filter((p) => !p.agency?.tenantId).map((p) => p.id);
-  }
+  // Phase 7A (BD-08, approved 2026-12-05): the former "platform digest
+  // recipients" (an active PlatformAdmin without a home tenant received every
+  // tenant's document digest automatically) are removed. A document digest
+  // carries company data: it reaches only current members of the document's
+  // tenant who hold a digest role and documents:read THERE. A specific,
+  // explicit delegation model does not exist; none is assumed.
 
   // ── Scheduled digest: delivery (called by NotificationEmailWorker) ──────
 
@@ -566,11 +608,10 @@ export class DocumentDigestCron implements OnModuleInit, OnModuleDestroy {
       return { ok: false, reason: 'RECIPIENT_INACTIVE' };
     }
     const cancel = new Map<string, string>();
-    // Authority per tenant: current member with a digest role and documents:read, or a platform digest recipient.
-    const platform = new Set(await this.platformDigestRecipients());
+    // Authority per tenant (BD-08): current member with a digest role and documents:read there.
     const authorized = new Map<string, boolean>();
     for (const t of new Set(items.map((i) => i.tenantId))) {
-      authorized.set(t, platform.has(row.userId) || (await tenantAudience(db, t, { userIds: [row.userId], roles: DIGEST_NOTIFY_ROLES, requiredPermission: 'documents:read' })).includes(row.userId));
+      authorized.set(t, (await tenantAudience(db, t, { userIds: [row.userId], roles: DIGEST_NOTIFY_ROLES, requiredPermission: 'documents:read' })).includes(row.userId));
     }
     const prefs = new Map<string, 'YES' | 'NO' | 'UNKNOWN'>();
     for (const ev of new Set(items.map((i) => i.eventType))) {
@@ -582,10 +623,12 @@ export class DocumentDigestCron implements OnModuleInit, OnModuleDestroy {
       where: { id: { in: [...new Set(items.map((i) => i.documentId))] } },
       select: {
         id: true, name: true, status: true, expiryDate: true, tenantId: true, entityType: true, entityId: true,
-        deletedAt: true, archivedAt: true, notificationsMutedAt: true, documentType: { select: { name: true } },
+        deletedAt: true, archivedAt: true, notificationsMutedAt: true, documentType: { select: { name: true, expiryReminderDays: true } },
       },
     }) : [];
     const docById = new Map(docs.map((d) => [d.id, d]));
+    // Phase 7A (REV-076): the reminder configuration as it is NOW.
+    const globalDays = items.length ? await this.notifications.readGlobalReminderDays() : null;
     const owners = await this.notifications.reminderOwners(db, docs);
     const keep: typeof items = [];
     for (const it of items) {
@@ -595,7 +638,7 @@ export class DocumentDigestCron implements OnModuleInit, OnModuleDestroy {
       const s = d ? documentReminderSubject(d, owners.get(`${d.entityType}:${d.entityId}`)) : { ok: false as const, reason: 'DOCUMENT_DELETED' as const };
       if (!s.ok) { cancel.set(it.id, (s as { reason: string }).reason); continue; }
       if (s.tenantId !== it.tenantId) { cancel.set(it.id, 'TENANT_CHANGED'); continue; }
-      const cur = reminderStillCurrent(d, it, now);
+      const cur = reminderStillCurrent(d, it, now, { globalDays });
       if (!cur.ok) { cancel.set(it.id, (cur as { reason: string }).reason); continue; }
       keep.push(it);
     }
@@ -621,7 +664,7 @@ export class DocumentDigestCron implements OnModuleInit, OnModuleDestroy {
     const tenantIds = [...new Set(keep.map((i) => i.tenantId))];
     const tenants = await db.tenant.findMany({ where: { id: { in: tenantIds } }, select: { id: true, name: true } });
     const tenantName = new Map(tenants.map((t: any) => [t.id, t.name]));
-    const spans = tenantIds.length > 1 || platform.has(row.userId);
+    const spans = tenantIds.length > 1;
     const rows = [...best.values()]
       .map((it) => {
         const d = docById.get(it.documentId);
@@ -793,8 +836,8 @@ export class DocumentDigestCron implements OnModuleInit, OnModuleDestroy {
    *               left out (document-reminder-eligibility.ts).
    *   Tenant      the owner's tenant (fail closed on a conflict).
    *   Recipients  per tenant, current members with a digest role and
-   *               documents:read; platform recipients keep the existing
-   *               semantics (BD-08 pending). "Send Me": the caller only,
+   *               documents:read (BD-08 approved: no platform blanket
+   *               recipient). "Send Me": the caller only,
    *               whatever the role, still with documents:read per tenant.
    *   Preferences per ROW (REV-066): a row is included only when the
    *               recipient wants e-mail for that row's event; an
@@ -808,7 +851,6 @@ export class DocumentDigestCron implements OnModuleInit, OnModuleDestroy {
    */
   async runOnce(opts: { onlyUserId?: string; now?: Date } = {}): Promise<DigestRunResult> {
     const now = opts.now ?? this.clock.now();
-    const platform = new Set(await this.platformDigestRecipients(opts.onlyUserId));
     const audienceCache = new Map<string, string[]>();
     type U = { id: string; email: string | null; name: string; locale: string; wanted: Set<string>; multi: boolean };
     const userCache = new Map<string, U | null>();
@@ -830,7 +872,7 @@ export class DocumentDigestCron implements OnModuleInit, OnModuleDestroy {
         const tenants = new Set<string>([...(u.agency?.tenantId ? [u.agency.tenantId] : []), ...ms.map((m: any) => m.tenantId)]);
         out = {
           id: u.id, email: u.email, name: `${u.firstName ?? ''} ${u.lastName ?? ''}`.trim() || u.email,
-          locale: (u as any).preferredLanguage ?? 'en', wanted, multi: platform.has(u.id) || tenants.size > 1,
+          locale: (u as any).preferredLanguage ?? 'en', wanted, multi: tenants.size > 1,
         };
       }
       userCache.set(id, out);
@@ -907,7 +949,7 @@ export class DocumentDigestCron implements OnModuleInit, OnModuleDestroy {
           documentPath: `/dashboard/documents/${d.id}`,
           personPath: isEmp ? `/dashboard/employees/${d.entityId}` : `/dashboard/applicants/${d.entityId}`,
         };
-        for (const userId of new Set([...aud, ...platform])) {
+        for (const userId of new Set(aud)) {
           const u = await loadUser(userId);
           if (!u) continue;
           if (!u.email || !u.wanted.has(event)) { stats.skipped.add(userId); continue; }

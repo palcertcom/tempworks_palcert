@@ -20,6 +20,7 @@ import {
 import { TenantContext, MissingTenantContextError } from '../saas/context/als';
 import { classifyRuntimeEnv, isStagingClassification } from '../saas/tenancy/env-safety';
 import { platformRecipientIds, resolveSubject, tenantAudience } from './notification-audience';
+import { resolveEffectivePermissions } from '../auth/tenant-authority';
 import {
   type Clock, systemClock, bratislavaDate, calendarDaysUntil, dueInterval, effectiveReminderDays,
   parseStoredReminderDays, GLOBAL_REMINDER_DAYS_KEY, MAX_REMINDER_DAY, eventClassOf, emailNotBefore,
@@ -1093,12 +1094,14 @@ export class NotificationsService {
     }
   }
 
-  /** Filter a candidate recipient set to those who hold the event's
-   *  required permission. No-op when the event has no permission
-   *  requirement (e.g. SYSTEM_MAINTENANCE). Recipients pass through
-   *  either by holding the literal permission on their role, OR by
-   *  being a System Admin (which bypasses all permission checks
-   *  elsewhere in the codebase). */
+  /**
+   * Filter a candidate recipient set (platform events: no tenant subject) to
+   * those who hold the event's required permission. No-op when the event has
+   * no permission requirement (e.g. SYSTEM_MAINTENANCE). Phase 7A (BD-07,
+   * approved 2026-12-05): the permission is resolved from the recipient's own
+   * role plus its agency overrides (resolveEffectivePermissions); the
+   * "System Admin" role name no longer bypasses it.
+   */
   private async filterByEventPermission(
     userIds: string[],
     event: NotifEventKey,
@@ -1107,17 +1110,15 @@ export class NotificationsService {
     const required = metaFor(event).requiredPermission;
     if (!required) return userIds;
     const rows = await this.legacyPrisma.user.findMany({
-      where: {
-        id: { in: userIds },
-        deletedAt: null,
-        OR: [
-          { role: { name: 'System Admin' } },
-          { role: { permissions: { some: { permission: { name: required } } } } },
-        ],
-      },
-      select: { id: true },
+      where: { id: { in: userIds }, deletedAt: null },
+      select: { id: true, roleId: true, agencyId: true },
     });
-    return rows.map(r => r.id);
+    const out: string[] = [];
+    for (const r of rows) {
+      const perms = await resolveEffectivePermissions(this.legacyPrisma, { id: r.id, roleId: r.roleId, roleSource: 'home', agencyId: r.agencyId } as any);
+      if (perms.has(required)) out.push(r.id);
+    }
+    return out;
   }
 
   /// Check for vehicles with expiring compliance dates

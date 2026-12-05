@@ -109,10 +109,17 @@ test('the tenant wrapper yields a tenant only for RESOLVED', async () => {
 test('NotificationsService.resolveAudience fails closed for unresolved subjects', async () => {
   const { NotificationsService } = req(join(BACKEND_DIR, 'dist', 'src', 'notifications', 'notifications.service.js'));
   const calls = [];
+  // Phase 7A (BD-07 / BD-08): the event permission is resolved for every
+  // recipient (no System Admin role-name shortcut). pa1's role holds
+  // documents:read (DOCUMENT_UPLOADED's permission), pa2's does not.
+  const rolePerms = { rRead: ['documents:read'], rNone: ['logs:read'] };
+  const roleOf = { pa1: 'rRead', pa2: 'rNone' };
   const fake = {
     ...db,
-    platformAdmin: { findMany: async () => { calls.push('platformAdmin'); return [{ userId: 'pa1' }]; } },
-    user: { findMany: async ({ where }) => { calls.push('user'); return (where?.id?.in ?? []).map((id) => ({ id })); } },
+    platformAdmin: { findMany: async () => { calls.push('platformAdmin'); return [{ userId: 'pa1' }, { userId: 'pa2' }]; } },
+    user: { findMany: async ({ where }) => { calls.push('user'); return (where?.id?.in ?? []).map((id) => ({ id, roleId: roleOf[id] ?? null, agencyId: null })); } },
+    role: { findFirst: async ({ where }) => ({ permissions: (rolePerms[where?.id] ?? []).map((name) => ({ permission: { name } })) }) },
+    agencyPermissionOverride: { findMany: async () => [] },
     tenantMembership: { findMany: async () => { calls.push('membership'); return []; } },
   };
   const svc = new NotificationsService(fake, { client: () => fake }, undefined);
@@ -122,7 +129,7 @@ test('NotificationsService.resolveAudience fails closed for unresolved subjects'
   });
 
   const platform = await audience(undefined, undefined);
-  assert.deepEqual(platform.recipients, ['pa1'], 'positive control: a platform event reaches platform recipients');
+  assert.deepEqual(platform.recipients, ['pa1'], 'positive control: a platform event reaches the platform recipients holding its permission (pa2 lacks documents:read)');
 
   for (const [k, id] of [['EMPLOYEE', 'eConflict'], ['DOCUMENT', 'nope'], ['EMPLOYEE', 'eOrphan'], ['INVOICE', 'x'], ['DOCUMENT', 'dCross']]) {
     calls.length = 0;

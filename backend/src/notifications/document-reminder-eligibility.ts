@@ -132,10 +132,23 @@ export function dueDocumentReminder(
  */
 export function reminderStillCurrent(
   doc: ReminderDocument,
-  item: { eventType: string; expiryLifecycle: string },
+  item: { eventType: string; expiryLifecycle: string; intervalDays?: number | null },
   now: Date,
-): { ok: true } | { ok: false; reason: 'LIFECYCLE_CHANGED' | 'STATE_CHANGED' } {
+  /**
+   * Phase 7A (REV-076): the CURRENT reminder configuration (the global
+   * default intervals). When given, an EXPIRING_SOON reminder is delivered
+   * only if its interval is still one of the effective intervals of the
+   * document's CURRENT type (its override, else the global default) — an
+   * interval removed, or a document re-typed to a type without it, between
+   * the scan and the delivery cancels it (CONFIG_CHANGED).
+   */
+  config?: { globalDays: number[] | null },
+): { ok: true } | { ok: false; reason: 'LIFECYCLE_CHANGED' | 'STATE_CHANGED' | 'CONFIG_CHANGED' } {
   if (lifecycleOf(doc.expiryDate) !== item.expiryLifecycle) return { ok: false, reason: 'LIFECYCLE_CHANGED' };
+  if (config && item.eventType === 'DOCUMENT_EXPIRING_SOON' && item.intervalDays != null) {
+    const days = effectiveReminderDays(doc.documentType?.expiryReminderDays ?? null, config.globalDays);
+    if (!days.includes(Number(item.intervalDays))) return { ok: false, reason: 'CONFIG_CHANGED' };
+  }
   const expiry = doc.expiryDate ? new Date(doc.expiryDate) : null;
   const expired = doc.status === 'EXPIRED' || (!!expiry && calendarDaysUntil(expiry, now) < 0);
   switch (item.eventType) {
