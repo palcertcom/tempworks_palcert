@@ -22,7 +22,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { hasPlatformAuthority, recordTenantOf, sessionTenantRecordWhere } from '../auth/tenant-authority';
 import { authorizedTenantRoles } from '../auth/tenant-authority';
 import {
-  lockAttribution, lockScopeOf, tenantMayManage, monthOf,
+  lockAttribution, lockScopeOf, tenantMayManage, employeeMonthLockKey, monthOf, distinctMonths,
   LockAttribution,
 } from './attendance-lock.policy';
 
@@ -324,8 +324,17 @@ export class AttendanceService {
   }
 
   /**
-   * One attendance or lock mutation for one employee, in one transaction.
-   * `fn` must use `tx`; the lock check and the write commit together.
+   * One attendance or lock mutation for one employee, serialised against
+   * the payroll lock of every month it touches (SEC-35 A7):
+   *   - a transaction-scoped advisory lock per employee-month (shared for
+   *     attendance writes, exclusive for lock / unlock), taken in month
+   *     order, so a lock cannot be created while a write that already
+   *     passed its lock check is still in flight, and vice versa;
+   *   - the employee row is locked FOR SHARE and its owner tenant re-checked
+   *     (a concurrent reassignment cannot slip between the gate and the write);
+   *   - the caller's tenant membership is re-read FOR SHARE (a revocation
+   *     either commits first and refuses the write, or waits for it).
+   * `fn` runs inside the same transaction and must use `tx`.
    */
   private async guardedEmployeeWrite<T>(
     employeeId: string,
@@ -335,7 +344,46 @@ export class AttendanceService {
     mode: 'shared' | 'exclusive',
     fn: (tx: any) => Promise<T>,
   ): Promise<T> {
-    return (this.legacyPrisma as any).$transaction(async (tx: any) => fn(tx));
+    const list = distinctMonths(months);
+    return (this.legacyPrisma as any).$transaction(async (tx: any) => {
+      for (const m of list) {
+        const key = employeeMonthLockKey(employeeId, m.year, m.month);
+        if (mode === 'shared') await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${key}, 0))`;
+        else await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
+      }
+      await this.recheckEmployeeOwner(tx, employeeId, ownerTenantId);
+      await this.recheckMembership(tx, caller);
+      return fn(tx);
+    }, { maxWait: 10_000, timeout: 30_000 });
+  }
+
+  private async recheckEmployeeOwner(tx: any, employeeId: string, ownerTenantId: string | null): Promise<void> {
+    const rows: Array<{ tenantId: string | null; agencyTenantId: string | null; deletedAt: Date | null }> = await tx.$queryRaw`
+      SELECT e."tenantId" AS "tenantId", a."tenantId" AS "agencyTenantId", e."deletedAt" AS "deletedAt"
+        FROM "employees" e LEFT JOIN "agencies" a ON a."id" = e."agencyId"
+       WHERE e."id" = ${employeeId}
+       FOR SHARE OF e`;
+    const row = rows[0];
+    if (!row || row.deletedAt) {
+      throw new NotFoundException({ code: 'EMPLOYEE.NOT_FOUND', message: `Employee ${employeeId} not found`, params: { id: employeeId } });
+    }
+    const owner = row.tenantId ?? row.agencyTenantId ?? null;
+    if (owner !== (ownerTenantId ?? null)) {
+      throw new ConflictException({ code: 'ATTENDANCE.EMPLOYEE_CHANGED', message: 'The employee was changed by another request; reload and try again' });
+    }
+  }
+
+  private async recheckMembership(tx: any, caller: any): Promise<void> {
+    if (!caller || hasPlatformAuthority(caller) || !caller.membershipId) return;
+    const rows: Array<{ status: string; tenantId: string; tenantStatus: string }> = await tx.$queryRaw`
+      SELECT m."status"::text AS "status", m."tenantId" AS "tenantId", t."status"::text AS "tenantStatus"
+        FROM "tenant_memberships" m JOIN "tenants" t ON t."id" = m."tenantId"
+       WHERE m."id" = ${String(caller.membershipId)}
+       FOR SHARE OF m`;
+    const row = rows[0];
+    if (!row || row.status !== 'ACTIVE' || row.tenantStatus !== 'ACTIVE' || (caller.tenantId && row.tenantId !== caller.tenantId)) {
+      throw new ForbiddenException({ code: 'AUTH.TENANT_ACCESS_REVOKED', message: 'Tenant access is no longer valid' });
+    }
   }
 
   /** Phase 1.3 (SEC-22): a real calendar date in strict YYYY-MM-DD form
@@ -2052,7 +2100,11 @@ export class AttendanceService {
     if (row.employeeId && employeeOwner) {
       await this.guardedEmployeeWrite(row.employeeId, employeeOwner, [{ year: row.year, month: row.month }], caller, 'exclusive', remove);
     } else {
-      await (this.legacyPrisma as any).$transaction(async (tx: any) => remove(tx));
+      await (this.legacyPrisma as any).$transaction(async (tx: any) => {
+        if (row.employeeId) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${employeeMonthLockKey(row.employeeId, row.year, row.month)}, 0))`;
+        await this.recheckMembership(tx, caller);
+        await remove(tx);
+      });
     }
     await this.lockAudit(actorId, 'ATTENDANCE_PERIOD_UNLOCKED', id, auditTenant, {
       year: row.year, month: row.month, scope: lockScopeOf(row), ...(row.employeeId ? { employeeId: row.employeeId } : {}),
