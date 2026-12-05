@@ -5810,5 +5810,17 @@
     "fromCandidate": "From candidate profile",
     "fromEmployee": "From employee profile",
     "legacyReadOnly": "Historical workflow note — it can be deleted but not edited here."
+  },
+  "requirementRefs": {
+    "unresolvedTitle": "Configured documents that could not be matched: {{count}}",
+    "unresolvedHelp": "These entries do not refer to exactly one active document type, so the related step stays blocked. Select the document types below; saving replaces these entries with your selection.",
+    "kind": {
+      "UNRESOLVED": "no matching document type",
+      "AMBIGUOUS": "matches several document types",
+      "TYPE_DELETED": "document type deleted",
+      "MALFORMED": "unreadable configuration"
+    },
+    "noDocumentTypes": "No document types are configured yet.",
+    "inactive": "inactive"
   }
 }

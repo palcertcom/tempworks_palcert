@@ -5782,5 +5782,17 @@
     "fromCandidate": "Aday profilinden",
     "fromEmployee": "Çalışan profilinden",
     "legacyReadOnly": "Geçmiş iş akışı notu — burada silinebilir ancak düzenlenemez."
+  },
+  "requirementRefs": {
+    "unresolvedTitle": "Eşleştirilemeyen yapılandırılmış belgeler: {{count}}",
+    "unresolvedHelp": "Bu girişler tam olarak tek bir etkin belge türünü göstermediğinden ilgili adım engelli kalır. Aşağıdan belge türlerini seçin; kaydettiğinizde bu girişler seçiminizle değiştirilir.",
+    "kind": {
+      "UNRESOLVED": "eşleşen belge türü yok",
+      "AMBIGUOUS": "birden fazla belge türüyle eşleşiyor",
+      "TYPE_DELETED": "belge türü silinmiş",
+      "MALFORMED": "okunamayan yapılandırma"
+    },
+    "noDocumentTypes": "Henüz yapılandırılmış belge türü yok.",
+    "inactive": "etkin değil"
   }
 }

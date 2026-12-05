@@ -5782,5 +5782,17 @@
     "fromCandidate": "Aus dem Kandidatenprofil",
     "fromEmployee": "Aus dem Mitarbeiterprofil",
     "legacyReadOnly": "Historische Workflow-Notiz – sie kann hier gelöscht, aber nicht bearbeitet werden."
+  },
+  "requirementRefs": {
+    "unresolvedTitle": "Konfigurierte Dokumente ohne eindeutige Zuordnung: {{count}}",
+    "unresolvedHelp": "Diese Einträge verweisen nicht auf genau einen aktiven Dokumenttyp, daher bleibt der zugehörige Schritt gesperrt. Wählen Sie unten die Dokumenttypen aus; beim Speichern werden diese Einträge durch Ihre Auswahl ersetzt.",
+    "kind": {
+      "UNRESOLVED": "kein passender Dokumenttyp",
+      "AMBIGUOUS": "passt zu mehreren Dokumenttypen",
+      "TYPE_DELETED": "Dokumenttyp gelöscht",
+      "MALFORMED": "nicht lesbare Konfiguration"
+    },
+    "noDocumentTypes": "Es sind noch keine Dokumenttypen konfiguriert.",
+    "inactive": "inaktiv"
   }
 }

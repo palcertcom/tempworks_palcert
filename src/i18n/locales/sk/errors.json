@@ -370,5 +370,12 @@
     "SELF_REVOKE_FORBIDDEN": "Nemôžete odobrať vlastné oprávnenia správcu.",
     "TARGET_NOT_ACTIVE": "Vybraný používateľ nie je aktívny.",
     "TARGET_NOT_SYSTEM_ADMIN": "Vybraný používateľ musí mať rolu správcu systému."
+  },
+  "document_type": {
+    "REQUIREMENT_REFERENCE_INVALID": "Povinný dokument odkazuje na typ dokumentu, ktorý neexistuje alebo bol odstránený. Vyberte typy dokumentov znova.",
+    "REQUIREMENT_TOO_MANY": "Nastaviť možno najviac {{max}} povinných dokumentov.",
+    "REQUIREMENT_NAME_AMBIGUOUS": "\"{{name}}\" zodpovedá viac ako jednému typu dokumentu. Vyberte typ dokumentu zo zoznamu.",
+    "REQUIREMENT_NAME_DELETED": "\"{{name}}\" je odstránený typ dokumentu a nemožno ho vyžadovať.",
+    "REQUIREMENT_NAME_UNRESOLVED": "\"{{name}}\" nie je známy typ dokumentu. Vyberte typ dokumentu zo zoznamu."
   }
 }

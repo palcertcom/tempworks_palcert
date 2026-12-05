@@ -5828,5 +5828,17 @@
     "fromCandidate": "Z profilu kandidáta",
     "fromEmployee": "Z profilu zamestnanca",
     "legacyReadOnly": "Historická poznámka pracovného postupu – tu ju možno odstrániť, ale nie upraviť."
+  },
+  "requirementRefs": {
+    "unresolvedTitle": "Nastavené dokumenty, ktoré sa nepodarilo priradiť: {{count}}",
+    "unresolvedHelp": "Tieto položky neodkazujú na práve jeden aktívny typ dokumentu, preto zostáva súvisiaci krok zablokovaný. Nižšie vyberte typy dokumentov; uložením sa tieto položky nahradia vaším výberom.",
+    "kind": {
+      "UNRESOLVED": "žiadny zodpovedajúci typ dokumentu",
+      "AMBIGUOUS": "zodpovedá viacerým typom dokumentov",
+      "TYPE_DELETED": "typ dokumentu bol odstránený",
+      "MALFORMED": "nečitateľné nastavenie"
+    },
+    "noDocumentTypes": "Zatiaľ nie sú nastavené žiadne typy dokumentov.",
+    "inactive": "neaktívny"
   }
 }

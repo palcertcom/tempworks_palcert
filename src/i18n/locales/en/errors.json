@@ -370,5 +370,12 @@
     "SELF_REVOKE_FORBIDDEN": "You cannot revoke your own administrator access.",
     "TARGET_NOT_ACTIVE": "The selected user is not active.",
     "TARGET_NOT_SYSTEM_ADMIN": "The selected user must have the System Admin role."
+  },
+  "document_type": {
+    "REQUIREMENT_REFERENCE_INVALID": "A required document refers to a document type that does not exist or was deleted. Choose the document types again.",
+    "REQUIREMENT_TOO_MANY": "At most {{max}} required documents can be configured.",
+    "REQUIREMENT_NAME_AMBIGUOUS": "\"{{name}}\" matches more than one document type. Choose the document type from the list.",
+    "REQUIREMENT_NAME_DELETED": "\"{{name}}\" is a deleted document type and cannot be required.",
+    "REQUIREMENT_NAME_UNRESOLVED": "\"{{name}}\" is not a known document type. Choose the document type from the list."
   }
 }

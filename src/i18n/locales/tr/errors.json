@@ -370,5 +370,12 @@
     "SELF_REVOKE_FORBIDDEN": "Kendi yönetici erişiminizi iptal edemezsiniz.",
     "TARGET_NOT_ACTIVE": "Seçilen kullanıcı etkin değil.",
     "TARGET_NOT_SYSTEM_ADMIN": "Seçilen kullanıcının Sistem Yöneticisi rolüne sahip olması gerekir."
+  },
+  "document_type": {
+    "REQUIREMENT_REFERENCE_INVALID": "Zorunlu bir belge, mevcut olmayan veya silinmiş bir belge türüne başvuruyor. Belge türlerini yeniden seçin.",
+    "REQUIREMENT_TOO_MANY": "En fazla {{max}} zorunlu belge yapılandırılabilir.",
+    "REQUIREMENT_NAME_AMBIGUOUS": "\"{{name}}\" birden fazla belge türüyle eşleşiyor. Belge türünü listeden seçin.",
+    "REQUIREMENT_NAME_DELETED": "\"{{name}}\" silinmiş bir belge türüdür ve zorunlu tutulamaz.",
+    "REQUIREMENT_NAME_UNRESOLVED": "\"{{name}}\" bilinen bir belge türü değil. Belge türünü listeden seçin."
   }
 }

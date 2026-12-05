@@ -17,6 +17,11 @@ import {
 } from '../../components/ui/select';
 import { CountrySelect } from '../../components/ui/CountrySelect';
 import { Checkbox } from '../../components/ui/checkbox';
+import {
+  initialRequirementSelection, toggleId,
+  type DocTypeOption, type RequirementSource, type UnresolvedEntry,
+} from '../../utils/requirementSelection';
+import { UnresolvedRequirementsNotice } from '../../components/settings/UnresolvedRequirementsNotice';
 
 interface Constants {
   statuses:      string[];
@@ -56,8 +61,14 @@ export function JobAdForm() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [constants, setConstants] = useState<Constants>(DEFAULT_CONSTANTS);
   const [categories, setCategories] = useState<string[]>([]);
-  const [docTypes, setDocTypes] = useState<string[]>([]);
-  const [requiredDocuments, setRequiredDocuments] = useState<string[]>([]);
+  // Phase 6 (P6-DOCUMENT-TYPE-SCHEMA): requirements are chosen and saved BY
+  // document type id; names are display only.
+  const [docTypes, setDocTypes] = useState<DocTypeOption[]>([]);
+  const [docTypesLoaded, setDocTypesLoaded] = useState(false);
+  const [requiredDocTypeIds, setRequiredDocTypeIds] = useState<string[]>([]);
+  const [extraDocTypes, setExtraDocTypes] = useState<DocTypeOption[]>([]);
+  const [unresolvedDocs, setUnresolvedDocs] = useState<UnresolvedEntry[]>([]);
+  const [adRequirements, setAdRequirements] = useState<RequirementSource | null>(null);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(isEdit);
   const [submitAttempted, setSubmitAttempted] = useState(false);
@@ -74,10 +85,10 @@ export function JobAdForm() {
 
     settingsApi.getDocumentTypes()
       .then((types: any[]) => {
-        const names = types.filter((t: any) => t.isActive !== false).map((t: any) => t.name).filter(Boolean);
-        if (names.length > 0) setDocTypes(names);
+        setDocTypes((types ?? []).filter((t: any) => t?.id && t?.name && t.isActive !== false).map((t: any) => ({ id: t.id, name: t.name })));
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setDocTypesLoaded(true));
 
     if (isEdit && id) {
       jobAdsApi.get(id).then((ad: any) => {
@@ -94,13 +105,29 @@ export function JobAdForm() {
           status:       ad.status       ?? 'DRAFT',
           tenantId:     ad.tenantId     ?? '',
         });
-        setRequiredDocuments(Array.isArray(ad.requiredDocuments) ? ad.requiredDocuments : []);
+        setAdRequirements({
+          requiredDocuments: ad.requiredDocuments,
+          requiredDocumentTypeIds: ad.requiredDocumentTypeIds,
+          requiredDocumentRefs: ad.requiredDocumentRefs,
+        });
       }).catch(() => {
         toast.error(tc('toast.loadFailed'));
         navigate('/dashboard/job-ads');
       }).finally(() => setLoading(false));
     }
   }, [id]);
+
+  // Once both the ad and the document types are known, derive the selection.
+  useEffect(() => {
+    if (!adRequirements || !docTypesLoaded) return;
+    const sel = initialRequirementSelection(adRequirements, docTypes);
+    setRequiredDocTypeIds(sel.ids);
+    setExtraDocTypes(sel.extraOptions);
+    setUnresolvedDocs(sel.unresolved);
+  }, [adRequirements, docTypesLoaded]);
+
+  const docTypeChoices: DocTypeOption[] = [...docTypes, ...extraDocTypes.filter((x) => !docTypes.some((d) => d.id === x.id))];
+  const selectedNames = requiredDocTypeIds.map((id) => docTypeChoices.find((d) => d.id === id)?.name ?? id);
 
   // Phase 3.18 — load the tenants list once for SUPER PlatformAdmin
   // viewers so the form can offer a Tenant select. Other viewers never
@@ -145,7 +172,7 @@ export function JobAdForm() {
         contractType:      form.contractType,
         currency:          form.currency,
         status:            publishNow ? 'PUBLISHED' : form.status,
-        requiredDocuments: requiredDocuments,
+        requiredDocumentTypeIds: requiredDocTypeIds,
         ...(form.salaryMin !== '' ? { salaryMin: Number(form.salaryMin) } : {}),
         ...(form.salaryMax !== '' ? { salaryMax: Number(form.salaryMax) } : {}),
         // Phase 3.18 — SUPER PlatformAdmin only. Backend strips it
@@ -395,27 +422,30 @@ export function JobAdForm() {
           <p className="text-sm text-muted-foreground">
             {t('jobAds.form.requiredDocsHelp')}
           </p>
-          {docTypes.length === 0 && (
+          <UnresolvedRequirementsNotice entries={unresolvedDocs} />
+          {!docTypesLoaded && (
             <p className="text-sm text-muted-foreground italic">{t('jobAds.form.loadingDocTypes')}</p>
           )}
+          {docTypesLoaded && docTypeChoices.length === 0 && (
+            <p className="text-sm text-muted-foreground italic">{t('requirementRefs.noDocumentTypes')}</p>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {docTypes.map(name => (
-              <label key={name} className="flex items-center gap-2.5 cursor-pointer select-none rounded-md px-3 py-2 hover:bg-muted transition-colors">
+            {docTypeChoices.map(doc => (
+              <label key={doc.id} className="flex items-center gap-2.5 cursor-pointer select-none rounded-md px-3 py-2 hover:bg-muted transition-colors">
                 <Checkbox
-                  checked={requiredDocuments.includes(name)}
+                  value={doc.id}
+                  checked={requiredDocTypeIds.includes(doc.id)}
                   onCheckedChange={checked => {
-                    setRequiredDocuments(prev =>
-                      checked ? [...prev, name] : prev.filter(d => d !== name)
-                    );
+                    setRequiredDocTypeIds(prev => (checked ? prev.includes(doc.id) : !prev.includes(doc.id)) ? prev : toggleId(prev, doc.id));
                   }}
                 />
-                <span className="text-sm">{name}</span>
+                <span className="text-sm"><bdi>{doc.name}</bdi></span>
               </label>
             ))}
           </div>
-          {requiredDocuments.length > 0 && (
+          {requiredDocTypeIds.length > 0 && (
             <p className="text-xs text-blue-600 font-medium">
-              {t('jobAds.form.docsRequired', { count: requiredDocuments.length, list: requiredDocuments.join(', ') })}
+              {t('jobAds.form.docsRequired', { count: requiredDocTypeIds.length, list: selectedNames.join(', ') })}
             </p>
           )}
         </CardContent>

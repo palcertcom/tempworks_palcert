@@ -370,5 +370,12 @@
     "SELF_REVOKE_FORBIDDEN": "لا يمكنك إلغاء صلاحيات المسؤول الخاصة بك.",
     "TARGET_NOT_ACTIVE": "المستخدم المحدد غير نشط.",
     "TARGET_NOT_SYSTEM_ADMIN": "يجب أن يكون للمستخدم المحدد دور مسؤول النظام."
+  },
+  "document_type": {
+    "REQUIREMENT_REFERENCE_INVALID": "يشير أحد المستندات المطلوبة إلى نوع مستند غير موجود أو محذوف. اختر أنواع المستندات مرة أخرى.",
+    "REQUIREMENT_TOO_MANY": "يمكن تحديد {{max}} مستندًا مطلوبًا كحد أقصى.",
+    "REQUIREMENT_NAME_AMBIGUOUS": "\"{{name}}\" يطابق أكثر من نوع مستند. اختر نوع المستند من القائمة.",
+    "REQUIREMENT_NAME_DELETED": "\"{{name}}\" نوع مستند محذوف ولا يمكن جعله مطلوبًا.",
+    "REQUIREMENT_NAME_UNRESOLVED": "\"{{name}}\" ليس نوع مستند معروفًا. اختر نوع المستند من القائمة."
   }
 }

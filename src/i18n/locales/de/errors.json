@@ -370,5 +370,12 @@
     "SELF_REVOKE_FORBIDDEN": "Sie können Ihre eigenen Administratorrechte nicht entziehen.",
     "TARGET_NOT_ACTIVE": "Der ausgewählte Benutzer ist nicht aktiv.",
     "TARGET_NOT_SYSTEM_ADMIN": "Der ausgewählte Benutzer muss die Rolle „System Admin“ haben."
+  },
+  "document_type": {
+    "REQUIREMENT_REFERENCE_INVALID": "Ein erforderliches Dokument verweist auf einen Dokumenttyp, der nicht existiert oder gelöscht wurde. Wählen Sie die Dokumenttypen erneut aus.",
+    "REQUIREMENT_TOO_MANY": "Es können höchstens {{max}} erforderliche Dokumente festgelegt werden.",
+    "REQUIREMENT_NAME_AMBIGUOUS": "\"{{name}}\" passt zu mehr als einem Dokumenttyp. Wählen Sie den Dokumenttyp aus der Liste.",
+    "REQUIREMENT_NAME_DELETED": "\"{{name}}\" ist ein gelöschter Dokumenttyp und kann nicht verlangt werden.",
+    "REQUIREMENT_NAME_UNRESOLVED": "\"{{name}}\" ist kein bekannter Dokumenttyp. Wählen Sie den Dokumenttyp aus der Liste."
   }
 }
