@@ -261,7 +261,7 @@ export class ApplicantsController {
     return this.applicantsService.bulkAction(
       dto,
       caller?.id,
-      { role: caller?.role, agencyId: caller?.agencyId, agencyIsSystem: caller?.agencyIsSystem, tenantId: caller?.tenantId },
+      { role: caller?.role, agencyId: caller?.agencyId, agencyIsSystem: caller?.agencyIsSystem, tenantId: caller?.tenantId, membershipId: caller?.membershipId },
     );
   }
 
@@ -357,7 +357,7 @@ export class ApplicantsController {
   @ApiOperation({ summary: 'Convert Candidate to employee (CANDIDATE tier required)' })
   @ApiParam({ name: 'id', description: 'Applicant UUID' })
   convertToEmployee(@Param('id') id: string, @Body() dto: ConvertToEmployeeDto, @CurrentUser() user: any) {
-    return this.applicantsService.convertToEmployee(id, dto, user?.id, { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem });
+    return this.applicantsService.convertToEmployee(id, dto, user?.id, { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem, tenantId: user?.tenantId, membershipId: user?.membershipId });
   }
 
   // ── Delete ────────────────────────────────────────────────────────────────────

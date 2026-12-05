@@ -1,0 +1,87 @@
+/**
+ * Phase 5 (REV-060 / REV-061) — re-check, INSIDE the caller's transaction,
+ * the facts an authorization decision was made on before a sensitive write.
+ *
+ * The request guard (JwtStrategy + RolesGuard) decided on the state at the
+ * start of the request. A long-running mutation (conversion, note changes)
+ * re-reads, with row locks, the rows that decision depends on:
+ *   - the user row (FOR SHARE): not deleted, ACTIVE;
+ *   - platform principals: still a platform principal (their agency is a
+ *     platform agency) — no tenant membership is involved;
+ *   - tenant principals: the session tenant's membership row and the tenant
+ *     row (FOR SHARE): both ACTIVE; a concurrent revocation or suspension
+ *     therefore either commits first and refuses the write, or waits until
+ *     the write has committed;
+ *   - optionally the capability: the role held IN `tenantId` (resolved like
+ *     RolesGuard) still satisfies the endpoint's roles / permissions;
+ *   - optionally the record tenant: a tenant principal may only write a
+ *     record of its own session tenant.
+ * Any failure is 403 AUTH.TENANT_ACCESS_REVOKED (or AUTH.CAPABILITY_REVOKED).
+ */
+import { ForbiddenException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { CapabilityRequirement, authorizedTenantRoles, hasPlatformAuthority, tenantRoleSatisfies } from './tenant-authority';
+
+export interface RevalidationCaller {
+  id?: string | null;
+  tenantId?: string | null;
+  membershipId?: string | null;
+  agencyId?: string | null;
+  agencyIsSystem?: boolean;
+}
+
+function revoked(): ForbiddenException {
+  return new ForbiddenException({ code: 'AUTH.TENANT_ACCESS_REVOKED', message: 'Tenant access is no longer valid' });
+}
+
+export async function revalidateActorInTx(
+  tx: any,
+  caller: RevalidationCaller | null | undefined,
+  opts: { recordTenantId?: string | null; requirement?: CapabilityRequirement } = {},
+): Promise<void> {
+  if (!caller?.id) throw revoked();
+  const users: Array<{ status: string; deletedAt: Date | null; agencyId: string | null }> = await tx.$queryRaw(Prisma.sql`
+    SELECT u."status"::text AS "status", u."deletedAt" AS "deletedAt", u."agencyId" AS "agencyId"
+      FROM "users" u WHERE u."id" = ${String(caller.id)} FOR SHARE`);
+  const u = users[0];
+  if (!u || u.deletedAt || u.status !== 'ACTIVE') throw revoked();
+
+  if (hasPlatformAuthority(caller)) {
+    // Platform authority is bound to the user's (platform) agency; it must be unchanged.
+    if ((u.agencyId ?? null) !== (caller.agencyId ?? null)) throw revoked();
+    return;
+  }
+
+  const tenantId = caller.tenantId ?? null;
+  if (!tenantId) throw revoked();
+  if (opts.recordTenantId !== undefined && opts.recordTenantId !== tenantId) throw revoked();
+
+  const ms: Array<{ status: string; tenantStatus: string }> = caller.membershipId
+    ? await tx.$queryRaw(Prisma.sql`
+        SELECT m."status"::text AS "status", t."status"::text AS "tenantStatus"
+          FROM "tenant_memberships" m JOIN "tenants" t ON t."id" = m."tenantId"
+         WHERE m."id" = ${String(caller.membershipId)} AND m."userId" = ${String(caller.id)} AND m."tenantId" = ${tenantId}
+         FOR SHARE OF m, t`)
+    : await tx.$queryRaw(Prisma.sql`
+        SELECT COALESCE(m."status"::text, 'ACTIVE') AS "status", t."status"::text AS "tenantStatus"
+          FROM "tenants" t LEFT JOIN "tenant_memberships" m ON m."tenantId" = t."id" AND m."userId" = ${String(caller.id)}
+         WHERE t."id" = ${tenantId}
+         FOR SHARE OF t`);
+  const m = ms[0];
+  if (!m || m.status !== 'ACTIVE' || m.tenantStatus !== 'ACTIVE') throw revoked();
+  if (!caller.membershipId) {
+    // No membership: only the user's home tenant (its agency's tenant), as in checkSessionScope.
+    const home: Array<{ tenantId: string | null }> = u.agencyId
+      ? await tx.$queryRaw(Prisma.sql`SELECT g."tenantId" AS "tenantId" FROM "agencies" g WHERE g."id" = ${u.agencyId} FOR SHARE`)
+      : [];
+    if ((home[0]?.tenantId ?? null) !== tenantId) throw revoked();
+  }
+
+  if (opts.requirement) {
+    const roles = await authorizedTenantRoles(tx, String(caller.id));
+    const role = roles.find((r) => r.tenantId === tenantId);
+    if (!role || !(await tenantRoleSatisfies(tx, role, caller.agencyId ?? null, opts.requirement))) {
+      throw new ForbiddenException({ code: 'AUTH.CAPABILITY_REVOKED', message: 'You are no longer permitted to perform this action' });
+    }
+  }
+}
