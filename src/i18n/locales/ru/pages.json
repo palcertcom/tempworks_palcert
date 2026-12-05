@@ -3184,7 +3184,8 @@
       "submitApprovalFailed": "Failed to submit approval",
       "completeStageFailed": "Не удалось завершить этап.",
       "addNoteFailed": "Не удалось сохранить заметку.",
-      "procurementFailed": "Не удалось сохранить статус получения."
+      "procurementFailed": "Не удалось сохранить статус получения.",
+      "advanceFailed": "Не удалось перевести кандидата на выбранный этап."
     },
     "toast": {
       "duplicated": "Created \"{{name}}\"",

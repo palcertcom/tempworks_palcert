@@ -3150,7 +3150,8 @@
       "submitApprovalFailed": "Failed to submit approval",
       "completeStageFailed": "Aşama tamamlanamadı.",
       "addNoteFailed": "Not kaydedilemedi.",
-      "procurementFailed": "Temin durumu kaydedilemedi."
+      "procurementFailed": "Temin durumu kaydedilemedi.",
+      "advanceFailed": "Aday seçilen aşamaya taşınamadı."
     },
     "toast": {
       "duplicated": "Created \"{{name}}\"",

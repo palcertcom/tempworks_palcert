@@ -3184,7 +3184,8 @@
       "submitApprovalFailed": "Failed to submit approval",
       "completeStageFailed": "Fázu sa nepodarilo dokončiť.",
       "addNoteFailed": "Poznámku sa nepodarilo uložiť.",
-      "procurementFailed": "Stav zabezpečenia sa nepodarilo uložiť."
+      "procurementFailed": "Stav zabezpečenia sa nepodarilo uložiť.",
+      "advanceFailed": "Kandidáta sa nepodarilo presunúť do vybranej fázy."
     },
     "toast": {
       "duplicated": "Created \"{{name}}\"",

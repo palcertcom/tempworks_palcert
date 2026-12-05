@@ -3150,7 +3150,8 @@
       "submitApprovalFailed": "Failed to submit approval",
       "completeStageFailed": "Die Phase konnte nicht abgeschlossen werden.",
       "addNoteFailed": "Die Notiz konnte nicht gespeichert werden.",
-      "procurementFailed": "Der Beschaffungsstatus konnte nicht gespeichert werden."
+      "procurementFailed": "Der Beschaffungsstatus konnte nicht gespeichert werden.",
+      "advanceFailed": "Der Kandidat konnte nicht in die ausgewählte Phase verschoben werden."
     },
     "toast": {
       "duplicated": "Created \"{{name}}\"",

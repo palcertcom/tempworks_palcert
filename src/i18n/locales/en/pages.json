@@ -3144,7 +3144,8 @@
       "submitApprovalFailed": "Failed to submit approval",
       "completeStageFailed": "The stage could not be completed.",
       "addNoteFailed": "The note could not be saved.",
-      "procurementFailed": "The procurement status could not be saved."
+      "procurementFailed": "The procurement status could not be saved.",
+      "advanceFailed": "The candidate could not be moved to the selected stage."
     },
     "toast": {
       "duplicated": "Created \"{{name}}\"",

@@ -3218,7 +3218,8 @@
       "submitApprovalFailed": "Failed to submit approval",
       "completeStageFailed": "تعذّر إكمال المرحلة.",
       "addNoteFailed": "تعذّر حفظ الملاحظة.",
-      "procurementFailed": "تعذّر حفظ حالة الاستحصال."
+      "procurementFailed": "تعذّر حفظ حالة الاستحصال.",
+      "advanceFailed": "تعذّر نقل المرشح إلى المرحلة المحددة."
     },
     "toast": {
       "duplicated": "Created \"{{name}}\"",

@@ -61,8 +61,12 @@ test('advisory key and month helpers', () => {
   assert.deepEqual(monthOf('2031-02-28T00:00:00.000Z'), { year: 2031, month: 2 });
 });
 
-function service(findMany) {
-  const prisma = { attendanceLockedPeriod: { findMany } };
+function service(findMany, owners = { e1: { tenantId: 'TA', agency: { tenantId: 'TA' } } }) {
+  const employee = {
+    findMany: typeof owners === 'function' ? owners
+      : async ({ where }) => where.id.in.filter((id) => owners[id]).map((id) => ({ id, ...owners[id] })),
+  };
+  const prisma = { attendanceLockedPeriod: { findMany }, employee };
   const svc = new AttendanceService(prisma, {}, { write: async () => {} });
   svc.logger = { error() {}, warn() {}, log() {} };
   return svc;
@@ -73,14 +77,31 @@ test('lock lookup failure refuses the write (503 LOCK_STATE_UNAVAILABLE), never 
   await assert.rejects(() => svc.isPeriodLocked(2031, 1, 'e1'), (e) => e.getStatus() === 503 && e.getResponse().code === 'ATTENDANCE.LOCK_STATE_UNAVAILABLE');
 });
 
-test('lock lookup matches every tenant stamp of the employee-month', async () => {
+test('lock lookup matches every tenant stamp of the employee-month, plus the owner tenant-wide lock (BD-41-B)', async () => {
   let where = null;
-  const svc = service(async (args) => { where = args.where; return [{ id: 'l1' }]; });
+  const svc = service(async (args) => { where = args.where; return [{ employeeId: 'e1' }]; });
   assert.equal(await svc.isPeriodLocked(2031, 1, 'e1'), true);
-  assert.deepEqual(where, { employeeId: 'e1', year: 2031, month: 1 }); // no tenant filter: a foreign or NULL stamp still blocks
+  // Employee lock: no tenant filter (a foreign or NULL stamp still blocks).
+  // Tenant-wide lock: only the employee's authoritative tenant, resolved server-side.
+  assert.deepEqual(where, { year: 2031, month: 1, OR: [{ employeeId: 'e1' }, { employeeId: null, tenantId: 'TA' }] });
+  const tenantOnly = service(async () => [{ employeeId: null }]);
+  assert.equal(await tenantOnly.isPeriodLocked(2031, 1, 'e1'), true);  // BD-41-B: a tenant-wide lock blocks the tenant's employees
   const none = service(async () => []);
   assert.equal(await none.isPeriodLocked(2031, 1, 'e1'), false);
-  assert.equal(await none.isPeriodLocked(2031, 1, null), false);   // no employee: tenant-wide semantics unchanged (BD-41 pending)
+  assert.equal(await none.isPeriodLocked(2031, 1, null), false);   // no employee: nothing to check
+  // Agency tenant when the employee carries no own stamp.
+  let w2 = null;
+  const viaAgency = service(async (args) => { w2 = args.where; return []; }, { e1: { tenantId: null, agency: { tenantId: 'TB' } } });
+  await viaAgency.isPeriodLocked(2031, 1, 'e1');
+  assert.deepEqual(w2.OR, [{ employeeId: 'e1' }, { employeeId: null, tenantId: 'TB' }]);
+  // Owner unknown: only employee locks can match; no tenant is ever guessed.
+  let w3 = null;
+  const unknown = service(async (args) => { w3 = args.where; return []; }, {});
+  await unknown.isPeriodLocked(2031, 1, 'e1');
+  assert.deepEqual(w3.OR, [{ employeeId: 'e1' }]);
+  // Owner lookup failure fails closed like the lock lookup.
+  const broken = service(async () => [], async () => { throw new Error('db down'); });
+  await assert.rejects(() => broken.isPeriodLocked(2031, 1, 'e1'), (e) => e.getStatus() === 503 && e.getResponse().code === 'ATTENDANCE.LOCK_STATE_UNAVAILABLE');
 });
 
 test('lock management without a caller is refused', async () => {
