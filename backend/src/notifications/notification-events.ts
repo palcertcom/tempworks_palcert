@@ -61,6 +61,9 @@ export const NOTIF_EVENTS = {
   PIPELINE_FLAGGED:          'PIPELINE_FLAGGED',
   PIPELINE_ACCESS_CHANGED:   'PIPELINE_ACCESS_CHANGED',
 
+  // Reminders (Phase 6)
+  NOTE_REMINDER_DUE:         'NOTE_REMINDER_DUE',
+
   // System & Administration
   SYSTEM_MAINTENANCE:        'SYSTEM_MAINTENANCE',
   SYSTEM_BULK_JOB_RESULT:    'SYSTEM_BULK_JOB_RESULT',
@@ -78,6 +81,7 @@ export type NotifCategory =
   | 'Applicants'
   | 'Employees'
   | 'Pipeline'
+  | 'Reminders'
   | 'System';
 
 // ── Per-event metadata ──────────────────────────────────────────────────────
@@ -257,6 +261,16 @@ export const NOTIF_EVENT_META: NotifEventMeta[] = [
     label: 'Private workflow access changed',
     description: 'You were granted or revoked access on a private workflow.',
     requiredPermission: 'workflow:read', defaultInApp: true, defaultEmail: true },
+
+  // ── Reminders (Phase 6) ─────────────────────────────────────────────────
+  // TW-019 / BD-34: a note reminder assigned to the recipient is due. The
+  // recipient's access is decided per reminder (note privacy, the owner
+  // module's read capability in the reminder's tenant), at claim time and
+  // again immediately before delivery — not by one static permission.
+  { key: NOTIF_EVENTS.NOTE_REMINDER_DUE, type: 'INFO', category: 'Reminders',
+    label: 'Note reminder due',
+    description: 'A note reminder assigned to you is due. The note text is never included.',
+    requiredPermission: null, defaultInApp: true, defaultEmail: true },
 
   // ── System & Administration ─────────────────────────────────────────────
   { key: NOTIF_EVENTS.SYSTEM_MAINTENANCE, type: 'SYSTEM', category: 'System',

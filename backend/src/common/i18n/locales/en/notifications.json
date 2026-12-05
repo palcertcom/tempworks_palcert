@@ -75,6 +75,10 @@
     "employeeBirthdayReminder": {
       "title": "Birthday reminder: {{name}}",
       "body": "{{name}} has a birthday on {{date}}{{ageLabel}}. Open the profile to send a note."
+    },
+    "noteReminderDue": {
+      "title": "Note reminder due",
+      "body": "A note reminder assigned to you is due ({{dueLocal}}, {{timeZone}}). Open the profile to view the note."
     }
   }
 }

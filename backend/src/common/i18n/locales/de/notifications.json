@@ -75,6 +75,10 @@
     "employeeBirthdayReminder": {
       "title": "Geburtstagserinnerung: {{name}}",
       "body": "{{name}} hat am {{date}}{{ageLabel}} Geburtstag. Öffnen Sie das Profil für eine Nachricht."
+    },
+    "noteReminderDue": {
+      "title": "Notiz-Erinnerung fällig",
+      "body": "Eine Ihnen zugewiesene Notiz-Erinnerung ist fällig ({{dueLocal}}, {{timeZone}}). Öffnen Sie das Profil, um die Notiz anzuzeigen."
     }
   }
 }

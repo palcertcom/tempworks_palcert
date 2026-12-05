@@ -75,6 +75,10 @@
     "employeeBirthdayReminder": {
       "title": "Pripomienka narodenín: {{name}}",
       "body": "{{name}} oslavuje narodeniny {{date}}{{ageLabel}}. Otvorte profil a pošlite želanie."
+    },
+    "noteReminderDue": {
+      "title": "Pripomienka k poznámke",
+      "body": "Nastal čas pripomienky k poznámke, ktorá vám bola pridelená ({{dueLocal}}, {{timeZone}}). Otvorte profil a zobrazte poznámku."
     }
   }
 }

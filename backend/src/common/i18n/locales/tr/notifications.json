@@ -75,6 +75,10 @@
     "employeeBirthdayReminder": {
       "title": "Doğum günü hatırlatması: {{name}}",
       "body": "{{name}} adlı çalışanın doğum günü {{date}}{{ageLabel}}. Profili açıp not bırakın."
+    },
+    "noteReminderDue": {
+      "title": "Not hatırlatıcısının zamanı geldi",
+      "body": "Size atanan bir not hatırlatıcısının zamanı geldi ({{dueLocal}}, {{timeZone}}). Notu görüntülemek için profili açın."
     }
   }
 }

@@ -63,6 +63,46 @@ export function bratislavaInstant(ymd: string, hour: number): Date {
 }
 
 /**
+ * Phase 6 (TW-019 / TW-020) — a wall-clock date and time entered in
+ * Europe/Bratislava, resolved to an unambiguous instant without guessing:
+ *   OK           exactly one instant has that local date and time;
+ *   NONEXISTENT  the local time is skipped by the spring DST change
+ *                (e.g. 02:30 on the last Sunday of March) — refuse;
+ *   AMBIGUOUS    the local time occurs twice at the autumn DST change
+ *                (e.g. 02:30 on the last Sunday of October): `earlier` is the
+ *                first occurrence (summer time, UTC+2), `later` the second
+ *                (UTC+1); the caller must choose one explicitly;
+ *   INVALID      not a real calendar date / time.
+ */
+export type LocalTimeResolution =
+  | { status: 'OK'; instant: Date }
+  | { status: 'NONEXISTENT' }
+  | { status: 'AMBIGUOUS'; earlier: Date; later: Date }
+  | { status: 'INVALID' };
+
+export function bratislavaLocalToInstant(date: string, time: string): LocalTimeResolution {
+  const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date ?? ''));
+  const tm = /^(\d{2}):(\d{2})$/.exec(String(time ?? ''));
+  if (!dm || !tm) return { status: 'INVALID' };
+  const [y, mo, d, h, mi] = [Number(dm[1]), Number(dm[2]), Number(dm[3]), Number(tm[1]), Number(tm[2])];
+  if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || y < 1970 || y > 9999) return { status: 'INVALID' };
+  const wall = Date.UTC(y, mo - 1, d, h, mi);
+  const check = new Date(wall);
+  if (check.getUTCFullYear() !== y || check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d) return { status: 'INVALID' };
+  // Europe/Bratislava is UTC+1 (CET) or UTC+2 (CEST): try both offsets and keep
+  // those whose local rendering is exactly the entered wall-clock time.
+  const hits: Date[] = [];
+  for (const offsetHours of [2, 1]) {
+    const candidate = new Date(wall - offsetHours * 3_600_000);
+    if (candidate.getTime() + zoneOffsetMs(candidate, DELIVERY_TIME_ZONE) === wall) hits.push(candidate);
+  }
+  if (hits.length === 0) return { status: 'NONEXISTENT' };
+  if (hits.length === 1) return { status: 'OK', instant: hits[0] };
+  hits.sort((a, b) => a.getTime() - b.getTime());
+  return { status: 'AMBIGUOUS', earlier: hits[0], later: hits[1] };
+}
+
+/**
  * BD-36 — when `now` falls on a Saturday or Sunday in Europe/Bratislava,
  * the instant of the following Monday 08:00 there; otherwise null.
  */
@@ -119,6 +159,8 @@ export const EVENT_CLASS: Readonly<Record<NotifEventKey, EventClass>> = {
   [NOTIF_EVENTS.PIPELINE_DEADLINE_NEAR]: 'SCHEDULED',
   [NOTIF_EVENTS.PIPELINE_FLAGGED]: 'TRANSACTIONAL',
   [NOTIF_EVENTS.PIPELINE_ACCESS_CHANGED]: 'SECURITY',
+  // Phase 6 (TW-019): a user-scheduled reminder — weekend email deferred (BD-36), in-app immediate.
+  [NOTIF_EVENTS.NOTE_REMINDER_DUE]: 'SCHEDULED',
   [NOTIF_EVENTS.SYSTEM_MAINTENANCE]: 'INFORMATIONAL',
   [NOTIF_EVENTS.SYSTEM_BULK_JOB_RESULT]: 'TRANSACTIONAL',
   [NOTIF_EVENTS.SYSTEM_AUDIT_ALERT]: 'SECURITY',
