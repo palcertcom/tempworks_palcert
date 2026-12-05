@@ -154,7 +154,9 @@ export const CONTROLS = [
     id: 'NC-11', priority: 'transport acceptance',
     gate: 'an outbox row becomes SENT only when the transport accepted the message (TW-021)',
     mutation: 'a rejected send is recorded as SENT',
-    edits: [{ file: 'notifications/notification-email-worker.service.js', find: 'if (accepted === false)', replace: 'if (false)' }],
+    // Phase 6 added a second `accepted === false` check (the digest path, one indentation level deeper);
+    // the anchor names the per-message path by its line start so it stays unique.
+    edits: [{ file: 'notifications/notification-email-worker.service.js', find: '\n                    if (accepted === false)\n', replace: '\n                    if (false)\n' }],
     files: ['47-phase5-notifications.test.mjs'],
     expect: ['P5-OUTBOX-TRANSPORT-01'],
   },
@@ -186,7 +188,9 @@ export const CONTROLS = [
     id: 'NC-15', priority: 'digest completeness beyond 5,000 documents',
     gate: 'the digest reads every alert document in cursor batches (REV-059)',
     mutation: 'the digest stops after its first batch',
-    edits: [{ file: 'notifications/document-digest.cron.js', find: 'if (batch.length < DocumentDigestCron_1.SCAN_BATCH)\n                break;', replace: 'break;' }],
+    // Phase 6 (REV-068 / REV-069) replaced the single scan loop by durable runs that scan in persisted
+    // cursor steps; the mutation now marks the scan finished after its first step.
+    edits: [{ file: 'notifications/document-digest.cron.js', find: 'const done = docs.length < DocumentDigestCron_1.SCAN_BATCH;', replace: 'const done = true;' }],
     files: ['47-phase5-notifications.test.mjs'],
     expect: ['P5-DIGEST-5000-01'],
   },
