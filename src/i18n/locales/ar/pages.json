@@ -5787,5 +5787,15 @@
   },
   "topbar": {
     "settings": "الإعدادات"
+  },
+  "profileNotes": {
+    "private": "خاصة",
+    "privateToggle": "ملاحظة خاصة",
+    "privateHint": "مرئية لك ولمسؤولي المؤسسة المالكة فقط.",
+    "stageSource": "مرحلة سير العمل: {{stage}}",
+    "stageSourceUnnamed": "مرحلة سير العمل",
+    "fromCandidate": "من ملف المرشح",
+    "fromEmployee": "من ملف الموظف",
+    "legacyReadOnly": "ملاحظة سير عمل تاريخية — يمكن حذفها ولكن لا يمكن تعديلها هنا."
   }
 }

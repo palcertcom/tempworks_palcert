@@ -5715,5 +5715,15 @@
   },
   "topbar": {
     "settings": "Nastavenia"
+  },
+  "profileNotes": {
+    "private": "Súkromná",
+    "privateToggle": "Súkromná poznámka",
+    "privateHint": "Viditeľná iba pre vás a administrátorov vlastniacej organizácie.",
+    "stageSource": "Fáza pracovného postupu: {{stage}}",
+    "stageSourceUnnamed": "Fáza pracovného postupu",
+    "fromCandidate": "Z profilu kandidáta",
+    "fromEmployee": "Z profilu zamestnanca",
+    "legacyReadOnly": "Historická poznámka pracovného postupu – tu ju možno odstrániť, ale nie upraviť."
   }
 }

@@ -69,6 +69,18 @@ const sec35Index = (name, tail) => ({
 });
 const col = (table, column) => ({ what: `column ${table}."${column}" exists`, sql: `SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = '${table}' AND column_name = '${column}') AS ok` });
 
+// Phase 4 (BD-32 / BD-30 / BD-33): migration saas_bd32_unified_profile_notes.
+const BD32 = [t('profile_notes'), t('profile_note_attachments'),
+  ...['isPrivate', 'sourceType', 'sourceStageNoteId', 'deletedById', 'workflowAssignmentId', 'workflowProgressId', 'workflowStageId',
+    'workflowStageName', 'originalOwnerType', 'originalOwnerId'].map((c) => col('profile_notes', c)),
+  col('profile_note_attachments', 'deletedAt'), col('profile_note_attachments', 'deletedById'),
+  { what: 'unique index profile_notes_sourceStageNoteId_key on ("sourceStageNoteId")',
+    sql: `SELECT EXISTS (SELECT 1 FROM pg_indexes WHERE tablename = 'profile_notes' AND indexname = 'profile_notes_sourceStageNoteId_key'
+            AND indexdef LIKE 'CREATE UNIQUE INDEX%' AND regexp_replace(indexdef, '^.* USING btree ', '') = '("sourceStageNoteId")') AS ok` },
+  ...['profile_notes_source_type_chk', 'profile_notes_stage_source_chk', 'profile_notes_original_owner_chk'].map((name) => ({
+    what: `CHECK ${name}`,
+    sql: `SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = '${name}' AND contype = 'c' AND conrelid = 'profile_notes'::regclass) AS ok` }))];
+
 export const AREA_PRECONDITIONS = Object.freeze({
   auth: [t('users'), t('tenant_memberships'), col('users', 'refreshToken')],
   documents: [t('documents'), col('documents', 'tenantId'), t('employment_contracts'),
@@ -84,7 +96,9 @@ export const AREA_PRECONDITIONS = Object.freeze({
       sql: `SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'employment_contracts_termination_not_contract_doc_chk' AND contype = 'c') AS ok` }],
   employees: [t('employees'), col('employees', 'tenantId'), t('employee_agency_access')],
   workflow: [t('workflows'), t('workflow_stages'), t('workflow_stage_users'), t('candidate_workflow_assignments'), t('candidate_stage_progress'),
-    t('candidate_stage_approvals'), t('candidate_stage_notes'), t('employee_workflow_assignments'), t('employee_stage_approvals'), t('stage_templates'), t('employee_stages')],
+    t('candidate_stage_approvals'), t('candidate_stage_notes'), t('employee_workflow_assignments'), t('employee_stage_approvals'), t('stage_templates'), t('employee_stages'),
+    ...BD32],
+  applicants: [t('applicants'), t('identifier_sequences'), ...BD32],
   notifications: [t('notifications'), t('notification_preferences')],
   attendance: [t('attendance_records'), t('attendance_locked_periods'), col('attendance_locked_periods', 'tenantId'),
     // Phase 3 (SEC-35): the corrected lock uniqueness (migration saas_sec35_attendance_lock_isolation).
@@ -98,7 +112,7 @@ export const AREA_PRECONDITIONS = Object.freeze({
                                       'attendance_locked_periods_legacy_global_month_uq')) AS ok` }],
   'recycle-bin': [col('documents', 'deletedAt')],
   compliance: [t('compliance_alerts')],
-  'profile-notes': [t('profile_notes')],
+  'profile-notes': [...BD32],
   logs: [t('audit_logs')],
   reports: [t('reports'), col('reports', 'tenantId')],
   rbac: [t('roles'), t('permissions'), t('role_permissions')],

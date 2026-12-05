@@ -127,7 +127,10 @@
     "DELETE_REQUEST_REVIEWED": "This request has already been reviewed.",
     "JOB_AD_TENANT_MISMATCH": "هذا الإعلان الوظيفي يخص مستأجرًا آخر.",
     "BULK_DELETE_NOT_PERMITTED": "غير مسموح لك بحذف هؤلاء المتقدمين.",
-    "CONVERT_MISSING_EMERGENCY_CONTACT": "يلزم وجود جهة اتصال للطوارئ (الاسم ورقم الهاتف) لتحويل هذا المرشح إلى موظف. لم يتم تغيير أي شيء."
+    "CONVERT_MISSING_EMERGENCY_CONTACT": "يلزم وجود جهة اتصال للطوارئ (الاسم ورقم الهاتف) لتحويل هذا المرشح إلى موظف. لم يتم تغيير أي شيء.",
+    "CONVERT_MISSING_NATIONALITY": "الجنسية مطلوبة لتحويل هذا المرشح إلى موظف. أضفها إلى ملف المرشح ثم أعد المحاولة. لم يتم تغيير أي شيء.",
+    "CONVERT_MISSING_DATE_OF_BIRTH": "تاريخ الميلاد مطلوب لتحويل هذا المرشح إلى موظف. أضفه إلى ملف المرشح ثم أعد المحاولة. لم يتم تغيير أي شيء.",
+    "ALREADY_CONVERTED": "تم تحويل هذا المرشح بالفعل أو لم يعد متاحًا."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -195,7 +198,8 @@
     "INVALID_PROGRESS_STATUS": "حالة المرحلة غير صالحة.",
     "ASSIGNMENT_HAS_OPEN_STAGE": "المرشح موجود بالفعل في مرحلة أخرى من سير العمل هذا.",
     "PROGRESS_NOT_OPEN": "هذه المرحلة مغلقة بالفعل لهذا المرشح.",
-    "APPROVER_NOT_TENANT_MEMBER": "لا يحق اعتماد هذه المرحلة إلا لعضو في مؤسسة المرشح."
+    "APPROVER_NOT_TENANT_MEMBER": "لا يحق اعتماد هذه المرحلة إلا لعضو في مؤسسة المرشح.",
+    "ASSIGNMENT_HAS_UNMIGRATABLE_NOTES": "يحتوي هذا التعيين في سير العمل على ملاحظات مراحل تاريخية بدون كاتب. لا يمكن إزالته دون فقدانها."
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",
@@ -240,7 +244,8 @@
     "NOT_FOUND": "لم يتم العثور على الملاحظة.",
     "OWNER_NOT_FOUND": "لم يتم العثور على الملف الشخصي.",
     "ATTACHMENT_NOT_FOUND": "لم يتم العثور على المرفق.",
-    "ACTION_NOT_PERMITTED": "غير مسموح لك بتعديل الملاحظات في هذا الملف الشخصي."
+    "ACTION_NOT_PERMITTED": "غير مسموح لك بتعديل الملاحظات في هذا الملف الشخصي.",
+    "AUTHOR_OR_ADMIN_REQUIRED": "لا يمكن تعديل هذه الملاحظة إلا من قِبل كاتبها أو مسؤول في المؤسسة المالكة."
   },
   "attendance": {
     "CALLER_REQUIRED": "تتطلب تغييرات الحضور مستخدمًا مسجّل الدخول.",

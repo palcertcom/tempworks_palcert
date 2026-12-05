@@ -26,6 +26,7 @@ import { BulkActionDto, BulkActionType, AssignAgencyDto, ConvertLeadDto } from '
 import { PaginatedResponse } from '../common/dto/pagination-response.dto';
 import { StorageService } from '../common/storage/storage.service';
 import { issuePublicUploadToken } from './public-application-capability';
+import { carryOverStageNotes } from '../profile-notes/stage-note-carryover';
 import * as ExcelJS from 'exceljs';
 
 /**
@@ -148,6 +149,30 @@ export function missingEmergencyContactError(missing: string[], applicantId: str
   return new BadRequestException({
     code: 'APPLICANT.CONVERT_MISSING_EMERGENCY_CONTACT',
     message: `Cannot convert candidate: an emergency contact is required (${missing.join(', ')}). Add the emergency contact name and phone number, then retry.`,
+    params: { missing, applicantId },
+  });
+}
+
+/**
+ * Phase 4 (REV-054, approved 2026-12-05) — nationality is mandatory when a
+ * candidate becomes an employee (employees.nationality is NOT NULL; it stays
+ * optional for applications). Nothing is ever invented: a missing value is a
+ * controlled 400 BEFORE any write — no employee row, no employee number
+ * allocated, the candidate unchanged. The same applies to the date of birth,
+ * which the conversion used to replace with a fixed placeholder date.
+ */
+export function missingConversionFields(applicant: { nationality?: string | null; dateOfBirth?: Date | string | null }): string[] {
+  const missing: string[] = [];
+  if (typeof applicant.nationality !== 'string' || !applicant.nationality.trim()) missing.push('nationality');
+  if (!applicant.dateOfBirth || Number.isNaN(new Date(applicant.dateOfBirth as any).getTime())) missing.push('dateOfBirth');
+  return missing;
+}
+
+export function missingConversionFieldError(missing: string[], applicantId: string) {
+  const code = missing.includes('nationality') ? 'APPLICANT.CONVERT_MISSING_NATIONALITY' : 'APPLICANT.CONVERT_MISSING_DATE_OF_BIRTH';
+  return new BadRequestException({
+    code,
+    message: `Cannot convert candidate: required employee data is missing (${missing.join(', ')}). Complete the candidate profile, then retry. Nothing was changed.`,
     params: { missing, applicantId },
   });
 }
@@ -1344,6 +1369,9 @@ export class ApplicantsService {
             // agency pin below) when no complete emergency contact exists.
             const emergency = conversionEmergencyContact({}, ad);
             if (emergency.missing.length > 0) throw missingEmergencyContactError(emergency.missing, id);
+            // Phase 4 (REV-054): nationality (and date of birth) before any write.
+            const missingPersonal = missingConversionFields(applicant as any);
+            if (missingPersonal.length > 0) throw missingConversionFieldError(missingPersonal, id);
             const { emergencyContact, emergencyPhone } = emergency;
 
             const dtoForConvert: any = {
@@ -1360,13 +1388,12 @@ export class ApplicantsService {
               emergencyContact,
               emergencyPhone,
             };
-            // If agencyId override supplied on the bulk DTO, pin the
-            // applicant to it before conversion so the employee row
-            // inherits the new agency.
-            if (agencyId && applicant.agencyId !== agencyId) {
-              await this.legacyPrisma.applicant.update({ where: { id }, data: { agencyId } }); // @tenant-reviewed: phase229-pilot-scope-precheck
-            }
-            const { employee, employeeNumber } = await this.convertToEmployee(id, dtoForConvert, actorId, actor);
+            // If agencyId override supplied on the bulk DTO, the applicant is
+            // pinned to it INSIDE the conversion transaction (Phase 4,
+            // REV-054) so a failed conversion leaves the agency unchanged,
+            // and the employee row inherits the new agency.
+            const agencyOverride = agencyId && applicant.agencyId !== agencyId ? String(agencyId) : undefined;
+            const { employee, employeeNumber } = await this.convertToEmployee(id, dtoForConvert, actorId, actor, { agencyOverride });
             results.push({ id, success: true, employeeId: (employee as any).id, employeeNumber });
             break;
           }
@@ -1586,7 +1613,29 @@ export class ApplicantsService {
 
   // ── Convert Applicant → Employee ──────────────────────────────────────────────
 
-  async convertToEmployee(id: string, dto: ConvertToEmployeeDto, actorId?: string, actor?: { role: string; agencyId?: string; agencyIsSystem?: boolean }) {
+  /**
+   * Candidate → Employee (Phase 4, REV-054 / BD-27 / BD-28 / BD-33).
+   *
+   * 1. Validation, before any write: role, candidate in scope, tier and
+   *    approval state, unique e-mail, address, emergency contact (BD-27),
+   *    nationality and date of birth (REV-054; never invented).
+   * 2. ONE database transaction: the applicant row is locked (FOR UPDATE)
+   *    and re-checked (a concurrent or repeated conversion is a 409), the
+   *    employee number is allocated, the employee is created (job category
+   *    carried, BD-28), agency access granted, documents / financial records
+   *    / the financial profile re-pointed, every profile note of the
+   *    applicant / candidate re-owned by the employee with its original
+   *    owner recorded (BD-33: author, timestamps, privacy, tenant, stage
+   *    provenance and attachments unchanged), historical stage notes carried
+   *    over, the applicant marked converted and the audit row written. Any
+   *    failure rolls ALL of it back, including the employee-number counter.
+   * 3. After commit only: the onboarding notification.
+   */
+  async convertToEmployee(
+    id: string, dto: ConvertToEmployeeDto, actorId?: string,
+    actor?: { role: string; agencyId?: string; agencyIsSystem?: boolean },
+    opts: { agencyOverride?: string } = {},
+  ) {
     // Only agency-side role names are blocked from converting. Tenant
     // HR Manager / Recruiter / Compliance Officer inside an external
     // agency can convert their own-agency candidates — findOne below
@@ -1644,14 +1693,15 @@ export class ApplicantsService {
     // the applicant untouched.
     const emergency = conversionEmergencyContact(dto, (applicant as any).applicationData);
     if (emergency.missing.length > 0) throw missingEmergencyContactError(emergency.missing, id);
+    // Phase 4 (REV-054): nationality and date of birth, never invented.
+    const missingPersonal = missingConversionFields(applicant as any);
+    if (missingPersonal.length > 0) throw missingConversionFieldError(missingPersonal, id);
 
     const stages = await this.legacyPrisma.stageTemplate.findMany({ // @tenant-reviewed: phase228-global
       where: { isActive: true },
       orderBy: { order: 'asc' },
     });
 
-    // Use the centralized identifier generator for the Employee prefix.
-    const employeeNumber = await this.generateIdentifier('E');
     const employeeConvertedAt = new Date();
 
     // Carry forward prior-stage identifiers for full traceability on the
@@ -1659,142 +1709,184 @@ export class ApplicantsService {
     const prevLeadNumber      = (applicant as any).leadNumber      ?? null;
     const prevCandidateNumber = (applicant as any).candidateNumber ?? null;
     const prevCandidateConvertedAt = (applicant as any).candidateConvertedAt ?? null;
+    const agencyId: string | null = opts.agencyOverride ?? applicant.agencyId ?? null;
 
     // Phase 2.29 — write tenantId on the new Employee. Applicant
     // already gated by findOne above; the new Employee inherits the
     // active tenant.
     const tdata = this.scope().tenantData();
-    const employee = await this.legacyPrisma.employee.create({ // @tenant-reviewed: phase229-pilot-scope (writes tenantId via scope.tenantData)
-      data: {
-        employeeNumber,
-        // ── Lifecycle traceability ──────────────────────────────────────
-        leadNumber: prevLeadNumber,
-        candidateNumber: prevCandidateNumber,
-        candidateConvertedAt: prevCandidateConvertedAt,
-        employeeConvertedAt,
-        // ── Core identity ───────────────────────────────────────────────
-        firstName: applicant.firstName,
-        lastName: applicant.lastName,
-        email: applicant.email,
-        phone: applicant.phone,
-        nationality: applicant.nationality,
-        // Phase 3 (TW-013, BD-28): the job category follows the person.
-        ...((applicant as any).jobTypeId ? { jobTypeId: (applicant as any).jobTypeId } : {}),
-        dateOfBirth: applicant.dateOfBirth ?? new Date('1990-01-01'),
-        addressLine1: merged.addressLine1,
-        addressLine2: merged.addressLine2 || undefined,
-        city: merged.city,
-        country: merged.country,
-        postalCode: merged.postalCode,
-        licenseNumber: dto.licenseNumber,
-        licenseCategory: dto.licenseCategory,
-        yearsExperience: dto.yearsExperience ?? 0,
-        emergencyContact: emergency.emergencyContact,
-        emergencyPhone: emergency.emergencyPhone,
-        notes: applicant.notes,
-        photoUrl: (applicant as any).photoUrl ?? null,
-        status: 'ONBOARDING' as any,
-        ...(applicant.agencyId ? { agencyId: applicant.agencyId } : {}),
-        // Carry forward the original applicant's attribution so the
-        // Employee profile still shows "Created by …" or "Self-applied".
-        createdById: (applicant as any).createdById ?? null,
-        source: (applicant as any).source ?? 'STAFF_CREATED',
-        // Preserve the structured application data so the Employee's
-        // Application tab can render every field the applicant entered
-        // without rehydrating the old applicant row.
-        applicationData: (applicant as any).applicationData ?? undefined,
-        employeeStages: {
-          create: stages.map((s: any) => ({ stageId: s.id, status: 'PENDING' })),
-        },
-        ...tdata,
-        // Preserve the (corrected) tenant from the source Applicant/Candidate
-        // so conversion can never introduce a tenant mismatch. The applicant
-        // tenant wins over the ALS active tenant when present.
-        ...((applicant as any).tenantId ? { tenantId: (applicant as any).tenantId } : {}),
-      } as any,
-      include: { agency: { select: { id: true, name: true } } },
-    });
-
-    // Auto-grant the owning agency view + edit access on the new
-    // Employee row. Mirrors EmployeesService.create — without this
-    // row the agency's users see an empty "Agency Access" list on
-    // the employee profile even though Employee.agencyId points at
-    // them. Inlined here (rather than calling EmployeesService) to
-    // avoid module-circular-dependency between Applicants and
-    // Employees.
-    if (applicant.agencyId) {
-      await this.legacyPrisma.employeeAgencyAccess.upsert({ // @tenant-reviewed: phase234-agency-gate (employee + agency tenant-gated upstream)
-        where:  { employeeId_agencyId: { employeeId: employee.id, agencyId: applicant.agencyId } },
-        create: {
-          employeeId: employee.id,
-          agencyId: applicant.agencyId,
-          canView: true,
-          canEdit: true,
-          grantedById: actorId ?? null,
-          notes: 'Auto-granted on candidate→employee conversion',
-        },
-        update: { canView: true, canEdit: true, grantedById: actorId ?? null, grantedAt: new Date() },
-      });
-    }
-
-    // Phase 2.32 — cross-module conversion gate. The applicant is
-    // tenant-gated above; the new where-clause additionally narrows
-    // by `tenantId` so a foreign-tenant Document or FinancialRecord
-    // that happens to carry `entityId == applicant.id` (e.g. legacy
-    // drift) cannot be smuggled across tenants on conversion. In
-    // legacy mode `tenantWhere()` returns `{}` and the where-clause
-    // collapses to the pre-2.32 shape — byte-identical behaviour.
+    // Phase 2.32 — cross-module conversion gate (foreign-tenant rows that
+    // carry entityId == applicant.id are never moved).
     const tWhere = this.scope().tenantWhere();
 
-    // Re-assign documents from applicant to employee
-    await this.legacyPrisma.document.updateMany({ // @tenant-reviewed: phase232-conversion-gate
-      where: { entityType: 'APPLICANT', entityId: id, deletedAt: null, ...tWhere },
-      data: { entityType: 'EMPLOYEE', entityId: employee.id },
-    });
+    const { employee, employeeNumber, financialReassignCount, notesReassigned, stageNotesCarried } =
+      await this.legacyPrisma.$transaction(async (tx: any) => {
+      // Concurrency guard: the second of two concurrent conversions waits
+      // here and then finds the applicant converted.
+      const locked: Array<{ deletedAt: Date | null; convertedToEmployeeId: string | null; tier: string }> = await tx.$queryRaw`
+        SELECT "deletedAt", "convertedToEmployeeId", "tier"::text AS "tier" FROM "applicants" WHERE "id" = ${id} FOR UPDATE`;
+      const cur = locked[0];
+      if (!cur || cur.deletedAt || cur.convertedToEmployeeId) {
+        throw new ConflictException({ code: 'APPLICANT.ALREADY_CONVERTED', message: 'This candidate has already been converted or is no longer available.', params: { applicantId: id } });
+      }
+      if (cur.tier !== 'CANDIDATE') {
+        throw new ForbiddenException({ code: 'APPLICANT.CONVERT_REQUIRES_CANDIDATE', message: 'Only Candidates can be converted to employees. Convert the Lead to a Candidate first.' });
+      }
+      const dup = await tx.employee.findFirst({ where: { email: applicant.email, deletedAt: null }, select: { id: true } }); // @tenant-reviewed: phase229-pilot-scope-precheck
+      if (dup) {
+        throw new ConflictException({ code: 'EMPLOYEE.EMAIL_EXISTS', message: `An employee with email ${applicant.email} already exists`, params: { email: applicant.email } });
+      }
+      if (opts.agencyOverride) {
+        await tx.applicant.update({ where: { id }, data: { agencyId: opts.agencyOverride } }); // @tenant-reviewed: phase229-pilot-scope-precheck (bulk agency already validated against the tenant)
+      }
 
-    // Re-assign financial records from applicant to employee.
-    // Preserve applicantId (stable person reference) for cross-stage queries.
-    // stageAtCreation is NOT changed — it records what stage the person was
-    // when the record was created, which is historical fact.
-    const financialReassignResult = await this.legacyPrisma.financialRecord.updateMany({ // @tenant-reviewed: phase232-conversion-gate
-      where: { entityType: 'APPLICANT', entityId: id, deletedAt: null, ...tWhere },
-      data: {
-        entityType: 'EMPLOYEE',
-        entityId: employee.id,
-        applicantId: id, // stamp stable person reference (idempotent)
-      },
-    });
+      // The employee number is allocated in this transaction: a rollback
+      // also rolls the identifier counter back (no number is consumed).
+      const employeeNumber = await this.generateIdentifier('E', tx);
 
-    // Link the ApplicantFinancialProfile (banking/salary details) to the
-    // new employee so it remains accessible from the Employee profile.
-    // ApplicantFinancialProfile has no tenantId column today, so the
-    // tenant safety here rides on the gated `applicantId` (unique
-    // per applicant; the parent applicant load above is tenant-gated).
-    await (this.prisma as any).applicantFinancialProfile.updateMany({ // @tenant-reviewed: phase232-conversion-gate
-      where: { applicantId: id },
-      data: { employeeId: employee.id },
-    });
+      const employee = await tx.employee.create({ // @tenant-reviewed: phase229-pilot-scope (writes tenantId via scope.tenantData)
+        data: {
+          employeeNumber,
+          // ── Lifecycle traceability ──────────────────────────────────────
+          leadNumber: prevLeadNumber,
+          candidateNumber: prevCandidateNumber,
+          candidateConvertedAt: prevCandidateConvertedAt,
+          employeeConvertedAt,
+          // ── Core identity ───────────────────────────────────────────────
+          firstName: applicant.firstName,
+          lastName: applicant.lastName,
+          email: applicant.email,
+          phone: applicant.phone,
+          nationality: String(applicant.nationality).trim(),
+          // Phase 3 (TW-013, BD-28): the job category follows the person.
+          ...((applicant as any).jobTypeId ? { jobTypeId: (applicant as any).jobTypeId } : {}),
+          dateOfBirth: applicant.dateOfBirth as Date,
+          addressLine1: merged.addressLine1,
+          addressLine2: merged.addressLine2 || undefined,
+          city: merged.city,
+          country: merged.country,
+          postalCode: merged.postalCode,
+          licenseNumber: dto.licenseNumber,
+          licenseCategory: dto.licenseCategory,
+          yearsExperience: dto.yearsExperience ?? 0,
+          emergencyContact: emergency.emergencyContact,
+          emergencyPhone: emergency.emergencyPhone,
+          notes: applicant.notes,
+          photoUrl: (applicant as any).photoUrl ?? null,
+          status: 'ONBOARDING' as any,
+          ...(agencyId ? { agencyId } : {}),
+          // Carry forward the original applicant's attribution so the
+          // Employee profile still shows "Created by …" or "Self-applied".
+          createdById: (applicant as any).createdById ?? null,
+          source: (applicant as any).source ?? 'STAFF_CREATED',
+          // Preserve the structured application data so the Employee's
+          // Application tab can render every field the applicant entered
+          // without rehydrating the old applicant row.
+          applicationData: (applicant as any).applicationData ?? undefined,
+          employeeStages: {
+            create: stages.map((s: any) => ({ stageId: s.id, status: 'PENDING' })),
+          },
+          ...tdata,
+          // Preserve the (corrected) tenant from the source Applicant/Candidate
+          // so conversion can never introduce a tenant mismatch. The applicant
+          // tenant wins over the ALS active tenant when present.
+          ...((applicant as any).tenantId ? { tenantId: (applicant as any).tenantId } : {}),
+        } as any,
+        include: { agency: { select: { id: true, name: true } } },
+      });
 
-    // Mark applicant as converted (soft delete + store employeeId + timestamp)
-    await this.legacyPrisma.applicant.update({ // @tenant-reviewed: phase229-pilot-scope-precheck
-      where: { id },
-      data: {
-        deletedAt: new Date(),
-        convertedToEmployeeId: employee.id,
-        employeeConvertedAt,
-      },
-    });
+      // Auto-grant the owning agency view + edit access on the new
+      // Employee row (mirrors EmployeesService.create).
+      if (agencyId) {
+        await tx.employeeAgencyAccess.upsert({ // @tenant-reviewed: phase234-agency-gate (employee + agency tenant-gated upstream)
+          where:  { employeeId_agencyId: { employeeId: employee.id, agencyId } },
+          create: {
+            employeeId: employee.id,
+            agencyId,
+            canView: true,
+            canEdit: true,
+            grantedById: actorId ?? null,
+            notes: 'Auto-granted on candidate→employee conversion',
+          },
+          update: { canView: true, canEdit: true, grantedById: actorId ?? null, grantedAt: new Date() },
+        });
+      }
 
-    await this.auditLog(actorId, 'CONVERT_TO_EMPLOYEE', id, {
-      employeeId: employee.id,
-      leadNumber: prevLeadNumber,
-      candidateNumber: prevCandidateNumber,
-      employeeNumber,
-      employeeConvertedAt: employeeConvertedAt.toISOString(),
-      email: applicant.email,
-      financialRecordsReassigned: financialReassignResult.count,
-      financialContinuityPreserved: true,
+      // Re-assign documents from applicant to employee
+      await tx.document.updateMany({ // @tenant-reviewed: phase232-conversion-gate
+        where: { entityType: 'APPLICANT', entityId: id, deletedAt: null, ...tWhere },
+        data: { entityType: 'EMPLOYEE', entityId: employee.id },
+      });
+
+      // Re-assign financial records from applicant to employee.
+      // Preserve applicantId (stable person reference) for cross-stage queries.
+      // stageAtCreation is NOT changed — it records what stage the person was
+      // when the record was created, which is historical fact.
+      const financialReassignResult = await tx.financialRecord.updateMany({ // @tenant-reviewed: phase232-conversion-gate
+        where: { entityType: 'APPLICANT', entityId: id, deletedAt: null, ...tWhere },
+        data: {
+          entityType: 'EMPLOYEE',
+          entityId: employee.id,
+          applicantId: id, // stamp stable person reference (idempotent)
+        },
+      });
+
+      // Link the ApplicantFinancialProfile (banking/salary details) to the
+      // new employee so it remains accessible from the Employee profile.
+      await tx.applicantFinancialProfile.updateMany({ // @tenant-reviewed: phase232-conversion-gate
+        where: { applicantId: id },
+        data: { employeeId: employee.id },
+      });
+
+      // Mark applicant as converted (soft delete + store employeeId + timestamp)
+      await tx.applicant.update({ // @tenant-reviewed: phase229-pilot-scope-precheck
+        where: { id },
+        data: {
+          deletedAt: new Date(),
+          convertedToEmployeeId: employee.id,
+          employeeConvertedAt,
+        },
+      });
+
+      // BD-33: every profile note of the applicant / candidate (live and
+      // soft-deleted, any privacy) moves to the employee; the first owner is
+      // kept as the original owner. Content, author, timestamps, privacy,
+      // tenant, stage provenance and attachments are not touched. Notes
+      // stamped with another tenant are never moved (fail closed).
+      const ownTenant: string | null = (applicant as any).tenantId ?? (employee as any).tenantId ?? null;
+      const notesReassigned: number = await tx.$executeRaw`
+        UPDATE "profile_notes"
+           SET "originalOwnerType" = COALESCE("originalOwnerType", "ownerType"),
+               "originalOwnerId"   = COALESCE("originalOwnerId", "ownerId"),
+               "ownerType" = 'EMPLOYEE'::"ProfileNoteOwner",
+               "ownerId"   = ${employee.id}
+         WHERE "ownerType" IN ('APPLICANT'::"ProfileNoteOwner", 'CANDIDATE'::"ProfileNoteOwner")
+           AND "ownerId" = ${id}
+           AND (${ownTenant}::text IS NULL OR "tenantId" IS NULL OR "tenantId" = ${ownTenant}::text)`;
+      // Historical workflow stage notes go to the employee as well (the
+      // applicant is now converted, so the carry-over targets the employee).
+      const carried = await carryOverStageNotes(tx, { candidateId: id });
+
+      await this.tenantAuditLog.writeInTx(tx, {
+        userId: actorId, action: 'CONVERT_TO_EMPLOYEE', entity: 'Applicant', entityId: id,
+        changes: {
+          employeeId: employee.id,
+          leadNumber: prevLeadNumber,
+          candidateNumber: prevCandidateNumber,
+          employeeNumber,
+          employeeConvertedAt: employeeConvertedAt.toISOString(),
+          email: applicant.email,
+          financialRecordsReassigned: financialReassignResult.count,
+          financialContinuityPreserved: true,
+          notesReassigned: Number(notesReassigned),
+          stageNotesCarried: carried.carried,
+          stageNotesNotCarried: carried.authorless,
+          ...(opts.agencyOverride ? { agencyId: opts.agencyOverride } : {}),
+        },
+      });
+      return { employee, employeeNumber, financialReassignCount: financialReassignResult.count, notesReassigned: Number(notesReassigned), stageNotesCarried: carried.carried };
     });
+    void financialReassignCount; void notesReassigned; void stageNotesCarried;
 
     // Spec §4.11 — Employees: candidate was converted to an employee.
     // Recipients are the employees-side staff (HR Manager handles
@@ -1961,7 +2053,7 @@ export class ApplicantsService {
    *
    * @param prefix  'A' for Lead, 'C' for Candidate, 'E' for Employee
    */
-  private async generateIdentifier(prefix: 'A' | 'C' | 'E'): Promise<string> {
+  private async generateIdentifier(prefix: 'A' | 'C' | 'E', db: any = this.legacyPrisma): Promise<string> {
     const now = new Date();
     const year = now.getFullYear();
     const month = now.getMonth() + 1;
@@ -1974,7 +2066,7 @@ export class ApplicantsService {
       // Lead: serial derived from applicants.leadNumber
       const newId1 = randomUUID();
       // @tenant-reviewed: phase228-global
-      const result: { current: number }[] = await this.legacyPrisma.$queryRaw`
+      const result: { current: number }[] = await db.$queryRaw`
         INSERT INTO "identifier_sequences" ("id", "prefix", "year", "month", "current")
         VALUES (
           ${newId1}, ${prefix}, ${year}, ${month},
@@ -2001,7 +2093,7 @@ export class ApplicantsService {
       // Candidate: serial derived from applicants.candidateNumber
       const newId2 = randomUUID();
       // @tenant-reviewed: phase228-global
-      const result: { current: number }[] = await this.legacyPrisma.$queryRaw`
+      const result: { current: number }[] = await db.$queryRaw`
         INSERT INTO "identifier_sequences" ("id", "prefix", "year", "month", "current")
         VALUES (
           ${newId2}, ${prefix}, ${year}, ${month},
@@ -2028,7 +2120,7 @@ export class ApplicantsService {
       // Employee: serial derived from employees.employeeNumber
       const newId3 = randomUUID();
       // @tenant-reviewed: phase228-global
-      const result: { current: number }[] = await this.legacyPrisma.$queryRaw`
+      const result: { current: number }[] = await db.$queryRaw`
         INSERT INTO "identifier_sequences" ("id", "prefix", "year", "month", "current")
         VALUES (
           ${newId3}, ${prefix}, ${year}, ${month},

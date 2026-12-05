@@ -127,7 +127,10 @@
     "DELETE_REQUEST_REVIEWED": "This request has already been reviewed.",
     "JOB_AD_TENANT_MISMATCH": "Diese Stellenanzeige gehört zu einem anderen Mandanten.",
     "BULK_DELETE_NOT_PERMITTED": "Sie dürfen diese Bewerber nicht löschen.",
-    "CONVERT_MISSING_EMERGENCY_CONTACT": "Für die Umwandlung dieses Kandidaten in einen Mitarbeiter ist ein Notfallkontakt (Name und Telefonnummer) erforderlich. Es wurde nichts geändert."
+    "CONVERT_MISSING_EMERGENCY_CONTACT": "Für die Umwandlung dieses Kandidaten in einen Mitarbeiter ist ein Notfallkontakt (Name und Telefonnummer) erforderlich. Es wurde nichts geändert.",
+    "CONVERT_MISSING_NATIONALITY": "Für die Umwandlung dieses Kandidaten in einen Mitarbeiter ist eine Staatsangehörigkeit erforderlich. Ergänzen Sie sie im Kandidatenprofil und versuchen Sie es erneut. Es wurde nichts geändert.",
+    "CONVERT_MISSING_DATE_OF_BIRTH": "Für die Umwandlung dieses Kandidaten in einen Mitarbeiter ist ein Geburtsdatum erforderlich. Ergänzen Sie es im Kandidatenprofil und versuchen Sie es erneut. Es wurde nichts geändert.",
+    "ALREADY_CONVERTED": "Dieser Kandidat wurde bereits umgewandelt oder ist nicht mehr verfügbar."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -195,7 +198,8 @@
     "INVALID_PROGRESS_STATUS": "Der Phasenstatus ist ungültig.",
     "ASSIGNMENT_HAS_OPEN_STAGE": "Der Kandidat befindet sich bereits in einer anderen Phase dieses Workflows.",
     "PROGRESS_NOT_OPEN": "Diese Phase ist für den Kandidaten bereits abgeschlossen.",
-    "APPROVER_NOT_TENANT_MEMBER": "Nur ein Mitglied der Organisation des Kandidaten darf diese Phase genehmigen."
+    "APPROVER_NOT_TENANT_MEMBER": "Nur ein Mitglied der Organisation des Kandidaten darf diese Phase genehmigen.",
+    "ASSIGNMENT_HAS_UNMIGRATABLE_NOTES": "Diese Workflow-Zuweisung enthält historische Phasennotizen ohne Autor. Sie kann nicht entfernt werden, ohne diese zu verlieren."
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",
@@ -240,7 +244,8 @@
     "NOT_FOUND": "Die Notiz wurde nicht gefunden.",
     "OWNER_NOT_FOUND": "Das Profil wurde nicht gefunden.",
     "ATTACHMENT_NOT_FOUND": "Der Anhang wurde nicht gefunden.",
-    "ACTION_NOT_PERMITTED": "Sie dürfen Notizen zu diesem Profil nicht ändern."
+    "ACTION_NOT_PERMITTED": "Sie dürfen Notizen zu diesem Profil nicht ändern.",
+    "AUTHOR_OR_ADMIN_REQUIRED": "Nur der Autor dieser Notiz oder ein Administrator der zuständigen Organisation kann sie ändern."
   },
   "attendance": {
     "CALLER_REQUIRED": "Änderungen an der Anwesenheit erfordern einen angemeldeten Benutzer.",

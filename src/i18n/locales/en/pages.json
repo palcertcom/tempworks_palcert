@@ -5697,5 +5697,15 @@
   },
   "topbar": {
     "settings": "Settings"
+  },
+  "profileNotes": {
+    "private": "Private",
+    "privateToggle": "Private note",
+    "privateHint": "Visible only to you and administrators of the owning organisation.",
+    "stageSource": "Workflow stage: {{stage}}",
+    "stageSourceUnnamed": "Workflow stage",
+    "fromCandidate": "From candidate profile",
+    "fromEmployee": "From employee profile",
+    "legacyReadOnly": "Historical workflow note — it can be deleted but not edited here."
   }
 }

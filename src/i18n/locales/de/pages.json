@@ -5669,5 +5669,15 @@
   },
   "topbar": {
     "settings": "Einstellungen"
+  },
+  "profileNotes": {
+    "private": "Privat",
+    "privateToggle": "Private Notiz",
+    "privateHint": "Nur für Sie und Administratoren der zuständigen Organisation sichtbar.",
+    "stageSource": "Workflow-Phase: {{stage}}",
+    "stageSourceUnnamed": "Workflow-Phase",
+    "fromCandidate": "Aus dem Kandidatenprofil",
+    "fromEmployee": "Aus dem Mitarbeiterprofil",
+    "legacyReadOnly": "Historische Workflow-Notiz – sie kann hier gelöscht, aber nicht bearbeitet werden."
   }
 }

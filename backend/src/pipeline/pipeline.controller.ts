@@ -76,8 +76,8 @@ export class WorkflowController {
   @Roles(...ALL_ROLES)
   @RequirePermission('workflow:read')
   @ApiOperation({ summary: 'Get workflow board view with candidates per stage' })
-  getBoardView(@Param('id') id: string) {
-    return this.workflowService.getWorkflowBoardView(id);
+  getBoardView(@Param('id') id: string, @Request() req: any) {
+    return this.workflowService.getWorkflowBoardView(id, req.user);
   }
 
   @Get(':id/candidates')
@@ -184,8 +184,8 @@ export class WorkflowController {
   @Roles(...ALL_ROLES)
   @RequirePermission('workflow:read')
   @ApiOperation({ summary: 'Get WorkflowStage detail view: stage info, requirements, and active candidates' })
-  getWorkflowStageDetails(@Param('stageId') stageId: string) {
-    return this.workflowService.getWorkflowStageDetails(stageId);
+  getWorkflowStageDetails(@Param('stageId') stageId: string, @Request() req: any) {
+    return this.workflowService.getWorkflowStageDetails(stageId, req.user);
   }
 
   @Patch('stages/:stageId')
@@ -237,8 +237,17 @@ export class WorkflowController {
   @Roles(...ALL_ROLES)
   @RequirePermission('workflow:read')
   @ApiOperation({ summary: 'Get all workflow assignments for a candidate' })
-  getCandidateAssignments(@Param('candidateId') candidateId: string) {
-    return this.workflowService.getCandidateAssignments(candidateId);
+  getCandidateAssignments(@Param('candidateId') candidateId: string, @Request() req: any) {
+    return this.workflowService.getCandidateAssignments(candidateId, req.user);
+  }
+
+  /** Phase 4 (BD-30): "View All" — every note of the candidate the caller may read. */
+  @Get('candidate/:candidateId/notes')
+  @Roles(...ALL_ROLES)
+  @RequirePermission('workflow:read')
+  @ApiOperation({ summary: 'All notes of a candidate visible to the caller (workflow board View All)' })
+  getCandidateNotes(@Param('candidateId') candidateId: string, @Request() req: any) {
+    return this.workflowService.getCandidateNotes(candidateId, req.user);
   }
 
   @Delete('candidate/:candidateId/assignments/:assignmentId')

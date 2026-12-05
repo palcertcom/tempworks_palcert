@@ -231,7 +231,7 @@ secTest('FN-EMPSTATUS-OPTIONS-01', { area: 'employees', sec: ['TW-011', 'BD-26']
 
 const ADDRESS = { homeAddress: { line1: '1 Synthetic Lane', city: 'Testville', country: 'Testland', postalCode: '00001' } };
 async function candidate(label, applicationData) {
-  return applicant(label, { tenant: 'A', agency: 'AG_A1', tier: 'CANDIDATE', firstName: 'Ysolde', lastName: `Conv${label}`, extra: { nationality: 'Testland', applicationData: JSON.stringify(applicationData) } });
+  return applicant(label, { tenant: 'A', agency: 'AG_A1', tier: 'CANDIDATE', firstName: 'Ysolde', lastName: `Conv${label}`, extra: { nationality: 'Testland', dateOfBirth: new Date('1991-02-03T00:00:00Z'), applicationData: JSON.stringify(applicationData) } });
 }
 const snapshot = async (id) => {
   const a = await rowOf('applicants', id);

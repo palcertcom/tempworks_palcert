@@ -21,7 +21,11 @@ import {
   workflowMutateWhere as policyWorkflowMutateWhere, globalTemplateReadOnly, tenantMemberIds,
   userNotTenantMember, pickStageFields, personTenantOf, 
 } from './workflow-access.policy';
-import { requireMutationTenant } from '../auth/tenant-authority';
+import { requireMutationTenant, resolveEffectivePermissions } from '../auth/tenant-authority';
+import { currentWorkflowPrincipal } from './workflow-access.policy';
+import { mayModifyNote, mayReadNote, noteAdminTenants } from '../profile-notes/note-access.policy';
+import { NoteReaderPrincipal, readCandidateNotes, UnifiedCandidateNote } from '../profile-notes/unified-notes.reader';
+import { carryOverStageNotes } from '../profile-notes/stage-note-carryover';
 
 /** Every value of the CandidateProgressStatus enum (B5: PATCH progress is validated against it). */
 const PROGRESS_STATUSES = ['ACTIVE', 'IN_PROGRESS', 'COMPLETED', 'SKIPPED', 'BLOCKED'] as const;
@@ -161,8 +165,35 @@ export class WorkflowService {
    * through its progress → assignment, and a soft-deleted note is never
    * returned (the stage-detail view used to return deleted notes).
    */
-  private static readonly NOTES_NOT_DELETED = { deletedAt: null } as const;
-  private static readonly NOTES_BOARD = { deletedAt: null, isPrivate: false } as const;
+  //
+  // Phase 4 (BD-30 / BD-32): stage notes live in the unified ProfileNote
+  // store. Every read path (board, stage details, candidate assignments,
+  // View All) goes through readCandidateNotes, which applies tenant scope and
+  // the canonical note policy (private: author / owning-tenant System Admin)
+  // BEFORE any limit; the per-progress Prisma `notes` includes are gone.
+
+  /** The principal of the note reader for the current request. */
+  private async noteReader(caller?: any): Promise<NoteReaderPrincipal> {
+    const userId: string | null = caller?.id ?? currentWorkflowPrincipal()?.userId ?? null;
+    const adminTenants = await noteAdminTenants(this.legacyPrisma, userId);
+    let includeProfileNotes = false;
+    if (caller?.role === 'System Admin') includeProfileNotes = true;
+    else if (caller) {
+      const perms = await resolveEffectivePermissions(this.legacyPrisma as any, caller).catch(() => new Set<string>());
+      includeProfileNotes = perms.has('applicants:read');
+    }
+    return { userId, adminTenants, tenantId: this.tid(), includeProfileNotes };
+  }
+
+  /** Stage-note response shape (compatible with the former candidate_stage_notes rows). */
+  private static presentStageNote(n: UnifiedCandidateNote) {
+    return {
+      id: n.id, progressId: n.progressId, content: n.content, isPrivate: n.isPrivate,
+      authorId: n.authorId, author: n.author, createdAt: n.createdAt, updatedAt: n.updatedAt,
+      stageId: n.stageId, stageName: n.stageName, sourceType: n.sourceType,
+      legacyStageNote: n.legacyStageNote, editable: n.editable,
+    };
+  }
 
   /** The effective tenant of a candidate assignment: its stamp, else its candidate's, else its workflow's. */
   private async assignmentTenantOf(assignmentId: string): Promise<string | null> {
@@ -1188,9 +1219,9 @@ export class WorkflowService {
     return { summary, results };
   }
 
-  async getCandidateAssignments(candidateId: string) {
+  async getCandidateAssignments(candidateId: string, caller?: any) {
     // Phase 1.2 (B2): only the caller's tenant's assignments (pilot-independent).
-    return this.prisma.candidateWorkflowAssignment.findMany({ // @tenant-reviewed: phase12-workflow-policy
+    const assignments: any[] = await this.prisma.candidateWorkflowAssignment.findMany({ // @tenant-reviewed: phase12-workflow-policy
       where: { candidateId, AND: [candidateAssignmentWhere(this.tid())] },
       include: {
         workflow: {
@@ -1215,13 +1246,22 @@ export class WorkflowService {
               take: 1,
               include: { approvedBy: { select: { id: true, firstName: true, lastName: true } } },
             },
-            notes: { where: WorkflowService.NOTES_NOT_DELETED, orderBy: { createdAt: 'desc' } },
           },
         },
         assignedBy: { select: { id: true, firstName: true, lastName: true } },
       },
       orderBy: { assignedAt: 'desc' },
     });
+    // Phase 4 (BD-30 / BD-32): each progress row's notes from the unified
+    // store (privacy applied in the query), newest first.
+    const progressIds = assignments.flatMap((a) => (a.stageProgress ?? []).map((p: any) => p.id));
+    const { groups } = await readCandidateNotes(this.legacyPrisma, { progressIds }, await this.noteReader(caller), null);
+    for (const a of assignments) {
+      for (const p of a.stageProgress ?? []) {
+        p.notes = (groups.get(p.id) ?? []).map(WorkflowService.presentStageNote);
+      }
+    }
+    return assignments;
   }
 
   async removeCandidateAssignment(candidateId: string, assignmentId: string, actorId?: string) {
@@ -1232,6 +1272,19 @@ export class WorkflowService {
     if (!assignment) throw new NotFoundException({ code: 'WORKFLOW.ASSIGNMENT_NOT_FOUND', message: 'Assignment not found' });
     await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'tw:wf-assign:' + candidateId}, 0))`;
+      // Phase 4 (BD-32): the (existing, hard) assignment delete cascades to
+      // its progress rows and their historical stage notes. Carry those
+      // notes into the unified store first, in this transaction; a stage note
+      // that cannot be carried (no author) blocks the removal rather than
+      // being destroyed.
+      const carried = await carryOverStageNotes(tx, { assignmentId });
+      if (carried.authorless > 0) {
+        throw new ConflictException({
+          code: 'WORKFLOW.ASSIGNMENT_HAS_UNMIGRATABLE_NOTES',
+          message: 'This workflow assignment has historical stage notes without an author; it cannot be removed without losing them',
+          params: { count: carried.authorless },
+        });
+      }
       await tx.candidateWorkflowAssignment.delete({ where: { id: assignmentId } });
     });
     if (actorId) {
@@ -1432,7 +1485,7 @@ export class WorkflowService {
     });
   }
 
-  async getWorkflowBoardView(workflowId: string) {
+  async getWorkflowBoardView(workflowId: string, caller?: any) {
     const workflow = await this.getWorkflow(workflowId);
     const stages = ((workflow as any).stages as any[]).filter((s: any) => s.isActive !== false);
 
@@ -1467,7 +1520,6 @@ export class WorkflowService {
               },
             },
             approvals: { orderBy: { createdAt: 'desc' }, take: 1 },
-            notes: { where: WorkflowService.NOTES_BOARD, orderBy: { createdAt: 'desc' }, take: 3 },
           },
           orderBy: { enteredAt: 'asc' },
         });
@@ -1491,7 +1543,8 @@ export class WorkflowService {
               flagged: p.flagged,
               flagReason: p.flagReason,
               latestApproval: (p.approvals as any[])[0] ?? null,
-              recentNotes: p.notes,
+              recentNotes: [] as any[],
+              notesTotal: 0,
               candidate: (p.assignment as any)?.candidate ?? null,
           })),
           // count = active candidates + active employees in this stage
@@ -1500,7 +1553,39 @@ export class WorkflowService {
       }),
     );
 
+    // Phase 4 (BD-30): the three latest notes each candidate's viewer may
+    // read — every stage of every assignment of the candidate (earlier stages
+    // included) and, with applicants:read, the candidate's profile notes.
+    // One batched query; scope and privacy are applied before the limit.
+    const boardCandidateIds = [...new Set(columns.flatMap((c) => c.candidates.map((x: any) => x.candidate?.id).filter(Boolean)))] as string[];
+    const { groups, totals } = await readCandidateNotes(this.legacyPrisma, { candidateIds: boardCandidateIds }, await this.noteReader(caller), WorkflowService.BOARD_NOTES);
+    for (const col of columns) {
+      for (const c of col.candidates as any[]) {
+        const id = c.candidate?.id;
+        c.recentNotes = id ? (groups.get(id) ?? []).map(WorkflowService.presentStageNote) : [];
+        c.notesTotal = id ? (totals.get(id) ?? 0) : 0;
+      }
+    }
+
     return { workflow, columns };
+  }
+
+  /** BD-30: notes shown per candidate on the board. */
+  private static readonly BOARD_NOTES = 3;
+
+  /**
+   * BD-30 "View All": every note of one candidate the caller may read, newest
+   * first. The candidate must be in the caller's scope (404 otherwise).
+   */
+  async getCandidateNotes(candidateId: string, caller?: any) {
+    const tid = this.tid();
+    const candidate = await this.prisma.applicant.findFirst({ // @tenant-reviewed: bd30-view-all (candidate in the caller's tenant scope)
+      where: { id: candidateId, AND: [personWhere(tid)] },
+      select: { id: true },
+    });
+    if (!candidate) throw new NotFoundException({ code: 'APPLICANT.NOT_FOUND', message: 'Candidate not found' });
+    const { groups, totals } = await readCandidateNotes(this.legacyPrisma, { candidateIds: [candidateId] }, await this.noteReader(caller), null);
+    return { candidateId, total: totals.get(candidateId) ?? 0, notes: (groups.get(candidateId) ?? []).map(WorkflowService.presentStageNote) };
   }
 
   // ─── Stage Progress ───────────────────────────────────────────────────────
@@ -1747,28 +1832,92 @@ export class WorkflowService {
   // Phase 1.2 (B7, REV-035 / SEC-09 L5): a note inherits the tenant of its
   // progress → assignment; add and delete pass the same tenant gate as every
   // other progress mutation (RBAC unchanged: WRITE roles + workflow:create /
-  // workflow:delete). Who may delete whose note is BD-32 (pending): unchanged.
+  // workflow:delete).
+  //
+  // Phase 4 (BD-32): a stage note is a ProfileNote of the candidate with
+  // sourceType WORKFLOW_STAGE and its assignment / progress / stage (and the
+  // stage name) as provenance. Deleting is a soft delete by the author or a
+  // System Admin of the note's owning tenant (canonical note policy); a
+  // private note the caller may not read is "not found".
   async addNote(progressId: string, dto: CreateStageNoteDto, actorId?: string) {
-    await this.findProgressForMutationOrFail(progressId); // @tenant-reviewed: phase12-workflow-policy
-    const note = await this.prisma.candidateStageNote.create({
-      data: { progressId, content: dto.content, isPrivate: dto.isPrivate ?? false, authorId: actorId },
-      include: { author: { select: { id: true, firstName: true, lastName: true } } },
+    const progress: any = await this.findProgressForMutationOrFail(progressId); // @tenant-reviewed: phase12-workflow-policy
+    if (!actorId) throw new ForbiddenException('Authentication required');
+    const assignment = await this.prisma.candidateWorkflowAssignment.findUnique({ // @tenant-reviewed: bd32-stage-note (assignment of a progress row that passed the tenant gate)
+      where: { id: progress.assignmentId }, select: { id: true, candidateId: true },
     });
-    if (actorId) {
-      await this.auditLog(actorId, 'CREATE', 'CandidateStageNote', note.id, { progressId, isPrivate: note.isPrivate }); // @tenant-reviewed: phase262-pipeline-audit-log-pilot
-    }
-    return note;
+    if (!assignment) throw new NotFoundException({ code: 'WORKFLOW.PROGRESS_NOT_FOUND', message: 'Progress record not found' });
+    const tenantId = await this.assignmentTenantOf(assignment.id);
+    const note: any = await (this.legacyPrisma as any).profileNote.create({
+      data: {
+        ownerType: 'CANDIDATE',
+        ownerId: assignment.candidateId,
+        text: dto.content,
+        isPrivate: dto.isPrivate === true,
+        sourceType: 'WORKFLOW_STAGE',
+        tenantId,
+        createdById: actorId,
+        workflowAssignmentId: assignment.id,
+        workflowProgressId: progressId,
+        workflowStageId: progress.stageId,
+        workflowStageName: progress.stage?.name ?? null,
+      },
+      include: { createdBy: { select: { id: true, firstName: true, lastName: true } } },
+    });
+    await this.auditLog(actorId, 'CREATE', 'ProfileNote', note.id, { progressId, isPrivate: note.isPrivate, sourceType: 'WORKFLOW_STAGE' }); // @tenant-reviewed: phase262-pipeline-audit-log-pilot
+    return {
+      id: note.id, progressId, content: note.text, isPrivate: note.isPrivate,
+      authorId: note.createdById, author: note.createdBy ?? null, createdAt: note.createdAt, updatedAt: note.updatedAt,
+      stageId: progress.stageId, stageName: note.workflowStageName, sourceType: 'WORKFLOW_STAGE',
+      legacyStageNote: false, editable: true,
+    };
   }
 
   async deleteNote(noteId: string, actorId?: string) {
-    const note = await this.prisma.candidateStageNote.findFirst({ // @tenant-reviewed: phase12-workflow-policy
-      where: { id: noteId, deletedAt: null, progress: { assignment: candidateAssignmentWhere(this.tid()) } },
+    const notFound = () => new NotFoundException({ code: 'WORKFLOW.NOTE_NOT_FOUND', message: 'Note not found' });
+    const forbidden = () => new ForbiddenException({ code: 'NOTE.AUTHOR_OR_ADMIN_REQUIRED', message: 'Only the author or an administrator of the owning organisation can change this note' });
+    if (!actorId) throw new ForbiddenException('Authentication required');
+    const tid = this.tid();
+    const admin = await noteAdminTenants(this.legacyPrisma, actorId);
+
+    // 1. A stage note in the unified store. Scope: its candidate is in the
+    //    caller's tenant and the note is stamped with that tenant (or none).
+    const unified: any = await (this.legacyPrisma as any).profileNote.findFirst({ // @tenant-reviewed: bd32-stage-note (scope checked below through the owning candidate and the note tenant)
+      where: { id: noteId, deletedAt: null, sourceType: 'WORKFLOW_STAGE', ownerType: { in: ['APPLICANT', 'CANDIDATE'] } },
     });
-    if (!note) throw new NotFoundException({ code: 'WORKFLOW.NOTE_NOT_FOUND', message: 'Note not found' });
-    await this.prisma.candidateStageNote.update({ where: { id: noteId }, data: { deletedAt: new Date() } });
-    if (actorId) {
-      await this.auditLog(actorId, 'DELETE', 'CandidateStageNote', noteId, { progressId: note.progressId }); // @tenant-reviewed: phase262-pipeline-audit-log-pilot
+    if (unified) {
+      const inScope = await this.prisma.applicant.findFirst({ // @tenant-reviewed: bd32-stage-note
+        where: { id: unified.ownerId, AND: [personWhere(tid)] }, select: { id: true },
+      });
+      if (!inScope || (tid && unified.tenantId && unified.tenantId !== tid)) throw notFound();
+      if (!mayReadNote(unified, actorId, admin)) throw notFound();
+      if (!mayModifyNote(unified, actorId, admin)) throw forbidden();
+      const { count } = await (this.legacyPrisma as any).profileNote.updateMany({
+        where: { id: noteId, deletedAt: null }, data: { deletedAt: new Date(), deletedById: actorId },
+      });
+      if (count !== 1) throw notFound();
+      await this.auditLog(actorId, 'DELETE', 'ProfileNote', noteId, { progressId: unified.workflowProgressId, sourceType: 'WORKFLOW_STAGE' }); // @tenant-reviewed: phase262-pipeline-audit-log-pilot
+      return { message: 'Note deleted' };
     }
+
+    // 2. A historical stage note not carried over yet (legacy table).
+    const note = await this.prisma.candidateStageNote.findFirst({ // @tenant-reviewed: phase12-workflow-policy
+      where: { id: noteId, deletedAt: null, progress: { assignment: candidateAssignmentWhere(tid) } },
+      include: { progress: { select: { assignmentId: true } } },
+    });
+    if (!note) throw notFound();
+    const noteTenant = await this.assignmentTenantOf((note as any).progress.assignmentId);
+    const facts = { authorId: note.authorId, isPrivate: note.isPrivate, tenantId: noteTenant };
+    if (!mayReadNote(facts, actorId, admin)) throw notFound();
+    if (!mayModifyNote(facts, actorId, admin)) throw forbidden();
+    await this.legacyPrisma.$transaction(async (tx: any) => {
+      const live: Array<{ id: string }> = await tx.$queryRaw`SELECT "id" FROM "candidate_stage_notes" WHERE "id" = ${noteId} AND "deletedAt" IS NULL FOR UPDATE`;
+      if (!live.length) throw notFound();
+      const now = new Date();
+      await tx.candidateStageNote.update({ where: { id: noteId }, data: { deletedAt: now } });
+      // A copy carried over meanwhile is deleted with it (never shown live).
+      await tx.profileNote.updateMany({ where: { sourceStageNoteId: noteId, deletedAt: null }, data: { deletedAt: now, deletedById: actorId } });
+    });
+    await this.auditLog(actorId, 'DELETE', 'CandidateStageNote', noteId, { progressId: note.progressId }); // @tenant-reviewed: phase262-pipeline-audit-log-pilot
     return { message: 'Note deleted' };
   }
 
@@ -1904,7 +2053,7 @@ export class WorkflowService {
 
   // ─── WorkflowStage Detail ─────────────────────────────────────────────────
 
-  async getWorkflowStageDetails(stageId: string) {
+  async getWorkflowStageDetails(stageId: string, caller?: any) {
     // Phase 1.2 (B2, SEC-09 L3): the stage's workflow must be readable by the
     // caller (own tenant or a global template), and only the caller's
     // tenant's people are listed in it.
@@ -1948,12 +2097,6 @@ export class WorkflowService {
           approvals: {
             orderBy: { createdAt: 'desc' },
             include: { approvedBy: { select: { id: true, firstName: true, lastName: true } } },
-          },
-          notes: {
-            where: WorkflowService.NOTES_NOT_DELETED,
-            orderBy: { createdAt: 'desc' },
-            take: 5,
-            include: { author: { select: { id: true, firstName: true, lastName: true } } },
           },
         },
         orderBy: { enteredAt: 'asc' },
@@ -2067,6 +2210,11 @@ export class WorkflowService {
       }))
       .filter(u => u.id);
 
+    // Phase 4 (BD-30): latest notes per candidate from the unified reader
+    // (scope + privacy before the limit; all stages of the candidate).
+    const { groups: stageNoteGroups, totals: stageNoteTotals } = await readCandidateNotes(
+      this.legacyPrisma, { candidateIds: [...new Set(candidateIds as string[])] }, await this.noteReader(caller), 5);
+
     // Map candidates. Skip orphaned progress rows (assignment hard-
     // deleted out from under them) instead of crashing on the deref.
     const candidateEntries = progressItems
@@ -2076,7 +2224,7 @@ export class WorkflowService {
       const candidate = (p.assignment as any)?.candidate ?? null;
       const docSummary = buildDocSummary(candidateDocs as any[], candidate?.id ?? '');
       const approvalsArr = (p.approvals as any[]) ?? [];
-      const notesArr = (p.notes as any[]) ?? [];
+      const notesArr = (stageNoteGroups.get(candidate?.id ?? '') ?? []).map(WorkflowService.presentStageNote);
       return {
         progressId: p.id,
         assignmentId: p.assignmentId,
@@ -2101,6 +2249,7 @@ export class WorkflowService {
         responsibleUsers,
         latestApproval: approvalsArr[0] ?? null,
         recentNotes: notesArr,
+        notesTotal: stageNoteTotals.get(candidate?.id ?? '') ?? 0,
         profileLink: `/dashboard/applicants/${candidate?.id}`,
       };
     });

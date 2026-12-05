@@ -2695,6 +2695,24 @@ model ProfileNote {
   createdAt   DateTime            @default(now())
   updatedAt   DateTime            @updatedAt
   deletedAt   DateTime?
+  /// Phase 4 (BD-32 / BD-30 / BD-33, migration saas_bd32_unified_profile_notes):
+  /// unified notes store. All columns are additive; existing rows keep their
+  /// values (isPrivate=false, sourceType='PROFILE').
+  deletedById          String?
+  /// Visible only to the author and System Admins of the owning tenant (BD-30).
+  isPrivate            Boolean           @default(false)
+  /// 'PROFILE' | 'WORKFLOW_STAGE' (CHECK constraint in the migration).
+  sourceType           String            @default("PROFILE")
+  /// Provenance of a note carried over from candidate_stage_notes (one row per stage note).
+  sourceStageNoteId    String?           @unique
+  workflowAssignmentId String?
+  workflowProgressId   String?
+  workflowStageId      String?
+  /// Stage name at the time the note was written (the stage may be renamed or removed later).
+  workflowStageName    String?
+  /// Owner before a lifecycle conversion (BD-33); NULL when never reassigned.
+  originalOwnerType    ProfileNoteOwner?
+  originalOwnerId      String?
 
   createdBy   User                    @relation("ProfileNoteCreatedBy", fields: [createdById], references: [id])
   updatedBy   User?                   @relation("ProfileNoteUpdatedBy", fields: [updatedById], references: [id])
@@ -2705,6 +2723,8 @@ model ProfileNote {
   @@index([category])
   @@index([priority])
   @@index([status])
+  @@index([workflowProgressId])
+  @@index([originalOwnerType, originalOwnerId])
   @@map("profile_notes")
 }
 
@@ -2716,6 +2736,9 @@ model ProfileNoteAttachment {
   fileSize  Int
   mimeType  String
   createdAt DateTime @default(now())
+  /// Phase 4 (BD-32): attachments are soft-deleted, never physically removed.
+  deletedAt   DateTime?
+  deletedById String?
 
   note ProfileNote @relation(fields: [noteId], references: [id], onDelete: Cascade)
 

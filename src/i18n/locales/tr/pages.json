@@ -5669,5 +5669,15 @@
   },
   "topbar": {
     "settings": "Ayarlar"
+  },
+  "profileNotes": {
+    "private": "Özel",
+    "privateToggle": "Özel not",
+    "privateHint": "Yalnızca size ve sahip kuruluşun yöneticilerine görünür.",
+    "stageSource": "İş akışı aşaması: {{stage}}",
+    "stageSourceUnnamed": "İş akışı aşaması",
+    "fromCandidate": "Aday profilinden",
+    "fromEmployee": "Çalışan profilinden",
+    "legacyReadOnly": "Geçmiş iş akışı notu — burada silinebilir ancak düzenlenemez."
   }
 }

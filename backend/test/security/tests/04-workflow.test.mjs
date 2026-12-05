@@ -144,12 +144,17 @@ decisionProbe('BD06-GLOBAL-TEMPLATE', {
 // BD31-STAGE-APPROVAL-BYPASS became the security test WF-APPROVAL-GATE-ADVANCE-01
 // and the decision probe BD31-REQUIRES-APPROVAL-NO-APPROVERS (07-…, REV-012).
 
-decisionProbe('BD32-NOTE-AUTHOR', {
-  area: 'workflow', decision: 'BD-32', sec: ['SEC-09'],
-  title: 'a Recruiter deletes a stage note written by the HR Manager (same tenant)',
-  alternatives: { 'author-only': 'refused', 'any-writer': 'allowed' },
-}, async () => {
-  const r = await api('DELETE', `/workflows/notes/${ids.ASG_A_N2}`, { token: await tokenFor('U_A_RECRUITER') });
+// Phase 4 (BD-32, approved): only the author or a System Admin of the
+// owning tenant may delete a note. Replaces the decision probe BD32-NOTE-AUTHOR.
+// The actor is a second HR Manager of tenant A (holds workflow:delete), so the
+// refusal comes from the note rule, not from a missing permission.
+secTest('BD32-NOTE-AUTHOR-01', { area: 'workflow', sec: ['SEC-09', 'BD-32'], title: 'a same-tenant writer cannot delete a stage note written by another user' }, async () => {
+  const r = await api('DELETE', `/workflows/notes/${ids.ASG_A_N2}`, { token: await tokenFor('U_MULTI') });
+  const row = await one(`SELECT "deletedAt" FROM candidate_stage_notes WHERE id = $1`, [ids.ASG_A_N2]);
+  const copy = await one(`SELECT "deletedAt" FROM profile_notes WHERE "sourceStageNoteId" = $1`, [ids.ASG_A_N2]);
+  violation('AUTHOR_OR_ADMIN', r.status === 403 && r.body?.code === 'NOTE.AUTHOR_OR_ADMIN_REQUIRED', `non-author delete got HTTP ${r.status} ${r.body?.code ?? ''}`, { status: r.status });
+  violation('NOT_DELETED', !!row && row.deletedAt === null && (!copy || copy.deletedAt === null), 'the stage note was deleted by a non-author');
+});
   const row = await one(`SELECT "deletedAt" FROM candidate_stage_notes WHERE id = $1`, [ids.ASG_A_N2]);
   return `HTTP ${r.status}; deleted: ${!row || row.deletedAt !== null}`;
 });

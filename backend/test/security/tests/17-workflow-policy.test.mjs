@@ -66,8 +66,8 @@ secTest('WF-PROGRESS-SKIP-GATE-01', { area: 'workflow', sec: ['SEC-33'], title: 
 
 // ── B7: notes ─────────────────────────────────────────────────────────────
 // Phase 1.2 adds tenant scope to every note path and never returns a
-// soft-deleted note. It adds NO privacy semantics: who may see a note marked
-// private is BD-30 / BD-32 (open) — recorded by the probe below.
+// soft-deleted note. Phase 4 (BD-30 / BD-32, approved) adds the privacy rule
+// (author / owning-tenant System Admin) — tested below.
 const NOTE_PATHS = () => [`/workflows/candidate/${ids.AP_A_CAND}/assignments`, `/workflows/stages/${ids.WF_A_S1}/details`, `/workflows/${ids.WF_A}/board`];
 
 secTest('WF-NOTE-DELETED-HIDDEN-01', { area: 'workflow', sec: ['SEC-09'], title: 'B7: a soft-deleted stage note is not returned on any path that returns notes' }, async () => {
@@ -83,15 +83,26 @@ secTest('WF-NOTE-DELETED-HIDDEN-01', { area: 'workflow', sec: ['SEC-09'], title:
   }
 });
 
-decisionProbe('BD30-PRIVATE-NOTE-VISIBILITY', {
-  area: 'workflow', decision: 'BD-30', sec: ['SEC-09'],
-  title: 'a stage note marked private: which paths return it to a same-tenant non-author?',
-  alternatives: { 'author-only': 'no path returns it to a non-author', 'tenant-internal': 'every path returns it inside the tenant', 'inconsistent (current)': 'the board hides it; assignment and stage views return it' },
-}, async () => {
-  const rec = await tokenFor('U_A_RECRUITER');
+// Phase 4 (BD-30, approved): a private note is visible only to its author and
+// System Admins of the owning tenant, on EVERY path. Replaces the decision
+// probe BD30-PRIVATE-NOTE-VISIBILITY. The non-author is a second HR Manager of
+// tenant A (U_MULTI).
+secTest('BD30-PRIVATE-NOTE-VISIBILITY-01', { area: 'workflow', sec: ['SEC-09', 'BD-30'], title: 'a private stage note is hidden from a same-tenant non-author on every path and shown to its author and the tenant admin' }, async (ctx) => {
+  const other = await tokenFor('U_MULTI');
   const out = [];
-  for (const path of NOTE_PATHS()) {
-    const r = await api('GET', path, { token: rec });
+  for (const path of [...NOTE_PATHS(), `/workflows/candidate/${ids.AP_A_CAND}/notes`]) {
+    const r = await api('GET', path, { token: other });
+    assertOk(r, `GET ${path} as non-author`);
+    out.push(`${path.split('/').slice(2, 4).join('/')}: ${containsId(r.body, ids.ASG_A_NPRIV) ? 'returned' : 'hidden'}`);
+    violation('PRIVATE_NOTE_HIDDEN', !containsId(r.body, ids.ASG_A_NPRIV) && !bodyHas(r, 'secfix private note'), `private note returned to a non-author via ${path}`, { status: r.status });
+  }
+  ctx.note(out.join('; '));
+  for (const [label, who] of [['U_A_HR', 'author'], ['U_A_SYSADMIN', 'tenant admin']]) {
+    const r = await api('GET', `/workflows/candidate/${ids.AP_A_CAND}/assignments`, { token: await tokenFor(label) });
+    assertOk(r, `GET assignments as ${who}`);
+    violation('PRIVATE_NOTE_AUTHORIZED', containsId(r.body, ids.ASG_A_NPRIV), `the ${who} does not see the private note`);
+  }
+});
     out.push(`${path.split('/').slice(2, 4).join('/')}: ${r.status} ${containsId(r.body, ids.ASG_A_NPRIV) ? 'returned' : 'hidden'}`);
   }
   return out.join('; ');

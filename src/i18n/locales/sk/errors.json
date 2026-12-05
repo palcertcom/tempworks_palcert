@@ -127,7 +127,10 @@
     "DELETE_REQUEST_REVIEWED": "This request has already been reviewed.",
     "JOB_AD_TENANT_MISMATCH": "Táto pracovná ponuka patrí inému nájomcovi.",
     "BULK_DELETE_NOT_PERMITTED": "Nemáte oprávnenie odstrániť týchto uchádzačov.",
-    "CONVERT_MISSING_EMERGENCY_CONTACT": "Na prevod tohto kandidáta na zamestnanca je potrebný núdzový kontakt (meno a telefónne číslo). Nič sa nezmenilo."
+    "CONVERT_MISSING_EMERGENCY_CONTACT": "Na prevod tohto kandidáta na zamestnanca je potrebný núdzový kontakt (meno a telefónne číslo). Nič sa nezmenilo.",
+    "CONVERT_MISSING_NATIONALITY": "Na prevod tohto kandidáta na zamestnanca je potrebná štátna príslušnosť. Doplňte ju v profile kandidáta a skúste to znova. Nič sa nezmenilo.",
+    "CONVERT_MISSING_DATE_OF_BIRTH": "Na prevod tohto kandidáta na zamestnanca je potrebný dátum narodenia. Doplňte ho v profile kandidáta a skúste to znova. Nič sa nezmenilo.",
+    "ALREADY_CONVERTED": "Tento kandidát už bol prevedený alebo už nie je dostupný."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -195,7 +198,8 @@
     "INVALID_PROGRESS_STATUS": "Stav fázy je neplatný.",
     "ASSIGNMENT_HAS_OPEN_STAGE": "Kandidát je už v inej fáze tohto pracovného postupu.",
     "PROGRESS_NOT_OPEN": "Táto fáza je pre kandidáta už uzavretá.",
-    "APPROVER_NOT_TENANT_MEMBER": "Túto fázu môže schváliť iba člen organizácie kandidáta."
+    "APPROVER_NOT_TENANT_MEMBER": "Túto fázu môže schváliť iba člen organizácie kandidáta.",
+    "ASSIGNMENT_HAS_UNMIGRATABLE_NOTES": "Toto priradenie k pracovnému postupu obsahuje historické poznámky k fázam bez autora. Nemožno ho odstrániť bez ich straty."
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",
@@ -240,7 +244,8 @@
     "NOT_FOUND": "Poznámka sa nenašla.",
     "OWNER_NOT_FOUND": "Profil sa nenašiel.",
     "ATTACHMENT_NOT_FOUND": "Príloha sa nenašla.",
-    "ACTION_NOT_PERMITTED": "Nemáte oprávnenie meniť poznámky tohto profilu."
+    "ACTION_NOT_PERMITTED": "Nemáte oprávnenie meniť poznámky tohto profilu.",
+    "AUTHOR_OR_ADMIN_REQUIRED": "Túto poznámku môže zmeniť iba jej autor alebo administrátor vlastniacej organizácie."
   },
   "attendance": {
     "CALLER_REQUIRED": "Zmeny dochádzky vyžadujú prihláseného používateľa.",

@@ -2072,6 +2072,10 @@ export const workflowApi = {
   deleteNote: (noteId: string) =>
     apiFetch<any>(`/workflows/notes/${noteId}`, { method: 'DELETE' }),
 
+  /** Phase 4 (BD-30): every note of a candidate the caller may read (board "View All"). */
+  getCandidateNotes: (candidateId: string) =>
+    apiFetch<{ candidateId: string; total: number; notes: WorkflowCandidateNote[] }>(`/workflows/candidate/${candidateId}/notes`),
+
   // Flag
   toggleFlag: (progressId: string, data: { flagged: boolean; reason?: string | null }) =>
     apiFetch<any>(`/workflows/progress/${progressId}/flag`, { method: 'PATCH', body: JSON.stringify(data) }),
@@ -2832,6 +2836,23 @@ export interface ProfileNoteUser {
   role?: { name: string } | null;
 }
 
+/** Phase 4 (BD-30 / BD-32): a candidate note as the workflow read paths return it. */
+export interface WorkflowCandidateNote {
+  id: string;
+  progressId: string | null;
+  content: string;
+  isPrivate: boolean;
+  authorId: string | null;
+  author: { id: string; firstName: string; lastName: string } | null;
+  createdAt: string;
+  updatedAt: string;
+  stageId: string | null;
+  stageName: string | null;
+  sourceType: 'PROFILE' | 'WORKFLOW_STAGE';
+  legacyStageNote: boolean;
+  editable: boolean;
+}
+
 export interface ProfileNote {
   id: string;
   ownerType: ProfileNoteOwner;
@@ -2845,6 +2866,15 @@ export interface ProfileNote {
   createdBy: ProfileNoteUser;
   updatedBy?: ProfileNoteUser | null;
   attachments: ProfileNoteAttachment[];
+  /** Phase 4 (BD-30 / BD-32 / BD-33): unified notes. */
+  isPrivate?: boolean;
+  sourceType?: 'PROFILE' | 'WORKFLOW_STAGE';
+  workflowStageName?: string | null;
+  originalOwnerType?: ProfileNoteOwner | null;
+  /** The caller may change (edit / delete / attach) this note. */
+  editable?: boolean;
+  /** A historical workflow stage note not yet carried into the unified store (read-only here). */
+  legacyStageNote?: boolean;
 }
 
 export const profileNotesApi = {
@@ -2853,9 +2883,10 @@ export const profileNotesApi = {
   create: (data: {
     ownerType: ProfileNoteOwner; ownerId: string; text: string;
     category?: ProfileNoteCategory; priority?: ProfileNotePriority; status?: ProfileNoteStatus;
+    isPrivate?: boolean;
   }) =>
     apiFetch<ProfileNote>('/profile-notes', { method: 'POST', body: JSON.stringify(data) }),
-  update: (id: string, data: Partial<Pick<ProfileNote, 'text' | 'category' | 'priority' | 'status'>>) =>
+  update: (id: string, data: Partial<Pick<ProfileNote, 'text' | 'category' | 'priority' | 'status' | 'isPrivate'>>) =>
     apiFetch<ProfileNote>(`/profile-notes/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   delete: (id: string) =>
     apiFetch<{ ok: true }>(`/profile-notes/${id}`, { method: 'DELETE' }),

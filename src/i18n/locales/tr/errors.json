@@ -127,7 +127,10 @@
     "DELETE_REQUEST_REVIEWED": "This request has already been reviewed.",
     "JOB_AD_TENANT_MISMATCH": "Bu iş ilanı başka bir kiracıya ait.",
     "BULK_DELETE_NOT_PERMITTED": "Bu adayları silme yetkiniz yok.",
-    "CONVERT_MISSING_EMERGENCY_CONTACT": "Bu adayı çalışana dönüştürmek için bir acil durum kişisi (ad ve telefon numarası) gereklidir. Hiçbir şey değiştirilmedi."
+    "CONVERT_MISSING_EMERGENCY_CONTACT": "Bu adayı çalışana dönüştürmek için bir acil durum kişisi (ad ve telefon numarası) gereklidir. Hiçbir şey değiştirilmedi.",
+    "CONVERT_MISSING_NATIONALITY": "Bu adayı çalışana dönüştürmek için uyruk gereklidir. Aday profiline ekleyip tekrar deneyin. Hiçbir şey değiştirilmedi.",
+    "CONVERT_MISSING_DATE_OF_BIRTH": "Bu adayı çalışana dönüştürmek için doğum tarihi gereklidir. Aday profiline ekleyip tekrar deneyin. Hiçbir şey değiştirilmedi.",
+    "ALREADY_CONVERTED": "Bu aday zaten dönüştürüldü veya artık mevcut değil."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -195,7 +198,8 @@
     "INVALID_PROGRESS_STATUS": "Aşama durumu geçersiz.",
     "ASSIGNMENT_HAS_OPEN_STAGE": "Aday bu iş akışının başka bir aşamasında zaten bulunuyor.",
     "PROGRESS_NOT_OPEN": "Bu aşama aday için zaten kapatıldı.",
-    "APPROVER_NOT_TENANT_MEMBER": "Bu aşamayı yalnızca adayın kuruluşunun bir üyesi onaylayabilir."
+    "APPROVER_NOT_TENANT_MEMBER": "Bu aşamayı yalnızca adayın kuruluşunun bir üyesi onaylayabilir.",
+    "ASSIGNMENT_HAS_UNMIGRATABLE_NOTES": "Bu iş akışı atamasında yazarı olmayan geçmiş aşama notları var. Bunlar kaybolmadan kaldırılamaz."
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",
@@ -240,7 +244,8 @@
     "NOT_FOUND": "Not bulunamadı.",
     "OWNER_NOT_FOUND": "Profil bulunamadı.",
     "ATTACHMENT_NOT_FOUND": "Ek bulunamadı.",
-    "ACTION_NOT_PERMITTED": "Bu profildeki notları değiştirme yetkiniz yok."
+    "ACTION_NOT_PERMITTED": "Bu profildeki notları değiştirme yetkiniz yok.",
+    "AUTHOR_OR_ADMIN_REQUIRED": "Bu notu yalnızca yazarı veya sahip kuruluşun yöneticisi değiştirebilir."
   },
   "attendance": {
     "CALLER_REQUIRED": "Devam değişiklikleri için oturum açmış bir kullanıcı gerekir.",

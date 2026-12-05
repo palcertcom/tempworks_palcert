@@ -127,7 +127,7 @@ secTest('P3-JOBCAT-CONVERT-01', { area: 'employees', sec: ['TW-013'], title: 'ca
   const address = { homeAddress: { line1: '1 Synthetic Lane', city: 'Testville', country: 'Testland', postalCode: '00001' },
     emergencyFirstName: 'Ada', emergencyLastName: 'Synthetic', emergencyPhone: '+421 900 000 031' };
   const cand = await applicant('P3J_CAND', { tenant: 'A', agency: 'AG_A1', tier: 'CANDIDATE', firstName: 'Jarmila', lastName: 'Konverze',
-    extra: { nationality: 'Testland', jobTypeId: P.JT2, applicationData: JSON.stringify(address) } });
+    extra: { nationality: 'Testland', dateOfBirth: new Date('1991-02-03T00:00:00Z'), jobTypeId: P.JT2, applicationData: JSON.stringify(address) } });
   const converted = await one(`SELECT id FROM employees WHERE email = (SELECT email FROM applicants WHERE id = $1)`, [cand]);
   if (!converted) {
     const r = await api('POST', `/applicants/${cand}/convert`, { token: await A(), body: { addressLine1: '1 Synthetic Lane', city: 'Testville', country: 'Testland', postalCode: '00001' } });

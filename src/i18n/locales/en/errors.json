@@ -85,7 +85,10 @@
     "DELETE_REQUEST_REVIEWED": "This request has already been reviewed.",
     "JOB_AD_TENANT_MISMATCH": "This job ad belongs to a different tenant.",
     "BULK_DELETE_NOT_PERMITTED": "You are not permitted to delete these applicants.",
-    "CONVERT_MISSING_EMERGENCY_CONTACT": "An emergency contact (name and phone number) is required to convert this candidate to an employee. Nothing was changed."
+    "CONVERT_MISSING_EMERGENCY_CONTACT": "An emergency contact (name and phone number) is required to convert this candidate to an employee. Nothing was changed.",
+    "CONVERT_MISSING_NATIONALITY": "A nationality is required to convert this candidate to an employee. Add it to the candidate profile, then retry. Nothing was changed.",
+    "CONVERT_MISSING_DATE_OF_BIRTH": "A date of birth is required to convert this candidate to an employee. Add it to the candidate profile, then retry. Nothing was changed.",
+    "ALREADY_CONVERTED": "This candidate has already been converted or is no longer available."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -153,7 +156,8 @@
     "INVALID_PROGRESS_STATUS": "The stage status is not valid.",
     "ASSIGNMENT_HAS_OPEN_STAGE": "The candidate is already in another stage of this workflow.",
     "PROGRESS_NOT_OPEN": "This stage is already closed for the candidate.",
-    "APPROVER_NOT_TENANT_MEMBER": "Only a member of the candidate's organisation may approve this stage."
+    "APPROVER_NOT_TENANT_MEMBER": "Only a member of the candidate's organisation may approve this stage.",
+    "ASSIGNMENT_HAS_UNMIGRATABLE_NOTES": "This workflow assignment has historical stage notes without an author. It cannot be removed without losing them."
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",
@@ -240,7 +244,8 @@
     "NOT_FOUND": "The note was not found.",
     "OWNER_NOT_FOUND": "The profile was not found.",
     "ATTACHMENT_NOT_FOUND": "The attachment was not found.",
-    "ACTION_NOT_PERMITTED": "You are not permitted to change notes on this profile."
+    "ACTION_NOT_PERMITTED": "You are not permitted to change notes on this profile.",
+    "AUTHOR_OR_ADMIN_REQUIRED": "Only the author of this note or an administrator of the owning organisation can change it."
   },
   "attendance": {
     "CALLER_REQUIRED": "Attendance changes require a signed-in user.",
