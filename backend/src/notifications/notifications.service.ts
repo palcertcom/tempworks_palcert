@@ -1018,7 +1018,8 @@ export class NotificationsService {
    *   RECIPIENT_INACTIVE   the user is gone, inactive, or its address changed;
    *   SUBJECT_CHANGED      the subject no longer resolves to the row's tenant;
    *   RECIPIENT_REVOKED    not a current member with the event permission;
-   *   PREFERENCE_OFF       the per-event email preference is off (or unreadable);
+   *   PREFERENCE_OFF       the per-event email preference is off (an
+   *                        unreadable preference is REVALIDATION_FAILED: retried);
    *   DOCUMENT_INELIGIBLE  the document is deleted, or — for an expiry email —
    *                        archived or muted (TW-023).
    */
@@ -1045,7 +1046,11 @@ export class NotificationsService {
         ? (await tenantAudience(db, row.tenantId, { userIds: [row.userId], requiredPermission })).includes(row.userId)
         : (await this.filterByEventPermission([row.userId], row.eventType as NotifEventKey)).includes(row.userId);
       if (!still) return { ok: false, reason: 'RECIPIENT_REVOKED' };
-      if (!(await this.userWantsChannel(row.userId, row.eventType as NotifEventKey, 'email'))) return { ok: false, reason: 'PREFERENCE_OFF' };
+      // Phase 6 (REV-066): an explicit opt-out cancels; an UNREADABLE
+      // preference is neither permission nor an opt-out — the row is retried.
+      const pref = await this.channelDecision(row.userId, row.eventType, 'email');
+      if (pref === 'UNKNOWN') return { ok: false, reason: 'REVALIDATION_FAILED' };
+      if (pref !== 'YES') return { ok: false, reason: 'PREFERENCE_OFF' };
       if (row.documentId) {
         const d = await db.document.findUnique({ where: { id: row.documentId }, select: { deletedAt: true, archivedAt: true, notificationsMutedAt: true } });
         if (!d || d.deletedAt) return { ok: false, reason: 'DOCUMENT_INELIGIBLE' };
