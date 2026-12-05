@@ -567,6 +567,11 @@
       "attachFile": "Attach file",
       "edit": "Edit",
       "delete": "Delete"
+    },
+    "contracts": {
+      "terminationDocHelp": "Saved as a separate employee document (pending verification). The contract keeps its original contract document.",
+      "terminationDocType": "Termination document type",
+      "terminationDocTypeAuto": "Configured termination type"
     }
   },
   "applicants": {

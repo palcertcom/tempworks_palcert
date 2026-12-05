@@ -210,7 +210,10 @@
     "NOT_OPEN": "This job posting is not open for applications."
   },
   "contract": {
-    "DOCUMENT_NOT_LINKABLE": "The selected document does not belong to this employee."
+    "DOCUMENT_NOT_LINKABLE": "The selected document does not belong to this employee.",
+    "TERMINATION_TYPE_REQUIRED": "Choose a document type for the termination document — no termination document type is configured.",
+    "TERMINATION_TYPE_INVALID": "The termination document type must be an active type that is not a contract type.",
+    "END_BEFORE_START": "The end date cannot be before the contract start date."
   },
   "compliance": {
     "ALERT_NOT_FOUND": "Compliance alert not found."

@@ -2162,6 +2162,12 @@ export const contractsApi = {
   delete: (employeeId: string, contractId: string) =>
     apiFetch<any>(`/employees/${employeeId}/contracts/${contractId}`, { method: 'DELETE' }),
 
+  // Phase 3 (TW-006, BD-21): end a contract. An optional termination file
+  // becomes an independent document; the contract keeps its own document.
+  end: (employeeId: string, contractId: string, formData: FormData) =>
+    apiFetch<{ contract: ContractRecord; terminationDocument: { id: string; name: string; status: string; documentTypeId: string } | null; terminationLink: 'PENDING_SCHEMA_APPROVAL' | null }>(
+      `/employees/${employeeId}/contracts/${contractId}/end`, { method: 'POST', body: formData }),
+
   // Create a contract AND upload+link its contract document in one step.
   createWithDocument: (employeeId: string, formData: FormData) => {
     const token = getAccessToken();

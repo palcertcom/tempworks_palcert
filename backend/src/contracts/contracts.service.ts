@@ -3,7 +3,7 @@ import { Injectable, NotFoundException, BadRequestException, Logger, Inject, Opt
 import { PrismaService } from '../prisma/prisma.service';
 import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
 import { getPilotScope, PilotScope } from '../saas/prisma/tenant-pilot-scope';
-import { CreateContractDto, UpdateContractDto } from './dto/contract.dto';
+import { CreateContractDto, UpdateContractDto, EndContractDto } from './dto/contract.dto';
 import { DocumentsService } from '../documents/documents.service';
 import { decodeUploadFilename } from '../common/storage/multer.config';
 import { DocumentAccessPolicy, DocumentCaller, actorIdOf } from '../documents/document-access.policy';
@@ -36,6 +36,12 @@ export class ContractsService {
   private static readonly SETTING_KEY = 'contracts.documentTypeIds';
   /** Default document-type name matches when no ids are configured. */
   private static readonly DEFAULT_TYPE_NAMES = ['employment contract', 'work contract'];
+  /** Phase 3 (TW-006, BD-21) — default names that identify a termination
+   *  document type when the caller does not choose one (six languages). */
+  private static readonly TERMINATION_TYPE_NAMES = [
+    'termination', 'kündigung', 'kuendigung', 'výpoveď', 'vypoved', 'ukončenie',
+    'увольнение', 'расторжение', 'fesih', 'işten çıkış', 'إنهاء',
+  ];
 
   constructor(
     private legacyPrisma: PrismaService,
@@ -300,6 +306,106 @@ export class ContractsService {
     }))?.startDate?.toISOString?.() ?? new Date().toISOString();
     const documentId = await this.uploadContractDocument(employeeId, file, startForDoc, dto.endDate, caller);
     return this.update(employeeId, contractId, { ...dto, documentId }, caller);
+  }
+
+  /**
+   * Phase 3 (TW-006, BD-21) — resolve the document type a termination
+   * document is filed under. A contract type is refused: a contract-type
+   * document is auto-synced into a contract record, which would turn the
+   * termination document into a contract.
+   */
+  private async resolveTerminationDocumentTypeId(requested?: string): Promise<string> {
+    const contractTypes = new Set(await this.getConfiguredDocumentTypeIds());
+    const isContractType = async (id: string) => contractTypes.has(id) || (await this.isContractDocumentType(id));
+    if (requested) {
+      const t = await this.legacyPrisma.documentType.findFirst({
+        where: { id: requested, deletedAt: null, isActive: true }, select: { id: true },
+      });
+      if (!t || (await isContractType(t.id))) {
+        throw new BadRequestException({
+          code: 'CONTRACT.TERMINATION_TYPE_INVALID',
+          message: 'The termination document type must be an active document type that is not a contract type',
+          params: { documentTypeId: requested },
+        });
+      }
+      return t.id;
+    }
+    const types = await this.legacyPrisma.documentType.findMany({
+      where: { deletedAt: null, isActive: true }, select: { id: true, name: true }, orderBy: { name: 'asc' },
+    });
+    for (const t of types) {
+      const name = (t.name ?? '').trim().toLowerCase();
+      if (ContractsService.TERMINATION_TYPE_NAMES.some(n => name.includes(n)) && !(await isContractType(t.id))) return t.id;
+    }
+    throw new BadRequestException({
+      code: 'CONTRACT.TERMINATION_TYPE_REQUIRED',
+      message: 'Choose the document type for the termination document (no termination document type is configured)',
+    });
+  }
+
+  /**
+   * Phase 3 (TW-006, BD-21) — end a contract and, optionally, file the
+   * termination document. The termination document is an independent
+   * Document record of the employee (own id, file, verification status
+   * and audit trail, normal approval policy). The contract keeps its
+   * original contract document: its `documentId` is never touched here.
+   *
+   * A structured contract → termination-document link needs a new
+   * column (see docs/software2-improvements/42 §TW-006). That schema
+   * change is not authorized, so the link is reported as
+   * PENDING_SCHEMA_APPROVAL; the audit entry records the document id for
+   * traceability only and is not used as a relationship.
+   */
+  async endContract(
+    employeeId: string, contractId: string, dto: EndContractDto,
+    file: Express.Multer.File | undefined, caller: DocumentCaller,
+  ) {
+    const actorId = actorIdOf(caller);
+    const scope = this.scope();
+    await this.assertEmployeeAccess(employeeId, scope, caller);
+    const existing = await (this.prisma as any).employmentContract.findFirst({ // @tenant-reviewed: contracts-pilot-scope
+      where: { id: contractId, employeeId, deletedAt: null, ...scope.tenantWhere() },
+      select: { id: true, documentId: true, startDate: true },
+    });
+    if (!existing) throw new NotFoundException('Contract not found');
+    if (new Date(dto.endDate).getTime() < new Date(existing.startDate).getTime()) {
+      throw new BadRequestException({
+        code: 'CONTRACT.END_BEFORE_START',
+        message: 'The end date cannot be before the contract start date',
+      });
+    }
+
+    let terminationDocument: { id: string; name: string; status: string; documentTypeId: string } | null = null;
+    if (file) {
+      if (!this.documents) throw new BadRequestException('Document upload is not available in this context.');
+      const documentTypeId = await this.resolveTerminationDocumentTypeId(dto.documentTypeId);
+      const doc: any = await this.documents.create(
+        {
+          name: decodeUploadFilename(file.originalname),
+          documentTypeId,
+          entityType: 'EMPLOYEE' as any,
+          entityId: employeeId,
+          issueDate: dto.endDate,
+        } as any,
+        file,
+        caller,
+        { skipContractSync: true },
+      );
+      terminationDocument = { id: doc.id, name: doc.name, status: doc.status, documentTypeId: doc.documentTypeId };
+    }
+
+    const contract = await this.update(employeeId, contractId, { endDate: dto.endDate }, caller);
+    await this.auditLog(actorId, 'EMPLOYMENT_CONTRACT_ENDED', contractId, {
+      employeeId,
+      endDate: dto.endDate,
+      contractDocumentId: existing.documentId ?? null,
+      terminationDocumentId: terminationDocument?.id ?? null,
+    });
+    return {
+      contract,
+      terminationDocument,
+      terminationLink: terminationDocument ? 'PENDING_SCHEMA_APPROVAL' : null,
+    };
   }
 
   async update(employeeId: string, contractId: string, dto: UpdateContractDto, caller: DocumentCaller) {

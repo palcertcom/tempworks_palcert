@@ -14,7 +14,8 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useNavigationOrigin } from '../../hooks/useNavigationContext';
 import { useTranslation } from 'react-i18next';
-import { contractsApi, type ContractRecord } from '../../services/api';
+import { contractsApi, settingsApi, type ContractRecord } from '../../services/api';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
@@ -85,6 +86,11 @@ export function ContractsTimeline({ employeeId, canWrite }: { employeeId: string
   const [endDate, setEndDate] = useState('');
   const [endFile, setEndFile] = useState<File | null>(null);
   const [ending, setEnding] = useState(false);
+  // Phase 3 (TW-006, BD-21): the termination document is filed as its own
+  // document under a non-contract type; 'auto' lets the server pick the
+  // configured termination type.
+  const [endTypes, setEndTypes] = useState<Array<{ id: string; name: string }>>([]);
+  const [endTypeId, setEndTypeId] = useState<string>('auto');
 
   const load = () => {
     setLoading(true);
@@ -170,7 +176,13 @@ export function ContractsTimeline({ employeeId, canWrite }: { employeeId: string
     setEndTarget(c);
     setEndDate('');
     setEndFile(null);
+    setEndTypeId('auto');
     setEndOpen(true);
+    if (endTypes.length === 0) {
+      settingsApi.getDocumentTypes()
+        .then(rows => setEndTypes((rows ?? []).filter((r: any) => r?.isActive !== false).map((r: any) => ({ id: r.id, name: r.name }))))
+        .catch(() => setEndTypes([]));
+    }
   };
   const saveEnd = async () => {
     if (!endTarget) return;
@@ -180,14 +192,13 @@ export function ContractsTimeline({ employeeId, canWrite }: { employeeId: string
     }
     setEnding(true);
     try {
+      const fd = new FormData();
+      fd.append('endDate', endDate);
       if (endFile) {
-        const fd = new FormData();
         fd.append('file', endFile);
-        fd.append('endDate', endDate);
-        await contractsApi.updateWithDocument(employeeId, endTarget.id, fd);
-      } else {
-        await contractsApi.update(employeeId, endTarget.id, { endDate });
+        if (endTypeId !== 'auto') fd.append('documentTypeId', endTypeId);
       }
+      await contractsApi.end(employeeId, endTarget.id, fd);
       toast.success(t('employees.contracts.ended', { defaultValue: 'Contract ended' }));
       setEndOpen(false);
       load();
@@ -373,9 +384,25 @@ export function ContractsTimeline({ employeeId, canWrite }: { employeeId: string
               <Input
                 type="file"
                 accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
+                data-testid="contract-end-file"
                 onChange={e => setEndFile(e.target.files?.[0] ?? null)}
               />
+              <p className="text-[11px] text-muted-foreground" data-testid="contract-end-doc-help">
+                {t('employees.contracts.terminationDocHelp', { defaultValue: 'Saved as a separate employee document (pending verification). The contract keeps its original contract document.' })}
+              </p>
             </div>
+            {endFile && (
+              <div className="space-y-1.5">
+                <Label className="text-xs">{t('employees.contracts.terminationDocType', { defaultValue: 'Termination document type' })}</Label>
+                <Select value={endTypeId} onValueChange={setEndTypeId}>
+                  <SelectTrigger data-testid="contract-end-doc-type"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="auto">{t('employees.contracts.terminationDocTypeAuto', { defaultValue: 'Configured termination type' })}</SelectItem>
+                    {endTypes.map(dt => <SelectItem key={dt.id} value={dt.id}>{dt.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEndOpen(false)}>{t('common.cancel', { defaultValue: 'Cancel' })}</Button>

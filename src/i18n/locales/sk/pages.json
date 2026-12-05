@@ -575,6 +575,11 @@
       "attachFile": "Pripojiť súbor",
       "edit": "Upraviť",
       "delete": "Odstrániť"
+    },
+    "contracts": {
+      "terminationDocHelp": "Uloží sa ako samostatný dokument zamestnanca (čaká na overenie). Zmluva si ponechá svoj pôvodný zmluvný dokument.",
+      "terminationDocType": "Typ dokumentu o ukončení",
+      "terminationDocTypeAuto": "Nakonfigurovaný typ ukončenia"
     }
   },
   "applicants": {

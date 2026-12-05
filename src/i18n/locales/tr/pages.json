@@ -567,6 +567,11 @@
       "attachFile": "Dosya ekle",
       "edit": "Düzenle",
       "delete": "Sil"
+    },
+    "contracts": {
+      "terminationDocHelp": "Ayrı bir çalışan belgesi olarak kaydedilir (doğrulama bekliyor). Sözleşme kendi orijinal sözleşme belgesini korur.",
+      "terminationDocType": "Fesih belgesi türü",
+      "terminationDocTypeAuto": "Yapılandırılmış fesih türü"
     }
   },
   "applicants": {

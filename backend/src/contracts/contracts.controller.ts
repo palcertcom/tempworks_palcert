@@ -10,7 +10,7 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { ContractsService } from './contracts.service';
-import { CreateContractDto, UpdateContractDto } from './dto/contract.dto';
+import { CreateContractDto, UpdateContractDto, EndContractDto } from './dto/contract.dto';
 import { documentPrincipal } from '../documents/document-access.policy';
 
 const READ_ROLES  = ['System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Finance'];
@@ -84,6 +84,26 @@ export class ContractsController {
   ) {
     if (!file) throw new BadRequestException('No document file provided');
     return this.service.updateWithDocument(employeeId, contractId, dto, file, documentPrincipal(req.user));
+  }
+
+  /** Phase 3 (TW-006, BD-21): end a contract; an optional termination
+   *  file becomes an independent document and never replaces the
+   *  contract's own document. */
+  @Post(':contractId/end')
+  @Roles(...WRITE_ROLES)
+  @RequirePermission('employees:update')
+  @HttpCode(HttpStatus.OK)
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'End a contract, optionally filing a termination document as a separate document' })
+  @UseInterceptors(FileInterceptor('file', memoryUpload({ mimeTypes: DOCUMENT_MIME, maxBytes: 10 * 1024 * 1024 })))
+  endContract(
+    @Param('employeeId') employeeId: string,
+    @Param('contractId') contractId: string,
+    @Body() dto: EndContractDto,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Request() req: any,
+  ) {
+    return this.service.endContract(employeeId, contractId, dto, file, documentPrincipal(req.user));
   }
 
   @Delete(':contractId')

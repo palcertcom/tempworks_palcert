@@ -210,7 +210,10 @@
     "NOT_OPEN": "Táto pracovná ponuka nie je otvorená pre prihlášky."
   },
   "contract": {
-    "DOCUMENT_NOT_LINKABLE": "Vybraný dokument nepatrí tomuto zamestnancovi."
+    "DOCUMENT_NOT_LINKABLE": "Vybraný dokument nepatrí tomuto zamestnancovi.",
+    "TERMINATION_TYPE_REQUIRED": "Vyberte typ dokumentu pre dokument o ukončení – nie je nakonfigurovaný žiadny typ ukončenia.",
+    "TERMINATION_TYPE_INVALID": "Typ dokumentu o ukončení musí byť aktívny typ, ktorý nie je typom zmluvy.",
+    "END_BEFORE_START": "Dátum ukončenia nemôže byť pred začiatkom zmluvy."
   },
   "compliance": {
     "ALERT_NOT_FOUND": "Upozornenie na súlad sa nenašlo."

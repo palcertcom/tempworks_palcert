@@ -210,7 +210,10 @@
     "NOT_OPEN": "Bu iş ilanı başvurulara kapalı."
   },
   "contract": {
-    "DOCUMENT_NOT_LINKABLE": "Seçilen belge bu çalışana ait değil."
+    "DOCUMENT_NOT_LINKABLE": "Seçilen belge bu çalışana ait değil.",
+    "TERMINATION_TYPE_REQUIRED": "Fesih belgesi için bir belge türü seçin — yapılandırılmış bir fesih türü yok.",
+    "TERMINATION_TYPE_INVALID": "Fesih belgesi türü, sözleşme türü olmayan etkin bir tür olmalıdır.",
+    "END_BEFORE_START": "Bitiş tarihi sözleşme başlangıç tarihinden önce olamaz."
   },
   "compliance": {
     "ALERT_NOT_FOUND": "Uyumluluk uyarısı bulunamadı."

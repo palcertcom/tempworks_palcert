@@ -567,6 +567,11 @@
       "attachFile": "Datei anhängen",
       "edit": "Bearbeiten",
       "delete": "Löschen"
+    },
+    "contracts": {
+      "terminationDocHelp": "Wird als eigenes Mitarbeiterdokument gespeichert (Prüfung ausstehend). Der Vertrag behält sein ursprüngliches Vertragsdokument.",
+      "terminationDocType": "Dokumenttyp der Kündigung",
+      "terminationDocTypeAuto": "Konfigurierter Kündigungstyp"
     }
   },
   "applicants": {

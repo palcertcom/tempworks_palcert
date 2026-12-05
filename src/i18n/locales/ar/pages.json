@@ -583,6 +583,11 @@
       "attachFile": "إرفاق ملف",
       "edit": "تعديل",
       "delete": "حذف"
+    },
+    "contracts": {
+      "terminationDocHelp": "يُحفظ كمستند مستقل للموظف (بانتظار التحقق). يحتفظ العقد بمستند العقد الأصلي.",
+      "terminationDocType": "نوع مستند إنهاء الخدمة",
+      "terminationDocTypeAuto": "نوع الإنهاء المُعدّ"
     }
   },
   "applicants": {

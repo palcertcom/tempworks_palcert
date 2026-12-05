@@ -210,7 +210,10 @@
     "NOT_OPEN": "Diese Stellenanzeige nimmt keine Bewerbungen an."
   },
   "contract": {
-    "DOCUMENT_NOT_LINKABLE": "Das ausgewählte Dokument gehört nicht zu diesem Mitarbeiter."
+    "DOCUMENT_NOT_LINKABLE": "Das ausgewählte Dokument gehört nicht zu diesem Mitarbeiter.",
+    "TERMINATION_TYPE_REQUIRED": "Wählen Sie einen Dokumenttyp für das Kündigungsdokument – es ist kein Kündigungstyp konfiguriert.",
+    "TERMINATION_TYPE_INVALID": "Der Dokumenttyp der Kündigung muss ein aktiver Typ sein, der kein Vertragstyp ist.",
+    "END_BEFORE_START": "Das Enddatum darf nicht vor dem Vertragsbeginn liegen."
   },
   "compliance": {
     "ALERT_NOT_FOUND": "Compliance-Warnung nicht gefunden."
