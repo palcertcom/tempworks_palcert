@@ -550,6 +550,7 @@ export const MANIFEST = Object.freeze([
   { id: 'P3-DIGEST-PREFS-01', file: '35-phase3-document-digest.test.mjs', kind: 'security' },
   { id: 'P3-DIGEST-LINKS-01', file: '35-phase3-document-digest.test.mjs', kind: 'security' },
   { id: 'P3-DIGEST-PLATFORM-01', file: '35-phase3-document-digest.test.mjs', kind: 'security' },
+  { id: 'P3-CONVERT-NATIONALITY', file: '36-phase3-conversion-observations.test.mjs', kind: 'decision' },
   { id: 'AUTH-JWT-BOOT-01', file: '90-jwt-secrets.test.mjs', kind: 'security' },
   { id: 'AUTH-JWT-DEFAULT-FORGE-01', file: '90-jwt-secrets.test.mjs', kind: 'security' },
   { id: 'AUTH-CFG-MISSING-DIGEST-01', file: '90-jwt-secrets.test.mjs', kind: 'security' },
