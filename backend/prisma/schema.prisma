@@ -572,6 +572,8 @@ model StageTemplate {
 
   employeeStages    EmployeeStage[]
   applicantsCurrent Applicant[]     @relation("ApplicantCurrentStage")
+  /// Phase 6 (P6-DOCUMENT-TYPE-SCHEMA): stable required-document references.
+  requirementRefs   DocumentRequirementRef[]
 
   @@map("stage_templates")
 }
@@ -616,6 +618,8 @@ model JobType {
 
   applicants Applicant[]
   employees  Employee[]
+  /// Phase 6 (P6-DOCUMENT-TYPE-SCHEMA): stable required-document references.
+  requirementRefs DocumentRequirementRef[]
 
   @@index([deletedAt])
   @@map("job_types")
@@ -812,6 +816,7 @@ model DocumentType {
   permissions       DocumentTypePermission[]
   workflowStageReqs WorkflowStageRequiredDoc[]
   procurements      DocumentProcurement[]
+  requirementRefs   DocumentRequirementRef[]
 
   @@map("document_types")
 }
@@ -1393,6 +1398,8 @@ model JobAd {
 
   createdBy  User?       @relation("JobAdsCreated", fields: [createdById], references: [id])
   applicants Applicant[]
+  /// Phase 6 (P6-DOCUMENT-TYPE-SCHEMA): stable required-document references.
+  requirementRefs DocumentRequirementRef[]
   // Phase 2.9 tenant-scoped pilot — additive nullable column. The
   // existing global `slug @unique` is preserved; a future Phase 3
   // migration will swap to a `(tenantId, slug)` composite unique once
@@ -1626,6 +1633,46 @@ model WorkflowStageUser {
 }
 
 /// Document types required for a workflow stage to be completed
+/// Phase 6 (P6-DOCUMENT-TYPE-SCHEMA) — a required document of a job type, a
+/// job ad or a legacy stage template, by STABLE documentTypeId (the
+/// historical name lists on those tables are kept unchanged). Reconciled
+/// legacy entries that cannot be resolved stay as rows without a
+/// documentTypeId (resolution UNRESOLVED / AMBIGUOUS / MALFORMED) and fail
+/// closed. Migration saas_twp6_2_document_requirement_refs (CHECK: one
+/// source, kind/id consistency, resolution/documentTypeId consistency).
+model DocumentRequirementRef {
+  id              String    @id @default(uuid())
+  /// JOB_TYPE | JOB_AD | STAGE_TEMPLATE
+  sourceKind      String
+  /// = jobTypeId / jobAdId / stageTemplateId (CHECK)
+  sourceId        String
+  jobTypeId       String?
+  jobAdId         String?
+  stageTemplateId String?
+  documentTypeId  String?
+  /// RESOLVED | TYPE_DELETED | UNRESOLVED | AMBIGUOUS | MALFORMED
+  resolution      String
+  /// lower-cased legacy value, set only when documentTypeId is NULL
+  unresolvedKey   String?
+  /// original configured entry (provenance); NULL when configured by id
+  legacyValue     String?
+  /// RECONCILIATION | CONFIGURATION
+  origin          String
+  position        Int       @default(0)
+  createdById     String?
+  createdAt       DateTime  @default(now())
+
+  jobType       JobType?       @relation(fields: [jobTypeId], references: [id], onDelete: Cascade)
+  jobAd         JobAd?         @relation(fields: [jobAdId], references: [id], onDelete: Cascade)
+  stageTemplate StageTemplate? @relation(fields: [stageTemplateId], references: [id], onDelete: Cascade)
+  documentType  DocumentType?  @relation(fields: [documentTypeId], references: [id], onDelete: Restrict)
+
+  @@unique([sourceKind, sourceId, documentTypeId], map: "document_requirement_refs_source_type_key")
+  @@unique([sourceKind, sourceId, unresolvedKey], map: "document_requirement_refs_source_unresolved_key")
+  @@index([documentTypeId])
+  @@map("document_requirement_refs")
+}
+
 model WorkflowStageRequiredDoc {
   id             String  @id @default(uuid())
   stageId        String

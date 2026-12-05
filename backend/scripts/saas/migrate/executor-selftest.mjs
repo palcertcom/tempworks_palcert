@@ -34,7 +34,7 @@ if (EVDIR) mkdirSync(EVDIR, { recursive: true });
 const P4 = ['saas_tw006_contract_termination_document', 'saas_bd32_unified_profile_notes', 'saas_tw005_document_procurement'];
 const P5 = ['saas_tw021_notification_delivery_controls', 'saas_tw022_expiry_reminder_intervals', 'saas_tw023_document_notification_mute'];
 // Phase 6: additive, each depends on the Phase 5 notification ledger.
-const P6 = ['saas_twp6_1_notification_reliability'];
+const P6 = ['saas_twp6_1_notification_reliability', 'saas_twp6_2_document_requirement_refs'];
 const ALL = [...P4, ...P5, ...P6];
 const N = ALL.length;
 const PRE_P4_REV = '3802023';
@@ -112,6 +112,10 @@ async function seed(c) {
   await insert(c, 'profile_notes', { id: ID('N1'), ownerType: 'EMPLOYEE', ownerId: ID('emp-1'), text: 'synthetic note', createdById: ID('UA'), tenantId: ID('tenant-A') });
   await insert(c, 'profile_note_attachments', { id: ID('NA1'), noteId: ID('N1') });
   await insert(c, 'system_settings', { id: ID('S1'), key: 'p5val.unrelated', value: 'x', category: 'p5val' });
+  // Phase 6 (P6-2): the three name-based requirement sources, with names.
+  await insert(c, 'job_types', { id: ID('JT1'), name: 'P6 validation job type', requiredDocuments: ['P5 validation DT1', 'Unknown type'] });
+  await insert(c, 'stage_templates', { id: ID('ST1'), name: 'P6 validation template', order: 1, requirementsDocuments: ['P5 validation DT1'] });
+  await insert(c, 'job_ads', { id: ID('AD1'), slug: 'p6val-ad', tenantId: ID('tenant-A'), requiredDocuments: '["P5 validation DT1"]' });
 }
 async function seedOutbox(c) {
   await c.query(`INSERT INTO notification_email_outbox ("userId", email, "eventType", title, message, status) VALUES ($1, 'ua@p5val.example.invalid', 'DOCUMENT_EXPIRING_SOON', 't', 'm', 'SENT')`, [ID('UA')]);
@@ -125,7 +129,7 @@ async function fullCatalog(c) {
   for (const m of ALL) for (const k of Object.keys(objects)) objects[k].push(...(MANIFEST[m].objects[k] ?? []));
   return objectCatalog(c, objects);
 }
-const DATA = ['documents', 'document_types', 'employment_contracts', 'profile_notes', 'profile_note_attachments', 'system_settings'];
+const DATA = ['documents', 'document_types', 'employment_contracts', 'profile_notes', 'profile_note_attachments', 'system_settings', 'job_types', 'job_ads', 'stage_templates'];
 async function rows(c) {
   const out = {};
   for (const t of DATA) {
@@ -264,6 +268,25 @@ async function main() {
         const subj = (type, ch = 'EMAIL', outbox = null) => err(`INSERT INTO notification_subject_ledger (id, "tenantKey", "recipientUserId", "subjectType", "subjectId", lifecycle, "eventType", "interval", channel, "outboxId") VALUES (gen_random_uuid()::text, 'T', 'U', $1, 'S1', '2027-01-01', 'CONTRACT_ENDING', 7, $2, $3)`, [type, ch, outbox]);
         check('C6', 'subject ledger: first key accepted, duplicate refused (23505), unknown subject type refused (23514)', await subj('CONTRACT') === null && await subj('CONTRACT') === '23505' && await subj('INVOICE') === '23514');
         check('C6', 'subject ledger: outboxId on an IN_APP row refused (23514)', await subj('WORKFLOW_PROGRESS', 'IN_APP', 'o1') === '23514');
+        // C8: Phase 6 stable required-document references
+        const ref = (o) => {
+          const r = { sourceKind: 'JOB_TYPE', sourceId: ID('JT1'), jobTypeId: ID('JT1'), jobAdId: null, stageTemplateId: null, documentTypeId: DT, resolution: 'RESOLVED', unresolvedKey: null, legacyValue: null, origin: 'CONFIGURATION', ...o };
+          const k = Object.keys(r);
+          return err(`INSERT INTO document_requirement_refs (id, ${k.map((x) => `"${x}"`).join(', ')}) VALUES (gen_random_uuid()::text, ${k.map((_, i) => `$${i + 1}`).join(', ')})`, k.map((x) => r[x]));
+        };
+        check('C8', 'refs: a requirement by id accepted; the same type twice on one source refused (23505)', await ref({}) === null && await ref({}) === '23505');
+        check('C8', 'refs: the same type on another source accepted', await ref({ sourceKind: 'STAGE_TEMPLATE', sourceId: ID('ST1'), jobTypeId: null, stageTemplateId: ID('ST1') }) === null);
+        const unres = { documentTypeId: null, resolution: 'UNRESOLVED', unresolvedKey: 'unknown type', legacyValue: 'Unknown type', origin: 'RECONCILIATION' };
+        check('C8', 'refs: an unresolved legacy entry accepted; reconciling it again refused (23505)', await ref(unres) === null && await ref(unres) === '23505');
+        check('C8', 'refs: two sources on one row refused (23514)', await ref({ jobAdId: ID('AD1'), documentTypeId: null, resolution: 'AMBIGUOUS', unresolvedKey: 'x', legacyValue: 'x', origin: 'RECONCILIATION' }) === '23514');
+        check('C8', 'refs: kind / source mismatch refused (23514)', await ref({ sourceKind: 'JOB_AD' }) === '23514' && await ref({ sourceId: ID('ST1') }) === '23514');
+        check('C8', 'refs: RESOLVED without a type and UNRESOLVED with a type refused (23514)', await ref({ documentTypeId: null, unresolvedKey: 'y' }) === '23514' && await ref({ resolution: 'UNRESOLVED', legacyValue: 'z', origin: 'RECONCILIATION' }) === '23514');
+        check('C8', 'refs: a configured (by id) row with a legacy value, and a reconciled row without one, refused (23514)', await ref({ legacyValue: 'P5 validation DT1' }) === '23514' && await ref({ ...unres, unresolvedKey: 'w', legacyValue: null }) === '23514');
+        check('C8', 'refs: unknown resolution refused (23514)', await ref({ ...unres, unresolvedKey: 'v', resolution: 'GUESSED' }) === '23514');
+        check('C8', 'refs: a referenced document type cannot be hard-deleted (23503, RESTRICT)', await err(`DELETE FROM document_types WHERE id = $1`, [DT]) === '23503');
+        await c.query(`SAVEPOINT cas`); await c.query(`DELETE FROM job_types WHERE id = $1`, [ID('JT1')]);
+        check('C8', 'refs: deleting the source row removes its references (CASCADE); historical rows elsewhere kept', Number((await c.query(`SELECT count(*) n FROM document_requirement_refs WHERE "sourceKind" = 'JOB_TYPE'`)).rows[0].n) === 0 && Number((await c.query(`SELECT count(*) n FROM document_requirement_refs WHERE "sourceKind" = 'STAGE_TEMPLATE'`)).rows[0].n) === 1);
+        await c.query(`ROLLBACK TO SAVEPOINT cas`);
         await c.query('ROLLBACK');
       });
       // C5: concurrency on the ledger key (20 parallel connections, ON CONFLICT DO NOTHING)
@@ -339,6 +362,8 @@ async function main() {
       // a db-push-shaped table (no CHECK yet) is accepted, but an EXTRA constraint is a conflict
       ['X16', P6[0], `CREATE TABLE notification_digest_runs (id TEXT PRIMARY KEY, "slotKey" TEXT NOT NULL, "scheduledFor" TIMESTAMP(3) NOT NULL, "eligibleAt" TIMESTAMP(3) NOT NULL, status TEXT NOT NULL DEFAULT 'PENDING', extra TEXT)`],
       ['X17', P6[0], `CREATE TABLE notification_subject_ledger (id TEXT PRIMARY KEY, "tenantKey" TEXT NOT NULL); CREATE UNIQUE INDEX notification_subject_ledger_key ON notification_subject_ledger ("tenantKey")`],
+      ['X18', P6[1], `CREATE TABLE document_requirement_refs (id TEXT PRIMARY KEY, "sourceKind" TEXT NOT NULL, "sourceId" TEXT NOT NULL, extra TEXT)`],
+      ['X19', P6[1], `CREATE TABLE document_requirement_refs (id TEXT NOT NULL, "sourceKind" TEXT NOT NULL, "sourceId" TEXT NOT NULL, "jobTypeId" TEXT, "jobAdId" TEXT, "stageTemplateId" TEXT, "documentTypeId" TEXT, resolution TEXT NOT NULL, "unresolvedKey" TEXT, "legacyValue" TEXT, origin TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0, "createdById" TEXT, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT document_requirement_refs_pkey PRIMARY KEY (id)); ALTER TABLE document_requirement_refs ADD CONSTRAINT "document_requirement_refs_documentTypeId_fkey" FOREIGN KEY ("documentTypeId") REFERENCES document_types(id) ON DELETE CASCADE`],
       ['X15', P5[0], `CREATE TABLE notification_dedup_ledger (id TEXT NOT NULL, "tenantKey" TEXT NOT NULL, "recipientUserId" TEXT NOT NULL, "documentId" TEXT NOT NULL, "expiryLifecycle" TEXT NOT NULL, "eventType" TEXT NOT NULL, "intervalDays" INTEGER NOT NULL, channel TEXT NOT NULL, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT notification_dedup_ledger_pkey PRIMARY KEY (id)); ALTER TABLE notification_dedup_ledger ADD CONSTRAINT notification_dedup_ledger_extra_chk CHECK ("intervalDays" > 1000)`],
     ];
     for (const [id, m, sql] of conflicts) {
@@ -405,6 +430,8 @@ async function main() {
           `DELETE FROM notification_digest_runs WHERE id = 'p6val-R1'`],
         [P6[0], `INSERT INTO notification_subject_ledger (id, "tenantKey", "recipientUserId", "subjectType", "subjectId", lifecycle, "eventType", "interval", channel) VALUES ('p6val-S1', 'T', 'U', 'CONTRACT', 'K1', '2027-01-01', 'CONTRACT_ENDING', 7, 'IN_APP')`, /P6_1_RECOVERY_REFUSED: subject ledger not empty/,
           `DELETE FROM notification_subject_ledger WHERE id = 'p6val-S1'`],
+        [P6[1], `INSERT INTO document_requirement_refs (id, "sourceKind", "sourceId", "jobTypeId", "documentTypeId", resolution, origin) VALUES ('p6val-REF1', 'JOB_TYPE', '${ID('JT1')}', '${ID('JT1')}', '${ID('DT1')}', 'RESOLVED', 'CONFIGURATION')`, /P6_2_RECOVERY_REFUSED: document requirement references present/,
+          `DELETE FROM document_requirement_refs WHERE id = 'p6val-REF1'`],
         [P4[1], `UPDATE profile_notes SET "isPrivate" = true WHERE id = '${ID('N1')}'`, /BD32_RECOVERY_REFUSED: BD-32 data present/,
           `UPDATE profile_notes SET "isPrivate" = false WHERE id = '${ID('N1')}'`],
       ];
@@ -455,7 +482,7 @@ async function main() {
       const g = spawnSync('grep', ['-rlE', 'scripts/saas/migrate|guarded-executor', join(BACKEND, 'src')], { encoding: 'utf8' });
       check('K1', 'no application source references the executor (never run at start-up)', g.stdout.trim() === '');
       const boot = readFileSync(join(BACKEND, 'src', 'prisma', 'prisma.service.ts'), 'utf8');
-      check('K1', 'the boot DDL does not create any Phase 5 or Phase 6 object', !/notBefore|claimToken|notification_dedup_ledger|notificationsMuted|expiryReminderDays|notification_digest_runs|notification_digest_items|notification_subject_ledger/.test(boot));
+      check('K1', 'the boot DDL does not create any Phase 5 or Phase 6 object', !/notBefore|claimToken|notification_dedup_ledger|notificationsMuted|expiryReminderDays|notification_digest_runs|notification_digest_items|notification_subject_ledger|document_requirement_refs/.test(boot));
     }
   } finally {
     for (const db of [...created]) await dropDb(db).catch(() => {});

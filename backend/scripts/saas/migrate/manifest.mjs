@@ -129,4 +129,40 @@ export const MANIFEST = {
       return blockers;
     },
   },
+  saas_twp6_2_document_requirement_refs: {
+    // Additive: the name lists of job_types / job_ads / stage_templates are
+    // not altered (their rows must be unchanged); no data is written.
+    touches: ['job_types', 'job_ads', 'stage_templates', 'document_types'],
+    objects: {
+      tables: ['document_requirement_refs'],
+      indexes: ['document_requirement_refs_source_type_key', 'document_requirement_refs_source_unresolved_key', 'document_requirement_refs_documentTypeId_idx'],
+      constraints: [
+        ['document_requirement_refs', 'document_requirement_refs_chk'],
+        ['document_requirement_refs', 'document_requirement_refs_jobTypeId_fkey'],
+        ['document_requirement_refs', 'document_requirement_refs_jobAdId_fkey'],
+        ['document_requirement_refs', 'document_requirement_refs_stageTemplateId_fkey'],
+        ['document_requirement_refs', 'document_requirement_refs_documentTypeId_fkey'],
+      ],
+    },
+    async preflight(c) {
+      const blockers = [];
+      for (const t of ['job_types', 'job_ads', 'stage_templates', 'document_types']) {
+        if (!(await tableExists(c, t))) blockers.push({ code: 'DEPENDENCY_MISSING', object: t });
+      }
+      // Rows already present (a partial earlier attempt) must satisfy the CHECK.
+      // (only when its columns are there: another shape is reported by the
+      // executor's definition comparison, not by an error here).
+      const cols = ['sourceKind', 'jobTypeId', 'jobAdId', 'stageTemplateId', 'resolution', 'documentTypeId'];
+      let shaped = await tableExists(c, 'document_requirement_refs');
+      for (const k of cols) if (shaped && !(await columnExists(c, 'document_requirement_refs', k))) shaped = false;
+      if (shaped) {
+        const bad = await one(c, `SELECT count(*)::int n FROM "document_requirement_refs"
+          WHERE "sourceKind" NOT IN ('JOB_TYPE','JOB_AD','STAGE_TEMPLATE') OR num_nonnulls("jobTypeId","jobAdId","stageTemplateId") <> 1
+             OR "resolution" NOT IN ('RESOLVED','TYPE_DELETED','UNRESOLVED','AMBIGUOUS','MALFORMED')
+             OR (("resolution" IN ('RESOLVED','TYPE_DELETED')) <> ("documentTypeId" IS NOT NULL))`);
+        if (bad.n) blockers.push({ code: 'REFS_VIOLATE_CHECK', object: 'document_requirement_refs', count: bad.n });
+      }
+      return blockers;
+    },
+  },
 };
