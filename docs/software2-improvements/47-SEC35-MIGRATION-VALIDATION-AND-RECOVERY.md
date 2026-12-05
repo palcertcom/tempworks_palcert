@@ -39,7 +39,7 @@
 
 1. **Preflight (read-only):** `node scripts/saas/sec35/attendance-lock-preflight.mjs --db=<url> --out=preflight-before.json`. Any blocker → stop.
 2. **Maintenance window:** stop attendance writes, or accept that they wait on the table lock.
-3. **Apply:** run `migration.sql` as one script, for example `psql -v ON_ERROR_STOP=1 -1 -f migration.sql`, or `prisma migrate deploy` where the migration chain is in use. If it reports `SEC-35 migration refused before any change`, nothing changed: go back to step 1.
+3. **Apply:** run `migration.sql` as one script **without** psql's `-1` / `--single-transaction` option, for example `psql -v ON_ERROR_STOP=1 -f migration.sql`, or `prisma migrate deploy` where the migration chain is in use. The file has its own `BEGIN` … `COMMIT`, so it is already one transaction. (Corrected in Phase 4, REV-057: the earlier example used `-1`. psql would then wrap the file in an outer transaction, the file's own `COMMIT` would end it early, and psql's final `COMMIT` would only warn. The example did not give the single transaction it suggested.) If it reports `SEC-35 migration refused before any change`, nothing changed: go back to step 1.
 4. **Verify:**
    - `SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'attendance_locked_periods'` shows exactly the three `*_uq` partial unique indexes, the primary key and the non-unique indexes.
    - The row count and a content hash equal the preflight values.
@@ -75,9 +75,16 @@ Further evidence:
 |---|---|
 | Migration refused (guard, `23505`) | Nothing changed. Run the preflight, decide remediation (BD-09 / BD-41), retry later. |
 | Migration failed in verification (`P0001`) | Rolled back; nothing changed. Inspect the named index (a pre-existing object with that name) and fix it under the operation's authorization. |
-| A problem with a new unique index after commit | Run `migration.down.sql` (drops only the three new unique indexes). Lock uniqueness is then enforced only by the application, under its advisory lock. Enforcement is unaffected: any matching employee lock blocks writes. Re-apply `migration.sql` once fixed (R1 shows that it re-applies). |
+| A problem with a new unique index after commit | **First put the system into maintenance mode:** no lock or unlock requests, no attendance writes, and no other application instance or job that writes `attendance_locked_periods` (Phase 4 correction, REV-057). Only then run `migration.down.sql` (drops only the three new unique indexes; it has its own `BEGIN` … `COMMIT`; run it with `psql -v ON_ERROR_STOP=1 -f migration.down.sql`, **without** `-1`). While the indexes are absent, uniqueness rests only on the current application's advisory locks. Any other writer, such as an older release, a script or a direct insert, could create duplicate rows unchecked. Enforcement itself is unaffected: any matching lock blocks writes. Re-apply `migration.sql` (R1 shows that it re-applies), run the preflight (zero blockers), and **only then** leave maintenance mode. |
 | Application problem after deploy | Fix forward. **Do not** roll back to a pre-SEC-35 application release: it would restore the cross-tenant lock paths (`44` §1). **Do not** recreate any pre-SEC-35 unique (`UNIQUE(tenantId, year, month)`, the NULL-tenant `UNIQUE(year, month)`, `UNIQUE(year, month)`). Each of them lets one tenant or employee block another. |
 | Data loss suspected | Restore from the pre-operation backup (pre-condition §3). The migration itself changes no rows (U1–U3 hashes). |
+
+### 6.1 Phase 4 corrections (REV-057)
+
+- §4 step 3 and §6: psql's `-1` option is no longer recommended for `migration.sql` or `migration.down.sql`. Each file has its own transaction.
+- §6: maintenance mode is required **before** the unique indexes are removed, and lasts until they are back and verified.
+- Phase 4 adds a further, independent migration (`saas_tw006_contract_termination_document`, see `52`). The same rules apply: no `-1`, and maintenance mode before any recovery script that removes a constraint.
+- The SQL files of this migration are unchanged. Only the guidance was corrected.
 
 ## 7. Status
 

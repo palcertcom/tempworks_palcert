@@ -1,6 +1,7 @@
 import {
   Injectable, NotFoundException, BadRequestException, ConflictException, ForbiddenException, Logger, Optional, Inject, forwardRef, HttpException,
 } from '@nestjs/common';
+import { guardAttendanceRecordMutation } from '../attendance/payroll-lock.enforcement';
 import { expiredWhere, expiringSoonWhere, validWhere } from './document-expiry';
 import AdmZip = require('adm-zip');
 import { PrismaService } from '../prisma/prisma.service';
@@ -948,15 +949,22 @@ export class DocumentsService {
     try { await this.storage.deleteNow(locator); } catch { /* best effort; reported by the orphan inventory */ }
   }
 
-  // ── Authenticated upload ───────────────────────────────────────────────────
-
-  async create(
-    dto: CreateDocumentDto,
-    file: Express.Multer.File,
-    caller: DocumentCaller,
-    opts?: { skipContractSync?: boolean },
-  ) {
-    const uploadedById = this.requireUser(caller).userId;
+  /**
+   * Phase 4 (REV-058) — the three steps of an authenticated upload, exposed
+   * so a caller that must create the document row inside ITS OWN database
+   * transaction (contract termination) uses exactly the same rules as
+   * `create`:
+   *   1. prepareAuthenticatedUpload — type, per-type metadata, upload
+   *      capability and owner attach check, before storage is touched;
+   *   2. storeNewUploadObject — writes the new private object;
+   *   3. insertUploadedDocumentInTx — owner re-checked FOR SHARE and the row
+   *      inserted in the caller's transaction.
+   * If the caller's transaction fails, it must call
+   * `discardUncommittedUploadObject` for the object of step 2 (nothing can
+   * reference it). Existing objects are never deleted.
+   */
+  async prepareAuthenticatedUpload(dto: CreateDocumentDto, caller: DocumentCaller) {
+    this.requireUser(caller);
     const docType = await this.prisma.documentType.findUnique({ where: { id: dto.documentTypeId } }); // @tenant-reviewed: phase220-global
     if (!docType) throw new NotFoundException({ code: 'DOCUMENT.TYPE_NOT_FOUND', message: 'Document type not found' });
 
@@ -975,8 +983,10 @@ export class DocumentsService {
     // the service too (indirect paths such as contract-with-document).
     await this.access.assertCapability(caller, 'upload', dto.entityType);
     await this.access.assertCanAttach(caller, dto.entityType, dto.entityId);
+    return docType;
+  }
 
-    const entityName  = await this.resolveEntityName(dto.entityType, dto.entityId);
+  async storeNewUploadObject(dto: CreateDocumentDto, docType: { name: string }, file: Express.Multer.File): Promise<string> {
     const safeDocType = this.sanitize(docType.name) || 'Others';
     const upload = await this.storage.uploadFile(file.buffer, {
       keyPrefix: `documents/${dto.entityType}/${dto.entityId}/${safeDocType}`,
@@ -984,41 +994,75 @@ export class DocumentsService {
       originalName: file.originalname,
       inline: file.mimetype === 'application/pdf' || file.mimetype.startsWith('image/'),
     });
-    const fileUrl = upload.url;
+    return upload.url;
+  }
+
+  async insertUploadedDocumentInTx(tx: any, dto: CreateDocumentDto, file: Express.Multer.File, fileUrl: string, caller: DocumentCaller) {
+    const uploadedById = this.requireUser(caller).userId;
+    const owner = await this.access.assertCanAttach(caller, dto.entityType, dto.entityId, tx, true);
+    // Phase 4 (BD-41-B, REV-055): uploading a supporting document to an
+    // attendance record of a locked payroll month is an attendance change.
+    if (dto.entityType === 'ATTENDANCE') await guardAttendanceRecordMutation(tx, dto.entityId);
+    const ownerTenantId = owner.tenantId ?? null;
+    const docId = await this.documentIdService.generate(dto.entityId, dto.entityType, dto.documentTypeId, tx);
+    return tx.document.create({
+      data: {
+        docId,
+        name:           dto.name,
+        documentTypeId: dto.documentTypeId,
+        entityType:     dto.entityType as any,
+        entityId:       dto.entityId,
+        fileUrl,
+        mimeType:  file.mimetype,
+        fileSize:  file.size,
+        status:    'PENDING',
+        issueDate:      dto.issueDate      ? new Date(dto.issueDate)   : undefined,
+        expiryDate:     dto.expiryDate     ? new Date(dto.expiryDate)  : undefined,
+        issuer:         dto.issuer,
+        issueCountry:   (dto as any).issueCountry,
+        documentNumber: dto.documentNumber,
+        notes:          dto.notes,
+        uploadedById,
+        tenantId: ownerTenantId,
+      },
+      include: this.docInclude,
+    });
+  }
+
+  /** Phase 4 (REV-058): remove an object created by THIS request whose
+   *  database transaction failed. Never used for existing objects. */
+  async discardUncommittedUploadObject(locator: string): Promise<void> {
+    await this.discardNewObject(locator);
+  }
+
+  // ── Authenticated upload ───────────────────────────────────────────────────
+
+  async create(
+    dto: CreateDocumentDto,
+    file: Express.Multer.File,
+    caller: DocumentCaller,
+    opts?: { skipContractSync?: boolean },
+  ) {
+    const uploadedById = this.requireUser(caller).userId;
+    const docType = await this.prepareAuthenticatedUpload(dto, caller);
+    const entityName = await this.resolveEntityName(dto.entityType, dto.entityId);
+    const fileUrl = await this.storeNewUploadObject(dto, docType, file);
 
     // Documents inherit tenant from their owning entity (Employee, Applicant,
     // etc.) — NOT from whichever tenant the uploader was active on, and
     // never from a caller fallback (SEC-13). The owner is re-checked FOR
     // SHARE inside the transaction so a concurrent owner reassignment
     // cannot slip between the decision and the insert (3.6).
-    let ownerTenantId: string | null = null;
-    const doc = await this.legacyPrisma.$transaction(async (tx) => {
-      const owner = await this.access.assertCanAttach(caller, dto.entityType, dto.entityId, tx, true);
-      ownerTenantId = owner.tenantId ?? null;
-      const docId = await this.documentIdService.generate(dto.entityId, dto.entityType, dto.documentTypeId, tx);
-      return tx.document.create({
-        data: {
-          docId,
-          name:           dto.name,
-          documentTypeId: dto.documentTypeId,
-          entityType:     dto.entityType as any,
-          entityId:       dto.entityId,
-          fileUrl,
-          mimeType:  file.mimetype,
-          fileSize:  file.size,
-          status:    'PENDING',
-          issueDate:      dto.issueDate      ? new Date(dto.issueDate)   : undefined,
-          expiryDate:     dto.expiryDate     ? new Date(dto.expiryDate)  : undefined,
-          issuer:         dto.issuer,
-          issueCountry:   (dto as any).issueCountry,
-          documentNumber: dto.documentNumber,
-          notes:          dto.notes,
-          uploadedById,
-          tenantId: ownerTenantId,
-        },
-        include: this.docInclude,
-      });
-    });
+    let doc: any;
+    try {
+      doc = await this.legacyPrisma.$transaction(async (tx) => this.insertUploadedDocumentInTx(tx, dto, file, fileUrl, caller));
+    } catch (e) {
+      // Phase 4: the object was created by this request and nothing
+      // references it, so it is removed (as in the public upload path).
+      await this.discardNewObject(fileUrl);
+      throw e;
+    }
+    const ownerTenantId: string | null = doc.tenantId ?? null;
 
     // @tenant-reviewed: phase230-audit-log-pilot
     await this.tenantAuditLog.write({

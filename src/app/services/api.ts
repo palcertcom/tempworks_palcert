@@ -2144,6 +2144,11 @@ export interface ContractRecord {
   notes?: string | null;
   documentId?: string | null;
   document?: { id: string; docId?: string | null; name: string; hasFile?: boolean; documentTypeId?: string } | null;
+  documentLinkStatus?: 'OK' | 'UNAVAILABLE';
+  // Phase 4 (TW-006-SCHEMA): the independent termination document.
+  terminationDocumentId?: string | null;
+  terminationDocument?: { id: string; docId?: string | null; name: string; documentTypeId?: string; status?: string } | null;
+  terminationDocumentLinkStatus?: 'OK' | 'UNAVAILABLE';
   createdBy?: { id: string; firstName: string; lastName: string } | null;
   createdAt: string;
   updatedAt: string;

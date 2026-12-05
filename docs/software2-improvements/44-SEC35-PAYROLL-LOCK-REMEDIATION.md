@@ -77,7 +77,7 @@ Finance transactions do not consult attendance locks; whether they should is pen
 - **Fail closed:**
   - A lock-state lookup error refuses the write (503 `ATTENDANCE.LOCK_STATE_UNAVAILABLE`), and nothing is written.
   - Any employee lock blocks writes, whatever its tenant stamp.
-- **Unchanged (pending BD-41):** a tenant-wide record still does not block individual entries. The UI describes it as it behaves.
+- **Superseded in Phase 4 (BD-41-B, approved 2026-12-05):** a tenant-wide record now blocks every attendance change for every employee whose authoritative tenant is the lock's tenant. It never affects another tenant. The effective policy, the advisory-lock order and the tests are in `48` §A2. Before Phase 4 a tenant-wide record did not block individual entries (Phase 2C #33). Historical global-lock semantics and attribution, and how finance relates to payroll locks, remain pending (BD-41 remainder).
 
 ## 5. Schema changes
 
@@ -327,7 +327,7 @@ Also covered: refused duplicates (D1), a wrong index definition (W1), idempotenc
 
 1. Run the read-only preflight against production, under a separate authorization.
 2. Resolve any blockers under an approved remediation decision (BD-09 / BD-41).
-3. Apply the migration in a maintenance window, following `47` §4.
+3. Apply the migration in a maintenance window, following `47` §4. Run it without psql's `-1` option; the file is already one transaction (REV-057).
 4. Verify after the migration (`47` §4.4).
 5. Deploy the application version that contains SEC-35. It must not run against the old index shape for longer than the window.
 6. Monitor: 409 `PERIOD_ALREADY_LOCKED`, 503 `LOCK_STATE_UNAVAILABLE`, and any refused migration.
@@ -337,7 +337,7 @@ Also covered: refused duplicates (D1), a wrong index definition (W1), idempotenc
 See `47` §6. In short:
 
 - If the migration refuses, nothing has changed; investigate with the preflight.
-- If a problem is found afterwards, the recovery script removes only the new unique indexes and never restores a cross-tenant unique.
+- If a problem is found afterwards, first enter maintenance mode: no lock changes, no attendance writes and no other writer of `attendance_locked_periods`. Then run the recovery script. It removes only the new unique indexes and never restores a cross-tenant unique. Run it without psql's `-1` option, because the script has its own transaction. Re-apply the migration and verify it before leaving maintenance mode (Phase 4 correction, REV-057; `47` §6.1).
 - The application is **not** rolled back to a pre-SEC-35 version, because that would restore the cross-tenant lock paths.
 
 ## 14. Release-blocker status

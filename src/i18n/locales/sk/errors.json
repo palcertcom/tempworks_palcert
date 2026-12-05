@@ -215,7 +215,9 @@
     "DOCUMENT_NOT_LINKABLE": "Vybraný dokument nepatrí tomuto zamestnancovi.",
     "TERMINATION_TYPE_REQUIRED": "Vyberte typ dokumentu pre dokument o ukončení – nie je nakonfigurovaný žiadny typ ukončenia.",
     "TERMINATION_TYPE_INVALID": "Typ dokumentu o ukončení musí byť aktívny typ, ktorý nie je typom zmluvy.",
-    "END_BEFORE_START": "Dátum ukončenia nemôže byť pred začiatkom zmluvy."
+    "END_BEFORE_START": "Dátum ukončenia nemôže byť pred začiatkom zmluvy.",
+    "TERMINATION_ALREADY_RECORDED": "Pre túto zmluvu je už zaznamenaný dokument o ukončení.",
+    "DOCUMENT_IS_TERMINATION": "Dokument o ukončení nemožno prepojiť ako zmluvný dokument."
   },
   "compliance": {
     "ALERT_NOT_FOUND": "Upozornenie na súlad sa nenašlo."

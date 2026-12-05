@@ -419,12 +419,14 @@ function BulkFillModal({
 // ─── Lock Period Modal ────────────────────────────────────────────────────────
 
 function LockPeriodModal({
-  open, onClose, year, month, isLocked, lockId, employeeId, employeeName, tenantWideLocked, manageable = true, onChanged,
+  open, onClose, year, month, isLocked, lockId, employeeId, employeeName, tenantWideLocked, lockedTenantWide = false, manageable = true, onChanged,
 }: {
   open: boolean; onClose: () => void; year: number; month: number;
   isLocked: boolean; lockId?: string; employeeId?: string; employeeName?: string;
-  /** A tenant-wide lock record exists for the month (it does not block entries). */
+  /** A tenant-wide lock exists for the employee's tenant and month. */
   tenantWideLocked?: boolean;
+  /** Phase 4 (BD-41-B): the active lock is the tenant-wide one (it blocks every employee of the tenant). */
+  lockedTenantWide?: boolean;
   /** SEC-35: false when the server says this tenant may not remove the lock (CONFLICT). */
   manageable?: boolean;
   onChanged: () => void;
@@ -491,8 +493,10 @@ function LockPeriodModal({
               </div>
             ) : (
               <>
-                <div className="text-xs px-2 py-1 rounded bg-blue-50 text-blue-800 border border-blue-200">
-                  {t('attendance.lock.employeeOnly', { name, defaultValue: 'This period is locked for {{name}} only.' })}
+                <div className="text-xs px-2 py-1 rounded bg-blue-50 text-blue-800 border border-blue-200" data-testid="lock-scope-notice">
+                  {lockedTenantWide
+                    ? t('attendance.lock.tenantWideActive', { defaultValue: 'This period is locked for every employee of the organisation. Unlocking reopens it for all of them.' })
+                    : t('attendance.lock.employeeOnly', { name, defaultValue: 'This period is locked for {{name}} only.' })}
                 </div>
                 <p className="text-muted-foreground">
                   {t('attendance.lock.unlockHelp', { defaultValue: 'Unlocking allows attendance for this month to be edited again. Use only when you need to correct payroll data after the period was sealed.' })}
@@ -506,7 +510,7 @@ function LockPeriodModal({
               </p>
               {tenantWideLocked && (
                 <div className="text-xs px-2 py-1 rounded bg-amber-50 text-amber-800 border border-amber-200">
-                  {t('attendance.lock.tenantWideNotice', { defaultValue: 'A tenant-wide lock is recorded for this month. It does not block individual attendance entries; lock the employee to seal their month.' })}
+                  {t('attendance.lock.tenantWideNotice', { defaultValue: 'A tenant-wide lock blocks attendance changes for every employee of this organisation for the month.' })}
                 </div>
               )}
               {employeeId && (
@@ -808,6 +812,10 @@ export function AttendanceSheet({ employeeId: propEmployeeId, hideBackButton = f
   const [loading, setLoading] = useState(true);
 
   const [lockedPeriods, setLockedPeriods] = useState<any[]>([]);
+  // Phase 4 (BD-41-B): effective lock state computed by the server with the
+  // same policy as the writes (employee lock, or tenant-wide lock of the
+  // employee's tenant).
+  const [payrollLocks, setPayrollLocks] = useState<Array<{ year: number; month: number; scope: 'EMPLOYEE' | 'TENANT'; lockId: string }>>([]);
 
   const [editRecord, setEditRecord] = useState<any>(null);
   const [editDate, setEditDate] = useState('');
@@ -863,6 +871,7 @@ export function AttendanceSheet({ employeeId: propEmployeeId, hideBackButton = f
       setRecords(result?.records ?? []);
       setSummary(result?.summary ?? {});
       setLockedPeriods(locks ?? []);
+      setPayrollLocks(Array.isArray(result?.payrollLocks) ? result.payrollLocks : []);
     } catch (err: any) {
       toast.error(err?.message || 'Failed to load attendance');
     } finally {
@@ -1101,16 +1110,21 @@ export function AttendanceSheet({ employeeId: propEmployeeId, hideBackButton = f
   const recordByDate = (date: string) =>
     records.find((r) => r.date?.slice(0, 10) === date);
 
-  // Locks are per employee (Phase 2C #33). A tenant-wide lock record does
-  // not block this employee's entries — the backend applies the same policy
-  // (what tenant-wide locks should block is still pending, BD-41).
+  // Phase 4 (BD-41-B): a month is locked for this employee when the
+  // employee is locked OR the employee's tenant has a tenant-wide lock —
+  // the state comes from the server (same policy as the writes).
   // SEC-35: the server lists only locks this tenant may see; `manageable`
   // is false for a lock recorded under another tenant (CONFLICT), which is
   // still enforced but can only be removed by a platform administrator.
-  const employeeLock = lockedPeriods.find((p: any) => p.year === year && p.month === month && p.employeeId === id);
-  const tenantWideLock = lockedPeriods.find((p: any) => p.year === year && p.month === month && !p.employeeId);
-  const isLocked = !!employeeLock;
-  const lockManageable = !employeeLock || employeeLock.manageable !== false;
+  const effective = payrollLocks.find((p) => p.year === year && p.month === month) ?? null;
+  const employeeLock = lockedPeriods.find((p: any) => p.year === year && p.month === month && p.employeeId === id)
+    ?? (effective?.scope === 'EMPLOYEE' ? { id: effective.lockId, manageable: false } : undefined);
+  const tenantWideLock = effective?.scope === 'TENANT'
+    ? (lockedPeriods.find((p: any) => p.id === effective.lockId) ?? { id: effective.lockId, manageable: false })
+    : undefined;
+  const isLocked = !!employeeLock || !!tenantWideLock;
+  const activeLock: any = employeeLock ?? tenantWideLock;
+  const lockManageable = !activeLock || activeLock.manageable !== false;
   const periodLabel = `${MONTH_NAMES[month - 1]} ${year}`;
 
   // ── Render ─────────────────────────────────────────────────────────────────────
@@ -1154,9 +1168,11 @@ export function AttendanceSheet({ employeeId: propEmployeeId, hideBackButton = f
               {isLocked && (
                 <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200 ms-2">
                   <Lock className="w-3 h-3 me-1" />
-                  {lockManageable
-                    ? t('attendance.lock.badgeEmployee', { defaultValue: 'Locked (this employee)' })
-                    : t('attendance.lock.badgeReadOnly', { defaultValue: 'Locked (read-only)' })}
+                  {!employeeLock && tenantWideLock
+                    ? t('attendance.lock.badgeTenant', { defaultValue: 'Locked (whole organisation)' })
+                    : lockManageable
+                      ? t('attendance.lock.badgeEmployee', { defaultValue: 'Locked (this employee)' })
+                      : t('attendance.lock.badgeReadOnly', { defaultValue: 'Locked (read-only)' })}
                 </Badge>
               )}
             </CardTitle>
@@ -1769,10 +1785,11 @@ export function AttendanceSheet({ employeeId: propEmployeeId, hideBackButton = f
         year={year}
         month={month}
         isLocked={isLocked}
-        lockId={employeeLock?.id}
+        lockId={activeLock?.id}
         employeeId={id}
         employeeName={fullName}
         tenantWideLocked={!!tenantWideLock}
+        lockedTenantWide={!employeeLock && !!tenantWideLock}
         manageable={lockManageable}
         onChanged={fetchData}
       />

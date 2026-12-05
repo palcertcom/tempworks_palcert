@@ -584,6 +584,8 @@
     },
     "contracts": {
       "terminationDocHelp": "Saved as a separate employee document (pending verification). The contract keeps its original contract document.",
+      "contractDocLabel": "Contract document",
+      "terminationDocLabel": "Termination document",
       "terminationDocType": "Termination document type",
       "terminationDocTypeAuto": "Configured termination type"
     }
@@ -3877,7 +3879,9 @@
       "conflictNotice": "This lock was recorded under another organisation and cannot be removed here. It still protects this employee's attendance. Contact a platform administrator.",
       "unlockHelp": "Unlocking allows attendance for this month to be edited again. Use only when you need to correct payroll data after the period was sealed.",
       "lockHelp": "Locking prevents any further additions, edits or deletions of this employee's attendance for this month. Use it after payroll is finalized.",
-      "tenantWideNotice": "A tenant-wide lock is recorded for this month. It does not block individual attendance entries; lock the employee to seal their month.",
+      "tenantWideNotice": "A tenant-wide lock blocks attendance changes for every employee of this organisation for the month.",
+      "badgeTenant": "Locked (whole organisation)",
+      "tenantWideActive": "This period is locked for every employee of the organisation. Unlocking reopens it for all of them.",
       "tenantWideOption": "Record a tenant-wide lock instead",
       "tenantWideOptionHint": "Leave unchecked to lock only {{name}} for {{period}}.",
       "reason": "Reason (optional)",

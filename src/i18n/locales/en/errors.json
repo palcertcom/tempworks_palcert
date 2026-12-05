@@ -215,7 +215,9 @@
     "DOCUMENT_NOT_LINKABLE": "The selected document does not belong to this employee.",
     "TERMINATION_TYPE_REQUIRED": "Choose a document type for the termination document — no termination document type is configured.",
     "TERMINATION_TYPE_INVALID": "The termination document type must be an active type that is not a contract type.",
-    "END_BEFORE_START": "The end date cannot be before the contract start date."
+    "END_BEFORE_START": "The end date cannot be before the contract start date.",
+    "TERMINATION_ALREADY_RECORDED": "A termination document is already recorded for this contract.",
+    "DOCUMENT_IS_TERMINATION": "The termination document cannot be linked as the contract document."
   },
   "compliance": {
     "ALERT_NOT_FOUND": "Compliance alert not found."

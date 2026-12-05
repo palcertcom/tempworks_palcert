@@ -102,6 +102,29 @@ export class TenantAuditLogService {
     }
   }
 
+  /**
+   * Phase 4 (REV-056, REV-058) — write the audit row INSIDE the caller's
+   * transaction. Unlike `write`, it does not swallow errors: an audit row
+   * that cannot be written aborts the transaction, so the audited change is
+   * never committed without its record. Tenant attribution follows `write`.
+   */
+  async writeInTx(tx: { auditLog: { create: (args: any) => Promise<unknown> } }, input: TenantAuditLogInput): Promise<void> {
+    const resolvedTenantId = this.resolveTenantId(input.tenantId ?? null);
+    await tx.auditLog.create({
+      data: {
+        userId: input.userId ?? undefined,
+        userEmail: input.userEmail ?? undefined,
+        action: input.action,
+        entity: input.entity,
+        entityId: input.entityId,
+        changes: (input.changes ?? undefined) as any,
+        ipAddress: input.ipAddress ?? undefined,
+        userAgent: input.userAgent ?? undefined,
+        ...(resolvedTenantId ? { tenantId: resolvedTenantId } : {}),
+      },
+    });
+  }
+
   /** Resolve the tenantId to stamp: explicit arg wins, then the ALS
    *  frame, then null. Pure helper, used by `write` and `decide`. */
   private resolveTenantId(explicit: string | null): string | null {

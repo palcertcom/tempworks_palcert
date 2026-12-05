@@ -25,6 +25,9 @@ import {
   lockAttribution, lockScopeOf, tenantMayManage, employeeMonthLockKey, monthOf, distinctMonths,
   LockAttribution,
 } from './attendance-lock.policy';
+import {
+  assertAttendanceMonthWritable, effectiveMonthLocks, lockStateUnavailableError, takeAttendanceKeys, takeTenantLockKey,
+} from './payroll-lock.enforcement';
 
 // ── Calculation rules (Phase 3 #29) ───────────────────────────────────────────
 
@@ -318,9 +321,13 @@ export class AttendanceService {
     }
   }
 
-  private async assertEmployeeMonthUnlocked(db: any, employeeId: string, year: number, month: number): Promise<void> {
-    const rows = await this.employeeMonthLocks(db, employeeId, year, month);
-    if (rows.length > 0) throw AttendanceService.periodLocked(year, month);
+  /**
+   * Phase 4 (BD-41-B, REV-055): the ONE effective lock check of every
+   * attendance write — employee lock (any stamp) or a tenant-wide lock of
+   * the employee's authoritative tenant. See payroll-lock.enforcement.ts.
+   */
+  private async assertEmployeeMonthUnlocked(db: any, employeeId: string, ownerTenantId: string | null, year: number, month: number): Promise<void> {
+    await assertAttendanceMonthWritable(db, employeeId, ownerTenantId, year, month);
   }
 
   /**
@@ -344,13 +351,10 @@ export class AttendanceService {
     mode: 'shared' | 'exclusive',
     fn: (tx: any) => Promise<T>,
   ): Promise<T> {
-    const list = distinctMonths(months);
     return (this.legacyPrisma as any).$transaction(async (tx: any) => {
-      for (const m of list) {
-        const key = employeeMonthLockKey(employeeId, m.year, m.month);
-        if (mode === 'shared') await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${key}, 0))`;
-        else await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
-      }
+      // Phase 4 (BD-41-B): tenant-month keys (shared) first, then the
+      // employee-month keys — the documented order in payroll-lock.enforcement.
+      await takeAttendanceKeys(tx, employeeId, ownerTenantId, months, mode);
       await this.recheckEmployeeOwner(tx, employeeId, ownerTenantId);
       await this.recheckMembership(tx, caller);
       return fn(tx);
@@ -660,10 +664,17 @@ export class AttendanceService {
 
     const summary = this.buildSummaryFromRecords(recordsWithDocs);
 
+    // Phase 4 (BD-41-B): the EFFECTIVE payroll-lock state of every month in
+    // the range, computed with the same policy as the writes (employee lock,
+    // or a tenant-wide lock of the employee's authoritative tenant). Lock
+    // ids only — no foreign reason or identity.
+    const payrollLocks = await this.effectiveLockStates(employeeId, from, to);
+
     return {
       employee,
       records: recordsWithDocs,
       summary,
+      payrollLocks,
       dateRange: {
         from: from.toISOString().split('T')[0],
         to:   to.toISOString().split('T')[0],
@@ -730,7 +741,7 @@ export class AttendanceService {
     const tenantData = Object.keys(pilotTenantData).length ? pilotTenantData : (ownerTenantId ? { tenantId: ownerTenantId } : {});
 
     const record = await this.guardedEmployeeWrite(dto.employeeId, ownerTenantId ?? null, [{ year: lockYear, month: lockMonth }], caller, 'shared', async (tx) => {
-      await this.assertEmployeeMonthUnlocked(tx, dto.employeeId, lockYear, lockMonth);
+      await this.assertEmployeeMonthUnlocked(tx, dto.employeeId, ownerTenantId ?? null, lockYear, lockMonth);
       return tx.attendanceRecord.upsert({ // @tenant-reviewed: phase248-attendance-mutation-pilot (tenantData stamped via pilot scope)
       where: {
         employeeId_date: { employeeId: dto.employeeId, date },
@@ -896,7 +907,7 @@ export class AttendanceService {
     if (dto.notes !== undefined) data.notes = dto.notes;
 
     const updated = await this.guardedEmployeeWrite(existing.employeeId, existing.ownerTenantId ?? null, [{ year: y, month: m }], caller, 'shared', async (tx) => {
-      await this.assertEmployeeMonthUnlocked(tx, existing.employeeId, y, m);
+      await this.assertEmployeeMonthUnlocked(tx, existing.employeeId, existing.ownerTenantId ?? null, y, m);
       const n = await tx.attendanceRecord.updateMany({ where: { id, employeeId: existing.employeeId, date: existing.date }, data }); // @tenant-reviewed: phase247-attendance-mutation-scope
       if (n.count !== 1) throw new NotFoundException(`Attendance record ${id} not found`);
       return tx.attendanceRecord.findUnique({ where: { id } }); // @tenant-reviewed: phase247-attendance-mutation-scope
@@ -914,7 +925,7 @@ export class AttendanceService {
     // Phase 3 (SEC-35): locked-month check and delete in one guarded transaction.
     const { year: y, month: m } = monthOf(new Date(existing.date));
     await this.guardedEmployeeWrite(existing.employeeId, existing.ownerTenantId ?? null, [{ year: y, month: m }], caller, 'shared', async (tx) => {
-      await this.assertEmployeeMonthUnlocked(tx, existing.employeeId, y, m);
+      await this.assertEmployeeMonthUnlocked(tx, existing.employeeId, existing.ownerTenantId ?? null, y, m);
       const n = await tx.attendanceRecord.deleteMany({ where: { id, employeeId: existing.employeeId } }); // @tenant-reviewed: phase247-attendance-mutation-scope
       if (n.count !== 1) throw new NotFoundException(`Attendance record ${id} not found`);
     });
@@ -958,7 +969,7 @@ export class AttendanceService {
     // attendance; removing it follows the same lock policy.
     const { year: ay, month: am } = monthOf(new Date(existing.date));
     await this.guardedEmployeeWrite(existing.employeeId, existing.ownerTenantId ?? null, [{ year: ay, month: am }], caller, 'shared', async (tx) => {
-      await this.assertEmployeeMonthUnlocked(tx, existing.employeeId, ay, am);
+      await this.assertEmployeeMonthUnlocked(tx, existing.employeeId, existing.ownerTenantId ?? null, ay, am);
       await tx.document.update({
         where: { id: documentId },
         data: { deletedAt: new Date(), deletedBy: actorId ?? null },
@@ -1008,7 +1019,7 @@ export class AttendanceService {
     const end = new Date(Date.UTC(year, month, 1));
     // Phase 3 (SEC-35): lock check and reset in one guarded transaction.
     const { count } = await this.guardedEmployeeWrite(employeeId, employee.ownerTenantId ?? null, [{ year, month }], caller, 'shared', async (tx) => {
-      await this.assertEmployeeMonthUnlocked(tx, employeeId, year, month);
+      await this.assertEmployeeMonthUnlocked(tx, employeeId, employee.ownerTenantId ?? null, year, month);
       return tx.attendanceRecord.deleteMany({ // @tenant-reviewed: phase248-attendance-mutation-scope (employee ownership gated above)
         where: { employeeId, date: { gte: start, lt: end } },
       });
@@ -1858,10 +1869,57 @@ export class AttendanceService {
    * pending). A lookup error is NOT "unlocked": it throws
    * ATTENDANCE.LOCK_STATE_UNAVAILABLE (fail closed).
    */
-  async isPeriodLocked(year: number, month: number, employeeId?: string | null): Promise<boolean> {
+  async isPeriodLocked(year: number, month: number, employeeId?: string | null, ownerTenantId?: string | null): Promise<boolean> {
     if (!employeeId) return false;
-    const rows = await this.employeeMonthLocks(this.legacyPrisma, employeeId, year, month);
-    return rows.length > 0;
+    // Phase 4 (BD-41-B): the employee's authoritative tenant, resolved
+    // server-side when the caller does not pass the gate's value.
+    let owner = ownerTenantId;
+    if (owner === undefined) {
+      try {
+        owner = (await this.employeeOwners([employeeId])).get(employeeId)?.owner ?? null;
+      } catch {
+        throw lockStateUnavailableError();
+      }
+    }
+    const n = await effectiveMonthLocks(this.legacyPrisma, employeeId, owner ?? null, year, month);
+    return n.employee + n.tenant > 0;
+  }
+
+  /**
+   * Phase 4 (BD-41-B): effective lock state per month of [from, to] for one
+   * employee — `scope` is EMPLOYEE when an employee lock exists (it takes
+   * precedence for display), TENANT when only the employee's tenant is
+   * locked. Fails closed like the writes.
+   */
+  private async effectiveLockStates(employeeId: string, from: Date, to: Date) {
+    const months: Array<{ year: number; month: number }> = [];
+    for (let y = from.getUTCFullYear(), m = from.getUTCMonth() + 1; y * 100 + m <= to.getUTCFullYear() * 100 + to.getUTCMonth() + 1; m === 12 ? (y++, m = 1) : m++) {
+      months.push({ year: y, month: m });
+      if (months.length > 24) break;
+    }
+    let owner: string | null;
+    try {
+      owner = (await this.employeeOwners([employeeId])).get(employeeId)?.owner ?? null;
+    } catch {
+      throw lockStateUnavailableError();
+    }
+    const out: Array<{ year: number; month: number; scope: 'EMPLOYEE' | 'TENANT'; lockId: string }> = [];
+    for (const m of months) {
+      let rows: Array<{ id: string; employeeId: string | null }>;
+      try {
+        rows = await (this.legacyPrisma as any).attendanceLockedPeriod.findMany({ // @tenant-reviewed: bd41b-lock-enforcement (same predicate as the writes)
+          where: { year: m.year, month: m.month, OR: [{ employeeId }, ...(owner ? [{ employeeId: null, tenantId: owner }] : [])] },
+          select: { id: true, employeeId: true },
+        });
+      } catch {
+        throw lockStateUnavailableError();
+      }
+      const emp = rows.find((r) => r.employeeId);
+      const ten = rows.find((r) => !r.employeeId);
+      if (emp) out.push({ ...m, scope: 'EMPLOYEE', lockId: emp.id });
+      else if (ten) out.push({ ...m, scope: 'TENANT', lockId: ten.id });
+    }
+    return out;
   }
 
   /** The caller's tenant for lock management; platform principals may have none. */
@@ -2000,20 +2058,27 @@ export class AttendanceService {
       if (!callerTenant) {
         throw new ForbiddenException({ code: 'ATTENDANCE.LOCK_TENANT_REQUIRED', message: 'Select a tenant to manage payroll locks' });
       }
-      const db = this.legacyPrisma as any;
-      const existing = await db.attendanceLockedPeriod.findFirst({ where: { tenantId: callerTenant, employeeId: null, year: dto.year, month: dto.month }, select: { id: true } }); // @tenant-reviewed: sec35-lock-create (own tenant)
-      if (existing) throw alreadyLocked();
-      let row: any;
-      try {
-        row = await db.attendanceLockedPeriod.create({ // @tenant-reviewed: sec35-lock-create (stamped with the caller's tenant)
-          data: { year: dto.year, month: dto.month, reason: dto.reason ?? null, lockedById: actorId ?? null, tenantId: callerTenant },
-          include,
-        });
-      } catch (e: any) {
-        if (isUniqueViolation(e)) throw alreadyLocked();
-        throw e;
-      }
-      await this.lockAudit(actorId, 'ATTENDANCE_PERIOD_LOCKED', row.id, callerTenant, { year: dto.year, month: dto.month, scope: 'TENANT' });
+      // Phase 4 (BD-41-B, REV-056): exclusive tenant-month key (serialised
+      // against every attendance write of the tenant's employees for that
+      // month), membership re-check, insert and audit in ONE transaction.
+      const row: any = await (this.legacyPrisma as any).$transaction(async (tx: any) => {
+        await takeTenantLockKey(tx, callerTenant, dto.year, dto.month);
+        await this.recheckMembership(tx, caller);
+        const existing = await tx.attendanceLockedPeriod.findFirst({ where: { tenantId: callerTenant, employeeId: null, year: dto.year, month: dto.month }, select: { id: true } }); // @tenant-reviewed: sec35-lock-create (own tenant)
+        if (existing) throw alreadyLocked();
+        let created: any;
+        try {
+          created = await tx.attendanceLockedPeriod.create({ // @tenant-reviewed: sec35-lock-create (stamped with the caller's tenant)
+            data: { year: dto.year, month: dto.month, reason: dto.reason ?? null, lockedById: actorId ?? null, tenantId: callerTenant },
+            include,
+          });
+        } catch (e: any) {
+          if (isUniqueViolation(e)) throw alreadyLocked();
+          throw e;
+        }
+        await this.lockAudit(actorId, 'ATTENDANCE_PERIOD_LOCKED', created.id, callerTenant, { year: dto.year, month: dto.month, scope: 'TENANT' }, tx);
+        return created;
+      }, { maxWait: 10_000, timeout: 30_000 });
       return this.presentLock(row, { platform, tenantId: callerTenant, attribution: platform ? 'PLATFORM' : 'TENANT' }, new Map());
     }
 
@@ -2030,8 +2095,9 @@ export class AttendanceService {
     const row = await this.guardedEmployeeWrite(employeeId, owner, [{ year: dto.year, month: dto.month }], caller, 'exclusive', async (tx) => {
       const existing = await this.employeeMonthLocks(tx, employeeId, dto.year, dto.month);
       if (existing.length > 0) throw alreadyLocked();
+      let created: any;
       try {
-        return await tx.attendanceLockedPeriod.create({ // @tenant-reviewed: sec35-lock-create (stamped with the employee's owner tenant)
+        created = await tx.attendanceLockedPeriod.create({ // @tenant-reviewed: sec35-lock-create (stamped with the employee's owner tenant)
           data: { year: dto.year, month: dto.month, reason: dto.reason ?? null, lockedById: actorId ?? null, tenantId: owner, employeeId },
           include,
         });
@@ -2039,8 +2105,10 @@ export class AttendanceService {
         if (isUniqueViolation(e)) throw alreadyLocked();
         throw e;
       }
+      // Phase 4 (REV-056): the audit row commits with the lock or not at all.
+      await this.lockAudit(actorId, 'ATTENDANCE_PERIOD_LOCKED', created.id, owner, { year: dto.year, month: dto.month, scope: 'EMPLOYEE', employeeId }, tx);
+      return created;
     });
-    await this.lockAudit(actorId, 'ATTENDANCE_PERIOD_LOCKED', row.id, owner, { year: dto.year, month: dto.month, scope: 'EMPLOYEE', employeeId });
     return this.presentLock(row, { platform, tenantId: owner, attribution: platform ? 'PLATFORM' : 'TENANT' }, new Map());
   }
 
@@ -2093,28 +2161,36 @@ export class AttendanceService {
       auditTenant = callerTenant;
     }
 
+    // Phase 4 (REV-056): removal and its audit row in one transaction.
     const remove = async (tx: any) => {
       const n = await tx.attendanceLockedPeriod.deleteMany({ where: { id: row.id } }); // @tenant-reviewed: sec35-lock-unlock (authorized above)
       if (n.count !== 1) throw notFound();
+      await this.lockAudit(actorId, 'ATTENDANCE_PERIOD_UNLOCKED', id, auditTenant, {
+        year: row.year, month: row.month, scope: lockScopeOf(row), ...(row.employeeId ? { employeeId: row.employeeId } : {}),
+      }, tx);
     };
     if (row.employeeId && employeeOwner) {
       await this.guardedEmployeeWrite(row.employeeId, employeeOwner, [{ year: row.year, month: row.month }], caller, 'exclusive', remove);
     } else {
       await (this.legacyPrisma as any).$transaction(async (tx: any) => {
         if (row.employeeId) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${employeeMonthLockKey(row.employeeId, row.year, row.month)}, 0))`;
+        // Phase 4 (BD-41-B): a tenant-wide lock is removed under its exclusive tenant-month key.
+        else if (row.tenantId) await takeTenantLockKey(tx, row.tenantId, row.year, row.month);
         await this.recheckMembership(tx, caller);
         await remove(tx);
-      });
+      }, { maxWait: 10_000, timeout: 30_000 });
     }
-    await this.lockAudit(actorId, 'ATTENDANCE_PERIOD_UNLOCKED', id, auditTenant, {
-      year: row.year, month: row.month, scope: lockScopeOf(row), ...(row.employeeId ? { employeeId: row.employeeId } : {}),
-    });
     return { message: 'Period unlocked' };
   }
 
   /** Lock audit row with the actor and the lock's tenant stated explicitly. */
-  private async lockAudit(userId: string | undefined, action: string, entityId: string, tenantId: string | null, changes: Record<string, any>): Promise<void> {
-    await this.tenantAuditLog.write({ // @tenant-reviewed: sec35-lock-audit (explicit tenant)
+  /**
+   * Lock audit row with the actor and the lock's tenant stated explicitly.
+   * Phase 4 (REV-056): written in the lock change's own transaction (`tx`);
+   * a failed audit insert rolls the lock change back.
+   */
+  private async lockAudit(userId: string | undefined, action: string, entityId: string, tenantId: string | null, changes: Record<string, any>, tx: any): Promise<void> {
+    await this.tenantAuditLog.writeInTx(tx, { // @tenant-reviewed: sec35-lock-audit (explicit tenant)
       userId,
       action,
       entity: 'AttendanceLockedPeriod',
@@ -2134,7 +2210,7 @@ export class AttendanceService {
    */
   async bulkApply(dto: BulkApplyAttendanceDto, actorId?: string, caller?: any) {
     // Phase 1.3 (SEC-10): tenant + agency gate before any write.
-    await this.findEmployeeForMutationOrFail(dto.employeeId, caller);
+    const gate = await this.findEmployeeForMutationOrFail(dto.employeeId, caller);
 
     // Expand the target date set. Phase 1.3 (SEC-22): every date must be a
     // real calendar date — an invalid one refuses the request (it was
@@ -2172,7 +2248,7 @@ export class AttendanceService {
         // Pre-check for the per-date summary; upsertRecord re-checks inside
         // its guarded transaction. A lookup failure is an error outcome for
         // that date (nothing is written), never "unlocked".
-        if (await this.isPeriodLocked(y, m, dto.employeeId)) {
+        if (await this.isPeriodLocked(y, m, dto.employeeId, gate.ownerTenantId ?? null)) {
           results.push({ date: dateStr, outcome: 'skipped_locked' });
           continue;
         }

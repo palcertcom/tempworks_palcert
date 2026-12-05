@@ -584,6 +584,8 @@
     },
     "contracts": {
       "terminationDocHelp": "Ayrı bir çalışan belgesi olarak kaydedilir (doğrulama bekliyor). Sözleşme kendi orijinal sözleşme belgesini korur.",
+      "contractDocLabel": "Sözleşme belgesi",
+      "terminationDocLabel": "Fesih belgesi",
       "terminationDocType": "Fesih belgesi türü",
       "terminationDocTypeAuto": "Yapılandırılmış fesih türü"
     }
@@ -3883,7 +3885,9 @@
       "conflictNotice": "Bu kilit başka bir kuruluş altında kaydedildi ve burada kaldırılamaz. Bu çalışanın devam kayıtlarını korumaya devam eder. Bir platform yöneticisine başvurun.",
       "unlockHelp": "Kilidi açmak bu ayın devam kayıtlarının yeniden düzenlenmesine izin verir. Yalnızca dönem kapatıldıktan sonra bordro verilerini düzeltmeniz gerektiğinde kullanın.",
       "lockHelp": "Kilitleme, bu çalışanın bu aya ait devam kayıtlarına ekleme, düzenleme veya silme yapılmasını engeller. Bordro kesinleştikten sonra kullanın.",
-      "tenantWideNotice": "Bu ay için kuruluş genelinde bir kilit kayıtlı. Tekil devam girişlerini engellemez; çalışanın ayını kapatmak için çalışanı kilitleyin.",
+      "tenantWideNotice": "Kuruluş genelindeki kilit, bu kuruluşun tüm çalışanlarının o aydaki devam kayıtlarında değişikliği engeller.",
+      "badgeTenant": "Kilitli (tüm kuruluş)",
+      "tenantWideActive": "Bu dönem kuruluşun tüm çalışanları için kilitli. Kilidi açmak dönemi hepsi için yeniden açar.",
       "tenantWideOption": "Bunun yerine kuruluş genelinde kilit kaydet",
       "tenantWideOptionHint": "Yalnızca {{name}} için {{period}} dönemini kilitlemek üzere işaretlemeyin.",
       "reason": "Neden (isteğe bağlı)",

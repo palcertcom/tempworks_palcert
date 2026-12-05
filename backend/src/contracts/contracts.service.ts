@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { Injectable, NotFoundException, BadRequestException, Logger, Inject, Optional, forwardRef } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ConflictException, Logger, Inject, Optional, forwardRef } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
 import { getPilotScope, PilotScope } from '../saas/prisma/tenant-pilot-scope';
@@ -74,6 +74,8 @@ export class ContractsService {
     // presentContracts() before anything is returned.
     return {
       document: { select: { id: true, docId: true, name: true, documentTypeId: true, entityType: true, entityId: true, deletedAt: true } },
+      // Phase 4 (TW-006-SCHEMA): the independent termination document.
+      terminationDocument: { select: { id: true, docId: true, name: true, documentTypeId: true, status: true, entityType: true, entityId: true, deletedAt: true } },
     };
   }
 
@@ -91,23 +93,39 @@ export class ContractsService {
    */
   private async presentContracts(rows: any[], caller: DocumentCaller): Promise<any[]> {
     const verdict = new Map<string, boolean>();
-    for (const r of rows) {
-      const d = r?.document;
-      if (!r?.documentId || verdict.has(r.documentId)) continue;
-      let ok = !!d && !d.deletedAt && d.entityType === 'EMPLOYEE' && d.entityId === r.employeeId;
+    // Phase 4 (TW-006-SCHEMA): the termination-document link is revalidated
+    // exactly like the contract-document link (live, same employee, readable
+    // by the caller); otherwise it is withheld as UNAVAILABLE.
+    const check = async (id: string | null | undefined, d: any, employeeId: string) => {
+      if (!id || verdict.has(id)) return;
+      let ok = !!d && !d.deletedAt && d.entityType === 'EMPLOYEE' && d.entityId === employeeId;
       if (ok) {
-        try { await this.access.authorize(caller, r.documentId, 'read'); } catch { ok = false; }
+        try { await this.access.authorize(caller, id, 'read'); } catch { ok = false; }
       }
-      verdict.set(r.documentId, ok);
+      verdict.set(id, ok);
+    };
+    for (const r of rows) {
+      if (!r) continue;
+      await check(r.documentId, r.document, r.employeeId);
+      await check(r.terminationDocumentId, r.terminationDocument, r.employeeId);
     }
     return rows.map((r) => {
       if (!r) return r;
-      if (!r.documentId) return { ...r, document: null };
-      if (!verdict.get(r.documentId)) {
-        return { ...r, documentId: null, document: null, documentLinkStatus: 'UNAVAILABLE' };
+      let out: any = { ...r };
+      if (!r.documentId) out = { ...out, document: null };
+      else if (!verdict.get(r.documentId)) out = { ...out, documentId: null, document: null, documentLinkStatus: 'UNAVAILABLE' };
+      else {
+        const { id, docId, name, documentTypeId } = r.document;
+        out = { ...out, document: { id, docId, name, documentTypeId }, documentLinkStatus: 'OK' };
       }
-      const { id, docId, name, documentTypeId } = r.document;
-      return { ...r, document: { id, docId, name, documentTypeId }, documentLinkStatus: 'OK' };
+      if (!r.terminationDocumentId) out = { ...out, terminationDocumentId: null, terminationDocument: null };
+      else if (!verdict.get(r.terminationDocumentId)) {
+        out = { ...out, terminationDocumentId: null, terminationDocument: null, terminationDocumentLinkStatus: 'UNAVAILABLE' };
+      } else {
+        const { id, docId, name, documentTypeId, status } = r.terminationDocument;
+        out = { ...out, terminationDocument: { id, docId, name, documentTypeId, status }, terminationDocumentLinkStatus: 'OK' };
+      }
+      return out;
     });
   }
 
@@ -344,17 +362,28 @@ export class ContractsService {
   }
 
   /**
-   * Phase 3 (TW-006, BD-21) — end a contract and, optionally, file the
-   * termination document. The termination document is an independent
-   * Document record of the employee (own id, file, verification status
-   * and audit trail, normal approval policy). The contract keeps its
-   * original contract document: its `documentId` is never touched here.
+   * Phase 4 (TW-006-SCHEMA, REV-058, BD-21) — end a contract and,
+   * optionally, file the termination document, atomically.
    *
-   * A structured contract → termination-document link needs a new
-   * column (see docs/software2-improvements/42 §TW-006). That schema
-   * change is not authorized, so the link is reported as
-   * PENDING_SCHEMA_APPROVAL; the audit entry records the document id for
-   * traceability only and is not used as a relationship.
+   * The termination document is an independent Document of the employee
+   * (own id, file, PENDING verification, normal approval policy). The
+   * contract keeps its original contract document: `documentId` is never
+   * touched here. The new structured link `terminationDocumentId` is set
+   * in the SAME database transaction that inserts the document row,
+   * writes the end date and records the audit rows, so either all of it
+   * is committed or none of it is.
+   *
+   * Order:
+   *   1. validation before any write (access, contract, dates, termination
+   *      type, upload capability / metadata / owner attach);
+   *   2. the new private storage object is written (storage is not
+   *      transactional);
+   *   3. one transaction: employee FOR SHARE, contract FOR UPDATE, re-check,
+   *      refuse a second termination document (409, retry / concurrency
+   *      safe), insert the document, set end date + status + link, audit;
+   *   4. if step 3 fails, the object from step 2 — created by this request
+   *      and referenced by nothing — is removed. Existing objects and
+   *      documents are never removed.
    */
   async endContract(
     employeeId: string, contractId: string, dto: EndContractDto,
@@ -363,49 +392,106 @@ export class ContractsService {
     const actorId = actorIdOf(caller);
     const scope = this.scope();
     await this.assertEmployeeAccess(employeeId, scope, caller);
-    const existing = await (this.prisma as any).employmentContract.findFirst({ // @tenant-reviewed: contracts-pilot-scope
+    const pre = await (this.prisma as any).employmentContract.findFirst({ // @tenant-reviewed: contracts-pilot-scope
       where: { id: contractId, employeeId, deletedAt: null, ...scope.tenantWhere() },
-      select: { id: true, documentId: true, startDate: true },
+      select: { id: true, startDate: true, terminationDocumentId: true },
     });
-    if (!existing) throw new NotFoundException('Contract not found');
-    if (new Date(dto.endDate).getTime() < new Date(existing.startDate).getTime()) {
+    if (!pre) throw new NotFoundException('Contract not found');
+    const endDate = new Date(dto.endDate);
+    if (endDate.getTime() < new Date(pre.startDate).getTime()) {
       throw new BadRequestException({
         code: 'CONTRACT.END_BEFORE_START',
         message: 'The end date cannot be before the contract start date',
       });
     }
 
-    let terminationDocument: { id: string; name: string; status: string; documentTypeId: string } | null = null;
+    let upload: { dto: any; file: Express.Multer.File; locator: string } | null = null;
     if (file) {
       if (!this.documents) throw new BadRequestException('Document upload is not available in this context.');
+      if (pre.terminationDocumentId) throw ContractsService.alreadyRecorded(pre.terminationDocumentId);
       const documentTypeId = await this.resolveTerminationDocumentTypeId(dto.documentTypeId);
-      const doc: any = await this.documents.create(
-        {
-          name: decodeUploadFilename(file.originalname),
-          documentTypeId,
-          entityType: 'EMPLOYEE' as any,
-          entityId: employeeId,
-          issueDate: dto.endDate,
-        } as any,
-        file,
-        caller,
-        { skipContractSync: true },
-      );
-      terminationDocument = { id: doc.id, name: doc.name, status: doc.status, documentTypeId: doc.documentTypeId };
+      const docDto: any = {
+        name: decodeUploadFilename(file.originalname),
+        documentTypeId,
+        entityType: 'EMPLOYEE',
+        entityId: employeeId,
+        issueDate: dto.endDate,
+      };
+      const docType = await this.documents.prepareAuthenticatedUpload(docDto, caller);
+      const locator = await this.documents.storeNewUploadObject(docDto, docType, file);
+      upload = { dto: docDto, file, locator };
     }
 
-    const contract = await this.update(employeeId, contractId, { endDate: dto.endDate }, caller);
-    await this.auditLog(actorId, 'EMPLOYMENT_CONTRACT_ENDED', contractId, {
-      employeeId,
-      endDate: dto.endDate,
-      contractDocumentId: existing.documentId ?? null,
-      terminationDocumentId: terminationDocument?.id ?? null,
-    });
+    let result: { contract: any; terminationDocument: any; contractDocumentId: string | null };
+    try {
+      result = await this.legacyPrisma.$transaction(async (tx) => {
+        await this.assertEmployeeAccessTx(employeeId, caller, tx);
+        const locked: Array<{ id: string }> = await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "employment_contracts"
+          WHERE "id" = ${contractId} AND "employeeId" = ${employeeId} AND "deletedAt" IS NULL FOR UPDATE`);
+        const existing = locked.length ? await (tx as any).employmentContract.findFirst({ // @tenant-reviewed: contracts-pilot-scope (employee tenant gate above, same transaction)
+          where: { id: contractId, employeeId, deletedAt: null, ...scope.tenantWhere() },
+        }) : null;
+        if (!existing) throw new NotFoundException('Contract not found');
+        if (endDate.getTime() < new Date(existing.startDate).getTime()) {
+          throw new BadRequestException({ code: 'CONTRACT.END_BEFORE_START', message: 'The end date cannot be before the contract start date' });
+        }
+        // Retry / concurrency: the row is locked, so a second request that
+        // waited here sees the link written by the first one and stops.
+        if (upload && existing.terminationDocumentId) throw ContractsService.alreadyRecorded(existing.terminationDocumentId);
+
+        let doc: any = null;
+        if (upload) {
+          doc = await this.documents!.insertUploadedDocumentInTx(tx, upload.dto, upload.file, upload.locator, caller);
+        }
+        const data: any = {
+          endDate,
+          status: ContractsService.deriveStatus(new Date(existing.startDate), endDate),
+        };
+        if (doc) data.terminationDocumentId = doc.id;
+        const contract = await (tx as any).employmentContract.update({ // @tenant-reviewed: contracts-pilot-scope (row locked above)
+          where: { id: contractId }, data, include: this.include,
+        });
+        if (doc) {
+          await (tx as any).auditLog.create({ data: {
+            userId: actorId, action: 'UPLOAD', entity: 'Document', entityId: doc.id,
+            changes: { docId: doc.docId, name: upload!.dto.name, entityType: 'EMPLOYEE', entityId: employeeId, terminationOfContractId: contractId } as any,
+            ...(doc.tenantId ? { tenantId: doc.tenantId } : {}),
+          } });
+        }
+        await (tx as any).auditLog.create({ data: {
+          userId: actorId, action: 'EMPLOYMENT_CONTRACT_ENDED', entity: 'EmploymentContract', entityId: contractId,
+          changes: {
+            employeeId,
+            endDate: dto.endDate,
+            previousEndDate: existing.endDate ?? null,
+            contractDocumentId: existing.documentId ?? null,
+            terminationDocumentId: doc?.id ?? existing.terminationDocumentId ?? null,
+          } as any,
+          ...(existing.tenantId ? { tenantId: existing.tenantId } : {}),
+        } });
+        return { contract, terminationDocument: doc, contractDocumentId: existing.documentId ?? null };
+      });
+    } catch (e) {
+      if (upload) await this.documents!.discardUncommittedUploadObject(upload.locator);
+      throw e;
+    }
+
+    await this.refreshEmployeeContractDates(employeeId, actorId);
+    const contract = await this.presentContract(result.contract, caller);
+    const d = result.terminationDocument;
     return {
       contract,
-      terminationDocument,
-      terminationLink: terminationDocument ? 'PENDING_SCHEMA_APPROVAL' : null,
+      terminationDocument: d ? { id: d.id, docId: d.docId, name: d.name, status: d.status, documentTypeId: d.documentTypeId } : null,
+      terminationLink: d ? 'LINKED' : null,
     };
+  }
+
+  private static alreadyRecorded(terminationDocumentId: string) {
+    return new ConflictException({
+      code: 'CONTRACT.TERMINATION_ALREADY_RECORDED',
+      message: 'A termination document is already recorded for this contract',
+      params: { terminationDocumentId },
+    });
   }
 
   async update(employeeId: string, contractId: string, dto: UpdateContractDto, caller: DocumentCaller) {
@@ -423,6 +509,14 @@ export class ContractsService {
       where: { id: contractId, employeeId, deletedAt: null, ...scope.tenantWhere() },
     }) : null;
     if (!existing) throw new NotFoundException('Contract not found');
+    // Phase 4 (TW-006-SCHEMA): the contract document and the termination
+    // document are distinct records (also enforced by a CHECK constraint).
+    if (dto.documentId && existing.terminationDocumentId && dto.documentId === existing.terminationDocumentId) {
+      throw new BadRequestException({
+        code: 'CONTRACT.DOCUMENT_IS_TERMINATION',
+        message: 'The termination document cannot be linked as the contract document',
+      });
+    }
 
     const data: any = {};
     if (dto.startDate !== undefined) data.startDate = new Date(dto.startDate);

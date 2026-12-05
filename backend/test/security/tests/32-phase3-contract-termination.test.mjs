@@ -7,12 +7,10 @@
 //   history are unchanged. Both documents are listed in Documents &
 //   Compliance with the correct owner, tenant and type, and both files are
 //   served only through the protected file route.
-//   A structured contract → termination-document link needs a new column
-//   (schema proposal in docs/software2-improvements/42); that migration is
-//   not authorized, so the relationship is recorded by a decision probe and
-//   TW-006 is not marked VERIFIED.
+//   Phase 4: the structured contract → termination-document link
+//   (TW-006-SCHEMA) is tested in 40-phase4-contract-termination-link.
 import { after, before } from 'node:test';
-import { secTest, decisionProbe, assert, assertOk, violation, need } from '../lib/harness.mjs';
+import { secTest, assert, assertOk, violation, need } from '../lib/harness.mjs';
 import { api, ids, tokenFor, multipart, listOf, containsId, payloadOf } from '../lib/http.mjs';
 import { q, one, closeDb } from '../lib/db.mjs';
 import { p2id, employee, rowOf, codeOf } from '../lib/phase2.mjs';
@@ -103,7 +101,9 @@ secTest('P3-TERM-INDEPENDENT-01', { area: 'documents', sec: ['TW-006'], title: '
   violation('TERMINATION_AUDITED', !!upload, 'the termination document has no audit trail of its own');
   const ended = await one(`SELECT changes FROM audit_logs WHERE action = 'EMPLOYMENT_CONTRACT_ENDED' AND "entityId" = $1 ORDER BY "createdAt" DESC LIMIT 1`, [c.id]);
   violation('END_AUDITED', ended?.changes?.terminationDocumentId === term.id && ended?.changes?.contractDocumentId === originalId, 'contract end audit entry missing or incomplete');
-  assert.equal(body.terminationLink, 'PENDING_SCHEMA_APPROVAL');
+  // Phase 4 (TW-006-SCHEMA): the link is now structured (tests 40-*).
+  assert.equal(body.terminationLink, 'LINKED');
+  violation('STRUCTURED_LINK', contract.terminationDocumentId === term.id, 'contract does not link the termination document');
   ctx.note(`contract ${c.id} keeps ${originalId}; termination ${term.id}`);
   P.FIRST = { contractId: c.id, originalId, terminationId: term.id };
 });
@@ -197,20 +197,6 @@ secTest('P3-TERM-HISTORICAL-01', { area: 'documents', sec: ['TW-006'], title: 'e
   violation('CONTRACT_DOCUMENT_PRESERVED', (await rowOf('employment_contracts', c.id)).documentId === c.documentId, 'contract link changed');
 });
 
-decisionProbe('P3-TERM-LINK-SCHEMA', {
-  area: 'documents', decision: 'BD-21', sec: ['TW-006'],
-  title: 'contract history link to the termination document (needs an additive column; migration not authorized)',
-  alternatives: {
-    'blocked-pending-schema': 'the contract record carries no termination-document reference; the termination document is reachable from D&C and the profile only',
-    'linked': 'the contract response references the termination document',
-  },
-}, async (ctx) => {
-  need(P.FIRST, 'P3-TERM-INDEPENDENT-01 did not run');
-  const cols = await q(`SELECT column_name FROM information_schema.columns WHERE table_name = 'employment_contracts' AND column_name ILIKE '%terminat%'`);
-  const hist = listOf(await api('GET', `/employees/${P.EA}/contracts`, { token: await A() }));
-  const row = hist.find((c) => c.id === P.FIRST.contractId);
-  const linked = JSON.stringify(row ?? {}).includes(P.FIRST.terminationId);
-  const observed = linked ? 'linked' : 'blocked-pending-schema';
-  ctx.note(`termination columns: ${cols.length}; contract response references termination document: ${linked}`);
-  return observed;
-});
+// Phase 4: the decision probe P3-TERM-LINK-SCHEMA was converted into the
+// behavioural tests P4-TERM-* in 40-phase4-contract-termination-link.test.mjs
+// (TW-006-SCHEMA approved 2026-12-05).

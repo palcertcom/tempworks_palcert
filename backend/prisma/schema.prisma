@@ -530,6 +530,12 @@ model EmploymentContract {
   status       String    @default("ACTIVE")
   /// The source/attached contract Document, when derived from an upload.
   documentId   String?
+  /// Phase 4 (TW-006-SCHEMA, BD-21): the independent termination Document
+  /// filed when the contract was ended. Never the contract document itself
+  /// (CHECK constraint in migration saas_tw006_contract_termination_document)
+  /// and never shared between contracts (unique). Set only by the
+  /// end-contract flow; historical contracts stay NULL (no automatic linking).
+  terminationDocumentId String? @unique
   notes        String?
   /// MANUAL | DOCUMENT — provenance of the row.
   source       String    @default("MANUAL")
@@ -542,6 +548,7 @@ model EmploymentContract {
 
   employee Employee  @relation("EmployeeContracts", fields: [employeeId], references: [id])
   document Document? @relation("ContractDocument", fields: [documentId], references: [id])
+  terminationDocument Document? @relation("ContractTerminationDocument", fields: [terminationDocumentId], references: [id], onDelete: SetNull)
 
   @@index([employeeId])
   @@index([tenantId])
@@ -848,6 +855,7 @@ model Document {
   renewedFrom      Document?         @relation("DocumentRenewal", fields: [renewedFromId], references: [id])
   renewals         Document[]        @relation("DocumentRenewal")
   employmentContracts EmploymentContract[]         @relation("ContractDocument")
+  terminatedContract  EmploymentContract?          @relation("ContractTerminationDocument")
   // Phase 2.3 entity-keyed denorm. NULL until backfill; remains nullable
   // through Phase 2; promoted to NOT NULL no earlier than Phase 3.
   tenantId         String?

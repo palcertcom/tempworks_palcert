@@ -71,7 +71,17 @@ const col = (table, column) => ({ what: `column ${table}."${column}" exists`, sq
 
 export const AREA_PRECONDITIONS = Object.freeze({
   auth: [t('users'), t('tenant_memberships'), col('users', 'refreshToken')],
-  documents: [t('documents'), col('documents', 'tenantId'), t('employment_contracts')],
+  documents: [t('documents'), col('documents', 'tenantId'), t('employment_contracts'),
+    // Phase 4 (TW-006-SCHEMA): migration saas_tw006_contract_termination_document.
+    col('employment_contracts', 'terminationDocumentId'),
+    { what: 'unique index employment_contracts_terminationDocumentId_key on ("terminationDocumentId")',
+      sql: `SELECT EXISTS (SELECT 1 FROM pg_indexes WHERE tablename = 'employment_contracts' AND indexname = 'employment_contracts_terminationDocumentId_key'
+              AND indexdef LIKE 'CREATE UNIQUE INDEX%' AND regexp_replace(indexdef, '^.* USING btree ', '') = '("terminationDocumentId")') AS ok` },
+    { what: 'FK employment_contracts_terminationDocumentId_fkey -> documents(id) ON DELETE SET NULL',
+      sql: `SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'employment_contracts_terminationDocumentId_fkey' AND contype = 'f'
+              AND confrelid = 'documents'::regclass AND confdeltype = 'n') AS ok` },
+    { what: 'CHECK employment_contracts_termination_not_contract_doc_chk',
+      sql: `SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'employment_contracts_termination_not_contract_doc_chk' AND contype = 'c') AS ok` }],
   employees: [t('employees'), col('employees', 'tenantId'), t('employee_agency_access')],
   workflow: [t('workflows'), t('workflow_stages'), t('workflow_stage_users'), t('candidate_workflow_assignments'), t('candidate_stage_progress'),
     t('candidate_stage_approvals'), t('candidate_stage_notes'), t('employee_workflow_assignments'), t('employee_stage_approvals'), t('stage_templates'), t('employee_stages')],

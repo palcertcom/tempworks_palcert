@@ -215,7 +215,9 @@
     "DOCUMENT_NOT_LINKABLE": "Seçilen belge bu çalışana ait değil.",
     "TERMINATION_TYPE_REQUIRED": "Fesih belgesi için bir belge türü seçin — yapılandırılmış bir fesih türü yok.",
     "TERMINATION_TYPE_INVALID": "Fesih belgesi türü, sözleşme türü olmayan etkin bir tür olmalıdır.",
-    "END_BEFORE_START": "Bitiş tarihi sözleşme başlangıç tarihinden önce olamaz."
+    "END_BEFORE_START": "Bitiş tarihi sözleşme başlangıç tarihinden önce olamaz.",
+    "TERMINATION_ALREADY_RECORDED": "Bu sözleşme için zaten bir fesih belgesi kayıtlı.",
+    "DOCUMENT_IS_TERMINATION": "Fesih belgesi sözleşme belgesi olarak bağlanamaz."
   },
   "compliance": {
     "ALERT_NOT_FOUND": "Uyumluluk uyarısı bulunamadı."

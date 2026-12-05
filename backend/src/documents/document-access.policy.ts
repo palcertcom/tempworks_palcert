@@ -56,6 +56,7 @@
  * does the same with FOR SHARE for reads that must not interleave with a
  * concurrent reassignment (file bytes, contract links).
  */
+import { guardAttendanceRecordMutation } from '../attendance/payroll-lock.enforcement';
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service';
@@ -416,6 +417,12 @@ export class DocumentAccessPolicy {
     return this.prisma.$transaction(async (tx) => {
       const doc = await this.factsOf(tx, id, true);
       const owner = await this.check(tx, caller, id, doc, action, true);
+      // Phase 4 (BD-41-B, REV-055): a supporting document of an attendance
+      // record is part of that month's attendance — every mutating action
+      // on it follows the effective payroll-lock policy, in this transaction.
+      if (doc!.entityType === 'ATTENDANCE' && !READ_ACTIONS.has(action)) {
+        await guardAttendanceRecordMutation(tx, doc!.entityId);
+      }
       return fn(tx, doc!, owner);
     });
   }

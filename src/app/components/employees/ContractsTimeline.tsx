@@ -27,7 +27,7 @@ import {
 import { toast } from 'sonner';
 import { apiError } from '../../../i18n/apiError';
 import { confirm } from '../ui/ConfirmDialog';
-import { Plus, Save, Edit2, Trash2, CalendarRange, Link2, LogOut } from 'lucide-react';
+import { Plus, Save, Edit2, Trash2, CalendarRange, Link2, LogOut, FileX } from 'lucide-react';
 import { formatDate } from '../../../i18n/formatters';
 import { DateInput } from '../ui/date-input';
 
@@ -271,16 +271,41 @@ export function ContractsTimeline({ employeeId, canWrite }: { employeeId: string
                               {t('employees.contracts.fromDocument', { defaultValue: 'Auto from document' })}
                             </Badge>
                           )}
-                          {c.document && (
-                            <Link
-                              to={`/dashboard/documents/${c.document.id}${docNav.suffix}`}
-                              className="inline-flex items-center gap-1 text-blue-600 hover:underline"
-                            >
-                              <Link2 className="w-3 h-3" />
-                              {c.document.name}
-                            </Link>
-                          )}
                         </div>
+                        {/* Phase 4 (TW-006-SCHEMA): the original contract document and the
+                            independent termination document are shown together; each opens the
+                            document page (protected preview and download). */}
+                        {(c.document || c.terminationDocument) && (
+                          <div className="mt-1.5 flex flex-col gap-1 text-xs" data-testid="contract-documents">
+                            {c.document && (
+                              <div className="flex items-center gap-1.5 flex-wrap" data-testid="contract-document">
+                                <span className="text-muted-foreground">{t('employees.contracts.contractDocLabel', { defaultValue: 'Contract document' })}:</span>
+                                <Link
+                                  to={`/dashboard/documents/${c.document.id}${docNav.suffix}`}
+                                  className="inline-flex items-center gap-1 text-blue-600 hover:underline"
+                                >
+                                  <Link2 className="w-3 h-3" />
+                                  {c.document.name}
+                                </Link>
+                              </div>
+                            )}
+                            {c.terminationDocument && (
+                              <div className="flex items-center gap-1.5 flex-wrap" data-testid="termination-document">
+                                <span className="text-muted-foreground">{t('employees.contracts.terminationDocLabel', { defaultValue: 'Termination document' })}:</span>
+                                <Link
+                                  to={`/dashboard/documents/${c.terminationDocument.id}${docNav.suffix}`}
+                                  className="inline-flex items-center gap-1 text-blue-600 hover:underline"
+                                >
+                                  <FileX className="w-3 h-3" />
+                                  {c.terminationDocument.name}
+                                </Link>
+                                {c.terminationDocument.status && (
+                                  <Badge variant="outline" className="text-[10px] uppercase">{c.terminationDocument.status}</Badge>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        )}
                         {c.notes && <p className="text-xs text-muted-foreground mt-1">{c.notes}</p>}
                       </div>
                       {canWrite && (

@@ -584,6 +584,8 @@
     },
     "contracts": {
       "terminationDocHelp": "Wird als eigenes Mitarbeiterdokument gespeichert (Prüfung ausstehend). Der Vertrag behält sein ursprüngliches Vertragsdokument.",
+      "contractDocLabel": "Vertragsdokument",
+      "terminationDocLabel": "Kündigungsdokument",
       "terminationDocType": "Dokumenttyp der Kündigung",
       "terminationDocTypeAuto": "Konfigurierter Kündigungstyp"
     }
@@ -3883,7 +3885,9 @@
       "conflictNotice": "Diese Sperre wurde unter einer anderen Organisation erfasst und kann hier nicht entfernt werden. Sie schützt die Anwesenheit dieses Mitarbeiters weiterhin. Wenden Sie sich an einen Plattformadministrator.",
       "unlockHelp": "Durch das Entsperren kann die Anwesenheit dieses Monats wieder bearbeitet werden. Nur verwenden, wenn Abrechnungsdaten nach dem Abschluss korrigiert werden müssen.",
       "lockHelp": "Die Sperre verhindert weitere Ergänzungen, Änderungen oder Löschungen der Anwesenheit dieses Mitarbeiters für diesen Monat. Nach Abschluss der Abrechnung verwenden.",
-      "tenantWideNotice": "Für diesen Monat ist eine organisationsweite Sperre erfasst. Sie blockiert keine einzelnen Anwesenheitseinträge; sperren Sie den Mitarbeiter, um seinen Monat abzuschließen.",
+      "tenantWideNotice": "Eine organisationsweite Sperre verhindert Anwesenheitsänderungen für alle Mitarbeitenden dieser Organisation im Monat.",
+      "badgeTenant": "Gesperrt (gesamte Organisation)",
+      "tenantWideActive": "Dieser Zeitraum ist für alle Mitarbeitenden der Organisation gesperrt. Entsperren öffnet ihn für alle.",
       "tenantWideOption": "Stattdessen eine organisationsweite Sperre erfassen",
       "tenantWideOptionHint": "Nicht aktivieren, um nur {{name}} für {{period}} zu sperren.",
       "reason": "Grund (optional)",

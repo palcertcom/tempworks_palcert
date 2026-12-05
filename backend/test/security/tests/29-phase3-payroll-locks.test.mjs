@@ -176,8 +176,13 @@ secTest('PAY-LOCK-TENANTS-INDEPENDENT-01', { area: 'attendance', sec: ['SEC-35',
   assertOk(await lock(await B(), { year: 2031, month: 8, employeeId: P.B2 }), 'tenant-B employee lock, same month');
   assertOk(await lock(await A(), { year: 2031, month: 8 }), 'tenant-A tenant-wide record');
   assertOk(await lock(await B(), { year: 2031, month: 8 }), 'tenant-B tenant-wide record, same month');
+  // Phase 4 (BD-41-B, approved 2026-12-05): tenant B's own tenant-wide lock
+  // now blocks every tenant-B employee for the month (before Phase 4 this
+  // write was expected to succeed). Tenant A's lock never decides it: an
+  // unlocked month of tenant B stays writable.
   const w = await write(await B(), P.B3, '2031-08-03');
-  assertOk(w, 'an unlocked tenant-B employee stays writable');
+  violation('OWN_TENANT_LOCK_ENFORCED', w.status === 400 && codeOf(w) === 'ATTENDANCE.PERIOD_LOCKED', `tenant-B write under its own tenant-wide lock: HTTP ${w.status} ${codeOf(w) ?? ''}`);
+  assertOk(await write(await B(), P.B3, '2031-09-03'), 'an unlocked tenant-B month stays writable');
 });
 
 secTest('PAY-LOCK-DUPLICATE-01', { area: 'attendance', sec: ['SEC-35'], title: 'a duplicate lock is refused (409) and the database refuses a second employee-month row' }, async () => {

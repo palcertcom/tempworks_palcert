@@ -215,7 +215,9 @@
     "DOCUMENT_NOT_LINKABLE": "Das ausgewählte Dokument gehört nicht zu diesem Mitarbeiter.",
     "TERMINATION_TYPE_REQUIRED": "Wählen Sie einen Dokumenttyp für das Kündigungsdokument – es ist kein Kündigungstyp konfiguriert.",
     "TERMINATION_TYPE_INVALID": "Der Dokumenttyp der Kündigung muss ein aktiver Typ sein, der kein Vertragstyp ist.",
-    "END_BEFORE_START": "Das Enddatum darf nicht vor dem Vertragsbeginn liegen."
+    "END_BEFORE_START": "Das Enddatum darf nicht vor dem Vertragsbeginn liegen.",
+    "TERMINATION_ALREADY_RECORDED": "Für diesen Vertrag ist bereits ein Kündigungsdokument erfasst.",
+    "DOCUMENT_IS_TERMINATION": "Das Kündigungsdokument kann nicht als Vertragsdokument verknüpft werden."
   },
   "compliance": {
     "ALERT_NOT_FOUND": "Compliance-Warnung nicht gefunden."

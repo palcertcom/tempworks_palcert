@@ -592,6 +592,8 @@
     },
     "contracts": {
       "terminationDocHelp": "Uloží sa ako samostatný dokument zamestnanca (čaká na overenie). Zmluva si ponechá svoj pôvodný zmluvný dokument.",
+      "contractDocLabel": "Zmluvný dokument",
+      "terminationDocLabel": "Dokument o ukončení",
       "terminationDocType": "Typ dokumentu o ukončení",
       "terminationDocTypeAuto": "Nakonfigurovaný typ ukončenia"
     }
@@ -3925,7 +3927,9 @@
       "conflictNotice": "Tento zámok bol zaznamenaný v inej organizácii a nedá sa tu odstrániť. Naďalej chráni dochádzku tohto zamestnanca. Obráťte sa na administrátora platformy.",
       "unlockHelp": "Odomknutie umožní znova upravovať dochádzku za tento mesiac. Použite ho len vtedy, keď treba opraviť mzdové údaje po uzavretí obdobia.",
       "lockHelp": "Uzamknutie zabráni ďalšiemu pridávaniu, úpravám alebo mazaniu dochádzky tohto zamestnanca za tento mesiac. Použite ho po uzavretí miezd.",
-      "tenantWideNotice": "Pre tento mesiac je zaznamenaný zámok celej organizácie. Neblokuje jednotlivé záznamy dochádzky; uzamknite zamestnanca, aby ste uzavreli jeho mesiac.",
+      "tenantWideNotice": "Uzamknutie pre celú organizáciu blokuje zmeny dochádzky všetkých zamestnancov tejto organizácie za daný mesiac.",
+      "badgeTenant": "Uzamknuté (celá organizácia)",
+      "tenantWideActive": "Toto obdobie je uzamknuté pre všetkých zamestnancov organizácie. Odomknutie ho otvorí pre všetkých.",
       "tenantWideOption": "Namiesto toho zaznamenať zámok celej organizácie",
       "tenantWideOptionHint": "Nechajte nezaškrtnuté, ak chcete uzamknúť len {{name}} za {{period}}.",
       "reason": "Dôvod (voliteľné)",
