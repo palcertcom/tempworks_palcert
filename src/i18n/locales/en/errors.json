@@ -47,7 +47,8 @@
     "TWO_FACTOR_TOO_MANY_ATTEMPTS": "Too many attempts. Please sign in again.",
     "USER_NOT_FOUND": "User not found.",
     "PRINCIPAL_REQUIRED": "Please sign in to continue.",
-    "PLATFORM_ADMIN_REQUIRED": "This action requires platform administrator rights."
+    "PLATFORM_ADMIN_REQUIRED": "This action requires platform administrator rights.",
+    "TENANT_ACCESS_REVOKED": "Your access to this organisation is no longer valid. Please sign in again."
   },
   "user": {
     "NOT_FOUND": "User not found.",
@@ -236,7 +237,17 @@
   },
   "attendance": {
     "CALLER_REQUIRED": "Attendance changes require a signed-in user.",
-    "DATE_INVALID": "The date is not a valid calendar date (YYYY-MM-DD)."
+    "DATE_INVALID": "The date is not a valid calendar date (YYYY-MM-DD).",
+    "PERIOD_LOCKED": "Payroll period {{month}}/{{year}} is locked.",
+    "PERIOD_ALREADY_LOCKED": "Payroll period {{month}}/{{year}} is already locked.",
+    "LOCK_STATE_UNAVAILABLE": "The payroll lock state could not be checked, so the change was not saved. Please try again.",
+    "LOCK_TENANT_REQUIRED": "Select an organisation before managing payroll locks.",
+    "LOCK_OWNER_UNRESOLVED": "The employee's organisation could not be determined unambiguously, so the period cannot be locked. Contact an administrator.",
+    "LOCK_NOT_FOUND": "The payroll lock was not found.",
+    "EMPLOYEE_CHANGED": "The employee was changed while saving. Reload and try again.",
+    "EMPLOYEE_REQUIRED": "An employee is required.",
+    "YEAR_INVALID": "The year is invalid.",
+    "MONTH_INVALID": "The month must be between 1 and 12."
   },
   "company_profile": {
     "INVALID_FIELD": "A company profile field has an invalid value.",

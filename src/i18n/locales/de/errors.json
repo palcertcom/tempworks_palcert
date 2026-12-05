@@ -47,7 +47,8 @@
     "PASSWORD_NEEDS_SPECIAL": "Password must contain at least one special character.",
     "USER_NOT_FOUND": "User not found.",
     "PRINCIPAL_REQUIRED": "Bitte melden Sie sich an, um fortzufahren.",
-    "PLATFORM_ADMIN_REQUIRED": "Für diese Aktion sind Plattform-Administratorrechte erforderlich."
+    "PLATFORM_ADMIN_REQUIRED": "Für diese Aktion sind Plattform-Administratorrechte erforderlich.",
+    "TENANT_ACCESS_REVOKED": "Ihr Zugriff auf diese Organisation ist nicht mehr gültig. Bitte melden Sie sich erneut an."
   },
   "validation": {
     "required": "Dieses Feld ist erforderlich.",
@@ -236,7 +237,17 @@
   },
   "attendance": {
     "CALLER_REQUIRED": "Änderungen an der Anwesenheit erfordern einen angemeldeten Benutzer.",
-    "DATE_INVALID": "Das Datum ist kein gültiges Kalenderdatum (JJJJ-MM-TT)."
+    "DATE_INVALID": "Das Datum ist kein gültiges Kalenderdatum (JJJJ-MM-TT).",
+    "PERIOD_LOCKED": "Die Abrechnungsperiode {{month}}/{{year}} ist gesperrt.",
+    "PERIOD_ALREADY_LOCKED": "Die Abrechnungsperiode {{month}}/{{year}} ist bereits gesperrt.",
+    "LOCK_STATE_UNAVAILABLE": "Der Sperrstatus der Abrechnung konnte nicht geprüft werden, daher wurde die Änderung nicht gespeichert. Bitte versuchen Sie es erneut.",
+    "LOCK_TENANT_REQUIRED": "Wählen Sie eine Organisation aus, bevor Sie Abrechnungssperren verwalten.",
+    "LOCK_OWNER_UNRESOLVED": "Die Organisation des Mitarbeiters ist nicht eindeutig bestimmbar, daher kann die Periode nicht gesperrt werden. Wenden Sie sich an einen Administrator.",
+    "LOCK_NOT_FOUND": "Die Abrechnungssperre wurde nicht gefunden.",
+    "EMPLOYEE_CHANGED": "Der Mitarbeiter wurde während des Speicherns geändert. Laden Sie neu und versuchen Sie es erneut.",
+    "EMPLOYEE_REQUIRED": "Ein Mitarbeiter ist erforderlich.",
+    "YEAR_INVALID": "Das Jahr ist ungültig.",
+    "MONTH_INVALID": "Der Monat muss zwischen 1 und 12 liegen."
   },
   "company_profile": {
     "INVALID_FIELD": "Ein Feld des Firmenprofils hat einen ungültigen Wert.",

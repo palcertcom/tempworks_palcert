@@ -2255,8 +2255,16 @@ export const attendanceApi = {
   }) => apiFetch<any>('/attendance/bulk-apply', { method: 'POST', body: JSON.stringify(data) }),
 
   /** Payroll lock management. */
+  // SEC-35: the server returns only the locks the caller's tenant may see.
+  // `attribution` is TENANT / LEGACY / CONFLICT (PLATFORM for a platform
+  // principal); `manageable` says whether this caller may remove it. A
+  // CONFLICT lock carries no reason and no locker identity.
   listLockedPeriods: () =>
-    apiFetch<Array<{ id: string; year: number; month: number; lockedAt: string; reason?: string; lockedBy?: { firstName: string; lastName: string } | null }>>('/attendance/locked-periods'),
+    apiFetch<Array<{
+      id: string; year: number; month: number; employeeId: string | null; lockedAt: string; reason?: string | null;
+      scope: 'EMPLOYEE' | 'TENANT' | 'LEGACY_GLOBAL'; attribution: 'TENANT' | 'LEGACY' | 'CONFLICT' | 'PLATFORM'; manageable: boolean;
+      lockedBy?: { id: string; firstName: string; lastName: string } | null; tenantId?: string | null;
+    }>>('/attendance/locked-periods'),
   lockPeriod: (data: { year: number; month: number; reason?: string; employeeId?: string }) =>
     apiFetch<any>('/attendance/locked-periods', { method: 'POST', body: JSON.stringify(data) }),
   unlockPeriod: (id: string) =>

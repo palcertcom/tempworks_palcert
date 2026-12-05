@@ -47,7 +47,8 @@
     "PASSWORD_NEEDS_SPECIAL": "Password must contain at least one special character.",
     "USER_NOT_FOUND": "User not found.",
     "PRINCIPAL_REQUIRED": "Pre pokračovanie sa prihláste.",
-    "PLATFORM_ADMIN_REQUIRED": "Táto akcia vyžaduje oprávnenia správcu platformy."
+    "PLATFORM_ADMIN_REQUIRED": "Táto akcia vyžaduje oprávnenia správcu platformy.",
+    "TENANT_ACCESS_REVOKED": "Váš prístup k tejto organizácii už nie je platný. Prihláste sa znova."
   },
   "validation": {
     "required": "Toto pole je povinné.",
@@ -236,7 +237,17 @@
   },
   "attendance": {
     "CALLER_REQUIRED": "Zmeny dochádzky vyžadujú prihláseného používateľa.",
-    "DATE_INVALID": "Dátum nie je platný kalendárny dátum (RRRR-MM-DD)."
+    "DATE_INVALID": "Dátum nie je platný kalendárny dátum (RRRR-MM-DD).",
+    "PERIOD_LOCKED": "Mzdové obdobie {{month}}/{{year}} je uzamknuté.",
+    "PERIOD_ALREADY_LOCKED": "Mzdové obdobie {{month}}/{{year}} je už uzamknuté.",
+    "LOCK_STATE_UNAVAILABLE": "Stav mzdového zámku sa nepodarilo overiť, preto zmena nebola uložená. Skúste to znova.",
+    "LOCK_TENANT_REQUIRED": "Pred správou mzdových zámkov vyberte organizáciu.",
+    "LOCK_OWNER_UNRESOLVED": "Organizáciu zamestnanca nebolo možné jednoznačne určiť, preto obdobie nemožno uzamknúť. Obráťte sa na administrátora.",
+    "LOCK_NOT_FOUND": "Mzdový zámok sa nenašiel.",
+    "EMPLOYEE_CHANGED": "Zamestnanec bol počas ukladania zmenený. Obnovte stránku a skúste to znova.",
+    "EMPLOYEE_REQUIRED": "Je potrebný zamestnanec.",
+    "YEAR_INVALID": "Rok je neplatný.",
+    "MONTH_INVALID": "Mesiac musí byť od 1 do 12."
   },
   "company_profile": {
     "INVALID_FIELD": "Pole firemného profilu má neplatnú hodnotu.",

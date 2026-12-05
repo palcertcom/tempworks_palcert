@@ -47,7 +47,8 @@
     "PASSWORD_NEEDS_SPECIAL": "Password must contain at least one special character.",
     "USER_NOT_FOUND": "User not found.",
     "PRINCIPAL_REQUIRED": "Devam etmek için lütfen oturum açın.",
-    "PLATFORM_ADMIN_REQUIRED": "Bu işlem platform yöneticisi yetkisi gerektirir."
+    "PLATFORM_ADMIN_REQUIRED": "Bu işlem platform yöneticisi yetkisi gerektirir.",
+    "TENANT_ACCESS_REVOKED": "Bu kuruluşa erişiminiz artık geçerli değil. Lütfen tekrar oturum açın."
   },
   "validation": {
     "required": "Bu alan zorunludur.",
@@ -236,7 +237,17 @@
   },
   "attendance": {
     "CALLER_REQUIRED": "Devam değişiklikleri için oturum açmış bir kullanıcı gerekir.",
-    "DATE_INVALID": "Tarih geçerli bir takvim tarihi değil (YYYY-AA-GG)."
+    "DATE_INVALID": "Tarih geçerli bir takvim tarihi değil (YYYY-AA-GG).",
+    "PERIOD_LOCKED": "{{month}}/{{year}} bordro dönemi kilitli.",
+    "PERIOD_ALREADY_LOCKED": "{{month}}/{{year}} bordro dönemi zaten kilitli.",
+    "LOCK_STATE_UNAVAILABLE": "Bordro kilit durumu doğrulanamadığı için değişiklik kaydedilmedi. Lütfen tekrar deneyin.",
+    "LOCK_TENANT_REQUIRED": "Bordro kilitlerini yönetmeden önce bir kuruluş seçin.",
+    "LOCK_OWNER_UNRESOLVED": "Çalışanın kuruluşu kesin olarak belirlenemediği için dönem kilitlenemiyor. Bir yöneticiye başvurun.",
+    "LOCK_NOT_FOUND": "Bordro kilidi bulunamadı.",
+    "EMPLOYEE_CHANGED": "Kaydetme sırasında çalışan değiştirildi. Sayfayı yenileyip tekrar deneyin.",
+    "EMPLOYEE_REQUIRED": "Bir çalışan gereklidir.",
+    "YEAR_INVALID": "Yıl geçersiz.",
+    "MONTH_INVALID": "Ay 1 ile 12 arasında olmalıdır."
   },
   "company_profile": {
     "INVALID_FIELD": "Şirket profilindeki bir alanın değeri geçersiz.",

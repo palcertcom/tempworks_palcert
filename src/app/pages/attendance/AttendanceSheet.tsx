@@ -419,48 +419,51 @@ function BulkFillModal({
 // ─── Lock Period Modal ────────────────────────────────────────────────────────
 
 function LockPeriodModal({
-  open, onClose, year, month, isLocked, lockId, employeeId, employeeName, isGlobalLock, onChanged,
+  open, onClose, year, month, isLocked, lockId, employeeId, employeeName, tenantWideLocked, manageable = true, onChanged,
 }: {
   open: boolean; onClose: () => void; year: number; month: number;
   isLocked: boolean; lockId?: string; employeeId?: string; employeeName?: string;
-  isGlobalLock?: boolean; onChanged: () => void;
+  /** A tenant-wide lock record exists for the month (it does not block entries). */
+  tenantWideLocked?: boolean;
+  /** SEC-35: false when the server says this tenant may not remove the lock (CONFLICT). */
+  manageable?: boolean;
+  onChanged: () => void;
 }) {
+  const { t } = useTranslation('pages');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
-  // Phase 2C #33 — default new locks to per-employee. The user may
-  // explicitly choose a global lock (covers every employee) when needed.
-  const [globalScope, setGlobalScope] = useState(false);
-  const action = isLocked ? 'unlock' : 'lock';
+  // Phase 2C #33 — new locks default to this employee. The user may
+  // explicitly record a tenant-wide lock instead.
+  const [tenantWideScope, setTenantWideScope] = useState(false);
+  const period = `${MONTH_NAMES[month - 1]} ${year}`;
+  const name = employeeName || t('attendance.lock.thisEmployee', { defaultValue: 'this employee' });
+  const readOnly = isLocked && !manageable;
 
   const handle = async () => {
+    if (readOnly) return;
     setBusy(true);
     try {
       if (isLocked && lockId) {
         await attendanceApi.unlockPeriod(lockId);
-        toast.success(
-          isGlobalLock
-            ? `Global lock removed — ${MONTH_NAMES[month - 1]} ${year}`
-            : `Period unlocked for ${employeeName ?? 'this employee'} — ${MONTH_NAMES[month - 1]} ${year}`,
-        );
+        toast.success(t('attendance.lock.toastUnlocked', { name, period, defaultValue: 'Period unlocked for {{name}} — {{period}}' }));
       } else {
+        const tenantWide = tenantWideScope || !employeeId;
         await attendanceApi.lockPeriod({
           year,
           month,
           reason: reason || undefined,
-          // employeeId is omitted when the user explicitly picks "global"
-          // OR when we don't have an employee id (defensive).
-          ...((!globalScope && employeeId) ? { employeeId } : {}),
+          ...(tenantWide ? {} : { employeeId }),
         });
-        toast.success(
-          globalScope
-            ? `Global lock applied — ${MONTH_NAMES[month - 1]} ${year}`
-            : `Period locked for ${employeeName ?? 'this employee'} — ${MONTH_NAMES[month - 1]} ${year}`,
-        );
+        toast.success(tenantWide
+          ? t('attendance.lock.toastTenantWideLocked', { period, defaultValue: 'Tenant-wide lock recorded — {{period}}' })
+          : t('attendance.lock.toastLocked', { name, period, defaultValue: 'Period locked for {{name}} — {{period}}' }));
       }
       onChanged();
       onClose();
     } catch (err: any) {
-      toast.error(apiError(err, `Failed to ${action}`));
+      toast.error(apiError(err, isLocked
+        ? t('attendance.lock.failedUnlock', { defaultValue: 'Failed to unlock' })
+        : t('attendance.lock.failedLock', { defaultValue: 'Failed to lock' })));
     } finally {
       setBusy(false);
     }
@@ -472,55 +475,71 @@ function LockPeriodModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {isLocked ? <Unlock className="w-5 h-5 text-amber-600" /> : <Lock className="w-5 h-5 text-red-600" />}
-            {isLocked ? 'Unlock' : 'Lock'} Period — {MONTH_NAMES[month - 1]} {year}
+            {isLocked
+              ? t('attendance.lock.titleUnlock', { period, defaultValue: 'Unlock period — {{period}}' })
+              : t('attendance.lock.titleLock', { period, defaultValue: 'Lock period — {{period}}' })}
           </DialogTitle>
         </DialogHeader>
         <div className="py-3 space-y-3 text-sm">
           {isLocked ? (
-            <>
-              {/* Phase 2C #33 — clearly tell the user what scope they're unlocking. */}
-              <div className={`text-xs px-2 py-1 rounded ${isGlobalLock ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-blue-50 text-blue-800 border border-blue-200'}`}>
-                {isGlobalLock
-                  ? `This period carries a LEGACY GLOBAL lock — it currently blocks every employee in the tenant. Unlocking will remove the lock for everyone.`
-                  : `This period is locked for ${employeeName ?? 'this employee'} only.`}
+            readOnly ? (
+              // SEC-35 — the lock protects this employee but was recorded under
+              // another tenant: it stays enforced and only a platform
+              // administrator may remove it. No foreign details are shown.
+              <div className="text-xs px-2 py-1 rounded bg-amber-50 text-amber-800 border border-amber-200" data-testid="lock-conflict-notice">
+                {t('attendance.lock.conflictNotice', { defaultValue: 'This lock was recorded under another organisation and cannot be removed here. It still protects this employee\'s attendance. Contact a platform administrator.' })}
               </div>
-              <p className="text-muted-foreground">
-                Unlocking allows attendance for this month to be edited again. Use only when you need to correct payroll data after the period was sealed.
-              </p>
-            </>
+            ) : (
+              <>
+                <div className="text-xs px-2 py-1 rounded bg-blue-50 text-blue-800 border border-blue-200">
+                  {t('attendance.lock.employeeOnly', { name, defaultValue: 'This period is locked for {{name}} only.' })}
+                </div>
+                <p className="text-muted-foreground">
+                  {t('attendance.lock.unlockHelp', { defaultValue: 'Unlocking allows attendance for this month to be edited again. Use only when you need to correct payroll data after the period was sealed.' })}
+                </p>
+              </>
+            )
           ) : (
             <>
               <p className="text-muted-foreground">
-                Locking prevents any further additions, edits, or deletions of attendance for this month. Use this after payroll is finalized to seal the period against retrospective changes.
+                {t('attendance.lock.lockHelp', { defaultValue: 'Locking prevents any further additions, edits or deletions of this employee\'s attendance for this month. Use it after payroll is finalized.' })}
               </p>
-              {/* Phase 2C #33 — scope toggle. Default: lock this employee only. */}
+              {tenantWideLocked && (
+                <div className="text-xs px-2 py-1 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                  {t('attendance.lock.tenantWideNotice', { defaultValue: 'A tenant-wide lock is recorded for this month. It does not block individual attendance entries; lock the employee to seal their month.' })}
+                </div>
+              )}
               {employeeId && (
                 <label className="flex items-start gap-2 text-xs cursor-pointer">
                   <input
                     type="checkbox"
                     className="mt-0.5"
-                    checked={globalScope}
-                    onChange={(e) => setGlobalScope(e.target.checked)}
+                    checked={tenantWideScope}
+                    onChange={(e) => setTenantWideScope(e.target.checked)}
                   />
                   <span>
-                    <span className="font-medium">Apply as a global lock (every employee)</span>
+                    <span className="font-medium">{t('attendance.lock.tenantWideOption', { defaultValue: 'Record a tenant-wide lock instead' })}</span>
                     <br />
-                    <span className="text-muted-foreground">Leave unchecked to lock only {employeeName ?? 'this employee'} for {MONTH_NAMES[month - 1]} {year}.</span>
+                    <span className="text-muted-foreground">{t('attendance.lock.tenantWideOptionHint', { name, period, defaultValue: 'Leave unchecked to lock only {{name}} for {{period}}.' })}</span>
                   </span>
                 </label>
               )}
               <div className="space-y-1.5">
-                <Label>Reason (optional)</Label>
-                <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} placeholder="Payroll finalized for the month" />
+                <Label>{t('attendance.lock.reason', { defaultValue: 'Reason (optional)' })}</Label>
+                <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} placeholder={t('attendance.lock.reasonPlaceholder', { defaultValue: 'Payroll finalized for the month' })} />
               </div>
             </>
           )}
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
-          <Button variant={isLocked ? 'outline' : 'destructive'} onClick={handle} disabled={busy}>
-            {busy ? '…' : isLocked ? 'Unlock' : 'Lock Period'}
-          </Button>
+          <Button variant="outline" onClick={onClose} disabled={busy}>{t('attendance.lock.cancel', { defaultValue: 'Cancel' })}</Button>
+          {!readOnly && (
+            <Button variant={isLocked ? 'outline' : 'destructive'} onClick={handle} disabled={busy}>
+              {busy ? '…' : isLocked
+                ? t('attendance.lock.unlockButton', { defaultValue: 'Unlock' })
+                : t('attendance.lock.lockButton', { defaultValue: 'Lock Period' })}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -1082,16 +1101,17 @@ export function AttendanceSheet({ employeeId: propEmployeeId, hideBackButton = f
   const recordByDate = (date: string) =>
     records.find((r) => r.date?.slice(0, 10) === date);
 
-  // Phase 2C #33 — prefer an employee-specific lock; fall back to a
-  // legacy global one. Either blocks edits for this employee/month.
+  // Locks are per employee (Phase 2C #33). A tenant-wide lock record does
+  // not block this employee's entries — the backend applies the same policy
+  // (what tenant-wide locks should block is still pending, BD-41).
+  // SEC-35: the server lists only locks this tenant may see; `manageable`
+  // is false for a lock recorded under another tenant (CONFLICT), which is
+  // still enforced but can only be removed by a platform administrator.
   const employeeLock = lockedPeriods.find((p: any) => p.year === year && p.month === month && p.employeeId === id);
-  const globalLock = lockedPeriods.find((p: any) => p.year === year && p.month === month && !p.employeeId);
-  // Locks are per-employee. A legacy global lock is surfaced through the
-  // modal (so SUPER can clear it) but no longer blocks edits on this
-  // employee's sheet — the backend mirrors the same policy.
-  const currentLock = employeeLock ?? globalLock;
+  const tenantWideLock = lockedPeriods.find((p: any) => p.year === year && p.month === month && !p.employeeId);
   const isLocked = !!employeeLock;
-  const isGlobalLock = !employeeLock && !!globalLock;
+  const lockManageable = !employeeLock || employeeLock.manageable !== false;
+  const periodLabel = `${MONTH_NAMES[month - 1]} ${year}`;
 
   // ── Render ─────────────────────────────────────────────────────────────────────
 
@@ -1134,7 +1154,9 @@ export function AttendanceSheet({ employeeId: propEmployeeId, hideBackButton = f
               {isLocked && (
                 <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200 ms-2">
                   <Lock className="w-3 h-3 me-1" />
-                  {isGlobalLock ? 'Locked (Global)' : 'Locked (this employee)'}
+                  {lockManageable
+                    ? t('attendance.lock.badgeEmployee', { defaultValue: 'Locked (this employee)' })
+                    : t('attendance.lock.badgeReadOnly', { defaultValue: 'Locked (read-only)' })}
                 </Badge>
               )}
             </CardTitle>
@@ -1173,7 +1195,9 @@ export function AttendanceSheet({ employeeId: propEmployeeId, hideBackButton = f
                   {isLocked
                     ? <Unlock className="w-4 h-4 me-1" />
                     : <Lock className="w-4 h-4 me-1" />}
-                  {isLocked ? 'Unlock' : 'Lock'} Period
+                  {isLocked
+                    ? t('attendance.lock.unlockAction', { defaultValue: 'Unlock Period' })
+                    : t('attendance.lock.lockAction', { defaultValue: 'Lock Period' })}
                 </Button>
               )}
               {canDelAtt && (
@@ -1244,8 +1268,11 @@ export function AttendanceSheet({ employeeId: propEmployeeId, hideBackButton = f
               <div className="flex items-start gap-2 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">
                 <Lock className="w-4 h-4 mt-0.5 shrink-0" />
                 <div>
-                  <strong>Period locked.</strong> Attendance edits are disabled for {MONTH_NAMES[month - 1]} {year}.
-                  Use the "Unlock Period" button to reopen.
+                  <strong>{t('attendance.lock.bannerTitle', { defaultValue: 'Period locked.' })}</strong>{' '}
+                  {t('attendance.lock.bannerBody', { period: periodLabel, defaultValue: 'Attendance edits are disabled for {{period}}.' })}{' '}
+                  {lockManageable
+                    ? t('attendance.lock.bannerUnlockHint', { defaultValue: 'Use the "Unlock Period" button to reopen.' })
+                    : t('attendance.lock.bannerReadOnlyHint', { defaultValue: 'Only a platform administrator can remove this lock.' })}
                 </div>
               </div>
             )}
@@ -1742,10 +1769,11 @@ export function AttendanceSheet({ employeeId: propEmployeeId, hideBackButton = f
         year={year}
         month={month}
         isLocked={isLocked}
-        lockId={currentLock?.id}
+        lockId={employeeLock?.id}
         employeeId={id}
         employeeName={fullName}
-        isGlobalLock={isGlobalLock}
+        tenantWideLocked={!!tenantWideLock}
+        manageable={lockManageable}
         onChanged={fetchData}
       />
 

@@ -47,7 +47,8 @@
     "PASSWORD_NEEDS_SPECIAL": "Password must contain at least one special character.",
     "USER_NOT_FOUND": "User not found.",
     "PRINCIPAL_REQUIRED": "يرجى تسجيل الدخول للمتابعة.",
-    "PLATFORM_ADMIN_REQUIRED": "يتطلب هذا الإجراء صلاحيات مسؤول المنصة."
+    "PLATFORM_ADMIN_REQUIRED": "يتطلب هذا الإجراء صلاحيات مسؤول المنصة.",
+    "TENANT_ACCESS_REVOKED": "لم يعد وصولك إلى هذه المؤسسة صالحًا. يُرجى تسجيل الدخول مرة أخرى."
   },
   "validation": {
     "required": "هذا الحقل مطلوب.",
@@ -236,7 +237,17 @@
   },
   "attendance": {
     "CALLER_REQUIRED": "تتطلب تغييرات الحضور مستخدمًا مسجّل الدخول.",
-    "DATE_INVALID": "التاريخ ليس تاريخًا تقويميًا صالحًا (YYYY-MM-DD)."
+    "DATE_INVALID": "التاريخ ليس تاريخًا تقويميًا صالحًا (YYYY-MM-DD).",
+    "PERIOD_LOCKED": "فترة الرواتب {{month}}/{{year}} مقفلة.",
+    "PERIOD_ALREADY_LOCKED": "فترة الرواتب {{month}}/{{year}} مقفلة بالفعل.",
+    "LOCK_STATE_UNAVAILABLE": "تعذّر التحقق من حالة قفل الرواتب، لذلك لم يُحفظ التغيير. يُرجى المحاولة مرة أخرى.",
+    "LOCK_TENANT_REQUIRED": "اختر مؤسسة قبل إدارة أقفال الرواتب.",
+    "LOCK_OWNER_UNRESOLVED": "تعذّر تحديد مؤسسة الموظف بشكل قاطع، لذلك لا يمكن قفل الفترة. تواصل مع المسؤول.",
+    "LOCK_NOT_FOUND": "لم يتم العثور على قفل الرواتب.",
+    "EMPLOYEE_CHANGED": "تم تغيير الموظف أثناء الحفظ. أعد التحميل وحاول مرة أخرى.",
+    "EMPLOYEE_REQUIRED": "يجب تحديد موظف.",
+    "YEAR_INVALID": "السنة غير صالحة.",
+    "MONTH_INVALID": "يجب أن يكون الشهر بين 1 و12."
   },
   "company_profile": {
     "INVALID_FIELD": "أحد حقول ملف الشركة يحتوي على قيمة غير صالحة.",
