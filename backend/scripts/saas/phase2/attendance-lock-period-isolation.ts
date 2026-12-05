@@ -288,7 +288,7 @@ async function main(): Promise<void> {
         return svc.isPeriodLocked(Y, 9, empB); // tenant B's tenant-wide lock (case 7) vs empB
       });
       out.push({ name: '8. tenant A employee lock (same month as A tenant-wide lock) blocks tenant A mutation', ok: blocked,
-        detail: `${blocked ? 'BadRequest (locked)' : 'UNEXPECTED'} refusal=${refusal} written=${n.rows[0]?.n}; observed (BD-41 open): tenant-wide lock blocks a single-employee write=${tenantWideBlocks}` });
+        detail: `${blocked ? 'BadRequest (locked)' : 'UNEXPECTED'} refusal=${refusal} written=${n.rows[0]?.n}; tenant B's tenant-wide lock blocks tenant B's employee in (Y, 9) (BD-41-B; the same rule is asserted for (Y, M) in case 11)=${tenantWideBlocks}` });
     } finally { await prisma.$disconnect(); }
   });
 
@@ -337,21 +337,39 @@ async function main(): Promise<void> {
     const pilot = new PilotPrismaAccessor(prisma, new TenantPrismaService(prisma, ff), ff);
     const svc = makeService(prisma, pilot, ff);
     try {
-      const [a, b] = await Promise.all([
+      // Phase 4 (legacy harness, BD-41-B approved 2026-12-05): a tenant's
+      // tenant-wide lock blocks every employee of THAT tenant, never another
+      // tenant's. The Phase 3 expectation "empB is not locked in (Y, M)"
+      // encoded the pre-BD-41-B rule: tenant B holds its own tenant-wide lock
+      // in (Y, M) since case 3, so empB IS locked there now. The case keeps
+      // its purpose (concurrent frames stay isolated) and is stricter: four
+      // concurrent checks instead of two, including both cross-tenant
+      // directions.
+      const [a, b, aOtherTenantMonth, bOtherTenantMonth] = await Promise.all([
         withRequestContext({ requestId: newRequestId() }, async () => {
           attach(tA, 'a');
-          // Phase 3 Package A (legacy harness): lock checks are per employee (Phase 2C #33; SEC-35): empA holds the case 8 lock in (Y, M)
+          // empA: its employee lock (case 8) and tenant A's tenant-wide lock (case 2) in (Y, M)
           return svc.isPeriodLocked(Y, M, empA); // expect true
         }),
         withRequestContext({ requestId: newRequestId() }, async () => {
           attach(tB, 'b');
-          // Phase 3 Package A (legacy harness): empB has no employee lock in (Y, M), even though tenant A's employee lock and both tenant-wide locks exist there
-          return svc.isPeriodLocked(Y, M, empB); // expect false
+          // empB: tenant B's own tenant-wide lock in (Y, M) (case 3) — BD-41-B
+          return svc.isPeriodLocked(Y, M, empB); // expect true
+        }),
+        withRequestContext({ requestId: newRequestId() }, async () => {
+          attach(tA, 'a');
+          // (Y, 9): only tenant B holds a (tenant-wide) lock (case 7) — must not reach empA
+          return svc.isPeriodLocked(Y, 9, empA); // expect false
+        }),
+        withRequestContext({ requestId: newRequestId() }, async () => {
+          attach(tB, 'b');
+          // (Y, 10): tenant B holds no lock (case 9); tenant A's locks must not reach empB
+          return svc.isPeriodLocked(Y, 10, empB); // expect false
         }),
       ]);
       out.push({ name: '11. concurrent ALS frames: lock checks isolated',
-        ok: a === true && b === false,
-        detail: `A=${a} B=${b}` });
+        ok: a === true && b === true && aOtherTenantMonth === false && bOtherTenantMonth === false,
+        detail: `A(Y,M)=${a} B(Y,M)=${b} A(Y,9 only B locked)=${aOtherTenantMonth} B(Y,10 only A context)=${bOtherTenantMonth}` });
     } finally { await prisma.$disconnect(); }
   });
 

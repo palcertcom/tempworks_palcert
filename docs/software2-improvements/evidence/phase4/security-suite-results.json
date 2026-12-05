@@ -8,35 +8,186 @@
  "observed": [
   {
    "id": "BD07-PERMISSION-REVOKE",
-   "outcome": "OBSERVED",
    "area": "rbac"
   },
   {
    "id": "BD08-PLATFORM-NOTIFICATIONS",
-   "outcome": "OBSERVED",
    "area": "notifications"
   },
   {
    "id": "BD09-DOC-MISMATCH",
-   "outcome": "OBSERVED",
    "area": "documents"
   },
   {
    "id": "BD09-DOC-NULL-TENANT",
-   "outcome": "OBSERVED",
    "area": "documents"
   },
   {
    "id": "BD09-WF-ASSIGNMENT-MISMATCH",
-   "outcome": "OBSERVED",
    "area": "workflow"
   },
   {
    "id": "BD42-ATT-BULK-UPSERT",
-   "outcome": "OBSERVED",
    "area": "attendance"
   }
  ],
+ "phase4Files": {
+  "40-phase4-contract-termination-link.test.mjs": {
+   "PASS": 6
+  },
+  "41-phase4-tenant-payroll-lock.test.mjs": {
+   "PASS": 8
+  },
+  "42-phase4-unified-notes.test.mjs": {
+   "PASS": 7
+  },
+  "43-phase4-conversion.test.mjs": {
+   "PASS": 5
+  },
+  "44-phase4-required-documents.test.mjs": {
+   "PASS": 7
+  },
+  "45-phase4-transitions.test.mjs": {
+   "PASS": 7
+  }
+ },
+ "byFile": {
+  "00-safety-guard.test.mjs": {
+   "PASS": 5
+  },
+  "01-auth.test.mjs": {
+   "PASS": 18
+  },
+  "02-documents.test.mjs": {
+   "PASS": 40
+  },
+  "03-employees.test.mjs": {
+   "PASS": 11
+  },
+  "04-workflow.test.mjs": {
+   "PASS": 21
+  },
+  "05-notifications.test.mjs": {
+   "PASS": 9
+  },
+  "06-modules.test.mjs": {
+   "PASS": 33
+  },
+  "07-workflow-approvals-legacy.test.mjs": {
+   "PASS": 22
+  },
+  "08-coverage-gaps.test.mjs": {
+   "PASS": 10
+  },
+  "09-session-security.test.mjs": {
+   "PASS": 25
+  },
+  "10-frontend-session.test.mjs": {
+   "PASS": 17
+  },
+  "11-session-races.test.mjs": {
+   "PASS": 18
+  },
+  "12-document-policy.test.mjs": {
+   "PASS": 24
+  },
+  "13-private-storage.test.mjs": {
+   "PASS": 26
+  },
+  "14-tenant-authority.test.mjs": {
+   "PASS": 25
+  },
+  "15-images-responses-sharing.test.mjs": {
+   "PASS": 17
+  },
+  "16-public-upload-concurrency.test.mjs": {
+   "PASS": 4
+  },
+  "17-workflow-policy.test.mjs": {
+   "PASS": 14
+  },
+  "18-profile-notes-policy.test.mjs": {
+   "PASS": 5
+  },
+  "19-tenant-aggregation-platform-actions.test.mjs": {
+   "PASS": 16
+  },
+  "20-confidential-responses.test.mjs": {
+   "PASS": 4
+  },
+  "21-workflow-approval-concurrency.test.mjs": {
+   "PASS": 4
+  },
+  "22-notification-isolation.test.mjs": {
+   "PASS": 7
+  },
+  "23-package-b-isolation.test.mjs": {
+   "PASS": 21
+  },
+  "24-phase2-search.test.mjs": {
+   "PASS": 19
+  },
+  "25-phase2-employees.test.mjs": {
+   "PASS": 15
+  },
+  "26-phase2-expiry-verification.test.mjs": {
+   "PASS": 17
+  },
+  "27-phase2-candidate-nav-preview.test.mjs": {
+   "PASS": 15
+  },
+  "28-phase2-isolation-hardening.test.mjs": {
+   "PASS": 18
+  },
+  "29-phase3-payroll-locks.test.mjs": {
+   "PASS": 18
+  },
+  "30-phase3-dashboard-counters.test.mjs": {
+   "PASS": 7
+  },
+  "31-phase3-revert-verification.test.mjs": {
+   "PASS": 7
+  },
+  "32-phase3-contract-termination.test.mjs": {
+   "PASS": 6
+  },
+  "33-phase3-archive-lifecycle.test.mjs": {
+   "PASS": 9
+  },
+  "34-phase3-employee-job-category.test.mjs": {
+   "PASS": 6
+  },
+  "35-phase3-document-digest.test.mjs": {
+   "PASS": 7
+  },
+  "36-phase3-conversion-observations.test.mjs": {
+   "PASS": 1
+  },
+  "40-phase4-contract-termination-link.test.mjs": {
+   "PASS": 6
+  },
+  "41-phase4-tenant-payroll-lock.test.mjs": {
+   "PASS": 8
+  },
+  "42-phase4-unified-notes.test.mjs": {
+   "PASS": 7
+  },
+  "43-phase4-conversion.test.mjs": {
+   "PASS": 5
+  },
+  "44-phase4-required-documents.test.mjs": {
+   "PASS": 7
+  },
+  "45-phase4-transitions.test.mjs": {
+   "PASS": 7
+  },
+  "90-jwt-secrets.test.mjs": {
+   "PASS": 8
+  },
+  "?": {
+   "OBSERVED": 6
+  }
+ },
  "results": [
   {
    "id": "AGG-ALL-DOCUMENTS-01",

@@ -1,0 +1,236 @@
+// Phase 4 negative controls (mutation checks for the security suite).
+//
+// For each control, one approved gate is deliberately broken in the
+// COMPILED backend (dist/), a fresh fixture is built, the real server is
+// started on the mutated build, and the test files that guard the gate are
+// run. A control is CAUGHT when at least one of its declared guarding tests
+// no longer passes. The original compiled file is restored byte-for-byte after
+// every control (verified with SHA-256), and a final "restored" run of all
+// guarding files must be fully green.
+//
+// Local only: the fixture is the disposable loopback PostgreSQL instance of
+// the security suite. Nothing here touches source files, a shared database or
+// production. Usage (from backend/):
+//   env -i PATH="$PATH" HOME=/root node test/security/negative-controls.mjs [--only=NC-01,NC-05] [--out=<file>]
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { join } from 'node:path';
+import { readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { BACKEND_DIR, SECURITY_DIR, WORK_DIR, ensureDirs } from './lib/paths.mjs';
+import { assertCleanShellEnvironment, assertSafeChildEnv, scrubPgEnvironment } from './lib/safety.mjs';
+import { CHILD_HOME, EGRESS_LOG, GUARD, startServer, stopAllServers } from './lib/server.mjs';
+import { acquireLock } from './lib/lock.mjs';
+import { stopInstance } from './lib/pg-instance.mjs';
+import { runNodeTests } from './lib/run-node-tests.mjs';
+
+const PORT = 39125;
+const D = (p) => join(BACKEND_DIR, 'dist', 'src', p);
+
+/** Each mutation: compiled file, exact text (must occur exactly `count` times), replacement. */
+export const CONTROLS = [
+  {
+    id: 'NC-01', priority: 'required-document enforcement',
+    gate: 'resolver reports a stage complete only when every mandatory document is SATISFIED (BD-20 / BD-31)',
+    mutation: 'resolver always reports complete = true',
+    edits: [{ file: 'documents/required-documents.resolver.js', find: 'complete: satisfied === requirements.length', replace: 'complete: true' }],
+    files: ['44-phase4-required-documents.test.mjs', '45-phase4-transitions.test.mjs'],
+    expect: ['P4-TRANSITION-DOCS-GATE-01', 'P4-TRANSITION-JOBTYPE-GATE-01', 'P4-BOARD-COMPLETE-RULES-01'],
+  },
+  {
+    id: 'NC-02', priority: 'approval-required stage without approvers',
+    gate: 'a stage requiring approval with no eligible approver cannot be completed (BD-31)',
+    mutation: 'eligible-approver check disabled',
+    edits: [{ file: 'pipeline/pipeline.service.js', find: 'if (eligible.size === 0) {', replace: 'if (false) {' }],
+    files: ['45-phase4-transitions.test.mjs'],
+    expect: ['P4-TRANSITION-FOREIGN-APPROVER-01', 'P4-BOARD-COMPLETE-RULES-01'],
+  },
+  {
+    id: 'NC-03A', priority: 'private-note visibility',
+    gate: 'private profile notes are readable only by the author and note administrators of the owning tenant (BD-30 / BD-32)',
+    mutation: 'privacy predicate and privacy where-fragments removed (profile-note API)',
+    edits: [
+      { file: 'profile-notes/note-access.policy.js', find: 'if (!n.isPrivate)', replace: 'if (true)' },
+      { file: 'profile-notes/note-access.policy.js', find: '{ isPrivate: false },', replace: '{},', count: 2 },
+    ],
+    files: ['42-phase4-unified-notes.test.mjs', '43-phase4-conversion.test.mjs'],
+    expect: ['P4-NOTE-PROFILE-PRIVATE-01', 'P4-CONVERT-NOTES-01'],
+  },
+  {
+    id: 'NC-03B', priority: 'private-note visibility',
+    gate: 'the board latest-3 / View All reader applies privacy before the limit (BD-30)',
+    mutation: 'privacy clauses removed from the unified notes reader SQL',
+    edits: [
+      { file: 'profile-notes/unified-notes.reader.js', find: 'pn."isPrivate" = false OR', replace: 'true OR' },
+      { file: 'profile-notes/unified-notes.reader.js', find: 'sn."isPrivate" = false', replace: 'true' },
+    ],
+    files: ['42-phase4-unified-notes.test.mjs'],
+    expect: ['P4-NOTE-BOARD-LATEST3-01', 'P4-NOTE-VIEWALL-01'],
+  },
+  {
+    id: 'NC-04', priority: 'note preservation during conversion',
+    gate: 'candidate notes move to the employee inside the conversion transaction (BD-33)',
+    mutation: 'note re-ownership statement matches no row',
+    edits: [{ file: 'applicants/applicants.service.js', find: `WHERE "ownerType" IN ('APPLICANT'::"ProfileNoteOwner", 'CANDIDATE'::"ProfileNoteOwner")`, replace: `WHERE false AND "ownerType" IN ('APPLICANT'::"ProfileNoteOwner", 'CANDIDATE'::"ProfileNoteOwner")` }],
+    files: ['43-phase4-conversion.test.mjs'],
+    expect: ['P4-CONVERT-NOTES-01'],
+  },
+  {
+    id: 'NC-05', priority: 'conversion rollback',
+    gate: 'candidate-to-employee conversion runs in one transaction (REV-054)',
+    mutation: 'conversion statements run on the non-transactional client (each statement autocommits)',
+    edits: [{ file: 'applicants/applicants.service.js', find: 'await this.legacyPrisma.$transaction(async (tx) => {', replace: 'await ((fn) => fn(this.legacyPrisma))(async (tx) => {' }],
+    files: ['43-phase4-conversion.test.mjs'],
+    expect: ['P4-CONVERT-ROLLBACK-01'],
+  },
+  {
+    id: 'NC-06A', priority: 'tenant-wide payroll lock',
+    gate: 'a tenant-wide lock (employeeId NULL) blocks every employee of that tenant (BD-41-B)',
+    mutation: 'tenant-wide clause removed from the lock lookups',
+    edits: [
+      { file: 'attendance/payroll-lock.enforcement.js', find: '[{ employeeId: null, tenantId: ownerTenantId }]', replace: '[]' },
+      { file: 'attendance/attendance.service.js', find: '[{ employeeId: null, tenantId: owner }]', replace: '[]' },
+    ],
+    files: ['41-phase4-tenant-payroll-lock.test.mjs'],
+    expect: ['P4-TLOCK-BLOCKS-ALL-01'],
+  },
+  {
+    id: 'NC-06B', priority: 'tenant-wide payroll lock isolation',
+    gate: 'a tenant-wide lock of one tenant never blocks another tenant (BD-41-B / SEC-35)',
+    mutation: 'tenant restriction dropped from the tenant-wide clause',
+    edits: [
+      { file: 'attendance/payroll-lock.enforcement.js', find: '[{ employeeId: null, tenantId: ownerTenantId }]', replace: '[{ employeeId: null }]' },
+      { file: 'attendance/attendance.service.js', find: '[{ employeeId: null, tenantId: owner }]', replace: '[{ employeeId: null }]' },
+    ],
+    files: ['41-phase4-tenant-payroll-lock.test.mjs'],
+    expect: ['P4-TLOCK-ISOLATION-01'],
+  },
+  {
+    id: 'NC-07', priority: 'original contract document preservation',
+    gate: 'ending a contract with a termination document never replaces the original contract document (TW-006)',
+    mutation: 'termination upload also overwrites contract.documentId',
+    edits: [{ file: 'contracts/contracts.service.js', find: 'data.terminationDocumentId = doc.id;', replace: '{ data.terminationDocumentId = doc.id; data.documentId = doc.id; }' }],
+    files: ['40-phase4-contract-termination-link.test.mjs'],
+    expect: ['P4-TERM-LINK-01'],
+    // The overwrite is refused by the migration's CHECK constraint
+    // (termination document <> contract document) before any assertion runs:
+    // the database is the second line of defence. NC-07B removes the
+    // contract link instead, which the CHECK allows, to reach the assertion.
+  },
+  {
+    id: 'NC-07B', priority: 'original contract document preservation',
+    gate: 'ending a contract never clears the original contract document link (TW-006)',
+    mutation: 'termination upload clears contract.documentId (allowed by the CHECK constraint)',
+    edits: [{ file: 'contracts/contracts.service.js', find: 'data.terminationDocumentId = doc.id;', replace: '{ data.terminationDocumentId = doc.id; data.documentId = null; }' }],
+    files: ['40-phase4-contract-termination-link.test.mjs'],
+    expect: ['P4-TERM-LINK-01'],
+  },
+];
+
+const sha = (b) => createHash('sha256').update(b).digest('hex');
+const count = (s, f) => s.split(f).length - 1;
+
+function applyEdits(edits) {
+  const originals = new Map();
+  for (const e of edits) {
+    const path = D(e.file);
+    if (!originals.has(path)) originals.set(path, readFileSync(path));
+  }
+  const text = new Map([...originals].map(([p, b]) => [p, b.toString('utf8')]));
+  for (const e of edits) {
+    const path = D(e.file);
+    const n = count(text.get(path), e.find);
+    if (n !== (e.count ?? 1)) throw new Error(`anchor occurs ${n}x (expected ${e.count ?? 1}) in ${e.file}: ${e.find}`);
+    text.set(path, text.get(path).split(e.find).join(e.replace));
+  }
+  for (const [p, t] of text) writeFileSync(p, t);
+  return originals;
+}
+
+function restore(originals) {
+  for (const [p, b] of originals) {
+    writeFileSync(p, b);
+    if (sha(readFileSync(p)) !== sha(b)) throw new Error(`restore verification failed for ${p}`);
+  }
+}
+
+async function runFiles(lockToken, files) {
+  const RESULTS_DIR = join(WORK_DIR, 'results');
+  rmSync(RESULTS_DIR, { recursive: true, force: true });
+  const b = spawnSync(process.execPath, [join(SECURITY_DIR, 'fixture', 'build.mjs')], {
+    cwd: BACKEND_DIR, stdio: ['ignore', 'pipe', 'pipe'],
+    env: assertSafeChildEnv({ PATH: process.env.PATH, HOME: process.env.HOME || CHILD_HOME, SECFIX_LOCK_TOKEN: lockToken }),
+  });
+  if (b.status !== 0) throw new Error(`fixture build exit ${b.status}: ${String(b.stdout).slice(-1500)}`);
+  const srv = await startServer({ port: PORT });
+  let r;
+  try {
+    r = await runNodeTests({
+      files: files.map((f) => join('test/security/tests', f)), cwd: BACKEND_DIR,
+      env: assertSafeChildEnv({ PATH: process.env.PATH, HOME: CHILD_HOME, TZ: 'UTC', LANG: 'C.UTF-8', NODE_OPTIONS: `--require ${GUARD}`, SECFIX_EGRESS_LOG: EGRESS_LOG, SECFIX_PORT: String(PORT), SECFIX_EGRESS_ROLE: 'tests' }),
+      timeoutMs: 30 * 60_000,
+    });
+  } finally { await srv.stop(); }
+  const res = [];
+  try {
+    for (const f of readdirSync(RESULTS_DIR)) for (const l of readFileSync(join(RESULTS_DIR, f), 'utf8').split('\n').filter(Boolean)) res.push(JSON.parse(l));
+  } catch { /* no results → reported below */ }
+  const loadFailures = (r.stdout + r.stderr).split('\n').filter((l) => /SyntaxError|ERR_MODULE/.test(l)).length;
+  return { res, nodeTestExit: r.status, loadFailures };
+}
+
+const summarize = (res) => {
+  const counts = {};
+  for (const x of res) counts[x.outcome] = (counts[x.outcome] || 0) + 1;
+  const notPassing = res.filter((x) => !['PASS', 'OBSERVED'].includes(x.outcome))
+    .map((x) => ({ id: x.id, outcome: x.outcome, violation: x.violation ?? x.error?.code ?? null, reason: String(x.reason ?? x.error?.message ?? '').slice(0, 240) }));
+  return { counts, notPassing };
+};
+
+const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')));
+const only = args.only ? new Set(args.only.split(',')) : null;
+const out = args.out || join(WORK_DIR, 'negative-controls.json');
+
+scrubPgEnvironment(); assertCleanShellEnvironment(); ensureDirs();
+const lock = acquireLock('negative controls');
+const report = { startedAt: new Date().toISOString(), controls: [], restored: null };
+try {
+  for (const c of CONTROLS.filter((x) => !only || only.has(x.id))) {
+    const t0 = Date.now();
+    const originals = applyEdits(c.edits);
+    let run;
+    try { run = await runFiles(lock.token, c.files); } finally { restore(originals); await stopAllServers().catch(() => {}); }
+    const s = summarize(run.res);
+    const failedIds = new Set(s.notPassing.map((x) => x.id));
+    const caughtBy = c.expect.filter((id) => failedIds.has(id));
+    // How it was caught: FAIL = a test assertion (violation) failed;
+    // INFRA_ERROR / SETUP_ERROR = the request was refused at runtime (for
+    // example by a database constraint) before the assertions ran.
+    const caughtHow = caughtBy.map((id) => `${id}:${s.notPassing.find((x) => x.id === id).outcome}`);
+    const byAssertion = caughtBy.some((id) => s.notPassing.find((x) => x.id === id).outcome === 'FAIL');
+    const entry = {
+      id: c.id, priority: c.priority, gate: c.gate, mutation: c.mutation,
+      mutatedFiles: [...new Set(c.edits.map((e) => `dist/src/${e.file}`))], testFiles: c.files,
+      expectedToCatch: c.expect, caughtBy, caughtHow,
+      verdict: !caughtBy.length ? 'NOT CAUGHT' : byAssertion ? 'CAUGHT' : 'CAUGHT (runtime refusal, not an assertion)',
+      counts: s.counts, notPassing: s.notPassing, loadFailures: run.loadFailures, seconds: Math.round((Date.now() - t0) / 1000),
+    };
+    report.controls.push(entry);
+    console.log(`${entry.verdict.padEnd(10)} ${c.id} (${c.priority}) caughtBy=[${caughtHow.join(', ')}] counts=${JSON.stringify(s.counts)}`);
+    writeFileSync(out, JSON.stringify(report, null, 2));
+  }
+  // Restored build: every guarding file must be fully green again.
+  const allFiles = [...new Set(CONTROLS.filter((x) => !only || only.has(x.id)).flatMap((c) => c.files))].sort();
+  const run = await runFiles(lock.token, allFiles);
+  const s = summarize(run.res);
+  report.restored = { testFiles: allFiles, counts: s.counts, notPassing: s.notPassing, loadFailures: run.loadFailures, green: s.notPassing.length === 0 && run.loadFailures === 0 && run.nodeTestExit === 0 };
+  console.log(`RESTORED   ${report.restored.green ? 'GREEN' : 'NOT GREEN'} ${JSON.stringify(s.counts)}`);
+} finally {
+  report.finishedAt = new Date().toISOString();
+  mkdirSync(join(out, '..'), { recursive: true });
+  writeFileSync(out, JSON.stringify(report, null, 2));
+  await stopAllServers().catch(() => {});
+  try { stopInstance(); } catch (e) { console.error('stop', e.message); }
+  lock.release();
+}
+const ok = report.controls.every((c) => c.verdict.startsWith('CAUGHT')) && report.restored?.green;
+process.exit(ok ? 0 : 1);

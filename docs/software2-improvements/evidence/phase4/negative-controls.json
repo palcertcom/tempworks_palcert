@@ -1,0 +1,542 @@
+{
+  "startedAt": "2026-12-05T05:59:34.478Z",
+  "controls": [
+    {
+      "id": "NC-01",
+      "priority": "required-document enforcement",
+      "gate": "resolver reports a stage complete only when every mandatory document is SATISFIED (BD-20 / BD-31)",
+      "mutation": "resolver always reports complete = true",
+      "mutatedFiles": [
+        "dist/src/documents/required-documents.resolver.js"
+      ],
+      "testFiles": [
+        "44-phase4-required-documents.test.mjs",
+        "45-phase4-transitions.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-TRANSITION-DOCS-GATE-01",
+        "P4-TRANSITION-JOBTYPE-GATE-01",
+        "P4-BOARD-COMPLETE-RULES-01"
+      ],
+      "caughtBy": [
+        "P4-TRANSITION-DOCS-GATE-01",
+        "P4-TRANSITION-JOBTYPE-GATE-01"
+      ],
+      "caughtHow": [
+        "P4-TRANSITION-DOCS-GATE-01:FAIL",
+        "P4-TRANSITION-JOBTYPE-GATE-01:FAIL"
+      ],
+      "verdict": "CAUGHT",
+      "counts": {
+        "FAIL": 6,
+        "PASS": 8
+      },
+      "notPassing": [
+        {
+          "id": "P4-RD-UNION-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "Expected values to be strictly equal:\n\ntrue !== false\n"
+        },
+        {
+          "id": "P4-RD-STATES-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [STAGE_VIEW_AGREES] stage view: {\"t\":4,\"v\":1,\"u\":2}"
+        },
+        {
+          "id": "P4-TRANSITION-DOCS-GATE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [DOCUMENTS_GATE] no document: a transition passed or was refused for another reason"
+        },
+        {
+          "id": "P4-TRANSITION-JOBTYPE-GATE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [UNION_GATE] HTTP 201 null: undefined"
+        },
+        {
+          "id": "P4-TRANSITION-DOC-RACE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [GATE_AFTER_LOCK] transition used a stale document decision: HTTP 201 null"
+        },
+        {
+          "id": "P4-LEGACY-AUTOCOMPLETE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [UNION_REQUIRED] auto-completed before the job-type document was verified"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 34
+    },
+    {
+      "id": "NC-02",
+      "priority": "approval-required stage without approvers",
+      "gate": "a stage requiring approval with no eligible approver cannot be completed (BD-31)",
+      "mutation": "eligible-approver check disabled",
+      "mutatedFiles": [
+        "dist/src/pipeline/pipeline.service.js"
+      ],
+      "testFiles": [
+        "45-phase4-transitions.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-TRANSITION-FOREIGN-APPROVER-01",
+        "P4-BOARD-COMPLETE-RULES-01"
+      ],
+      "caughtBy": [
+        "P4-TRANSITION-FOREIGN-APPROVER-01"
+      ],
+      "caughtHow": [
+        "P4-TRANSITION-FOREIGN-APPROVER-01:FAIL"
+      ],
+      "verdict": "CAUGHT",
+      "counts": {
+        "PASS": 6,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P4-TRANSITION-FOREIGN-APPROVER-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [NO_ELIGIBLE_APPROVER] HTTP 403 WORKFLOW.APPROVAL_PENDING"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 37
+    },
+    {
+      "id": "NC-03A",
+      "priority": "private-note visibility",
+      "gate": "private profile notes are readable only by the author and note administrators of the owning tenant (BD-30 / BD-32)",
+      "mutation": "privacy predicate and privacy where-fragments removed (profile-note API)",
+      "mutatedFiles": [
+        "dist/src/profile-notes/note-access.policy.js"
+      ],
+      "testFiles": [
+        "42-phase4-unified-notes.test.mjs",
+        "43-phase4-conversion.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-NOTE-PROFILE-PRIVATE-01",
+        "P4-CONVERT-NOTES-01"
+      ],
+      "caughtBy": [
+        "P4-NOTE-PROFILE-PRIVATE-01",
+        "P4-CONVERT-NOTES-01"
+      ],
+      "caughtHow": [
+        "P4-NOTE-PROFILE-PRIVATE-01:FAIL",
+        "P4-CONVERT-NOTES-01:FAIL"
+      ],
+      "verdict": "CAUGHT",
+      "counts": {
+        "PASS": 8,
+        "FAIL": 4
+      },
+      "notPassing": [
+        {
+          "id": "P4-NOTE-STAGE-DELETE-RULE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [PRIVATE_NOT_FOUND] non-author got HTTP 403 for a private note"
+        },
+        {
+          "id": "P4-NOTE-VIEWALL-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [LEGACY_PRIVATE_NOT_FOUND] non-author got HTTP 403 for a private historical note"
+        },
+        {
+          "id": "P4-NOTE-PROFILE-PRIVATE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "unified view lists APPLICANT and CANDIDATE notes of the person (positive control)"
+        },
+        {
+          "id": "P4-CONVERT-NOTES-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [EMPLOYEE_PROFILE_COMPLETE] historical authorless note missing from the employee profile"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 34
+    },
+    {
+      "id": "NC-03B",
+      "priority": "private-note visibility",
+      "gate": "the board latest-3 / View All reader applies privacy before the limit (BD-30)",
+      "mutation": "privacy clauses removed from the unified notes reader SQL",
+      "mutatedFiles": [
+        "dist/src/profile-notes/unified-notes.reader.js"
+      ],
+      "testFiles": [
+        "42-phase4-unified-notes.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-NOTE-BOARD-LATEST3-01",
+        "P4-NOTE-VIEWALL-01"
+      ],
+      "caughtBy": [
+        "P4-NOTE-BOARD-LATEST3-01",
+        "P4-NOTE-VIEWALL-01"
+      ],
+      "caughtHow": [
+        "P4-NOTE-BOARD-LATEST3-01:FAIL",
+        "P4-NOTE-VIEWALL-01:FAIL"
+      ],
+      "verdict": "CAUGHT",
+      "counts": {
+        "PASS": 5,
+        "FAIL": 2
+      },
+      "notPassing": [
+        {
+          "id": "P4-NOTE-BOARD-LATEST3-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [PRIVACY_BEFORE_LIMIT] non-author does not get the three latest shared notes"
+        },
+        {
+          "id": "P4-NOTE-VIEWALL-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [PRIVATE_LEGACY_HIDDEN] a private historical note reached a non-author"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 36
+    },
+    {
+      "id": "NC-04",
+      "priority": "note preservation during conversion",
+      "gate": "candidate notes move to the employee inside the conversion transaction (BD-33)",
+      "mutation": "note re-ownership statement matches no row",
+      "mutatedFiles": [
+        "dist/src/applicants/applicants.service.js"
+      ],
+      "testFiles": [
+        "43-phase4-conversion.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-CONVERT-NOTES-01"
+      ],
+      "caughtBy": [
+        "P4-CONVERT-NOTES-01"
+      ],
+      "caughtHow": [
+        "P4-CONVERT-NOTES-01:FAIL"
+      ],
+      "verdict": "CAUGHT",
+      "counts": {
+        "FAIL": 1,
+        "PASS": 4
+      },
+      "notPassing": [
+        {
+          "id": "P4-CONVERT-NOTES-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [ALL_REOWNED] a note was not re-owned by the employee"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 35
+    },
+    {
+      "id": "NC-05",
+      "priority": "conversion rollback",
+      "gate": "candidate-to-employee conversion runs in one transaction (REV-054)",
+      "mutation": "conversion statements run on the non-transactional client (each statement autocommits)",
+      "mutatedFiles": [
+        "dist/src/applicants/applicants.service.js"
+      ],
+      "testFiles": [
+        "43-phase4-conversion.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-CONVERT-ROLLBACK-01"
+      ],
+      "caughtBy": [
+        "P4-CONVERT-ROLLBACK-01"
+      ],
+      "caughtHow": [
+        "P4-CONVERT-ROLLBACK-01:FAIL"
+      ],
+      "verdict": "CAUGHT",
+      "counts": {
+        "PASS": 3,
+        "FAIL": 2
+      },
+      "notPassing": [
+        {
+          "id": "P4-CONVERT-ROLLBACK-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [NO_EMPLOYEE] an employee survived the failed transaction"
+        },
+        {
+          "id": "P4-CONVERT-CONCURRENT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [SINGLE_NUMBER] more than one employee number consumed"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 35
+    },
+    {
+      "id": "NC-06A",
+      "priority": "tenant-wide payroll lock",
+      "gate": "a tenant-wide lock (employeeId NULL) blocks every employee of that tenant (BD-41-B)",
+      "mutation": "tenant-wide clause removed from the lock lookups",
+      "mutatedFiles": [
+        "dist/src/attendance/payroll-lock.enforcement.js",
+        "dist/src/attendance/attendance.service.js"
+      ],
+      "testFiles": [
+        "41-phase4-tenant-payroll-lock.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-TLOCK-BLOCKS-ALL-01"
+      ],
+      "caughtBy": [
+        "P4-TLOCK-BLOCKS-ALL-01"
+      ],
+      "caughtHow": [
+        "P4-TLOCK-BLOCKS-ALL-01:FAIL"
+      ],
+      "verdict": "CAUGHT",
+      "counts": {
+        "FAIL": 6,
+        "PASS": 2
+      },
+      "notPassing": [
+        {
+          "id": "P4-TLOCK-BLOCKS-ALL-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [TENANT_LOCK_ENFORCED] create_other_employee: HTTP 201 "
+        },
+        {
+          "id": "P4-TLOCK-ISOLATION-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [OWN_TENANT_BLOCKED] tenant-B write under its own lock: HTTP 201"
+        },
+        {
+          "id": "P4-TLOCK-AUTHORITATIVE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [AUTHORITATIVE_TENANT] platform write for a tenant-A employee: HTTP 201 "
+        },
+        {
+          "id": "P4-TLOCK-INDEPENDENT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [TENANT_LOCK_ENFORCED] tenant lock not enforced"
+        },
+        {
+          "id": "P4-TLOCK-RACE-WRITES-FIRST-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [LOCK_SERIALIZED] writes-first: a write after the lock was accepted"
+        },
+        {
+          "id": "P4-TLOCK-RACE-LOCK-FIRST-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [LOCK_SERIALIZED] lock-first: a write after the lock was accepted"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 35
+    },
+    {
+      "id": "NC-06B",
+      "priority": "tenant-wide payroll lock isolation",
+      "gate": "a tenant-wide lock of one tenant never blocks another tenant (BD-41-B / SEC-35)",
+      "mutation": "tenant restriction dropped from the tenant-wide clause",
+      "mutatedFiles": [
+        "dist/src/attendance/payroll-lock.enforcement.js",
+        "dist/src/attendance/attendance.service.js"
+      ],
+      "testFiles": [
+        "41-phase4-tenant-payroll-lock.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-TLOCK-ISOLATION-01"
+      ],
+      "caughtBy": [
+        "P4-TLOCK-ISOLATION-01"
+      ],
+      "caughtHow": [
+        "P4-TLOCK-ISOLATION-01:FAIL"
+      ],
+      "verdict": "CAUGHT",
+      "counts": {
+        "PASS": 6,
+        "FAIL": 2
+      },
+      "notPassing": [
+        {
+          "id": "P4-TLOCK-ISOLATION-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [NO_CROSS_TENANT_BLOCK] tenant-B write under tenant-A lock: HTTP 400 ATTENDANCE.PERIOD_LOCKED"
+        },
+        {
+          "id": "P4-TLOCK-AUTHORITATIVE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [AUTHORITATIVE_TENANT] platform write for a tenant-B employee: HTTP 400 ATTENDANCE.PERIOD_LOCKED"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 37
+    },
+    {
+      "id": "NC-07",
+      "priority": "original contract document preservation",
+      "gate": "ending a contract with a termination document never replaces the original contract document (TW-006)",
+      "mutation": "termination upload also overwrites contract.documentId",
+      "mutatedFiles": [
+        "dist/src/contracts/contracts.service.js"
+      ],
+      "testFiles": [
+        "40-phase4-contract-termination-link.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-TERM-LINK-01"
+      ],
+      "caughtBy": [
+        "P4-TERM-LINK-01"
+      ],
+      "caughtHow": [
+        "P4-TERM-LINK-01:INFRA_ERROR"
+      ],
+      "verdict": "CAUGHT (runtime refusal, not an assertion)",
+      "counts": {
+        "INFRA_ERROR": 4,
+        "SETUP_ERROR": 2
+      },
+      "notPassing": [
+        {
+          "id": "P4-TERM-LINK-01",
+          "outcome": "INFRA_ERROR",
+          "violation": null,
+          "reason": "HTTP 500 on POST /employees/uuid/contracts/uuid/end"
+        },
+        {
+          "id": "P4-TERM-RETRY-01",
+          "outcome": "INFRA_ERROR",
+          "violation": null,
+          "reason": "HTTP 500 on POST /employees/uuid/contracts/uuid/end"
+        },
+        {
+          "id": "P4-TERM-CONCURRENT-01",
+          "outcome": "INFRA_ERROR",
+          "violation": null,
+          "reason": "HTTP 500 on POST /employees/uuid/contracts/uuid/end; HTTP 500 on POST /employees/uuid/contracts/uuid/end; HTTP 500 on POST /employees/uuid/contracts/uuid/end; HTTP 500 on POST /employees/uuid/contracts/uuid/end; HTTP 500 on POST /employees/"
+        },
+        {
+          "id": "P4-TERM-ROLLBACK-01",
+          "outcome": "INFRA_ERROR",
+          "violation": null,
+          "reason": "HTTP 500 on POST /employees/uuid/contracts/uuid/end"
+        },
+        {
+          "id": "P4-TERM-ISOLATION-01",
+          "outcome": "SETUP_ERROR",
+          "violation": null,
+          "reason": "P4-TERM-LINK-01 did not run"
+        },
+        {
+          "id": "P4-TERM-SCHEMA-01",
+          "outcome": "SETUP_ERROR",
+          "violation": null,
+          "reason": "P4-TERM-LINK-01 did not run"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 35
+    },
+    {
+      "id": "NC-07B",
+      "priority": "original contract document preservation",
+      "gate": "ending a contract never clears the original contract document link (TW-006)",
+      "mutation": "termination upload clears contract.documentId (allowed by the CHECK constraint)",
+      "mutatedFiles": [
+        "dist/src/contracts/contracts.service.js"
+      ],
+      "testFiles": [
+        "40-phase4-contract-termination-link.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-TERM-LINK-01"
+      ],
+      "caughtBy": [
+        "P4-TERM-LINK-01"
+      ],
+      "caughtHow": [
+        "P4-TERM-LINK-01:FAIL"
+      ],
+      "verdict": "CAUGHT",
+      "counts": {
+        "FAIL": 2,
+        "PASS": 2,
+        "SETUP_ERROR": 2
+      },
+      "notPassing": [
+        {
+          "id": "P4-TERM-LINK-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [CONTRACT_DOCUMENT_PRESERVED] the contract document link changed"
+        },
+        {
+          "id": "P4-TERM-CONCURRENT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [CONTRACT_DOCUMENT_PRESERVED] the contract document link changed"
+        },
+        {
+          "id": "P4-TERM-ISOLATION-01",
+          "outcome": "SETUP_ERROR",
+          "violation": null,
+          "reason": "P4-TERM-LINK-01 did not run"
+        },
+        {
+          "id": "P4-TERM-SCHEMA-01",
+          "outcome": "SETUP_ERROR",
+          "violation": null,
+          "reason": "P4-TERM-LINK-01 did not run"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 35
+    }
+  ],
+  "restored": {
+    "testFiles": [
+      "40-phase4-contract-termination-link.test.mjs",
+      "41-phase4-tenant-payroll-lock.test.mjs",
+      "42-phase4-unified-notes.test.mjs",
+      "43-phase4-conversion.test.mjs",
+      "44-phase4-required-documents.test.mjs",
+      "45-phase4-transitions.test.mjs"
+    ],
+    "counts": {
+      "PASS": 40
+    },
+    "notPassing": [],
+    "loadFailures": 0,
+    "green": true
+  },
+  "finishedAt": "2026-12-05T06:06:12.829Z"
+}
