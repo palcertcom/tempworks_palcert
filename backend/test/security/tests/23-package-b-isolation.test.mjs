@@ -128,7 +128,10 @@ secTest('ATT-EXPORT-PROFILE-CROSS-01', { area: 'attendance', sec: ['SEC-10'], ti
 secTest('SET-JOBTYPE-MASS-01', { area: 'settings', sec: ['SEC-21'], title: 'PATCH /settings/job-types/:id updates allowed fields and cannot set deletedAt' }, async () => {
   const jt = await one(`INSERT INTO job_types (id, name, "updatedAt") VALUES (gen_random_uuid()::text, 'SECFIX JOB TYPE MASS', now())
     ON CONFLICT (name) DO UPDATE SET "deletedAt" = NULL, description = NULL RETURNING id`);
-  const r = await api('PATCH', `/settings/job-types/${jt.id}`, { token: await A(), body: { description: 'secfix allowed', deletedAt: '2026-01-01T00:00:00.000Z', deletedBy: ids.U_A_HR } });
+  // Phase 5 (BD-48): global job categories are managed by an authorized
+  // PlatformAdmin only, so the mass-assignment check runs as that actor
+  // (the tenant-admin denial is asserted by P5-BD48-GLOBAL-CONFIG-01).
+  const r = await api('PATCH', `/settings/job-types/${jt.id}`, { token: await tokenFor('U_PA_OPERATOR'), body: { description: 'secfix allowed', deletedAt: '2026-01-01T00:00:00.000Z', deletedBy: ids.U_A_HR } });
   assertOk(r, 'PATCH job type');
   const row = await one(`SELECT description, "deletedAt", "deletedBy" FROM job_types WHERE id = $1`, [jt.id]);
   assert.equal(row.description, 'secfix allowed', 'allowed field not written');
