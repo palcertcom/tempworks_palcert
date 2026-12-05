@@ -3,7 +3,7 @@
 // @Roles/@RequirePermission combination (decision BD-07). Actor: tenant-A HR
 // Manager unless stated otherwise.
 import { after } from 'node:test';
-import { secTest, decisionProbe, assert, assertOk, assertDenied, need, setupOk, violation } from '../lib/harness.mjs';
+import { secTest, assert, assertOk, assertDenied, need, setupOk, violation } from '../lib/harness.mjs';
 import { noForeignData, noForeignWrite } from '../lib/checks.mjs';
 import { api, ids, tokenFor, payloadOf } from '../lib/http.mjs';
 import { one, q, closeDb } from '../lib/db.mjs';
@@ -156,22 +156,26 @@ secTest('WF-MASS-TENANT-01', { area: 'workflow', sec: ['SEC-21'], title: 'PATCH 
 });
 
 // ── @Roles OR @RequirePermission (SEC-17, decision BD-07) ─────────────────
-decisionProbe('BD07-PERMISSION-REVOKE', {
-  area: 'rbac', decision: 'BD-07', sec: ['SEC-17'],
-  title: 'logs:read revoked from the HR Manager role: is GET /logs still allowed (role listed in @Roles)?',
-  alternatives: { 'and-semantics': 'denied once the permission is revoked', 'or-semantics': 'still allowed because the role name is listed (current guard)' },
+// Phase 7A (BD-07 approved 2026-12-05): the former decision probe is now a
+// behavioral test — role AND permission; a revoked permission is revoked.
+secTest('BD07-PERMISSION-REVOKE', {
+  area: 'rbac', sec: ['SEC-17', 'BD-07'],
+  title: 'logs:read revoked from the HR Manager role: GET /logs is refused although the role is listed in @Roles; restored, it is allowed again',
 }, async (ctx) => {
+  const t = await A();
+  assertOk(await api('GET', '/logs?limit=1', { token: t }), 'positive control: HR Manager with logs:read');
   // Fixture-level step (documented): remove one permission from one built-in
   // role in the disposable database, then restore it.
   const removed = await q(`DELETE FROM role_permissions rp USING roles r, permissions p
       WHERE rp."roleId" = r.id AND rp."permissionId" = p.id AND r.name = 'HR Manager' AND p.name = 'logs:read'
       RETURNING rp."roleId", rp."permissionId"`);
   need(removed.length === 1, `expected exactly one HR Manager logs:read grant, found ${removed.length}`);
-  ctx.note('fixture step: role_permissions row HR Manager/logs:read removed for the probe, restored afterwards');
+  ctx.note('fixture step: role_permissions row HR Manager/logs:read removed, restored afterwards');
   try {
-    const r = await api('GET', '/logs?limit=1', { token: await A() });
-    return `GET /logs after revoking logs:read: HTTP ${r.status}`;
+    const r = await api('GET', '/logs?limit=1', { token: t });
+    violation('PERMISSION_REVOCATION_EFFECTIVE', r.status === 403, `GET /logs after revoking logs:read: HTTP ${r.status}`);
   } finally {
     await q(`INSERT INTO role_permissions ("roleId", "permissionId") VALUES ($1, $2)`, [removed[0].roleId, removed[0].permissionId]);
   }
+  assertOk(await api('GET', '/logs?limit=1', { token: t }), 'restored grant');
 });

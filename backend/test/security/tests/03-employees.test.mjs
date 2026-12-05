@@ -36,17 +36,22 @@ secTest('EMP-LIST-CROSS-01', { area: 'employees', sec: ['SEC-04'], title: 'HR Ma
 secTest('EMP-SEARCH-SCOPE-01', { area: 'employees', sec: ['SEC-04'], title: 'search never widens the HR Manager scope' }, async () =>
   assertSubset('U_A_HR', '&search=Secfixson'));
 
-secTest('EMP-SEARCH-SCOPE-02', { area: 'employees', sec: ['SEC-04'], title: 'search never widens the partner-agency (Agency Manager) scope' }, async () =>
-  assertSubset('U_A_AGENCY', '&search=Secfixson'));
+// Phase 7A (BD-07, approved 2026-12-05): the Agency Manager role is not listed
+// on the employee routes, so under "role AND permission" it is refused outright
+// (P7A-BD07-UNLISTED-ROLE-01). The partner-agency scope (own agency + explicit
+// grants, whatever the role name) is exercised through U_A_AGENCY_RO, a user
+// of the same partner agency AG_A2 whose role (Read Only) is listed.
+secTest('EMP-SEARCH-SCOPE-02', { area: 'employees', sec: ['SEC-04'], title: 'search never widens the partner-agency scope' }, async () =>
+  assertSubset('U_A_AGENCY_RO', '&search=Secfixson'));
 
 secTest('EMP-DRIVERS-SCOPE-01', { area: 'employees', sec: ['SEC-04'], title: 'driversOnly never widens the partner-agency scope' }, async () =>
-  assertSubset('U_A_AGENCY', '&driversOnly=true'));
+  assertSubset('U_A_AGENCY_RO', '&driversOnly=true'));
 
 secTest('EMP-DRIVERS-SCOPE-02', { area: 'employees', sec: ['SEC-04'], title: 'driversOnly never widens the HR Manager scope' }, async () =>
   assertSubset('U_A_HR', '&driversOnly=true'));
 
 secTest('EMP-GRANT-01', { area: 'employees', sec: ['SEC-04'], title: 'agency access grants still work: partner agency sees own and granted employees only' }, async () => {
-  const s = await idsOf('U_A_AGENCY', '');
+  const s = await idsOf('U_A_AGENCY_RO', '');
   assert.ok(s.has(ids.E_A3), 'own-agency employee E_A3 must be visible');
   assert.ok(s.has(ids.E_A4), 'granted employee E_A4 (canView) must be visible');
   const leaked = ['E_A5', 'E_A1'].filter((e) => s.has(ids[e]));

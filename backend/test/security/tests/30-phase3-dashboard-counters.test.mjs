@@ -188,6 +188,18 @@ secTest('P3-DASH-REVOKED-01', { area: 'documents', sec: ['TW-007', 'BD-05'], tit
 
 // ── reports:read alone grants no document counters ────────────────────────
 
+// Phase 7A (BD-07): run fn while ONE permission is removed from ONE built-in
+// role in the disposable database, then restore it exactly.
+async function withoutRolePermission(roleName, permName, fn) {
+  const removed = await q(`DELETE FROM role_permissions rp USING roles r, permissions p
+      WHERE rp."roleId" = r.id AND rp."permissionId" = p.id AND r.name = $1 AND p.name = $2
+      RETURNING rp."roleId", rp."permissionId"`, [roleName, permName]);
+  need(removed.length === 1, `fixture: expected exactly one ${roleName}/${permName} grant, found ${removed.length}`);
+  try { return await fn(); } finally {
+    await q(`INSERT INTO role_permissions ("roleId", "permissionId") VALUES ($1, $2) ON CONFLICT DO NOTHING`, [removed[0].roleId, removed[0].permissionId]);
+  }
+}
+
 secTest('P3-DASH-NODOCS-01', { area: 'reports', sec: ['TW-007', 'BD-05'], title: 'a role with reports:read but without documents:read sees the dashboard without document counters, and the counters endpoint refuses' }, async () => {
   const role = await one(`SELECT id FROM roles WHERE name = 'SECFIX Attendance Clerk'`);
   const perm = await one(`SELECT id FROM permissions WHERE name = 'reports:read'`);
@@ -195,9 +207,23 @@ secTest('P3-DASH-NODOCS-01', { area: 'reports', sec: ['TW-007', 'BD-05'], title:
   const existed = await one(`SELECT 1 AS x FROM role_permissions WHERE "roleId" = $1 AND "permissionId" = $2`, [role.id, perm.id]);
   if (!existed) await q(`INSERT INTO role_permissions ("roleId", "permissionId") VALUES ($1, $2)`, [role.id, perm.id]);
   try {
+    // Phase 7A (BD-07, approved 2026-12-05): the custom role is listed on no
+    // route, so it is refused outright; the separation is checked below with
+    // the LISTED built-in role Read Only without documents:read.
     const tok = await sessionToken('U_A_ATTCLERK');
     const dash = await api('GET', '/reports/dashboard', { token: tok });
-    assertOk(dash, 'dashboard with reports:read only');
+    violation('CONFIDENTIAL_EXPOSURE', dash.status === 403, `custom role (unlisted, BD-07) reached the dashboard: HTTP ${dash.status}`);
+    for (const q2 of ['', 'tenantScope=all', `tenantId=${ids.T_A}`]) {
+      const c = await counters(q2, tok);
+      violation('CONFIDENTIAL_EXPOSURE', c.status === 403, `counters (${q2 || 'active'}) for the unlisted custom role answered HTTP ${c.status}`);
+    }
+  } finally {
+    if (!existed) await q(`DELETE FROM role_permissions WHERE "roleId" = $1 AND "permissionId" = $2`, [role.id, perm.id]);
+  }
+  await withoutRolePermission('Read Only', 'documents:read', async () => {
+    const tok = await sessionToken('U_A_READONLY');
+    const dash = await api('GET', '/reports/dashboard', { token: tok });
+    assertOk(dash, 'dashboard with reports:read but without documents:read (Read Only)');
     const b = bodyOf(dash);
     violation('CONFIDENTIAL_EXPOSURE', b.documents === null, 'document counters on the dashboard without documents:read');
     violation('CONFIDENTIAL_EXPOSURE', Array.isArray(b.expiredDocuments) && b.expiredDocuments.length === 0, 'expired-document rows on the dashboard without documents:read');
@@ -205,9 +231,7 @@ secTest('P3-DASH-NODOCS-01', { area: 'reports', sec: ['TW-007', 'BD-05'], title:
       const c = await counters(q2, tok);
       violation('CONFIDENTIAL_EXPOSURE', c.status === 403, `counters (${q2 || 'active'}) without documents:read answered HTTP ${c.status}`);
     }
-  } finally {
-    if (!existed) await q(`DELETE FROM role_permissions WHERE "roleId" = $1 AND "permissionId" = $2`, [role.id, perm.id]);
-  }
+  });
   // Positive control: an HR Manager in the same tenant keeps the figures.
   const hr = bodyOf(await api('GET', '/reports/dashboard', { token: await sessionToken('U_A_HR') }));
   assert.equal(typeof hr.documents?.expiredUnrenewedCount, 'number', 'documents:read holder lost the dashboard counters');

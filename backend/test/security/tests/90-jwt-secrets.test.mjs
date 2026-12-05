@@ -97,7 +97,18 @@ secTest('AUTH-CFG-NO-BYPASS-01', { area: 'auth', sec: ['SEC-23', 'SEC-27'], titl
   violation('NO_INSECURE_SWITCH', hits.trim() === '', `insecure switch referenced in: ${hits.trim()}`, {});
 });
 
-secTest('AUTH-CFG-VALID-01', { area: 'auth', sec: ['SEC-23'], title: 'three valid independent secrets start the server' }, async () => {
-  const res = await attempt('valid', { JWT_SECRET: strong(), JWT_REFRESH_SECRET: strong(), JWT_REFRESH_DIGEST_SECRET: strong() });
+// Phase 7A (REV-075): the bulk financial preview signing secret is a fourth,
+// independent, startup-validated secret.
+secTest('AUTH-CFG-MISSING-PREVIEW-01', { area: 'finance', sec: ['REV-075'], title: 'missing FINANCE_PREVIEW_SECRET prevents startup' }, async () => {
+  refused(await attempt('missing-preview', { FINANCE_PREVIEW_SECRET: undefined }), 'FINANCE_PREVIEW_SECRET');
+});
+
+secTest('AUTH-CFG-DUPLICATE-PREVIEW-01', { area: 'finance', sec: ['REV-075'], title: 'FINANCE_PREVIEW_SECRET reusing a token secret prevents startup and is not printed' }, async () => {
+  refused(await attempt('dup-preview-access', { FINANCE_PREVIEW_SECRET: creds.SECFIX_JWT_SECRET }), 'FINANCE_PREVIEW_SECRET', [creds.SECFIX_JWT_SECRET]);
+  refused(await attempt('weak-preview', { FINANCE_PREVIEW_SECRET: 'short-preview' }), 'FINANCE_PREVIEW_SECRET', ['short-preview']);
+});
+
+secTest('AUTH-CFG-VALID-01', { area: 'auth', sec: ['SEC-23', 'REV-075'], title: 'four valid independent secrets start the server' }, async () => {
+  const res = await attempt('valid', { JWT_SECRET: strong(), JWT_REFRESH_SECRET: strong(), JWT_REFRESH_DIGEST_SECRET: strong(), FINANCE_PREVIEW_SECRET: strong() });
   assert.ok(res.started, `server with valid secrets did not start: ${res.err?.message ?? ''}`);
 });

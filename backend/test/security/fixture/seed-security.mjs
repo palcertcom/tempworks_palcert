@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { SERVER_CWD, IDS_FILE, backendRequire, detId } from '../lib/paths.mjs';
 import { assertSafeDatabaseUrl } from '../lib/safety.mjs';
 
-export const SSRF_CANARY_PORT = Number(process.env.SECFIX_CANARY_PORT || 39124);
+export const SSRF_CANARY_PORT = Number(process.env.SECFIX_CANARY_PORT || 32124) // below the kernel ephemeral range (32768-60999): a client socket can never hold it (P7A E4);
 export const OUTSIDE_CANARY = 'SECFIX-OUTSIDE-STORAGE-ROOT-CANARY';
 const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 11, 1); // fixed reference date for deterministic dates
@@ -87,6 +87,12 @@ export async function seedSecurityFixture(url, creds) {
       ['U_A_FINANCE',   'Finance',            'AG_A1', ['A:ACTIVE']],
       ['U_A_SYSADMIN',  'System Admin',       'AG_A1', ['A:ACTIVE']],   // role NAME only — no PlatformAdmin row
       ['U_A_AGENCY',    'Agency Manager',     'AG_A2', ['A:ACTIVE']],   // partner-agency (external actor) user
+      // Phase 7A (BD-07): a partner-agency user whose role IS listed on the
+      // employee routes. Agency Manager is not listed there, so under "role
+      // AND permission" it is refused outright; the partner-agency SCOPE rules
+      // (own agency + explicit grants, regardless of role name) are exercised
+      // through this principal instead.
+      ['U_A_AGENCY_RO', 'Read Only',          'AG_A2', ['A:ACTIVE']],
       // Phase 1.2 (BD-05): a role held in tenant B must be assigned FOR tenant B
       // (MembershipRole); the home role never travels into another tenant.
       ['U_MULTI',       'HR Manager',         'AG_A1', ['A:ACTIVE', 'B:ACTIVE:HR Manager']],
@@ -138,6 +144,36 @@ export async function seedSecurityFixture(url, creds) {
       }
     }
     ids.EMAIL.U_PLATFORM = creds.SECFIX_ADMIN_EMAIL;
+
+    // ── Phase 7A (BD-07, approved 2026-12-05): explicit grants ──────────────
+    // Under "role AND permission" a built-in role listed on a route still
+    // needs the permission. The canonical seed does not give these built-in
+    // roles the permissions below (the default-grant alignment is a separate,
+    // PENDING product decision — nothing is granted automatically in the
+    // product). In this disposable fixture the tenant administrator is taken
+    // to have granted them explicitly (Roles UI), so the pre-existing tests of
+    // workflows, attendance, recycle bin, compliance and reports exercise
+    // their own subject (tenant isolation, concurrency, locks) instead of the
+    // missing grant. The BD-07 behaviour itself (a listed role WITHOUT the
+    // permission is refused; a revoked permission is revoked for every role,
+    // System Admin included) is covered by BD07-PERMISSION-REVOKE and
+    // P7A-BD07-*, which add and remove grants around themselves.
+    const FIXTURE_EXPLICIT_GRANTS = {
+      'HR Manager': ['workflow:create', 'workflow:delete', 'attendance:create', 'recycle-bin:create', 'compliance:update', 'reports:create'],
+      'Recruiter': ['workflow:create'],
+      'Finance': ['attendance:create', 'attendance:delete'],
+    };
+    for (const [roleName, perms] of Object.entries(FIXTURE_EXPLICIT_GRANTS)) {
+      for (const pn of perms) {
+        const perm = await prisma.permission.findUnique({ where: { name: pn } });
+        if (!perm) throw new Error(`canonical seed permission "${pn}" missing`);
+        await prisma.rolePermission.upsert({
+          where: { roleId_permissionId: { roleId: roles[roleName], permissionId: perm.id } },
+          create: { roleId: roles[roleName], permissionId: perm.id }, update: {},
+        });
+      }
+    }
+    ids.FIXTURE_EXPLICIT_GRANTS = FIXTURE_EXPLICIT_GRANTS;
 
     // ── Employees (shared surname token "Secfixson" so searches span tenants)
     const employee = async (label, tenant, ag, extra = {}) => {

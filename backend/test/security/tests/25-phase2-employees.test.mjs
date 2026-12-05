@@ -173,7 +173,7 @@ secTest('FN-EMPLIST-UNAUTH-TENANT-01', { area: 'employees', sec: ['TW-010', 'BD-
 });
 
 secTest('FN-EMPLIST-AGENCY-01', { area: 'employees', sec: ['TW-010', 'SEC-04'], title: 'partner agency: KPI counts only the employees it may see' }, async () => {
-  const token = await tokenFor('U_A_AGENCY');
+  const token = await tokenFor('U_A_AGENCY_RO'); // BD-07: partner agency through a role listed on the employee routes
   const r = await listMatchesKpi('tenantScope=all', token, 'partner agency');
   const l = await emps('tenantScope=all&search=Ysolde&limit=100', token);
   violation('NO_FOREIGN_DATA', idSet(l).size === 0, 'partner agency sees ungranted employees');

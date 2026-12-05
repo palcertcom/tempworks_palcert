@@ -70,7 +70,7 @@ secTest('P6-BULK-PREVIEW-01', { area: 'finance', sec: ['TW-026', 'BD-40'], title
   const p = await previewOk(await FIN(), body());
   violation('PREVIEW_FACTS', p.tenant?.id === ids.T_A && p.employeeCount === 3 && p.eligibleCount === 3 && p.canConfirm === true
     && p.transactionType === 'Cash Advance' && p.transactionDate === '2034-01-15' && p.currency === 'EUR' && p.amount === '33.33'
-    && p.employees.map((e) => e.id).sort().join() === [P.A1, P.A2, P.A3].sort().join() && /^[0-9a-f]{64}$/.test(p.previewToken),
+    && p.employees.map((e) => e.id).sort().join() === [P.A1, P.A2, P.A3].sort().join() && /^p2\.\d{10,16}\.[0-9a-f]{64}\.[A-Za-z0-9_-]{43}$/.test(p.previewToken),
   'preview facts', { p: { ...p, employees: p.employees?.length } });
   violation('EXACT_DECIMAL_TOTAL', p.totalAmount === '99.99', `3 × 33.33 = ${p.totalAmount}`);
   const dime = await previewOk(await FIN(), body({ amount: '0.10' }));
@@ -127,12 +127,24 @@ secTest('P6-BULK-COMMIT-01', { area: 'finance', sec: ['TW-026', 'BD-40', 'BD-42'
 // ── permission ─────────────────────────────────────────────────────────────
 secTest('P6-BULK-PERMISSION-01', { area: 'finance', sec: ['TW-026', 'BD-42', 'E2'], title: 'finance:bulk-create is independent: finance:create does not imply it; an explicit grant allows it; its removal refuses preview and confirmation at once' }, async () => {
   const hr = await HR();
-  const indiv = await api('POST', '/finance', { token: hr, body: { entityType: 'EMPLOYEE', entityId: P.A4, transactionDate: '2034-02-03', transactionType: 'Cash Advance', companyDisbursedAmount: 5, currency: 'EUR' } });
-  assertOk(indiv, 'positive control: the HR Manager keeps its individual finance create');
-  const hrPrev = await preview(hr, body({ transactionDate: '2034-02-04' }));
-  violation('BULK_REQUIRES_OWN_PERMISSION', hrPrev.status === 403, `HR Manager (finance writes, no bulk permission): preview HTTP ${hrPrev.status}`);
-  const hrConf = await confirm(hr, body({ transactionDate: '2034-02-04' }), 'a'.repeat(64));
-  violation('BULK_REQUIRES_OWN_PERMISSION', hrConf.status === 403, `HR Manager confirm HTTP ${hrConf.status}`);
+  // Phase 7A (BD-07, approved 2026-12-05): POST /finance lists HR Manager in
+  // @Roles AND requires finance:create; the built-in HR Manager set does not
+  // hold finance:create, so this file grants it explicitly (fixture step,
+  // restored below) to keep the positive control: finance:create held, no
+  // bulk permission → individual create allowed, bulk refused.
+  const hrRole = await one(`SELECT id FROM roles WHERE name = 'HR Manager'`);
+  const hadCreate = (await one(`SELECT count(*)::int n FROM role_permissions rp JOIN permissions p ON p.id = rp."permissionId" WHERE rp."roleId" = $1 AND p.name = 'finance:create'`, [hrRole.id])).n === 1;
+  if (!hadCreate) await q(`INSERT INTO role_permissions ("roleId", "permissionId") SELECT $1, id FROM permissions WHERE name = 'finance:create' ON CONFLICT DO NOTHING`, [hrRole.id]);
+  try {
+    const indiv = await api('POST', '/finance', { token: hr, body: { entityType: 'EMPLOYEE', entityId: P.A4, transactionDate: '2034-02-03', transactionType: 'Cash Advance', companyDisbursedAmount: 5, currency: 'EUR' } });
+    assertOk(indiv, 'positive control: the HR Manager with finance:create creates an individual record');
+    const hrPrev = await preview(hr, body({ transactionDate: '2034-02-04' }));
+    violation('BULK_REQUIRES_OWN_PERMISSION', hrPrev.status === 403, `HR Manager (finance:create, no bulk permission): preview HTTP ${hrPrev.status}`);
+    const hrConf = await confirm(hr, body({ transactionDate: '2034-02-04' }), 'p2.9999999999.' + '0'.repeat(64) + '.' + 'A'.repeat(43));
+    violation('BULK_REQUIRES_OWN_PERMISSION', hrConf.status === 403, `HR Manager confirm HTTP ${hrConf.status}`);
+  } finally {
+    if (!hadCreate) await q(`DELETE FROM role_permissions WHERE "roleId" = $1 AND "permissionId" = (SELECT id FROM permissions WHERE name = 'finance:create')`, [hrRole.id]);
+  }
 
   const t = await FIN();
   const b = body({ transactionDate: '2034-02-05' });
@@ -178,9 +190,22 @@ secTest('P6-BULK-SELECTION-01', { area: 'finance', sec: ['TW-026', 'E3'], title:
   // still runs in the session tenant only: another tenant named in the body is
   // a mismatch, an unknown one is not found; neither reaches a write.
   const pt = await tokenFor('U_PLATFORM');
-  for (const [k, tid, status, code] of [['platform_other_tenant', ids.T_B, 400, 'FINANCE.BULK_TENANT_MISMATCH'], ['platform_unknown_tenant', randomUUID(), 400, 'TENANT.NOT_FOUND']]) {
-    const r = await preview(pt, body({ tenantId: tid, transactionDate: '2034-02-10' }));
-    violation('SELECTION_VALIDATED', r.status === status && codeOf(r) === code, `${k} preview: HTTP ${r.status} ${codeOf(r)}`);
+  // Phase 7A (REV-074, P7-FINANCE-PERMISSION approved 2026-12-05): the
+  // platform operator needs the explicit finance:bulk-create grant like every
+  // other actor — without it the preview is refused outright; with it (granted
+  // to its role for this check only) the tenant selection is validated.
+  const noGrant = await preview(pt, body({ tenantId: ids.T_B, transactionDate: '2034-02-10' }));
+  violation('SELECTION_VALIDATED', noGrant.status === 403, `platform operator without finance:bulk-create: HTTP ${noGrant.status} ${codeOf(noGrant)}`);
+  const ptRole = await one(`SELECT "roleId" FROM users WHERE id = $1`, [ids.U_PLATFORM]);
+  const had = await one(`SELECT count(*)::int n FROM role_permissions WHERE "roleId" = $1 AND "permissionId" = $2`, [ptRole.roleId, P.perm.id]);
+  await q(`INSERT INTO role_permissions ("roleId", "permissionId") VALUES ($1, $2) ON CONFLICT DO NOTHING`, [ptRole.roleId, P.perm.id]);
+  try {
+    for (const [k, tid, status, code] of [['platform_other_tenant', ids.T_B, 400, 'FINANCE.BULK_TENANT_MISMATCH'], ['platform_unknown_tenant', randomUUID(), 400, 'TENANT.NOT_FOUND']]) {
+      const r = await preview(pt, body({ tenantId: tid, transactionDate: '2034-02-10' }));
+      violation('SELECTION_VALIDATED', r.status === status && codeOf(r) === code, `${k} preview: HTTP ${r.status} ${codeOf(r)}`);
+    }
+  } finally {
+    if (!had.n) await q(`DELETE FROM role_permissions WHERE "roleId" = $1 AND "permissionId" = $2`, [ptRole.roleId, P.perm.id]);
   }
   // The mutation runs in the selected tenant only: an aggregate / foreign selection is refused.
   const agg = await api('POST', '/finance/bulk/preview?tenantScope=all', { token: t, body: body() });
@@ -239,12 +264,17 @@ secTest('P6-BULK-STALE-01', { area: 'finance', sec: ['TW-026', 'E5'], title: 'a 
     currency: { ...b, currency: 'USD' },
     description: { ...b, description: 'changed' },
   };
+  // Phase 7A (REV-075, approved 2026-12-05): the preview token is an HMAC bound
+  // to the exact request, so a changed request no longer matches its token —
+  // FINANCE.BULK_PREVIEW_INVALID (409); a change of the underlying facts with
+  // the unchanged request stays FINANCE.BULK_PREVIEW_STALE (409, below). A
+  // token that is not a signed preview token at all fails validation (400).
   for (const [k, v] of Object.entries(variants)) {
     const r = await confirm(t, v, p.previewToken);
-    violation('STALE_REFUSED', r.status === 409 && codeOf(r) === 'FINANCE.BULK_PREVIEW_STALE', `${k}: HTTP ${r.status} ${codeOf(r)}`);
+    violation('STALE_REFUSED', r.status === 409 && codeOf(r) === 'FINANCE.BULK_PREVIEW_INVALID', `${k}: HTTP ${r.status} ${codeOf(r)}`);
   }
   const forged = await confirm(t, b, 'd'.repeat(64));
-  violation('STALE_REFUSED', forged.status === 409 && codeOf(forged) === 'FINANCE.BULK_PREVIEW_STALE', `an unrelated token: HTTP ${forged.status}`);
+  violation('STALE_REFUSED', forged.status === 400 || (forged.status === 409 && codeOf(forged) === 'FINANCE.BULK_PREVIEW_INVALID'), `an unrelated token: HTTP ${forged.status} ${codeOf(forged)}`);
   // A fact changes after the preview: one employee is deleted.
   await q(`UPDATE employees SET "deletedAt" = now() WHERE id = $1`, [P.A5]);
   try {

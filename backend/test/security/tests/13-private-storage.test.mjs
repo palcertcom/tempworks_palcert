@@ -184,21 +184,46 @@ secTest('DOCC-ATT-PATH-01', { area: 'storage', sec: ['SEC-16'], title: 'an attac
 });
 
 // ── REV-027: action capabilities ────────────────────────────────────────────
-secTest('DOCC-CAP-ATTENDANCE-01', { area: 'documents', sec: ['SEC-02'], title: 'attendance-only principal: reads own-tenant attendance documents only' }, async () => {
-  const tok = await tokenFor('U_A_ATTCLERK');
-  const ok = await api('GET', `/documents/${ids.D_C_ATT_A}/file`, { token: tok });
-  assertOk(ok, 'attendance document (positive control)');
-  assert.ok(has(ok, 'D_C_ATT_A'));
-  for (const label of ['D_C_NEWKEY', 'D_A_CAND', 'D_C_ATT_B']) {
-    for (const suffix of ['', '/file']) {
-      const r = await api('GET', `/documents/${ids[label]}${suffix}`, { token: tok });
-      violation('PERMISSION_ENFORCED', !has(r, label) && !(r.status < 300 && containsId(r.body, ids[label])), `attendance-only principal read ${label}${suffix}`, { status: r.status });
-      assertDenied(r, `attendance-only ${label}${suffix}`, 'PERMISSION_ENFORCED');
-    }
+
+// Phase 7A (BD-07): run fn while ONE permission is removed from ONE built-in
+// role in the disposable database, then restore it exactly.
+async function withoutRolePermission(roleName, permName, fn) {
+  const removed = await q(`DELETE FROM role_permissions rp USING roles r, permissions p
+      WHERE rp."roleId" = r.id AND rp."permissionId" = p.id AND r.name = $1 AND p.name = $2
+      RETURNING rp."roleId", rp."permissionId"`, [roleName, permName]);
+  need(removed.length === 1, `fixture: expected exactly one ${roleName}/${permName} grant, found ${removed.length}`);
+  try { return await fn(); } finally {
+    await q(`INSERT INTO role_permissions ("roleId", "permissionId") VALUES ($1, $2) ON CONFLICT DO NOTHING`, [removed[0].roleId, removed[0].permissionId]);
   }
-  assertDenied(await api('GET', '/documents?limit=50', { token: tok }), 'attendance-only general list', 'PERMISSION_ENFORCED');
-  const bulk = await api('POST', '/documents/bulk-download', { token: tok, body: { ids: [ids.D_C_NEWKEY] } });
-  violation('PERMISSION_ENFORCED', !(bulk.status < 300 && zipContains(bulk.buffer, 'placeholder D_C_NEWKEY')), 'general document in an attendance-only archive', { status: bulk.status });
+}
+
+// Phase 7A (BD-07, approved 2026-12-05): the purpose-limited CUSTOM roles
+// (SECFIX Attendance Clerk / Employee Reader) are listed on no route, so under
+// "role AND permission" they are refused outright — asserted below. The
+// capability separation itself (attendance:read without documents:read;
+// employees:read without documents:read) is exercised through the built-in,
+// LISTED role Read Only with documents:read removed for the duration of the
+// check (U_A_READONLY).
+secTest('DOCC-CAP-ATTENDANCE-01', { area: 'documents', sec: ['SEC-02', 'BD-07'], title: 'attendance-only principal: reads own-tenant attendance documents only (custom role unlisted → refused; listed role without documents:read → attendance files only)' }, async () => {
+  const clerk = await tokenFor('U_A_ATTCLERK');
+  const c = await api('GET', `/documents/${ids.D_C_ATT_A}/file`, { token: clerk });
+  violation('PERMISSION_ENFORCED', c.status === 403 && !has(c, 'D_C_ATT_A'), `custom role listed on no route (BD-07) read an attendance document: HTTP ${c.status}`);
+  const checkAttendanceOnly = async (tok, who) => {
+    const ok = await api('GET', `/documents/${ids.D_C_ATT_A}/file`, { token: tok });
+    assertOk(ok, `attendance document (positive control, ${who})`);
+    assert.ok(has(ok, 'D_C_ATT_A'));
+    for (const label of ['D_C_NEWKEY', 'D_A_CAND', 'D_C_ATT_B']) {
+      for (const suffix of ['', '/file']) {
+        const r = await api('GET', `/documents/${ids[label]}${suffix}`, { token: tok });
+        violation('PERMISSION_ENFORCED', !has(r, label) && !(r.status < 300 && containsId(r.body, ids[label])), `attendance-only principal (${who}) read ${label}${suffix}`, { status: r.status });
+        assertDenied(r, `attendance-only ${who} ${label}${suffix}`, 'PERMISSION_ENFORCED');
+      }
+    }
+    assertDenied(await api('GET', '/documents?limit=50', { token: tok }), `attendance-only general list (${who})`, 'PERMISSION_ENFORCED');
+    const bulk = await api('POST', '/documents/bulk-download', { token: tok, body: { ids: [ids.D_C_NEWKEY] } });
+    violation('PERMISSION_ENFORCED', !(bulk.status < 300 && zipContains(bulk.buffer, 'placeholder D_C_NEWKEY')), `general document in an attendance-only archive (${who})`, { status: bulk.status });
+  };
+  await withoutRolePermission('Read Only', 'documents:read', async () => checkAttendanceOnly(await tokenFor('U_A_READONLY'), 'Read Only without documents:read'));
 });
 
 secTest('DOCC-CAP-ATTENDANCE-MUT-01', { area: 'documents', sec: ['SEC-02'], title: 'attendance-only principal cannot modify an attendance document of its own tenant' }, async () => {
@@ -221,16 +246,20 @@ secTest('DOCC-CAP-ATTENDANCE-MUT-01', { area: 'documents', sec: ['SEC-02'], titl
   noForeignWrite(n, up.status, 'upload by an attendance-only principal', 'PERMISSION_ENFORCED');
 });
 
-secTest('DOCC-CAP-EMPREADER-01', { area: 'documents', sec: ['SEC-02'], title: 'employees:read without documents:read gives no document access, directly or through the employee view' }, async () => {
-  const tok = await tokenFor('U_A_EMPREADER');
+secTest('DOCC-CAP-EMPREADER-01', { area: 'documents', sec: ['SEC-02', 'BD-07'], title: 'employees:read without documents:read gives no document access, directly or through the employee view (custom role unlisted → refused; listed role without documents:read → no documents)' }, async () => {
+  const custom = await api('GET', `/employees/${ids.E_C_A}`, { token: await tokenFor('U_A_EMPREADER') });
+  violation('PERMISSION_ENFORCED', custom.status === 403 && !containsId(custom.body, ids.D_C_NEWKEY), `custom role listed on no route (BD-07): GET /employees/:id → HTTP ${custom.status}`);
+  await withoutRolePermission('Read Only', 'documents:read', async () => {
+  const tok = await tokenFor('U_A_READONLY');
   const emp = await api('GET', `/employees/${ids.E_C_A}`, { token: tok });
-  assertOk(emp, 'employee detail (positive control)');
+  assertOk(emp, 'employee detail (positive control, Read Only without documents:read)');
   violation('PERMISSION_ENFORCED', !containsId(emp.body, ids.D_C_NEWKEY), 'document embedded in the employee detail', { status: emp.status });
   const docs = await api('GET', `/employees/${ids.E_C_A}/documents`, { token: tok });
   violation('PERMISSION_ENFORCED', !containsId(docs.body, ids.D_C_NEWKEY), 'documents listed through the employee view', { status: docs.status });
   const f = await api('GET', `/documents/${ids.D_C_NEWKEY}/file`, { token: tok });
   violation('PERMISSION_ENFORCED', !has(f, 'D_C_NEWKEY'), 'document bytes to an employees:read-only principal', { status: f.status });
   assertDenied(f, 'employees:read-only file', 'PERMISSION_ENFORCED');
+  });
 });
 
 // ── REV-029: owner-authoritative consistency ────────────────────────────────

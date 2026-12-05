@@ -222,11 +222,11 @@ async function withRolePermission(roleName, permName, fn) {
 async function hasRolePermission(roleName, permName) {
   return !!(await one(`SELECT 1 AS x FROM role_permissions rp JOIN roles r ON r.id = rp."roleId" JOIN permissions p ON p.id = rp."permissionId" WHERE r.name = $1 AND p.name = $2`, [roleName, permName]));
 }
-/** The frontend rule (usePermissions.can) evaluated on the server's /auth/me for this session. */
+/** The frontend rule (usePermissions.can) evaluated on the server's /auth/me for this session.
+ *  Phase 7A (BD-07): no role-name bypass in the UI either — the permission decides. */
 async function uiShowsRevert(token) {
   const me = payloadOf(await api('GET', '/auth/me', { token }));
-  const role = String(typeof me?.role === 'string' ? me.role : me?.role?.name ?? '').trim().toLowerCase();
-  return role === 'system admin' || role === 'systemadmin' || (me?.permissions ?? []).includes('documents:revert-verification');
+  return (me?.permissions ?? []).includes('documents:revert-verification');
 }
 /** Server decision and UI visibility for one caller on a fresh VERIFIED tenant-A document. */
 async function probe(label) {

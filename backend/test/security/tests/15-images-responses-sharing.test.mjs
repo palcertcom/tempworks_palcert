@@ -20,6 +20,10 @@ after(closeDb);
 const A = () => tokenFor('U_A_HR');
 const B = () => tokenFor('U_B_HR');
 const AG = () => tokenFor('U_A_AGENCY');
+// Phase 7A (BD-07): the partner agency's visibility of SHARED employees is
+// exercised through a user of the same agency whose role is listed on the
+// employee routes (Agency Manager is not, and is refused outright).
+const AGRO = () => tokenFor('U_A_AGENCY_RO');
 const P = () => tokenFor('U_PLATFORM');
 const bytes = (r) => r.buffer ?? Buffer.alloc(0);
 const isPng = (r) => bytes(r).subarray(0, 8).toString('hex') === '89504e470d0a1a0a';
@@ -68,8 +72,9 @@ secTest('BD46-EMP-PHOTO-CROSS-01', { area: 'storage', sec: ['SEC-16', 'SEC-11'],
 });
 
 secTest('BD46-EMP-PHOTO-PERMISSION-01', { area: 'storage', sec: ['SEC-16'], title: 'employee photo follows employee visibility: shared with the agency → visible; not shared → refused' }, async () => {
-  privateImage(await api('GET', `/employees/${ids.E_A4}/photo`, { token: await AG() }), 'agency user → shared employee E_A4 photo');
-  imageDenied(await api('GET', `/employees/${ids.E_A1}/photo`, { token: await AG() }), 'agency user → unshared employee E_A1 photo');
+  privateImage(await api('GET', `/employees/${ids.E_A4}/photo`, { token: await AGRO() }), 'agency user → shared employee E_A4 photo');
+  imageDenied(await api('GET', `/employees/${ids.E_A1}/photo`, { token: await AGRO() }), 'agency user → unshared employee E_A1 photo');
+  imageDenied(await api('GET', `/employees/${ids.E_A1}/photo`, { token: await AG() }), 'Agency Manager (role not listed, BD-07) → unshared employee E_A1 photo');
 });
 
 secTest('BD46-PHOTO-LOCATOR-ABUSE-01', { area: 'storage', sec: ['SEC-16', 'SEC-02'], title: 'a photo locator pointing at a confidential document is never served as a photo' }, async () => {
@@ -162,7 +167,7 @@ secTest('BD47-ERROR-NO-LOCATOR-01', { area: 'storage', sec: ['SEC-16'], title: '
 // ── BD-10: employee sharing does not imply document sharing ────────────────
 
 secTest('BD10-EMPLOYEE-SHARED-01', { area: 'documents', sec: ['SEC-03', 'SEC-05'], title: 'shared employee is visible to the agency (positive control)' }, async () => {
-  const r = await api('GET', `/employees/${ids.E_A4}`, { token: await AG() });
+  const r = await api('GET', `/employees/${ids.E_A4}`, { token: await AGRO() });
   assertOk(r, 'agency → shared employee');
 });
 

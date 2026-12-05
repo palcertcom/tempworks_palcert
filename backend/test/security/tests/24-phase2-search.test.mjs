@@ -252,11 +252,11 @@ secTest('FN-EMPSRCH-SCOPE-01', { area: 'employees', sec: ['TW-014', 'SEC-04'], t
   const b = await emps('search=Bforeign&limit=100', await tokenFor('U_B_HR'));
   assert.ok(idSet(b).has(P.EB), 'tenant B cannot find its own employee (positive control)');
   // Partner agency (external actor): only its own agency's employees and explicit grants.
-  const ag = await emps('search=Quinlan&limit=100', await tokenFor('U_A_AGENCY'));
+  const ag = await emps('search=Quinlan&limit=100', await tokenFor('U_A_AGENCY_RO')); // BD-07: partner agency through a listed role
   assertOk(ag, 'partner agency search');
   violation('NO_FOREIGN_DATA', idSet(ag).size === 0, 'partner agency found ungranted employees by searching');
   await cloneRow('employee_agency_access', ids.EAA_A4_A2, { id: p2id('S_EAA_E2'), employeeId: P.E2, agencyId: ids.AG_A2, canView: true, canEdit: false });
-  const ag2 = await emps('search=Quinlan&limit=100', await tokenFor('U_A_AGENCY'));
+  const ag2 = await emps('search=Quinlan&limit=100', await tokenFor('U_A_AGENCY_RO'));
   sameSet(idSet(ag2), new Set([P.E2]), 'partner agency search after an explicit view grant');
   // Removed membership in B: a search cannot reach tenant B.
   const nm = await emps('search=Bforeign&limit=100&tenantScope=all', await sessionToken('U_A_NOMEMBER'));
