@@ -50,7 +50,7 @@ const checks = [];
 const check = (id, name, ok, detail = {}) => { checks.push({ id, name, ok: !!ok, ...detail }); console.log(`  [${ok ? 'PASS' : 'FAIL'}] ${id} ${name}${ok ? '' : ` ${JSON.stringify(detail).slice(0, 500)}`}`); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const secret = () => randomBytes(48).toString('hex');
-const SECRETS = { JWT_SECRET: secret(), JWT_REFRESH_SECRET: secret(), JWT_REFRESH_DIGEST_SECRET: secret() };
+const SECRETS = { JWT_SECRET: secret(), JWT_REFRESH_SECRET: secret(), JWT_REFRESH_DIGEST_SECRET: secret(), FINANCE_PREVIEW_SECRET: secret() };
 const docker = (args, opts = {}) => spawnSync('docker', args, { encoding: 'utf8', maxBuffer: 1 << 26, ...opts });
 
 async function q(cluster, db, sql) { const c = new Client({ connectionString: cluster.url(db) }); await c.connect(); try { return (await c.query(sql)).rows; } finally { await c.end(); } }

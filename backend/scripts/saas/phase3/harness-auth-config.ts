@@ -24,7 +24,7 @@ let cfg: AuthConfig | undefined;
 export function harnessAuthConfig(): AuthConfig {
   if (!cfg) {
     const r = () => randomBytes(48).toString('base64url');
-    cfg = loadAuthConfig({ JWT_SECRET: r(), JWT_REFRESH_SECRET: r(), JWT_REFRESH_DIGEST_SECRET: r() });
+    cfg = loadAuthConfig({ JWT_SECRET: r(), JWT_REFRESH_SECRET: r(), JWT_REFRESH_DIGEST_SECRET: r(), FINANCE_PREVIEW_SECRET: r() });
   }
   return cfg;
 }

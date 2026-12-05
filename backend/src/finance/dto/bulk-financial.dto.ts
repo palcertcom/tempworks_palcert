@@ -49,8 +49,8 @@ export class BulkFinancialPreviewDto {
 }
 
 export class BulkFinancialConfirmDto extends BulkFinancialPreviewDto {
-  /** The previewToken of the server preview the user confirmed. */
-  @ApiProperty() @IsString() @Matches(/^[0-9a-f]{64}$/)
+  /** The previewToken of the server preview the user confirmed (server-signed, REV-075). */
+  @ApiProperty() @IsString() @MaxLength(160) @Matches(/^p2\.\d{10,16}\.[0-9a-f]{64}\.[A-Za-z0-9_-]{43}$/)
   previewToken: string;
 
   /** Client-generated per-confirmation key: a retried or concurrent submission commits at most one batch. */

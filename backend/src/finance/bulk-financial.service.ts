@@ -2,9 +2,10 @@ import {
   BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { createHash, randomUUID } from 'crypto';
+import { createHash, createHmac, randomUUID, timingSafeEqual } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { revalidateActorInTx } from '../auth/actor-revalidation';
+import { getAuthConfig } from '../auth/auth-config';
 import { resolveEffectivePermissions } from '../auth/tenant-authority';
 import { assertRequestedTenantExists } from '../saas/prisma/super-user-tenant-filter';
 import { COMMON_CURRENCIES, TRANSACTION_TYPES } from './constants';
@@ -23,6 +24,12 @@ export const BULK_FINANCE_PERMISSION = 'finance:bulk-create';
  * the batch is never split: above it the transaction rolls back completely.
  */
 const BATCH_TX_TIMEOUT_MS = 60_000;
+/**
+ * Phase 7A (REV-075): how long a preview may be confirmed. After this the
+ * operator previews again (the facts are re-read and re-shown).
+ */
+export const PREVIEW_TTL_MS = 15 * 60_000;
+const PREVIEW_TOKEN_VERSION = 'p2';
 
 const fail = (status: 'bad' | 'conflict' | 'forbidden' | 'notfound', code: string, message: string, params?: Record<string, unknown>) => {
   const body = { code: `FINANCE.${code}`, message, ...(params ? { params } : {}) };
@@ -45,7 +52,7 @@ interface Normalized {
 }
 
 interface Facts {
-  tenant: { id: string; name: string | null };
+  tenant: { id: string; name: string | null; status: string | null };
   owners: EmployeeOwner[];
   typeActive: boolean;
   locks: LockFinding[];
@@ -136,18 +143,23 @@ export class BulkFinancialService {
   private async assertBulkPermission(caller: any, db: any): Promise<void> {
     if (!caller?.id) throw new ForbiddenException('Authentication required');
     if (BULK_EXCLUDED_ROLES.includes(caller?.role)) throw fail('forbidden', 'BULK_NOT_PERMITTED', 'You are not permitted to create bulk financial transactions');
-    if (caller?.role === 'System Admin') return; // tenant administrator of the SELECTED tenant (BD-01)
+    // Phase 7A (REV-074, P7-FINANCE-PERMISSION approved 2026-12-05): the
+    // explicit finance:bulk-create grant is required of EVERY actor — the
+    // "System Admin" role name (company administrator) included. No role
+    // name implies it and nothing grants it automatically.
     const eff = await resolveEffectivePermissions(db, caller);
     if (!eff.has(BULK_FINANCE_PERMISSION)) throw fail('forbidden', 'BULK_NOT_PERMITTED', 'You are not permitted to create bulk financial transactions');
   }
 
   private async activeTypes(db: any): Promise<string[]> {
-    const rows: Array<{ name: string }> = await db.financeTransactionType.findMany({ // @tenant-reviewed: phase216-global (FinanceTransactionType is a global catalog)
-      where: { isActive: true }, select: { name: true },
+    const rows: Array<{ name: string; isActive: boolean }> = await db.financeTransactionType.findMany({ // @tenant-reviewed: phase216-global (FinanceTransactionType is a global catalog)
+      select: { name: true, isActive: true },
     });
-    // Same catalog as GET /finance/constants: the configured list, or the
-    // built-in defaults while none is configured.
-    return rows.length ? rows.map((r) => r.name) : [...TRANSACTION_TYPES];
+    // Same catalog as GET /finance/constants. Phase 7A (REV-075): the
+    // built-in defaults apply ONLY while the catalog is empty (never
+    // configured). A configured catalog whose types are all disabled offers
+    // nothing — a disabled type never comes back through the fallback.
+    return rows.length ? rows.filter((r) => r.isActive).map((r) => r.name) : [...TRANSACTION_TYPES];
   }
 
   private static requestHash(actorId: string, n: Normalized): string {
@@ -157,17 +169,68 @@ export class BulkFinancialService {
     })).digest('hex');
   }
 
-  /** The material facts a preview showed (and a confirmation must still see). */
-  private static previewToken(requestHash: string, f: Facts): string {
+  /**
+   * Phase 7A (REV-075) — the material facts a preview showed and a
+   * confirmation must still see: tenant (and its status), every selected
+   * employee (existence, deletion, tenant, attribution conflict, lifecycle
+   * status), whether the type is active, and every payroll lock found.
+   */
+  private static factsHash(f: Facts): string {
     return createHash('sha256').update(JSON.stringify({
-      v: 1, requestHash, tenant: f.tenant.id, typeActive: f.typeActive,
-      owners: f.owners.map((o) => [o.id, o.exists, o.deleted, o.tenantId, o.conflict]),
+      v: 2, tenant: [f.tenant.id, f.tenant.status], typeActive: f.typeActive,
+      owners: f.owners.map((o) => [o.id, o.exists, o.deleted, o.tenantId, o.conflict, o.status ?? null]),
       locks: f.locks.map((l) => [l.year, l.month, l.scope, l.employeeIds]),
     })).digest('hex');
   }
 
+  /**
+   * Phase 7A (REV-075) — a server-verifiable preview token:
+   *   p2.<expiresAt ms>.<factsHash>.<HMAC-SHA256(FINANCE_PREVIEW_SECRET, binding)>
+   * where the binding is the actor, the session tenant, the login session,
+   * the membership, the request (selection, type, date, amount, currency,
+   * description — requestHash), the facts hash and the expiry. Only the
+   * server can issue it (separate secret); a client cannot construct one for
+   * a request it never previewed, and it is bound to the session it was
+   * issued to. Confirmation re-reads the facts in its transaction and
+   * requires the same facts hash and an unexpired, authentic token.
+   */
+  private static binding(caller: any, requestHash: string, factsHash: string, expiresAt: number): string {
+    return [PREVIEW_TOKEN_VERSION, String(caller?.id ?? ''), String(caller?.tenantId ?? ''), String(caller?.sessionId ?? ''),
+      String(caller?.membershipId ?? ''), requestHash, factsHash, String(expiresAt)].join('|');
+  }
+
+  private static sign(binding: string): string {
+    return createHmac('sha256', getAuthConfig().financePreviewSecret).update(binding, 'utf8').digest('base64url');
+  }
+
+  static issuePreviewToken(caller: any, requestHash: string, f: Facts, now = Date.now()): string {
+    const factsHash = BulkFinancialService.factsHash(f);
+    const expiresAt = now + PREVIEW_TTL_MS;
+    return `${PREVIEW_TOKEN_VERSION}.${expiresAt}.${factsHash}.${BulkFinancialService.sign(BulkFinancialService.binding(caller, requestHash, factsHash, expiresAt))}`;
+  }
+
+  /** Authentic for this actor, session and request? Returns its parts (expiry not checked here). */
+  static readPreviewToken(caller: any, requestHash: string, token: string): { expiresAt: number; factsHash: string } | null {
+    const parts = String(token ?? '').split('.');
+    if (parts.length !== 4 || parts[0] !== PREVIEW_TOKEN_VERSION) return null;
+    const [, exp, factsHash, sig] = parts;
+    if (!/^\d{10,16}$/.test(exp) || !/^[0-9a-f]{64}$/.test(factsHash) || !/^[A-Za-z0-9_-]{43}$/.test(sig)) return null;
+    const expected = Buffer.from(BulkFinancialService.sign(BulkFinancialService.binding(caller, requestHash, factsHash, Number(exp))));
+    const given = Buffer.from(sig);
+    if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
+    return { expiresAt: Number(exp), factsHash };
+  }
+
+  private static previewInvalid() {
+    return fail('conflict', 'BULK_PREVIEW_INVALID', 'This confirmation does not match a preview issued to you; preview the transaction again');
+  }
+
+  private static previewExpired() {
+    return fail('conflict', 'BULK_PREVIEW_EXPIRED', 'The preview has expired; preview the transaction again');
+  }
+
   private async facts(db: any, n: Normalized, lock: boolean): Promise<Facts> {
-    const tenantRows: Array<{ id: string; name: string | null }> = await db.$queryRaw(Prisma.sql`SELECT "id", "name" FROM "tenants" WHERE "id" = ${n.tenantId}`);
+    const tenantRows: Array<{ id: string; name: string | null; status: string | null }> = await db.$queryRaw(Prisma.sql`SELECT "id", "name", "status"::text AS "status" FROM "tenants" WHERE "id" = ${n.tenantId}`);
     if (!tenantRows[0]) throw fail('bad', 'BULK_TENANT_REQUIRED', 'Select a tenant before creating a bulk financial transaction');
     const owners = [...(await employeeOwners(db, n.employeeIds, lock)).values()];
     const typeActive = (await this.activeTypes(db)).includes(n.transactionType);
@@ -181,6 +244,15 @@ export class BulkFinancialService {
     if (bad.length) throw financeEmployeesNotFound(bad.sort());
   }
 
+  /**
+   * Phase 7A (REV-075): a tenant that is not ACTIVE (suspended, archived)
+   * receives no new financial records — refused at preview and, re-read
+   * under the transaction, at confirmation (also via REV-077 revalidation).
+   */
+  private static assertTenantActive(f: Facts): void {
+    if (f.tenant.status !== 'ACTIVE') throw fail('conflict', 'BULK_TENANT_INACTIVE', 'The selected company is not active; no financial records can be created');
+  }
+
   private static assertType(f: Facts, n: Normalized): void {
     if (!f.typeActive) throw fail('bad', 'BULK_TYPE_INVALID', 'Choose an existing, active transaction type', { transactionType: n.transactionType });
   }
@@ -192,6 +264,7 @@ export class BulkFinancialService {
     const n = this.normalize(caller, dto);
     await this.assertBulkPermission(caller, this.prisma);
     const f = await this.facts(this.prisma, n, false);
+    BulkFinancialService.assertTenantActive(f);
     BulkFinancialService.assertOwners(n, f);
     BulkFinancialService.assertType(f, n);
     const requestHash = BulkFinancialService.requestHash(caller.id, n);
@@ -219,7 +292,8 @@ export class BulkFinancialService {
       totalAmount: n.amount.mul(employees.length).toFixed(2),
       issues: f.locks.map((l) => ({ code: 'FINANCE.PERIOD_LOCKED', scope: l.scope, year: l.year, month: l.month, employeeIds: l.employeeIds })),
       canConfirm: f.locks.length === 0,
-      previewToken: BulkFinancialService.previewToken(requestHash, f),
+      previewToken: BulkFinancialService.issuePreviewToken(caller, requestHash, f),
+      previewExpiresInSeconds: Math.floor(PREVIEW_TTL_MS / 1000),
       maxEmployees: MAX_BULK_FINANCE_EMPLOYEES,
     };
   }
@@ -251,20 +325,32 @@ export class BulkFinancialService {
       throw fail('bad', 'BULK_TYPE_INVALID', 'Choose an existing, active transaction type', { transactionType: n.transactionType });
     }
     const requestHash = BulkFinancialService.requestHash(caller.id, n);
+    // REV-075: the token must have been issued by this server to this actor,
+    // session and membership for exactly this request — also for a replay
+    // (an idempotent retry resends the same token; its expiry and facts are
+    // not re-checked then, the batch already exists).
+    const token = BulkFinancialService.readPreviewToken(caller, requestHash, dto.previewToken);
+    if (!token) throw BulkFinancialService.previewInvalid();
     const replayed = await this.replay(caller, dto.idempotencyKey, requestHash);
     if (replayed) return replayed;
+    if (Date.now() > token.expiresAt) throw BulkFinancialService.previewExpired();
 
     const batchId = randomUUID();
     try {
       await this.prisma.$transaction(async (tx) => {
-        await revalidateActorInTx(tx, caller, { recordTenantId: n.tenantId });
+        // REV-077: actor, membership, tenant AND the role re-resolved on this
+        // transaction's connection; the bulk permission is then re-checked
+        // against that current role (permission-only endpoint: BD-07).
+        await revalidateActorInTx(tx, caller, { recordTenantId: n.tenantId, requirement: { permissions: [BULK_FINANCE_PERMISSION] } });
         await this.assertBulkPermission(caller, tx);
         // BD-41-C: tenant-month key, then employee-month keys (ascending), SHARED.
         await takeFinanceKeys(tx, n.tenantId, n.employeeIds, [monthOf(n.date)]);
         const f = await this.facts(tx, n, true);
-        if (BulkFinancialService.previewToken(requestHash, f) !== dto.previewToken) {
+        if (Date.now() > token.expiresAt) throw BulkFinancialService.previewExpired();
+        if (BulkFinancialService.factsHash(f) !== token.factsHash) {
           throw fail('conflict', 'BULK_PREVIEW_STALE', 'The selection or its financial facts changed since the preview; review the refreshed preview and confirm again');
         }
+        BulkFinancialService.assertTenantActive(f);
         BulkFinancialService.assertOwners(n, f);
         BulkFinancialService.assertType(f, n);
         if (f.locks.length) {

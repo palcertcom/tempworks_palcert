@@ -49,11 +49,13 @@ export class FinanceController {
   @ApiOperation({ summary: 'Get finance module constants (transaction types, payment methods, etc.)' })
   async getConstants() {
     // Transaction types are configurable in Settings → Finance →
-    // Transaction Types. Fall back to the hardcoded defaults if the
-    // table is empty (fresh install before the startup seed runs).
+    // Transaction Types. Phase 7A (REV-075): the hardcoded defaults apply
+    // ONLY while the catalog is empty (never configured); a configured
+    // catalog whose types are all disabled offers none.
     const configured = await this.financeService.listTransactionTypes();
+    const catalogConfigured = configured.length > 0 || (await this.financeService.transactionTypeCatalogConfigured());
     return {
-      transactionTypes: configured.length > 0 ? configured.map(t => t.name) : TRANSACTION_TYPES,
+      transactionTypes: catalogConfigured ? configured.map(t => t.name) : TRANSACTION_TYPES,
       paymentMethods: PAYMENT_METHODS,
       statuses: FINANCIAL_RECORD_STATUSES,
       currencies: COMMON_CURRENCIES,

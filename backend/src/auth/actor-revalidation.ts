@@ -16,7 +16,13 @@
  *   - optionally the capability: the role held IN `tenantId` (resolved like
  *     RolesGuard) still satisfies the endpoint's roles / permissions;
  *   - optionally the record tenant: a tenant principal may only write a
- *     record of its own session tenant.
+ *     record of its own session tenant;
+ *   - Phase 7A (REV-077): the ROLE the request was authorized with. The role
+ *     held in the session tenant is re-resolved on the transaction's own
+ *     connection; when the caller carries a roleId and the role now held
+ *     there differs (changed or removed), the write is refused. Every
+ *     consumer that then checks a permission with `caller.roleId` on `tx`
+ *     therefore checks the CURRENT role, not the one the request began with.
  * Any failure is 403 AUTH.TENANT_ACCESS_REVOKED (or AUTH.CAPABILITY_REVOKED).
  */
 import { ForbiddenException } from '@nestjs/common';
@@ -33,6 +39,8 @@ export interface RevalidationCaller {
   agencyIsSystem?: boolean;
   /** Phase 6 (REV-071): the platform level the request was authorized at. */
   requiredPlatformLevel?: PlatformLevel | null;
+  /** Phase 7A (REV-077): the role the request was authorized with (session tenant). */
+  roleId?: string | null;
 }
 
 function revoked(): ForbiddenException {
@@ -93,11 +101,14 @@ export async function revalidateActorInTx(
     if ((home[0]?.tenantId ?? null) !== tenantId) throw revoked();
   }
 
-  if (opts.requirement) {
+  const capabilityRevoked = () => new ForbiddenException({ code: 'AUTH.CAPABILITY_REVOKED', message: 'You are no longer permitted to perform this action' });
+  const callerRoleId = caller.roleId ?? null;
+  if (opts.requirement || callerRoleId) {
+    // Re-resolved on THIS transaction's connection (REV-077).
     const roles = await authorizedTenantRoles(tx, String(caller.id));
     const role = roles.find((r) => r.tenantId === tenantId);
-    if (!role || !(await tenantRoleSatisfies(tx, role, caller.agencyId ?? null, opts.requirement))) {
-      throw new ForbiddenException({ code: 'AUTH.CAPABILITY_REVOKED', message: 'You are no longer permitted to perform this action' });
-    }
+    if (!role) throw capabilityRevoked();
+    if (callerRoleId && role.roleId !== callerRoleId) throw capabilityRevoked();
+    if (opts.requirement && !(await tenantRoleSatisfies(tx, role, caller.agencyId ?? null, opts.requirement))) throw capabilityRevoked();
   }
 }

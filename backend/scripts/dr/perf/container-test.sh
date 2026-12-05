@@ -28,7 +28,7 @@ PGBIN=/usr/lib/postgresql/18/bin
 DBURL="${DATABASE_URL/127.0.0.1/pg-managed.internal}"
 log() { printf '\n== %s\n' "$*"; }
 common=(--network host --add-host pg-managed.internal:127.0.0.1 --memory 1g --memory-swap 1g --cpus 1
-  -e DATABASE_URL="$DBURL" -e PORT=8080 -e JWT_SECRET="$(head -c 48 /dev/urandom | base64 | tr -dc A-Za-z0-9)" -e JWT_REFRESH_SECRET="$(head -c 48 /dev/urandom | base64 | tr -dc A-Za-z0-9)" -e JWT_REFRESH_DIGEST_SECRET="$(head -c 48 /dev/urandom | base64 | tr -dc A-Za-z0-9)"
+  -e DATABASE_URL="$DBURL" -e PORT=8080 -e JWT_SECRET="$(head -c 48 /dev/urandom | base64 | tr -dc A-Za-z0-9)" -e JWT_REFRESH_SECRET="$(head -c 48 /dev/urandom | base64 | tr -dc A-Za-z0-9)" -e JWT_REFRESH_DIGEST_SECRET="$(head -c 48 /dev/urandom | base64 | tr -dc A-Za-z0-9)" -e FINANCE_PREVIEW_SECRET="$(head -c 48 /dev/urandom | base64 | tr -dc A-Za-z0-9)"
   -e UPLOAD_STORAGE_DRIVER=spaces -e DO_SPACES_ENDPOINT -e DO_SPACES_REGION -e DO_SPACES_BUCKET -e DO_SPACES_ACCESS_KEY
   -e DO_SPACES_SECRET_KEY -e DO_SPACES_PUBLIC_URL -e DO_SPACES_FORCE_PATH_STYLE
   -e BACKUP_SPACES_ENDPOINT -e BACKUP_SPACES_REGION -e BACKUP_SPACES_BUCKET -e BACKUP_SPACES_ACCESS_KEY

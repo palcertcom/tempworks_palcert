@@ -155,7 +155,7 @@ async function aclOf(client, Bucket, Key) {
 }
 
 // ── Application ──────────────────────────────────────────────────────────────
-const JWT = { JWT_SECRET: randomBytes(48).toString('base64url'), JWT_REFRESH_SECRET: randomBytes(48).toString('base64url'), JWT_REFRESH_DIGEST_SECRET: randomBytes(48).toString('base64url') };
+const JWT = { JWT_SECRET: randomBytes(48).toString('base64url'), JWT_REFRESH_SECRET: randomBytes(48).toString('base64url'), JWT_REFRESH_DIGEST_SECRET: randomBytes(48).toString('base64url'), FINANCE_PREVIEW_SECRET: randomBytes(48).toString('base64url') };
 function spacesEnv(endpoint, bucket) {
   return {
     UPLOAD_STORAGE_DRIVER: 'spaces', DO_SPACES_ENDPOINT: endpoint, DO_SPACES_REGION: 'us-east-1', DO_SPACES_BUCKET: bucket,

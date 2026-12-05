@@ -52,15 +52,25 @@ const specialPermissions: { name: string; module: string; action: string }[] = [
   { name: 'employees:manage-agency-access', module: 'employees', action: 'manage-agency-access' },
   { name: 'finance:status',        module: 'finance',     action: 'status' },
   // Phase 6 (BD-42, 2026-12-05): independent bulk financial authority. Not
-  // added to any role set below — finance:create never implies it; System
-  // Admin receives every permission by design; other roles only by grant.
+  // added to any role set below — finance:create never implies it. Phase 7A
+  // (P7-FINANCE-PERMISSION, approved 2026-12-05): EXPLICIT-ONLY — System
+  // Admin does NOT receive it automatically either; a sync neither grants
+  // nor removes it (EXPLICIT_ONLY_PERMISSIONS).
   { name: 'finance:bulk-create',   module: 'finance',     action: 'bulk-create' },
   { name: 'recycle-bin:restore',   module: 'recycle-bin', action: 'restore' },
   { name: 'job-ads:publish',       module: 'job-ads',     action: 'publish' },
 ];
 
 /**
- * System role → permission names. System Admin always gets every row so its
+ * Phase 7A (P7-FINANCE-PERMISSION): permissions this sync never grants and
+ * never removes. Only an explicit grant (Roles UI) gives them, to any role,
+ * System Admin included. Kept in step with prisma/seed.ts.
+ */
+const EXPLICIT_ONLY_PERMISSIONS = ['finance:bulk-create'];
+
+/**
+ * System role → permission names. System Admin always gets every row (except
+ * EXPLICIT_ONLY_PERMISSIONS) so its
  * list is resolved dynamically. Agency roles intentionally have no finance /
  * lead / internal-only permissions — those gates must remain Tempworks only.
  */
@@ -180,10 +190,11 @@ async function main() {
     );
     const pMap = new Map(allPermissions.map(p => [p.name, p.id]));
     const resolve = (names: string[]) =>
-      names.filter(n => pMap.has(n)).map(n => pMap.get(n)!);
+      names.filter(n => pMap.has(n) && !EXPLICIT_ONLY_PERMISSIONS.includes(n)).map(n => pMap.get(n)!);
+    const explicitOnlyIds = EXPLICIT_ONLY_PERMISSIONS.filter(n => pMap.has(n)).map(n => pMap.get(n)!);
 
-    // System Admin — always all permissions.
-    const adminNames = allPermissions.map(p => p.name);
+    // System Admin — every permission except the explicit-only ones.
+    const adminNames = allPermissions.map(p => p.name).filter(n => !EXPLICIT_ONLY_PERMISSIONS.includes(n));
 
     const rolesToSync: Record<string, string[]> = {
       'System Admin': adminNames,
@@ -204,7 +215,8 @@ async function main() {
       const roleId = roleRows[0].id;
       const permissionIds = resolve(names);
 
-      await pool.query(`DELETE FROM role_permissions WHERE "roleId" = $1`, [roleId]);
+      // An explicit grant of an explicit-only permission survives the sync.
+      await pool.query(`DELETE FROM role_permissions WHERE "roleId" = $1 AND NOT ("permissionId" = ANY($2::text[]))`, [roleId, explicitOnlyIds]);
       if (permissionIds.length) {
         // Bulk insert via unnest so we can send all rows in one round-trip.
         await pool.query(

@@ -60,7 +60,7 @@ if docker image inspect "$IMG" >/dev/null 2>&1; then
   entry() { # $1 CA pem  $2 log file
     docker rm -f tw-tls >/dev/null 2>&1
     docker run -d --name tw-tls --network host --add-host "$H:127.0.0.1" -e DATABASE_URL="$URL" \
-      -e DATABASE_TLS_STRICT_MIGRATIONS=1 -e DATABASE_CA_CERT="$1" -e JWT_SECRET="$(head -c 48 /dev/urandom | base64 | tr -dc A-Za-z0-9)" -e JWT_REFRESH_SECRET="$(head -c 48 /dev/urandom | base64 | tr -dc A-Za-z0-9)" -e JWT_REFRESH_DIGEST_SECRET="$(head -c 48 /dev/urandom | base64 | tr -dc A-Za-z0-9)" -e PORT=58999 "$IMG" >/dev/null
+      -e DATABASE_TLS_STRICT_MIGRATIONS=1 -e DATABASE_CA_CERT="$1" -e JWT_SECRET="$(head -c 48 /dev/urandom | base64 | tr -dc A-Za-z0-9)" -e JWT_REFRESH_SECRET="$(head -c 48 /dev/urandom | base64 | tr -dc A-Za-z0-9)" -e JWT_REFRESH_DIGEST_SECRET="$(head -c 48 /dev/urandom | base64 | tr -dc A-Za-z0-9)" -e FINANCE_PREVIEW_SECRET="$(head -c 48 /dev/urandom | base64 | tr -dc A-Za-z0-9)" -e PORT=58999 "$IMG" >/dev/null
     for _ in $(seq 1 60); do docker logs tw-tls 2>&1 | grep -qE "P1011|starting dist|Error:" && break; sleep 1; done
     sleep 2; docker logs tw-tls >"$2" 2>&1; docker rm -f tw-tls >/dev/null
   }

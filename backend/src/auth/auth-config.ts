@@ -31,6 +31,9 @@ export const SECRET_VARIABLES = {
   accessSecret: 'JWT_SECRET',
   refreshSecret: 'JWT_REFRESH_SECRET',
   refreshDigestSecret: 'JWT_REFRESH_DIGEST_SECRET',
+  // Phase 7A (REV-075): signs bulk financial preview tokens. Independent of
+  // every token secret, so a token key never authorizes a financial batch.
+  financePreviewSecret: 'FINANCE_PREVIEW_SECRET',
 } as const;
 
 /**
@@ -60,6 +63,7 @@ export interface AuthConfig {
   readonly accessSecret: string;
   readonly refreshSecret: string;
   readonly refreshDigestSecret: string;
+  readonly financePreviewSecret: string;
   readonly accessExpiresIn: string;
   readonly refreshExpiresIn: string;
 }
@@ -114,6 +118,7 @@ export function loadAuthConfig(env: NodeJS.ProcessEnv = process.env): AuthConfig
     accessSecret: values.accessSecret,
     refreshSecret: values.refreshSecret,
     refreshDigestSecret: values.refreshDigestSecret,
+    financePreviewSecret: values.financePreviewSecret,
     accessExpiresIn,
     refreshExpiresIn,
   });

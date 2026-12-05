@@ -67,10 +67,10 @@ async function main() {
     // Finance state transition (PENDING → DEDUCTED)
     { name: 'finance:status',   module: 'finance',   action: 'status' },
     // Phase 6 (BD-42, 2026-12-05): independent bulk financial transaction
-    // authority. Kept in step with prisma/sync-permissions.ts. Not added to
-    // any role set: finance:create never implies it; System Admin (the
-    // tenant administrator, BD-01) receives every permission by design;
-    // every other role only by an explicit grant.
+    // authority. Kept in step with prisma/sync-permissions.ts. Phase 7A
+    // (P7-FINANCE-PERMISSION, approved 2026-12-05): EXPLICIT-ONLY — granted
+    // to no role automatically, System Admin included; an existing explicit
+    // grant is preserved (see EXPLICIT_ONLY_PERMISSIONS).
     { name: 'finance:bulk-create', module: 'finance', action: 'bulk-create' },
     // Recycle bin restore
     { name: 'recycle-bin:restore', module: 'recycle-bin', action: 'restore' },
@@ -95,12 +95,16 @@ async function main() {
     names.filter(n => pMap.has(n)).map(n => ({ permissionId: pMap.get(n)! }));
 
   // ── Roles ─────────────────────────────────────────────────────────────────
+  // Phase 7A (P7-FINANCE-PERMISSION): permissions the seed never grants and
+  // never removes — only an explicit grant in the Roles UI gives them.
+  // Kept in step with prisma/sync-permissions.ts.
+  const EXPLICIT_ONLY_PERMISSIONS = ['finance:bulk-create'];
   const rolesData = [
     {
       name: 'System Admin',
       description: 'Full system access',
       isSystem: true,
-      perms: allPermissions.map(p => p.name),
+      perms: allPermissions.map(p => p.name).filter((n) => !EXPLICIT_ONLY_PERMISSIONS.includes(n)),
     },
     {
       name: 'HR Manager',
@@ -232,9 +236,9 @@ async function main() {
     });
     roleMap.set(r.name, role.id);
 
-    // set permissions
-    await prisma.rolePermission.deleteMany({ where: { roleId: role.id } });
-    const rolePerms = getPerms(...r.perms);
+    // set permissions (an explicit grant of an EXPLICIT_ONLY permission is kept)
+    await prisma.rolePermission.deleteMany({ where: { roleId: role.id, permission: { name: { notIn: EXPLICIT_ONLY_PERMISSIONS } } } });
+    const rolePerms = getPerms(...r.perms.filter((n) => !EXPLICIT_ONLY_PERMISSIONS.includes(n)));
     if (rolePerms.length > 0) {
       await prisma.rolePermission.createMany({
         data: rolePerms.map(rp => ({ roleId: role.id, permissionId: rp.permissionId })),

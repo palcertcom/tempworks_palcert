@@ -125,7 +125,7 @@ must "seed data inserted (rc=$rc_seed; tenants=$(rows_of "$SEEDFP" tenants), rol
   "[ $rc_seed -eq 0 ] && [ \"\$(rows_of \"\$SEEDFP\" tenants)\" = 2 ] && [ \"\$(rows_of \"\$SEEDFP\" roles)\" = 2 ]"
 
 APPENV=( -e DATABASE_URL="$DBURL" -e DATABASE_CA_CERT="$CA" -e DATABASE_TLS_STRICT_MIGRATIONS=1 -e PORT=$APPPORT -e NODE_ENV=production
-         -e JWT_SECRET="$(head -c 48 /dev/urandom | base64 | tr -dc A-Za-z0-9)" -e JWT_REFRESH_SECRET="$(head -c 48 /dev/urandom | base64 | tr -dc A-Za-z0-9)" -e JWT_REFRESH_DIGEST_SECRET="$(head -c 48 /dev/urandom | base64 | tr -dc A-Za-z0-9)" -e UPLOAD_STORAGE_DRIVER=local )  # random per run (SEC-23)
+         -e JWT_SECRET="$(head -c 48 /dev/urandom | base64 | tr -dc A-Za-z0-9)" -e JWT_REFRESH_SECRET="$(head -c 48 /dev/urandom | base64 | tr -dc A-Za-z0-9)" -e JWT_REFRESH_DIGEST_SECRET="$(head -c 48 /dev/urandom | base64 | tr -dc A-Za-z0-9)" -e FINANCE_PREVIEW_SECRET="$(head -c 48 /dev/urandom | base64 | tr -dc A-Za-z0-9)" -e UPLOAD_STORAGE_DRIVER=local )  # random per run (SEC-23)
 echo "-- non-empty DB without migration history"
 timeout 120 docker run --rm --network host --add-host "$H:127.0.0.1" "${APPENV[@]}" "$IMG" >"$EV/start-unbaselined.log" 2>&1; rc=$?
 chk "unbaselined: migrate deploy fails (P3005), container exits non-zero (rc=$rc), server not started" \
