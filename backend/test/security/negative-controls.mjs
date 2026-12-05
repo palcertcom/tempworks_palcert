@@ -22,6 +22,7 @@ import { CHILD_HOME, EGRESS_LOG, GUARD, startServer, stopAllServers } from './li
 import { acquireLock } from './lib/lock.mjs';
 import { stopInstance } from './lib/pg-instance.mjs';
 import { runNodeTests } from './lib/run-node-tests.mjs';
+import { classifyControl } from './lib/mutation-evidence.mjs';
 
 const PORT = 39125;
 const D = (p) => join(BACKEND_DIR, 'dist', 'src', p);
@@ -175,7 +176,7 @@ async function runFiles(lockToken, files) {
     for (const f of readdirSync(RESULTS_DIR)) for (const l of readFileSync(join(RESULTS_DIR, f), 'utf8').split('\n').filter(Boolean)) res.push(JSON.parse(l));
   } catch { /* no results → reported below */ }
   const loadFailures = (r.stdout + r.stderr).split('\n').filter((l) => /SyntaxError|ERR_MODULE/.test(l)).length;
-  return { res, nodeTestExit: r.status, loadFailures };
+  return { res, nodeTestExit: r.status, signal: r.signal ?? null, loadFailures };
 }
 
 const summarize = (res) => {
@@ -200,18 +201,17 @@ try {
     let run;
     try { run = await runFiles(lock.token, c.files); } finally { restore(originals); await stopAllServers().catch(() => {}); }
     const s = summarize(run.res);
-    const failedIds = new Set(s.notPassing.map((x) => x.id));
-    const caughtBy = c.expect.filter((id) => failedIds.has(id));
-    // How it was caught: FAIL = a test assertion (violation) failed;
-    // INFRA_ERROR / SETUP_ERROR = the request was refused at runtime (for
-    // example by a database constraint) before the assertions ran.
-    const caughtHow = caughtBy.map((id) => `${id}:${s.notPassing.find((x) => x.id === id).outcome}`);
-    const byAssertion = caughtBy.some((id) => s.notPassing.find((x) => x.id === id).outcome === 'FAIL');
+    // Phase 5 (A9): evidence classes — only ASSERTION or a DECLARED
+    // EXPECTED_CONSTRAINT catches a mutation; INFRA / SETUP never does, and a
+    // load failure or abnormal process exit makes the run INVALID.
+    const cls = classifyControl(c, { notPassing: s.notPassing, loadFailures: run.loadFailures, nodeTestExit: run.nodeTestExit, signal: run.signal });
+    const caughtBy = cls.accepted.map((e) => e.id);
+    const caughtHow = cls.evidence.map((e) => `${e.id}:${e.outcome}:${e.class}`);
     const entry = {
       id: c.id, priority: c.priority, gate: c.gate, mutation: c.mutation,
       mutatedFiles: [...new Set(c.edits.map((e) => `dist/src/${e.file}`))], testFiles: c.files,
-      expectedToCatch: c.expect, caughtBy, caughtHow,
-      verdict: !caughtBy.length ? 'NOT CAUGHT' : byAssertion ? 'CAUGHT' : 'CAUGHT (runtime refusal, not an assertion)',
+      expectedToCatch: c.expect, caughtBy, caughtHow, evidence: cls.evidence,
+      verdict: cls.verdict, verdictReason: cls.reason,
       counts: s.counts, notPassing: s.notPassing, loadFailures: run.loadFailures, seconds: Math.round((Date.now() - t0) / 1000),
     };
     report.controls.push(entry);
@@ -232,5 +232,5 @@ try {
   try { stopInstance(); } catch (e) { console.error('stop', e.message); }
   lock.release();
 }
-const ok = report.controls.every((c) => c.verdict.startsWith('CAUGHT')) && report.restored?.green;
+const ok = report.controls.every((c) => c.verdict === 'CAUGHT') && report.restored?.green;
 process.exit(ok ? 0 : 1);

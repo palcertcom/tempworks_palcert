@@ -48,3 +48,28 @@ export async function holdAdvisoryLock(key, { shared = false } = {}) {
     },
   };
 }
+
+// Phase 5 (REV-060 / REV-061 / REV-063): a dedicated connection with an open
+// transaction, so a test can take ROW locks (FOR UPDATE / FOR SHARE), park a
+// concurrent request on them, change state, and then commit or roll back.
+export async function txClient() {
+  const p = await getPool();
+  const c = await p.connect();
+  await c.query('BEGIN');
+  let open = true;
+  return {
+    query: (sql, params = []) => c.query(sql, params).then((r) => r.rows),
+    async commit() { if (!open) return; open = false; try { await c.query('COMMIT'); } finally { c.release(); } },
+    async rollback() { if (!open) return; open = false; try { await c.query('ROLLBACK'); } finally { c.release(); } },
+    /** Wait until another backend of this database is waiting on a lock (the parked request). */
+    async waitForWaiter(timeoutMs = 15_000) {
+      const t0 = Date.now();
+      while (Date.now() - t0 < timeoutMs) {
+        const r = await q(`SELECT count(*)::int n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND pid <> pg_backend_pid()`);
+        if (r[0].n > 0) return true;
+        await new Promise((res) => setTimeout(res, 50));
+      }
+      return false;
+    },
+  };
+}

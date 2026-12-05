@@ -116,7 +116,7 @@ async function main() {
 
   // 3. Pure self-tests.
   const sel = (n) => join(SECURITY_DIR, 'selftest', n);
-  if (!await selftests('pure', [sel('classify.selftest.mjs'), sel('runner.selftest.mjs'), sel('db-safety.selftest.mjs'), sel('documents-bulk.selftest.mjs'), sel('name-search.selftest.mjs'), sel('document-expiry.selftest.mjs'), sel('navigation-context.selftest.mjs'), sel('notification-subject.selftest.mjs'), sel('mutation-body-guard.selftest.mjs'), sel('confidential-locators.selftest.mjs'), sel('attendance-lock.selftest.mjs')])) return 1;
+  if (!await selftests('pure', [sel('classify.selftest.mjs'), sel('runner.selftest.mjs'), sel('db-safety.selftest.mjs'), sel('documents-bulk.selftest.mjs'), sel('name-search.selftest.mjs'), sel('document-expiry.selftest.mjs'), sel('navigation-context.selftest.mjs'), sel('notification-subject.selftest.mjs'), sel('mutation-body-guard.selftest.mjs'), sel('confidential-locators.selftest.mjs'), sel('attendance-lock.selftest.mjs'), sel('mutation-evidence.selftest.mjs')])) return 1;
 
   // 4. Fixture build (child process; inherits the lock).
   const b = spawnSync(process.execPath, [join(SECURITY_DIR, 'fixture', 'build.mjs')], {

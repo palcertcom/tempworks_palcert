@@ -142,3 +142,46 @@ test('e2e: node exits 0 but produced no results → not ok', async () => {
   try { const { nodeRun, ev } = await evalFake(s); assert.equal(nodeRun.status, 0); assert.equal(ev.ok, false); assert.ok(codes(ev).includes('NO_RESULTS')); }
   finally { rmSync(s.dir, { recursive: true, force: true }); }
 });
+
+// ── Phase 5 (A9) additional runner self-tests ──────────────────────────────
+test('result for a test that is not in the manifest → not ok (RESULT_UNEXPECTED)', () => assert.ok(codes(run({ results: [...GOOD, R('Z-9', 'PASS')] })).includes('RESULT_UNEXPECTED')));
+test('a test present in the files but missing from the manifest is reported (onlyInFiles)', () => {
+  const d = diffManifest([{ id: 'T-1', file: 'a', kind: 'security' }], [{ id: 'T-1', file: 'a', kind: 'security' }, { id: 'T-NEW', file: 'b', kind: 'security' }]);
+  assert.deepEqual(d, { onlyInManifest: [], onlyInFiles: ['T-NEW|b|security'] });
+});
+test('SETUP_ERROR / INFRA_ERROR alongside node exit 0 are never success', () => {
+  for (const o of ['SETUP_ERROR', 'INFRA_ERROR']) {
+    const r = run({ results: [R('T-1', o), GOOD[1], GOOD[2]] });
+    assert.equal(r.ok, false); assert.equal(r.counts.PASS, 0, `${o} counted as PASS`);
+  }
+});
+test('e2e: a syntax-invalid test file → not ok (exit ≠ 0, no results)', async () => {
+  const s = fakeSuite('syntax', "test('a', () => { emit({id:'T-1',outcome:'PASS',kind:'security'}) ;; ) );");
+  try { const { nodeRun, ev } = await evalFake(s); assert.notEqual(nodeRun.status, 0); assert.equal(ev.ok, false); assert.ok(codes(ev).includes('NODE_EXIT') && codes(ev).includes('NO_RESULTS')); }
+  finally { rmSync(s.dir, { recursive: true, force: true }); }
+});
+test('e2e: a file that imports a missing module never starts its tests → not ok', async () => {
+  const s = fakeSuite('nomodule', `import './no-such-module.mjs';\n${GOOD_BODY}`);
+  try { const { nodeRun, ev } = await evalFake(s); assert.notEqual(nodeRun.status, 0); assert.equal(ev.ok, false); assert.ok(codes(ev).includes('NO_RESULTS')); }
+  finally { rmSync(s.dir, { recursive: true, force: true }); }
+});
+test('e2e: failing setup hook (before) → its tests produce no result → not ok', async () => {
+  const s = fakeSuite('setup', `import { before } from 'node:test';\nbefore(() => { throw new Error('setup failed'); });\n${GOOD_BODY}`);
+  try { const { nodeRun, ev } = await evalFake(s); assert.notEqual(nodeRun.status, 0); assert.equal(ev.ok, false); }
+  finally { rmSync(s.dir, { recursive: true, force: true }); }
+});
+test('e2e: node passes but the suite reports INFRA_ERROR → not ok', async () => {
+  const s = fakeSuite('infra', "test('a', () => { emit({id:'T-1',outcome:'INFRA_ERROR',kind:'security'}); emit({id:'T-2',outcome:'XFAIL',kind:'security'}); emit({id:'P-1',outcome:'OBSERVED',kind:'decision'}); });");
+  try { const { nodeRun, ev } = await evalFake(s); assert.equal(nodeRun.status, 0); assert.equal(ev.ok, false); assert.ok(codes(ev).includes('OUTCOME_INFRA_ERROR')); }
+  finally { rmSync(s.dir, { recursive: true, force: true }); }
+});
+test('e2e: unexpected outcome value → not ok', async () => {
+  const s = fakeSuite('unexpected', "test('a', () => { emit({id:'T-1',outcome:'MAYBE',kind:'security'}); emit({id:'T-2',outcome:'XFAIL',kind:'security'}); emit({id:'P-1',outcome:'OBSERVED',kind:'decision'}); });");
+  try { const { ev } = await evalFake(s); assert.equal(ev.ok, false); assert.ok(codes(ev).includes('OUTCOME_UNKNOWN')); }
+  finally { rmSync(s.dir, { recursive: true, force: true }); }
+});
+test('e2e: extra result id not in the manifest → not ok', async () => {
+  const s = fakeSuite('extra', `${GOOD_BODY}\ntest('b', () => { emit({id:'Z-9',outcome:'PASS',kind:'security'}); });`);
+  try { const { ev } = await evalFake(s); assert.ok(codes(ev).includes('RESULT_UNEXPECTED')); }
+  finally { rmSync(s.dir, { recursive: true, force: true }); }
+});
