@@ -161,7 +161,8 @@
     "SEARCH_TOO_BROAD": "Vyhľadávaniu zodpovedá príliš veľa osôb. Zadajte prosím viac z mena.",
     "REVERT_NOT_ALLOWED": "Na kontrolu možno vrátiť iba overený alebo zamietnutý dokument, ktorý nie je archivovaný.",
     "REVERT_REASON_REQUIRED": "Na vrátenie dokumentu na kontrolu je potrebný dôvod.",
-    "FILTER_TOO_BROAD": "Tomuto filtru zodpovedá príliš veľa kandidátov. Zúžte výber nájomcu."
+    "FILTER_TOO_BROAD": "Tomuto filtru zodpovedá príliš veľa kandidátov. Zúžte výber nájomcu.",
+    "RESTORE_SUPERSEDED": "Iný dokument tohto reťazca obnovy je aktívny. Najprv ho archivujte a potom obnovte tento dokument."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",

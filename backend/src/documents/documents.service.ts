@@ -1772,47 +1772,98 @@ export class DocumentsService {
   // expired-but-not-yet-replaced document (e.g. awaiting a new TRC) stays
   // active until the operator archives it.
 
+  /**
+   * Phase 3 (TW-008, BD-23) — archive / restore are a reversible lifecycle
+   * state, distinct from soft delete (recycle bin), permanent database
+   * deletion and physical storage destruction (none of which happen here:
+   * the stored object, id, owner, verification data and metadata are kept).
+   * The state change and its audit row are written in ONE transaction
+   * under the document's row lock: actor, owner tenant, document id,
+   * operation, previous and new state, timestamp.
+   */
+  private async writeArchiveAudit(
+    tx: Prisma.TransactionClient, actorId: string | undefined, id: string,
+    operation: 'ARCHIVE' | 'UNARCHIVE', doc: any, ownerTenantId: string | null, at: Date,
+  ) {
+    await tx.auditLog.create({ // @tenant-reviewed: phase3-archive-audit (document owner tenant)
+      data: {
+        userId: actorId ?? null,
+        action: operation === 'ARCHIVE' ? 'ARCHIVE_DOCUMENT' : 'UNARCHIVE_DOCUMENT',
+        entity: 'Document',
+        entityId: id,
+        changes: {
+          operation,
+          docId: doc.docId ?? null,
+          name: doc.name ?? null,
+          ownerType: doc.entityType ?? null,
+          ownerId: doc.entityId ?? null,
+          previousState: { archived: !!doc.archivedAt, archivedAt: doc.archivedAt ? new Date(doc.archivedAt).toISOString() : null, archivedBy: doc.archivedBy ?? null },
+          newState: operation === 'ARCHIVE'
+            ? { archived: true, archivedAt: at.toISOString(), archivedBy: actorId ?? null }
+            : { archived: false, archivedAt: null, archivedBy: null },
+          at: at.toISOString(),
+        } as any,
+        ...(ownerTenantId ? { tenantId: ownerTenantId } : {}),
+      },
+    });
+  }
+
   async archive(id: string, caller: DocumentCaller) {
     const actorId = actorIdOf(caller);
-    const res = await this.access.withLockedDocument(caller, id, 'archive', async (tx) => {
-      const doc: any = await tx.document.findUnique({ where: { id }, select: { docId: true, name: true, archivedAt: true } });
-      if (doc.archivedAt) return { doc, changed: false };
-      await tx.document.updateMany({
-        where: { id, archivedAt: null, deletedAt: null },
-        data: { archivedAt: new Date(), archivedBy: actorId ?? null },
+    const res = await this.access.withLockedDocument(caller, id, 'archive', async (tx, _facts, owner) => {
+      const doc: any = await tx.document.findUnique({
+        where: { id }, select: { docId: true, name: true, archivedAt: true, archivedBy: true, entityType: true, entityId: true, tenantId: true },
       });
+      if (doc.archivedAt) return { doc, changed: false };
+      const at = new Date();
+      const r = await tx.document.updateMany({
+        where: { id, archivedAt: null, deletedAt: null },
+        data: { archivedAt: at, archivedBy: actorId ?? null },
+      });
+      if (r.count !== 1) return { doc, changed: false };
+      await this.writeArchiveAudit(tx, actorId, id, 'ARCHIVE', doc, owner?.tenantId ?? doc.tenantId ?? null, at);
       return { doc, changed: true };
     });
-    if (!res.changed) return { message: 'Document already archived', id };
-    if (actorId) {
-      // @tenant-reviewed: phase230-audit-log-pilot
-      await this.tenantAuditLog.write({
-        userId: actorId, action: 'ARCHIVE_DOCUMENT', entity: 'Document', entityId: id,
-        changes: { docId: res.doc.docId, name: res.doc.name },
-      });
-    }
-    return { message: 'Document archived', id };
+    if (!res.changed) return { message: 'Document already archived', id, changed: false };
+    return { message: 'Document archived', id, changed: true };
   }
 
   async unarchive(id: string, caller: DocumentCaller) {
     const actorId = actorIdOf(caller);
-    const res = await this.access.withLockedDocument(caller, id, 'unarchive', async (tx) => {
-      const doc: any = await tx.document.findUnique({ where: { id }, select: { docId: true, name: true, archivedAt: true } });
+    const res = await this.access.withLockedDocument(caller, id, 'unarchive', async (tx, _facts, owner) => {
+      const doc: any = await tx.document.findUnique({
+        where: { id }, select: { docId: true, name: true, archivedAt: true, archivedBy: true, entityType: true, entityId: true, tenantId: true, renewedFromId: true },
+      });
       if (!doc.archivedAt) return { doc, changed: false };
-      await tx.document.updateMany({
+      // Renewal chain: a document superseded by a live renewal cannot be
+      // restored — two active documents of one chain would be ambiguous
+      // (which one is current?). The successor is never re-archived or
+      // changed here; the operator archives it first if the original is
+      // really the valid one again.
+      const successor = await tx.document.findFirst({
+        where: { renewedFromId: id, deletedAt: null, archivedAt: null }, select: { id: true },
+      });
+      const predecessor = !successor && doc.renewedFromId
+        ? await tx.document.findFirst({ where: { id: doc.renewedFromId, deletedAt: null, archivedAt: null }, select: { id: true } })
+        : null;
+      if (successor || predecessor) {
+        throw new ConflictException({
+          code: 'DOCUMENT.RESTORE_SUPERSEDED',
+          message: 'Another document of this renewal chain is active; archive it first to restore this document',
+          params: { activeChainDocumentId: (successor ?? predecessor)!.id, relation: successor ? 'RENEWAL' : 'ORIGINAL' },
+        });
+      }
+      const at = new Date();
+      const r = await tx.document.updateMany({
         where: { id, archivedAt: { not: null }, deletedAt: null },
         data: { archivedAt: null, archivedBy: null },
       });
+      if (r.count !== 1) return { doc, changed: false };
+      await this.writeArchiveAudit(tx, actorId, id, 'UNARCHIVE', doc, owner?.tenantId ?? doc.tenantId ?? null, at);
       return { doc, changed: true };
     });
-    if (!res.changed) return { message: 'Document is not archived', id };
-    if (actorId) {
-      await this.tenantAuditLog.write({
-        userId: actorId, action: 'UNARCHIVE_DOCUMENT', entity: 'Document', entityId: id,
-        changes: { docId: res.doc.docId, name: res.doc.name },
-      });
-    }
-    return { message: 'Document restored to active', id };
+    if (!res.changed) return { message: 'Document is not archived', id, changed: false };
+    return { message: 'Document restored to active', id, changed: true };
   }
 
   // ── Delete (soft) ──────────────────────────────────────────────────────────

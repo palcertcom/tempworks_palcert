@@ -239,7 +239,19 @@
           "nameRequired": "يرجى إدخال اسم الوثيقة",
           "uploaded": "تم رفع الوثيقة بنجاح",
           "uploadFailed": "فشل رفع الوثيقة"
-        }
+        },
+        "viewActive": "النشطة فقط",
+        "viewArchived": "المؤرشفة فقط",
+        "viewAll": "النشطة + المؤرشفة",
+        "archivedBadge": "مؤرشف",
+        "archive": "أرشفة",
+        "archiveTitle": "أرشفة المستند؟",
+        "archiveBody": "سيتم وضع علامة «لم يعد صالحًا» على «{{name}}» — يبقى في السجل لكنه يُزال من القائمة النشطة وتنبيهات الامتثال وعدّادات الانتهاء.",
+        "archived": "تمت أرشفة المستند",
+        "archiveFailed": "فشلت الأرشفة",
+        "unarchive": "استعادة إلى النشطة",
+        "unarchived": "أُعيد المستند إلى النشطة",
+        "unarchiveFailed": "فشلت الاستعادة"
       },
       "compliance": {
         "title": "حالة الامتثال",
@@ -2758,7 +2770,19 @@
     },
     "compliancePage": {
       "deleteSuccess": "تم حذف الوثيقة",
-      "deleteFailed": "فشل حذف الوثيقة"
+      "deleteFailed": "فشل حذف الوثيقة",
+      "viewActive": "النشطة فقط",
+      "viewArchived": "المؤرشفة فقط",
+      "viewAll": "النشطة + المؤرشفة",
+      "archivedBadge": "مؤرشف",
+      "archive": "أرشفة",
+      "archiveTitle": "أرشفة المستند؟",
+      "archiveBody": "سيتم وضع علامة «لم يعد صالحًا» على «{{name}}» — يبقى في السجل لكنه يُزال من القائمة النشطة وتنبيهات الامتثال وعدّادات الانتهاء.",
+      "archiveSuccess": "تمت أرشفة المستند",
+      "archiveFailed": "فشلت الأرشفة",
+      "unarchive": "استعادة إلى النشطة",
+      "unarchiveSuccess": "أُعيد المستند إلى النشطة",
+      "unarchiveFailed": "فشلت الاستعادة"
     },
     "list": {
       "cols": {
@@ -2775,6 +2799,22 @@
         "issueDate": "تاريخ الإصدار",
         "entityType": "نوع الكيان"
       }
+    },
+    "archiveView": {
+      "label": "عرض الأرشيف",
+      "viewActive": "النشطة فقط",
+      "viewArchived": "المؤرشفة فقط",
+      "viewAll": "النشطة + المؤرشفة",
+      "archivedBadge": "مؤرشف",
+      "archive": "أرشفة",
+      "archiveHint": "أرشفة (لم يعد صالحًا)",
+      "archiveTitle": "أرشفة المستند؟",
+      "archiveBody": "سيتم وضع علامة «لم يعد صالحًا» على «{{name}}» — يبقى في السجل لكنه يُزال من القائمة النشطة وتنبيهات الامتثال وعدّادات الانتهاء.",
+      "archived": "تمت أرشفة المستند",
+      "archiveFailed": "فشلت الأرشفة",
+      "unarchive": "استعادة إلى النشطة",
+      "unarchived": "أُعيد المستند إلى النشطة",
+      "unarchiveFailed": "فشلت الاستعادة"
     }
   },
   "compliance": {

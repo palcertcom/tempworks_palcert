@@ -231,7 +231,19 @@
           "nameRequired": "Zadajte názov dokumentu",
           "uploaded": "Dokument úspešne nahraný",
           "uploadFailed": "Nepodarilo sa nahrať dokument"
-        }
+        },
+        "viewActive": "Iba aktívne",
+        "viewArchived": "Iba archivované",
+        "viewAll": "Aktívne + archivované",
+        "archivedBadge": "Archivované",
+        "archive": "Archivovať",
+        "archiveTitle": "Archivovať dokument?",
+        "archiveBody": "„{{name}}“ bude označený ako už neplatný – zostane v histórii, ale zmizne z aktívneho zoznamu, upozornení na súlad a počítadiel platnosti.",
+        "archived": "Dokument archivovaný",
+        "archiveFailed": "Archivácia zlyhala",
+        "unarchive": "Obnoviť medzi aktívne",
+        "unarchived": "Dokument obnovený medzi aktívne",
+        "unarchiveFailed": "Obnovenie zlyhalo"
       },
       "compliance": {
         "title": "Stav súladu",
@@ -2724,7 +2736,19 @@
     },
     "compliancePage": {
       "deleteSuccess": "Dokument odstránený",
-      "deleteFailed": "Nepodarilo sa odstrániť dokument"
+      "deleteFailed": "Nepodarilo sa odstrániť dokument",
+      "viewActive": "Iba aktívne",
+      "viewArchived": "Iba archivované",
+      "viewAll": "Aktívne + archivované",
+      "archivedBadge": "Archivované",
+      "archive": "Archivovať",
+      "archiveTitle": "Archivovať dokument?",
+      "archiveBody": "„{{name}}“ bude označený ako už neplatný – zostane v histórii, ale zmizne z aktívneho zoznamu, upozornení na súlad a počítadiel platnosti.",
+      "archiveSuccess": "Dokument archivovaný",
+      "archiveFailed": "Archivácia zlyhala",
+      "unarchive": "Obnoviť medzi aktívne",
+      "unarchiveSuccess": "Dokument obnovený medzi aktívne",
+      "unarchiveFailed": "Obnovenie zlyhalo"
     },
     "list": {
       "cols": {
@@ -2741,6 +2765,22 @@
         "issueDate": "Dátum vydania",
         "entityType": "Typ entity"
       }
+    },
+    "archiveView": {
+      "label": "Zobrazenie archívu",
+      "viewActive": "Iba aktívne",
+      "viewArchived": "Iba archivované",
+      "viewAll": "Aktívne + archivované",
+      "archivedBadge": "Archivované",
+      "archive": "Archivovať",
+      "archiveHint": "Archivovať (už neplatné)",
+      "archiveTitle": "Archivovať dokument?",
+      "archiveBody": "„{{name}}“ bude označený ako už neplatný – zostane v histórii, ale zmizne z aktívneho zoznamu, upozornení na súlad a počítadiel platnosti.",
+      "archived": "Dokument archivovaný",
+      "archiveFailed": "Archivácia zlyhala",
+      "unarchive": "Obnoviť medzi aktívne",
+      "unarchived": "Dokument obnovený medzi aktívne",
+      "unarchiveFailed": "Obnovenie zlyhalo"
     }
   },
   "compliance": {

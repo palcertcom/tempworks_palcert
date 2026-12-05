@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link, useParams, useNavigate } from 'react-router';
 import { useNavigationOrigin, useUrlTab } from '../../hooks/useNavigationContext';
 import { useTranslation } from 'react-i18next';
+import { ArchiveViewSelect, ArchivedBadge, ArchiveToggleButton, archiveParams, useDocumentArchive, type ArchiveView } from '../../components/documents/DocumentArchiveControls';
 import {
   ArrowLeft, Mail, Phone, Globe, Briefcase, Calendar, FileText,
   UserPlus, Edit, Trash2, Download, Upload, X, Eye,
@@ -137,10 +138,12 @@ export function CandidateProfile() {
   const [agencyHistory, setAgencyHistory] = useState<any[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
 
-  const loadDocs = () => {
+  // Phase 3 (TW-008, BD-23): Active / Archived / All, filtered server-side.
+  const [docArchiveView, setDocArchiveView] = useState<ArchiveView>('active');
+  const loadDocs = (view: ArchiveView = docArchiveView) => {
     if (!id) return;
     setDocsLoading(true);
-    documentsApi.getByEntity('APPLICANT', id)
+    documentsApi.getByEntity('APPLICANT', id, archiveParams(view))
       .then((docs: any) => setDocuments(Array.isArray(docs) ? docs : docs?.data ?? []))
       .catch(() => {})
       .finally(() => setDocsLoading(false));
@@ -153,7 +156,8 @@ export function CandidateProfile() {
       .catch(() => {});
   };
 
-  useEffect(() => { loadDocs(); }, [id]);
+  useEffect(() => { loadDocs(); }, [id, docArchiveView]);
+  const docArchive = useDocumentArchive(() => loadDocs());
 
   useEffect(() => {
     settingsApi.getDocumentTypes().then(setDocTypes).catch(() => {});
@@ -1227,13 +1231,16 @@ export function CandidateProfile() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>{t('pages:applicants.profile.documentsTab.candidateTitle')}</CardTitle>
-              {canEdit('applicants') && (
-                <Button size="sm" onClick={() => setShowUpload(v => !v)} variant={showUpload ? 'outline' : 'default'}>
-                  {showUpload
-                    ? <><X className="w-4 h-4 me-1" />{t('pages:applicants.profile.documentsTab.cancel')}</>
-                    : <><Upload className="w-4 h-4 me-1" />{t('pages:applicants.profile.documentsTab.uploadButton')}</>}
-                </Button>
-              )}
+              <div className="flex items-center gap-2">
+                <ArchiveViewSelect value={docArchiveView} onChange={setDocArchiveView} />
+                {canEdit('applicants') && (
+                  <Button size="sm" onClick={() => setShowUpload(v => !v)} variant={showUpload ? 'outline' : 'default'}>
+                    {showUpload
+                      ? <><X className="w-4 h-4 me-1" />{t('pages:applicants.profile.documentsTab.cancel')}</>
+                      : <><Upload className="w-4 h-4 me-1" />{t('pages:applicants.profile.documentsTab.uploadButton')}</>}
+                  </Button>
+                )}
+              </div>
             </CardHeader>
             <CardContent className="space-y-4">
               {showUpload && (
@@ -1323,6 +1330,7 @@ export function CandidateProfile() {
                         <Badge variant="outline" className={docStatusClass(doc.status)}>
                           {enumLabel('documentStatus', doc.status)}
                         </Badge>
+                        <ArchivedBadge doc={doc} />
                         <button type="button" onClick={() => downloadProtectedDocument(doc)}
                           className="inline-flex items-center gap-1 text-sm px-2 py-1 rounded hover:bg-muted transition-colors"
                           title={t('pages:applicants.profile.documentsTab.downloadTitle')}>
@@ -1350,6 +1358,7 @@ export function CandidateProfile() {
                             <Link to={`/dashboard/documents/${doc.id}/edit${docNav.suffix}`}><Edit className="w-3.5 h-3.5" /></Link>
                           </Button>
                         )}
+                        <ArchiveToggleButton doc={doc} actions={docArchive} />
                         {canDelete('documents') && (
                           <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-red-400 hover:text-red-600 hover:bg-red-50" onClick={() => handleDeleteDoc(doc)} title={t('pages:applicants.profile.documentsTab.deleteTitle')}>
                             <Trash2 className="w-3.5 h-3.5" />

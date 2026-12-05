@@ -223,7 +223,19 @@
           "nameRequired": "Lütfen bir belge adı girin",
           "uploaded": "Belge başarıyla yüklendi",
           "uploadFailed": "Belge yüklenemedi"
-        }
+        },
+        "viewActive": "Yalnızca etkin",
+        "viewArchived": "Yalnızca arşivlenmiş",
+        "viewAll": "Etkin + arşivlenmiş",
+        "archivedBadge": "Arşivlendi",
+        "archive": "Arşivle",
+        "archiveTitle": "Belge arşivlensin mi?",
+        "archiveBody": "\"{{name}}\" artık geçerli değil olarak işaretlenecek — geçmişte kalır ancak etkin listeden, uyum uyarılarından ve süre sayaçlarından çıkarılır.",
+        "archived": "Belge arşivlendi",
+        "archiveFailed": "Arşivleme başarısız",
+        "unarchive": "Etkin hale geri getir",
+        "unarchived": "Belge yeniden etkin",
+        "unarchiveFailed": "Geri yükleme başarısız"
       },
       "compliance": {
         "title": "Uyumluluk Durumu",
@@ -2690,7 +2702,19 @@
     },
     "compliancePage": {
       "deleteSuccess": "Belge silindi",
-      "deleteFailed": "Belge silinemedi"
+      "deleteFailed": "Belge silinemedi",
+      "viewActive": "Yalnızca etkin",
+      "viewArchived": "Yalnızca arşivlenmiş",
+      "viewAll": "Etkin + arşivlenmiş",
+      "archivedBadge": "Arşivlendi",
+      "archive": "Arşivle",
+      "archiveTitle": "Belge arşivlensin mi?",
+      "archiveBody": "\"{{name}}\" artık geçerli değil olarak işaretlenecek — geçmişte kalır ancak etkin listeden, uyum uyarılarından ve süre sayaçlarından çıkarılır.",
+      "archiveSuccess": "Belge arşivlendi",
+      "archiveFailed": "Arşivleme başarısız",
+      "unarchive": "Etkin hale geri getir",
+      "unarchiveSuccess": "Belge yeniden etkin",
+      "unarchiveFailed": "Geri yükleme başarısız"
     },
     "list": {
       "cols": {
@@ -2707,6 +2731,22 @@
         "issueDate": "Veriliş Tarihi",
         "entityType": "Varlık Türü"
       }
+    },
+    "archiveView": {
+      "label": "Arşiv görünümü",
+      "viewActive": "Yalnızca etkin",
+      "viewArchived": "Yalnızca arşivlenmiş",
+      "viewAll": "Etkin + arşivlenmiş",
+      "archivedBadge": "Arşivlendi",
+      "archive": "Arşivle",
+      "archiveHint": "Arşivle (artık geçerli değil)",
+      "archiveTitle": "Belge arşivlensin mi?",
+      "archiveBody": "\"{{name}}\" artık geçerli değil olarak işaretlenecek — geçmişte kalır ancak etkin listeden, uyum uyarılarından ve süre sayaçlarından çıkarılır.",
+      "archived": "Belge arşivlendi",
+      "archiveFailed": "Arşivleme başarısız",
+      "unarchive": "Etkin hale geri getir",
+      "unarchived": "Belge yeniden etkin",
+      "unarchiveFailed": "Geri yükleme başarısız"
     }
   },
   "compliance": {

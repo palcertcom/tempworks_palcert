@@ -223,7 +223,19 @@
           "nameRequired": "Please enter a document name",
           "uploaded": "Document uploaded successfully",
           "uploadFailed": "Failed to upload document"
-        }
+        },
+        "viewActive": "Active only",
+        "viewArchived": "Archived only",
+        "viewAll": "Active + Archived",
+        "archivedBadge": "Archived",
+        "archive": "Archive",
+        "archiveTitle": "Archive document?",
+        "archiveBody": "\"{{name}}\" will be marked No Longer Valid — kept in history but removed from the active list, compliance alerts and expiry counters.",
+        "archived": "Document archived",
+        "archiveFailed": "Failed to archive",
+        "unarchive": "Restore to active",
+        "unarchived": "Document restored to active",
+        "unarchiveFailed": "Failed to restore"
       },
       "compliance": {
         "title": "Compliance Status",
@@ -2627,7 +2639,19 @@
     },
     "compliancePage": {
       "deleteSuccess": "Document deleted",
-      "deleteFailed": "Failed to delete document"
+      "deleteFailed": "Failed to delete document",
+      "viewActive": "Active only",
+      "viewArchived": "Archived only",
+      "viewAll": "Active + Archived",
+      "archivedBadge": "Archived",
+      "archive": "Archive",
+      "archiveTitle": "Archive document?",
+      "archiveBody": "\"{{name}}\" will be marked No Longer Valid — kept in history but removed from the active list, compliance alerts and expiry counters.",
+      "archiveSuccess": "Document archived",
+      "archiveFailed": "Failed to archive",
+      "unarchive": "Restore to active",
+      "unarchiveSuccess": "Document restored to active",
+      "unarchiveFailed": "Failed to restore"
     },
     "upload": {
       "title": "Upload Document",
@@ -2701,6 +2725,22 @@
         "issueDate": "Issue Date",
         "entityType": "Entity Type"
       }
+    },
+    "archiveView": {
+      "label": "Archive view",
+      "viewActive": "Active only",
+      "viewArchived": "Archived only",
+      "viewAll": "Active + Archived",
+      "archivedBadge": "Archived",
+      "archive": "Archive",
+      "archiveHint": "Archive (No longer valid)",
+      "archiveTitle": "Archive document?",
+      "archiveBody": "\"{{name}}\" will be marked No Longer Valid — kept in history but removed from the active list, compliance alerts and expiry counters.",
+      "archived": "Document archived",
+      "archiveFailed": "Failed to archive",
+      "unarchive": "Restore to active",
+      "unarchived": "Document restored to active",
+      "unarchiveFailed": "Failed to restore"
     }
   },
   "compliance": {

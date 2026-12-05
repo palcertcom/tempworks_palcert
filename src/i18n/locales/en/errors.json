@@ -119,7 +119,8 @@
     "SEARCH_TOO_BROAD": "The search matches too many people. Please enter more of the name.",
     "REVERT_NOT_ALLOWED": "Only a verified or rejected document that is not archived can be returned to pending.",
     "REVERT_REASON_REQUIRED": "A reason is required to return a document to pending.",
-    "FILTER_TOO_BROAD": "Too many candidates match this filter. Please narrow the tenant selection."
+    "FILTER_TOO_BROAD": "Too many candidates match this filter. Please narrow the tenant selection.",
+    "RESTORE_SUPERSEDED": "Another document of this renewal chain is active. Archive it first, then restore this document."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",

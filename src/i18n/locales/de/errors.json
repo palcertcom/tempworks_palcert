@@ -161,7 +161,8 @@
     "SEARCH_TOO_BROAD": "Die Suche trifft auf zu viele Personen zu. Bitte geben Sie mehr vom Namen ein.",
     "REVERT_NOT_ALLOWED": "Nur ein geprüftes oder abgelehntes, nicht archiviertes Dokument kann zurückgesetzt werden.",
     "REVERT_REASON_REQUIRED": "Für das Zurücksetzen eines Dokuments ist eine Begründung erforderlich.",
-    "FILTER_TOO_BROAD": "Zu viele Kandidaten entsprechen diesem Filter. Bitte schränken Sie die Mandantenauswahl ein."
+    "FILTER_TOO_BROAD": "Zu viele Kandidaten entsprechen diesem Filter. Bitte schränken Sie die Mandantenauswahl ein.",
+    "RESTORE_SUPERSEDED": "Ein anderes Dokument dieser Erneuerungskette ist aktiv. Archivieren Sie es zuerst und stellen Sie dann dieses Dokument wieder her."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",

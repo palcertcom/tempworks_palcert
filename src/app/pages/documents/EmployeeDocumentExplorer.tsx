@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef, type RefObject } from 'react';
 import { useNavigate, Link } from 'react-router';
 import { useNavigationOrigin } from '../../hooks/useNavigationContext';
 import { useTranslation } from 'react-i18next';
+import { ArchiveViewSelect, ArchivedBadge, ArchiveToggleButton, archiveParams, useDocumentArchive, type ArchiveView } from '../../components/documents/DocumentArchiveControls';
 import {
   Download, Eye, Search, FileArchive, FileDown, ArrowLeft,
   ArrowUp, ArrowDown, ArrowUpDown, Columns2, Check, X,
@@ -244,6 +245,13 @@ export function EmployeeDocumentExplorer() {
   const [applicantDocuments, setApplicantDocuments] = useState<Record<string, any[]>>({});
   const [selectedApplicantDocs, setSelectedApplicantDocs] = useState<string[]>([]);
   const [applicantDocCounts, setApplicantDocCounts] = useState<Record<string, number>>({});
+  // Phase 3 (TW-008, BD-23): one archive view for both document panels,
+  // filtered server-side; changing it reloads the selected owners' documents.
+  const [docArchiveView, setDocArchiveView] = useState<ArchiveView>('active');
+  const [archiveReload, setArchiveReload] = useState(0);
+  const resetDocCaches = () => { setEmployeeDocuments({}); setApplicantDocuments({}); setArchiveReload(n => n + 1); };
+  const docArchive = useDocumentArchive(resetDocCaches);
+  useEffect(() => { resetDocCaches(); }, [docArchiveView]);
   const [appSearchQuery, setAppSearchQuery] = useState('');
   const [appStatusFilter, setAppStatusFilter] = useState('all');
   const [appNationalityFilter, setAppNationalityFilter] = useState('all');
@@ -350,7 +358,7 @@ export function EmployeeDocumentExplorer() {
     if (toLoad.length === 0) return;
     Promise.all(
       toLoad.map(id =>
-        documentsApi.getByEntity('APPLICANT', id)
+        documentsApi.getByEntity('APPLICANT', id, archiveParams(docArchiveView))
           .then((res: any) => ({ id, docs: res?.data ?? res ?? [] }))
           .catch(() => ({ id, docs: [] }))
       )
@@ -361,7 +369,7 @@ export function EmployeeDocumentExplorer() {
         return next;
       });
     });
-  }, [selectedApplicants]);
+  }, [selectedApplicants, archiveReload]);
 
   // Load documents when employee selection changes
   useEffect(() => {
@@ -369,7 +377,7 @@ export function EmployeeDocumentExplorer() {
     if (toLoad.length === 0) return;
     Promise.all(
       toLoad.map(id =>
-        documentsApi.getByEntity('EMPLOYEE', id)
+        documentsApi.getByEntity('EMPLOYEE', id, archiveParams(docArchiveView))
           .then((res: any) => ({ id, docs: res?.data ?? res ?? [] }))
           .catch(() => ({ id, docs: [] }))
       )
@@ -380,7 +388,7 @@ export function EmployeeDocumentExplorer() {
         return next;
       });
     });
-  }, [selectedEmployees]);
+  }, [selectedEmployees, archiveReload]);
 
   const nationalities = Array.from(new Set(employees.map(e => e.nationality).filter(Boolean)));
 
@@ -880,6 +888,7 @@ export function EmployeeDocumentExplorer() {
                   className="ps-9"
                 />
               </div>
+              <ArchiveViewSelect value={docArchiveView} onChange={setDocArchiveView} testId="explorer-archive-view-emp" />
               <Select value={empDocsStatusFilter} onValueChange={setEmpDocsStatusFilter}>
                 <SelectTrigger className="w-44"><SelectValue placeholder={tDX('allStatuses')} /></SelectTrigger>
                 <SelectContent>
@@ -968,7 +977,7 @@ export function EmployeeDocumentExplorer() {
                           </td>
                         )}
                         {empDocsCols.type           && <td className="p-4">{doc.documentType?.name ?? '-'}</td>}
-                        {empDocsCols.status         && <td className="p-4">{getStatusBadge(doc.status)}</td>}
+                        {empDocsCols.status         && <td className="p-4"><div className="flex items-center gap-1 flex-wrap">{getStatusBadge(doc.status)}<ArchivedBadge doc={doc} /></div></td>}
                         {empDocsCols.expiry         && <td className="p-4">{doc.expiryDate ? formatDate(doc.expiryDate) : '-'}</td>}
                         {empDocsCols.docId          && <td className="p-4"><code className="text-xs bg-muted px-1.5 py-0.5 rounded font-mono">{doc.docId ?? '—'}</code></td>}
                         {empDocsCols.documentNumber && <td className="p-4 text-sm font-mono">{doc.documentNumber ?? '-'}</td>}
@@ -985,6 +994,7 @@ export function EmployeeDocumentExplorer() {
                             <Button size="sm" variant="ghost" onClick={() => downloadProtectedDocument(doc)}>
                               <Download className="w-4 h-4 me-1" />{tDX('downloadAction')}
                             </Button>
+                            <ArchiveToggleButton doc={doc} actions={docArchive} />
                           </div>
                         </td>
                       </tr>
@@ -1229,6 +1239,7 @@ export function EmployeeDocumentExplorer() {
                     className="ps-9"
                   />
                 </div>
+                <ArchiveViewSelect value={docArchiveView} onChange={setDocArchiveView} testId="explorer-archive-view-app" />
                 <Select value={appDocsStatusFilter} onValueChange={setAppDocsStatusFilter}>
                   <SelectTrigger className="w-44"><SelectValue placeholder={tDX('allStatuses')} /></SelectTrigger>
                   <SelectContent>
@@ -1317,16 +1328,19 @@ export function EmployeeDocumentExplorer() {
                             </td>
                           )}
                           {appDocsCols.type           && <td className="p-4">{doc.documentType?.name ?? '-'}</td>}
-                          {appDocsCols.status         && <td className="p-4">{getStatusBadge(doc.status)}</td>}
+                          {appDocsCols.status         && <td className="p-4"><div className="flex items-center gap-1 flex-wrap">{getStatusBadge(doc.status)}<ArchivedBadge doc={doc} /></div></td>}
                           {appDocsCols.expiry         && <td className="p-4">{doc.expiryDate ? formatDate(doc.expiryDate) : '-'}</td>}
                           {appDocsCols.docId          && <td className="p-4"><code className="text-xs bg-muted px-1.5 py-0.5 rounded font-mono">{doc.docId ?? '—'}</code></td>}
                           {appDocsCols.documentNumber && <td className="p-4 text-sm font-mono">{doc.documentNumber ?? '-'}</td>}
                           {appDocsCols.uploadDate     && <td className="p-4 text-sm">{doc.createdAt ? formatDate(doc.createdAt) : '-'}</td>}
                           {appDocsCols.fileSize       && <td className="p-4 text-sm text-muted-foreground">{doc.fileSize != null ? tDX('fileSizeKb', { kb: (doc.fileSize / 1024).toFixed(1) }) : '-'}</td>}
                           <td className="p-4">
-                            <Button size="sm" variant="ghost" onClick={() => downloadProtectedDocument(doc)}>
-                              <Download className="w-4 h-4 me-1" />{tDX('downloadAction')}
-                            </Button>
+                            <div className="flex items-center gap-1">
+                              <Button size="sm" variant="ghost" onClick={() => downloadProtectedDocument(doc)}>
+                                <Download className="w-4 h-4 me-1" />{tDX('downloadAction')}
+                              </Button>
+                              <ArchiveToggleButton doc={doc} actions={docArchive} />
+                            </div>
                           </td>
                         </tr>
                       );

@@ -223,7 +223,19 @@
           "nameRequired": "Bitte geben Sie einen Dokumentnamen ein",
           "uploaded": "Dokument erfolgreich hochgeladen",
           "uploadFailed": "Dokument konnte nicht hochgeladen werden"
-        }
+        },
+        "viewActive": "Nur aktive",
+        "viewArchived": "Nur archivierte",
+        "viewAll": "Aktive + archivierte",
+        "archivedBadge": "Archiviert",
+        "archive": "Archivieren",
+        "archiveTitle": "Dokument archivieren?",
+        "archiveBody": "„{{name}}“ wird als nicht mehr gültig markiert – es bleibt im Verlauf, erscheint aber nicht mehr in der aktiven Liste, in Compliance-Warnungen und in Ablaufzählern.",
+        "archived": "Dokument archiviert",
+        "archiveFailed": "Archivieren fehlgeschlagen",
+        "unarchive": "Wieder aktivieren",
+        "unarchived": "Dokument wieder aktiv",
+        "unarchiveFailed": "Wiederherstellen fehlgeschlagen"
       },
       "compliance": {
         "title": "Compliance-Status",
@@ -2690,7 +2702,19 @@
     },
     "compliancePage": {
       "deleteSuccess": "Dokument gelöscht",
-      "deleteFailed": "Dokument konnte nicht gelöscht werden"
+      "deleteFailed": "Dokument konnte nicht gelöscht werden",
+      "viewActive": "Nur aktive",
+      "viewArchived": "Nur archivierte",
+      "viewAll": "Aktive + archivierte",
+      "archivedBadge": "Archiviert",
+      "archive": "Archivieren",
+      "archiveTitle": "Dokument archivieren?",
+      "archiveBody": "„{{name}}“ wird als nicht mehr gültig markiert – es bleibt im Verlauf, erscheint aber nicht mehr in der aktiven Liste, in Compliance-Warnungen und in Ablaufzählern.",
+      "archiveSuccess": "Dokument archiviert",
+      "archiveFailed": "Archivieren fehlgeschlagen",
+      "unarchive": "Wieder aktivieren",
+      "unarchiveSuccess": "Dokument wieder aktiv",
+      "unarchiveFailed": "Wiederherstellen fehlgeschlagen"
     },
     "list": {
       "cols": {
@@ -2707,6 +2731,22 @@
         "issueDate": "Ausstellungsdatum",
         "entityType": "Entitätstyp"
       }
+    },
+    "archiveView": {
+      "label": "Archivansicht",
+      "viewActive": "Nur aktive",
+      "viewArchived": "Nur archivierte",
+      "viewAll": "Aktive + archivierte",
+      "archivedBadge": "Archiviert",
+      "archive": "Archivieren",
+      "archiveHint": "Archivieren (nicht mehr gültig)",
+      "archiveTitle": "Dokument archivieren?",
+      "archiveBody": "„{{name}}“ wird als nicht mehr gültig markiert – es bleibt im Verlauf, erscheint aber nicht mehr in der aktiven Liste, in Compliance-Warnungen und in Ablaufzählern.",
+      "archived": "Dokument archiviert",
+      "archiveFailed": "Archivieren fehlgeschlagen",
+      "unarchive": "Wieder aktivieren",
+      "unarchived": "Dokument wieder aktiv",
+      "unarchiveFailed": "Wiederherstellen fehlgeschlagen"
     }
   },
   "compliance": {
