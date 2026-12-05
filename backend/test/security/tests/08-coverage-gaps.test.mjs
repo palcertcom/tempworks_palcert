@@ -54,15 +54,52 @@ secTest('ATT-BULKAPPLY-CROSS-01', { area: 'attendance', sec: ['SEC-10'], title: 
   noForeignWrite(await attCount('E_B3', '2026-11-21'), r.status, 'bulk-apply wrote attendance for a tenant-B employee');
 });
 
-decisionProbe('BD42-ATT-BULK-UPSERT', {
-  area: 'attendance', decision: 'BD-42', sec: ['SEC-10', 'SEC-21'],
-  title: 'POST /attendance/bulk: is the raw bulk-upsert path usable at all (records DTO has no validators under whitelist:true)?',
-  alternatives: { unusable: 'own-tenant bulk refused (400) — cross-tenant coverage BLOCKED by this pre-existing defect', usable: 'own-tenant bulk accepted — a cross-tenant test is then required' },
-}, async () => {
-  const tok = await A();
-  const own = await api('POST', '/attendance/bulk', { token: tok, body: { records: [{ employeeId: ids.E_A1, date: '2026-11-22', status: 'PRESENT' }] } });
-  const cross = await api('POST', '/attendance/bulk', { token: tok, body: { records: [{ employeeId: ids.E_B3, date: '2026-11-22', status: 'PRESENT' }] } });
-  return `own HTTP ${own.status} (rows ${await attCount('E_A1', '2026-11-22')}); cross HTTP ${cross.status} (rows ${await attCount('E_B3', '2026-11-22')})`;
+// Phase 6 (BD-42 approved 2026-12-05): the former decision probe
+// BD42-ATT-BULK-UPSERT observed that POST /attendance/bulk was unusable
+// (records stripped → 400). Its DTO is now validated; the invariants below
+// replace the observation.
+secTest('ATT-BULK-UPSERT-SAME-01', { area: 'attendance', sec: ['SEC-10', 'SEC-21', 'BD-42'], title: 'POST /attendance/bulk records attendance for own-tenant employees (validated rows)' }, async () => {
+  const r = await api('POST', '/attendance/bulk', { token: await A(), body: { records: [
+    { employeeId: ids.E_A1, date: '2026-11-22', status: 'PRESENT', checkIn: '08:00', checkOut: '16:00' },
+    { employeeId: ids.E_A1, date: '2026-11-23', status: 'SICK' },
+  ] } });
+  assertOk(r, 'bulk upsert own tenant');
+  const p = payloadOf(r);
+  assert.equal(p?.processed, 2, `processed ${JSON.stringify(p)}`);
+  assert.equal(p?.errors?.length ?? 0, 0, 'no row error');
+  assert.equal(await attCount('E_A1', '2026-11-22'), 1);
+  assert.equal(await attCount('E_A1', '2026-11-23'), 1);
+  const row = await one(`SELECT status::text s, "workingHours"::float h FROM attendance_records WHERE "employeeId" = $1 AND date = '2026-11-23'::date`, [ids.E_A1]);
+  assert.equal(row?.s, 'SICK');
+  assert.equal(row?.h, 0, 'a non-working status keeps the server-computed hours (unchanged attendance semantics)');
+});
+
+secTest('ATT-BULK-UPSERT-CROSS-01', { area: 'attendance', sec: ['SEC-10', 'BD-42'], title: 'POST /attendance/bulk refuses a mixed-tenant request as a whole (nothing written)' }, async () => {
+  const r = await api('POST', '/attendance/bulk', { token: await A(), body: { records: [
+    { employeeId: ids.E_A1, date: '2026-11-24', status: 'PRESENT' },
+    { employeeId: ids.E_B3, date: '2026-11-24', status: 'PRESENT' },
+  ] } });
+  noForeignWrite(await attCount('E_B3', '2026-11-24'), r.status, 'bulk upsert wrote attendance for a tenant-B employee');
+  violation('ALL_OR_NOTHING_VALIDATION', r.status >= 400 && (await attCount('E_A1', '2026-11-24')) === 0, `mixed-tenant bulk: HTTP ${r.status}; own row written ${await attCount('E_A1', '2026-11-24')}`);
+});
+
+secTest('ATT-BULK-UPSERT-VALIDATION-01', { area: 'attendance', sec: ['SEC-21', 'BD-42'], title: 'POST /attendance/bulk validates every row (status, employee id, date, list bounds) before any write' }, async () => {
+  const t = await A();
+  const cases = {
+    missing_records: {},
+    empty_records: { records: [] },
+    not_an_array: { records: { employeeId: ids.E_A1, date: '2026-11-25', status: 'PRESENT' } },
+    unknown_status: { records: [{ employeeId: ids.E_A1, date: '2026-11-25', status: 'PARTY' }] },
+    malformed_employee: { records: [{ employeeId: 'not-a-uuid', date: '2026-11-25', status: 'PRESENT' }] },
+    missing_date: { records: [{ employeeId: ids.E_A1, status: 'PRESENT' }] },
+    impossible_date: { records: [{ employeeId: ids.E_A1, date: '2026-11-25', status: 'PRESENT' }, { employeeId: ids.E_A1, date: '2026-02-30', status: 'PRESENT' }] },
+    too_many: { records: Array.from({ length: 501 }, () => ({ employeeId: ids.E_A1, date: '2026-11-25', status: 'PRESENT' })) },
+  };
+  for (const [k, body] of Object.entries(cases)) {
+    const r = await api('POST', '/attendance/bulk', { token: t, body });
+    violation('INPUT_VALIDATED', r.status === 400, `${k}: HTTP ${r.status}`);
+  }
+  violation('NOTHING_WRITTEN', (await attCount('E_A1', '2026-11-25')) === 0, 'an invalid bulk request wrote a row');
 });
 
 // ── Static document storage (SEC-16) ──────────────────────────────────────
