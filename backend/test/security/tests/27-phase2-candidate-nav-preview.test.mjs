@@ -201,7 +201,12 @@ secTest('FN-NAV-01', { area: 'documents', sec: ['TW-003', 'BD-18'], title: 'docu
   const ed = src('src/app/pages/documents/EditDocument.tsx');
   assert.match(ed, /useReturnContext\(/);
   assert.match(ed, /const previewPath = `\/dashboard\/documents\/\$\{id\}\$\{nav\.suffix\}`/);
-  assert.match(ed, /navigate\(previewPath\)/, 'Save returns with the context');
+  // Phase 3 (TW-004): Save and Cancel leave through one exit that keeps the
+  // context — back to the preview it came from, else to the validated origin
+  // with its state, else to the preview with the context suffix.
+  assert.match(ed, /const leave = \(\) => \{[\s\S]*?navigate\(nav\.returnTo, \{ state: nav\.returnState, replace: true \}\)[\s\S]*?navigate\(previewPath, \{ replace: true \}\)/, 'Save/Cancel exit drops the context');
+  assert.match(ed, /documentsApi\.update\(id!, payload\);\s*toast\.success\([^;]*\);\s*leave\(\);/, 'Save does not use the context-keeping exit');
+  assert.match(ed, /onClick=\{leave\}/, 'Cancel does not use the context-keeping exit');
   assert.ok(!ed.includes('to={`/dashboard/documents/${id}`}'), 'Back/Cancel drop the context');
 });
 
