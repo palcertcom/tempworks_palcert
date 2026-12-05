@@ -1,5 +1,5 @@
 import {
-  Controller, Get, Post, Body, Patch, Param, Delete,
+  Controller, Get, Post, Put, Body, Patch, Param, Delete,
   Query, UseGuards, HttpCode, HttpStatus,
   UseInterceptors, UploadedFile, BadRequestException, Req,
 } from '@nestjs/common';
@@ -11,7 +11,7 @@ import { SettingsService } from './settings.service';
 import { I18nService } from '../common/i18n/i18n.service';
 import { BatchUpdateSettingsDto } from './dto/update-settings.dto';
 import { CreateJobTypeDto, UpdateJobTypeDto } from './dto/create-job-type.dto';
-import { CreateDocumentTypeDto, UpdateDocumentTypeDto } from './dto/create-document-type.dto';
+import { CreateDocumentTypeDto, UpdateDocumentTypeDto, SetReminderDaysDto } from './dto/create-document-type.dto';
 import { CreateNotificationRuleDto, UpdateNotificationRuleDto } from './dto/create-notification-rule.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -100,6 +100,8 @@ export class SettingsController {
   }
 
   @Post('job-types')
+  // Phase 5 (BD-48): global configuration — an authorized PlatformAdmin only.
+  @PlatformOnly('OPERATOR')
   @Roles('System Admin', 'HR Manager')
   @RequirePermission('settings:create')
   @ApiOperation({ summary: 'Create a job type' })
@@ -108,6 +110,8 @@ export class SettingsController {
   }
 
   @Patch('job-types/:id')
+  // Phase 5 (BD-48): global configuration — an authorized PlatformAdmin only.
+  @PlatformOnly('OPERATOR')
   @Roles('System Admin', 'HR Manager')
   @RequirePermission('settings:update')
   @ApiOperation({ summary: 'Update a job type' })
@@ -117,6 +121,8 @@ export class SettingsController {
   }
 
   @Delete('job-types/:id')
+  // Phase 5 (BD-48): global configuration — an authorized PlatformAdmin only.
+  @PlatformOnly('OPERATOR')
   @Roles('System Admin')
   @RequirePermission('settings:delete')
   @HttpCode(HttpStatus.OK)
@@ -235,6 +241,8 @@ export class SettingsController {
   }
 
   @Post('document-types')
+  // Phase 5 (BD-48): global configuration — an authorized PlatformAdmin only.
+  @PlatformOnly('OPERATOR')
   @Roles('System Admin', 'HR Manager')
   @RequirePermission('settings:create')
   @ApiOperation({ summary: 'Create a document type' })
@@ -243,6 +251,8 @@ export class SettingsController {
   }
 
   @Patch('document-types/:id')
+  // Phase 5 (BD-48): global configuration — an authorized PlatformAdmin only.
+  @PlatformOnly('OPERATOR')
   @Roles('System Admin', 'HR Manager')
   @RequirePermission('settings:update')
   @ApiOperation({ summary: 'Update a document type' })
@@ -252,6 +262,8 @@ export class SettingsController {
   }
 
   @Delete('document-types/:id')
+  // Phase 5 (BD-48): global configuration — an authorized PlatformAdmin only.
+  @PlatformOnly('OPERATOR')
   @Roles('System Admin')
   @RequirePermission('settings:delete')
   @HttpCode(HttpStatus.OK)
@@ -379,12 +391,30 @@ export class SettingsController {
     return this.settingsService.updateSystemInfo(data, user.id);
   }
 
+  // Phase 5 (BD-37 / BD-48): global expiry reminder intervals.
+  @Get('notifications/expiry-reminder-days')
+  @ApiOperation({ summary: 'Global document expiry reminder intervals (days before expiry)' })
+  getExpiryReminderDays() {
+    return this.settingsService.getGlobalReminderDays();
+  }
+
+  @Put('notifications/expiry-reminder-days')
+  @Roles('System Admin')
+  @PlatformOnly('OPERATOR')
+  @RequirePermission('settings:update')
+  @ApiOperation({ summary: 'Set (or reset with null) the global expiry reminder intervals' })
+  setExpiryReminderDays(@Body() dto: SetReminderDaysDto, @CurrentUser() user: any) {
+    return this.settingsService.setGlobalReminderDays(dto.days ?? null, user?.id);
+  }
+
   // Notification Rules
   @Get('notification-rules')
   @ApiOperation({ summary: 'Get all notification rules' })
   findNotificationRules() { return this.settingsService.findNotificationRules(); }
 
   @Post('notification-rules')
+  // Phase 5 (BD-48): global configuration — an authorized PlatformAdmin only.
+  @PlatformOnly('OPERATOR')
   @Roles('System Admin', 'HR Manager')
   @RequirePermission('settings:create')
   @ApiOperation({ summary: 'Create a notification rule' })
@@ -393,6 +423,8 @@ export class SettingsController {
   }
 
   @Patch('notification-rules/:id')
+  // Phase 5 (BD-48): global configuration — an authorized PlatformAdmin only.
+  @PlatformOnly('OPERATOR')
   @Roles('System Admin', 'HR Manager')
   @RequirePermission('settings:update')
   @ApiOperation({ summary: 'Update a notification rule' })
@@ -402,6 +434,8 @@ export class SettingsController {
   }
 
   @Delete('notification-rules/:id')
+  // Phase 5 (BD-48): global configuration — an authorized PlatformAdmin only.
+  @PlatformOnly('OPERATOR')
   @Roles('System Admin')
   @RequirePermission('settings:delete')
   @HttpCode(HttpStatus.OK)

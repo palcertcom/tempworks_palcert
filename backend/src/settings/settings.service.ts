@@ -3,6 +3,17 @@ import { ModuleRef } from '@nestjs/core';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../common/storage/storage.service';
 import { AuditLogService } from '../logs/audit-log.service';
+import { validateReminderDays, parseStoredReminderDays, GLOBAL_REMINDER_DAYS_KEY, BUILTIN_REMINDER_DAYS } from '../notifications/delivery-policy';
+import { BadRequestException as ReminderBadRequest } from '@nestjs/common';
+
+/** Phase 5 (BD-37): a reminder interval list that breaks the rule. */
+function reminderDaysInvalid(reason: string) {
+  return new ReminderBadRequest({
+    code: 'SETTINGS.REMINDER_DAYS_INVALID',
+    message: 'Reminder intervals must be 1 to 6 different whole numbers of days between 1 and 365.',
+    params: { reason },
+  });
+}
 import { BatchUpdateSettingsDto } from './dto/update-settings.dto';
 import { CreateJobTypeDto } from './dto/create-job-type.dto';
 import { CreateDocumentTypeDto } from './dto/create-document-type.dto';
@@ -578,14 +589,24 @@ export class SettingsService {
     return dt;
   }
 
+  /** Phase 5 (BD-37): canonical per-type override ([] = inherit), or a 400 with the reason. */
+  private reminderOverride(input: number[] | null | undefined): number[] | undefined {
+    if (input === undefined) return undefined;
+    if (input === null || (Array.isArray(input) && input.length === 0)) return [];
+    const v = validateReminderDays(input);
+    if (v.ok !== true) throw reminderDaysInvalid((v as { error: string }).error);
+    return v.days;
+  }
+
   async createDocumentType(dto: CreateDocumentTypeDto, actorId?: string) {
-    const dt = await this.prisma.documentType.create({ data: { ...dto, isActive: dto.isActive ?? true } });
+    const expiryReminderDays = this.reminderOverride(dto.expiryReminderDays);
+    const dt = await this.prisma.documentType.create({ data: { ...dto, expiryReminderDays: expiryReminderDays ?? [], isActive: dto.isActive ?? true } });
     await this.auditLog.log({
       userId: actorId,
       action: 'CREATE',
       entity: 'DocumentType',
       entityId: dt.id,
-      changes: { name: dt.name, category: dt.category },
+      changes: { name: dt.name, category: dt.category, expiryReminderDays: dt.expiryReminderDays },
     });
     return dt;
   }
@@ -593,15 +614,59 @@ export class SettingsService {
   async updateDocumentType(id: string, dto: Partial<CreateDocumentTypeDto>, actorId?: string) {
     const dt = await this.prisma.documentType.findUnique({ where: { id } });
     if (!dt) throw new NotFoundException('Document type not found');
-    const updated = await this.prisma.documentType.update({ where: { id }, data: dto });
+    const expiryReminderDays = this.reminderOverride(dto.expiryReminderDays);
+    const data: any = { ...dto };
+    if (expiryReminderDays === undefined) delete data.expiryReminderDays; else data.expiryReminderDays = expiryReminderDays;
+    const updated = await this.prisma.documentType.update({ where: { id }, data });
     await this.auditLog.log({
       userId: actorId,
       action: 'UPDATE',
       entity: 'DocumentType',
       entityId: id,
-      changes: dto as any,
+      changes: {
+        ...(dto as any),
+        ...(expiryReminderDays !== undefined ? { expiryReminderDays: { from: dt.expiryReminderDays ?? [], to: expiryReminderDays } } : {}),
+      },
     });
     return updated;
+  }
+
+  /** Phase 5 (BD-37): the global reminder intervals and where they come from. */
+  async getGlobalReminderDays(): Promise<{ days: number[]; source: 'GLOBAL' | 'BUILTIN'; builtin: number[]; storedInvalid: boolean }> {
+    const row = await this.prisma.systemSetting.findUnique({ where: { key: GLOBAL_REMINDER_DAYS_KEY }, select: { value: true } });
+    const parsed = parseStoredReminderDays(row?.value);
+    return {
+      days: parsed ?? [...BUILTIN_REMINDER_DAYS],
+      source: parsed ? 'GLOBAL' : 'BUILTIN',
+      builtin: [...BUILTIN_REMINDER_DAYS],
+      storedInvalid: !!row && !parsed,
+    };
+  }
+
+  /** Phase 5 (BD-37/BD-48): set (validated) or reset (null) the global intervals; audited. */
+  async setGlobalReminderDays(input: number[] | null, actorId?: string) {
+    const before = await this.getGlobalReminderDays();
+    if (input === null) {
+      await this.prisma.systemSetting.deleteMany({ where: { key: GLOBAL_REMINDER_DAYS_KEY } });
+    } else {
+      const v = validateReminderDays(input);
+      if (v.ok !== true) throw reminderDaysInvalid((v as { error: string }).error);
+      const value = JSON.stringify(v.days);
+      await this.prisma.systemSetting.upsert({
+        where: { key: GLOBAL_REMINDER_DAYS_KEY },
+        update: { value, updatedById: actorId ?? null },
+        create: { key: GLOBAL_REMINDER_DAYS_KEY, value, description: 'Global document expiry reminder intervals (days before expiry, BD-37).', category: 'notifications', isPublic: false, updatedById: actorId ?? null },
+      });
+    }
+    const after = await this.getGlobalReminderDays();
+    await this.auditLog.log({
+      userId: actorId,
+      action: 'UPDATE',
+      entity: 'SystemSetting',
+      entityId: GLOBAL_REMINDER_DAYS_KEY,
+      changes: { expiryReminderDays: { from: before.source === 'GLOBAL' ? before.days : null, to: after.source === 'GLOBAL' ? after.days : null } },
+    });
+    return after;
   }
 
   async deleteDocumentType(id: string, actorId?: string) {
