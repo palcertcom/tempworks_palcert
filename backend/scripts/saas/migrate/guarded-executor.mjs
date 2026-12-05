@@ -37,11 +37,19 @@
 //                   column / index / constraint set); plus the migration's own
 //                   row-level preflight. Any blocker stops the run; the
 //                   preflight never writes.
-//   6. APPLY        BEGIN; lock_timeout; LOCK _prisma_migrations; hash the
-//                   pre-existing rows of the touched tables; run the body.
+//   6. APPLY        BEGIN; lock_timeout; LOCK _prisma_migrations; LOCK every
+//                   existing table the migration touches or defines objects
+//                   on (SHARE ROW EXCLUSIVE: no concurrent writer or DDL);
+//                   RE-RUN the preflight inside the transaction and refuse
+//                   (PREFLIGHT_CHANGED) if the catalog of the migration's
+//                   objects differs from what the preflight saw or a blocker
+//                   appeared (Phase 7A, L-2: nothing can change between
+//                   preflight and execution); hash the pre-existing rows of
+//                   the touched tables; run the body.
 //   7. VERIFY       inside the same transaction: the catalog of the
 //                   migration's objects must equal the expected catalog
-//                   EXACTLY and the pre-existing rows must be unchanged —
+//                   EXACTLY, every object it drops (manifest `drops`) must be
+//                   gone, and the pre-existing rows must be unchanged —
 //                   otherwise ROLLBACK (nothing is left behind).
 //   8. RECONCILE    insert the _prisma_migrations row (same checksum Prisma
 //                   computes: sha256 of migration.sql) in the same
@@ -214,6 +222,16 @@ async function existingColumns(c, tables) {
   return out;
 }
 
+/** Existing tables the migration touches or defines objects on (to lock before the in-transaction preflight). */
+async function tablesToLock(c, m) {
+  const names = new Set([...(m.touches ?? []), ...(m.objects.tables ?? []), ...(m.objects.columns ?? []).map(([t]) => t), ...(m.objects.constraints ?? []).map(([t]) => t), ...(m.lockTables ?? [])]);
+  const out = [];
+  for (const t of [...names].sort()) {
+    if ((await c.query(`SELECT 1 FROM pg_class WHERE relname = $1 AND relkind IN ('r','p') AND relnamespace = current_schema()::regnamespace`, [t])).rowCount) out.push(t);
+  }
+  return out;
+}
+
 // ── History (_prisma_migrations) ────────────────────────────────────────────
 async function historyTable(c) {
   return (await c.query(`SELECT 1 FROM pg_class WHERE relname = '_prisma_migrations' AND relnamespace = current_schema()::regnamespace`)).rowCount > 0;
@@ -301,6 +319,7 @@ export async function execute(o) {
       // 5. Preflight (generic shape check + the migration's own row checks)
       const shape = catalogDiff(before, p.expected, { presentOnly: true });
       const own = o.testHooks?.skipPreflight ? [] : (p.m.preflight ? await p.m.preflight(c) : []);
+      if (o.testHooks?.afterPreflight) await o.testHooks.afterPreflight(p.name);
       const blockers = [...(o.testHooks?.skipPreflight ? [] : shape.map((d) => ({ code: 'OBJECT_EXISTS_WITH_OTHER_DEFINITION', ...d }))), ...own];
       step('PREFLIGHT', { name: p.name, ok: blockers.length === 0, blockers, skippedBySelfTest: !!o.testHooks?.skipPreflight });
       if (blockers.length) throw new Refusal('PREFLIGHT_BLOCKED', { name: p.name, blockers });
@@ -325,6 +344,16 @@ export async function execute(o) {
       try {
         await c.query(`SET LOCAL lock_timeout = '5s'`);
         if (hasHistory) await c.query(`LOCK TABLE "_prisma_migrations" IN SHARE ROW EXCLUSIVE MODE`);
+        // L-2: hold the tables, then re-run the preflight inside the transaction.
+        const lockTables = await tablesToLock(c, p.m);
+        for (const t of lockTables) await c.query(`LOCK TABLE "${t}" IN SHARE ROW EXCLUSIVE MODE`);
+        if (hasHistory && (await historyRows(c, p.name)).some((x) => x.finished_at && !x.rolled_back_at)) throw new Refusal('PREFLIGHT_CHANGED', { name: p.name, reason: 'recorded as applied by someone else after the preflight' });
+        const again = await objectCatalog(c, p.m.objects);
+        const ownAgain = o.testHooks?.skipPreflight ? [] : (p.m.preflight ? await p.m.preflight(c, { inTransaction: true }) : []);
+        if (sha256(JSON.stringify(stable(again))) !== r.catalogBefore || ownAgain.length) {
+          throw new Refusal('PREFLIGHT_CHANGED', { name: p.name, reason: 'the catalog or the data changed between the preflight and the locked execution', blockers: ownAgain });
+        }
+        r.lockedTables = lockTables.length;
         const cols = await existingColumns(c, touched);
         const rows0 = await rowsHash(c, touched, cols);
         await c.query(p.body);
@@ -332,6 +361,10 @@ export async function execute(o) {
         const after = await objectCatalog(c, p.m.objects);
         const d = catalogDiff(after, p.expected, { presentOnly: false });
         if (d.length) throw new Refusal('VERIFY_FAILED', { name: p.name, diffs: d });
+        if (p.m.drops) {
+          const gone = await objectCatalog(c, p.m.drops);
+          if (!allAbsent(gone)) throw new Refusal('VERIFY_FAILED', { name: p.name, notDropped: gone });
+        }
         const rows1 = await rowsHash(c, touched, cols);
         if (!same(rows0, rows1)) throw new Refusal('PRE_EXISTING_ROWS_CHANGED', { name: p.name, before: rows0, after: rows1 });
         r.rows = rows1;

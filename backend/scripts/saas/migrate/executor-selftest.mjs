@@ -65,11 +65,15 @@ function schemaSql(rev) {
     return diff.stdout;
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 }
-/** The application's pre-existing boot DDL for the outbox (taken from the source, not re-typed). */
+/**
+ * The pre-existing outbox DDL (taken from the source, not re-typed). Phase 7A
+ * (L-1) moved it from PrismaService.healAdditiveDrift() verbatim into the
+ * consolidation migration, so it is read from there.
+ */
 function bootOutboxDdl() {
-  const src = readFileSync(join(BACKEND, 'src', 'prisma', 'prisma.service.ts'), 'utf8');
-  const pick = (label) => { const i = src.indexOf(`label: '${label}'`); const a = src.indexOf('`', i); const b = src.indexOf('`', a + 1); return src.slice(a + 1, b); };
-  return ['notification_email_outbox table', 'notification_email_outbox status idx', 'notification_email_outbox tenantId idx'].map(pick).join(';\n') + ';';
+  const src = readFileSync(join(BACKEND, 'prisma', 'migrations', 'saas_p7a_1_startup_schema_consolidation', 'migration.sql'), 'utf8');
+  const pick = (start) => { const i = src.indexOf(start); if (i < 0) throw new Error(`outbox DDL not found: ${start}`); return src.slice(i, src.indexOf(';', i)); };
+  return ['CREATE TABLE IF NOT EXISTS "notification_email_outbox"', 'CREATE INDEX IF NOT EXISTS "notification_email_outbox_status_createdAt_idx"', 'CREATE INDEX IF NOT EXISTS "notification_email_outbox_tenantId_idx"'].map(pick).join(';\n') + ';';
 }
 const PRISMA_HISTORY_DDL = `CREATE TABLE "_prisma_migrations" (
   "id" VARCHAR(36) PRIMARY KEY NOT NULL, "checksum" VARCHAR(64) NOT NULL, "finished_at" TIMESTAMPTZ,

@@ -219,9 +219,14 @@ async function tw005(c) {
   return { blockers, attention, counts };
 }
 
-/** Read-only. The caller owns the connection; nothing is written. */
-export async function runPreflight(c) {
-  await c.query('BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+/**
+ * Read-only. The caller owns the connection; nothing is written.
+ * `inTransaction`: the caller already holds a transaction (the guarded
+ * executor's in-transaction re-check, Phase 7A L-2, with the tables locked);
+ * the checks then run inside a savepoint that is rolled back.
+ */
+export async function runPreflight(c, { inTransaction = false } = {}) {
+  await c.query(inTransaction ? 'SAVEPOINT phase4_preflight' : 'BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
   try {
     const migrations = {
       saas_tw006_contract_termination_document: await tw006(c),
@@ -230,7 +235,7 @@ export async function runPreflight(c) {
     };
     for (const m of Object.values(migrations)) m.wouldSucceed = m.blockers.length === 0;
     return { generatedAt: new Date().toISOString(), migrations, allClear: Object.values(migrations).every((m) => m.wouldSucceed) };
-  } finally { await c.query('ROLLBACK'); }
+  } finally { await c.query(inTransaction ? 'ROLLBACK TO SAVEPOINT phase4_preflight' : 'ROLLBACK'); }
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

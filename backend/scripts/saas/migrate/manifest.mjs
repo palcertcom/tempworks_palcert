@@ -4,9 +4,14 @@
 // expected/<name>.json, captured from a validated apply on a disposable
 // p<N>_val_* database (scripts/saas/migrate/executor-selftest.mjs --capture)
 // and reviewed before being committed.
+import { readFileSync } from 'node:fs';
 import { runPreflight as phase4Preflight } from '../phase4/phase4-preflight.mjs';
 
-const p4 = (name) => async (c) => (await phase4Preflight(c)).migrations[name].blockers;
+// Phase 7A (L-1): the objects of the consolidation migration are derived from
+// the captured start-up statements (scripts/release/lib/compose-consolidation.mjs).
+const CONSOLIDATION_OBJECTS = JSON.parse(readFileSync(new URL('./objects/saas_p7a_1_startup_schema_consolidation.json', import.meta.url), 'utf8'));
+
+const p4 = (name) => async (c, ctx = {}) => (await phase4Preflight(c, ctx)).migrations[name].blockers;
 
 async function one(c, sql, params = []) { return (await c.query(sql, params)).rows[0]; }
 async function tableExists(c, t) {
@@ -17,6 +22,52 @@ async function columnExists(c, t, k) {
 }
 
 export const MANIFEST = {
+  // ── Phase 7A (L-1 / P7-MIG-01) ─────────────────────────────────────────────
+  // Runs FIRST: the start-up schema statements of earlier releases, now a
+  // controlled migration. Idempotent; seeds only the existing defaults.
+  saas_p7a_1_startup_schema_consolidation: {
+    // Pre-existing rows of these tables must be unchanged (only columns,
+    // indexes and constraints are added). Not listed, on purpose: vehicles
+    // (legacy enum-code relabel, as the start-up code did),
+    // financial_record_deductions (idempotent backfill of legacy single
+    // deductions), finance_transaction_types / work_history_event_types /
+    // system_settings (seeded only when empty / when the key is missing).
+    touches: ['applicants', 'employees', 'documents', 'financial_records', 'attendance_records', 'attendance_locked_periods', 'employee_work_history', 'workflow_stages', 'document_types', 'job_types', 'notifications', 'reports', 'roles', 'system_backups'],
+    objects: CONSOLIDATION_OBJECTS.objects,
+    async preflight(c) {
+      const blockers = [];
+      const created = new Set();
+      const sql = readFileSync(new URL('../../../prisma/migrations/saas_p7a_1_startup_schema_consolidation/migration.sql', import.meta.url), 'utf8');
+      for (const m of sql.matchAll(/CREATE TABLE IF NOT EXISTS "(\w+)"/g)) created.add(m[1]);
+      const altered = new Set([...sql.matchAll(/ALTER TABLE "(\w+)"/g)].map((m) => m[1]).filter((t) => !created.has(t)));
+      for (const t of [...altered].sort()) if (!(await tableExists(c, t))) blockers.push({ code: 'TABLE_MISSING', object: t });
+      return blockers;
+    },
+  },
+  // Phase 3 (SEC-35). Added to the guarded path in Phase 7A (A5): it was
+  // validated with psql only before. Its own SQL guard refuses duplicates;
+  // the preflight reports them first, read-only.
+  saas_sec35_attendance_lock_isolation: {
+    touches: ['attendance_locked_periods'],
+    objects: {
+      indexes: ['attendance_locked_periods_employee_month_uq', 'attendance_locked_periods_tenant_month_uq', 'attendance_locked_periods_legacy_global_month_uq', 'attendance_locked_periods_tenant_year_month_idx'],
+    },
+    drops: {
+      indexes: ['attendance_locked_periods_tenant_year_month_key', 'attendance_locked_periods_year_month_key', 'attendance_locked_periods_global_year_month_uq'],
+    },
+    async preflight(c) {
+      const blockers = [];
+      if (!(await tableExists(c, 'attendance_locked_periods'))) return [{ code: 'TABLE_MISSING', object: 'attendance_locked_periods' }];
+      for (const k of ['employeeId', 'tenantId']) if (!(await columnExists(c, 'attendance_locked_periods', k))) blockers.push({ code: 'COLUMN_MISSING', object: `attendance_locked_periods.${k}` });
+      if (blockers.length) return blockers;
+      const r = await one(c, `SELECT
+          (SELECT count(*) FROM (SELECT 1 FROM attendance_locked_periods WHERE "employeeId" IS NOT NULL GROUP BY "employeeId", year, month HAVING count(*) > 1) d)::int AS e,
+          (SELECT count(*) FROM (SELECT 1 FROM attendance_locked_periods WHERE "employeeId" IS NULL AND "tenantId" IS NOT NULL GROUP BY "tenantId", year, month HAVING count(*) > 1) d)::int AS t,
+          (SELECT count(*) FROM (SELECT 1 FROM attendance_locked_periods WHERE "employeeId" IS NULL AND "tenantId" IS NULL GROUP BY year, month HAVING count(*) > 1) d)::int AS g`);
+      if (r.e + r.t + r.g > 0) blockers.push({ code: 'DUPLICATE_LOCK_GROUPS', employeeMonth: r.e, tenantMonth: r.t, legacyGlobalMonth: r.g });
+      return blockers;
+    },
+  },
   saas_tw006_contract_termination_document: {
     touches: ['employment_contracts'],
     objects: {
