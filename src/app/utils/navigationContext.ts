@@ -15,6 +15,15 @@
  *     backslash, no `..` segment and no control character, and resolve to the
  *     same origin. Anything else falls back to the page's default route.
  *   • Entries are bounded in size and number and expire after a day.
+ *   • Phase 3 (TW-003, REV-052): every entry is bound to the authenticated
+ *     context that wrote it (user, tenant and session id of the current
+ *     access token, stored only as a one-way digest). An entry is honoured
+ *     only while that same context is current, so a context written before
+ *     a logout (in this or another tab), a login by someone else, a tenant
+ *     switch (here or in another tab), a session replacement, an expired
+ *     session or a revoked membership never restores anything — even when
+ *     this tab's sessionStorage was not cleared. Without a current context
+ *     nothing is stored or restored (fail closed).
  *
  * This module is framework-free so it can be unit-tested in Node; the React
  * hooks live in `hooks/useNavigationContext.ts`.
@@ -34,9 +43,41 @@ export interface NavContextEntry {
   /** Optional view state of the origin page (search, filters, page…). */
   view?: Record<string, unknown>;
   ts: number;
+  /** Digest of the authenticated context that wrote the entry. */
+  b?: string;
 }
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>;
+
+/**
+ * Supplies the current authenticated context as an opaque string (e.g.
+ * `user|tenant|session`), or null when signed out. Registered by the API
+ * layer (services/api.ts); until then no context is current.
+ */
+let bindingSource: () => string | null = () => null;
+export function configureNavContextBinding(fn: () => string | null): void {
+  bindingSource = fn;
+}
+
+/** FNV-1a (two 32-bit lanes) — a one-way digest so no identifier is stored in clear. */
+function digest(text: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193 ^ text.length;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ c, 0x5bd1e995) >>> 0;
+    h2 = (h2 ^ (h2 >>> 15)) >>> 0;
+  }
+  return h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
+}
+
+/** Digest of the current authenticated context, or null (signed out / unknown). */
+function currentBinding(): string | null {
+  let raw: string | null = null;
+  try { raw = bindingSource(); } catch { raw = null; }
+  return typeof raw === 'string' && raw.length > 0 ? digest(raw) : null;
+}
 
 function storage(): StorageLike | null {
   try {
@@ -108,7 +149,9 @@ function prune(s: StorageLike, now: number): void {
 export function writeNavContext(token: string, path: string, view?: Record<string, unknown>, now = Date.now()): boolean {
   const s = storage();
   if (!s || !isNavToken(token) || !isSafeInternalPath(path)) return false;
-  const body = JSON.stringify({ path, ...(view ? { view } : {}), ts: now } as NavContextEntry);
+  const b = currentBinding();
+  if (!b) return false; // signed out: nothing to bind to
+  const body = JSON.stringify({ path, ...(view ? { view } : {}), ts: now, b } as NavContextEntry);
   if (body.length > MAX_ENTRY_BYTES) return false;
   try {
     s.setItem(KEY_PREFIX + token, body);
@@ -134,8 +177,11 @@ export function readNavContext(token: unknown, now = Date.now()): NavContextEntr
   if (!entry || typeof entry !== 'object') return null;
   if (!isSafeInternalPath(entry.path)) return null;
   if (typeof entry.ts !== 'number' || now - entry.ts > TTL_MS) return null;
+  // Phase 3 (REV-052): only the authenticated context that wrote it may restore it.
+  const b = currentBinding();
+  if (!b || entry.b !== b) return null;
   const view = entry.view && typeof entry.view === 'object' && !Array.isArray(entry.view) ? entry.view : undefined;
-  return { path: entry.path, view, ts: entry.ts };
+  return { path: entry.path, view, ts: entry.ts, b };
 }
 
 /**

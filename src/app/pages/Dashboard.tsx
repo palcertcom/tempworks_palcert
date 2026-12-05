@@ -187,7 +187,9 @@ export function Dashboard() {
   // may narrow to one tenant; a platform SUPER user's tenant selection
   // drives them. Shown only with document-read permission.
   const canDocs = canView('documents');
-  const docTenant = useSuperUserTenantFilter({ aggregate: true, defaultAll: true });
+  // Opens on the active tenant (like Documents & Compliance and the other
+  // dashboard figures); "All authorized tenants" is an explicit choice.
+  const docTenant = useSuperUserTenantFilter({ aggregate: true, defaultAll: false });
   const [docData, setDocData] = useState<any>(null);
   const [docLoading, setDocLoading] = useState(true);
   const docParams = (): Record<string, any> =>
@@ -248,6 +250,8 @@ export function Dashboard() {
   const docScopeLabel = !docScope ? '' :
     docScope.mode === 'ALL_AUTHORIZED' ? t('scope.documentsAll', { count: docScope.tenants.length, names: docScope.tenants.map((x) => x.name).join(', ') })
     : docScope.mode === 'PLATFORM_ALL' ? t('scope.documentsPlatformAll')
+    : docScope.mode === 'SELECTED' && docScope.tenants[0]?.id && docScope.tenants[0].id === ((currentUser as any)?.activeTenantId ?? (currentUser as any)?.primaryTenantId)
+      ? t('scope.documentsActive', { name: docScope.tenants[0].name })
     : docScope.mode === 'SELECTED' ? t('scope.documentsSelected', { name: docScope.tenants[0]?.name ?? '—' })
     : t('scope.documentsActive', { name: docScope.tenants[0]?.name ?? activeTenantName ?? '—' });
   const otherScopeLabel = tenant.isPlatformSuper && !tenant.tenantFilter

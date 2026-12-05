@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import {
   NAV_CONTEXT_PARAM, createNavContext, isNavToken, navContextQuery, pathnameOf,
   readNavContext, writeNavContext,
@@ -17,6 +17,7 @@ import {
  */
 export function useNavigationOrigin(view?: Record<string, unknown>): { suffix: string; token: string | null } {
   const location = useLocation();
+  const navigate = useNavigate();
   const tokenRef = useRef<string | null>(null);
   const path = location.pathname + location.search;
   const viewJson = view ? JSON.stringify(view) : '';
@@ -24,6 +25,20 @@ export function useNavigationOrigin(view?: Record<string, unknown>): { suffix: s
   useEffect(() => {
     if (tokenRef.current) writeNavContext(tokenRef.current, path, viewJson ? JSON.parse(viewJson) : undefined);
   }, [path, viewJson]);
+  // Phase 3 (TW-003, REV-052): a page with a restorable view also names its
+  // context in its own history entry, so the browser's Back / Forward (and a
+  // refresh) restore the view exactly like the in-app Back link does. Only
+  // the opaque token goes into history state; the view stays in session
+  // storage, bound to the authenticated context.
+  const hasView = !!view;
+  useEffect(() => {
+    const token = tokenRef.current;
+    if (!hasView || !token) return;
+    const state = (location.state ?? {}) as Record<string, unknown>;
+    if (state.navRestore === token) return;
+    navigate({ pathname: location.pathname, search: location.search, hash: location.hash }, { replace: true, state: { ...state, navRestore: token } });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasView, location.key]);
   const token = tokenRef.current || null;
   return { suffix: navContextQuery(token), token };
 }

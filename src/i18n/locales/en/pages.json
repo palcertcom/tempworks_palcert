@@ -2617,7 +2617,8 @@
       },
       "unableToLoad": "Unable to load document",
       "owner": "Owner",
-      "noFile": "No file is attached to this document."
+      "noFile": "No file is attached to this document.",
+      "fileLoadFailed": "The file could not be loaded."
     },
     "compliancePage": {
       "deleteSuccess": "Document deleted",

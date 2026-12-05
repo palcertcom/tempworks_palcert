@@ -98,7 +98,7 @@
     "daysAgo": "{{count}}g önce"
   },
   "scope": {
-    "documentsActive": "Belge sayaçları: {{name}}",
+    "documentsActive": "Belge sayaçları: {{name}} (etkin kiracı)",
     "documentsSelected": "Belge sayaçları: {{name}} (seçili kiracı)",
     "documentsAll": "Belge sayaçları: yetkili tüm kiracılar ({{count}}: {{names}})",
     "documentsPlatformAll": "Belge sayaçları: tüm kiracılar (platform)",

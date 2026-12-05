@@ -60,6 +60,15 @@ export function DocumentFilePreview({ doc, enabled = true, className = '' }: {
         <iframe src={preview.url} title={displayName} className="w-full h-full" />
       ) : preview.loading ? (
         <p className="text-muted-foreground">{t('documents.preview.loading')}</p>
+      ) : preview.error ? (
+        // Phase 3 (TW-004): the authorised file route refused or could not
+        // find the file (missing object, no access, other tenant): say so,
+        // show nothing else of the file.
+        <div className="text-center p-4" data-testid="document-file-preview-error" role="alert">
+          <FileText className="w-24 h-24 mx-auto text-muted-foreground mb-4" />
+          <p className="text-muted-foreground">{t('documents.preview.fileLoadFailed')}</p>
+          <p className="text-sm text-muted-foreground mt-2 break-words">{apiError(preview.error)}</p>
+        </div>
       ) : (
         <div className="text-center p-4">
           <FileText className="w-24 h-24 mx-auto text-muted-foreground mb-4" />

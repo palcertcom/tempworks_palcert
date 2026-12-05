@@ -1,5 +1,5 @@
 import { trackDownload } from './download-progress.mjs';
-import { clearNavContexts } from '../utils/navigationContext';
+import { clearNavContexts, configureNavContextBinding } from '../utils/navigationContext';
 // Central API client for TempWorks backend
 
 export const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1';
@@ -42,6 +42,21 @@ export function getAccessToken(): string | null {
 export function setTokens(accessToken: string, refreshToken: string): void {
   localStorage.setItem('access_token', accessToken);
   localStorage.setItem('refresh_token', refreshToken);
+  notifySessionTokens();
+}
+
+// Phase 3 (TW-004): listeners told when this tab stores or clears the
+// session's tokens (other tabs see the 'storage' event instead), e.g. so a
+// confidential preview is dropped when the user, tenant or session changes.
+const sessionTokenListeners = new Set<() => void>();
+export function onSessionTokensChanged(fn: () => void): () => void {
+  sessionTokenListeners.add(fn);
+  return () => { sessionTokenListeners.delete(fn); };
+}
+function notifySessionTokens(): void {
+  for (const fn of sessionTokenListeners) {
+    try { fn(); } catch { /* a listener never blocks the session change */ }
+  }
 }
 
 // Phase 1.2 (BD-46): listeners told when the session's tokens are cleared
@@ -61,6 +76,7 @@ export function clearTokens(): void {
   for (const fn of sessionClearedListeners) {
     try { fn(); } catch { /* a listener never blocks logout */ }
   }
+  notifySessionTokens();
 }
 
 export function getCurrentUser(): AuthUser | null {
@@ -222,6 +238,13 @@ export function sessionContextOf(token: string | null): SessionContext | null {
 export function currentSessionContext(): SessionContext | null {
   return sessionContextOf(getAccessToken());
 }
+
+// Phase 3 (TW-003, REV-052): document return contexts are bound to the
+// authenticated context (user, tenant, session) of the access token.
+configureNavContextBinding(() => {
+  const c = currentSessionContext();
+  return c ? `${c.userId}|${c.tenantId ?? ''}|${c.sid}` : null;
+});
 
 function sameContext(a: SessionContext | null, b: SessionContext | null): boolean {
   return !!a && !!b && a.userId === b.userId && a.tenantId === b.tenantId && a.sid === b.sid;

@@ -26,14 +26,17 @@ function memoryStorage() {
   };
 }
 
-function load(storage = memoryStorage()) {
+// Phase 3 (REV-052): entries are bound to the authenticated context; the
+// tests below run as one signed-in context unless they change `auth.current`.
+function load(storage = memoryStorage(), auth = { current: 'user-1|tenant-a|session-1' }) {
   const js = ts.transpileModule(readFileSync(SRC, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const module = { exports: {} };
   const ctx = vm.createContext({ module, exports: module.exports, sessionStorage: storage, crypto: globalThis.crypto, URL, JSON, Math, Date, Uint8Array, Array, Number, String });
   vm.runInContext(js, ctx);
-  return { N: module.exports, storage };
+  module.exports.configureNavContextBinding(() => auth.current);
+  return { N: module.exports, storage, auth };
 }
 
 test('safe internal routes are accepted', () => {
@@ -133,4 +136,47 @@ test('no storage available: helpers degrade to "no context"', () => {
   const N = module.exports;
   assert.equal(N.createNavContext('/dashboard'), null);
   assert.equal(N.readNavContext('a'.repeat(24)), null);
+});
+
+test('Phase 3 (REV-052): a context restores only for the authenticated context that wrote it', () => {
+  const { N, storage, auth } = load();
+  const view = { search: 'Synthetic Person', tenantFilter: 'tenant-a' };
+  const token = N.createNavContext('/dashboard/documents-compliance', view);
+  assert.ok(N.readNavContext(token), 'same user, tenant and session');
+  const raw = storage.getItem(`tw.navctx.${token}`);
+  assert.ok(!raw.includes('user-1') && !raw.includes('session-1') && !raw.includes('tenant-a|'), 'the binding is stored only as a digest');
+  // Each change of the authenticated context hides the entry (sessionStorage NOT cleared):
+  for (const [what, ctx] of [
+    ['logout (here or in another tab)', null],
+    ['another user', 'user-2|tenant-a|session-9'],
+    ['tenant switch (new session id)', 'user-1|tenant-b|session-2'],
+    ['tenant switch keeping the session id', 'user-1|tenant-b|session-1'],
+    ['session replacement (same user and tenant)', 'user-1|tenant-a|session-3'],
+    ['expired session (no token)', ''],
+  ]) {
+    auth.current = ctx;
+    assert.equal(N.readNavContext(token), null, what);
+  }
+  // Back to the original context (e.g. the same session after a token refresh): restorable again.
+  auth.current = 'user-1|tenant-a|session-1';
+  assert.deepEqual({ ...N.readNavContext(token).view }, view);
+  // A forged entry without a binding, or with another binding, is refused.
+  storage.setItem(`tw.navctx.${token}`, JSON.stringify({ path: '/dashboard/documents-compliance', ts: Date.now() }));
+  assert.equal(N.readNavContext(token), null, 'entry without a binding');
+});
+
+test('Phase 3 (REV-052): signed out → nothing is stored; a failing binding source fails closed', () => {
+  const { N, storage, auth } = load();
+  auth.current = null;
+  assert.equal(N.createNavContext('/dashboard/documents-compliance', { search: 'x' }), null);
+  assert.equal(storage.length, 0);
+  const t2 = load();
+  const token = t2.N.createNavContext('/dashboard');
+  t2.N.configureNavContextBinding(() => { throw new Error('storage unavailable'); });
+  assert.equal(t2.N.readNavContext(token), null);
+});
+
+test('Phase 3 (REV-052): wiring — the API layer binds contexts to user, tenant and session id', () => {
+  const api = readFileSync(join(BACKEND_DIR, '..', 'src', 'app', 'services', 'api.ts'), 'utf8');
+  assert.match(api, /configureNavContextBinding\(\(\) => \{\s*const c = currentSessionContext\(\);\s*return c \? `\$\{c\.userId\}\|\$\{c\.tenantId \?\? ''\}\|\$\{c\.sid\}` : null;/);
 });

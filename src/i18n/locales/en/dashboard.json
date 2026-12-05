@@ -98,7 +98,7 @@
     "daysAgo": "{{count}}d ago"
   },
   "scope": {
-    "documentsActive": "Document counters: {{name}}",
+    "documentsActive": "Document counters: {{name}} (active tenant)",
     "documentsSelected": "Document counters: {{name}} (selected tenant)",
     "documentsAll": "Document counters: all authorized tenants ({{count}}: {{names}})",
     "documentsPlatformAll": "Document counters: all tenants (platform)",

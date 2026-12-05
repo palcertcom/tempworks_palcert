@@ -2657,7 +2657,8 @@
       },
       "unableToLoad": "Dokument sa nepodarilo načítať",
       "owner": "Vlastník",
-      "noFile": "K tomuto dokumentu nie je priložený žiadny súbor."
+      "noFile": "K tomuto dokumentu nie je priložený žiadny súbor.",
+      "fileLoadFailed": "Súbor sa nepodarilo načítať."
     },
     "upload": {
       "title": "Nahrať dokument",

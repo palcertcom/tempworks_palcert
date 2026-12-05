@@ -2623,7 +2623,8 @@
       },
       "unableToLoad": "Dokument konnte nicht geladen werden",
       "owner": "Inhaber",
-      "noFile": "Diesem Dokument ist keine Datei angehängt."
+      "noFile": "Diesem Dokument ist keine Datei angehängt.",
+      "fileLoadFailed": "Die Datei konnte nicht geladen werden."
     },
     "upload": {
       "title": "Dokument hochladen",

@@ -12,7 +12,7 @@
 // SVG file could otherwise run script with access to the session).
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { apiFetch } from './api';
+import { apiFetch, currentSessionContext, onSessionTokensChanged } from './api';
 import { apiError } from '../../i18n/apiError';
 
 export type ProtectedFileRef =
@@ -104,20 +104,52 @@ export async function openProtectedFile(
   }
 }
 
+function sessionKeyNow(): string {
+  const c = currentSessionContext();
+  return c ? `${c.userId}|${c.tenantId ?? ''}|${c.sid}` : '';
+}
+
+/**
+ * Phase 3 (TW-004): the authenticated context (user, tenant, session id) as
+ * a render key; '' when signed out. Changes on login / logout / tenant
+ * switch in this tab and, via the 'storage' event, in other tabs. A token
+ * refresh keeps the session id and therefore the key.
+ */
+export function useSessionKey(): string {
+  const [key, setKey] = useState(sessionKeyNow);
+  useEffect(() => {
+    const update = () => setKey(sessionKeyNow());
+    const onStorage = (e: StorageEvent) => { if (e.key === null || e.key === 'access_token') update(); };
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('focus', update);
+    const off = onSessionTokensChanged(update);
+    update();
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('focus', update);
+      off();
+    };
+  }, []);
+  return key;
+}
+
 /**
  * Preview hook: an object URL for an authorised file (PDF / image only; any
  * other type yields `url: null` and `inlineSafe: false`). Revoked on change
- * and unmount.
+ * and unmount. Phase 3 (TW-004): also revoked — and fetched again under the
+ * new session, if any — when the user, tenant or session changes, so a
+ * preview of the previous identity or tenant never stays on screen.
  */
 export function useProtectedFileUrl(ref: ProtectedFileRef | null): {
   url: string | null; mime: string | null; inlineSafe: boolean; loading: boolean; error: unknown;
 } {
-  const key = ref ? protectedFilePath(ref) : '';
+  const session = useSessionKey();
+  const key = ref && session ? `${protectedFilePath(ref)}#${session}` : '';
   const [state, setState] = useState<{ url: string | null; mime: string | null; loading: boolean; error: unknown }>(
     { url: null, mime: null, loading: !!ref, error: null },
   );
   useEffect(() => {
-    if (!ref) { setState({ url: null, mime: null, loading: false, error: null }); return; }
+    if (!ref || !session) { setState({ url: null, mime: null, loading: false, error: null }); return; }
     let cancelled = false;
     let created: string | null = null;
     setState({ url: null, mime: null, loading: true, error: null });

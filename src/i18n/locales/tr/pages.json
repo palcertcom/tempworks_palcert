@@ -2623,7 +2623,8 @@
       },
       "unableToLoad": "Belge yüklenemedi",
       "owner": "Sahibi",
-      "noFile": "Bu belgeye ekli dosya yok."
+      "noFile": "Bu belgeye ekli dosya yok.",
+      "fileLoadFailed": "Dosya yüklenemedi."
     },
     "upload": {
       "title": "Belge Yükle",

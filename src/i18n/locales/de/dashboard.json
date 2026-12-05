@@ -98,7 +98,7 @@
     "daysAgo": "vor {{count}} T"
   },
   "scope": {
-    "documentsActive": "Dokumentzähler: {{name}}",
+    "documentsActive": "Dokumentzähler: {{name}} (aktiver Mandant)",
     "documentsSelected": "Dokumentzähler: {{name}} (ausgewählter Mandant)",
     "documentsAll": "Dokumentzähler: alle berechtigten Mandanten ({{count}}: {{names}})",
     "documentsPlatformAll": "Dokumentzähler: alle Mandanten (Plattform)",

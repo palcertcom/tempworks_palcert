@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Link, useParams, useNavigate } from 'react-router';
+import { Link, useLocation, useParams, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Save, Eye, EyeOff } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
@@ -42,6 +42,17 @@ export function EditDocument() {
   // Phase 2 (TW-003, BD-18): keep the origin context through Edit → Preview.
   const nav = useReturnContext('');
   const previewPath = `/dashboard/documents/${id}${nav.suffix}`;
+  // Phase 3 (TW-003, REV-052): Cancel and Save return to where the edit was
+  // opened from — the document page (back in history) or, when the edit was
+  // opened straight from a list / profile, that origin with its view.
+  // Without a valid context: the document page.
+  const location = useLocation();
+  const fromPreview = !!(location.state as any)?.fromPreview;
+  const leave = () => {
+    if (fromPreview && window.history.length > 1) navigate(-1);
+    else if (nav.hasContext) navigate(nav.returnTo, { state: nav.returnState, replace: true });
+    else navigate(previewPath, { replace: true });
+  };
   // Phase 2 (TW-004, BD-19): the original file next to the form (read-only;
   // replacing the file stays in the Renew flow). Collapsible below `lg`.
   const [previewDoc, setPreviewDoc] = useState<PreviewableDocument | null>(null);
@@ -136,7 +147,7 @@ export function EditDocument() {
       };
       await documentsApi.update(id!, payload);
       toast.success(t('documents.edit.updateSuccess'));
-      navigate(previewPath);
+      leave();
     } catch (err: any) {
       setFromError(err);
       toast.error(apiError(err, t('documents.edit.updateFailed')));
@@ -320,8 +331,8 @@ export function EditDocument() {
               <Save className="w-4 h-4 me-2" />
               {submitting ? t('documents.edit.saving') : t('documents.edit.saveChanges')}
             </Button>
-            <Button type="button" variant="outline" className="flex-1" asChild>
-              <Link to={previewPath}>{tc('actions.cancel')}</Link>
+            <Button type="button" variant="outline" className="flex-1" onClick={leave} data-testid="edit-document-cancel">
+              {tc('actions.cancel')}
             </Button>
           </div>
         </div>

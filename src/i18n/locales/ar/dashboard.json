@@ -102,7 +102,7 @@
     "daysAgo": "قبل {{count}} ي"
   },
   "scope": {
-    "documentsActive": "عدّادات المستندات: {{name}}",
+    "documentsActive": "عدّادات المستندات: {{name}} (المستأجر النشط)",
     "documentsSelected": "عدّادات المستندات: {{name}} (المستأجر المحدد)",
     "documentsAll": "عدّادات المستندات: جميع المستأجرين المصرّح بهم ({{count}}: {{names}})",
     "documentsPlatformAll": "عدّادات المستندات: كل المستأجرين (المنصة)",

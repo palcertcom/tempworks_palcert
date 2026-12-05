@@ -135,6 +135,10 @@ await guarded('BR-DOC-02', 'D&C: Candidate entity filter (BD-17)', async () => {
 // ── TW-003 / TW-004: navigation context and preview while editing ──────────
 let docHref = null;
 await guarded('BR-NAV-01', 'D&C → preview carries an opaque context; back restores search after refresh', async () => {
+  // Phase 3 (REV-052): reloading D&C restores its own view (search, filters,
+  // page). A goto to the URL already shown is a reload, so start from a new
+  // history entry to get the default view the assertions below expect.
+  await page.goto(`${SPA}/dashboard`); await settle(page);
   await page.goto(DC); await settle(page);
   await page.getByPlaceholder(/Search owner name/).fill('EA1 Secfixson');
   await settle(page, 1800);

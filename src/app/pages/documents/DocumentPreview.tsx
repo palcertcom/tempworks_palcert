@@ -162,7 +162,7 @@ export function DocumentPreview() {
         <div className="flex items-center gap-2">
           {canEdit('documents') && (
             <Button variant="outline" asChild>
-              <Link to={`/dashboard/documents/${id}/edit${nav.suffix}`}>
+              <Link to={`/dashboard/documents/${id}/edit${nav.suffix}`} state={{ fromPreview: true }}>
                 <Edit className="w-4 h-4 me-2" />Edit
               </Link>
             </Button>

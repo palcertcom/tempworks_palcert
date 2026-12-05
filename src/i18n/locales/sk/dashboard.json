@@ -100,7 +100,7 @@
     "daysAgo": "pred {{count}} d"
   },
   "scope": {
-    "documentsActive": "Počítadlá dokumentov: {{name}}",
+    "documentsActive": "Počítadlá dokumentov: {{name}} (aktívny nájomca)",
     "documentsSelected": "Počítadlá dokumentov: {{name}} (vybraný nájomca)",
     "documentsAll": "Počítadlá dokumentov: všetci oprávnení nájomcovia ({{count}}: {{names}})",
     "documentsPlatformAll": "Počítadlá dokumentov: všetci nájomcovia (platforma)",

@@ -100,7 +100,7 @@
     "daysAgo": "{{count}} д назад"
   },
   "scope": {
-    "documentsActive": "Счётчики документов: {{name}}",
+    "documentsActive": "Счётчики документов: {{name}} (активный тенант)",
     "documentsSelected": "Счётчики документов: {{name}} (выбранный тенант)",
     "documentsAll": "Счётчики документов: все разрешённые тенанты ({{count}}: {{names}})",
     "documentsPlatformAll": "Счётчики документов: все тенанты (платформа)",
