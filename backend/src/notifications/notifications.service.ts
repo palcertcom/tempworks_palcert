@@ -56,6 +56,17 @@ import { APPOINTMENT_REMINDER_SUBJECT, appointmentReminderEligibility } from '..
  * With the flag OFF (production default) the spreads return `{}` and
  * every read path is byte-identical to before this PR.
  */
+/** A stored preference matrix that is present but not a JSON object (or not parseable). */
+class MalformedPreferencesError extends Error {}
+const MALFORMED = Symbol('malformed-preferences');
+function parseStoredMatrix(raw: any): any {
+  let v: any = raw;
+  if (typeof raw === 'string') {
+    try { v = JSON.parse(raw); } catch { return MALFORMED; }
+  }
+  return v === null || typeof v !== 'object' || Array.isArray(v) ? MALFORMED : v;
+}
+
 @Injectable()
 export class NotificationsService {
   private readonly logger = new Logger('NotificationsService');
@@ -660,9 +671,9 @@ export class NotificationsService {
       if (!raw) return null;
       // pg's JSONB driver returns the parsed value directly; string
       // form only appears in older deployments using TEXT columns.
-      const v = typeof raw === 'string' ? JSON.parse(raw) : raw;
-      if (strict && (v === null || typeof v !== 'object' || Array.isArray(v))) throw new Error('preferences are not an object');
-      return v;
+      const v = parseStoredMatrix(raw);
+      if (strict && v === MALFORMED) throw new MalformedPreferencesError('preferences are not an object');
+      return v === MALFORMED ? null : v;
     } catch (e) {
       this.logger.warn(`readMatrix failed for user ${userId}: ${(e as Error)?.message}`);
       // Phase 5: for a DELIVERY decision an unreadable preference is never permission.
@@ -732,6 +743,13 @@ export class NotificationsService {
       if (!slot) return 'NO';
       return slot[channel] === true ? 'YES' : 'NO';
     } catch (e) {
+      // A stored matrix that is present but malformed is a persistent state, not a temporary
+      // failure: it is never permission to deliver, and retrying cannot change it (Phase 5
+      // fail-closed rule, P5-OUTBOX-REVALIDATE-01). Only a failed read is UNKNOWN (retried).
+      if (e instanceof MalformedPreferencesError) {
+        this.logger.warn(`preference malformed for ${userId}/${event}/${channel}: treated as off`);
+        return 'NO';
+      }
       this.logger.warn(`preference unreadable for ${userId}/${event}/${channel}: ${(e as Error)?.message}`);
       return 'UNKNOWN';
     }
@@ -787,9 +805,9 @@ export class NotificationsService {
       );
       const raw = rows?.[0]?.defaults;
       if (!raw) return null;
-      const v = typeof raw === 'string' ? JSON.parse(raw) : raw;
-      if (strict && (v === null || typeof v !== 'object' || Array.isArray(v))) throw new Error('role defaults are not an object');
-      return v;
+      const v = parseStoredMatrix(raw);
+      if (strict && v === MALFORMED) throw new MalformedPreferencesError('role defaults are not an object');
+      return v === MALFORMED ? null : v;
     } catch (e) {
       this.logger.warn(`readRoleDefaultsForUser failed for ${userId}: ${(e as Error)?.message}`);
       if (strict) throw e;
