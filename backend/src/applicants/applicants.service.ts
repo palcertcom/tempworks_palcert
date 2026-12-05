@@ -282,6 +282,9 @@ export function stripApplicantServerOwned<T extends Record<string, any>>(body: T
   return out as T;
 }
 
+/** The acting session for bulk actions and conversion (Phase 6 adds requiredPlatformLevel). */
+type ApplicantActor = { role: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null; membershipId?: string | null; requiredPlatformLevel?: any };
+
 @Injectable()
 export class ApplicantsService {
   constructor(
@@ -1335,7 +1338,7 @@ export class ApplicantsService {
 
   // ── Bulk Actions ──────────────────────────────────────────────────────────────
 
-  async bulkAction(dto: BulkActionDto, actorId?: string, actor?: { role: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null; membershipId?: string | null; requiredPlatformLevel?: any }) {
+  async bulkAction(dto: BulkActionDto, actorId?: string, actor?: ApplicantActor) {
     const { ids, action, value, agencyId } = dto;
     const results: { id: string; success: boolean; error?: string; employeeId?: string; candidateNumber?: string; employeeNumber?: string }[] = [];
 
@@ -1715,7 +1718,7 @@ export class ApplicantsService {
    */
   async convertToEmployee(
     id: string, dto: ConvertToEmployeeDto, actorId?: string,
-    actor?: { role: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null; membershipId?: string | null; requiredPlatformLevel?: any },
+    actor?: ApplicantActor,
     opts: { agencyOverride?: string } = {},
   ) {
     // Only agency-side role names are blocked from converting. Tenant

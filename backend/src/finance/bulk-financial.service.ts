@@ -6,6 +6,7 @@ import { createHash, randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { revalidateActorInTx } from '../auth/actor-revalidation';
 import { resolveEffectivePermissions } from '../auth/tenant-authority';
+import { assertRequestedTenantExists } from '../saas/prisma/super-user-tenant-filter';
 import { COMMON_CURRENCIES, TRANSACTION_TYPES } from './constants';
 import { BulkFinancialConfirmDto, BulkFinancialPreviewDto, MAX_BULK_FINANCE_EMPLOYEES } from './dto/bulk-financial.dto';
 import {
@@ -86,6 +87,16 @@ export class BulkFinancialService {
     const d = new Date(`${s}T00:00:00.000Z`);
     if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s) return null;
     return d;
+  }
+
+  /**
+   * A body tenantId is never authority: it goes through the BD-05 selection
+   * check first (a tenant the caller may not select: 403
+   * TENANT.SELECTION_NOT_AUTHORIZED; an unknown tenant: TENANT.NOT_FOUND),
+   * and normalize() then refuses any tenant other than the session tenant.
+   */
+  private async assertTenantSelection(caller: any, dto: BulkFinancialPreviewDto) {
+    await assertRequestedTenantExists(caller, dto.tenantId, this.prisma.tenant);
   }
 
   /** Shape, size, duplicates, tenant, amount, currency and date (no database). */
@@ -177,6 +188,7 @@ export class BulkFinancialService {
   // ── Preview ───────────────────────────────────────────────────────────────
 
   async preview(caller: any, dto: BulkFinancialPreviewDto) {
+    await this.assertTenantSelection(caller, dto);
     const n = this.normalize(caller, dto);
     await this.assertBulkPermission(caller, this.prisma);
     const f = await this.facts(this.prisma, n, false);
@@ -230,6 +242,7 @@ export class BulkFinancialService {
   }
 
   async confirm(caller: any, dto: BulkFinancialConfirmDto) {
+    await this.assertTenantSelection(caller, dto);
     const n = this.normalize(caller, dto);
     await this.assertBulkPermission(caller, this.prisma);
     // An unknown or inactive type is refused as such (and re-checked as a
