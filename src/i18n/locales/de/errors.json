@@ -49,7 +49,15 @@
     "PRINCIPAL_REQUIRED": "Bitte melden Sie sich an, um fortzufahren.",
     "PLATFORM_ADMIN_REQUIRED": "Für diese Aktion sind Plattform-Administratorrechte erforderlich.",
     "TENANT_ACCESS_REVOKED": "Ihr Zugriff auf diese Organisation ist nicht mehr gültig. Bitte melden Sie sich erneut an.",
-    "CAPABILITY_REVOKED": "Sie sind nicht mehr berechtigt, diese Aktion auszuführen."
+    "CAPABILITY_REVOKED": "Sie sind nicht mehr berechtigt, diese Aktion auszuführen.",
+    "SESSION_CHANGED": "Ihre Sitzung hat sich geändert (An- oder Abmeldung oder Mandantenwechsel in einem anderen Fenster). Die Anfrage wurde nicht erneut gesendet; bitte laden Sie die Seite neu und versuchen Sie es erneut.",
+    "DB_UNAVAILABLE": "Der Dienst ist vorübergehend nicht verfügbar. Bitte versuchen Sie es in Kürze erneut.",
+    "INVALID_TOKEN": "Ihre Anmeldung ist nicht mehr gültig. Bitte melden Sie sich erneut an.",
+    "PASSWORD_CHANGE_CONFLICT": "Das Passwort wurde durch eine andere Anfrage geändert. Bitte melden Sie sich erneut an.",
+    "PLATFORM_AUTHORITY_REVOKED": "Ihre Plattform-Administratorrechte haben sich geändert. Diese Aktion ist nicht mehr erlaubt.",
+    "SESSION_ENDED": "Ihre Sitzung wurde beendet. Bitte melden Sie sich erneut an.",
+    "TENANT_MEMBERSHIP_REQUIRED": "Sie haben keine aktive Mitgliedschaft in dieser Organisation mehr.",
+    "TWO_FACTOR_RESEND_LIMIT": "Zu viele Bestätigungscodes angefordert. Bitte warten Sie und melden Sie sich erneut an."
   },
   "validation": {
     "required": "Dieses Feld ist erforderlich.",
@@ -137,7 +145,13 @@
     "CONVERT_TENANT_UNRESOLVED": "Das Unternehmen dieses Datensatzes konnte nicht ermittelt werden. Die Umwandlung wurde abgelehnt.",
     "CONVERT_STATE_CHANGED": "Der Kandidat wurde während der Umwandlung geändert. Laden Sie neu und versuchen Sie es erneut.",
     "CONVERT_INVALID_AGENCY": "Die Agentur des Kandidaten gehört nicht zu diesem Unternehmen. Die Umwandlung wurde abgelehnt.",
-    "CONVERT_FOREIGN_RECORDS": "Einige diesem Kandidaten zugeordnete Datensätze gehören zu einem anderen Unternehmen. Die Umwandlung wurde abgelehnt; bitten Sie einen Plattformadministrator um Prüfung."
+    "CONVERT_FOREIGN_RECORDS": "Einige diesem Kandidaten zugeordnete Datensätze gehören zu einem anderen Unternehmen. Die Umwandlung wurde abgelehnt; bitten Sie einen Plattformadministrator um Prüfung.",
+    "BULK_ASSIGN_AGENCY_REQUIRED": "Wählen Sie eine Agentur für die Sammelzuweisung.",
+    "CONVERT_MISSING_ADDRESS": "Der Kandidat benötigt vor der Umwandlung in einen Mitarbeiter eine Adresse.",
+    "OWNER_NOT_FOUND": "Der Kandidat wurde nicht gefunden.",
+    "PUBLIC_SUBMIT_AGENCY_NOT_FOUND": "Dieser Bewerbungslink ist nicht mehr gültig.",
+    "PUBLIC_SUBMIT_NO_TENANT": "Dieser Bewerbungslink ist nicht korrekt eingerichtet. Bitte wenden Sie sich an die Agentur.",
+    "PUBLIC_SUBMIT_TENANT_MISMATCH": "Dieser Bewerbungslink ist nicht korrekt eingerichtet. Bitte wenden Sie sich an die Agentur."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -174,7 +188,10 @@
     "FILTER_TOO_BROAD": "Zu viele Kandidaten entsprechen diesem Filter. Bitte schränken Sie die Mandantenauswahl ein.",
     "RESTORE_SUPERSEDED": "Ein anderes Dokument dieser Erneuerungskette ist aktiv. Archivieren Sie es zuerst und stellen Sie dann dieses Dokument wieder her.",
     "MUTE_REASON_REQUIRED": "Geben Sie einen Grund (bis zu 500 Zeichen) an, um die Benachrichtigungen für dieses Dokument stummzuschalten.",
-    "MUTE_NOT_ACTIVE": "Nur ein aktives Dokument kann stummgeschaltet werden. Archivierte und gelöschte Dokumente senden keine Erinnerungen."
+    "MUTE_NOT_ACTIVE": "Nur ein aktives Dokument kann stummgeschaltet werden. Archivierte und gelöschte Dokumente senden keine Erinnerungen.",
+    "FILE_MISSING": "Dieses Dokument hat keine Datei.",
+    "RENEWAL_FILE_REQUIRED": "Für die Verlängerung ist eine neue Dokumentdatei erforderlich.",
+    "USER_REQUIRED": "Für diesen Vorgang ist ein angemeldeter Benutzer erforderlich."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",
@@ -215,7 +232,8 @@
     "STAGE_NOT_OPEN": "Der Kandidat befindet sich nicht mehr in dieser Phase. Aktualisieren Sie das Board und versuchen Sie es erneut.",
     "ASSIGNMENT_ATTRIBUTION_CONFLICT": "Diese Workflow-Zuweisung ist mehr als einem Unternehmen zugeordnet und kann nicht geändert werden.",
     "ASSIGNMENT_HAS_CONFLICTING_NOTES": "Diese Zuweisung hat Notizen, die mehr als einem Unternehmen zugeordnet sind. Sie kann erst nach deren Prüfung entfernt werden.",
-    "REQUIRED_DOCUMENTS_CONFIG_INVALID": "Die Konfiguration der erforderlichen Dokumente für diese Phase ist ungültig. Die Phase kann erst abgeschlossen werden, wenn ein Administrator sie korrigiert."
+    "REQUIRED_DOCUMENTS_CONFIG_INVALID": "Die Konfiguration der erforderlichen Dokumente für diese Phase ist ungültig. Die Phase kann erst abgeschlossen werden, wenn ein Administrator sie korrigiert.",
+    "VISA_ENTITY_TYPE_INVALID": "Visaverfahren können nur mit einem Mitarbeiter oder Kandidaten verknüpft werden."
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",
@@ -225,7 +243,10 @@
     "JOB_CATEGORY_INVALID": "Unbekannte Jobkategorie."
   },
   "agency": {
-    "NOT_FOUND": "Agency not found."
+    "NOT_FOUND": "Agency not found.",
+    "BULK_ASSIGN_TENANT_FORBIDDEN": "Sie können Datensätze keiner Agentur einer anderen Organisation zuweisen.",
+    "BULK_ASSIGN_TENANT_MISSING": "Die ausgewählte Agentur gehört zu keiner Organisation.",
+    "CROSS_TENANT": "Diese Agentur gehört zu einer anderen Organisation."
   },
   "job_ad": {
     "NOT_FOUND": "Diese Stellenanzeige ist nicht mehr verfügbar.",
@@ -248,7 +269,22 @@
   "tenant": {
     "MUTATION_TENANT_REQUIRED": "Wählen Sie einen Mandanten aus, bevor Sie Datensätze anlegen.",
     "SELECTION_NOT_AUTHORIZED": "Der ausgewählte Mandant liegt außerhalb der Mandanten, für die Sie berechtigt sind.",
-    "AGGREGATE_NOT_SUPPORTED": "Diese Ansicht kann nicht mehrere Mandanten kombinieren. Wählen Sie einen Mandanten."
+    "AGGREGATE_NOT_SUPPORTED": "Diese Ansicht kann nicht mehrere Mandanten kombinieren. Wählen Sie einen Mandanten.",
+    "DOMAIN_TAKEN": "Diese Domain wird bereits von einer anderen Organisation verwendet.",
+    "HAS_ACTIVE_MEMBERS": "Diese Organisation hat noch aktive Mitglieder.",
+    "LEVEL_TOO_LOW": "Ihre Administratorstufe erlaubt diese Aktion nicht.",
+    "MEMBERSHIP_NOT_FOUND": "Die Mitgliedschaft wurde nicht gefunden.",
+    "MISSING_ACTOR": "Bitte melden Sie sich an, um fortzufahren.",
+    "NOT_A_MEMBER": "Sie sind kein Mitglied dieser Organisation.",
+    "NOT_FOUND": "Die Organisation wurde nicht gefunden.",
+    "NOT_PLATFORM_ADMIN": "Nur ein Plattform-Administrator kann dies tun.",
+    "NOT_PLATFORM_ADMIN_OR_TENANT_ADMIN": "Nur ein Plattform- oder Organisationsadministrator kann dies tun.",
+    "READ_ONLY": "Diese Organisation ist schreibgeschützt.",
+    "SELF_REVOKE_FORBIDDEN": "Sie können Ihre eigene Mitgliedschaft nicht entfernen.",
+    "SLUG_IMMUTABLE_BELOW_SUPER": "Nur ein Super-Plattform-Administrator kann die Organisationsadresse ändern.",
+    "SLUG_INVALID": "Die Organisationsadresse darf nur Kleinbuchstaben, Ziffern und Bindestriche enthalten.",
+    "SLUG_TAKEN": "Diese Organisationsadresse ist bereits vergeben.",
+    "SUPER_REVOKE_REQUIRES_SUPER": "Nur ein Super-Plattform-Administrator kann einem Super-Administrator Rechte entziehen."
   },
   "image": {
     "NOT_FOUND": "Das Bild ist nicht verfügbar."
@@ -287,7 +323,16 @@
   },
   "report": {
     "SOURCE_NOT_TENANT_SCOPED": "Diese Datenquelle kann nicht auf Ihren Mandanten beschränkt werden und ist nicht verfügbar.",
-    "TENANT_REQUIRED": "Wählen Sie einen Mandanten, bevor Sie Berichte ausführen."
+    "TENANT_REQUIRED": "Wählen Sie einen Mandanten, bevor Sie Berichte ausführen.",
+    "COLUMNS_EMPTY": "Wählen Sie mindestens eine Spalte aus.",
+    "DATA_SOURCE_REQUIRED": "Wählen Sie eine Datenquelle aus.",
+    "NOT_FOUND": "Der Bericht wurde nicht gefunden.",
+    "SHARE_CROSS_TENANT": "Berichte können nur innerhalb Ihrer Organisation geteilt werden.",
+    "SHARE_USER_NOT_FOUND": "Der Benutzer wurde nicht gefunden.",
+    "SHARE_USER_REQUIRED": "Wählen Sie einen Benutzer zum Teilen aus.",
+    "SOURCE_FORBIDDEN": "Sie haben keinen Zugriff auf diese Datenquelle.",
+    "TENANT_CONTEXT_REQUIRED": "Wählen Sie eine Organisation aus, bevor Sie diesen Bericht ausführen.",
+    "TENANT_SAFE_SOURCE_DISABLED": "Diese Datenquelle ist für Berichte nicht verfügbar."
   },
   "procurement": {
     "OWNER_TYPE_INVALID": "Die Beschaffung kann nur für einen Kandidaten oder einen Mitarbeiter verfolgt werden.",
@@ -297,5 +342,33 @@
   },
   "settings": {
     "REMINDER_DAYS_INVALID": "Erinnerungsintervalle müssen 1 bis 6 verschiedene ganze Tageszahlen zwischen 1 und 365 sein."
+  },
+  "network": {
+    "OFFLINE": "Sie scheinen offline zu sein. Prüfen Sie Ihre Netzwerkverbindung und versuchen Sie es erneut.",
+    "UNREACHABLE": "Der Server ist nicht erreichbar. Bitte versuchen Sie es gleich erneut oder wenden Sie sich an den Support, falls das Problem bestehen bleibt."
+  },
+  "notifications": {
+    "DIGEST_SEND_ALL_RUNNING": "Ein „An alle senden“-Digest läuft bereits. Bitte warten Sie, bis er abgeschlossen ist."
+  },
+  "role": {
+    "INVALID": "Die ausgewählte Rolle ist ungültig.",
+    "NOT_FOUND": "Die Rolle wurde nicht gefunden."
+  },
+  "storage": {
+    "KEY_EXISTS": "Eine Datei mit diesem Namen existiert bereits. Bitte laden Sie sie erneut hoch."
+  },
+  "platform_admin": {
+    "ACTOR_INACTIVE": "Ihr Konto ist nicht aktiv.",
+    "ACTOR_NOT_PLATFORM_ADMIN": "Nur ein Plattform-Administrator kann dies tun.",
+    "ACTOR_NOT_SUPER": "Nur ein Super-Plattform-Administrator kann dies tun.",
+    "HTTP_DISABLED": "Diese Verwaltungsfunktion ist deaktiviert.",
+    "INVALID_LEVEL": "Die ausgewählte Administratorstufe ist ungültig.",
+    "MISSING_ACTOR": "Bitte melden Sie sich an, um fortzufahren.",
+    "NOT_FOUND": "Der Plattform-Administrator wurde nicht gefunden.",
+    "REASON_REQUIRED": "Bitte geben Sie einen Grund an.",
+    "ROLE_CHANGE_BLOCKED": "Die Rolle eines Plattform-Administrators kann hier nicht geändert werden.",
+    "SELF_REVOKE_FORBIDDEN": "Sie können Ihre eigenen Administratorrechte nicht entziehen.",
+    "TARGET_NOT_ACTIVE": "Der ausgewählte Benutzer ist nicht aktiv.",
+    "TARGET_NOT_SYSTEM_ADMIN": "Der ausgewählte Benutzer muss die Rolle „System Admin“ haben."
   }
 }

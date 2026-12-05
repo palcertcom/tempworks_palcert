@@ -1,5 +1,6 @@
 import { trackDownload } from './download-progress.mjs';
 import { clearNavContexts, configureNavContextBinding } from '../utils/navigationContext';
+import { finalizeApiError, networkError, parseErrorResponse, type ApiError } from './apiErrorEnvelope';
 // Central API client for TempWorks backend
 
 export const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1';
@@ -163,11 +164,11 @@ export interface PaginatedResponse<T> {
   meta: PaginationMeta;
 }
 
-export interface ApiError {
-  message: string;
-  statusCode: number;
-  error?: string;
-}
+// Phase 6 (F-1): the structured error every failed request rejects with
+// (status, stable code, safe params, validation fields, request path and a
+// localized message). See apiErrorEnvelope.ts.
+export type { ApiError, ApiFieldError } from './apiErrorEnvelope';
+export { isApiError } from './apiErrorEnvelope';
 
 // ─── Core Fetch Wrapper ──────────────────────────────────────────────────────
 
@@ -253,11 +254,14 @@ function sameContext(a: SessionContext | null, b: SessionContext | null): boolea
 /** Thrown (as ApiError) when a request's session was replaced meanwhile. */
 export const SESSION_CHANGED = 'SessionChanged';
 function sessionChanged(): ApiError {
-  return {
-    message: 'Your session changed (signed in, signed out or switched tenant in another window). The request was not sent again; please reload and retry.',
+  return finalizeApiError({
+    message: '',
     statusCode: 409,
     error: SESSION_CHANGED,
-  };
+    code: 'AUTH.SESSION_CHANGED',
+    kind: 'session',
+    serverMessage: 'Your session changed (signed in, signed out or switched tenant in another window). The request was not sent again; please reload and retry.',
+  });
 }
 
 // Endpoints that do not belong to an existing session (no context checks).
@@ -480,18 +484,12 @@ export async function apiFetch<T = any>(
     });
   } catch (networkErr: any) {
     // fetch() throws a TypeError on raw network failures (DNS, SSL,
-    // CORS preflight, offline, server unreachable). Surface a clearer
-    // message so callers don't fall back to the generic "operation
-    // failed" toast — typical symptom for users behind strict proxies
-    // or when the API host is down.
-    const error: ApiError = {
-      message: navigator?.onLine === false
-        ? 'You appear to be offline. Check your network connection and try again.'
-        : `Cannot reach the server (${networkErr?.message ?? 'network error'}). Please retry in a moment or contact support if the problem persists.`,
-      statusCode: 0,
-      error: 'NetworkError',
-    };
-    throw error;
+    // CORS preflight, offline, server unreachable). Surface a clear,
+    // localized message (NETWORK.OFFLINE / NETWORK.UNREACHABLE) so callers
+    // don't fall back to the generic "operation failed" toast. The network
+    // library's own text is not shown (Phase 6, F-1).
+    void networkErr;
+    throw networkError(path, typeof navigator !== 'undefined' && navigator?.onLine === false);
   }
 
   // Phase 1.1-B (REV-021): a response that arrives after the session was
@@ -516,14 +514,11 @@ export async function apiFetch<T = any>(
   }
 
   if (!response.ok) {
-    const errorData = await response.json().catch(() => ({ message: response.statusText }));
-    const rawMessage = errorData.message || 'An error occurred';
-    const error: ApiError = {
-      message: Array.isArray(rawMessage) ? rawMessage.join(', ') : String(rawMessage),
-      statusCode: response.status,
-      error: errorData.error,
-    };
-    throw error;
+    // Phase 6 (F-1): keep the server's stable code, safe params and
+    // validation fields; a non-JSON or malformed body (proxy page, crash)
+    // yields the status's generic code. The message is localized.
+    const bodyText = await response.text().catch(() => '');
+    throw parseErrorResponse(response.status, response.statusText, bodyText, path);
   }
 
   // Phase 1.1-C (REV-026): authorised file bytes (see protectedFiles.ts).

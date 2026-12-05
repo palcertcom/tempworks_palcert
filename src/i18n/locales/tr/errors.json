@@ -49,7 +49,15 @@
     "PRINCIPAL_REQUIRED": "Devam etmek için lütfen oturum açın.",
     "PLATFORM_ADMIN_REQUIRED": "Bu işlem platform yöneticisi yetkisi gerektirir.",
     "TENANT_ACCESS_REVOKED": "Bu kuruluşa erişiminiz artık geçerli değil. Lütfen tekrar oturum açın.",
-    "CAPABILITY_REVOKED": "Artık bu işlemi gerçekleştirme yetkiniz yok."
+    "CAPABILITY_REVOKED": "Artık bu işlemi gerçekleştirme yetkiniz yok.",
+    "SESSION_CHANGED": "Oturumunuz değişti (başka bir pencerede giriş, çıkış veya kiracı değişikliği). İstek yeniden gönderilmedi; lütfen sayfayı yenileyip tekrar deneyin.",
+    "DB_UNAVAILABLE": "Hizmet geçici olarak kullanılamıyor. Lütfen kısa süre sonra tekrar deneyin.",
+    "INVALID_TOKEN": "Oturum açma bilginiz artık geçerli değil. Lütfen tekrar giriş yapın.",
+    "PASSWORD_CHANGE_CONFLICT": "Parola başka bir istek tarafından değiştirildi. Lütfen tekrar giriş yapın.",
+    "PLATFORM_AUTHORITY_REVOKED": "Platform yöneticisi yetkiniz değişti. Bu işleme artık izin verilmiyor.",
+    "SESSION_ENDED": "Oturumunuz sona erdi. Lütfen tekrar giriş yapın.",
+    "TENANT_MEMBERSHIP_REQUIRED": "Bu kuruluşta artık etkin bir üyeliğiniz yok.",
+    "TWO_FACTOR_RESEND_LIMIT": "Çok fazla doğrulama kodu istendi. Lütfen bekleyip tekrar giriş yapın."
   },
   "validation": {
     "required": "Bu alan zorunludur.",
@@ -137,7 +145,13 @@
     "CONVERT_TENANT_UNRESOLVED": "Bu kaydın şirketi belirlenemedi. Dönüştürme reddedildi.",
     "CONVERT_STATE_CHANGED": "Dönüştürme sırasında aday değiştirildi. Yeniden yükleyip tekrar deneyin.",
     "CONVERT_INVALID_AGENCY": "Adayın ajansı bu şirkete ait değil. Dönüştürme reddedildi.",
-    "CONVERT_FOREIGN_RECORDS": "Bu adaya bağlı bazı kayıtlar başka bir şirkete ait. Dönüştürme reddedildi; bir platform yöneticisinden incelemesini isteyin."
+    "CONVERT_FOREIGN_RECORDS": "Bu adaya bağlı bazı kayıtlar başka bir şirkete ait. Dönüştürme reddedildi; bir platform yöneticisinden incelemesini isteyin.",
+    "BULK_ASSIGN_AGENCY_REQUIRED": "Toplu atama için bir ajans seçin.",
+    "CONVERT_MISSING_ADDRESS": "Adayın çalışana dönüştürülmeden önce bir adresi olmalıdır.",
+    "OWNER_NOT_FOUND": "Aday bulunamadı.",
+    "PUBLIC_SUBMIT_AGENCY_NOT_FOUND": "Bu başvuru bağlantısı artık geçerli değil.",
+    "PUBLIC_SUBMIT_NO_TENANT": "Bu başvuru bağlantısı doğru ayarlanmamış. Lütfen ajansla iletişime geçin.",
+    "PUBLIC_SUBMIT_TENANT_MISMATCH": "Bu başvuru bağlantısı doğru ayarlanmamış. Lütfen ajansla iletişime geçin."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -174,7 +188,10 @@
     "FILTER_TOO_BROAD": "Bu filtreyle eşleşen çok fazla aday var. Lütfen kiracı seçimini daraltın.",
     "RESTORE_SUPERSEDED": "Bu yenileme zincirindeki başka bir belge etkin. Önce onu arşivleyin, ardından bu belgeyi geri yükleyin.",
     "MUTE_REASON_REQUIRED": "Bu belgenin bildirimlerini sessize almak için bir neden girin (en fazla 500 karakter).",
-    "MUTE_NOT_ACTIVE": "Yalnızca etkin bir belge sessize alınabilir. Arşivlenmiş ve silinmiş belgeler hatırlatma göndermez."
+    "MUTE_NOT_ACTIVE": "Yalnızca etkin bir belge sessize alınabilir. Arşivlenmiş ve silinmiş belgeler hatırlatma göndermez.",
+    "FILE_MISSING": "Bu belgenin dosyası yok.",
+    "RENEWAL_FILE_REQUIRED": "Yenileme için yeni bir belge dosyası gerekli.",
+    "USER_REQUIRED": "Bu işlem için oturum açmış bir kullanıcı gerekir."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",
@@ -215,7 +232,8 @@
     "STAGE_NOT_OPEN": "Aday artık bu aşamada değil. Panoyu yenileyip tekrar deneyin.",
     "ASSIGNMENT_ATTRIBUTION_CONFLICT": "Bu iş akışı ataması birden fazla şirketle ilişkili ve değiştirilemez.",
     "ASSIGNMENT_HAS_CONFLICTING_NOTES": "Bu atamanın birden fazla şirketle ilişkili notları var. İncelenene kadar kaldırılamaz.",
-    "REQUIRED_DOCUMENTS_CONFIG_INVALID": "Bu aşama için zorunlu belge yapılandırması geçersiz. Bir yönetici düzeltene kadar aşama tamamlanamaz."
+    "REQUIRED_DOCUMENTS_CONFIG_INVALID": "Bu aşama için zorunlu belge yapılandırması geçersiz. Bir yönetici düzeltene kadar aşama tamamlanamaz.",
+    "VISA_ENTITY_TYPE_INVALID": "Vize süreçleri yalnızca bir çalışana veya adaya bağlanabilir."
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",
@@ -225,7 +243,10 @@
     "JOB_CATEGORY_INVALID": "Bilinmeyen iş kategorisi."
   },
   "agency": {
-    "NOT_FOUND": "Agency not found."
+    "NOT_FOUND": "Agency not found.",
+    "BULK_ASSIGN_TENANT_FORBIDDEN": "Kayıtları başka bir kuruluşun ajansına atayamazsınız.",
+    "BULK_ASSIGN_TENANT_MISSING": "Seçilen ajans herhangi bir kuruluşa ait değil.",
+    "CROSS_TENANT": "Bu ajans başka bir kuruluşa ait."
   },
   "job_ad": {
     "NOT_FOUND": "Bu iş ilanı artık mevcut değil.",
@@ -248,7 +269,22 @@
   "tenant": {
     "MUTATION_TENANT_REQUIRED": "Kayıt oluşturmadan önce bir kiracı seçin.",
     "SELECTION_NOT_AUTHORIZED": "Seçilen kiracı, yetkili olduğunuz kiracıların dışında.",
-    "AGGREGATE_NOT_SUPPORTED": "Bu görünüm birden fazla kiracıyı birleştiremez. Bir kiracı seçin."
+    "AGGREGATE_NOT_SUPPORTED": "Bu görünüm birden fazla kiracıyı birleştiremez. Bir kiracı seçin.",
+    "DOMAIN_TAKEN": "Bu alan adı başka bir kuruluş tarafından zaten kullanılıyor.",
+    "HAS_ACTIVE_MEMBERS": "Bu kuruluşun hâlâ etkin üyeleri var.",
+    "LEVEL_TOO_LOW": "Yönetici seviyeniz bu işleme izin vermiyor.",
+    "MEMBERSHIP_NOT_FOUND": "Üyelik bulunamadı.",
+    "MISSING_ACTOR": "Devam etmek için lütfen giriş yapın.",
+    "NOT_A_MEMBER": "Bu kuruluşun üyesi değilsiniz.",
+    "NOT_FOUND": "Kuruluş bulunamadı.",
+    "NOT_PLATFORM_ADMIN": "Bunu yalnızca bir platform yöneticisi yapabilir.",
+    "NOT_PLATFORM_ADMIN_OR_TENANT_ADMIN": "Bunu yalnızca bir platform veya kuruluş yöneticisi yapabilir.",
+    "READ_ONLY": "Bu kuruluş salt okunur.",
+    "SELF_REVOKE_FORBIDDEN": "Kendi üyeliğinizi kaldıramazsınız.",
+    "SLUG_IMMUTABLE_BELOW_SUPER": "Kuruluş adresini yalnızca süper platform yöneticisi değiştirebilir.",
+    "SLUG_INVALID": "Kuruluş adresi yalnızca küçük harf, rakam ve kısa çizgi içerebilir.",
+    "SLUG_TAKEN": "Bu kuruluş adresi zaten alınmış.",
+    "SUPER_REVOKE_REQUIRES_SUPER": "Bir süper yöneticinin yetkisini yalnızca süper platform yöneticisi iptal edebilir."
   },
   "image": {
     "NOT_FOUND": "Görsel kullanılamıyor."
@@ -287,7 +323,16 @@
   },
   "report": {
     "SOURCE_NOT_TENANT_SCOPED": "Bu veri kaynağı kiracınızla sınırlandırılamadığı için kullanılamıyor.",
-    "TENANT_REQUIRED": "Rapor çalıştırmadan önce bir kiracı seçin."
+    "TENANT_REQUIRED": "Rapor çalıştırmadan önce bir kiracı seçin.",
+    "COLUMNS_EMPTY": "En az bir sütun seçin.",
+    "DATA_SOURCE_REQUIRED": "Bir veri kaynağı seçin.",
+    "NOT_FOUND": "Rapor bulunamadı.",
+    "SHARE_CROSS_TENANT": "Raporlar yalnızca kuruluşunuz içinde paylaşılabilir.",
+    "SHARE_USER_NOT_FOUND": "Kullanıcı bulunamadı.",
+    "SHARE_USER_REQUIRED": "Paylaşılacak bir kullanıcı seçin.",
+    "SOURCE_FORBIDDEN": "Bu veri kaynağına erişiminiz yok.",
+    "TENANT_CONTEXT_REQUIRED": "Bu raporu çalıştırmadan önce bir kuruluş seçin.",
+    "TENANT_SAFE_SOURCE_DISABLED": "Bu veri kaynağı raporlar için kullanılamıyor."
   },
   "procurement": {
     "OWNER_TYPE_INVALID": "Belge temini yalnızca bir aday veya çalışan için takip edilebilir.",
@@ -297,5 +342,33 @@
   },
   "settings": {
     "REMINDER_DAYS_INVALID": "Hatırlatma aralıkları 1 ile 365 arasında, 1 ila 6 farklı tam gün sayısı olmalıdır."
+  },
+  "network": {
+    "OFFLINE": "Çevrimdışı görünüyorsunuz. Ağ bağlantınızı kontrol edip tekrar deneyin.",
+    "UNREACHABLE": "Sunucuya ulaşılamıyor. Lütfen biraz sonra tekrar deneyin veya sorun devam ederse destekle iletişime geçin."
+  },
+  "notifications": {
+    "DIGEST_SEND_ALL_RUNNING": "\"Herkese gönder\" özeti zaten çalışıyor. Lütfen bitmesini bekleyin."
+  },
+  "role": {
+    "INVALID": "Seçilen rol geçerli değil.",
+    "NOT_FOUND": "Rol bulunamadı."
+  },
+  "storage": {
+    "KEY_EXISTS": "Bu adla bir dosya zaten var. Lütfen yeniden yükleyin."
+  },
+  "platform_admin": {
+    "ACTOR_INACTIVE": "Hesabınız etkin değil.",
+    "ACTOR_NOT_PLATFORM_ADMIN": "Bunu yalnızca bir platform yöneticisi yapabilir.",
+    "ACTOR_NOT_SUPER": "Bunu yalnızca süper platform yöneticisi yapabilir.",
+    "HTTP_DISABLED": "Bu yönetim işlevi devre dışı.",
+    "INVALID_LEVEL": "Seçilen yönetici seviyesi geçerli değil.",
+    "MISSING_ACTOR": "Devam etmek için lütfen giriş yapın.",
+    "NOT_FOUND": "Platform yöneticisi bulunamadı.",
+    "REASON_REQUIRED": "Lütfen bir neden girin.",
+    "ROLE_CHANGE_BLOCKED": "Bir platform yöneticisinin rolü burada değiştirilemez.",
+    "SELF_REVOKE_FORBIDDEN": "Kendi yönetici erişiminizi iptal edemezsiniz.",
+    "TARGET_NOT_ACTIVE": "Seçilen kullanıcı etkin değil.",
+    "TARGET_NOT_SYSTEM_ADMIN": "Seçilen kullanıcının Sistem Yöneticisi rolüne sahip olması gerekir."
   }
 }

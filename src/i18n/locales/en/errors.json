@@ -49,7 +49,15 @@
     "PRINCIPAL_REQUIRED": "Please sign in to continue.",
     "PLATFORM_ADMIN_REQUIRED": "This action requires platform administrator rights.",
     "TENANT_ACCESS_REVOKED": "Your access to this organisation is no longer valid. Please sign in again.",
-    "CAPABILITY_REVOKED": "You are no longer permitted to perform this action."
+    "CAPABILITY_REVOKED": "You are no longer permitted to perform this action.",
+    "SESSION_CHANGED": "Your session changed (signed in, signed out or switched tenant in another window). The request was not sent again; please reload and retry.",
+    "DB_UNAVAILABLE": "The service is temporarily unavailable. Please try again shortly.",
+    "INVALID_TOKEN": "Your sign-in is no longer valid. Please sign in again.",
+    "PASSWORD_CHANGE_CONFLICT": "The password was changed by another request. Please sign in again.",
+    "PLATFORM_AUTHORITY_REVOKED": "Your platform administrator authority has changed. This action is no longer allowed.",
+    "SESSION_ENDED": "Your session has ended. Please sign in again.",
+    "TENANT_MEMBERSHIP_REQUIRED": "You no longer have an active membership in this organization.",
+    "TWO_FACTOR_RESEND_LIMIT": "Too many verification codes requested. Please wait and sign in again."
   },
   "user": {
     "NOT_FOUND": "User not found.",
@@ -95,7 +103,13 @@
     "CONVERT_TENANT_UNRESOLVED": "The company of this record could not be determined. Conversion was refused.",
     "CONVERT_STATE_CHANGED": "The candidate was changed while the conversion was running. Reload and try again.",
     "CONVERT_INVALID_AGENCY": "The candidate's agency does not belong to this company. Conversion was refused.",
-    "CONVERT_FOREIGN_RECORDS": "Some records attached to this candidate belong to another company. Conversion was refused; ask a platform administrator to review it."
+    "CONVERT_FOREIGN_RECORDS": "Some records attached to this candidate belong to another company. Conversion was refused; ask a platform administrator to review it.",
+    "BULK_ASSIGN_AGENCY_REQUIRED": "Choose an agency for the bulk assignment.",
+    "CONVERT_MISSING_ADDRESS": "The candidate needs an address before conversion to an employee.",
+    "OWNER_NOT_FOUND": "The candidate was not found.",
+    "PUBLIC_SUBMIT_AGENCY_NOT_FOUND": "This application link is no longer valid.",
+    "PUBLIC_SUBMIT_NO_TENANT": "This application link is not set up correctly. Please contact the agency.",
+    "PUBLIC_SUBMIT_TENANT_MISMATCH": "This application link is not set up correctly. Please contact the agency."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -132,7 +146,10 @@
     "FILTER_TOO_BROAD": "Too many candidates match this filter. Please narrow the tenant selection.",
     "RESTORE_SUPERSEDED": "Another document of this renewal chain is active. Archive it first, then restore this document.",
     "MUTE_REASON_REQUIRED": "Enter a reason (up to 500 characters) to mute notifications for this document.",
-    "MUTE_NOT_ACTIVE": "Only an active document can be muted. Archived and deleted documents do not send reminders."
+    "MUTE_NOT_ACTIVE": "Only an active document can be muted. Archived and deleted documents do not send reminders.",
+    "FILE_MISSING": "This document has no file.",
+    "RENEWAL_FILE_REQUIRED": "A new document file is required to renew.",
+    "USER_REQUIRED": "This operation requires a signed-in user."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",
@@ -173,7 +190,8 @@
     "STAGE_NOT_OPEN": "The candidate is no longer in this stage. Refresh the board and try again.",
     "ASSIGNMENT_ATTRIBUTION_CONFLICT": "This workflow assignment is linked to more than one company and cannot be changed.",
     "ASSIGNMENT_HAS_CONFLICTING_NOTES": "This assignment has notes linked to more than one company. It cannot be removed until they are reviewed.",
-    "REQUIRED_DOCUMENTS_CONFIG_INVALID": "The required-documents configuration for this stage is invalid. The stage cannot be completed until an administrator corrects it."
+    "REQUIRED_DOCUMENTS_CONFIG_INVALID": "The required-documents configuration for this stage is invalid. The stage cannot be completed until an administrator corrects it.",
+    "VISA_ENTITY_TYPE_INVALID": "Visa processes can only be linked to an employee or a candidate."
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",
@@ -183,7 +201,10 @@
     "JOB_CATEGORY_INVALID": "Unknown job category."
   },
   "agency": {
-    "NOT_FOUND": "Agency not found."
+    "NOT_FOUND": "Agency not found.",
+    "BULK_ASSIGN_TENANT_FORBIDDEN": "You cannot assign records to an agency of another organization.",
+    "BULK_ASSIGN_TENANT_MISSING": "The selected agency has no organization.",
+    "CROSS_TENANT": "This agency belongs to another organization."
   },
   "validation": {
     "FAILED": "Validation failed. Please review the highlighted fields.",
@@ -248,7 +269,22 @@
   "tenant": {
     "MUTATION_TENANT_REQUIRED": "Select a tenant before creating records.",
     "SELECTION_NOT_AUTHORIZED": "The selected tenant is outside the tenants you are authorized for.",
-    "AGGREGATE_NOT_SUPPORTED": "This view cannot combine several tenants. Select one tenant."
+    "AGGREGATE_NOT_SUPPORTED": "This view cannot combine several tenants. Select one tenant.",
+    "DOMAIN_TAKEN": "This domain is already used by another organization.",
+    "HAS_ACTIVE_MEMBERS": "This organization still has active members.",
+    "LEVEL_TOO_LOW": "Your administrator level does not allow this action.",
+    "MEMBERSHIP_NOT_FOUND": "The membership was not found.",
+    "MISSING_ACTOR": "Please sign in to continue.",
+    "NOT_A_MEMBER": "You are not a member of this organization.",
+    "NOT_FOUND": "The organization was not found.",
+    "NOT_PLATFORM_ADMIN": "Only a platform administrator can do this.",
+    "NOT_PLATFORM_ADMIN_OR_TENANT_ADMIN": "Only a platform or organization administrator can do this.",
+    "READ_ONLY": "This organization is read-only.",
+    "SELF_REVOKE_FORBIDDEN": "You cannot remove your own membership.",
+    "SLUG_IMMUTABLE_BELOW_SUPER": "Only a super platform administrator can change the organization address.",
+    "SLUG_INVALID": "The organization address may contain only lowercase letters, digits and hyphens.",
+    "SLUG_TAKEN": "This organization address is already taken.",
+    "SUPER_REVOKE_REQUIRES_SUPER": "Only a super platform administrator can revoke a super administrator."
   },
   "image": {
     "NOT_FOUND": "The image is not available."
@@ -287,7 +323,16 @@
   },
   "report": {
     "SOURCE_NOT_TENANT_SCOPED": "This data source cannot be restricted to your tenant and is not available.",
-    "TENANT_REQUIRED": "Select a tenant before running reports."
+    "TENANT_REQUIRED": "Select a tenant before running reports.",
+    "COLUMNS_EMPTY": "Select at least one column.",
+    "DATA_SOURCE_REQUIRED": "Select a data source.",
+    "NOT_FOUND": "The report was not found.",
+    "SHARE_CROSS_TENANT": "Reports can only be shared within your organization.",
+    "SHARE_USER_NOT_FOUND": "The user was not found.",
+    "SHARE_USER_REQUIRED": "Choose a user to share with.",
+    "SOURCE_FORBIDDEN": "You do not have access to this data source.",
+    "TENANT_CONTEXT_REQUIRED": "Select an organization before running this report.",
+    "TENANT_SAFE_SOURCE_DISABLED": "This data source is not available for reports."
   },
   "procurement": {
     "OWNER_TYPE_INVALID": "Procurement can only be tracked for a candidate or an employee.",
@@ -297,5 +342,33 @@
   },
   "settings": {
     "REMINDER_DAYS_INVALID": "Reminder intervals must be 1 to 6 different whole numbers of days between 1 and 365."
+  },
+  "network": {
+    "OFFLINE": "You appear to be offline. Check your network connection and try again.",
+    "UNREACHABLE": "Cannot reach the server. Please retry in a moment or contact support if the problem persists."
+  },
+  "notifications": {
+    "DIGEST_SEND_ALL_RUNNING": "A \"Send All\" digest is already running. Please wait until it finishes."
+  },
+  "role": {
+    "INVALID": "The selected role is not valid.",
+    "NOT_FOUND": "The role was not found."
+  },
+  "storage": {
+    "KEY_EXISTS": "A file with this name already exists. Please upload it again."
+  },
+  "platform_admin": {
+    "ACTOR_INACTIVE": "Your account is not active.",
+    "ACTOR_NOT_PLATFORM_ADMIN": "Only a platform administrator can do this.",
+    "ACTOR_NOT_SUPER": "Only a super platform administrator can do this.",
+    "HTTP_DISABLED": "This administration function is disabled.",
+    "INVALID_LEVEL": "The selected administrator level is not valid.",
+    "MISSING_ACTOR": "Please sign in to continue.",
+    "NOT_FOUND": "The platform administrator was not found.",
+    "REASON_REQUIRED": "Please enter a reason.",
+    "ROLE_CHANGE_BLOCKED": "The role of a platform administrator cannot be changed here.",
+    "SELF_REVOKE_FORBIDDEN": "You cannot revoke your own administrator access.",
+    "TARGET_NOT_ACTIVE": "The selected user is not active.",
+    "TARGET_NOT_SYSTEM_ADMIN": "The selected user must have the System Admin role."
   }
 }

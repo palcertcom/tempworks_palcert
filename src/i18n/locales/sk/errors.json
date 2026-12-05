@@ -49,7 +49,15 @@
     "PRINCIPAL_REQUIRED": "Pre pokračovanie sa prihláste.",
     "PLATFORM_ADMIN_REQUIRED": "Táto akcia vyžaduje oprávnenia správcu platformy.",
     "TENANT_ACCESS_REVOKED": "Váš prístup k tejto organizácii už nie je platný. Prihláste sa znova.",
-    "CAPABILITY_REVOKED": "Na vykonanie tejto akcie už nemáte oprávnenie."
+    "CAPABILITY_REVOKED": "Na vykonanie tejto akcie už nemáte oprávnenie.",
+    "SESSION_CHANGED": "Vaša relácia sa zmenila (prihlásenie, odhlásenie alebo zmena organizácie v inom okne). Požiadavka nebola odoslaná znova; obnovte stránku a skúste to znova.",
+    "DB_UNAVAILABLE": "Služba je dočasne nedostupná. Skúste to o chvíľu znova.",
+    "INVALID_TOKEN": "Vaše prihlásenie už nie je platné. Prihláste sa znova.",
+    "PASSWORD_CHANGE_CONFLICT": "Heslo bolo zmenené inou požiadavkou. Prihláste sa znova.",
+    "PLATFORM_AUTHORITY_REVOKED": "Vaše oprávnenia správcu platformy sa zmenili. Táto akcia už nie je povolená.",
+    "SESSION_ENDED": "Vaša relácia skončila. Prihláste sa znova.",
+    "TENANT_MEMBERSHIP_REQUIRED": "V tejto organizácii už nemáte aktívne členstvo.",
+    "TWO_FACTOR_RESEND_LIMIT": "Bolo vyžiadaných príliš veľa overovacích kódov. Počkajte a prihláste sa znova."
   },
   "validation": {
     "required": "Toto pole je povinné.",
@@ -137,7 +145,13 @@
     "CONVERT_TENANT_UNRESOLVED": "Spoločnosť tohto záznamu sa nepodarilo určiť. Konverzia bola zamietnutá.",
     "CONVERT_STATE_CHANGED": "Kandidát bol počas konverzie zmenený. Obnovte stránku a skúste to znova.",
     "CONVERT_INVALID_AGENCY": "Agentúra kandidáta nepatrí do tejto spoločnosti. Konverzia bola zamietnutá.",
-    "CONVERT_FOREIGN_RECORDS": "Niektoré záznamy pripojené k tomuto kandidátovi patria inej spoločnosti. Konverzia bola zamietnutá; požiadajte administrátora platformy o kontrolu."
+    "CONVERT_FOREIGN_RECORDS": "Niektoré záznamy pripojené k tomuto kandidátovi patria inej spoločnosti. Konverzia bola zamietnutá; požiadajte administrátora platformy o kontrolu.",
+    "BULK_ASSIGN_AGENCY_REQUIRED": "Vyberte agentúru pre hromadné priradenie.",
+    "CONVERT_MISSING_ADDRESS": "Uchádzač musí mať pred prevodom na zamestnanca adresu.",
+    "OWNER_NOT_FOUND": "Uchádzač sa nenašiel.",
+    "PUBLIC_SUBMIT_AGENCY_NOT_FOUND": "Tento odkaz na prihlášku už nie je platný.",
+    "PUBLIC_SUBMIT_NO_TENANT": "Tento odkaz na prihlášku nie je správne nastavený. Kontaktujte agentúru.",
+    "PUBLIC_SUBMIT_TENANT_MISMATCH": "Tento odkaz na prihlášku nie je správne nastavený. Kontaktujte agentúru."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -174,7 +188,10 @@
     "FILTER_TOO_BROAD": "Tomuto filtru zodpovedá príliš veľa kandidátov. Zúžte výber nájomcu.",
     "RESTORE_SUPERSEDED": "Iný dokument tohto reťazca obnovy je aktívny. Najprv ho archivujte a potom obnovte tento dokument.",
     "MUTE_REASON_REQUIRED": "Zadajte dôvod (najviac 500 znakov) na stlmenie upozornení pre tento dokument.",
-    "MUTE_NOT_ACTIVE": "Stlmiť možno iba aktívny dokument. Archivované a odstránené dokumenty neposielajú pripomienky."
+    "MUTE_NOT_ACTIVE": "Stlmiť možno iba aktívny dokument. Archivované a odstránené dokumenty neposielajú pripomienky.",
+    "FILE_MISSING": "Tento dokument nemá súbor.",
+    "RENEWAL_FILE_REQUIRED": "Na obnovenie je potrebný nový súbor dokumentu.",
+    "USER_REQUIRED": "Táto operácia vyžaduje prihláseného používateľa."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",
@@ -215,7 +232,8 @@
     "STAGE_NOT_OPEN": "Kandidát už nie je v tejto fáze. Obnovte nástenku a skúste to znova.",
     "ASSIGNMENT_ATTRIBUTION_CONFLICT": "Toto priradenie pracovného postupu je prepojené s viacerými spoločnosťami a nedá sa zmeniť.",
     "ASSIGNMENT_HAS_CONFLICTING_NOTES": "Toto priradenie má poznámky prepojené s viacerými spoločnosťami. Nemožno ho odstrániť, kým nebudú skontrolované.",
-    "REQUIRED_DOCUMENTS_CONFIG_INVALID": "Konfigurácia povinných dokumentov pre túto fázu je neplatná. Fázu nemožno dokončiť, kým ju administrátor neopraví."
+    "REQUIRED_DOCUMENTS_CONFIG_INVALID": "Konfigurácia povinných dokumentov pre túto fázu je neplatná. Fázu nemožno dokončiť, kým ju administrátor neopraví.",
+    "VISA_ENTITY_TYPE_INVALID": "Vízové procesy je možné prepojiť iba so zamestnancom alebo uchádzačom."
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",
@@ -225,7 +243,10 @@
     "JOB_CATEGORY_INVALID": "Neznáma pracovná kategória."
   },
   "agency": {
-    "NOT_FOUND": "Agency not found."
+    "NOT_FOUND": "Agency not found.",
+    "BULK_ASSIGN_TENANT_FORBIDDEN": "Záznamy nemôžete priradiť agentúre inej organizácie.",
+    "BULK_ASSIGN_TENANT_MISSING": "Vybraná agentúra nepatrí žiadnej organizácii.",
+    "CROSS_TENANT": "Táto agentúra patrí inej organizácii."
   },
   "job_ad": {
     "NOT_FOUND": "Táto pracovná ponuka už nie je dostupná.",
@@ -248,7 +269,22 @@
   "tenant": {
     "MUTATION_TENANT_REQUIRED": "Pred vytvorením záznamov vyberte nájomcu.",
     "SELECTION_NOT_AUTHORIZED": "Vybraný nájomca je mimo nájomcov, na ktorých máte oprávnenie.",
-    "AGGREGATE_NOT_SUPPORTED": "Toto zobrazenie nemôže kombinovať viacerých nájomcov. Vyberte jedného nájomcu."
+    "AGGREGATE_NOT_SUPPORTED": "Toto zobrazenie nemôže kombinovať viacerých nájomcov. Vyberte jedného nájomcu.",
+    "DOMAIN_TAKEN": "Túto doménu už používa iná organizácia.",
+    "HAS_ACTIVE_MEMBERS": "Táto organizácia má stále aktívnych členov.",
+    "LEVEL_TOO_LOW": "Vaša úroveň správcu túto akciu nepovoľuje.",
+    "MEMBERSHIP_NOT_FOUND": "Členstvo sa nenašlo.",
+    "MISSING_ACTOR": "Ak chcete pokračovať, prihláste sa.",
+    "NOT_A_MEMBER": "Nie ste členom tejto organizácie.",
+    "NOT_FOUND": "Organizácia sa nenašla.",
+    "NOT_PLATFORM_ADMIN": "Toto môže urobiť iba správca platformy.",
+    "NOT_PLATFORM_ADMIN_OR_TENANT_ADMIN": "Toto môže urobiť iba správca platformy alebo organizácie.",
+    "READ_ONLY": "Táto organizácia je iba na čítanie.",
+    "SELF_REVOKE_FORBIDDEN": "Nemôžete odstrániť vlastné členstvo.",
+    "SLUG_IMMUTABLE_BELOW_SUPER": "Adresu organizácie môže zmeniť iba hlavný správca platformy.",
+    "SLUG_INVALID": "Adresa organizácie môže obsahovať iba malé písmená, číslice a pomlčky.",
+    "SLUG_TAKEN": "Táto adresa organizácie je už obsadená.",
+    "SUPER_REVOKE_REQUIRES_SUPER": "Hlavnému správcovi môže oprávnenia odobrať iba hlavný správca platformy."
   },
   "image": {
     "NOT_FOUND": "Obrázok nie je k dispozícii."
@@ -287,7 +323,16 @@
   },
   "report": {
     "SOURCE_NOT_TENANT_SCOPED": "Tento zdroj údajov nemožno obmedziť na vášho nájomcu, preto nie je dostupný.",
-    "TENANT_REQUIRED": "Pred spustením zostáv vyberte nájomcu."
+    "TENANT_REQUIRED": "Pred spustením zostáv vyberte nájomcu.",
+    "COLUMNS_EMPTY": "Vyberte aspoň jeden stĺpec.",
+    "DATA_SOURCE_REQUIRED": "Vyberte zdroj údajov.",
+    "NOT_FOUND": "Prehľad sa nenašiel.",
+    "SHARE_CROSS_TENANT": "Prehľady je možné zdieľať iba v rámci vašej organizácie.",
+    "SHARE_USER_NOT_FOUND": "Používateľ sa nenašiel.",
+    "SHARE_USER_REQUIRED": "Vyberte používateľa, s ktorým chcete zdieľať.",
+    "SOURCE_FORBIDDEN": "K tomuto zdroju údajov nemáte prístup.",
+    "TENANT_CONTEXT_REQUIRED": "Pred spustením tohto prehľadu vyberte organizáciu.",
+    "TENANT_SAFE_SOURCE_DISABLED": "Tento zdroj údajov nie je pre prehľady dostupný."
   },
   "procurement": {
     "OWNER_TYPE_INVALID": "Zabezpečenie dokumentu možno sledovať len pre kandidáta alebo zamestnanca.",
@@ -297,5 +342,33 @@
   },
   "settings": {
     "REMINDER_DAYS_INVALID": "Intervaly pripomienok musia byť 1 až 6 rôznych celých počtov dní od 1 do 365."
+  },
+  "network": {
+    "OFFLINE": "Zdá sa, že ste offline. Skontrolujte sieťové pripojenie a skúste to znova.",
+    "UNREACHABLE": "Server nie je dostupný. Skúste to o chvíľu znova alebo kontaktujte podporu, ak problém pretrváva."
+  },
+  "notifications": {
+    "DIGEST_SEND_ALL_RUNNING": "Prehľad „Odoslať všetkým“ už prebieha. Počkajte, kým sa dokončí."
+  },
+  "role": {
+    "INVALID": "Vybraná rola nie je platná.",
+    "NOT_FOUND": "Rola sa nenašla."
+  },
+  "storage": {
+    "KEY_EXISTS": "Súbor s týmto názvom už existuje. Nahrajte ho znova."
+  },
+  "platform_admin": {
+    "ACTOR_INACTIVE": "Váš účet nie je aktívny.",
+    "ACTOR_NOT_PLATFORM_ADMIN": "Toto môže urobiť iba správca platformy.",
+    "ACTOR_NOT_SUPER": "Toto môže urobiť iba hlavný správca platformy.",
+    "HTTP_DISABLED": "Táto funkcia správy je vypnutá.",
+    "INVALID_LEVEL": "Vybraná úroveň správcu nie je platná.",
+    "MISSING_ACTOR": "Ak chcete pokračovať, prihláste sa.",
+    "NOT_FOUND": "Správca platformy sa nenašiel.",
+    "REASON_REQUIRED": "Zadajte dôvod.",
+    "ROLE_CHANGE_BLOCKED": "Rolu správcu platformy tu nie je možné zmeniť.",
+    "SELF_REVOKE_FORBIDDEN": "Nemôžete odobrať vlastné oprávnenia správcu.",
+    "TARGET_NOT_ACTIVE": "Vybraný používateľ nie je aktívny.",
+    "TARGET_NOT_SYSTEM_ADMIN": "Vybraný používateľ musí mať rolu správcu systému."
   }
 }
