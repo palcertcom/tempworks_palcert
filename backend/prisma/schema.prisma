@@ -1683,7 +1683,6 @@ model WorkflowStageUser {
   @@map("workflow_stage_users")
 }
 
-/// Document types required for a workflow stage to be completed
 /// Phase 6 (P6-DOCUMENT-TYPE-SCHEMA) — a required document of a job type, a
 /// job ad or a legacy stage template, by STABLE documentTypeId (the
 /// historical name lists on those tables are kept unchanged). Reconciled
@@ -1724,6 +1723,7 @@ model DocumentRequirementRef {
   @@map("document_requirement_refs")
 }
 
+/// Document types required for a workflow stage to be completed
 model WorkflowStageRequiredDoc {
   id             String  @id @default(uuid())
   stageId        String
