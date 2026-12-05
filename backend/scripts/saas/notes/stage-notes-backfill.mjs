@@ -15,9 +15,16 @@
 //     NOTHING, so a re-run inserts nothing (idempotent) and the application's
 //     union view never shows a note twice.
 //   * Preserved: content, author, createdAt, updatedAt, soft-delete mark,
-//     privacy, tenant (assignment tenant, else the candidate's, else its
-//     agency's — the same resolution as the application's reader), the workflow
-//     assignment / progress / stage ids and the stage name.
+//     privacy, the AUTHORITATIVE tenant, the workflow assignment / progress /
+//     stage ids and the stage name.
+//   * Phase 5 (REV-062): the tenant is no longer a COALESCE. Every
+//     attribution — the assignment, its workflow definition (a NULL-tenant
+//     workflow is a global template and carries none), the candidate, its
+//     agency, the employee it was converted into and that employee's agency —
+//     must name ONE tenant (the same rule as src/profile-notes/
+//     note-attribution.ts). A stage note with conflicting attribution is NOT
+//     carried: it is reported (conflicting ids), stays unchanged in the legacy
+//     table and is hidden by every reader; remediation is BD-09 (pending).
 //   * Owner: the candidate (ownerType CANDIDATE). When the candidate was
 //     already converted to an existing employee, the note goes to that
 //     employee and the candidate is kept as the original owner (BD-33).
@@ -42,17 +49,29 @@ if (!DB) { console.error('usage: stage-notes-backfill.mjs --db=<loopback postgre
 const host = new URL(DB).hostname;
 if (!['127.0.0.1', 'localhost', '::1', '[::1]'].includes(host)) { console.error('refusing: only a loopback (local, isolated) database is allowed'); process.exit(2); }
 
+// Mirrors stageNoteAttributionValues('a') in src/profile-notes/note-attribution.ts.
+export const ATTR_VALUES = `(VALUES
+      (a."tenantId"),
+      ((SELECT w."tenantId" FROM "workflows" w WHERE w."id" = a."workflowId")),
+      ((SELECT x."tenantId" FROM "applicants" x WHERE x."id" = a."candidateId")),
+      ((SELECT g."tenantId" FROM "applicants" x JOIN "agencies" g ON g."id" = x."agencyId" WHERE x."id" = a."candidateId")),
+      ((SELECT e."tenantId" FROM "applicants" x JOIN "employees" e ON e."id" = x."convertedToEmployeeId" WHERE x."id" = a."candidateId")),
+      ((SELECT g."tenantId" FROM "applicants" x JOIN "employees" e ON e."id" = x."convertedToEmployeeId" JOIN "agencies" g ON g."id" = e."agencyId" WHERE x."id" = a."candidateId"))
+    ) AS attr(t)`;
+export const CONSISTENT_SQL = `((SELECT count(DISTINCT attr.t) FROM ${ATTR_VALUES}) <= 1)`;
+export const AUTHORITATIVE_SQL = `(SELECT min(attr.t) FROM ${ATTR_VALUES})`;
+
 export const CANDIDATES_SQL = `
   SELECT n."id" AS stage_note_id, n."authorId" AS author_id, n."deletedAt" IS NOT NULL AS deleted,
          (u."id" IS NOT NULL) AS author_exists,
-         COALESCE(a."tenantId", ap."tenantId", ag."tenantId") AS tenant_id,
+         ${AUTHORITATIVE_SQL} AS tenant_id,
+         ${CONSISTENT_SQL} AS consistent,
          (e."id" IS NOT NULL) AS converted,
          (pn."id" IS NOT NULL) AS already_migrated
     FROM "candidate_stage_notes" n
     JOIN "candidate_stage_progress" p ON p."id" = n."progressId"
     JOIN "candidate_workflow_assignments" a ON a."id" = p."assignmentId"
     LEFT JOIN "applicants" ap ON ap."id" = a."candidateId"
-    LEFT JOIN "agencies" ag ON ag."id" = ap."agencyId"
     LEFT JOIN "employees" e ON e."id" = ap."convertedToEmployeeId"
     LEFT JOIN "users" u ON u."id" = n."authorId"
     LEFT JOIN "profile_notes" pn ON pn."sourceStageNoteId" = n."id"`;
@@ -65,7 +84,7 @@ export const INSERT_SQL = `
          CASE WHEN e."id" IS NOT NULL THEN 'EMPLOYEE' ELSE 'CANDIDATE' END::"ProfileNoteOwner",
          COALESCE(e."id", a."candidateId"),
          n."content", 'GENERAL', 'MEDIUM', 'OPEN',
-         COALESCE(a."tenantId", ap."tenantId", ag."tenantId"),
+         ${AUTHORITATIVE_SQL},
          n."authorId", n."createdAt", n."updatedAt", n."deletedAt", n."isPrivate", 'WORKFLOW_STAGE', n."id",
          a."id", p."id", p."stageId", s."name",
          CASE WHEN e."id" IS NOT NULL THEN 'CANDIDATE'::"ProfileNoteOwner" END,
@@ -75,9 +94,9 @@ export const INSERT_SQL = `
     JOIN "candidate_workflow_assignments" a ON a."id" = p."assignmentId"
     JOIN "users" u ON u."id" = n."authorId"
     LEFT JOIN "applicants" ap ON ap."id" = a."candidateId"
-    LEFT JOIN "agencies" ag ON ag."id" = ap."agencyId"
     LEFT JOIN "employees" e ON e."id" = ap."convertedToEmployeeId"
     LEFT JOIN "workflow_stages" s ON s."id" = p."stageId"
+   WHERE ${CONSISTENT_SQL}
   ON CONFLICT ("sourceStageNoteId") DO NOTHING`;
 
 async function report(c) {
@@ -86,15 +105,17 @@ async function report(c) {
     stageNotes: rows.length,
     softDeleted: rows.filter((r) => r.deleted).length,
     alreadyMigrated: rows.filter((r) => r.already_migrated).length,
-    toMigrate: rows.filter((r) => !r.already_migrated && r.author_exists).length,
-    toEmployeeOwner: rows.filter((r) => !r.already_migrated && r.author_exists && r.converted).length,
+    toMigrate: rows.filter((r) => !r.already_migrated && r.author_exists && r.consistent).length,
+    toEmployeeOwner: rows.filter((r) => !r.already_migrated && r.author_exists && r.consistent && r.converted).length,
     notMigratableNoAuthor: rows.filter((r) => !r.author_exists).length,
-    tenantUnresolved: rows.filter((r) => !r.tenant_id).length,
+    notMigratableConflicting: rows.filter((r) => !r.already_migrated && !r.consistent).length,
+    tenantUnresolved: rows.filter((r) => r.consistent && !r.tenant_id).length,
   };
   const notMigratable = rows.filter((r) => !r.author_exists).map((r) => r.stage_note_id);
+  const conflicting = rows.filter((r) => !r.already_migrated && !r.consistent).map((r) => r.stage_note_id);
   const profileNotes = (await c.query(`SELECT count(*)::int n, count(*) FILTER (WHERE "sourceType" = 'WORKFLOW_STAGE')::int stage FROM "profile_notes"`)).rows[0];
   const dup = (await c.query(`SELECT count(*)::int n FROM (SELECT "sourceStageNoteId" FROM "profile_notes" WHERE "sourceStageNoteId" IS NOT NULL GROUP BY 1 HAVING count(*) > 1) d`)).rows[0].n;
-  return { counts, notMigratable, profileNotes, duplicateProvenance: dup };
+  return { counts, notMigratable, conflicting, profileNotes, duplicateProvenance: dup };
 }
 
 const c = new Client({ connectionString: DB });

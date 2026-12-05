@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, ConflictException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../common/storage/storage.service';
 import { decodeUploadFilename } from '../common/storage/multer.config';
@@ -8,6 +9,10 @@ import { resolveEffectivePermissions } from '../auth/tenant-authority';
 import {
   mayModifyNote, mayReadNote, noteAdminTenants, profileNotePrivacyWhere, legacyStageNotePrivacyWhere,
 } from './note-access.policy';
+import {
+  attributedToSql, attributionMatches, profileNoteAttribution, profileNoteAttributionValues, stageNoteAttributionValues,
+} from './note-attribution';
+import { revalidateActorInTx } from '../auth/actor-revalidation';
 import {
   CreateProfileNoteDto, UpdateProfileNoteDto,
   NoteOwner, NoteCategory, NotePriority, NoteStatus,
@@ -62,6 +67,22 @@ function noteNotFound(): NotFoundException {
  * caller may not read is "not found". Nothing is physically deleted (notes
  * and, from Phase 4, attachments are soft-deleted).
  *
+ * Phase 5 (REV-061): ONE consistency rule on every path (note-attribution.ts).
+ * A note belongs to its owner only when every tenant attribution it has
+ * (own stamp, current owner and its agency, the employee an applicant owner
+ * became, the original owner, the workflow assignment and its workflow)
+ * names one tenant — the owner's. A note that fails it is excluded from the
+ * list AND is "not found" on every direct endpoint (read, edit, delete,
+ * attachment list / upload / download / removal); its attachments are never
+ * more reachable than the note. Mutations are re-decided inside one
+ * transaction after locking, in the same order as a conversion (owner row
+ * FOR SHARE, then the note FOR UPDATE): the note is re-read (owner, privacy,
+ * lifecycle), the scope, capability and attribution are re-checked, and the
+ * caller's account and membership are re-read FOR SHARE — so a concurrent
+ * conversion, owner reassignment, privacy change, soft delete or membership
+ * revocation is either seen or waits. Authorship and history are never
+ * rewritten.
+ *
  * Unified view: the list of one person shows every note of that person's
  * lifecycle — profile notes of the applicant / candidate (both owner
  * types), of the employee it was converted into, and workflow stage notes
@@ -113,18 +134,80 @@ export class ProfileNotesService {
   private async liveNoteFor(caller: any, id: string, action: NoteAction, db: any = this.prisma): Promise<any> {
     const note: any = await db.profileNote.findFirst({ where: { id, deletedAt: null } });
     if (!note) throw noteNotFound();
+    let ownerTenant: string | null;
     try {
-      await this.authorize(caller, note.ownerType, note.ownerId, action);
+      ownerTenant = await this.authorize(caller, note.ownerType, note.ownerId, action);
     } catch (e) {
       if (e instanceof NotFoundException) throw noteNotFound();
       throw e;
     }
-    const admin = await noteAdminTenants(this.prisma, caller.id);
+    // REV-061: the note must be consistently attributed to its owner's tenant.
+    if (!attributionMatches(await profileNoteAttribution(db, id), ownerTenant)) throw noteNotFound();
+    note.__ownerTenant = ownerTenant;
+    const admin = await noteAdminTenants(db, caller.id);
     if (!mayReadNote(note, caller.id, admin)) throw noteNotFound();
     if (action === 'update' && !mayModifyNote(note, caller.id, admin)) {
       throw new ForbiddenException({ code: 'NOTE.AUTHOR_OR_ADMIN_REQUIRED', message: 'Only the author or an administrator of the owning organisation can change this note' });
     }
     return note;
+  }
+
+  /**
+   * Phase 5 (REV-061): run a note mutation inside one transaction, with the
+   * authorization re-decided on locked, current rows. Lock order (owner row
+   * FOR SHARE, then the note FOR UPDATE) is the conversion's, so the two
+   * never deadlock; a conversion that moved the note meanwhile is seen as a
+   * changed owner (409, retry on the current owner).
+   */
+  private async withNoteForUpdate<T>(caller: any, id: string, fn: (tx: any, note: any) => Promise<T>): Promise<T> {
+    const pre = await this.liveNoteFor(caller, id, 'update');
+    return (this.prisma as any).$transaction(async (tx: any) => {
+      const ownerTable = Prisma.raw(pre.ownerType === 'EMPLOYEE' ? '"employees"' : '"applicants"');
+      await tx.$queryRaw(Prisma.sql`SELECT 1 FROM ${ownerTable} WHERE "id" = ${pre.ownerId} FOR SHARE`);
+      const live: Array<{ id: string }> = await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "profile_notes" WHERE "id" = ${id} AND "deletedAt" IS NULL FOR UPDATE`);
+      if (!live.length) throw noteNotFound();
+      const note: any = await tx.profileNote.findUnique({ where: { id } });
+      if (!note || note.ownerType !== pre.ownerType || note.ownerId !== pre.ownerId) {
+        throw new ConflictException({ code: 'NOTE.CHANGED', message: 'The note was changed by another request; reload and try again' });
+      }
+      // Scope + capability on the (now locked) owner, then attribution and policy on the current note.
+      let ownerTenant: string | null;
+      try {
+        ownerTenant = await this.authorize(caller, note.ownerType, note.ownerId, 'update');
+      } catch (e) {
+        if (e instanceof NotFoundException) throw noteNotFound();
+        throw e;
+      }
+      if (ownerTenant !== pre.__ownerTenant) throw new ConflictException({ code: 'NOTE.CHANGED', message: 'The note was changed by another request; reload and try again' });
+      if (!attributionMatches(await profileNoteAttribution(tx, id), ownerTenant)) throw noteNotFound();
+      await revalidateActorInTx(tx, caller, { recordTenantId: ownerTenant });
+      const admin = await noteAdminTenants(tx, caller.id);
+      if (!mayReadNote(note, caller.id, admin)) throw noteNotFound();
+      if (!mayModifyNote(note, caller.id, admin)) {
+        throw new ForbiddenException({ code: 'NOTE.AUTHOR_OR_ADMIN_REQUIRED', message: 'Only the author or an administrator of the owning organisation can change this note' });
+      }
+      return fn(tx, note);
+    }, { maxWait: 10_000, timeout: 30_000 });
+  }
+
+  /** REV-061: the subset of `ids` (profile notes) consistently attributed to `ownerTenant`. */
+  private async attributedNoteIds(ids: string[], ownerTenant: string | null): Promise<Set<string>> {
+    if (!ids.length) return new Set();
+    const rows: Array<{ id: string }> = await (this.prisma as any).$queryRaw(Prisma.sql`
+      SELECT pn."id" FROM "profile_notes" pn
+       WHERE pn."id" = ANY(${ids}::text[]) AND ${attributedToSql(profileNoteAttributionValues('pn'), ownerTenant)}`);
+    return new Set(rows.map((r) => r.id));
+  }
+
+  /** REV-062: the subset of `ids` (historical stage notes) consistently attributed to `ownerTenant`. */
+  private async attributedStageNoteIds(ids: string[], ownerTenant: string | null): Promise<Set<string>> {
+    if (!ids.length) return new Set();
+    const rows: Array<{ id: string }> = await (this.prisma as any).$queryRaw(Prisma.sql`
+      SELECT sn."id" FROM "candidate_stage_notes" sn
+        JOIN "candidate_stage_progress" p ON p."id" = sn."progressId"
+        JOIN "candidate_workflow_assignments" a ON a."id" = p."assignmentId"
+       WHERE sn."id" = ANY(${ids}::text[]) AND ${attributedToSql(stageNoteAttributionValues('a'), ownerTenant)}`);
+    return new Set(rows.map((r) => r.id));
   }
 
   /** The applicant / employee ids that make up one person's lifecycle. */
@@ -149,7 +232,7 @@ export class ProfileNotesService {
     const owners: any[] = [];
     if (employeeIds.length) owners.push({ ownerType: 'EMPLOYEE', ownerId: { in: employeeIds } });
     if (applicantIds.length) owners.push({ ownerType: { in: ['APPLICANT', 'CANDIDATE'] }, ownerId: { in: applicantIds } });
-    const notes: any[] = await (this.prisma as any).profileNote.findMany({
+    const candidates: any[] = await (this.prisma as any).profileNote.findMany({
       where: {
         deletedAt: null,
         AND: [
@@ -162,6 +245,9 @@ export class ProfileNotesService {
       orderBy: { createdAt: 'desc' },
       include: noteInclude,
     });
+    // REV-061: and only notes whose every attribution names the owner's tenant.
+    const consistent = await this.attributedNoteIds(candidates.map((n) => n.id), ownerTenant);
+    const notes = candidates.filter((n) => consistent.has(n.id));
     // Historical stage notes not yet carried over into the unified store.
     let legacy: any[] = [];
     if (applicantIds.length) {
@@ -177,6 +263,9 @@ export class ProfileNotesService {
         },
         orderBy: { createdAt: 'desc' },
       });
+      // REV-062: a historical stage note with conflicting attribution is never shown.
+      const okStage = await this.attributedStageNoteIds(rows.map((r) => r.id), ownerTenant);
+      rows.splice(0, rows.length, ...rows.filter((r) => okStage.has(r.id)));
       if (rows.length) {
         const carried: Array<{ sourceStageNoteId: string }> = await (this.prisma as any).profileNote.findMany({
           where: { sourceStageNoteId: { in: rows.map((r) => r.id) } }, select: { sourceStageNoteId: true },
@@ -207,7 +296,17 @@ export class ProfileNotesService {
   async create(dto: CreateProfileNoteDto, caller: any) {
     const entityTenantId = await this.authorize(caller, dto.ownerType, dto.ownerId, 'update');
     const admin = await noteAdminTenants(this.prisma, caller.id);
-    const note = await (this.prisma as any).profileNote.create({
+    // REV-061: written with the owner row locked FOR SHARE and the caller's
+    // account / membership re-read, so a concurrent conversion, owner
+    // reassignment or revocation is either seen or waits.
+    const note = await (this.prisma as any).$transaction(async (tx: any) => {
+      const ownerTable = Prisma.raw(dto.ownerType === 'EMPLOYEE' ? '"employees"' : '"applicants"');
+      const owner: Array<{ deletedAt: Date | null }> = await tx.$queryRaw(Prisma.sql`SELECT "deletedAt" FROM ${ownerTable} WHERE "id" = ${dto.ownerId} FOR SHARE`);
+      if (!owner.length || owner[0].deletedAt) throw new NotFoundException({ code: 'NOTE.OWNER_NOT_FOUND', message: `${String(dto.ownerType).toLowerCase()} not found` });
+      const again = await this.authorize(caller, dto.ownerType, dto.ownerId, 'update');
+      if (again !== entityTenantId) throw new ConflictException({ code: 'NOTE.CHANGED', message: 'The profile was changed by another request; reload and try again' });
+      await revalidateActorInTx(tx, caller, { recordTenantId: entityTenantId });
+      return tx.profileNote.create({
       data: {
         ownerType: dto.ownerType,
         ownerId:   dto.ownerId,
@@ -222,14 +321,14 @@ export class ProfileNotesService {
         createdById: caller.id,
       },
       include: noteInclude,
-    });
+      });
+    }, { maxWait: 10_000, timeout: 30_000 });
     return this.present(note, caller.id, admin);
   }
 
   async update(id: string, dto: UpdateProfileNoteDto, caller: any) {
-    await this.liveNoteFor(caller, id, 'update');
-    // Conditional write: a note deleted in the meantime is not edited.
-    const { count } = await (this.prisma as any).profileNote.updateMany({
+    // Conditional write on the locked, re-authorized note (REV-061).
+    const count = await this.withNoteForUpdate(caller, id, async (tx) => (await tx.profileNote.updateMany({
       where: { id, deletedAt: null },
       data: {
         ...(dto.text      !== undefined ? { text: dto.text }           : {}),
@@ -239,19 +338,19 @@ export class ProfileNotesService {
         ...(dto.isPrivate !== undefined ? { isPrivate: dto.isPrivate } : {}),
         updatedById: caller.id,
       },
-    });
+    })).count);
     if (count !== 1) throw noteNotFound();
     const admin = await noteAdminTenants(this.prisma, caller.id);
     return this.present(await (this.prisma as any).profileNote.findUnique({ where: { id }, include: noteInclude }), caller.id, admin);
   }
 
   async remove(id: string, caller: any) {
-    await this.liveNoteFor(caller, id, 'update');
-    // Conditional soft delete: of two concurrent deletes exactly one succeeds.
-    const { count } = await (this.prisma as any).profileNote.updateMany({
+    // Conditional soft delete on the locked, re-authorized note (REV-061):
+    // of two concurrent deletes exactly one succeeds.
+    const count = await this.withNoteForUpdate(caller, id, async (tx) => (await tx.profileNote.updateMany({
       where: { id, deletedAt: null },
       data: { deletedAt: new Date(), deletedById: caller.id },
-    });
+    })).count);
     if (count !== 1) throw noteNotFound();
     return { ok: true };
   }
@@ -270,11 +369,10 @@ export class ProfileNotesService {
       inline: file.mimetype === 'application/pdf' || file.mimetype.startsWith('image/'),
     });
     try {
-      // The note must still be live when the row is written (row lock, so a
-      // concurrent delete either precedes and wins, or waits).
-      return await (this.prisma as any).$transaction(async (tx: any) => {
-        const live: Array<{ id: string }> = await tx.$queryRaw`SELECT "id" FROM "profile_notes" WHERE "id" = ${noteId} AND "deletedAt" IS NULL FOR UPDATE`;
-        if (!live.length) throw noteNotFound();
+      // The note must still be live, consistently attributed and changeable
+      // by the caller when the row is written (REV-061: the full decision is
+      // re-made on the locked note; a concurrent delete precedes or waits).
+      return await this.withNoteForUpdate(caller, noteId, async (tx) => {
         return tx.profileNoteAttachment.create({
           data: {
             noteId,
@@ -305,12 +403,15 @@ export class ProfileNotesService {
       include: { note: { select: { id: true, ownerType: true, ownerId: true, deletedAt: true, isPrivate: true, createdById: true, tenantId: true } } },
     });
     if (!att || att.deletedAt || !att.note || att.note.deletedAt) throw fileNotFound();
+    let ownerTenant: string | null;
     try {
-      await this.authorize(caller, att.note.ownerType, att.note.ownerId, 'read');
+      ownerTenant = await this.authorize(caller, att.note.ownerType, att.note.ownerId, 'read');
     } catch (e) {
       if (e instanceof NotFoundException) throw fileNotFound();
       throw e;
     }
+    // REV-061: the parent note must be consistently attributed to the owner's tenant.
+    if (!attributionMatches(await profileNoteAttribution(this.prisma, att.note.id), ownerTenant)) throw fileNotFound();
     // Phase 4 (BD-30): an attachment is never more visible than its note.
     if (!mayReadNote(att.note, caller.id, await noteAdminTenants(this.prisma, caller.id))) throw fileNotFound();
     const buffer = await readConfidentialFile(this.storage, att.fileUrl, `profile-note attachment ${att.id}`);
@@ -325,12 +426,12 @@ export class ProfileNotesService {
     if (!att || att.deletedAt) throw new NotFoundException({ code: 'NOTE.ATTACHMENT_NOT_FOUND', message: 'Attachment not found' });
     // Same rule as the parent note (live note, capability, tenant scope,
     // author / owning-tenant admin).
-    await this.liveNoteFor(caller, att.noteId, 'update');
     // Phase 4 (BD-32): soft delete — the attachment row and its object are kept.
-    const { count } = await (this.prisma as any).profileNoteAttachment.updateMany({
-      where: { id: attachmentId, noteId: att.noteId, deletedAt: null, note: { deletedAt: null } },
+    // Phase 5 (REV-061): on the locked, re-authorized parent note.
+    const count = await this.withNoteForUpdate(caller, att.noteId, async (tx) => (await tx.profileNoteAttachment.updateMany({
+      where: { id: attachmentId, noteId: att.noteId, deletedAt: null },
       data: { deletedAt: new Date(), deletedById: caller.id },
-    });
+    })).count);
     if (count !== 1) throw new NotFoundException({ code: 'NOTE.ATTACHMENT_NOT_FOUND', message: 'Attachment not found' });
     return { ok: true };
   }

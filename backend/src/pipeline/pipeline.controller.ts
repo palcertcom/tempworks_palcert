@@ -335,7 +335,7 @@ export class WorkflowController {
   @RequirePermission('workflow:create')
   @ApiOperation({ summary: 'Add a note to a candidate stage progress' })
   addNote(@Param('progressId') progressId: string, @Body() dto: CreateStageNoteDto, @Request() req: any) {
-    return this.workflowService.addNote(progressId, dto, req.user?.id);
+    return this.workflowService.addNote(progressId, dto, req.user?.id, req.user);
   }
 
   @Delete('notes/:noteId')
@@ -343,7 +343,7 @@ export class WorkflowController {
   @RequirePermission('workflow:delete')
   @ApiOperation({ summary: 'Delete a stage note' })
   deleteNote(@Param('noteId') noteId: string, @Request() req: any) {
-    return this.workflowService.deleteNote(noteId, req.user?.id);
+    return this.workflowService.deleteNote(noteId, req.user?.id, req.user);
   }
 
   // ─── Flag ─────────────────────────────────────────────────────────────────

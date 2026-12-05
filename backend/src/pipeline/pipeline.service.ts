@@ -25,8 +25,14 @@ import { requireMutationTenant, resolveEffectivePermissions } from '../auth/tena
 import { currentWorkflowPrincipal } from './workflow-access.policy';
 import { mayModifyNote, mayReadNote, noteAdminTenants } from '../profile-notes/note-access.policy';
 import { NoteReaderPrincipal, readCandidateNotes, UnifiedCandidateNote } from '../profile-notes/unified-notes.reader';
+import { Prisma } from '@prisma/client';
 import { carryOverStageNotes } from '../profile-notes/stage-note-carryover';
-import { RequirementSubject, resolveRequiredDocuments, subjectKey } from '../documents/required-documents.resolver';
+import {
+  attributionMatches, authoritativeSql, consistentSql, profileNoteAttribution, stageNoteAttribution, stageNoteAttributionValues,
+} from '../profile-notes/note-attribution';
+import { revalidateActorInTx } from '../auth/actor-revalidation';
+import { CONFIGURATION_REASONS, RequirementSubject, resolveRequiredDocuments, subjectKey } from '../documents/required-documents.resolver';
+import { isExpiredAt } from '../documents/document-expiry';
 
 /** Every value of the CandidateProgressStatus enum (B5: PATCH progress is validated against it). */
 const PROGRESS_STATUSES = ['ACTIVE', 'IN_PROGRESS', 'COMPLETED', 'SKIPPED', 'BLOCKED'] as const;
@@ -324,36 +330,75 @@ export class WorkflowService {
    * reverted between the decision and the commit.
    */
   private async assertStageDocumentsSatisfied(tx: any, candidateId: string, stage: any, assignmentTenant: string | null): Promise<void> {
+    // Phase 5 (REV-063): the inputs of the requirement set are locked before
+    // it is resolved, so a concurrent change of the candidate's job type /
+    // job ad, of the job type's or job ad's list, or of a document type's
+    // identity either commits first (and is seen) or waits for the
+    // transition. Stage requirements are covered by the workflow
+    // configuration lock the caller holds (REV-042: their changes take it
+    // exclusively).
+    await tx.$queryRaw`SELECT 1 FROM "applicants" WHERE "id" = ${candidateId} FOR SHARE`;
     const cand: any = await tx.applicant.findUnique({ // @tenant-reviewed: phase4-transition-gate (candidate of an assignment that passed the tenant gate)
       where: { id: candidateId },
       select: { id: true, jobTypeId: true, jobAdId: true, tenantId: true, agency: { select: { tenantId: true } } },
     });
     if (!cand) return;
+    if (cand.jobTypeId) await tx.$queryRaw`SELECT 1 FROM "job_types" WHERE "id" = ${cand.jobTypeId} FOR SHARE`;
+    if (cand.jobAdId) await tx.$queryRaw`SELECT 1 FROM "job_ads" WHERE "id" = ${cand.jobAdId} FOR SHARE`;
     const subject: RequirementSubject = {
       kind: 'APPLICANT', id: cand.id, tenantId: personTenantOf(cand) ?? assignmentTenant,
       jobTypeId: cand.jobTypeId, jobAdId: cand.jobAdId, stageId: stage.id,
     };
-    const refuse = (missing: any[]) => {
+    const refuse = (summary: { requirements: any[]; invalid: number }) => {
+      const missing = summary.requirements.filter((x) => x.state !== 'SATISFIED');
+      const structured = missing.map((m) => ({ documentTypeId: m.documentTypeId, name: m.documentTypeName, state: m.state, reason: m.reason, sources: m.sources }));
+      if (summary.invalid > 0) {
+        // REV-063: invalid configuration is never treated as "no requirement".
+        const bad = missing.filter((m) => m.reason && CONFIGURATION_REASONS.has(m.reason));
+        throw new ConflictException({
+          code: 'WORKFLOW.REQUIRED_DOCUMENTS_CONFIG_INVALID',
+          message: `Stage "${stage.name}" cannot be completed: the mandatory-document configuration is invalid (${bad.length} entr${bad.length === 1 ? 'y' : 'ies'}). An authorized user must correct the stage, job type or job ad configuration.`,
+          params: { stageName: stage.name, count: bad.length, documents: bad.map((m) => m.documentTypeName || m.reason).join(', '), missing: structured },
+        });
+      }
       throw new ConflictException({
         code: 'WORKFLOW.REQUIRED_DOCUMENTS_MISSING',
         message: `Stage "${stage.name}" cannot be completed: ${missing.length} mandatory document(s) are not verified (${missing.map((m) => m.documentTypeName).join(', ')}).`,
         params: {
           stageName: stage.name, count: missing.length, documents: missing.map((m) => m.documentTypeName).join(', '),
           // Structured list for the UI (the error envelope carries only code / message / params).
-          missing: missing.map((m) => ({ documentTypeId: m.documentTypeId, name: m.documentTypeName, state: m.state, reason: m.reason, sources: m.sources })),
+          missing: structured,
         },
       });
     };
-    const r = (await resolveRequiredDocuments(tx, [subject])).get(subjectKey(subject))!;
-    if (!r.complete) refuse(r.requirements.filter((x) => x.state !== 'SATISFIED'));
-    const docIds = r.requirements.map((x) => x.documentId).filter((x): x is string => !!x);
-    if (docIds.length) {
-      const held: any[] = await tx.$queryRaw`SELECT "id" FROM "documents"
-         WHERE "id" = ANY(${docIds}::text[]) AND "status" = 'VERIFIED' AND "deletedAt" IS NULL AND "archivedAt" IS NULL
-         FOR SHARE`;
-      if (held.length !== docIds.length) {
-        const again = (await resolveRequiredDocuments(tx, [subject])).get(subjectKey(subject))!;
-        refuse(again.requirements.filter((x) => x.state !== 'SATISFIED'));
+    const first = (await resolveRequiredDocuments(tx, [subject])).get(subjectKey(subject))!;
+    if (!first.complete) refuse(first);
+    // Lock the document types and the satisfying documents, then decide
+    // AGAIN on the locked rows: a document whose expiry, type, owner,
+    // tenant, status, archive or deletion changed meanwhile is seen.
+    const typeIds = first.requirements.map((x) => x.documentTypeId).filter((x): x is string => !!x);
+    if (typeIds.length) await tx.$queryRaw`SELECT 1 FROM "document_types" WHERE "id" = ANY(${typeIds}::text[]) FOR SHARE`;
+    const docIds = first.requirements.map((x) => x.documentId).filter((x): x is string => !!x);
+    if (docIds.length) await tx.$queryRaw`SELECT 1 FROM "documents" WHERE "id" = ANY(${docIds}::text[]) FOR SHARE`;
+    const again = (await resolveRequiredDocuments(tx, [subject])).get(subjectKey(subject))!;
+    if (!again.complete) refuse(again);
+    // Every document the final decision relies on must be one of the locked
+    // rows and still match on every field (defence in depth).
+    const finalIds = again.requirements.map((x) => x.documentId).filter((x): x is string => !!x);
+    if (finalIds.some((id) => !docIds.includes(id))) {
+      await tx.$queryRaw`SELECT 1 FROM "documents" WHERE "id" = ANY(${finalIds}::text[]) FOR SHARE`;
+    }
+    if (finalIds.length) {
+      const rows: any[] = await tx.$queryRaw`SELECT "id", "documentTypeId", "entityType"::text AS "entityType", "entityId", "tenantId", "status"::text AS "status", "expiryDate", "archivedAt", "deletedAt"
+         FROM "documents" WHERE "id" = ANY(${finalIds}::text[])`;
+      const byId = new Map(rows.map((d) => [d.id, d]));
+      const now = new Date();
+      for (const r of again.requirements) {
+        const d = r.documentId ? byId.get(r.documentId) : null;
+        const ok = !!d && d.documentTypeId === r.documentTypeId && d.entityType === 'APPLICANT' && d.entityId === cand.id
+          && (d.tenantId === null || d.tenantId === subject.tenantId) && d.status === 'VERIFIED'
+          && !d.archivedAt && !d.deletedAt && !isExpiredAt(d.expiryDate, now);
+        if (!ok) refuse({ requirements: [{ ...r, state: 'MISSING', reason: 'NONE' }], invalid: 0 });
       }
     }
   }
@@ -1383,6 +1428,15 @@ export class WorkflowService {
           params: { count: carried.authorless },
         });
       }
+      // Phase 5 (REV-062): stage notes with conflicting tenant attribution are
+      // never carried and must not be destroyed by the cascade either.
+      if (carried.conflicting > 0) {
+        throw new ConflictException({
+          code: 'WORKFLOW.ASSIGNMENT_HAS_CONFLICTING_NOTES',
+          message: 'This workflow assignment has historical stage notes with conflicting ownership; it cannot be removed until they are reviewed',
+          params: { count: carried.conflicting },
+        });
+      }
       await tx.candidateWorkflowAssignment.delete({ where: { id: assignmentId } });
     });
     if (actorId) {
@@ -1674,7 +1728,7 @@ export class WorkflowService {
         c.notesTotal = id ? (totals.get(id) ?? 0) : 0;
         const r = id ? resolved.get(subjectKey({ kind: 'APPLICANT', id })) : undefined;
         c.requiredDocs = {
-          total: r?.total ?? 0, satisfied: r?.satisfied ?? 0, inReview: r?.inReview ?? 0, missing: r?.missing ?? 0, complete: r?.complete ?? true,
+          total: r?.total ?? 0, satisfied: r?.satisfied ?? 0, inReview: r?.inReview ?? 0, missing: r?.missing ?? 0, invalid: r?.invalid ?? 0, complete: r?.complete ?? true,
           pending: (r?.requirements ?? []).filter((x) => x.state !== 'SATISFIED').map((x) => ({ name: x.documentTypeName, state: x.state, reason: x.reason })),
         };
         if (c.candidate) { delete c.candidate.jobAdId; delete c.candidate.tenantId; delete c.candidate.agency; }
@@ -2006,15 +2060,32 @@ export class WorkflowService {
   // stage name) as provenance. Deleting is a soft delete by the author or a
   // System Admin of the note's owning tenant (canonical note policy); a
   // private note the caller may not read is "not found".
-  async addNote(progressId: string, dto: CreateStageNoteDto, actorId?: string) {
+  async addNote(progressId: string, dto: CreateStageNoteDto, actorId?: string, caller?: any) {
     const progress: any = await this.findProgressForMutationOrFail(progressId); // @tenant-reviewed: phase12-workflow-policy
     if (!actorId) throw new ForbiddenException('Authentication required');
     const assignment = await this.prisma.candidateWorkflowAssignment.findUnique({ // @tenant-reviewed: bd32-stage-note (assignment of a progress row that passed the tenant gate)
       where: { id: progress.assignmentId }, select: { id: true, candidateId: true },
     });
     if (!assignment) throw new NotFoundException({ code: 'WORKFLOW.PROGRESS_NOT_FOUND', message: 'Progress record not found' });
-    const tenantId = await this.assignmentTenantOf(assignment.id);
-    const note: any = await (this.legacyPrisma as any).profileNote.create({
+    // Phase 5 (REV-061): the note's tenant is the assignment's AUTHORITATIVE
+    // tenant — every attribution (assignment, workflow, candidate, agency,
+    // converted employee) must agree; a conflict is refused, never guessed.
+    // Written in one transaction with the candidate row FOR SHARE and the
+    // caller's account / membership re-read.
+    const note: any = await (this.legacyPrisma as any).$transaction(async (tx: any) => {
+      await tx.$queryRaw`SELECT 1 FROM "applicants" WHERE "id" = ${assignment.candidateId} FOR SHARE`;
+      const attr = stageNoteAttributionValues('a');
+      const rows: Array<{ consistent: boolean; tenantId: string | null }> = await tx.$queryRaw(Prisma.sql`
+        SELECT ${consistentSql(attr)} AS "consistent", ${authoritativeSql(attr)} AS "tenantId"
+          FROM "candidate_workflow_assignments" a WHERE a."id" = ${assignment.id} FOR SHARE OF a`);
+      const r = rows[0];
+      const tid = this.tid();
+      if (!r || !r.consistent || (tid && r.tenantId !== tid)) {
+        throw new ConflictException({ code: 'WORKFLOW.ASSIGNMENT_ATTRIBUTION_CONFLICT', message: 'This workflow assignment has conflicting ownership; a note cannot be added until it is reviewed' });
+      }
+      const tenantId = r.tenantId ?? null;
+      if (caller) await revalidateActorInTx(tx, caller, { recordTenantId: tenantId });
+      return tx.profileNote.create({
       data: {
         ownerType: 'CANDIDATE',
         ownerId: assignment.candidateId,
@@ -2029,7 +2100,8 @@ export class WorkflowService {
         workflowStageName: progress.stage?.name ?? null,
       },
       include: { createdBy: { select: { id: true, firstName: true, lastName: true } } },
-    });
+      });
+    }, { maxWait: 10_000, timeout: 30_000 });
     await this.auditLog(actorId, 'CREATE', 'ProfileNote', note.id, { progressId, isPrivate: note.isPrivate, sourceType: 'WORKFLOW_STAGE' }); // @tenant-reviewed: phase262-pipeline-audit-log-pilot
     return {
       id: note.id, progressId, content: note.text, isPrivate: note.isPrivate,
@@ -2039,7 +2111,7 @@ export class WorkflowService {
     };
   }
 
-  async deleteNote(noteId: string, actorId?: string) {
+  async deleteNote(noteId: string, actorId?: string, caller?: any) {
     const notFound = () => new NotFoundException({ code: 'WORKFLOW.NOTE_NOT_FOUND', message: 'Note not found' });
     const forbidden = () => new ForbiddenException({ code: 'NOTE.AUTHOR_OR_ADMIN_REQUIRED', message: 'Only the author or an administrator of the owning organisation can change this note' });
     if (!actorId) throw new ForbiddenException('Authentication required');
@@ -2056,11 +2128,24 @@ export class WorkflowService {
         where: { id: unified.ownerId, AND: [personWhere(tid)] }, select: { id: true },
       });
       if (!inScope || (tid && unified.tenantId && unified.tenantId !== tid)) throw notFound();
+      // Phase 5 (REV-061): every attribution of the note must name the scope tenant.
+      if (!attributionMatches(await profileNoteAttribution(this.legacyPrisma, noteId), tid)) throw notFound();
       if (!mayReadNote(unified, actorId, admin)) throw notFound();
       if (!mayModifyNote(unified, actorId, admin)) throw forbidden();
-      const { count } = await (this.legacyPrisma as any).profileNote.updateMany({
-        where: { id: noteId, deletedAt: null }, data: { deletedAt: new Date(), deletedById: actorId },
-      });
+      // Re-decided on the locked note (owner FOR SHARE first, the conversion's order).
+      const count: number = await (this.legacyPrisma as any).$transaction(async (tx: any) => {
+        await tx.$queryRaw`SELECT 1 FROM "applicants" WHERE "id" = ${unified.ownerId} FOR SHARE`;
+        const cur: any[] = await tx.$queryRaw`SELECT "ownerType"::text AS "ownerType", "ownerId", "isPrivate", "createdById", "tenantId" FROM "profile_notes" WHERE "id" = ${noteId} AND "deletedAt" IS NULL FOR UPDATE`;
+        const n = cur[0];
+        if (!n || n.ownerId !== unified.ownerId || !['APPLICANT', 'CANDIDATE'].includes(n.ownerType)) throw notFound();
+        if (!attributionMatches(await profileNoteAttribution(tx, noteId), tid)) throw notFound();
+        if (caller) await revalidateActorInTx(tx, caller, { recordTenantId: tid ?? undefined });
+        const adminNow = await noteAdminTenants(tx, actorId);
+        if (!mayReadNote(n, actorId, adminNow)) throw notFound();
+        if (!mayModifyNote(n, actorId, adminNow)) throw forbidden();
+        const r = await tx.profileNote.updateMany({ where: { id: noteId, deletedAt: null }, data: { deletedAt: new Date(), deletedById: actorId } });
+        return r.count;
+      }, { maxWait: 10_000, timeout: 30_000 });
       if (count !== 1) throw notFound();
       await this.auditLog(actorId, 'DELETE', 'ProfileNote', noteId, { progressId: unified.workflowProgressId, sourceType: 'WORKFLOW_STAGE' }); // @tenant-reviewed: phase262-pipeline-audit-log-pilot
       return { message: 'Note deleted' };
@@ -2072,13 +2157,19 @@ export class WorkflowService {
       include: { progress: { select: { assignmentId: true } } },
     });
     if (!note) throw notFound();
-    const noteTenant = await this.assignmentTenantOf((note as any).progress.assignmentId);
+    // Phase 5 (REV-062): a historical stage note is attributed by comparing
+    // every attribution (not a COALESCE); a conflicting one is "not found".
+    const attr = await stageNoteAttribution(this.legacyPrisma, noteId);
+    if (!attributionMatches(attr, tid)) throw notFound();
+    const noteTenant = attr!.tenantId;
     const facts = { authorId: note.authorId, isPrivate: note.isPrivate, tenantId: noteTenant };
     if (!mayReadNote(facts, actorId, admin)) throw notFound();
     if (!mayModifyNote(facts, actorId, admin)) throw forbidden();
     await this.legacyPrisma.$transaction(async (tx: any) => {
       const live: Array<{ id: string }> = await tx.$queryRaw`SELECT "id" FROM "candidate_stage_notes" WHERE "id" = ${noteId} AND "deletedAt" IS NULL FOR UPDATE`;
       if (!live.length) throw notFound();
+      if (!attributionMatches(await stageNoteAttribution(tx, noteId), tid)) throw notFound();
+      if (caller) await revalidateActorInTx(tx, caller, { recordTenantId: tid ?? undefined });
       const now = new Date();
       await tx.candidateStageNote.update({ where: { id: noteId }, data: { deletedAt: now } });
       // A copy carried over meanwhile is deleted with it (never shown live).

@@ -16,13 +16,16 @@
  * Tenant scope and note permissions are applied INSIDE the query, before
  * the per-candidate limit (BD-30): a note is a candidate's only when the
  * candidate is in the caller's scope (the caller passes ids it already
- * scoped) AND the note's tenant is the scope tenant (or unstamped);
+ * scoped) AND every tenant attribution of the note names the scope tenant
+ * (Phase 5, REV-061 / REV-062: note-attribution.ts — a COALESCE of the
+ * attributions is not proof of ownership; a conflicting note is excluded);
  * private notes are kept only for their author and System Admins of the
  * note's owning tenant (note-access.policy.ts). Soft-deleted notes are
  * never returned. Chronological order: newest first, ties by id.
  */
 import { Prisma } from '@prisma/client';
 import { mayModifyNote } from './note-access.policy';
+import { attributedToSql, authoritativeSql, profileNoteAttributionValues, stageNoteAttributionValues } from './note-attribution';
 
 export interface NoteReaderPrincipal {
   /** The caller's user id (privacy). */
@@ -79,8 +82,9 @@ export async function readCandidateNotes(
   const snScope = byCandidate
     ? Prisma.sql`a."candidateId" = ANY(${ids}::text[])`
     : Prisma.sql`sn."progressId" = ANY(${ids}::text[])`;
-  const pnTenant = tenant ? Prisma.sql`AND (pn."tenantId" = ${tenant} OR pn."tenantId" IS NULL)` : Prisma.empty;
-  const snTenant = tenant ? Prisma.sql`AND (COALESCE(a."tenantId", ap."tenantId", ag."tenantId") = ${tenant} OR COALESCE(a."tenantId", ap."tenantId", ag."tenantId") IS NULL)` : Prisma.empty;
+  const pnTenant = Prisma.sql`AND ${attributedToSql(profileNoteAttributionValues('pn'), tenant)}`;
+  const snAttr = stageNoteAttributionValues('a');
+  const snTenant = Prisma.sql`AND ${attributedToSql(snAttr, tenant)}`;
   const kinds = who.includeProfileNotes ? Prisma.empty : Prisma.sql`AND pn."sourceType" = 'WORKFLOW_STAGE'`;
   const lim = limit === null ? Prisma.empty : Prisma.sql`WHERE x."rn" <= ${limit}`;
   const key = byCandidate ? Prisma.sql`n."candidateId"` : Prisma.sql`n."progressId"`;
@@ -98,7 +102,7 @@ export async function readCandidateNotes(
       SELECT sn."id", a."candidateId", sn."progressId", p."stageId", s."name",
              sn."content", sn."isPrivate", sn."authorId",
              sn."createdAt", sn."updatedAt", 'WORKFLOW_STAGE', true,
-             COALESCE(a."tenantId", ap."tenantId", ag."tenantId")
+             ${authoritativeSql(snAttr)}
         FROM "candidate_stage_notes" sn
         JOIN "candidate_stage_progress" p ON p."id" = sn."progressId"
         JOIN "candidate_workflow_assignments" a ON a."id" = p."assignmentId"
@@ -108,7 +112,7 @@ export async function readCandidateNotes(
        WHERE sn."deletedAt" IS NULL AND ${snScope} ${snTenant}
          AND NOT EXISTS (SELECT 1 FROM "profile_notes" c WHERE c."sourceStageNoteId" = sn."id")
          AND (sn."isPrivate" = false OR sn."authorId" = ${caller}
-              OR COALESCE(a."tenantId", ap."tenantId", ag."tenantId") = ANY(${admin}::text[]))
+              OR ${authoritativeSql(snAttr)} = ANY(${admin}::text[]))
     )
     SELECT x.*, u."firstName" AS "authorFirstName", u."lastName" AS "authorLastName"
       FROM (
