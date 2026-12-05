@@ -171,8 +171,14 @@ export const CONTROLS = [
   {
     id: 'NC-13', priority: 'per-document mute',
     gate: 'a muted document produces no expiry reminder (TW-023 / BD-38)',
-    mutation: 'the expiry scan ignores the mute',
-    edits: [{ file: 'notifications/notifications.service.js', find: '                    notificationsMutedAt: null,\n', replace: '' }],
+    mutation: 'the expiry scan ignores the mute (its query filter and the shared reminder-subject rule)',
+    // Phase 6 (REV-070) added a second, independent mute guard: the shared documentReminderSubject rule
+    // that the scan applies to every document it reads. Removing only the query filter is therefore
+    // masked; both are disabled so the scan can emit for a muted document.
+    edits: [
+      { file: 'notifications/notifications.service.js', find: '                    notificationsMutedAt: null,\n', replace: '' },
+      { file: 'notifications/document-reminder-eligibility.js', find: '    if (doc.notificationsMutedAt)\n', replace: '    if (false)\n' },
+    ],
     files: ['47-phase5-notifications.test.mjs'],
     expect: ['P5-MUTE-01'],
   },
@@ -188,9 +194,9 @@ export const CONTROLS = [
     id: 'NC-15', priority: 'digest completeness beyond 5,000 documents',
     gate: 'the digest reads every alert document in cursor batches (REV-059)',
     mutation: 'the digest stops after its first batch',
-    // Phase 6 (REV-068 / REV-069) replaced the single scan loop by durable runs that scan in persisted
-    // cursor steps; the mutation now marks the scan finished after its first step.
-    edits: [{ file: 'notifications/document-digest.cron.js', find: 'const done = docs.length < DocumentDigestCron_1.SCAN_BATCH;', replace: 'const done = true;' }],
+    // The guarding test drives runOnce (the Send Me / Send All path); Phase 6 renamed its batch variable
+    // from `batch` to `docs`. The mutation is unchanged: the loop stops after its first batch.
+    edits: [{ file: 'notifications/document-digest.cron.js', find: 'if (docs.length < DocumentDigestCron_1.SCAN_BATCH)\n                break;', replace: 'break;' }],
     files: ['47-phase5-notifications.test.mjs'],
     expect: ['P5-DIGEST-5000-01'],
   },
