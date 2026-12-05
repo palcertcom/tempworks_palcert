@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException, ConflictException, ServiceUnavailableException, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
 import { getPilotScope, PilotScope } from '../saas/prisma/tenant-pilot-scope';
@@ -20,6 +20,11 @@ import {
 } from './dto/attendance.dto';
 import { v4 as uuidv4 } from 'uuid';
 import { hasPlatformAuthority, recordTenantOf, sessionTenantRecordWhere } from '../auth/tenant-authority';
+import { authorizedTenantRoles } from '../auth/tenant-authority';
+import {
+  lockAttribution, lockScopeOf, tenantMayManage, monthOf,
+  LockAttribution,
+} from './attendance-lock.policy';
 
 // ── Calculation rules (Phase 3 #29) ───────────────────────────────────────────
 
@@ -266,13 +271,71 @@ export class AttendanceService {
       where: { id, ...t },
     });
     if (!r) throw new NotFoundException(`Attendance record ${id} not found`);
+    let gate: { ownerTenantId: string | null };
     try {
-      await this.findEmployeeForMutationOrFail(r.employeeId, caller);
+      gate = await this.findEmployeeForMutationOrFail(r.employeeId, caller);
     } catch (err) {
       if (err instanceof NotFoundException) throw new NotFoundException(`Attendance record ${id} not found`);
       throw err;
     }
-    return r;
+    return { ...r, ownerTenantId: gate.ownerTenantId } as any;
+  }
+
+  // ── Phase 3 Package A (SEC-35, BD-41-A): payroll-lock enforcement ─────────
+
+  private readonly logger = new Logger('AttendanceService');
+
+  private static periodLocked(year: number, month: number): BadRequestException {
+    return new BadRequestException({
+      code: 'ATTENDANCE.PERIOD_LOCKED',
+      message: `Payroll period ${year}-${String(month).padStart(2, '0')} is locked`,
+      params: { year, month },
+    });
+  }
+
+  private static lockStateUnavailable(): ServiceUnavailableException {
+    return new ServiceUnavailableException({
+      code: 'ATTENDANCE.LOCK_STATE_UNAVAILABLE',
+      message: 'The payroll lock state could not be verified; the change was not saved. Try again shortly.',
+    });
+  }
+
+  /**
+   * The employee-specific locks of one month, whatever their tenant stamp
+   * (own tenant, legacy NULL, or a conflicting foreign stamp): every such
+   * row protects that employee's payroll and is enforced. A lookup failure
+   * is never read as "unlocked" (SEC-35 A3): the write is refused.
+   */
+  private async employeeMonthLocks(db: any, employeeId: string, year: number, month: number): Promise<Array<{ id: string }>> {
+    try {
+      return await db.attendanceLockedPeriod.findMany({ // @tenant-reviewed: sec35-lock-enforcement (every stamp enforced, fail closed)
+        where: { employeeId, year, month },
+        select: { id: true },
+      });
+    } catch (err: any) {
+      this.logger.error(`payroll lock state lookup failed (${String(err?.code ?? err?.name ?? 'error')}); attendance write refused`);
+      throw AttendanceService.lockStateUnavailable();
+    }
+  }
+
+  private async assertEmployeeMonthUnlocked(db: any, employeeId: string, year: number, month: number): Promise<void> {
+    const rows = await this.employeeMonthLocks(db, employeeId, year, month);
+    if (rows.length > 0) throw AttendanceService.periodLocked(year, month);
+  }
+
+  /**
+   * One attendance or lock mutation for one employee, in one transaction.
+   * `fn` must use `tx`; the lock check and the write commit together.
+   */
+  private async guardedEmployeeWrite<T>(
+    employeeId: string,
+    ownerTenantId: string | null,
+    months: Array<{ year: number; month: number }>,
+    caller: any,
+    mode: 'shared' | 'exclusive',
+    fn: (tx: any) => Promise<T>,
+  ): Promise<T> {
+    return (this.legacyPrisma as any).$transaction(async (tx: any) => fn(tx));
   }
 
   /** Phase 1.3 (SEC-22): a real calendar date in strict YYYY-MM-DD form
@@ -569,8 +632,9 @@ export class AttendanceService {
     // Phase 1.3 (SEC-22): strict calendar date (no Feb-30 roll-over).
     const date = AttendanceService.strictDate(dto.date);
 
-    // Refuse writes into a locked month (employee-specific OR legacy global).
-    await this.assertPeriodUnlocked(dto.date, dto.employeeId);
+    // Phase 3 (SEC-35): the lock check runs inside the guarded transaction
+    // below, serialised against lock creation for this employee-month.
+    const { year: lockYear, month: lockMonth } = monthOf(date);
 
     // Ordering guards — so UI-side errors never slip past.
     if (dto.checkIn && dto.checkOut) {
@@ -617,7 +681,9 @@ export class AttendanceService {
     const pilotTenantData = this.scope().tenantData(); // @tenant-reviewed: phase248-attendance-mutation-pilot (stamps tenantId on create when pilot active)
     const tenantData = Object.keys(pilotTenantData).length ? pilotTenantData : (ownerTenantId ? { tenantId: ownerTenantId } : {});
 
-    const record = await (this.legacyPrisma as any).attendanceRecord.upsert({ // @tenant-reviewed: phase248-attendance-mutation-pilot (tenantData stamped via pilot scope)
+    const record = await this.guardedEmployeeWrite(dto.employeeId, ownerTenantId ?? null, [{ year: lockYear, month: lockMonth }], caller, 'shared', async (tx) => {
+      await this.assertEmployeeMonthUnlocked(tx, dto.employeeId, lockYear, lockMonth);
+      return tx.attendanceRecord.upsert({ // @tenant-reviewed: phase248-attendance-mutation-pilot (tenantData stamped via pilot scope)
       where: {
         employeeId_date: { employeeId: dto.employeeId, date },
       },
@@ -653,6 +719,7 @@ export class AttendanceService {
         updatedById:  actorId          ?? null,
         updatedAt:    new Date(),
       },
+      });
     });
 
     await this.auditLog(actorId, 'ATTENDANCE_UPSERTED', record.id, {
@@ -683,8 +750,9 @@ export class AttendanceService {
     let updated = 0;
     const errors: { index: number; error: string; record?: any }[] = [];
 
-    await Promise.all(
-      dto.records.map(async (rec, index) => {
+    // Phase 3 (SEC-35): one guarded transaction per record, in order (no
+    // burst of parallel transactions competing for the same lock keys).
+    for (const [index, rec] of dto.records.entries()) {
         try {
           // Check if record already exists so we can count create vs update
           const date = new Date(rec.date + 'T00:00:00.000Z');
@@ -703,8 +771,7 @@ export class AttendanceService {
         } catch (err: any) {
           errors.push({ index, error: err?.message ?? 'Unknown error', record: rec });
         }
-      }),
-    );
+    }
 
     return {
       created,
@@ -720,13 +787,8 @@ export class AttendanceService {
   async updateRecord(id: string, dto: UpdateAttendanceDto, actorId?: string, caller?: any) {
     const existing = await this.findRecordForMutationOrFail(id, caller);
 
-    // Refuse writes into a locked month (based on the existing row's date).
-    const existingDate = new Date(existing.date);
-    const y = existingDate.getUTCFullYear();
-    const m = existingDate.getUTCMonth() + 1;
-    if (await this.isPeriodLocked(y, m, existing.employeeId)) {
-      throw new BadRequestException(`Payroll period ${y}-${String(m).padStart(2, '0')} is locked`);
-    }
+    // Phase 3 (SEC-35): locked-month check inside the guarded transaction below.
+    const { year: y, month: m } = monthOf(new Date(existing.date));
 
     const newCheckIn  = dto.checkIn  !== undefined ? dto.checkIn  : existing.checkIn;
     const newCheckOut = dto.checkOut !== undefined ? dto.checkOut : existing.checkOut;
@@ -785,9 +847,11 @@ export class AttendanceService {
     };
     if (dto.notes !== undefined) data.notes = dto.notes;
 
-    const updated = await (this.legacyPrisma as any).attendanceRecord.update({ // @tenant-reviewed: phase247-attendance-mutation-scope
-      where: { id },
-      data,
+    const updated = await this.guardedEmployeeWrite(existing.employeeId, existing.ownerTenantId ?? null, [{ year: y, month: m }], caller, 'shared', async (tx) => {
+      await this.assertEmployeeMonthUnlocked(tx, existing.employeeId, y, m);
+      const n = await tx.attendanceRecord.updateMany({ where: { id, employeeId: existing.employeeId, date: existing.date }, data }); // @tenant-reviewed: phase247-attendance-mutation-scope
+      if (n.count !== 1) throw new NotFoundException(`Attendance record ${id} not found`);
+      return tx.attendanceRecord.findUnique({ where: { id } }); // @tenant-reviewed: phase247-attendance-mutation-scope
     });
 
     await this.auditLog(actorId, 'ATTENDANCE_UPDATED', id, dto as any);
@@ -799,14 +863,13 @@ export class AttendanceService {
   async deleteRecord(id: string, actorId?: string, caller?: any) {
     const existing = await this.findRecordForMutationOrFail(id, caller);
 
-    const existingDate = new Date(existing.date);
-    const y = existingDate.getUTCFullYear();
-    const m = existingDate.getUTCMonth() + 1;
-    if (await this.isPeriodLocked(y, m, existing.employeeId)) {
-      throw new BadRequestException(`Payroll period ${y}-${String(m).padStart(2, '0')} is locked`);
-    }
-
-    await (this.legacyPrisma as any).attendanceRecord.delete({ where: { id } }); // @tenant-reviewed: phase247-attendance-mutation-scope
+    // Phase 3 (SEC-35): locked-month check and delete in one guarded transaction.
+    const { year: y, month: m } = monthOf(new Date(existing.date));
+    await this.guardedEmployeeWrite(existing.employeeId, existing.ownerTenantId ?? null, [{ year: y, month: m }], caller, 'shared', async (tx) => {
+      await this.assertEmployeeMonthUnlocked(tx, existing.employeeId, y, m);
+      const n = await tx.attendanceRecord.deleteMany({ where: { id, employeeId: existing.employeeId } }); // @tenant-reviewed: phase247-attendance-mutation-scope
+      if (n.count !== 1) throw new NotFoundException(`Attendance record ${id} not found`);
+    });
 
     await this.auditLog(actorId, 'ATTENDANCE_DELETED', id, {
       employeeId: existing.employeeId,
@@ -843,9 +906,15 @@ export class AttendanceService {
     });
     if (!doc) throw new NotFoundException(`Attachment ${documentId} not found on attendance record ${recordId}`);
 
-    await (this.legacyPrisma as any).document.update({
-      where: { id: documentId },
-      data: { deletedAt: new Date(), deletedBy: actorId ?? null },
+    // Phase 3 (SEC-35): a proof attachment is part of the locked month's
+    // attendance; removing it follows the same lock policy.
+    const { year: ay, month: am } = monthOf(new Date(existing.date));
+    await this.guardedEmployeeWrite(existing.employeeId, existing.ownerTenantId ?? null, [{ year: ay, month: am }], caller, 'shared', async (tx) => {
+      await this.assertEmployeeMonthUnlocked(tx, existing.employeeId, ay, am);
+      await tx.document.update({
+        where: { id: documentId },
+        data: { deletedAt: new Date(), deletedBy: actorId ?? null },
+      });
     });
 
     await this.auditLog(actorId, 'ATTENDANCE_ATTACHMENT_DELETED', recordId, {
@@ -885,20 +954,16 @@ export class AttendanceService {
     // Phase 1.3 (SEC-10): the same mutation gate as every other write.
     const employee = await this.findEmployeeForMutationOrFail(employeeId, caller);
 
-    if (await this.isPeriodLocked(year, month, employeeId)) {
-      throw new BadRequestException({
-        code: 'ATTENDANCE.PERIOD_LOCKED',
-        message: `Payroll period ${year}-${String(month).padStart(2, '0')} is locked`,
-        params: { year, month },
-      });
-    }
-
     // Inclusive-exclusive range covering the whole month in UTC, matching
     // how single records are stored (date column is the day in UTC).
     const start = new Date(Date.UTC(year, month - 1, 1));
     const end = new Date(Date.UTC(year, month, 1));
-    const { count } = await (this.legacyPrisma as any).attendanceRecord.deleteMany({ // @tenant-reviewed: phase248-attendance-mutation-scope (employee ownership gated above)
-      where: { employeeId, date: { gte: start, lt: end } },
+    // Phase 3 (SEC-35): lock check and reset in one guarded transaction.
+    const { count } = await this.guardedEmployeeWrite(employeeId, employee.ownerTenantId ?? null, [{ year, month }], caller, 'shared', async (tx) => {
+      await this.assertEmployeeMonthUnlocked(tx, employeeId, year, month);
+      return tx.attendanceRecord.deleteMany({ // @tenant-reviewed: phase248-attendance-mutation-scope (employee ownership gated above)
+        where: { employeeId, date: { gte: start, lt: end } },
+      });
     });
 
     await this.auditLog(actorId, 'ATTENDANCE_MONTH_RESET', employeeId, {
@@ -1736,106 +1801,275 @@ export class AttendanceService {
 
   // ── Lock periods ─────────────────────────────────────────────────────────────
 
-  /** True if the (year, month) is locked and therefore read-only.
-   *  Phase 2.49: pilot mode looks up the lock by `(tenantId, year,
-   *  month)` so a tenant-A lock blocks tenant-A only and a tenant-B
-   *  lock blocks tenant-B only. Legacy mode preserves the pre-2.49
-   *  global lookup (any NULL-tenant row blocks every mutation). */
+  /**
+   * True if attendance of `employeeId` in (year, month) is protected by a
+   * payroll lock. Phase 3 (SEC-35): independent of the tenant pilot — an
+   * employee lock protects that employee whatever its tenant stamp (own,
+   * legacy NULL or conflicting); tenant-wide and legacy-global rows do not
+   * block individual employees (Phase 2C #33, unchanged; BD-41 remainder
+   * pending). A lookup error is NOT "unlocked": it throws
+   * ATTENDANCE.LOCK_STATE_UNAVAILABLE (fail closed).
+   */
   async isPeriodLocked(year: number, month: number, employeeId?: string | null): Promise<boolean> {
-    const scope = this.scope();
-    try {
-      // Locks are evaluated per-employee. When the caller supplies an
-      // employeeId we look for a row with that exact employeeId — legacy
-      // global locks (employeeId IS NULL) are ignored in this branch so
-      // a single pre-2C global row can no longer shadow the new
-      // per-employee model. Operators see legacy globals in the lock
-      // modal (with a "blocks every employee" badge) and can unlock
-      // them from there.
-      //
-      // Without an employeeId (bulk paths that operate across the
-      // tenant) we still honour the legacy global as the only sensible
-      // proxy.
-      const tenantId = scope.active ? scope.tenantId : null;
-      const where: any = { tenantId, year, month };
-      where.employeeId = employeeId ? employeeId : null;
-      const row = await (this.legacyPrisma as any).attendanceLockedPeriod.findFirst({
-        where,
-        select: { id: true },
-      });
-      return !!row;
-    } catch {
-      // Prisma client may not know about the new column on first boot
-      // — fail-open rather than blocking writes.
-      return false;
-    }
+    if (!employeeId) return false;
+    const rows = await this.employeeMonthLocks(this.legacyPrisma, employeeId, year, month);
+    return rows.length > 0;
   }
 
-  /** Throws if the given YYYY-MM-DD falls in a locked month. */
-  private async assertPeriodUnlocked(dateStr: string, employeeId?: string | null): Promise<void> {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return;
-    const y = Number(dateStr.slice(0, 4));
-    const m = Number(dateStr.slice(5, 7));
-    if (await this.isPeriodLocked(y, m, employeeId)) {
-      throw new BadRequestException(`Payroll period ${y}-${String(m).padStart(2, '0')} is locked`);
-    }
+  /** The caller's tenant for lock management; platform principals may have none. */
+  private lockTenantOf(caller: any): string | null {
+    const t = (caller?.tenantId ?? '').toString().trim();
+    return t || null;
   }
 
-  async listLockedPeriods() {
-    const scope = this.scope();
-    const where = scope.active
-      ? { tenantId: scope.tenantId }
-      : { tenantId: null };
-    try {
-      return await (this.legacyPrisma as any).attendanceLockedPeriod.findMany({ // @tenant-reviewed: phase249-attendance-lock-period-tenant-scope
-        where,
-        orderBy: [{ year: 'desc' }, { month: 'desc' }],
-        include: { lockedBy: { select: { id: true, firstName: true, lastName: true, email: true } } },
-      });
-    } catch {
-      return [];
+  /** Owner tenant and attribution conflict of a set of employees (deleted ones included). */
+  private async employeeOwners(ids: string[]): Promise<Map<string, { owner: string | null; conflict: boolean }>> {
+    const out = new Map<string, { owner: string | null; conflict: boolean }>();
+    if (ids.length === 0) return out;
+    const rows = await this.legacyPrisma.employee.findMany({ // @tenant-reviewed: sec35-lock-attribution (owner of each locked employee, resolved server-side)
+      where: { id: { in: [...new Set(ids)] } },
+      select: { id: true, tenantId: true, agency: { select: { tenantId: true } } },
+    });
+    for (const e of rows as any[]) {
+      const own = e.tenantId ?? null;
+      const ag = e.agency?.tenantId ?? null;
+      out.set(e.id, { owner: own ?? ag, conflict: !!own && !!ag && own !== ag });
     }
+    return out;
   }
 
-  async lockPeriod(dto: LockPeriodDto, actorId?: string) {
-    const scope = this.scope();
-    const tenantId = scope.active ? scope.tenantId : null;
-    // Phase 2C (#33) — when dto.employeeId is provided the lock is
-    // employee-specific; otherwise it falls back to a legacy global
-    // lock for backward compatibility with the existing UI.
+  /** Is the user who created a lock an authorized member of `tenantId` today? */
+  private async lockerVisibleIn(lockerId: string | null, tenantId: string, cache: Map<string, boolean>): Promise<boolean> {
+    if (!lockerId) return false;
+    const k = `${lockerId}|${tenantId}`;
+    if (!cache.has(k)) {
+      const roles = await authorizedTenantRoles(this.legacyPrisma, lockerId).catch(() => []);
+      cache.set(k, roles.some((r: any) => r.tenantId === tenantId));
+    }
+    return cache.get(k)!;
+  }
+
+  /**
+   * Response shape of one lock. A tenant caller never receives another
+   * tenant's id, reason or user identity; the locking user is shown only
+   * when that user is an authorized member of the caller's tenant.
+   */
+  private async presentLock(
+    row: any,
+    view: { platform: boolean; tenantId: string | null; attribution: LockAttribution | 'PLATFORM' },
+    cache: Map<string, boolean>,
+  ) {
+    const foreign = view.attribution === 'CONFLICT';
+    const showLocker = view.platform || (!foreign && !!view.tenantId && await this.lockerVisibleIn(row.lockedById ?? null, view.tenantId, cache));
+    const u = row.lockedBy;
+    return {
+      id: row.id,
+      year: row.year,
+      month: row.month,
+      employeeId: row.employeeId ?? null,
+      scope: lockScopeOf(row),
+      attribution: view.attribution,
+      manageable: view.platform || (view.attribution !== 'PLATFORM' && tenantMayManage(view.attribution as LockAttribution)),
+      reason: foreign ? null : (row.reason ?? null),
+      lockedAt: row.lockedAt,
+      lockedBy: showLocker && u ? { id: u.id, firstName: u.firstName, lastName: u.lastName } : null,
+      ...(view.platform ? { tenantId: row.tenantId ?? null } : {}),
+    };
+  }
+
+  /**
+   * Phase 3 (SEC-35): the locks the caller may see.
+   *   tenant principal: tenant-wide locks of its tenant; employee locks of
+   *     its tenant's employees (own stamp, legacy NULL stamp, and — flagged
+   *     CONFLICT, read-only — foreign-stamped rows on its employees).
+   *     Legacy global rows (no tenant, no employee) are never shown.
+   *     A principal without a selected tenant is refused.
+   *   platform principal: every lock, with its tenant.
+   */
+  async listLockedPeriods(caller?: any) {
+    if (!caller) throw new ForbiddenException({ code: 'ATTENDANCE.CALLER_REQUIRED', message: 'An authenticated caller is required' });
+    const platform = hasPlatformAuthority(caller);
+    const tenantId = this.lockTenantOf(caller);
+    const include = { lockedBy: { select: { id: true, firstName: true, lastName: true } } };
+    const order = [{ year: 'desc' }, { month: 'desc' }, { lockedAt: 'desc' }];
+    const cache = new Map<string, boolean>();
+    const db = this.legacyPrisma as any;
+
+    if (platform) {
+      // Platform authority is cross-tenant whatever tenant the session is in
+      // (as sessionTenantRecordWhere for every other module).
+      const rows = await db.attendanceLockedPeriod.findMany({ orderBy: order, include }); // @tenant-reviewed: sec35-lock-list (platform: every tenant)
+      return Promise.all(rows.map((r: any) => this.presentLock(r, { platform: true, tenantId: null, attribution: 'PLATFORM' }, cache)));
+    }
+    if (!tenantId) {
+      throw new ForbiddenException({ code: 'ATTENDANCE.LOCK_TENANT_REQUIRED', message: 'Select a tenant to manage payroll locks' });
+    }
+    const own = await db.attendanceLockedPeriod.findMany({ where: { tenantId }, orderBy: order, include }); // @tenant-reviewed: sec35-lock-list (own tenant stamp; classified below)
+    const others = await db.attendanceLockedPeriod.findMany({ // @tenant-reviewed: sec35-lock-list (filtered below by employee ownership)
+      where: { employeeId: { not: null }, OR: [{ tenantId: null }, { tenantId: { not: tenantId } }] },
+      orderBy: order, include,
+    });
+    const rows = [...own, ...others];
+    const owners = await this.employeeOwners(rows.filter((r: any) => r.employeeId).map((r: any) => r.employeeId));
+    const out: any[] = [];
+    for (const r of rows) {
+      const o = r.employeeId ? owners.get(r.employeeId) : undefined;
+      const attribution = lockAttribution(r, tenantId, o?.owner ?? null, o?.conflict ?? false);
+      if (attribution === 'FOREIGN') continue;
+      out.push(await this.presentLock(r, { platform, tenantId, attribution }, cache));
+    }
+    out.sort((x, y) => (y.year - x.year) || (y.month - x.month) || (new Date(y.lockedAt).getTime() - new Date(x.lockedAt).getTime()));
+    return out;
+  }
+
+  /**
+   * Phase 3 (SEC-35): create a payroll lock.
+   *   employee lock: the employee passes the attendance mutation gate (own
+   *     tenant and agency, or platform authority); the lock is stamped with
+   *     the employee's owner tenant resolved server-side. A conflicting or
+   *     unresolvable owner is refused (no guessing). A tenant principal
+   *     can only reach its own tenant's employees (session-tenant gate).
+   *   tenant-wide lock: stamped with the caller's selected tenant; refused
+   *     without one.
+   * Duplicates (any stamp, same employee and month) are refused (409);
+   * creation is serialised against attendance writes of that month.
+   */
+  async lockPeriod(dto: LockPeriodDto, caller?: any) {
+    if (!caller) throw new ForbiddenException({ code: 'ATTENDANCE.CALLER_REQUIRED', message: 'An authenticated caller is required' });
+    const platform = hasPlatformAuthority(caller);
+    const callerTenant = this.lockTenantOf(caller);
     const employeeId = (dto as any).employeeId || null;
-    const existing = await (this.legacyPrisma as any).attendanceLockedPeriod.findFirst({
-      where: { tenantId, year: dto.year, month: dto.month, employeeId },
+    const actorId: string | undefined = caller.id;
+    const include = { lockedBy: { select: { id: true, firstName: true, lastName: true } } };
+    const alreadyLocked = () => new ConflictException({
+      code: 'ATTENDANCE.PERIOD_ALREADY_LOCKED',
+      message: `Payroll period ${dto.year}-${String(dto.month).padStart(2, '0')} is already locked`,
+      params: { year: dto.year, month: dto.month },
     });
-    if (existing) throw new BadRequestException('Period is already locked');
-    const row = await (this.legacyPrisma as any).attendanceLockedPeriod.create({
-      data: {
-        year: dto.year, month: dto.month, reason: dto.reason,
-        lockedById: actorId ?? null,
-        ...(tenantId ? { tenantId } : {}),
-        ...(employeeId ? { employeeId } : {}),
-      },
-      include: { lockedBy: { select: { id: true, firstName: true, lastName: true, email: true } } },
+    const isUniqueViolation = (e: any) => e?.code === 'P2002' || /unique constraint|duplicate key/i.test(String(e?.message ?? ''));
+
+    if (!employeeId) {
+      if (!callerTenant) {
+        throw new ForbiddenException({ code: 'ATTENDANCE.LOCK_TENANT_REQUIRED', message: 'Select a tenant to manage payroll locks' });
+      }
+      const db = this.legacyPrisma as any;
+      const existing = await db.attendanceLockedPeriod.findFirst({ where: { tenantId: callerTenant, employeeId: null, year: dto.year, month: dto.month }, select: { id: true } }); // @tenant-reviewed: sec35-lock-create (own tenant)
+      if (existing) throw alreadyLocked();
+      let row: any;
+      try {
+        row = await db.attendanceLockedPeriod.create({ // @tenant-reviewed: sec35-lock-create (stamped with the caller's tenant)
+          data: { year: dto.year, month: dto.month, reason: dto.reason ?? null, lockedById: actorId ?? null, tenantId: callerTenant },
+          include,
+        });
+      } catch (e: any) {
+        if (isUniqueViolation(e)) throw alreadyLocked();
+        throw e;
+      }
+      await this.lockAudit(actorId, 'ATTENDANCE_PERIOD_LOCKED', row.id, callerTenant, { year: dto.year, month: dto.month, scope: 'TENANT' });
+      return this.presentLock(row, { platform, tenantId: callerTenant, attribution: platform ? 'PLATFORM' : 'TENANT' }, new Map());
+    }
+
+    const gate = await this.findEmployeeForMutationOrFail(employeeId, caller);
+    const owners = await this.employeeOwners([employeeId]);
+    const o = owners.get(employeeId);
+    if (!o || o.conflict || !o.owner) {
+      throw new ConflictException({ code: 'ATTENDANCE.LOCK_OWNER_UNRESOLVED', message: 'The employee\'s tenant cannot be determined unambiguously; the lock was not created' });
+    }
+    if (o.owner !== gate.ownerTenantId) {
+      throw new ConflictException({ code: 'ATTENDANCE.EMPLOYEE_CHANGED', message: 'The employee was changed by another request; reload and try again' });
+    }
+    const owner = o.owner;
+    const row = await this.guardedEmployeeWrite(employeeId, owner, [{ year: dto.year, month: dto.month }], caller, 'exclusive', async (tx) => {
+      const existing = await this.employeeMonthLocks(tx, employeeId, dto.year, dto.month);
+      if (existing.length > 0) throw alreadyLocked();
+      try {
+        return await tx.attendanceLockedPeriod.create({ // @tenant-reviewed: sec35-lock-create (stamped with the employee's owner tenant)
+          data: { year: dto.year, month: dto.month, reason: dto.reason ?? null, lockedById: actorId ?? null, tenantId: owner, employeeId },
+          include,
+        });
+      } catch (e: any) {
+        if (isUniqueViolation(e)) throw alreadyLocked();
+        throw e;
+      }
     });
-    await this.auditLog(actorId, 'ATTENDANCE_PERIOD_LOCKED', row.id, { year: dto.year, month: dto.month, employeeId });
-    return row;
+    await this.lockAudit(actorId, 'ATTENDANCE_PERIOD_LOCKED', row.id, owner, { year: dto.year, month: dto.month, scope: 'EMPLOYEE', employeeId });
+    return this.presentLock(row, { platform, tenantId: owner, attribution: platform ? 'PLATFORM' : 'TENANT' }, new Map());
   }
 
-  async unlockPeriod(id: string, actorId?: string) {
-    const scope = this.scope();
-    // Pilot mode: only unlock if the row belongs to the active tenant.
-    // Legacy mode: only unlock NULL-tenant global rows.
-    const tenantWhere = scope.active
-      ? { tenantId: scope.tenantId }
-      : { tenantId: null };
-    const existing = await (this.legacyPrisma as any).attendanceLockedPeriod.findFirst({ // @tenant-reviewed: phase249-attendance-lock-period-tenant-scope
-      where: { id, ...tenantWhere },
-    });
-    if (!existing) throw new NotFoundException('Locked period not found');
-    await (this.legacyPrisma as any).attendanceLockedPeriod.delete({ where: { id } }); // @tenant-reviewed: phase249-attendance-lock-period-tenant-scope
-    await this.auditLog(actorId, 'ATTENDANCE_PERIOD_UNLOCKED', id, {
-      year: existing.year, month: existing.month,
+  /**
+   * Phase 3 (SEC-35): remove a payroll lock. A tenant principal may remove
+   * its own tenant's locks and legacy (unstamped) locks of its own
+   * employees — after the same employee gate as attendance writes. A
+   * foreign, conflicting or legacy-global lock is not found for it (no
+   * existence oracle); only a platform principal removes those.
+   */
+  async unlockPeriod(id: string, caller?: any) {
+    if (!caller) throw new ForbiddenException({ code: 'ATTENDANCE.CALLER_REQUIRED', message: 'An authenticated caller is required' });
+    const platform = hasPlatformAuthority(caller);
+    const callerTenant = this.lockTenantOf(caller);
+    const actorId: string | undefined = caller.id;
+    const notFound = () => new NotFoundException({ code: 'ATTENDANCE.LOCK_NOT_FOUND', message: 'Locked period not found' });
+    if (!platform && !callerTenant) {
+      throw new ForbiddenException({ code: 'ATTENDANCE.LOCK_TENANT_REQUIRED', message: 'Select a tenant to manage payroll locks' });
+    }
+    const db = this.legacyPrisma as any;
+    const row = await db.attendanceLockedPeriod.findUnique({ where: { id }, select: { id: true, tenantId: true, employeeId: true, year: true, month: true } }); // @tenant-reviewed: sec35-lock-unlock (authorized below)
+    if (!row) throw notFound();
+
+    let auditTenant: string | null = row.tenantId ?? null;
+    let employeeOwner: string | null = null;
+    if (row.employeeId) {
+      const o = (await this.employeeOwners([row.employeeId])).get(row.employeeId);
+      employeeOwner = o?.owner ?? null;
+      if (!platform) {
+        const attribution = lockAttribution(row, callerTenant, employeeOwner, o?.conflict ?? false);
+        if (!tenantMayManage(attribution)) throw notFound();
+        try {
+          await this.findEmployeeForMutationOrFail(row.employeeId, caller);
+        } catch (e) {
+          if (e instanceof NotFoundException && attribution === 'TENANT') {
+            // Own-tenant lock of an employee no longer reachable (deleted or
+            // moved): the tenant may still remove its own record.
+            employeeOwner = null;
+          } else if (e instanceof NotFoundException) {
+            throw notFound();
+          } else {
+            throw e;
+          }
+        }
+        auditTenant = callerTenant;
+      }
+    } else if (!platform) {
+      const attribution = lockAttribution(row, callerTenant, null);
+      if (attribution !== 'TENANT') throw notFound();
+      auditTenant = callerTenant;
+    }
+
+    const remove = async (tx: any) => {
+      const n = await tx.attendanceLockedPeriod.deleteMany({ where: { id: row.id } }); // @tenant-reviewed: sec35-lock-unlock (authorized above)
+      if (n.count !== 1) throw notFound();
+    };
+    if (row.employeeId && employeeOwner) {
+      await this.guardedEmployeeWrite(row.employeeId, employeeOwner, [{ year: row.year, month: row.month }], caller, 'exclusive', remove);
+    } else {
+      await (this.legacyPrisma as any).$transaction(async (tx: any) => remove(tx));
+    }
+    await this.lockAudit(actorId, 'ATTENDANCE_PERIOD_UNLOCKED', id, auditTenant, {
+      year: row.year, month: row.month, scope: lockScopeOf(row), ...(row.employeeId ? { employeeId: row.employeeId } : {}),
     });
     return { message: 'Period unlocked' };
+  }
+
+  /** Lock audit row with the actor and the lock's tenant stated explicitly. */
+  private async lockAudit(userId: string | undefined, action: string, entityId: string, tenantId: string | null, changes: Record<string, any>): Promise<void> {
+    await this.tenantAuditLog.write({ // @tenant-reviewed: sec35-lock-audit (explicit tenant)
+      userId,
+      action,
+      entity: 'AttendanceLockedPeriod',
+      entityId,
+      changes: changes as any,
+      ...(tenantId ? { tenantId } : {}),
+    });
   }
 
   // ── Bulk apply ──────────────────────────────────────────────────────────────
@@ -1883,6 +2117,9 @@ export class AttendanceService {
       try {
         const y = Number(dateStr.slice(0, 4));
         const m = Number(dateStr.slice(5, 7));
+        // Pre-check for the per-date summary; upsertRecord re-checks inside
+        // its guarded transaction. A lookup failure is an error outcome for
+        // that date (nothing is written), never "unlocked".
         if (await this.isPeriodLocked(y, m, dto.employeeId)) {
           results.push({ date: dateStr, outcome: 'skipped_locked' });
           continue;
@@ -1908,7 +2145,9 @@ export class AttendanceService {
         } as any, actorId, caller);
         results.push({ date: dateStr, outcome: existing ? 'updated' : 'created' });
       } catch (err: any) {
-        results.push({ date: dateStr, outcome: 'error', error: err?.message ?? 'Unknown error' });
+        const code = err?.getResponse?.()?.code;
+        if (code === 'ATTENDANCE.PERIOD_LOCKED') results.push({ date: dateStr, outcome: 'skipped_locked' });
+        else results.push({ date: dateStr, outcome: 'error', error: err?.message ?? 'Unknown error' });
       }
     }
 

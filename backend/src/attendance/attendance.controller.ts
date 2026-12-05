@@ -117,17 +117,20 @@ export class AttendanceController {
   @Get('locked-periods')
   @Roles(...READ_ROLES)
   @RequirePermission('attendance:read')
-  @ApiOperation({ summary: 'List all locked payroll periods (year/month)' })
-  listLockedPeriods() {
-    return this.attendanceService.listLockedPeriods();
+  @ApiOperation({ summary: 'List the payroll locks visible in the caller\'s tenant' })
+  listLockedPeriods(@CurrentUser() user: any) {
+    // Phase 3 (SEC-35): scoped to the verified principal, pilot-independent.
+    return this.attendanceService.listLockedPeriods(user);
   }
 
   @Post('locked-periods')
   @Roles(...LOCK_ROLES)
   @RequirePermission('attendance:create')
   @ApiOperation({ summary: 'Lock a (year, month) so attendance records in it cannot be edited' })
-  lockPeriod(@Body() dto: LockPeriodDto, @Request() req: any) {
-    return this.attendanceService.lockPeriod(dto, req.user?.id);
+  lockPeriod(@Body() dto: LockPeriodDto, @CurrentUser() user: any) {
+    // Phase 3 (SEC-35): the lock's tenant is resolved server-side from the
+    // employee (or the caller's selected tenant), never from the request.
+    return this.attendanceService.lockPeriod(dto, user);
   }
 
   @Delete('locked-periods/:id')
@@ -135,8 +138,8 @@ export class AttendanceController {
   @RequirePermission('attendance:delete')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Unlock a previously-locked payroll period' })
-  unlockPeriod(@Param('id') id: string, @Request() req: any) {
-    return this.attendanceService.unlockPeriod(id, req.user?.id);
+  unlockPeriod(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.attendanceService.unlockPeriod(id, user);
   }
 
   // PATCH /attendance/:id — update a record
