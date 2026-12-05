@@ -202,6 +202,9 @@ export class EmailService {
    * Acceptance by the provider is not delivery to the mailbox, and no
    * exactly-once guarantee is claimed.
    */
+  /** Phase 6 (R-4): provider request timeout. */
+  static readonly PROVIDER_TIMEOUT_MS = 30_000;
+
   private sendMail(to: string, subject: string, html: string): Promise<boolean> {
     if (!this.apiKey) {
       const preview = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().substring(0, 500);
@@ -246,6 +249,12 @@ export class EmailService {
       req.on('error', (err) => {
         this.logger.error(`Failed to send email to ${to}: ${err.message}`);
         resolve(false); // Graceful — never let email failure break main flow
+      });
+      // Phase 6 (R-4): a provider that does not answer is a failed attempt
+      // (retried by the outbox), never a worker blocked past its claim lease.
+      // A timed-out request may still have been accepted: at least once.
+      req.setTimeout(EmailService.PROVIDER_TIMEOUT_MS, () => {
+        req.destroy(new Error(`provider did not answer within ${EmailService.PROVIDER_TIMEOUT_MS} ms`));
       });
 
       req.write(payload);

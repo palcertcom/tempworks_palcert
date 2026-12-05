@@ -3,6 +3,7 @@ import { ModuleRef } from '@nestjs/core';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
 import { NotificationsService } from './notifications.service';
+import { DocumentDigestCron, DIGEST_OUTBOX_EVENT } from './document-digest.cron';
 import { metaFor, type NotifEventKey } from './notification-events';
 import { randomUUID } from 'node:crypto';
 import {
@@ -56,6 +57,13 @@ export class NotificationEmailWorker implements OnModuleInit, OnModuleDestroy {
     private readonly moduleRef: ModuleRef,
   ) {}
 
+  private digestCache: DocumentDigestCron | null = null;
+  private getDigest(): DocumentDigestCron | null {
+    if (this.digestCache) return this.digestCache;
+    try { this.digestCache = this.moduleRef.get(DocumentDigestCron, { strict: false }); } catch { this.digestCache = null; }
+    return this.digestCache;
+  }
+
   /** Late-bound to avoid a constructor cycle (NotificationsService is
    *  in the same module). Resolved once and cached. */
   private notificationsCache: NotificationsService | null = null;
@@ -89,6 +97,8 @@ export class NotificationEmailWorker implements OnModuleInit, OnModuleDestroy {
 
   /** Phase 5: the injected clock (tests replace it; no real timer is needed). */
   clock: Clock = systemClock;
+  /** Phase 6 (R-4): back-off before a scheduled-digest message is retried. */
+  static readonly DIGEST_RETRY_MS = 15 * 60_000;
   /** A SENDING row whose claim is older than this is recovered (the worker that claimed it died). */
   static readonly CLAIM_LEASE_MS = 10 * 60_000;
 
@@ -124,6 +134,7 @@ export class NotificationEmailWorker implements OnModuleInit, OnModuleDestroy {
     const now = opts.now ?? this.clock.now();
     try {
       out.recovered = await this.recoverExpiredClaims(now);
+      await this.reconcileDigestItems(now);
       const token = randomUUID();
       const rows = await this.prisma.$queryRawUnsafe<Array<{
         id: string; tenantId: string | null; userId: string; email: string; name: string | null;
@@ -156,12 +167,24 @@ export class NotificationEmailWorker implements OnModuleInit, OnModuleDestroy {
 
       const notifications = this.getNotifications();
       // Conditional on our claim: false when the claim was recovered meanwhile.
-      const settle = async (id: string, set: string, params: unknown[]) => {
-        const n = await this.prisma.$executeRawUnsafe(
-          `UPDATE "notification_email_outbox" SET ${set}, "claimedAt" = NULL, "claimToken" = NULL
-            WHERE id = $1 AND "claimToken" = $2 AND "status" = 'SENDING'`,
-          id, token, ...params,
-        );
+      // Phase 6 (R-4): a scheduled-digest row settles its reminder items in
+      // the SAME transaction (SENT only with the transport's acceptance).
+      const settle = async (id: string, set: string, params: unknown[], items?: { status: 'SENT' | 'CANCELLED' | 'FAILED' | 'KEEP'; reason?: string | null }) => {
+        const n = await this.prisma.$transaction(async (tx: any) => {
+          const m = await tx.$executeRawUnsafe(
+            `UPDATE "notification_email_outbox" SET ${set}, "claimedAt" = NULL, "claimToken" = NULL
+              WHERE id = $1 AND "claimToken" = $2 AND "status" = 'SENDING'`,
+            id, token, ...params,
+          );
+          if (m && items && items.status !== 'KEEP') {
+            await tx.$executeRawUnsafe(
+              `UPDATE "notification_digest_items" SET "status" = $2, "settledAt" = $3,
+                      "cancelReason" = CASE WHEN $2 = 'CANCELLED' THEN $4 ELSE "cancelReason" END
+                WHERE "outboxId" = $1 AND "status" = 'QUEUED'`,
+              String(id), items.status, now, items.reason ?? 'CANCELLED');
+          }
+          return m;
+        });
         if (!n) this.logger.warn(`outbox row ${id}: claim lost before settling`);
         return n > 0;
       };
@@ -181,6 +204,28 @@ export class NotificationEmailWorker implements OnModuleInit, OnModuleDestroy {
           const until = isWeekendDeferrable(cls) ? weekendDeferralUntil(now) : null;
           if (until) {
             if (await settle(row.id, `"status" = 'PENDING', "notBefore" = $3, "deferredReason" = 'WEEKEND'`, [until])) out.deferred += 1;
+            continue;
+          }
+          // Phase 6 (R-4): a scheduled digest message — its items are revalidated one by one.
+          if (row.eventType === DIGEST_OUTBOX_EVENT) {
+            const digest = this.getDigest();
+            if (!digest) throw new Error('digest service unavailable for revalidation');
+            const prep = await digest.prepareDigestDelivery(row, token, now);
+            if (prep.ok !== true) {
+              const reason = (prep as { reason: string }).reason;
+              if (await settle(row.id, `"status" = 'CANCELLED', "lastError" = $3`, [`not delivered: ${reason}`], { status: 'CANCELLED', reason })) out.cancelled += 1;
+              continue;
+            }
+            const marked = await this.prisma.$executeRawUnsafe(
+              `UPDATE "notification_email_outbox" SET "attemptCount" = "attemptCount" + 1, "lastAttemptAt" = $3
+                WHERE id = $1 AND "claimToken" = $2 AND "status" = 'SENDING'`,
+              row.id, token, now,
+            );
+            if (!marked) continue; // claim lost
+            row.attemptCount += 1;
+            const accepted = await digest.sendPreparedDigest(row.email, prep);
+            if (accepted === false) throw new Error('the email transport did not accept the message');
+            if (await settle(row.id, `"status" = 'SENT', "sentAt" = $3, "lastError" = NULL`, [now], { status: 'SENT' })) out.sent += 1;
             continue;
           }
           // Revalidation before delivery — an error is never permission.
@@ -219,7 +264,13 @@ export class NotificationEmailWorker implements OnModuleInit, OnModuleDestroy {
           if (await settle(row.id, `"status" = 'SENT', "sentAt" = $3, "lastError" = NULL`, [now])) out.sent += 1;
         } catch (e) {
           const reachedMax = row.attemptCount >= NotificationEmailWorker.MAX_ATTEMPTS;
-          await settle(row.id, `"status" = $3, "lastError" = $4`, [reachedMax ? 'FAILED' : 'PENDING', String((e as Error)?.message ?? e).slice(0, 1000)]);
+          // Phase 6 (R-4): a scheduled-digest message is retried after a
+          // back-off (it carries many reminders; a provider outage or an
+          // unreadable preference is not retried in a tight loop).
+          const backoff = row.eventType === DIGEST_OUTBOX_EVENT && !reachedMax ? new Date(now.getTime() + NotificationEmailWorker.DIGEST_RETRY_MS) : null;
+          await settle(row.id, `"status" = $3, "lastError" = $4, "notBefore" = COALESCE($5::timestamp, "notBefore")`,
+            [reachedMax ? 'FAILED' : 'PENDING', String((e as Error)?.message ?? e).slice(0, 1000), backoff],
+            { status: reachedMax ? 'FAILED' : 'KEEP' });
           out.failed += 1;
         }
       }
@@ -234,6 +285,29 @@ export class NotificationEmailWorker implements OnModuleInit, OnModuleDestroy {
       this.logger.log(`drain pass: ${JSON.stringify(out)}`);
     }
     return out;
+  }
+
+  /**
+   * Phase 6 (R-4) — reconciliation: a digest item still QUEUED on an outbox
+   * row that is already terminal (settled by an older build, or recovered
+   * to FAILED) takes that row's outcome. Idempotent.
+   */
+  async reconcileDigestItems(now: Date): Promise<number> {
+    try {
+      return await this.prisma.$executeRawUnsafe(
+        `UPDATE "notification_digest_items" i
+            SET "status" = CASE o."status" WHEN 'SENT' THEN 'SENT' WHEN 'FAILED' THEN 'FAILED' ELSE 'CANCELLED' END,
+                "cancelReason" = CASE WHEN o."status" IN ('SENT', 'FAILED') THEN i."cancelReason" ELSE COALESCE(o."lastError", 'OUTBOX_' || o."status") END,
+                "settledAt" = $1
+           FROM "notification_email_outbox" o
+          WHERE i."status" = 'QUEUED' AND o.id::text = i."outboxId"
+            AND o."status" IN ('SENT', 'FAILED', 'CANCELLED', 'SKIPPED_DIGEST')`,
+        now,
+      );
+    } catch (e) {
+      this.logger.warn(`digest item reconciliation failed: ${(e as Error)?.message}`);
+      return 0;
+    }
   }
 
   /** Recover SENDING rows whose claim lease expired (crashed worker). */

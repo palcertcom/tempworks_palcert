@@ -25,6 +25,7 @@ import {
   parseStoredReminderDays, GLOBAL_REMINDER_DAYS_KEY, MAX_REMINDER_DAY, eventClassOf, emailNotBefore,
 } from './delivery-policy';
 import { zonedDayStart } from '../documents/document-expiry';
+import { documentReminderSubject, dueDocumentReminder, lifecycleOf } from './document-reminder-eligibility';
 
 /**
  * Phase 2.10 — fourth tenant-scoped TenantPrisma pilot.
@@ -711,6 +712,28 @@ export class NotificationsService {
   }
 
   /**
+   * Phase 6 (REV-066) — the per-event channel preference as a decision that
+   * distinguishes an explicit opt-out from an unreadable preference:
+   *   YES      the effective matrix enables the channel for this event;
+   *   NO       it is explicitly (or by default) disabled — a permanent
+   *            decision for this delivery;
+   *   UNKNOWN  the preference could not be read (database error, malformed
+   *            stored matrix). Never permission to deliver, and never a
+   *            reason to consume a reminder: the caller retries later.
+   */
+  async channelDecision(userId: string, event: string, channel: 'in_app' | 'email'): Promise<'YES' | 'NO' | 'UNKNOWN'> {
+    try {
+      const matrix = await this.resolveEffectiveMatrix(userId, true);
+      const slot = (matrix as any)[event] ?? (getDefaultPrefs() as any)[event];
+      if (!slot) return 'NO';
+      return slot[channel] === true ? 'YES' : 'NO';
+    } catch (e) {
+      this.logger.warn(`preference unreadable for ${userId}/${event}/${channel}: ${(e as Error)?.message}`);
+      return 'UNKNOWN';
+    }
+  }
+
+  /**
    * Three-tier matrix resolver. Each cell (event-key, channel) reads
    * the first non-undefined value out of:
    *   1. user-saved matrix      (Partial<UserNotifPrefs>)
@@ -998,6 +1021,7 @@ export class NotificationsService {
   async revalidateOutboxDelivery(row: {
     userId: string; email: string; tenantId: string | null; eventType: string;
     relatedEntity: string | null; relatedEntityId: string | null; documentId: string | null; eventClass: string | null;
+    params?: any;
   }): Promise<{ ok: true } | { ok: false; reason: string }> {
     const db = this.legacyPrisma;
     try {
@@ -1022,6 +1046,17 @@ export class NotificationsService {
         const d = await db.document.findUnique({ where: { id: row.documentId }, select: { deletedAt: true, archivedAt: true, notificationsMutedAt: true } });
         if (!d || d.deletedAt) return { ok: false, reason: 'DOCUMENT_INELIGIBLE' };
         if (row.eventClass === 'EXPIRY' && (d.archivedAt || d.notificationsMutedAt)) return { ok: false, reason: 'DOCUMENT_INELIGIBLE' };
+        // Phase 6 (REV-070): the document must still belong to the row's tenant.
+        const full = await db.document.findUnique({ where: { id: row.documentId }, select: { id: true, tenantId: true, entityType: true, entityId: true, deletedAt: true } });
+        const owners = full ? await this.reminderOwners(db, [full]) : new Map();
+        const subj = full ? documentReminderSubject({ ...full, archivedAt: null, notificationsMutedAt: null } as any, owners.get(`${full.entityType}:${full.entityId}`)) : null;
+        if (!subj || !subj.ok || subj.tenantId !== row.tenantId) return { ok: false, reason: 'DOCUMENT_INELIGIBLE' };
+      }
+      // Phase 6 (R-3): a subject reminder must still be about a live, unchanged subject for this recipient.
+      const p = typeof row.params === 'string' ? JSON.parse(row.params) : row.params;
+      if (p && typeof p.subjectType === 'string') {
+        const ok = await this.subjectStillValid(db, { subjectType: p.subjectType, subjectId: String(p.subjectId ?? ''), lifecycle: String(p.lifecycle ?? ''), event: row.eventType, userId: row.userId });
+        if (!ok) return { ok: false, reason: 'SUBJECT_INELIGIBLE' };
       }
       return { ok: true };
     } catch (e) {
@@ -1939,7 +1974,7 @@ export class NotificationsService {
    *   Email      these events are digest-only: their email is the daily
    *              digest, never a per-row email.
    */
-  async checkDocumentExpiry(opts: { now?: Date } = {}): Promise<{ scanned: number; emitted: number; batches: number }> {
+  async checkDocumentExpiry(opts: { now?: Date } = {}): Promise<{ scanned: number; emitted: number; batches: number; ineligible: number }> {
     const tid = this.narrowingTenantId();
     const now = opts.now ?? this.clock.now();
     const globalDays = await this.readGlobalReminderDays();
@@ -1948,7 +1983,7 @@ export class NotificationsService {
     const horizon = zonedDayStart(now, maxHorizon + 1);
 
     let cursor: string | null = null;
-    let scanned = 0, emitted = 0, batches = 0;
+    let scanned = 0, emitted = 0, batches = 0, ineligible = 0;
     for (;;) {
       const docs: any[] = await this.legacyPrisma.document.findMany({
         where: {
@@ -1963,6 +1998,7 @@ export class NotificationsService {
         select: {
           id: true, docId: true, name: true, expiryDate: true, status: true,
           uploadedById: true, entityType: true, entityId: true, tenantId: true,
+          deletedAt: true, archivedAt: true, notificationsMutedAt: true,
           documentType: { select: { name: true, expiryReminderDays: true } },
         },
         orderBy: { id: 'asc' },
@@ -1971,10 +2007,14 @@ export class NotificationsService {
       if (!docs.length) break;
       batches += 1;
       cursor = docs[docs.length - 1].id;
+      // Phase 6 (REV-070): the owners of the batch, read once (bounded).
+      const owners = await this.reminderOwners(this.legacyPrisma, docs);
       for (const doc of docs) {
         scanned += 1;
         try {
-          emitted += await this.emitDocumentExpiry(doc, now, globalDays);
+          const subject = documentReminderSubject(doc, owners.get(`${doc.entityType}:${doc.entityId}`));
+          if (!subject.ok) { ineligible += 1; continue; }
+          emitted += await this.emitDocumentExpiry(doc, subject.tenantId, now, globalDays);
         } catch (e) {
           this.logger.warn(`document-expiry emit failed (${doc.id}): ${(e as Error)?.message}`);
         }
@@ -1982,26 +2022,54 @@ export class NotificationsService {
       if (docs.length < NotificationsService.DOC_SCAN_BATCH) break;
     }
     if (emitted > 0) this.logger.log(`[document-expiry] emitted ${emitted} notification(s) over ${scanned} document(s)`);
-    return { scanned, emitted, batches };
+    return { scanned, emitted, batches, ineligible };
+  }
+
+  /** Owners (employee / applicant) of a batch of documents, keyed `${entityType}:${entityId}`. */
+  async reminderOwners(db: any, docs: Array<{ entityType?: string | null; entityId?: string | null }>): Promise<Map<string, any>> {
+    const sel = { id: true, firstName: true, lastName: true, tenantId: true, deletedAt: true, agency: { select: { name: true, tenantId: true } } };
+    const ids = (kind: string) => Array.from(new Set(docs.filter((d) => d.entityType === kind && d.entityId).map((d) => String(d.entityId))));
+    const [emps, apps] = await Promise.all([
+      ids('EMPLOYEE').length ? db.employee.findMany({ where: { id: { in: ids('EMPLOYEE') } }, select: sel }) : [],
+      ids('APPLICANT').length ? db.applicant.findMany({ where: { id: { in: ids('APPLICANT') } }, select: sel }) : [],
+    ]);
+    const out = new Map<string, any>();
+    for (const e of emps as any[]) out.set(`EMPLOYEE:${e.id}`, e);
+    for (const a of apps as any[]) out.set(`APPLICANT:${a.id}`, a);
+    return out;
+  }
+
+  /**
+   * Phase 6 (REV-070) — re-read a document and its owner INSIDE a
+   * transaction (FOR SHARE on the document) and decide whether it is still
+   * the same reminder subject: same authoritative tenant, same expiry
+   * lifecycle, not deleted / archived / muted.
+   */
+  async documentStillReminderSubject(tx: any, documentId: string, expect: { tenantId: string; lifecycle: string }): Promise<boolean> {
+    const rows: any[] = await tx.$queryRawUnsafe(
+      `SELECT id, status::text AS status, "expiryDate", "tenantId", "entityType"::text AS "entityType", "entityId",
+              "deletedAt", "archivedAt", "notificationsMutedAt"
+         FROM "documents" WHERE id = $1 FOR SHARE`, documentId);
+    const doc = rows[0];
+    if (!doc) return false;
+    const owners = await this.reminderOwners(tx, [doc]);
+    const subject = documentReminderSubject(doc, owners.get(`${doc.entityType}:${doc.entityId}`));
+    return subject.ok && subject.tenantId === expect.tenantId && lifecycleOf(doc.expiryDate) === expect.lifecycle;
   }
 
   /** One document: decide the due notice, resolve the audience, emit once per recipient. */
-  private async emitDocumentExpiry(doc: any, now: Date, globalDays: number[] | null): Promise<number> {
-    const daysLeft = calendarDaysUntil(doc.expiryDate, now);
-    const expired = daysLeft < 0 || doc.status === 'EXPIRED';
-    let event: NotifEventKey; let interval: number;
-    if (expired) {
-      event = NOTIF_EVENTS.DOCUMENT_EXPIRED; interval = 0;
-    } else {
-      const due = dueInterval(daysLeft, effectiveReminderDays(doc.documentType?.expiryReminderDays, globalDays));
-      if (due == null) return 0;
-      event = NOTIF_EVENTS.DOCUMENT_EXPIRING_SOON; interval = due;
-    }
+  private async emitDocumentExpiry(doc: any, subjectTenant: string, now: Date, globalDays: number[] | null): Promise<number> {
+    const due = dueDocumentReminder(doc, now, globalDays, { includeRejected: false });
+    if (!due) return 0;
+    const { event, interval, lifecycle, daysLeft } = due as { event: NotifEventKey; interval: number; lifecycle: string; daysLeft: number };
+    const expired = event === NOTIF_EVENTS.DOCUMENT_EXPIRED;
     const relatedEntity = doc.entityType as string;
     const { recipients, tenantId } = await this.resolveAudience({
       roles: NotificationsService.DOC_NOTIFY_ROLES_FOR_SCAN, uploaderId: doc.uploadedById || undefined,
       eventKey: event, relatedEntity, relatedEntityId: doc.entityId,
     });
+    // REV-070: the audience tenant must be the document's authoritative tenant.
+    if (!tenantId || tenantId !== subjectTenant) return 0;
     const params: Record<string, unknown> = {
       documentName: doc.name, docId: doc.docId, documentId: doc.id,
       documentType: doc.documentType?.name ?? null,
@@ -2016,15 +2084,17 @@ export class NotificationsService {
     const titleKey = expired ? 'events.documentExpired.title' : 'events.documentExpiringSoon.title';
     const messageKey = expired ? 'events.documentExpired.body' : 'events.documentExpiringSoon.body';
     const type = (EVENT_TO_TYPE[event] || 'INFO') as NotificationType;
-    const lifecycle = bratislavaDate(doc.expiryDate);
     let n = 0;
     for (const userId of recipients) {
-      if (!(await this.userWantsChannel(userId, event, 'in_app'))) continue;
+      // REV-066: an unreadable preference is not consumed — retried at the next scan.
+      if ((await this.channelDecision(userId, event, 'in_app')) !== 'YES') continue;
       const created = await this.withLedgerClaim(
         { tenantId, userId, documentId: doc.id, lifecycle, event, intervalDays: interval, channel: 'IN_APP' },
         async (tx) => {
+          // REV-070: eligibility re-checked in the creating transaction.
+          if (!(await this.documentStillReminderSubject(tx, doc.id, { tenantId, lifecycle }))) throw new ReminderIneligible('document no longer eligible');
           await tx.notification.create({ data: {
-            userId, title, message, titleKey, messageKey, params: params as any, type, channel: 'in_app',
+            userId, title, message, titleKey, messageKey, params: params as any, type, channel: 'in_app', eventType: event,
             relatedEntity, relatedEntityId: doc.entityId, ...(tenantId ? { tenantId } : {}),
           } });
         },
@@ -2034,336 +2104,328 @@ export class NotificationsService {
     return n;
   }
 
-  // ── Pipeline stage SLA tiers ─────────────────────────────────────────────
+  // ── Subject reminders on the durable ledger (Phase 6, R-3) ───────────────
   //
-  // Spec §4.11.2 — Workflow Pipeline: "Stage deadline approaching".
-  // Each stage may carry an slaHours value; the per-candidate progress
-  // row stamps slaDeadline = enteredAt + slaHours. Mirrors the
-  // document-expiry pattern from Stage 5: two tiers, dedup by tier
-  // via raw SQL on params->>'tierHours', smallest-unfired-tier wins
-  // per scan.
+  // Contract expiry and workflow deadline reminders used to look for an
+  // earlier notification row (`params->>'tierDays'` …) before emitting —
+  // a probe that never matched the rows the fan-out actually wrote (they
+  // carry no eventType), so every scan could repeat them. They now use
+  // notification_subject_ledger exactly like document reminders use
+  // notification_dedup_ledger: one row per (tenant, recipient, subject,
+  // lifecycle, event, interval, channel), claimed in the transaction that
+  // creates the in-app row or queues the e-mail; a rollback (error,
+  // ineligible subject) releases the claim so it is retried.
 
-  private static readonly PIPELINE_SLA_TIERS_HOURS = [24, 4] as const;
+  private static readonly SUBJECT_SCAN_BATCH = 500;
 
-  /** Probe: was this (progress, tier) pair already notified? */
-  private async wasPipelineDeadlineNotified(
-    progressId: string,
-    tierHours: number,
-    tenantId: string | null,
+  /**
+   * Claim one subject-ledger key and, only when the claim is new, run
+   * `effect` in the same transaction. false = already claimed, or the
+   * effect refused (ReminderIneligible) and the claim was rolled back.
+   */
+  async withSubjectLedgerClaim(
+    key: { tenantId: string | null; userId: string; subjectType: string; subjectId: string; lifecycle: string; event: string; interval: number; channel: 'IN_APP' | 'EMAIL' },
+    effect: (tx: any, ledgerId: string) => Promise<void>,
   ): Promise<boolean> {
     try {
-      const rows = await this.legacyPrisma.$queryRawUnsafe<{ exists: boolean }[]>(
-        `SELECT EXISTS(
-           SELECT 1 FROM "notifications"
-            WHERE "relatedEntityId" = $1
-              AND "eventType" = 'PIPELINE_DEADLINE_NEAR'
-              AND "deletedAt" IS NULL
-              AND ("params"->>'tierHours') = $2
-              AND ($3::text IS NULL OR "tenantId" = $3::text)
-            LIMIT 1
-         ) AS "exists"`,
-        progressId,
-        String(tierHours),
-        tenantId,
-      );
-      return !!rows?.[0]?.exists;
+      return await this.legacyPrisma.$transaction(async (tx: any) => {
+        const claimed = await tx.$queryRawUnsafe(
+          `INSERT INTO "notification_subject_ledger"
+              ("id","tenantKey","recipientUserId","subjectType","subjectId","lifecycle","eventType","interval","channel")
+            VALUES (gen_random_uuid()::text, $1, $2, $3, $4, $5, $6, $7, $8)
+            ON CONFLICT ("tenantKey", "recipientUserId", "subjectType", "subjectId", "lifecycle", "eventType", "interval", "channel") DO NOTHING
+            RETURNING "id"`,
+          key.tenantId ?? 'PLATFORM', key.userId, key.subjectType, key.subjectId, key.lifecycle, key.event, key.interval, key.channel,
+        ) as Array<{ id: string }>;
+        if (!claimed.length) return false;
+        await effect(tx, claimed[0].id);
+        return true;
+      });
     } catch (e) {
-      this.logger.warn(`wasPipelineDeadlineNotified probe failed: ${(e as Error)?.message}`);
-      return false;
+      if (e instanceof ReminderIneligible) return false;
+      throw e;
     }
   }
 
+  /** Insert one outbox row inside `tx` (the caller holds the ledger claim). Returns its id. */
+  async insertOutboxInTx(tx: any, row: {
+    tenantId: string | null; userId: string; event: string; title: string; message: string;
+    relatedEntity?: string | null; relatedEntityId?: string | null; params?: Record<string, unknown> | null;
+  }): Promise<string> {
+    const u = await tx.user.findUnique({ where: { id: row.userId }, select: { email: true, firstName: true, lastName: true, preferredLanguage: true } });
+    if (!u?.email) throw new ReminderIneligible('recipient has no e-mail address');
+    const eventClass = eventClassOf(row.event);
+    const at = this.clock.now();
+    const deferral = emailNotBefore(eventClass, at);
+    const notBefore = deferral ?? at; // due from the moment it was queued
+    const r = await tx.$queryRawUnsafe(
+      `INSERT INTO "notification_email_outbox"
+          ("tenantId","userId","email","name","eventType","title","message","locale","relatedEntity","relatedEntityId","params","status","eventClass","notBefore","deferredReason")
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,'PENDING',$12,$13,$14) RETURNING id::text AS id`,
+      row.tenantId, row.userId, u.email, `${u.firstName ?? ''} ${u.lastName ?? ''}`.trim() || u.email, row.event, row.title, row.message,
+      (u as any).preferredLanguage ?? 'en', row.relatedEntity ?? null, row.relatedEntityId ?? null,
+      row.params ? JSON.stringify(row.params) : null, eventClass, notBefore, deferral ? 'WEEKEND' : null,
+    ) as Array<{ id: string }>;
+    return r[0].id;
+  }
+
   /**
-   * Scan active stage-progress rows whose slaDeadline falls inside the
-   * widest tier (24h) and emit PIPELINE_DEADLINE_NEAR to the stage's
-   * RESPONSIBLE assignees, once per (progress, tier).
-   *
-   * Audience: the stage's responsibles (mirrors the in-flow emission
-   * pattern used by Stage 3 — same group already gets STAGE_ENTERED
-   * for the same candidate, so the recipients are consistent).
-   *
-   * Tenant scoping:
-   *   - In tenant-aware mode we narrow by the active ALS tenant via
-   *     the join through CandidateWorkflowAssignment.tenantId.
-   *   - In legacy mode we run cross-tenant; recipient resolution
-   *     still respects each notification's tenantId stamp.
+   * Phase 6 — subject validators: is this reminder still about a live,
+   * unchanged subject, for this recipient? Used in the claiming transaction
+   * and again by the outbox worker immediately before delivery.
+   * Registered per subject type (TW-019 / TW-020 add theirs).
    */
-  async checkPipelineDeadlines(): Promise<void> {
+  private readonly subjectValidators = new Map<string, (db: any, s: { subjectId: string; lifecycle: string; event: string; userId: string }) => Promise<boolean>>([
+    ['CONTRACT', async (db, s) => {
+      const r: any[] = await db.$queryRawUnsafe(`SELECT "deletedAt", "contractEndDate", status::text AS status FROM "employees" WHERE id = $1`, s.subjectId);
+      const e = r[0];
+      if (!e || e.deletedAt || !e.contractEndDate) return false;
+      if (new Date(e.contractEndDate).toISOString() !== s.lifecycle) return false;
+      if (s.event === NOTIF_EVENTS.EMPLOYEE_CONTRACT_ENDED && e.status === 'TERMINATED') return false;
+      return true;
+    }],
+    ['WORKFLOW_PROGRESS', async (db, s) => {
+      const r: any[] = await db.$queryRawUnsafe(
+        `SELECT p.status::text AS status, p."slaDeadline", p."stageId", a.status::text AS "assignmentStatus",
+                EXISTS (SELECT 1 FROM "workflow_stage_users" su WHERE su."stageId" = p."stageId" AND su."userId" = $2 AND su."role" = 'RESPONSIBLE') AS responsible
+           FROM "candidate_stage_progress" p JOIN "candidate_workflow_assignments" a ON a.id = p."assignmentId" WHERE p.id = $1`, s.subjectId, s.userId);
+      const p = r[0];
+      if (!p || !['IN_PROGRESS', 'ACTIVE'].includes(p.status) || p.assignmentStatus !== 'ACTIVE' || !p.slaDeadline) return false;
+      return new Date(p.slaDeadline).toISOString() === s.lifecycle && p.responsible === true;
+    }],
+  ]);
+
+  registerSubjectValidator(subjectType: string, fn: (db: any, s: { subjectId: string; lifecycle: string; event: string; userId: string }) => Promise<boolean>): void {
+    this.subjectValidators.set(subjectType, fn);
+  }
+
+  async subjectStillValid(db: any, s: { subjectType: string; subjectId: string; lifecycle: string; event: string; userId: string }): Promise<boolean> {
+    const fn = this.subjectValidators.get(s.subjectType);
+    return fn ? fn(db, s) : false;
+  }
+
+  /**
+   * Emit one subject reminder to its audience: per recipient and channel,
+   * one ledger claim; the in-app row / the outbox row is written in the
+   * claiming transaction after the subject was re-validated there. An
+   * unreadable preference consumes nothing (retried at the next scan).
+   * `legacy` (cut-over only): a recipient who already holds an equivalent
+   * pre-ledger notification is recorded as satisfied, not notified again.
+   */
+  async emitSubjectReminder(o: {
+    subjectType: string; subjectId: string; lifecycle: string; event: NotifEventKey; interval: number;
+    roles?: string[]; userIds?: string[]; relatedEntity: string; relatedEntityId: string;
+    title: string; message: string; i18n: { titleKey: string; messageKey: string; params: Record<string, unknown> };
+    legacy?: (tx: any, userId: string) => Promise<boolean>;
+  }): Promise<{ inApp: number; email: number }> {
+    this.assertTenantForFanout('emitSubjectReminder');
+    const { recipients, tenantId } = await this.resolveAudience({
+      roles: o.roles, userIds: o.userIds, eventKey: o.event, relatedEntity: o.relatedEntity, relatedEntityId: o.relatedEntityId,
+    });
+    const out = { inApp: 0, email: 0 };
+    let digestOnly = false;
+    try { digestOnly = !!metaFor(o.event).digestOnly; } catch { digestOnly = false; }
+    const type = (EVENT_TO_TYPE[o.event] || 'INFO') as NotificationType;
+    const params = { ...o.i18n.params, subjectType: o.subjectType, subjectId: o.subjectId, lifecycle: o.lifecycle };
+    for (const userId of recipients) {
+      const key = { tenantId, userId, subjectType: o.subjectType, subjectId: o.subjectId, lifecycle: o.lifecycle, event: o.event, interval: o.interval };
+      const still = (tx: any) => this.subjectStillValid(tx, { subjectType: o.subjectType, subjectId: o.subjectId, lifecycle: o.lifecycle, event: o.event, userId });
+      if ((await this.channelDecision(userId, o.event, 'in_app')) === 'YES') {
+        const ok = await this.withSubjectLedgerClaim({ ...key, channel: 'IN_APP' }, async (tx) => {
+          if (!(await still(tx))) throw new ReminderIneligible('subject changed');
+          if (o.legacy && (await o.legacy(tx, userId))) return; // already notified before the ledger existed
+          await tx.notification.create({ data: {
+            userId, title: o.title, message: o.message, titleKey: o.i18n.titleKey, messageKey: o.i18n.messageKey,
+            params: params as any, type, channel: 'in_app', eventType: o.event,
+            relatedEntity: o.relatedEntity, relatedEntityId: o.relatedEntityId, ...(tenantId ? { tenantId } : {}),
+          } });
+        });
+        if (ok) out.inApp += 1;
+      }
+      if (!digestOnly && (await this.channelDecision(userId, o.event, 'email')) === 'YES') {
+        const ok = await this.withSubjectLedgerClaim({ ...key, channel: 'EMAIL' }, async (tx, ledgerId) => {
+          if (!(await still(tx))) throw new ReminderIneligible('subject changed');
+          if (o.legacy && (await o.legacy(tx, userId))) return;
+          const outboxId = await this.insertOutboxInTx(tx, {
+            tenantId, userId, event: o.event, title: o.title, message: o.message,
+            relatedEntity: o.relatedEntity, relatedEntityId: o.relatedEntityId,
+            params: { titleKey: o.i18n.titleKey, messageKey: o.i18n.messageKey, ...params },
+          });
+          await tx.$executeRawUnsafe(`UPDATE "notification_subject_ledger" SET "outboxId" = $2 WHERE id = $1`, ledgerId, outboxId);
+        });
+        if (ok) out.email += 1;
+      }
+    }
+    return out;
+  }
+
+  // ── Pipeline stage SLA tiers ─────────────────────────────────────────────
+  //
+  // Spec §4.11.2 — Workflow Pipeline: "Stage deadline approaching". Each
+  // stage may carry an slaHours value; the per-candidate progress row stamps
+  // slaDeadline. Tiers are unchanged (24 h and 4 h before the deadline);
+  // the CLOSEST reached tier is the one due (as for documents — no burst of
+  // missed tiers). Phase 6 (R-3): subject WORKFLOW_PROGRESS on the durable
+  // ledger; the lifecycle is the deadline instant (a rescheduled deadline is
+  // a new lifecycle); the recipients are the stage's RESPONSIBLE users, still
+  // re-checked at claim and at delivery.
+
+  private static readonly PIPELINE_SLA_TIERS_HOURS = [24, 4] as const;
+
+  async checkPipelineDeadlines(opts: { now?: Date } = {}): Promise<void> {
     const tid = this.narrowingTenantId();
-    const now = new Date();
+    const now = opts.now ?? this.clock.now();
     const widestMs = Math.max(...NotificationsService.PIPELINE_SLA_TIERS_HOURS) * 3600 * 1000;
     const horizon = new Date(now.getTime() + widestMs);
 
     type ProgressRow = {
-      id: string;
-      assignmentId: string;
-      stageId: string;
-      slaDeadline: Date | null;
-      stageName: string;
-      tenantId: string | null;
-      candidateId: string;
-      candidateFirst: string | null;
-      candidateLast: string | null;
+      id: string; stageId: string; slaDeadline: Date | null; stageName: string; tenantId: string | null;
+      candidateId: string; candidateFirst: string | null; candidateLast: string | null;
     };
-
-    const progresses = await this.legacyPrisma.$queryRawUnsafe<ProgressRow[]>(
-      `SELECT p.id, p."assignmentId", p."stageId", p."slaDeadline",
-              s.name AS "stageName",
-              a."tenantId" AS "tenantId",
-              a."candidateId" AS "candidateId",
-              c."firstName" AS "candidateFirst",
-              c."lastName"  AS "candidateLast"
-         FROM "candidate_stage_progress" p
-         JOIN "workflow_stages" s ON s.id = p."stageId"
-         JOIN "candidate_workflow_assignments" a ON a.id = p."assignmentId"
-         LEFT JOIN "applicants" c ON c.id = a."candidateId"
-        WHERE p.status IN ('IN_PROGRESS','ACTIVE')
-          AND p."slaDeadline" IS NOT NULL
-          AND p."slaDeadline" > $1
-          AND p."slaDeadline" <= $2
-          AND ($3::text IS NULL OR a."tenantId" = $3::text)
-        ORDER BY p."slaDeadline" ASC
-        LIMIT 2000`,
-      now,
-      horizon,
-      tid,
-    );
-
-    if (!progresses.length) return;
-
+    let cursor = '';
     let emitted = 0;
-    for (const p of progresses) {
-      if (!p.slaDeadline) continue;
-      const hoursLeft = Math.ceil((p.slaDeadline.getTime() - now.getTime()) / (3600 * 1000));
-      const tiers = NotificationsService.PIPELINE_SLA_TIERS_HOURS.slice().sort((a, b) => a - b);
-      for (const tier of tiers) {
-        if (hoursLeft > tier) continue;
-        if (await this.wasPipelineDeadlineNotified(p.id, tier, p.tenantId)) continue;
-
+    for (;;) {
+      const progresses = await this.legacyPrisma.$queryRawUnsafe<ProgressRow[]>(
+        `SELECT p.id, p."stageId", p."slaDeadline", s.name AS "stageName", a."tenantId" AS "tenantId",
+                a."candidateId" AS "candidateId", c."firstName" AS "candidateFirst", c."lastName" AS "candidateLast"
+           FROM "candidate_stage_progress" p
+           JOIN "workflow_stages" s ON s.id = p."stageId"
+           JOIN "candidate_workflow_assignments" a ON a.id = p."assignmentId"
+           LEFT JOIN "applicants" c ON c.id = a."candidateId"
+          WHERE p.status IN ('IN_PROGRESS','ACTIVE') AND a.status = 'ACTIVE'
+            AND p."slaDeadline" IS NOT NULL AND p."slaDeadline" > $1 AND p."slaDeadline" <= $2
+            AND ($3::text IS NULL OR a."tenantId" = $3::text)
+            AND p.id > $4
+          ORDER BY p.id ASC LIMIT ${NotificationsService.SUBJECT_SCAN_BATCH}`,
+        now, horizon, tid, cursor,
+      );
+      if (!progresses.length) break;
+      cursor = progresses[progresses.length - 1].id;
+      for (const p of progresses) {
+        if (!p.slaDeadline) continue;
+        const hoursLeft = Math.ceil((p.slaDeadline.getTime() - now.getTime()) / (3600 * 1000));
+        const tier = dueInterval(hoursLeft, [...NotificationsService.PIPELINE_SLA_TIERS_HOURS]);
+        if (tier == null) continue;
         const responsibleRows = await this.legacyPrisma.$queryRawUnsafe<{ userId: string }[]>(
-          `SELECT "userId" FROM "workflow_stage_users"
-            WHERE "stageId" = $1 AND "role" = 'RESPONSIBLE'`,
-          p.stageId,
-        );
-        const responsibleIds = responsibleRows.map(r => r.userId);
-        if (!responsibleIds.length) {
-          // No-one to ping for this stage — skip but DO NOT mark as
-          // notified, so a later assignment edit picks the tier up.
-          break;
-        }
-
+          `SELECT "userId" FROM "workflow_stage_users" WHERE "stageId" = $1 AND "role" = 'RESPONSIBLE'`, p.stageId);
+        const responsibleIds = responsibleRows.map((r) => r.userId);
+        if (!responsibleIds.length) continue; // nobody to notify: nothing is claimed, a later assignment is picked up
         const candidateName = `${p.candidateFirst ?? ''} ${p.candidateLast ?? ''}`.trim();
         try {
-          await this.notifyUsers(
-            responsibleIds,
-            NOTIF_EVENTS.PIPELINE_DEADLINE_NEAR,
-            'Stage deadline approaching',
-            `${candidateName || 'A candidate'} at "${p.stageName}" has ${hoursLeft} hour${hoursLeft === 1 ? '' : 's'} until the SLA deadline.`,
-            'APPLICANT',
-            p.candidateId,
-            {
-              titleKey: 'events.pipelineDeadlineNear.title',
-              messageKey: 'events.pipelineDeadlineNear.body',
-              params: {
-                candidateName,
-                stageName: p.stageName,
-                hoursLeft,
-                tierHours: tier,
-                progressId: p.id,
-              },
+          const r = await this.emitSubjectReminder({
+            subjectType: 'WORKFLOW_PROGRESS', subjectId: p.id, lifecycle: p.slaDeadline.toISOString(),
+            event: NOTIF_EVENTS.PIPELINE_DEADLINE_NEAR, interval: tier, userIds: responsibleIds,
+            relatedEntity: 'APPLICANT', relatedEntityId: p.candidateId,
+            title: 'Stage deadline approaching',
+            message: `${candidateName || 'A candidate'} at "${p.stageName}" has ${hoursLeft} hour${hoursLeft === 1 ? '' : 's'} until the SLA deadline.`,
+            i18n: {
+              titleKey: 'events.pipelineDeadlineNear.title', messageKey: 'events.pipelineDeadlineNear.body',
+              params: { candidateName, stageName: p.stageName, hoursLeft, tierHours: tier, progressId: p.id },
             },
-          );
-          emitted += 1;
+            legacy: (tx, userId) => this.legacyNotificationExists(tx, userId, p.candidateId, 'events.pipelineDeadlineNear.title', { progressId: p.id, tierHours: String(tier) }),
+          });
+          emitted += r.inApp + r.email;
         } catch (e) {
           this.logger.warn(`pipeline-deadline tier${tier} emit failed (${p.id}): ${(e as Error)?.message}`);
         }
-        break; // smallest unfired tier per progress per scan
       }
+      if (progresses.length < NotificationsService.SUBJECT_SCAN_BATCH) break;
     }
+    if (emitted > 0) this.logger.log(`[pipeline-deadlines] emitted ${emitted} notification(s)`);
+  }
 
-    if (emitted > 0) {
-      this.logger.log(`[pipeline-deadlines] emitted ${emitted} notification(s)`);
-    }
+  /**
+   * Cut-over guard (R-3): an equivalent in-app notification written by the
+   * pre-ledger code (no eventType; identified by its title key, subject and
+   * params) for this recipient. Deleted rows count — they were delivered.
+   */
+  private async legacyNotificationExists(tx: any, userId: string, relatedEntityId: string, titleKey: string, params: Record<string, string>): Promise<boolean> {
+    const keys = Object.keys(params);
+    const r: any[] = await tx.$queryRawUnsafe(
+      `SELECT 1 FROM "notifications"
+        WHERE "userId" = $1 AND "relatedEntityId" = $2 AND "titleKey" = $3 AND "eventType" IS NULL
+          ${keys.map((k, i) => `AND ("params"->>'${k.replace(/[^A-Za-z]/g, '')}') = $${4 + i}`).join(' ')}
+        LIMIT 1`,
+      userId, relatedEntityId, titleKey, ...keys.map((k) => params[k]));
+    return r.length > 0;
   }
 
   // ── Employee contract lifecycle ─────────────────────────────────────────
   //
-  // §4.11.2 — "Contract expiring soon" (tiered) and "Contract ended"
-  // (one-shot once expiry is past). Mirrors the document-expiry
-  // pattern from Stage 5 but on a tighter cadence — contracts are
-  // shorter-lived than passports / visas so the tiers are
-  // proportionally tighter.
+  // §4.11.2 — "Contract expiring soon" (tiers 30 / 14 / 7 days, unchanged)
+  // and "Contract ended" (once the end date has passed, unless TERMINATED).
+  // Phase 6 (R-3): subject CONTRACT on the durable ledger; the lifecycle is
+  // the contract end date (a changed end date is a new lifecycle); the
+  // closest reached tier is due. Employees are read in id-ordered batches
+  // (no 5,000 ceiling).
 
   private static readonly EMPLOYEE_CONTRACT_TIERS = [30, 14, 7] as const;
   private static readonly EMPLOYEE_NOTIFY_ROLES_FOR_SCAN =
     ['System Admin', 'HR Manager', 'Recruiter'];
 
-  /** Probe: was this (employee, tier) pair already notified? */
-  private async wasContractTierNotified(
-    employeeId: string,
-    tierDays: number,
-    tenantId: string | null,
-  ): Promise<boolean> {
-    try {
-      const rows = await this.legacyPrisma.$queryRawUnsafe<{ exists: boolean }[]>(
-        `SELECT EXISTS(
-           SELECT 1 FROM "notifications"
-            WHERE "relatedEntityId" = $1
-              AND "eventType" = 'EMPLOYEE_CONTRACT_EXPIRING'
-              AND "deletedAt" IS NULL
-              AND ("params"->>'tierDays') = $2
-              AND ($3::text IS NULL OR "tenantId" = $3::text)
-            LIMIT 1
-         ) AS "exists"`,
-        employeeId,
-        String(tierDays),
-        tenantId,
-      );
-      return !!rows?.[0]?.exists;
-    } catch (e) {
-      this.logger.warn(`wasContractTierNotified probe failed: ${(e as Error)?.message}`);
-      return false;
-    }
-  }
-
-  /** Probe: was the once-only ENDED notification already sent? */
-  private async wasContractEndedNotified(
-    employeeId: string,
-    tenantId: string | null,
-  ): Promise<boolean> {
-    try {
-      const rows = await this.legacyPrisma.$queryRawUnsafe<{ exists: boolean }[]>(
-        `SELECT EXISTS(
-           SELECT 1 FROM "notifications"
-            WHERE "relatedEntityId" = $1
-              AND "eventType" = 'EMPLOYEE_CONTRACT_ENDED'
-              AND "deletedAt" IS NULL
-              AND ($2::text IS NULL OR "tenantId" = $2::text)
-            LIMIT 1
-         ) AS "exists"`,
-        employeeId,
-        tenantId,
-      );
-      return !!rows?.[0]?.exists;
-    } catch (e) {
-      this.logger.warn(`wasContractEndedNotified probe failed: ${(e as Error)?.message}`);
-      return false;
-    }
-  }
-
-  async checkEmployeeContracts(): Promise<void> {
+  async checkEmployeeContracts(opts: { now?: Date } = {}): Promise<void> {
     const tid = this.narrowingTenantId();
-    const now = new Date();
+    const now = opts.now ?? this.clock.now();
     const horizonDays = Math.max(...NotificationsService.EMPLOYEE_CONTRACT_TIERS);
     const horizon = new Date(now.getTime() + horizonDays * 24 * 60 * 60 * 1000);
-
-    type Row = {
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      employeeNumber: string | null;
-      contractEndDate: Date;
-      tenantId: string | null;
-      status: string;
-    };
-
-    // Single query for both branches: rows with contractEndDate inside
-    // the look-ahead window OR already past. RENEWED events are not
-    // produced by the cron (that's the update-path detection); we only
-    // emit EXPIRING / ENDED here.
-    const rows = await this.legacyPrisma.$queryRawUnsafe<Row[]>(
-      `SELECT id, "firstName", "lastName", "employeeNumber",
-              "contractEndDate", "tenantId", status
-         FROM "employees"
-        WHERE "deletedAt" IS NULL
-          AND "contractEndDate" IS NOT NULL
-          AND "contractEndDate" <= $1
-          AND ($2::text IS NULL OR "tenantId" = $2::text)
-        ORDER BY "contractEndDate" ASC
-        LIMIT 5000`,
-      horizon,
-      tid,
-    );
-
-    if (!rows.length) return;
+    type Row = { id: string; firstName: string | null; lastName: string | null; employeeNumber: string | null; contractEndDate: Date; tenantId: string | null; status: string };
     const msPerDay = 24 * 60 * 60 * 1000;
+    let cursor = '';
     let emitted = 0;
-
-    for (const e of rows) {
-      const daysLeft = Math.ceil((e.contractEndDate.getTime() - now.getTime()) / msPerDay);
-      const displayName = [e.firstName, e.lastName].filter(Boolean).join(' ');
-
-      if (daysLeft <= 0) {
-        // Skip rows that are already TERMINATED — the contract ended
-        // because we explicitly closed the employment; the spec's
-        // CONTRACT_ENDED event is about the contract date passing
-        // while the employee is still otherwise active.
-        if (e.status === 'TERMINATED') continue;
-        if (await this.wasContractEndedNotified(e.id, e.tenantId)) continue;
+    for (;;) {
+      const rows = await this.legacyPrisma.$queryRawUnsafe<Row[]>(
+        `SELECT id, "firstName", "lastName", "employeeNumber", "contractEndDate", "tenantId", status::text AS status
+           FROM "employees"
+          WHERE "deletedAt" IS NULL AND "contractEndDate" IS NOT NULL AND "contractEndDate" <= $1
+            AND ($2::text IS NULL OR "tenantId" = $2::text) AND id > $3
+          ORDER BY id ASC LIMIT ${NotificationsService.SUBJECT_SCAN_BATCH}`,
+        horizon, tid, cursor,
+      );
+      if (!rows.length) break;
+      cursor = rows[rows.length - 1].id;
+      for (const e of rows) {
+        const daysLeft = Math.ceil((e.contractEndDate.getTime() - now.getTime()) / msPerDay);
+        const displayName = [e.firstName, e.lastName].filter(Boolean).join(' ');
+        const endDate = e.contractEndDate.toISOString().slice(0, 10);
+        const lifecycle = e.contractEndDate.toISOString();
         try {
-          await this.notifyUsersByRoles(
-            NotificationsService.EMPLOYEE_NOTIFY_ROLES_FOR_SCAN,
-            NOTIF_EVENTS.EMPLOYEE_CONTRACT_ENDED,
-            'Contract ended',
-            `${displayName || 'An employee'} (${e.employeeNumber ?? e.id.slice(0, 8)}) — contract end date has passed (${e.contractEndDate.toISOString().slice(0, 10)}).`,
-            'EMPLOYEE',
-            e.id,
-            {
-              titleKey: 'events.employeeContractEnded.title',
-              messageKey: 'events.employeeContractEnded.body',
-              params: {
-                fullName: displayName,
-                employeeNumber: e.employeeNumber,
-                contractEndDate: e.contractEndDate.toISOString().slice(0, 10),
-              },
-            },
-          );
-          emitted += 1;
+          if (daysLeft <= 0) {
+            // A TERMINATED employee's contract ended because the employment was closed.
+            if (e.status === 'TERMINATED') continue;
+            const r = await this.emitSubjectReminder({
+              subjectType: 'CONTRACT', subjectId: e.id, lifecycle, event: NOTIF_EVENTS.EMPLOYEE_CONTRACT_ENDED, interval: 0,
+              roles: NotificationsService.EMPLOYEE_NOTIFY_ROLES_FOR_SCAN, relatedEntity: 'EMPLOYEE', relatedEntityId: e.id,
+              title: 'Contract ended',
+              message: `${displayName || 'An employee'} (${e.employeeNumber ?? e.id.slice(0, 8)}) — contract end date has passed (${endDate}).`,
+              i18n: { titleKey: 'events.employeeContractEnded.title', messageKey: 'events.employeeContractEnded.body', params: { fullName: displayName, employeeNumber: e.employeeNumber, contractEndDate: endDate } },
+              legacy: (tx, userId) => this.legacyNotificationExists(tx, userId, e.id, 'events.employeeContractEnded.title', { contractEndDate: endDate }),
+            });
+            emitted += r.inApp + r.email;
+            continue;
+          }
+          const tier = dueInterval(daysLeft, [...NotificationsService.EMPLOYEE_CONTRACT_TIERS]);
+          if (tier == null) continue;
+          const r = await this.emitSubjectReminder({
+            subjectType: 'CONTRACT', subjectId: e.id, lifecycle, event: NOTIF_EVENTS.EMPLOYEE_CONTRACT_EXPIRING, interval: tier,
+            roles: NotificationsService.EMPLOYEE_NOTIFY_ROLES_FOR_SCAN, relatedEntity: 'EMPLOYEE', relatedEntityId: e.id,
+            title: 'Contract expiring soon',
+            message: `${displayName || 'An employee'} (${e.employeeNumber ?? e.id.slice(0, 8)}) — contract expires in ${daysLeft} day${daysLeft === 1 ? '' : 's'} (${endDate}).`,
+            i18n: { titleKey: 'events.employeeContractExpiring.title', messageKey: 'events.employeeContractExpiring.body', params: { fullName: displayName, employeeNumber: e.employeeNumber, tierDays: tier, daysUntilEnd: daysLeft, contractEndDate: endDate } },
+            legacy: (tx, userId) => this.legacyNotificationExists(tx, userId, e.id, 'events.employeeContractExpiring.title', { tierDays: String(tier), contractEndDate: endDate }),
+          });
+          emitted += r.inApp + r.email;
         } catch (err) {
-          this.logger.warn(`contract-ended emit failed (${e.id}): ${(err as Error)?.message}`);
+          this.logger.warn(`contract reminder emit failed (${e.id}): ${(err as Error)?.message}`);
         }
-        continue;
       }
-
-      // Smallest unfired tier wins per scan; mirrors the
-      // document-expiry walk.
-      const tiers = NotificationsService.EMPLOYEE_CONTRACT_TIERS.slice().sort((a, b) => a - b);
-      for (const tier of tiers) {
-        if (daysLeft > tier) continue;
-        if (await this.wasContractTierNotified(e.id, tier, e.tenantId)) continue;
-        try {
-          await this.notifyUsersByRoles(
-            NotificationsService.EMPLOYEE_NOTIFY_ROLES_FOR_SCAN,
-            NOTIF_EVENTS.EMPLOYEE_CONTRACT_EXPIRING,
-            'Contract expiring soon',
-            `${displayName || 'An employee'} (${e.employeeNumber ?? e.id.slice(0, 8)}) — contract expires in ${daysLeft} day${daysLeft === 1 ? '' : 's'} (${e.contractEndDate.toISOString().slice(0, 10)}).`,
-            'EMPLOYEE',
-            e.id,
-            {
-              titleKey: 'events.employeeContractExpiring.title',
-              messageKey: 'events.employeeContractExpiring.body',
-              params: {
-                fullName: displayName,
-                employeeNumber: e.employeeNumber,
-                tierDays: tier,
-                daysUntilEnd: daysLeft,
-                contractEndDate: e.contractEndDate.toISOString().slice(0, 10),
-              },
-            },
-          );
-          emitted += 1;
-        } catch (err) {
-          this.logger.warn(`contract-expiring tier${tier} emit failed (${e.id}): ${(err as Error)?.message}`);
-        }
-        break; // most-urgent tier only per scan
-      }
+      if (rows.length < NotificationsService.SUBJECT_SCAN_BATCH) break;
     }
-
-    if (emitted > 0) {
-      this.logger.log(`[employee-contracts] emitted ${emitted} notification(s)`);
-    }
+    if (emitted > 0) this.logger.log(`[employee-contracts] emitted ${emitted} notification(s)`);
   }
 }
+
+/** Thrown inside a claiming transaction when the subject is no longer eligible: the claim is rolled back. */
+export class ReminderIneligible extends Error {}
 
 /**
  * Phase 1.3 (SEC-25) — notification-preference payload validation.
