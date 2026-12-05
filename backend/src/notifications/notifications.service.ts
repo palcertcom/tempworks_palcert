@@ -791,7 +791,8 @@ export class NotificationsService {
   }
 
   /** Per-role default matrix (Stage 10). Raw SQL because the JSONB
-   *  column was added by healAdditiveDrift and isn't in the Prisma
+   *  column comes from the release migrations (formerly the start-up
+   *  heal) and isn't in the Prisma
    *  schema. Returns null when no defaults are stored, so the
    *  resolver falls through to the global registry defaults. */
   private async readRoleDefaultsForUser(userId: string, strict = false): Promise<Partial<UserNotifPrefs> | null> {
@@ -895,7 +896,7 @@ export class NotificationsService {
   /**
    * Stage 6 — enqueue an email for a single user when they want the
    * email channel for this event. The row lands in the
-   * notification_email_outbox table (added by healAdditiveDrift); a
+   * notification_email_outbox table (release migrations; formerly the start-up heal); a
    * background worker (NotificationEmailWorker) drains the table on a
    * 60s tick and dispatches through EmailService. Failures retry with
    * a backoff; after 3 attempts the row moves to FAILED status.

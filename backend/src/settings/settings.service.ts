@@ -307,10 +307,8 @@ export class SettingsService {
   // ─── Job Types ──────────────────────────────────────────────────────────────
   async findJobTypes(opts?: { includeInactive?: boolean }) {
     // Phase 3.16 — `deletedAt` rows are out of scope here (they live in
-    // the Recycle Bin). Ensure the soft-delete columns exist before
-    // querying so dev DBs that have drifted from the migration history
-    // are self-healed on the very first list call.
-    await this.ensureJobTypeSoftDeleteColumns();
+    // the Recycle Bin). The columns are part of the release schema
+    // (verified at start-up by the read-only readiness check; Phase 7A L-1).
     const where: any = { deletedAt: null };
     if (!opts?.includeInactive) where.isActive = true;
     const rows = await this.prisma.jobType.findMany({
@@ -387,45 +385,12 @@ export class SettingsService {
     return (await this.withRequirementRefs('JOB_TYPE', [updated], 'requiredDocuments'))[0];
   }
 
-  /**
-   * Phase 3.16 — make sure the job_types soft-delete columns exist
-   * before any read/write touches them. Idempotent and additive;
-   * matches the saas_phase316_jobtype_soft_delete migration so dev DBs
-   * that have drifted from the migration history are auto-healed on
-   * the first job-type list or delete call. Memoised per process so
-   * we don't issue redundant ALTERs.
-   */
-  private jobTypeSoftDeleteReady: Promise<void> | null = null;
-  private ensureJobTypeSoftDeleteColumns(): Promise<void> {
-    if (this.jobTypeSoftDeleteReady) return this.jobTypeSoftDeleteReady;
-    this.jobTypeSoftDeleteReady = (async () => {
-      try {
-        await this.prisma.$executeRawUnsafe(`
-          ALTER TABLE "job_types"
-            ADD COLUMN IF NOT EXISTS "deletedAt"      TIMESTAMP(3),
-            ADD COLUMN IF NOT EXISTS "deletedBy"      TEXT,
-            ADD COLUMN IF NOT EXISTS "deletionReason" TEXT;
-        `);
-        await this.prisma.$executeRawUnsafe(
-          `CREATE INDEX IF NOT EXISTS "job_types_deletedAt_idx" ON "job_types"("deletedAt");`,
-        );
-      } catch {
-        // best-effort: if the ALTER fails the subsequent typed query
-        // will surface the real error. Reset the promise so a retry
-        // is possible on the next call.
-        this.jobTypeSoftDeleteReady = null;
-      }
-    })();
-    return this.jobTypeSoftDeleteReady;
-  }
-
   async deleteJobType(id: string, actorId?: string) {
     const jt = await this.prisma.jobType.findUnique({ where: { id } });
     if (!jt) throw new NotFoundException('Job type not found');
     if ((jt as any).deletedAt) {
       return { deleted: true, message: 'Job type is already deleted' };
     }
-    await this.ensureJobTypeSoftDeleteColumns();
 
     // Phase 3.16 — soft-delete via deletedAt. The row drops out of the
     // settings list and surfaces in the Recycle Bin for restore or

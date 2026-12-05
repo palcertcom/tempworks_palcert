@@ -74,7 +74,9 @@ if (env.DRILL_RECOVER_IMAGE) {
     `image=${img.image.slice(7, 19)} user=${running[2] || 'root'}`);
   check('recovered backend runs as a non-root user', running[2] && running[2] !== 'root' && running[2] !== '0', running[2]);
   const ilog = readFileSync(`${DRILL}/recovery/backend.log`, 'utf8');
-  check('image start path on the recovered DB: migrate deploy → "No pending migrations" → server', /No pending migrations/.test(ilog) && /starting dist\/src\/main\.js/.test(ilog));
+  // Phase 7A (L-1): the image never migrates; it starts only after the
+  // read-only readiness check accepted the recovered schema.
+  check('image start path on the recovered DB: no migration, read-only readiness "Schema ready" → server', /Schema ready: /.test(ilog) && !/migrate deploy|Applying migration/.test(ilog) && /starting dist\/src\/main\.js/.test(ilog));
   const tgt = JSON.parse(readFileSync(`${EV}/recovery-target.json`, 'utf8'));
   check('restore ran into a FRESH cluster (no source roles) as a NON-superuser admin', tgt.sourceRolesOnFreshCluster === 0 && tgt.restoringRoleSuperuser === false, JSON.stringify(tgt));
   check('recovery upload storage was EMPTY before the restore', JSON.parse(readFileSync(`${EV}/recovery-bucket.json`, 'utf8')).recoveryBucketObjectsBeforeRestore === 0);

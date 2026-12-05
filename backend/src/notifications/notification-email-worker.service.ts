@@ -15,8 +15,8 @@ import {
  *
  * Drains the `notification_email_outbox` table on a fixed interval and
  * dispatches each PENDING row through the existing EmailService. The
- * outbox is added by `prisma.service.healAdditiveDrift()` so neither
- * the table nor this worker depend on a Prisma migration.
+ * outbox is created by the release migration
+ * saas_p7a_1_startup_schema_consolidation (formerly the start-up heal).
  *
  * Design choices:
  *   - Tick interval: 60s. Email is async by spec; we don't try to be
