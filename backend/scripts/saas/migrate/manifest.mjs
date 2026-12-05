@@ -247,4 +247,49 @@ export const MANIFEST = {
       return blockers;
     },
   },
+  saas_twp6_5_financial_batches: {
+    // Additive: one new table and one nullable column (with its index and
+    // foreign key) on financial_records; tenants and users are only
+    // referenced. No data is written: existing financial records keep
+    // batchId NULL and are otherwise unchanged.
+    touches: ['tenants', 'users', 'financial_records'],
+    objects: {
+      tables: ['financial_batches'],
+      columns: [['financial_records', 'batchId']],
+      indexes: ['financial_batches_idempotency_key', 'financial_batches_tenantId_createdAt_idx', 'financial_records_batchId_idx'],
+      constraints: [
+        ['financial_batches', 'financial_batches_chk'],
+        ['financial_batches', 'financial_batches_tenantId_fkey'],
+        ['financial_batches', 'financial_batches_actorId_fkey'],
+        ['financial_records', 'financial_records_batchId_fkey'],
+      ],
+    },
+    async preflight(c) {
+      const blockers = [];
+      for (const t of ['tenants', 'users', 'financial_records']) {
+        if (!(await tableExists(c, t))) blockers.push({ code: 'DEPENDENCY_MISSING', object: t });
+      }
+      // A batchId column left by a partial earlier attempt must be a text
+      // column whose values reference existing batches.
+      if (await columnExists(c, 'financial_records', 'batchId')) {
+        const typ = await one(c, `SELECT data_type FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'financial_records' AND column_name = 'batchId'`);
+        if (typ?.data_type !== 'text') blockers.push({ code: 'BATCH_COLUMN_TYPE_CONFLICT', object: 'financial_records.batchId', found: typ?.data_type ?? null });
+        const hasBatches = await tableExists(c, 'financial_batches');
+        const orphan = await one(c, `SELECT count(*)::int n FROM "financial_records" r WHERE r."batchId" IS NOT NULL
+          ${hasBatches ? 'AND NOT EXISTS (SELECT 1 FROM "financial_batches" b WHERE b."id" = r."batchId")' : ''}`);
+        if (orphan.n) blockers.push({ code: 'BATCH_REFERENCE_ORPHANED', object: 'financial_records.batchId', count: orphan.n });
+      }
+      // Rows already present (a partial earlier attempt) must satisfy the CHECK.
+      const cols = ['idempotencyKey', 'requestHash', 'currency', 'amountPerEmployee', 'employeeCount', 'totalAmount'];
+      let shaped = await tableExists(c, 'financial_batches');
+      for (const k of cols) if (shaped && !(await columnExists(c, 'financial_batches', k))) shaped = false;
+      if (shaped) {
+        const bad = await one(c, `SELECT count(*)::int n FROM "financial_batches"
+          WHERE length("idempotencyKey") NOT BETWEEN 8 AND 100 OR "requestHash" !~ '^[0-9a-f]{64}$' OR "currency" !~ '^[A-Z]{3}$'
+             OR "amountPerEmployee" <= 0 OR "employeeCount" < 1 OR "totalAmount" <> "amountPerEmployee" * "employeeCount"`);
+        if (bad.n) blockers.push({ code: 'FINANCIAL_BATCHES_VIOLATE_CHECK', object: 'financial_batches', count: bad.n });
+      }
+      return blockers;
+    },
+  },
 };

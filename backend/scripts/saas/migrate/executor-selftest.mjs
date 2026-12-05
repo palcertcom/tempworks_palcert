@@ -34,7 +34,7 @@ if (EVDIR) mkdirSync(EVDIR, { recursive: true });
 const P4 = ['saas_tw006_contract_termination_document', 'saas_bd32_unified_profile_notes', 'saas_tw005_document_procurement'];
 const P5 = ['saas_tw021_notification_delivery_controls', 'saas_tw022_expiry_reminder_intervals', 'saas_tw023_document_notification_mute'];
 // Phase 6: additive, each depends on the Phase 5 notification ledger.
-const P6 = ['saas_twp6_1_notification_reliability', 'saas_twp6_2_document_requirement_refs', 'saas_twp6_3_note_reminders', 'saas_twp6_4_appointments'];
+const P6 = ['saas_twp6_1_notification_reliability', 'saas_twp6_2_document_requirement_refs', 'saas_twp6_3_note_reminders', 'saas_twp6_4_appointments', 'saas_twp6_5_financial_batches'];
 const ALL = [...P4, ...P5, ...P6];
 const N = ALL.length;
 const PRE_P4_REV = '3802023';
@@ -115,6 +115,9 @@ async function seed(c) {
   await insert(c, 'system_settings', { id: ID('S1'), key: 'p5val.unrelated', value: 'x', category: 'p5val' });
   // Phase 6 (P6-2): the three name-based requirement sources, with names.
   await insert(c, 'job_types', { id: ID('JT1'), name: 'P6 validation job type', requiredDocuments: ['P5 validation DT1', 'Unknown type'] });
+  // Phase 6 (P6-5): an individually created financial record (must keep batchId NULL and its values).
+  await insert(c, 'financial_records', { id: ID('FR1'), entityType: 'EMPLOYEE', entityId: ID('emp-1'), transactionDate: '2027-01-15', currency: 'EUR',
+    transactionType: 'Cash Advance', companyDisbursedAmount: '120.50', employeeOrAgencyPaidAmount: '0', tenantId: ID('tenant-A') });
   await insert(c, 'stage_templates', { id: ID('ST1'), name: 'P6 validation template', order: 1, requirementsDocuments: ['P5 validation DT1'] });
   await insert(c, 'job_ads', { id: ID('AD1'), slug: 'p6val-ad', tenantId: ID('tenant-A'), requiredDocuments: '["P5 validation DT1"]' });
 }
@@ -130,7 +133,7 @@ async function fullCatalog(c) {
   for (const m of ALL) for (const k of Object.keys(objects)) objects[k].push(...(MANIFEST[m].objects[k] ?? []));
   return objectCatalog(c, objects);
 }
-const DATA = ['documents', 'document_types', 'employment_contracts', 'profile_notes', 'profile_note_attachments', 'system_settings', 'job_types', 'job_ads', 'stage_templates'];
+const DATA = ['documents', 'document_types', 'employment_contracts', 'profile_notes', 'profile_note_attachments', 'system_settings', 'job_types', 'job_ads', 'stage_templates', 'financial_records'];
 async function rows(c) {
   const out = {};
   for (const t of DATA) {
@@ -346,6 +349,30 @@ async function main() {
         check('C10', 'appointment history: an event accepted; unknown action / version 0 refused (23514); unknown appointment refused (23503)',
           await aev({}) === null && await aev({ action: 'DELETED' }) === '23514' && await aev({ version: 0 }) === '23514' && await aev({ appointmentId: 'p6val-missing' }) === '23503');
         check('C10', 'appointment: an appointment with history cannot be hard-deleted (23503, RESTRICT)', await err(`DELETE FROM appointments WHERE id = $1`, [apptId]) === '23503');
+        // C11: Phase 6 financial batches (TW-026)
+        check('C11', 'financial batch: the pre-existing financial record keeps batchId NULL and its values',
+          (await c.query(`SELECT "batchId", "companyDisbursedAmount"::text a, "transactionType" FROM financial_records WHERE id = $1`, [ID('FR1')])).rows
+            .every((r) => r.batchId === null && r.a === '120.50' && r.transactionType === 'Cash Advance'));
+        const H = 'a'.repeat(64);
+        const fb = (o) => {
+          const r = { tenantId: ID('tenant-A'), actorId: ID('UA'), idempotencyKey: `p6val-k-${++seq}`, requestHash: H, transactionType: 'Cash Advance',
+            transactionDate: '2027-02-01', currency: 'EUR', amountPerEmployee: '10.10', employeeCount: 3, totalAmount: '30.30', ...o };
+          const k = Object.keys(r);
+          return err(`INSERT INTO financial_batches (id, ${k.map((x) => `"${x}"`).join(', ')}) VALUES (gen_random_uuid()::text, ${k.map((_, i) => `$${i + 1}`).join(', ')})`, k.map((x) => r[x]));
+        };
+        check('C11', 'financial batch: a consistent batch accepted', await fb({}) === null);
+        check('C11', 'financial batch: total must equal amount × count exactly (23514)', await fb({ totalAmount: '30.31' }) === '23514' && await fb({ totalAmount: '30.29' }) === '23514');
+        check('C11', 'financial batch: zero / negative amount, zero employees, malformed currency / hash, short key, over-long description refused (23514)',
+          await fb({ amountPerEmployee: '0', totalAmount: '0' }) === '23514' && await fb({ amountPerEmployee: '-1', totalAmount: '-3' }) === '23514'
+          && await fb({ employeeCount: 0, totalAmount: '0' }) === '23514' && await fb({ currency: 'eur' }) === '23514' && await fb({ currency: 'EURO' }) === '23514'
+          && await fb({ requestHash: 'x' }) === '23514' && await fb({ idempotencyKey: 'short' }) === '23514' && await fb({ description: 'x'.repeat(501) }) === '23514');
+        check('C11', 'financial batch: one batch per (actor, idempotency key) (23505)', await fb({ idempotencyKey: 'p6val-same-key' }) === null && await fb({ idempotencyKey: 'p6val-same-key', tenantId: ID('tenant-A') }) === '23505');
+        check('C11', 'financial batch: unknown tenant / actor refused (FK 23503)', await fb({ tenantId: 'p6val-missing' }) === '23503' && await fb({ actorId: 'p6val-missing' }) === '23503');
+        const batchId = (await c.query(`SELECT id FROM financial_batches WHERE "idempotencyKey" = 'p6val-same-key'`)).rows[0].id;
+        check('C11', 'financial record: batchId must reference an existing batch (23503); a batch with records cannot be hard-deleted (23503, RESTRICT)',
+          await err(`UPDATE financial_records SET "batchId" = 'p6val-missing' WHERE id = $1`, [ID('FR1')]) === '23503'
+          && await err(`UPDATE financial_records SET "batchId" = $2 WHERE id = $1`, [ID('FR1'), batchId]) === null
+          && await err(`DELETE FROM financial_batches WHERE id = $1`, [batchId]) === '23503');
         await c.query('ROLLBACK');
       });
       // C5: concurrency on the ledger key (20 parallel connections, ON CONFLICT DO NOTHING)
@@ -425,6 +452,8 @@ async function main() {
       ['X19', P6[1], `CREATE TABLE document_requirement_refs (id TEXT NOT NULL, "sourceKind" TEXT NOT NULL, "sourceId" TEXT NOT NULL, "jobTypeId" TEXT, "jobAdId" TEXT, "stageTemplateId" TEXT, "documentTypeId" TEXT, resolution TEXT NOT NULL, "unresolvedKey" TEXT, "legacyValue" TEXT, origin TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0, "createdById" TEXT, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT document_requirement_refs_pkey PRIMARY KEY (id)); ALTER TABLE document_requirement_refs ADD CONSTRAINT "document_requirement_refs_documentTypeId_fkey" FOREIGN KEY ("documentTypeId") REFERENCES document_types(id) ON DELETE CASCADE`],
       ['X20', P6[2], `CREATE TABLE profile_note_reminders (id TEXT PRIMARY KEY, "noteId" TEXT NOT NULL, extra TEXT)`],
       ['X22', P6[3], `CREATE TABLE appointments (id TEXT PRIMARY KEY, "tenantId" TEXT NOT NULL, extra TEXT)`],
+      ['X24', P6[4], `CREATE TABLE financial_batches (id TEXT PRIMARY KEY, "tenantId" TEXT NOT NULL, extra TEXT)`],
+      ['X25', P6[4], `ALTER TABLE financial_records ADD COLUMN "batchId" INTEGER`],
       ['X23', P6[3], `CREATE TABLE appointment_events (id TEXT PRIMARY KEY, "appointmentId" TEXT NOT NULL, action TEXT NOT NULL, "actorId" TEXT, version INTEGER NOT NULL, details JSONB, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP); ALTER TABLE appointment_events ADD CONSTRAINT "appointment_events_chk" CHECK (action <> '')`],
       ['X21', P6[2], `CREATE TABLE profile_note_reminders (id TEXT NOT NULL, "noteId" TEXT NOT NULL, "tenantId" TEXT NOT NULL, "assigneeId" TEXT NOT NULL, "remindAt" TIMESTAMP(3) NOT NULL, "localDate" TEXT NOT NULL, "localTime" TEXT NOT NULL, "timeZone" TEXT NOT NULL DEFAULT 'Europe/Bratislava', status TEXT NOT NULL DEFAULT 'SCHEDULED', version INTEGER NOT NULL DEFAULT 1, "dispatchedVersion" INTEGER, "deliveredAt" TIMESTAMP(3), "suppressedAt" TIMESTAMP(3), "suppressedReason" TEXT, "createdById" TEXT NOT NULL, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedById" TEXT, "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "completedById" TEXT, "completedAt" TIMESTAMP(3), "cancelledById" TEXT, "cancelledAt" TIMESTAMP(3), "cancelReason" TEXT, CONSTRAINT profile_note_reminders_pkey PRIMARY KEY (id)); ALTER TABLE profile_note_reminders ADD CONSTRAINT "profile_note_reminders_noteId_fkey" FOREIGN KEY ("noteId") REFERENCES profile_notes(id) ON DELETE CASCADE`],
       ['X15', P5[0], `CREATE TABLE notification_dedup_ledger (id TEXT NOT NULL, "tenantKey" TEXT NOT NULL, "recipientUserId" TEXT NOT NULL, "documentId" TEXT NOT NULL, "expiryLifecycle" TEXT NOT NULL, "eventType" TEXT NOT NULL, "intervalDays" INTEGER NOT NULL, channel TEXT NOT NULL, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT notification_dedup_ledger_pkey PRIMARY KEY (id)); ALTER TABLE notification_dedup_ledger ADD CONSTRAINT notification_dedup_ledger_extra_chk CHECK ("intervalDays" > 1000)`],
@@ -499,6 +528,8 @@ async function main() {
           `DELETE FROM profile_note_reminders WHERE id = 'p6val-NR1'`],
         [P6[3], `INSERT INTO appointments (id, "tenantId", "ownerType", "applicantId", type, "startsAt", "localDate", "localTime", "responsibleUserId", "createdById") VALUES ('p6val-AP1', '${ID('tenant-A')}', 'APPLICANT', '${ID('app-1')}', 'VISA', '2027-03-01 08:00', '2027-03-01', '09:00', '${ID('UA')}', '${ID('UA')}')`, /P6_4_RECOVERY_REFUSED: appointments present/,
           `DELETE FROM appointments WHERE id = 'p6val-AP1'`],
+        [P6[4], `INSERT INTO financial_batches (id, "tenantId", "actorId", "idempotencyKey", "requestHash", "transactionType", "transactionDate", currency, "amountPerEmployee", "employeeCount", "totalAmount") VALUES ('p6val-FB1', '${ID('tenant-A')}', '${ID('UA')}', 'p6val-key-0001', '${'b'.repeat(64)}', 'Cash Advance', '2027-02-01', 'EUR', 5, 2, 10)`, /P6_5_RECOVERY_REFUSED: financial batches present/,
+          `DELETE FROM financial_batches WHERE id = 'p6val-FB1'`],
         [P4[1], `UPDATE profile_notes SET "isPrivate" = true WHERE id = '${ID('N1')}'`, /BD32_RECOVERY_REFUSED: BD-32 data present/,
           `UPDATE profile_notes SET "isPrivate" = false WHERE id = '${ID('N1')}'`],
       ];
@@ -549,7 +580,7 @@ async function main() {
       const g = spawnSync('grep', ['-rlE', 'scripts/saas/migrate|guarded-executor', join(BACKEND, 'src')], { encoding: 'utf8' });
       check('K1', 'no application source references the executor (never run at start-up)', g.stdout.trim() === '');
       const boot = readFileSync(join(BACKEND, 'src', 'prisma', 'prisma.service.ts'), 'utf8');
-      check('K1', 'the boot DDL does not create any Phase 5 or Phase 6 object', !/notBefore|claimToken|notification_dedup_ledger|notificationsMuted|expiryReminderDays|notification_digest_runs|notification_digest_items|notification_subject_ledger|document_requirement_refs|profile_note_reminder|appointment_events|"appointments"/.test(boot));
+      check('K1', 'the boot DDL does not create any Phase 5 or Phase 6 object', !/notBefore|claimToken|notification_dedup_ledger|notificationsMuted|expiryReminderDays|notification_digest_runs|notification_digest_items|notification_subject_ledger|document_requirement_refs|profile_note_reminder|appointment_events|"appointments"|financial_batches|batchId/.test(boot));
     }
   } finally {
     for (const db of [...created]) await dropDb(db).catch(() => {});

@@ -257,6 +257,8 @@ model User {
   /// Phase 6 (TW-020): appointments this user is responsible for / created.
   appointmentsResponsible Appointment[] @relation("AppointmentResponsible")
   appointmentsCreated     Appointment[] @relation("AppointmentCreatedBy")
+  /// Phase 6 (TW-026): bulk financial batches this user committed.
+  financialBatches        FinancialBatch[] @relation("FinancialBatchActor")
   profileNotesUpdated ProfileNote[]   @relation("ProfileNoteUpdatedBy")
   assignedStages      EmployeeStage[] @relation("AssignedStages")
 
@@ -1367,6 +1369,10 @@ model FinancialRecord {
   deductions  FinancialRecordDeduction[]
   // Phase 2.3 entity-keyed denorm.
   tenantId    String?
+  /// Phase 6 (TW-026): the bulk batch that created this record (NULL for an
+  /// individually created record). Never changed after creation.
+  batchId     String?
+  batch       FinancialBatch?             @relation(fields: [batchId], references: [id], onDelete: Restrict)
 
   @@index([entityType, entityId])
   @@index([applicantId])
@@ -1375,7 +1381,40 @@ model FinancialRecord {
   @@index([transactionType])
   @@index([tenantId])
   @@index([tenantId, transactionDate])
+  @@index([batchId])
   @@map("financial_records")
+}
+
+/// Phase 6 (TW-026 / BD-39, BD-40, BD-42): one committed bulk financial
+/// transaction — the same existing transaction type, date, currency and
+/// amount applied to an explicit set of employees of ONE tenant, all in one
+/// database transaction. A row exists only for a committed batch (it is
+/// written in the same transaction as its records), so it is also the
+/// durable idempotency state: one batch per (actor, idempotency key), bound
+/// to the request hash. Never updated or deleted. CHECK constraints in the
+/// migration.
+model FinancialBatch {
+  id                String   @id @default(uuid())
+  tenantId          String
+  actorId           String
+  idempotencyKey    String
+  requestHash       String
+  transactionType   String
+  transactionDate   DateTime
+  currency          String
+  amountPerEmployee Decimal  @db.Decimal(10, 2)
+  employeeCount     Int
+  totalAmount       Decimal  @db.Decimal(14, 2)
+  description       String?
+  createdAt         DateTime @default(now())
+
+  tenant  Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  actor   User              @relation("FinancialBatchActor", fields: [actorId], references: [id], onDelete: Restrict)
+  records FinancialRecord[]
+
+  @@unique([actorId, idempotencyKey], map: "financial_batches_idempotency_key")
+  @@index([tenantId, createdAt])
+  @@map("financial_batches")
 }
 
 // ── Job Ads ───────────────────────────────────────────────────────────────────
@@ -2611,6 +2650,8 @@ model Tenant {
   noteReminders ProfileNoteReminder[]
   /// Phase 6 (TW-020): appointments attributed to this tenant.
   appointments  Appointment[]
+  /// Phase 6 (TW-026): bulk financial batches committed in this tenant.
+  financialBatches FinancialBatch[]
   @@map("tenants")
 }
 
