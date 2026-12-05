@@ -17,7 +17,9 @@
         "allCitizenships": "All Citizenships",
         "from": "From",
         "to": "To",
-        "joinedFrom": "Joined from"
+        "joinedFrom": "Joined from",
+        "allJobCategories": "All Job Categories",
+        "noJobCategory": "No Category"
       },
       "toggleColumns": "Toggle columns",
       "showAll": "Show all",

@@ -137,7 +137,9 @@ export function EditEmployee() {
         postalCode: form.postalCode,
         status: form.status,
         agencyId:  form.agencyId  || undefined,
-        jobTypeId: form.jobTypeId || undefined,
+        // Phase 3 (TW-013): choosing "no category" clears it (null), so the
+        // employee can be found under No Category.
+        jobTypeId: form.jobTypeId || null,
         licenseNumber: form.licenseNumber || undefined,
         licenseCategory: form.licenseCategory || undefined,
         yearsExperience: form.yearsExperience ? parseInt(form.yearsExperience, 10) : undefined,

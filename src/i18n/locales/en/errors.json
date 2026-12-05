@@ -159,7 +159,8 @@
     "NOT_FOUND": "Employee not found.",
     "EMAIL_EXISTS": "An employee with email {{email}} already exists.",
     "STATUS_INVALID": "The selected employee status is not valid.",
-    "DATE_INVALID": "The date filter is not valid. Use a date in the format YYYY-MM-DD."
+    "DATE_INVALID": "The date filter is not valid. Use a date in the format YYYY-MM-DD.",
+    "JOB_CATEGORY_INVALID": "Unknown job category."
   },
   "agency": {
     "NOT_FOUND": "Agency not found."

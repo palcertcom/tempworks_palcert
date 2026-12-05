@@ -25,7 +25,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '../../components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
-import { employeesApi, agenciesApi, getAccessToken, documentsApi } from '../../services/api';
+import { employeesApi, agenciesApi, settingsApi, getAccessToken, documentsApi } from '../../services/api';
 import { apiError } from '../../../i18n/apiError';
 import { usePermissions } from '../../hooks/usePermissions';
 import { DateInput } from '../../components/ui/date-input';
@@ -146,6 +146,9 @@ export function EmployeesList() {
   const [statusFilter, setStatusFilter]           = useState(initialStatus);
   const [agencyFilter, setAgencyFilter]           = useState('');
   const [nationalityFilter, setNationalityFilter] = useState('');
+  // Phase 3 (TW-013, BD-28): job category — '' all, a JobType id, or NONE.
+  const [jobTypeFilter, setJobTypeFilter]         = useState('');
+  const [jobTypes, setJobTypes]                   = useState<Array<{ id: string; name: string }>>([]);
   const [dateFrom, setDateFrom]                   = useState('');
   const [dateTo, setDateTo]                       = useState('');
   // Phase 2 (BD-25): All authorized tenants by default (BD-05 aggregate read).
@@ -190,6 +193,7 @@ export function EmployeesList() {
       if (statusFilter)      params.status    = statusFilter;
       if (agencyFilter)      params.agencyId  = agencyFilter;
       if (nationalityFilter) params.nationality = nationalityFilter;
+      if (jobTypeFilter)     params.jobTypeId = jobTypeFilter;
       // Phase 2: the creation-date range is applied by the server (was the current rows only).
       if (dateFrom)          params.createdFrom = dateFrom;
       if (dateTo)            params.createdTo   = dateTo;
@@ -209,12 +213,13 @@ export function EmployeesList() {
     } finally {
       if (seq === requestSeq.current) setLoading(false);
     }
-  }, [qSearch, statusFilter, agencyFilter, nationalityFilter, dateFrom, dateTo, tenant.tenantFilter, tenant.showTenantFilter, tenantVersion]);
+  }, [qSearch, statusFilter, agencyFilter, nationalityFilter, jobTypeFilter, dateFrom, dateTo, tenant.tenantFilter, tenant.showTenantFilter, tenantVersion]);
 
   useEffect(() => { fetchEmployees(); }, [fetchEmployees]);
 
   useEffect(() => {
     agenciesApi.list({ limit: 200 }).then((r: any) => setAgencies(r?.data ?? [])).catch(() => {});
+    settingsApi.getJobTypes().then((jt: any) => setJobTypes(Array.isArray(jt) ? jt : [])).catch(() => setJobTypes([]));
   }, []);
 
   // ── Sorted + date-filtered display data ───────────────────────────────────
@@ -352,10 +357,10 @@ export function EmployeesList() {
   // ── Filters ────────────────────────────────────────────────────────────────
   // Phase 2 (BD-25): Reset restores the defaults — status Active, All
   // authorized tenants, empty search and default values for the rest.
-  const hasActiveFilters = !!(searchTerm || statusFilter !== DEFAULT_EMPLOYEE_STATUS || agencyFilter || nationalityFilter || dateFrom || dateTo
+  const hasActiveFilters = !!(searchTerm || statusFilter !== DEFAULT_EMPLOYEE_STATUS || agencyFilter || nationalityFilter || jobTypeFilter || dateFrom || dateTo
     || (tenant.showTenantFilter && tenant.tenantFilter));
   const clearFilters = () => {
-    setSearchTerm(''); setStatusFilter(DEFAULT_EMPLOYEE_STATUS); setAgencyFilter(''); setNationalityFilter(''); setDateFrom(''); setDateTo('');
+    setSearchTerm(''); setStatusFilter(DEFAULT_EMPLOYEE_STATUS); setAgencyFilter(''); setNationalityFilter(''); setJobTypeFilter(''); setDateFrom(''); setDateTo('');
     if (tenant.showTenantFilter) tenant.setTenantFilter('');
   };
 
@@ -448,6 +453,16 @@ export function EmployeesList() {
               {tenant.showTenantFilter && (
                 <TenantFilterSelect value={tenant.tenantFilter} onChange={tenant.setTenantFilter} options={tenant.tenantOptions} />
               )}
+
+              {/* Phase 3 (TW-013, BD-28): job category, applied server-side. */}
+              <Select value={jobTypeFilter || '__all__'} onValueChange={v => setJobTypeFilter(v === '__all__' ? '' : v)}>
+                <SelectTrigger className="w-48" data-testid="employees-job-category"><SelectValue placeholder={t('employees.list.filters.allJobCategories')} /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__all__">{t('employees.list.filters.allJobCategories')}</SelectItem>
+                  {jobTypes.map(jt => <SelectItem key={jt.id} value={jt.id}>{tEnums(`jobCategory.${jt.name}`, { defaultValue: jt.name })}</SelectItem>)}
+                  <SelectItem value="NONE">{t('employees.list.filters.noJobCategory')}</SelectItem>
+                </SelectContent>
+              </Select>
 
               {agencies.length > 0 && (
                 <Select value={agencyFilter || '__all__'} onValueChange={v => setAgencyFilter(v === '__all__' ? '' : v)}>

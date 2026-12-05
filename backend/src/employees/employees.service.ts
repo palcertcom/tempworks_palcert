@@ -7,7 +7,13 @@ export const EMPLOYEE_STATUSES = Object.values(EmployeeStatus) as readonly strin
 export type EmployeeListQuery = PaginationDto & {
   agencyId?: string; status?: string; nationality?: string; driversOnly?: boolean | string; tenantId?: string;
   createdFrom?: string; createdTo?: string;
+  /** Phase 3 (TW-013, BD-28): a JobType id, or NONE for "No Category". */
+  jobTypeId?: string;
 };
+
+/** Phase 3 (TW-013, BD-28): sentinel for employees without a job category. */
+export const NO_JOB_CATEGORY = 'NONE';
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Phase 2: validated creation-date range (YYYY-MM-DD, inclusive). Null when absent. */
 function createdRange(from?: string, to?: string): { gte?: Date; lte?: Date } | null {
@@ -230,7 +236,33 @@ export class EmployeesService {
     }
 
     if (created) where.AND = [...(where.AND ?? []), { createdAt: created }];
+
+    // Phase 3 (TW-013, BD-28): job category filter, server-side and before
+    // pagination, so the list, its total, the KPI counters and the
+    // filter-set export all respect it. NONE = no category assigned. An
+    // unknown or deleted category is a validation error, never "match all".
+    const jobTypeId = query.jobTypeId;
+    if (jobTypeId !== undefined && jobTypeId !== null && jobTypeId !== '') {
+      if (jobTypeId === NO_JOB_CATEGORY) {
+        where.AND = [...(where.AND ?? []), { jobTypeId: null }];
+      } else {
+        const valid = typeof jobTypeId === 'string' && UUID_RE.test(jobTypeId)
+          && !!(await this.legacyPrisma.jobType.findFirst({ where: { id: jobTypeId, deletedAt: null }, select: { id: true } })); // @tenant-reviewed: phase3-job-category (global catalog, existence only)
+        if (!valid) {
+          throw new BadRequestException({ code: 'EMPLOYEE.JOB_CATEGORY_INVALID', message: 'Unknown job category', params: { jobTypeId: String(jobTypeId).slice(0, 40) } });
+        }
+        where.AND = [...(where.AND ?? []), { jobTypeId }];
+      }
+    }
     return where;
+  }
+
+  /** Phase 3 (TW-013, BD-28): a written job category must exist (not deleted). */
+  private async assertJobCategory(jobTypeId: unknown): Promise<void> {
+    if (jobTypeId === undefined || jobTypeId === null) return;
+    const ok = typeof jobTypeId === 'string' && UUID_RE.test(jobTypeId)
+      && !!(await this.legacyPrisma.jobType.findFirst({ where: { id: jobTypeId, deletedAt: null }, select: { id: true } })); // @tenant-reviewed: phase3-job-category (global catalog, existence only)
+    if (!ok) throw new BadRequestException({ code: 'EMPLOYEE.JOB_CATEGORY_INVALID', message: 'Unknown job category', params: { jobTypeId: String(jobTypeId).slice(0, 40) } });
   }
 
   async findAll(
@@ -454,6 +486,7 @@ export class EmployeesService {
       await this.assertAgencyInTenant(resolvedAgencyId, actor);
     }
 
+    await this.assertJobCategory((dto as any).jobTypeId);
     const tdata = this.scope().tenantData();
     const employee = await this.legacyPrisma.employee.create({ // @tenant-reviewed: phase234-pilot-scope (writes tenantId via scope.tenantData)
       data: {
@@ -548,6 +581,7 @@ export class EmployeesService {
     // sent straight to the API. Platform admins bypass (they reassign
     // tenants explicitly via applySuperTenantReassignment).
     await this.assertAgencyInTenant((dto as any).agencyId, actor);
+    await this.assertJobCategory((dto as any).jobTypeId);
     // SUPER-only tenant reassignment (strips tenantId for everyone else).
     // On a tenant change, a foreign agency is dropped to stay consistent.
     await applySuperTenantReassignment(this.legacyPrisma, _actorId, data, (existing as any).agencyId);
@@ -876,7 +910,7 @@ export class EmployeesService {
   // those specific rows (for the "Export to Excel" button which always
   // runs on the selected set). Returns a workbook Buffer ready to stream.
   async exportExcel(
-    query: PaginationDto & { agencyId?: string; status?: string; nationality?: string },
+    query: EmployeeListQuery,
     actor?: { role?: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null; readTenants?: any[] },
     ids?: string[],
     locale: ServerLocale = 'en',

@@ -1,4 +1,4 @@
-import { IsString, IsEmail, IsOptional, IsEnum, IsDateString, IsInt, Min } from 'class-validator';
+import { IsString, IsEmail, IsOptional, IsEnum, IsDateString, IsInt, Min, IsUUID, ValidateIf } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type, Transform } from 'class-transformer';
 import { normalizePhoneTransform } from '../../common/phone/normalize-phone';
@@ -22,7 +22,11 @@ export class CreateEmployeeDto {
   @ApiPropertyOptional() @IsOptional() @IsString() licenseNumber?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() licenseCategory?: string;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(0) yearsExperience?: number;
-  @ApiPropertyOptional({ description: 'JobType UUID' }) @IsOptional() @IsString() jobTypeId?: string;
+  // Phase 3 (TW-013, BD-28): job category (global JobType catalog). The
+  // service checks that it exists (400 instead of a foreign-key 500); null
+  // clears it.
+  @ApiPropertyOptional({ description: 'JobType UUID; null clears the category', nullable: true })
+  @IsOptional() @ValidateIf((_o, v) => v !== null) @IsUUID() jobTypeId?: string | null;
   @ApiPropertyOptional() @IsOptional() @IsString() agencyId?: string;
   // Phase 1.2 (BD-46): photoUrl is server-owned (written only by the photo
   // upload paths); a client can no longer point it at another stored object.
@@ -52,4 +56,5 @@ export class CreateEmployeeDto {
   // Ignored/stripped for every other caller; never trusted on create.
   @ApiPropertyOptional({ description: 'SUPER USER only — owning tenant id' })
   @IsOptional() @IsString() tenantId?: string;
+
 }

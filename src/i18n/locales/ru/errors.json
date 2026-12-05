@@ -201,7 +201,8 @@
     "NOT_FOUND": "Employee not found.",
     "EMAIL_EXISTS": "An employee with email {{email}} already exists.",
     "STATUS_INVALID": "Выбранный статус сотрудника недействителен.",
-    "DATE_INVALID": "Фильтр даты недействителен. Используйте дату в формате ГГГГ-ММ-ДД."
+    "DATE_INVALID": "Фильтр даты недействителен. Используйте дату в формате ГГГГ-ММ-ДД.",
+    "JOB_CATEGORY_INVALID": "Неизвестная категория работы."
   },
   "agency": {
     "NOT_FOUND": "Agency not found."

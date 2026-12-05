@@ -17,7 +17,9 @@
         "allCitizenships": "جميع الجنسيات",
         "from": "من",
         "to": "إلى",
-        "joinedFrom": "انضم منذ"
+        "joinedFrom": "انضم منذ",
+        "allJobCategories": "جميع فئات الوظائف",
+        "noJobCategory": "بدون فئة"
       },
       "columns": {
         "contact": "الاتصال",

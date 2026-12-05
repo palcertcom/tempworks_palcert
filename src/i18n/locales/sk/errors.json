@@ -201,7 +201,8 @@
     "NOT_FOUND": "Employee not found.",
     "EMAIL_EXISTS": "An employee with email {{email}} already exists.",
     "STATUS_INVALID": "Vybraný stav zamestnanca nie je platný.",
-    "DATE_INVALID": "Filter dátumu nie je platný. Použite dátum vo formáte RRRR-MM-DD."
+    "DATE_INVALID": "Filter dátumu nie je platný. Použite dátum vo formáte RRRR-MM-DD.",
+    "JOB_CATEGORY_INVALID": "Neznáma pracovná kategória."
   },
   "agency": {
     "NOT_FOUND": "Agency not found."

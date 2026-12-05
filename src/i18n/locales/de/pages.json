@@ -17,7 +17,9 @@
         "allCitizenships": "Alle Staatsangehörigkeiten",
         "from": "Von",
         "to": "Bis",
-        "joinedFrom": "Eingestellt ab"
+        "joinedFrom": "Eingestellt ab",
+        "allJobCategories": "Alle Jobkategorien",
+        "noJobCategory": "Ohne Kategorie"
       },
       "columns": {
         "contact": "Kontakt",

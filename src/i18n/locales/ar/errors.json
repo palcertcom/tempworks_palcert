@@ -201,7 +201,8 @@
     "NOT_FOUND": "Employee not found.",
     "EMAIL_EXISTS": "An employee with email {{email}} already exists.",
     "STATUS_INVALID": "حالة الموظف المحددة غير صالحة.",
-    "DATE_INVALID": "مرشح التاريخ غير صالح. استخدم تاريخًا بالتنسيق YYYY-MM-DD."
+    "DATE_INVALID": "مرشح التاريخ غير صالح. استخدم تاريخًا بالتنسيق YYYY-MM-DD.",
+    "JOB_CATEGORY_INVALID": "فئة وظيفة غير معروفة."
   },
   "agency": {
     "NOT_FOUND": "Agency not found."

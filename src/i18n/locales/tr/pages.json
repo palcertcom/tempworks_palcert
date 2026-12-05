@@ -17,7 +17,9 @@
         "allCitizenships": "Tüm Vatandaşlıklar",
         "from": "Başlangıç",
         "to": "Bitiş",
-        "joinedFrom": "İşe başlama"
+        "joinedFrom": "İşe başlama",
+        "allJobCategories": "Tüm iş kategorileri",
+        "noJobCategory": "Kategorisiz"
       },
       "columns": {
         "contact": "İletişim",

@@ -17,7 +17,9 @@
         "allCitizenships": "Všetky občianstva",
         "from": "Od",
         "to": "Do",
-        "joinedFrom": "Nástup od"
+        "joinedFrom": "Nástup od",
+        "allJobCategories": "Všetky pracovné kategórie",
+        "noJobCategory": "Bez kategórie"
       },
       "columns": {
         "contact": "Kontakt",

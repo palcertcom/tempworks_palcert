@@ -56,7 +56,7 @@ export class EmployeesController {
   @RequirePermission('employees:read')
   @ApiOperation({ summary: 'List employees with pagination and filters' })
   findAll(
-    @Query() query: PaginationDto & { agencyId?: string; status?: string; nationality?: string; tenantId?: string },
+    @Query() query: EmployeeListQuery,
     @CurrentUser() user: any,
   ) {
     return this.employeesService.findAll(query, { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem, tenantId: user?.tenantId, readTenants: user?.readTenants });
@@ -70,7 +70,7 @@ export class EmployeesController {
   @RequirePermission('employees:read')
   @ApiOperation({ summary: 'Export employees as an Excel (.xlsx) file. Pass ids=a,b,c to export the selected rows only; otherwise the filter set is used. External tenants are scoped to grants with canView=true.' })
   async exportExcel(
-    @Query() query: PaginationDto & { agencyId?: string; status?: string; nationality?: string; ids?: string },
+    @Query() query: EmployeeListQuery & { ids?: string },
     @CurrentUser() user: any,
     @Res() res: Response,
     @Headers('accept-language') acceptLanguage?: string,

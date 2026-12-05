@@ -201,7 +201,8 @@
     "NOT_FOUND": "Employee not found.",
     "EMAIL_EXISTS": "An employee with email {{email}} already exists.",
     "STATUS_INVALID": "Der ausgewählte Mitarbeiterstatus ist ungültig.",
-    "DATE_INVALID": "Der Datumsfilter ist ungültig. Verwenden Sie ein Datum im Format JJJJ-MM-TT."
+    "DATE_INVALID": "Der Datumsfilter ist ungültig. Verwenden Sie ein Datum im Format JJJJ-MM-TT.",
+    "JOB_CATEGORY_INVALID": "Unbekannte Jobkategorie."
   },
   "agency": {
     "NOT_FOUND": "Agency not found."

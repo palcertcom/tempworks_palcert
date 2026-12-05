@@ -17,7 +17,9 @@
         "allCitizenships": "Все гражданства",
         "from": "С",
         "to": "По",
-        "joinedFrom": "Принят с"
+        "joinedFrom": "Принят с",
+        "allJobCategories": "Все категории работ",
+        "noJobCategory": "Без категории"
       },
       "columns": {
         "contact": "Контакт",

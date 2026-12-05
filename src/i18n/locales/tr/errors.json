@@ -201,7 +201,8 @@
     "NOT_FOUND": "Employee not found.",
     "EMAIL_EXISTS": "An employee with email {{email}} already exists.",
     "STATUS_INVALID": "Seçilen çalışan durumu geçerli değil.",
-    "DATE_INVALID": "Tarih filtresi geçerli değil. YYYY-AA-GG biçiminde bir tarih kullanın."
+    "DATE_INVALID": "Tarih filtresi geçerli değil. YYYY-AA-GG biçiminde bir tarih kullanın.",
+    "JOB_CATEGORY_INVALID": "Bilinmeyen iş kategorisi."
   },
   "agency": {
     "NOT_FOUND": "Agency not found."

@@ -1678,6 +1678,8 @@ export class ApplicantsService {
         email: applicant.email,
         phone: applicant.phone,
         nationality: applicant.nationality,
+        // Phase 3 (TW-013, BD-28): the job category follows the person.
+        ...((applicant as any).jobTypeId ? { jobTypeId: (applicant as any).jobTypeId } : {}),
         dateOfBirth: applicant.dateOfBirth ?? new Date('1990-01-01'),
         addressLine1: merged.addressLine1,
         addressLine2: merged.addressLine2 || undefined,
