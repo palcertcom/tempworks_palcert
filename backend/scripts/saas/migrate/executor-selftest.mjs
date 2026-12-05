@@ -34,7 +34,7 @@ if (EVDIR) mkdirSync(EVDIR, { recursive: true });
 const P4 = ['saas_tw006_contract_termination_document', 'saas_bd32_unified_profile_notes', 'saas_tw005_document_procurement'];
 const P5 = ['saas_tw021_notification_delivery_controls', 'saas_tw022_expiry_reminder_intervals', 'saas_tw023_document_notification_mute'];
 // Phase 6: additive, each depends on the Phase 5 notification ledger.
-const P6 = ['saas_twp6_1_notification_reliability', 'saas_twp6_2_document_requirement_refs'];
+const P6 = ['saas_twp6_1_notification_reliability', 'saas_twp6_2_document_requirement_refs', 'saas_twp6_3_note_reminders'];
 const ALL = [...P4, ...P5, ...P6];
 const N = ALL.length;
 const PRE_P4_REV = '3802023';
@@ -287,6 +287,30 @@ async function main() {
         await c.query(`SAVEPOINT cas`); await c.query(`DELETE FROM job_types WHERE id = $1`, [ID('JT1')]);
         check('C8', 'refs: deleting the source row removes its references (CASCADE); historical rows elsewhere kept', Number((await c.query(`SELECT count(*) n FROM document_requirement_refs WHERE "sourceKind" = 'JOB_TYPE'`)).rows[0].n) === 0 && Number((await c.query(`SELECT count(*) n FROM document_requirement_refs WHERE "sourceKind" = 'STAGE_TEMPLATE'`)).rows[0].n) === 1);
         await c.query(`ROLLBACK TO SAVEPOINT cas`);
+        // C9: Phase 6 note reminders (TW-019)
+        const rem = (o) => {
+          const r = { noteId: ID('N1'), tenantId: ID('tenant-A'), assigneeId: ID('UA'), createdById: ID('UA'), remindAt: '2027-03-01 08:00', localDate: '2027-03-01', localTime: '09:00', ...o };
+          const k = Object.keys(r);
+          return err(`INSERT INTO profile_note_reminders (id, ${k.map((x) => `"${x}"`).join(', ')}) VALUES (gen_random_uuid()::text, ${k.map((_, i) => `$${i + 1}`).join(', ')})`, k.map((x) => r[x]));
+        };
+        check('C9', 'reminder: a scheduled reminder accepted', await rem({}) === null);
+        check('C9', 'reminder: unknown status, version 0, dispatched beyond the version refused (23514)',
+          await rem({ status: 'SNOOZED' }) === '23514' && await rem({ version: 0 }) === '23514' && await rem({ dispatchedVersion: 2 }) === '23514');
+        check('C9', 'reminder: COMPLETED / CANCELLED without attribution refused (23514)',
+          await rem({ status: 'COMPLETED' }) === '23514' && await rem({ status: 'CANCELLED', cancelledAt: '2027-01-01' }) === '23514');
+        check('C9', 'reminder: a cancel reason on a non-cancelled reminder, a suppression without a reason refused (23514)',
+          await rem({ cancelReason: 'x' }) === '23514' && await rem({ suppressedAt: '2027-01-01' }) === '23514');
+        check('C9', 'reminder: malformed local date / time and another time zone refused (23514)',
+          await rem({ localDate: '1.3.2027' }) === '23514' && await rem({ localTime: '9:00' }) === '23514' && await rem({ timeZone: 'UTC' }) === '23514');
+        check('C9', 'reminder: unknown note / assignee / tenant refused (FK 23503)',
+          await rem({ noteId: 'p6val-missing' }) === '23503' && await rem({ assigneeId: 'p6val-missing' }) === '23503' && await rem({ tenantId: 'p6val-missing' }) === '23503');
+        const remId = (await c.query(`SELECT id FROM profile_note_reminders LIMIT 1`)).rows[0].id;
+        check('C9', 'reminder: the parent note and the assignee cannot be hard-deleted (23503, RESTRICT)',
+          await err(`DELETE FROM profile_notes WHERE id = $1`, [ID('N1')]) === '23503' && await err(`DELETE FROM users WHERE id = $1`, [ID('UA')]) === '23503');
+        const ev = (o) => err(`INSERT INTO profile_note_reminder_events (id, "reminderId", action, version) VALUES (gen_random_uuid()::text, $1, $2, $3)`, [o.reminderId ?? remId, o.action ?? 'CREATED', o.version ?? 1]);
+        check('C9', 'reminder history: an event accepted; unknown action / version 0 refused (23514); unknown reminder refused (23503)',
+          await ev({}) === null && await ev({ action: 'REOPENED' }) === '23514' && await ev({ version: 0 }) === '23514' && await ev({ reminderId: 'p6val-missing' }) === '23503');
+        check('C9', 'reminder: a reminder with history cannot be hard-deleted (23503, RESTRICT)', await err(`DELETE FROM profile_note_reminders WHERE id = $1`, [remId]) === '23503');
         await c.query('ROLLBACK');
       });
       // C5: concurrency on the ledger key (20 parallel connections, ON CONFLICT DO NOTHING)
@@ -364,6 +388,8 @@ async function main() {
       ['X17', P6[0], `CREATE TABLE notification_subject_ledger (id TEXT PRIMARY KEY, "tenantKey" TEXT NOT NULL); CREATE UNIQUE INDEX notification_subject_ledger_key ON notification_subject_ledger ("tenantKey")`],
       ['X18', P6[1], `CREATE TABLE document_requirement_refs (id TEXT PRIMARY KEY, "sourceKind" TEXT NOT NULL, "sourceId" TEXT NOT NULL, extra TEXT)`],
       ['X19', P6[1], `CREATE TABLE document_requirement_refs (id TEXT NOT NULL, "sourceKind" TEXT NOT NULL, "sourceId" TEXT NOT NULL, "jobTypeId" TEXT, "jobAdId" TEXT, "stageTemplateId" TEXT, "documentTypeId" TEXT, resolution TEXT NOT NULL, "unresolvedKey" TEXT, "legacyValue" TEXT, origin TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0, "createdById" TEXT, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT document_requirement_refs_pkey PRIMARY KEY (id)); ALTER TABLE document_requirement_refs ADD CONSTRAINT "document_requirement_refs_documentTypeId_fkey" FOREIGN KEY ("documentTypeId") REFERENCES document_types(id) ON DELETE CASCADE`],
+      ['X20', P6[2], `CREATE TABLE profile_note_reminders (id TEXT PRIMARY KEY, "noteId" TEXT NOT NULL, extra TEXT)`],
+      ['X21', P6[2], `CREATE TABLE profile_note_reminders (id TEXT NOT NULL, "noteId" TEXT NOT NULL, "tenantId" TEXT NOT NULL, "assigneeId" TEXT NOT NULL, "remindAt" TIMESTAMP(3) NOT NULL, "localDate" TEXT NOT NULL, "localTime" TEXT NOT NULL, "timeZone" TEXT NOT NULL DEFAULT 'Europe/Bratislava', status TEXT NOT NULL DEFAULT 'SCHEDULED', version INTEGER NOT NULL DEFAULT 1, "dispatchedVersion" INTEGER, "deliveredAt" TIMESTAMP(3), "suppressedAt" TIMESTAMP(3), "suppressedReason" TEXT, "createdById" TEXT NOT NULL, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedById" TEXT, "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "completedById" TEXT, "completedAt" TIMESTAMP(3), "cancelledById" TEXT, "cancelledAt" TIMESTAMP(3), "cancelReason" TEXT, CONSTRAINT profile_note_reminders_pkey PRIMARY KEY (id)); ALTER TABLE profile_note_reminders ADD CONSTRAINT "profile_note_reminders_noteId_fkey" FOREIGN KEY ("noteId") REFERENCES profile_notes(id) ON DELETE CASCADE`],
       ['X15', P5[0], `CREATE TABLE notification_dedup_ledger (id TEXT NOT NULL, "tenantKey" TEXT NOT NULL, "recipientUserId" TEXT NOT NULL, "documentId" TEXT NOT NULL, "expiryLifecycle" TEXT NOT NULL, "eventType" TEXT NOT NULL, "intervalDays" INTEGER NOT NULL, channel TEXT NOT NULL, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT notification_dedup_ledger_pkey PRIMARY KEY (id)); ALTER TABLE notification_dedup_ledger ADD CONSTRAINT notification_dedup_ledger_extra_chk CHECK ("intervalDays" > 1000)`],
     ];
     for (const [id, m, sql] of conflicts) {
@@ -432,6 +458,8 @@ async function main() {
           `DELETE FROM notification_subject_ledger WHERE id = 'p6val-S1'`],
         [P6[1], `INSERT INTO document_requirement_refs (id, "sourceKind", "sourceId", "jobTypeId", "documentTypeId", resolution, origin) VALUES ('p6val-REF1', 'JOB_TYPE', '${ID('JT1')}', '${ID('JT1')}', '${ID('DT1')}', 'RESOLVED', 'CONFIGURATION')`, /P6_2_RECOVERY_REFUSED: document requirement references present/,
           `DELETE FROM document_requirement_refs WHERE id = 'p6val-REF1'`],
+        [P6[2], `INSERT INTO profile_note_reminders (id, "noteId", "tenantId", "assigneeId", "createdById", "remindAt", "localDate", "localTime") VALUES ('p6val-NR1', '${ID('N1')}', '${ID('tenant-A')}', '${ID('UA')}', '${ID('UA')}', '2027-03-01 08:00', '2027-03-01', '09:00')`, /P6_3_RECOVERY_REFUSED: note reminders present/,
+          `DELETE FROM profile_note_reminders WHERE id = 'p6val-NR1'`],
         [P4[1], `UPDATE profile_notes SET "isPrivate" = true WHERE id = '${ID('N1')}'`, /BD32_RECOVERY_REFUSED: BD-32 data present/,
           `UPDATE profile_notes SET "isPrivate" = false WHERE id = '${ID('N1')}'`],
       ];
@@ -482,7 +510,7 @@ async function main() {
       const g = spawnSync('grep', ['-rlE', 'scripts/saas/migrate|guarded-executor', join(BACKEND, 'src')], { encoding: 'utf8' });
       check('K1', 'no application source references the executor (never run at start-up)', g.stdout.trim() === '');
       const boot = readFileSync(join(BACKEND, 'src', 'prisma', 'prisma.service.ts'), 'utf8');
-      check('K1', 'the boot DDL does not create any Phase 5 or Phase 6 object', !/notBefore|claimToken|notification_dedup_ledger|notificationsMuted|expiryReminderDays|notification_digest_runs|notification_digest_items|notification_subject_ledger|document_requirement_refs/.test(boot));
+      check('K1', 'the boot DDL does not create any Phase 5 or Phase 6 object', !/notBefore|claimToken|notification_dedup_ledger|notificationsMuted|expiryReminderDays|notification_digest_runs|notification_digest_items|notification_subject_ledger|document_requirement_refs|profile_note_reminder/.test(boot));
     }
   } finally {
     for (const db of [...created]) await dropDb(db).catch(() => {});

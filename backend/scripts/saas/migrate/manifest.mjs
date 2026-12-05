@@ -165,4 +165,42 @@ export const MANIFEST = {
       return blockers;
     },
   },
+  saas_twp6_3_note_reminders: {
+    // Additive: two new tables; profile_notes, tenants and users are only
+    // referenced (their rows must be unchanged); no data is written.
+    touches: ['profile_notes', 'tenants', 'users'],
+    objects: {
+      tables: ['profile_note_reminders', 'profile_note_reminder_events'],
+      indexes: ['profile_note_reminders_status_remindAt_idx', 'profile_note_reminders_noteId_idx', 'profile_note_reminders_assigneeId_status_idx',
+        'profile_note_reminders_tenantId_idx', 'profile_note_reminder_events_reminderId_createdAt_idx'],
+      constraints: [
+        ['profile_note_reminders', 'profile_note_reminders_chk'],
+        ['profile_note_reminders', 'profile_note_reminders_noteId_fkey'],
+        ['profile_note_reminders', 'profile_note_reminders_tenantId_fkey'],
+        ['profile_note_reminders', 'profile_note_reminders_assigneeId_fkey'],
+        ['profile_note_reminders', 'profile_note_reminders_createdById_fkey'],
+        ['profile_note_reminder_events', 'profile_note_reminder_events_chk'],
+        ['profile_note_reminder_events', 'profile_note_reminder_events_reminderId_fkey'],
+      ],
+    },
+    async preflight(c) {
+      const blockers = [];
+      for (const t of ['profile_notes', 'tenants', 'users']) {
+        if (!(await tableExists(c, t))) blockers.push({ code: 'DEPENDENCY_MISSING', object: t });
+      }
+      // Rows already present (a partial earlier attempt) must satisfy the CHECK.
+      const cols = ['status', 'version', 'dispatchedVersion', 'completedAt', 'completedById', 'cancelledAt', 'cancelledById', 'localDate', 'localTime'];
+      let shaped = await tableExists(c, 'profile_note_reminders');
+      for (const k of cols) if (shaped && !(await columnExists(c, 'profile_note_reminders', k))) shaped = false;
+      if (shaped) {
+        const bad = await one(c, `SELECT count(*)::int n FROM "profile_note_reminders"
+          WHERE "status" NOT IN ('SCHEDULED','COMPLETED','CANCELLED') OR "version" < 1
+             OR ("dispatchedVersion" IS NOT NULL AND ("dispatchedVersion" < 1 OR "dispatchedVersion" > "version"))
+             OR (("status" = 'COMPLETED') <> ("completedAt" IS NOT NULL AND "completedById" IS NOT NULL))
+             OR (("status" = 'CANCELLED') <> ("cancelledAt" IS NOT NULL AND "cancelledById" IS NOT NULL))`);
+        if (bad.n) blockers.push({ code: 'REMINDERS_VIOLATE_CHECK', object: 'profile_note_reminders', count: bad.n });
+      }
+      return blockers;
+    },
+  },
 };

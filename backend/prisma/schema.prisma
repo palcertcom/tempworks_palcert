@@ -251,6 +251,9 @@ model User {
   uploadedDocuments   Document[]      @relation("UploadedDocuments")
   verifiedDocuments   Document[]      @relation("VerifiedDocuments")
   profileNotesCreated ProfileNote[]   @relation("ProfileNoteCreatedBy")
+  /// Phase 6 (TW-019): note reminders assigned to / created by this user.
+  noteRemindersAssigned ProfileNoteReminder[] @relation("NoteReminderAssignee")
+  noteRemindersCreated  ProfileNoteReminder[] @relation("NoteReminderCreatedBy")
   profileNotesUpdated ProfileNote[]   @relation("ProfileNoteUpdatedBy")
   assignedStages      EmployeeStage[] @relation("AssignedStages")
 
@@ -2595,6 +2598,8 @@ model Tenant {
   memberships TenantMembership[]
   domains     TenantDomain[]
 
+  /// Phase 6 (TW-019): note reminders attributed to this tenant.
+  noteReminders ProfileNoteReminder[]
   @@map("tenants")
 }
 
@@ -2817,6 +2822,8 @@ model ProfileNote {
   createdBy   User                    @relation("ProfileNoteCreatedBy", fields: [createdById], references: [id])
   updatedBy   User?                   @relation("ProfileNoteUpdatedBy", fields: [updatedById], references: [id])
   attachments ProfileNoteAttachment[]
+  /// Phase 6 (TW-019): reminders of this note.
+  reminders   ProfileNoteReminder[]
 
   @@index([ownerType, ownerId])
   @@index([tenantId])
@@ -2955,4 +2962,65 @@ model NotificationSubjectLedger {
   @@unique([tenantKey, recipientUserId, subjectType, subjectId, lifecycle, eventType, interval, channel], map: "notification_subject_ledger_key")
   @@index([subjectType, subjectId])
   @@map("notification_subject_ledger")
+}
+
+/// Phase 6 Package C (TW-019, BD-34; migration saas_twp6_3_note_reminders):
+/// one reminder of one unified profile note for one responsible assignee at
+/// one scheduled instant (Europe/Bratislava entry). Never deleted. `version`
+/// changes on every reschedule / reassignment; the delivery identity is
+/// (reminder, version) on notification_subject_ledger.
+model ProfileNoteReminder {
+  id                String    @id @default(uuid())
+  noteId            String
+  tenantId          String
+  assigneeId        String
+  remindAt          DateTime
+  localDate         String
+  localTime         String
+  timeZone          String    @default("Europe/Bratislava")
+  /// SCHEDULED | COMPLETED | CANCELLED (CHECK constraint in the migration).
+  status            String    @default("SCHEDULED")
+  version           Int       @default(1)
+  dispatchedVersion Int?
+  deliveredAt       DateTime?
+  suppressedAt      DateTime?
+  suppressedReason  String?
+  createdById       String
+  createdAt         DateTime  @default(now())
+  updatedById       String?
+  updatedAt         DateTime  @default(now()) @updatedAt
+  completedById     String?
+  completedAt       DateTime?
+  cancelledById     String?
+  cancelledAt       DateTime?
+  cancelReason      String?
+
+  note      ProfileNote                @relation(fields: [noteId], references: [id], onDelete: Restrict)
+  tenant    Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  assignee  User                       @relation("NoteReminderAssignee", fields: [assigneeId], references: [id], onDelete: Restrict)
+  createdBy User                       @relation("NoteReminderCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  events    ProfileNoteReminderEvent[]
+
+  @@index([status, remindAt])
+  @@index([noteId])
+  @@index([assigneeId, status])
+  @@index([tenantId])
+  @@map("profile_note_reminders")
+}
+
+/// Phase 6 (TW-019): append-only reminder history (no note text).
+model ProfileNoteReminderEvent {
+  id         String   @id @default(uuid())
+  reminderId String
+  /// CREATED | RESCHEDULED | REASSIGNED | COMPLETED | CANCELLED | DISPATCHED | SUPPRESSED
+  action     String
+  actorId    String?
+  version    Int
+  details    Json?
+  createdAt  DateTime @default(now())
+
+  reminder ProfileNoteReminder @relation(fields: [reminderId], references: [id], onDelete: Restrict)
+
+  @@index([reminderId, createdAt])
+  @@map("profile_note_reminder_events")
 }
