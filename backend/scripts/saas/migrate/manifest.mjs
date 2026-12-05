@@ -103,4 +103,30 @@ export const MANIFEST = {
       return blockers;
     },
   },
+
+  // ── Phase 6 (P6-NOTIFICATION-SCHEMA) ──────────────────────────────────────
+  saas_twp6_1_notification_reliability: {
+    touches: [],
+    objects: {
+      tables: ['notification_digest_runs', 'notification_digest_items', 'notification_subject_ledger'],
+      indexes: [
+        'notification_digest_runs_slotKey_key', 'notification_digest_runs_status_eligibleAt_idx', 'notification_digest_runs_one_running',
+        'notification_digest_items_ledgerId_key', 'notification_digest_items_status_recipientUserId_idx', 'notification_digest_items_outboxId_idx', 'notification_digest_items_runId_idx',
+        'notification_subject_ledger_key', 'notification_subject_ledger_subjectType_subjectId_idx',
+      ],
+      constraints: [
+        ['notification_digest_runs', 'notification_digest_runs_state_chk'],
+        ['notification_digest_items', 'notification_digest_items_state_chk'],
+        ['notification_digest_items', 'notification_digest_items_ledgerId_fkey'],
+        ['notification_digest_items', 'notification_digest_items_runId_fkey'],
+        ['notification_subject_ledger', 'notification_subject_ledger_chk'],
+      ],
+    },
+    async preflight(c) {
+      const blockers = [];
+      // Depends on the Phase 5 ledger (saas_tw021_notification_delivery_controls).
+      if (!(await tableExists(c, 'notification_dedup_ledger'))) blockers.push({ code: 'DEPENDENCY_MISSING', object: 'notification_dedup_ledger' });
+      return blockers;
+    },
+  },
 };

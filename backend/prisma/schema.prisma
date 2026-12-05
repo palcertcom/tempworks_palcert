@@ -2818,7 +2818,94 @@ model NotificationDedupLedger {
   channel         String
   createdAt       DateTime @default(now())
 
+  /// Phase 6: the delivery state of an EMAIL key (scheduled digest).
+  digestItem NotificationDigestItem?
+
   @@unique([tenantKey, recipientUserId, documentId, expiryLifecycle, eventType, intervalDays, channel], map: "notification_dedup_ledger_key")
   @@index([documentId])
   @@map("notification_dedup_ledger")
+}
+
+/// Phase 6 (REV-068 / R-4) — one durable row per scheduled document digest
+/// (slotKey 'SCHEDULED:<Bratislava date>'). `scheduledFor` is the evaluation
+/// instant, `eligibleAt` the earliest execution (Monday 08:00 for a weekend
+/// run). Claimed with claimToken / claimedAt / leaseUntil; progress is
+/// persisted (phase, cursors, counters). CHECK constraints and the partial
+/// UNIQUE index "one RUNNING run" are owned by migration
+/// saas_twp6_1_notification_reliability.
+model NotificationDigestRun {
+  id           String    @id @default(uuid())
+  slotKey      String    @unique
+  scheduledFor DateTime
+  eligibleAt   DateTime
+  status       String    @default("PENDING")
+  phase        String    @default("SCAN")
+  scanCursor   String?
+  flushCursor  String?
+  claimToken   String?
+  claimedAt    DateTime?
+  leaseUntil   DateTime?
+  attemptCount Int       @default(0)
+  counters     Json      @default("{}")
+  lastError    String?
+  createdAt    DateTime  @default(now())
+  startedAt    DateTime?
+  completedAt  DateTime?
+
+  items NotificationDigestItem[]
+
+  @@index([status, eligibleAt])
+  @@map("notification_digest_runs")
+}
+
+/// Phase 6 (REV-067) — delivery state of one logical e-mail reminder (one
+/// EMAIL key of the document ledger): PENDING → QUEUED (in an outbox
+/// message) → SENT / CANCELLED (reason) / FAILED.
+model NotificationDigestItem {
+  id              String    @id @default(uuid())
+  ledgerId        String    @unique
+  runId           String
+  tenantId        String
+  recipientUserId String
+  documentId      String
+  eventType       String
+  intervalDays    Int
+  expiryLifecycle String
+  status          String    @default("PENDING")
+  outboxId        String?
+  cancelReason    String?
+  createdAt       DateTime  @default(now())
+  settledAt       DateTime?
+
+  ledger NotificationDedupLedger @relation(fields: [ledgerId], references: [id], onDelete: Restrict)
+  run    NotificationDigestRun   @relation(fields: [runId], references: [id], onDelete: Restrict)
+
+  @@index([status, recipientUserId])
+  @@index([outboxId])
+  @@index([runId])
+  @@map("notification_digest_items")
+}
+
+/// Phase 6 (R-3, TW-019, TW-020) — durable de-duplication for reminders whose
+/// subject is not a document: CONTRACT (employee contract end date),
+/// WORKFLOW_PROGRESS (stage deadline), NOTE_REMINDER, APPOINTMENT_REMINDER.
+/// `lifecycle` is the subject's date / instant (a changed date is a new
+/// lifecycle); `interval` is the reminder tier in the subject's unit (days
+/// for contracts, hours for workflow deadlines, 0 for a one-off reminder).
+model NotificationSubjectLedger {
+  id              String   @id @default(uuid())
+  tenantKey       String
+  recipientUserId String
+  subjectType     String
+  subjectId       String
+  lifecycle       String
+  eventType       String
+  interval        Int
+  channel         String
+  outboxId        String?
+  createdAt       DateTime @default(now())
+
+  @@unique([tenantKey, recipientUserId, subjectType, subjectId, lifecycle, eventType, interval, channel], map: "notification_subject_ledger_key")
+  @@index([subjectType, subjectId])
+  @@map("notification_subject_ledger")
 }

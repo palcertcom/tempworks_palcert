@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Phase 5 (REV-065 / REV-064) — self-test of the guarded local migration
+// Phase 5 (REV-065 / REV-064), extended in Phase 6 — self-test of the guarded local migration
 // executor and of the guarded recovery scripts, on DISPOSABLE p5_val_*
 // databases of a LOOPBACK cluster. Synthetic rows only.
 //
@@ -33,7 +33,10 @@ if (EVDIR) mkdirSync(EVDIR, { recursive: true });
 
 const P4 = ['saas_tw006_contract_termination_document', 'saas_bd32_unified_profile_notes', 'saas_tw005_document_procurement'];
 const P5 = ['saas_tw021_notification_delivery_controls', 'saas_tw022_expiry_reminder_intervals', 'saas_tw023_document_notification_mute'];
-const ALL = [...P4, ...P5];
+// Phase 6: additive, each depends on the Phase 5 notification ledger.
+const P6 = ['saas_twp6_1_notification_reliability'];
+const ALL = [...P4, ...P5, ...P6];
+const N = ALL.length;
 const PRE_P4_REV = '3802023';
 
 const urlFor = (db) => { const u = new URL(ADMIN); u.pathname = `/${db}`; return u.toString(); };
@@ -194,13 +197,13 @@ async function main() {
     check('E5', '--allow-db naming a production-like database is refused', refusal(await run('E5', { url: 'postgresql://nobody@127.0.0.1:1/tempworks_prod', allowDb: 'tempworks_prod', migrations: P5 })) === 'DATABASE_NAME_NOT_LOCAL');
     check('E6', 'an unreachable local database is an error, never a success', (await run('E6', { url: unreachable, migrations: P5 })).outcome === 'REFUSED');
 
-    // ── A: apply all six on the pre-Phase-4 base with history ───────────────
+    // ── A: apply all on the pre-Phase-4 base with history ───────────────
     {
       const url = await createDb('p5_val_a1', baseOld);
       const s0 = await snapshot(url); const r0 = await oldRows(url, oldCols);
       const ev = await run('A1', { url, migrations: ALL });
       const s1 = await snapshot(url); const r1 = await oldRows(url, oldCols);
-      check('A1', 'all six migrations APPLIED_VERIFIED in order', ev.outcome === 'OK' && ALL.every((m) => outcomes(ev)[m] === 'APPLIED_VERIFIED'), { refusal: ev.refusal });
+      check('A1', `all ${N} migrations APPLIED_VERIFIED in order`, ev.outcome === 'OK' && ALL.every((m) => outcomes(ev)[m] === 'APPLIED_VERIFIED'), { refusal: ev.refusal });
       check('A1', 'pre-existing rows unchanged on their pre-existing columns', same(r0, r1));
       check('A1', 'history: one finished row per migration with checksum = sha256(migration.sql)',
         ALL.every((m) => s1.history.filter((h) => h.migration_name === m && h.finished && !h.rolled_back && h.checksum === sha(migrationFile(m))).length === 1));
@@ -241,6 +244,26 @@ async function main() {
                                          VALUES (gen_random_uuid()::text, 'T', 'U', 'D', '2027-01-01', 'DOCUMENT_EXPIRING_SOON', 30, $1)`, [ch]);
         check('C4', 'ledger: first key accepted, duplicate key refused (23505), unknown channel refused (23514)', await led('EMAIL') === null && await led('EMAIL') === '23505' && await led('SMS') === '23514');
         check('C4', 'ledger: same key on another channel accepted', await led('IN_APP') === null);
+        // C6: Phase 6 notification reliability objects
+        const runIns = async (slot, extra = '', vals = '') => err(`INSERT INTO notification_digest_runs (id, "slotKey", "scheduledFor", "eligibleAt"${extra}) VALUES (gen_random_uuid()::text, $1, '2027-01-08 07:00', '2027-01-11 07:00'${vals})`, [slot]);
+        check('C6', 'digest run: well-formed PENDING run accepted; same slot refused (23505)', await runIns('SCHEDULED:2027-01-08') === null && await runIns('SCHEDULED:2027-01-08') === '23505');
+        check('C6', 'digest run: malformed slot key refused (23514)', await runIns('MANUAL:2027-01-08') === '23514');
+        check('C6', 'digest run: eligibleAt before scheduledFor refused (23514)', await err(`INSERT INTO notification_digest_runs (id, "slotKey", "scheduledFor", "eligibleAt") VALUES ('r-x', 'SCHEDULED:2027-01-15', '2027-01-15 07:00', '2027-01-14 07:00')`) === '23514');
+        check('C6', 'digest run: RUNNING without a claim refused (23514)', await runIns('SCHEDULED:2027-01-16', ', status', `, 'RUNNING'`) === '23514');
+        check('C6', 'digest run: COMPLETED without phase DONE refused (23514)', await runIns('SCHEDULED:2027-01-17', ', status, "completedAt"', `, 'COMPLETED', now()`) === '23514');
+        const running = (slot) => runIns(slot, ', status, "claimToken", "claimedAt", "leaseUntil"', `, 'RUNNING', gen_random_uuid()::text, now(), now()`);
+        check('C6', 'digest run: one RUNNING accepted, a second RUNNING refused by the partial unique index (23505)', await running('SCHEDULED:2027-01-18') === null && await running('SCHEDULED:2027-01-19') === '23505');
+        await c.query(`INSERT INTO notification_dedup_ledger (id, "tenantKey", "recipientUserId", "documentId", "expiryLifecycle", "eventType", "intervalDays", channel) VALUES ('p6-L1', 'T', 'U', 'D', '2027-01-01', 'DOCUMENT_EXPIRING_SOON', 7, 'EMAIL')`);
+        const runId = (await c.query(`SELECT id FROM notification_digest_runs WHERE "slotKey" = 'SCHEDULED:2027-01-08'`)).rows[0].id;
+        const item = (ledger, extra = '', vals = '') => err(`INSERT INTO notification_digest_items (id, "ledgerId", "runId", "tenantId", "recipientUserId", "documentId", "eventType", "intervalDays", "expiryLifecycle"${extra}) VALUES (gen_random_uuid()::text, $1, $2, 'T', 'U', 'D', 'DOCUMENT_EXPIRING_SOON', 7, '2027-01-01'${vals})`, [ledger, runId]);
+        check('C6', 'digest item: QUEUED without an outbox row refused (23514)', await item('p6-L1', ', status', `, 'QUEUED'`) === '23514');
+        check('C6', 'digest item: CANCELLED without a reason refused (23514)', await item('p6-L1', ', status, "settledAt"', `, 'CANCELLED', now()`) === '23514');
+        check('C6', 'digest item: unknown ledger key refused (FK 23503)', await item('p6-missing') === '23503');
+        check('C6', 'digest item: one per ledger key (23505)', await item('p6-L1') === null && await item('p6-L1') === '23505');
+        check('C6', 'ledger row referenced by a digest item cannot be deleted (23503)', await err(`DELETE FROM notification_dedup_ledger WHERE id = 'p6-L1'`) === '23503');
+        const subj = (type, ch = 'EMAIL', outbox = null) => err(`INSERT INTO notification_subject_ledger (id, "tenantKey", "recipientUserId", "subjectType", "subjectId", lifecycle, "eventType", "interval", channel, "outboxId") VALUES (gen_random_uuid()::text, 'T', 'U', $1, 'S1', '2027-01-01', 'CONTRACT_ENDING', 7, $2, $3)`, [type, ch, outbox]);
+        check('C6', 'subject ledger: first key accepted, duplicate refused (23505), unknown subject type refused (23514)', await subj('CONTRACT') === null && await subj('CONTRACT') === '23505' && await subj('INVOICE') === '23514');
+        check('C6', 'subject ledger: outboxId on an IN_APP row refused (23514)', await subj('WORKFLOW_PROGRESS', 'IN_APP', 'o1') === '23514');
         await c.query('ROLLBACK');
       });
       // C5: concurrency on the ledger key (20 parallel connections, ON CONFLICT DO NOTHING)
@@ -250,6 +273,19 @@ async function main() {
            VALUES (gen_random_uuid()::text, 'T', 'U', 'D-conc', '2027-01-01', 'DOCUMENT_EXPIRING_SOON', 14, 'EMAIL') ON CONFLICT DO NOTHING RETURNING id`)).rowCount)));
         check('C5', '20 concurrent emitters of one reminder key: exactly one wins', tries.reduce((a, b) => a + b, 0) === 1);
         await withClient(url, (c) => c.query(`DELETE FROM notification_dedup_ledger WHERE "documentId" = 'D-conc'`));
+      }
+      // C7: concurrency on the subject-ledger key and on the one-RUNNING digest run
+      {
+        const tries = await Promise.all(Array.from({ length: 20 }, () => withClient(url, async (c) => (await c.query(
+          `INSERT INTO notification_subject_ledger (id, "tenantKey", "recipientUserId", "subjectType", "subjectId", lifecycle, "eventType", "interval", channel)
+           VALUES (gen_random_uuid()::text, 'T', 'U', 'CONTRACT', 'K-conc', '2027-01-01', 'CONTRACT_ENDING', 7, 'EMAIL') ON CONFLICT DO NOTHING RETURNING id`)).rowCount)));
+        check('C7', '20 concurrent emitters of one subject reminder key: exactly one wins', tries.reduce((a, b) => a + b, 0) === 1);
+        await withClient(url, (c) => c.query(`INSERT INTO notification_digest_runs (id, "slotKey", "scheduledFor", "eligibleAt") SELECT 'p6-run-' || g, 'SCHEDULED:2027-02-' || lpad(g::text, 2, '0'), '2027-02-01', '2027-02-01' FROM generate_series(1, 10) g`));
+        const claims = await Promise.all(Array.from({ length: 10 }, (_, i) => withClient(url, async (c) => {
+          try { return (await c.query(`UPDATE notification_digest_runs SET status = 'RUNNING', "claimToken" = gen_random_uuid()::text, "claimedAt" = now(), "leaseUntil" = now() WHERE id = $1 RETURNING id`, [`p6-run-${i + 1}`])).rowCount; } catch (e) { return e.code === '23505' ? 0 : -1; }
+        })));
+        check('C7', '10 concurrent claims of different runs: exactly one RUNNING', claims.filter((x) => x === 1).length === 1 && !claims.includes(-1));
+        await withClient(url, (c) => c.query(`DELETE FROM notification_subject_ledger WHERE "subjectId" = 'K-conc'; DELETE FROM notification_digest_runs WHERE id LIKE 'p6-run-%'`));
       }
 
       // V1 rewritten migration / D1 drift
@@ -301,6 +337,8 @@ async function main() {
       ['X11', P5[0], `CREATE TABLE notification_dedup_ledger (id TEXT PRIMARY KEY, "tenantKey" TEXT NOT NULL, "recipientUserId" TEXT NOT NULL, "documentId" TEXT NOT NULL, "expiryLifecycle" TEXT NOT NULL, "eventType" TEXT NOT NULL, "intervalDays" INTEGER NOT NULL, channel TEXT NOT NULL, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, extra TEXT)`],
       ['X12', P5[0], `CREATE UNIQUE INDEX notification_dedup_ledger_key ON documents (id)`],
       // a db-push-shaped table (no CHECK yet) is accepted, but an EXTRA constraint is a conflict
+      ['X16', P6[0], `CREATE TABLE notification_digest_runs (id TEXT PRIMARY KEY, "slotKey" TEXT NOT NULL, "scheduledFor" TIMESTAMP(3) NOT NULL, "eligibleAt" TIMESTAMP(3) NOT NULL, status TEXT NOT NULL DEFAULT 'PENDING', extra TEXT)`],
+      ['X17', P6[0], `CREATE TABLE notification_subject_ledger (id TEXT PRIMARY KEY, "tenantKey" TEXT NOT NULL); CREATE UNIQUE INDEX notification_subject_ledger_key ON notification_subject_ledger ("tenantKey")`],
       ['X15', P5[0], `CREATE TABLE notification_dedup_ledger (id TEXT NOT NULL, "tenantKey" TEXT NOT NULL, "recipientUserId" TEXT NOT NULL, "documentId" TEXT NOT NULL, "expiryLifecycle" TEXT NOT NULL, "eventType" TEXT NOT NULL, "intervalDays" INTEGER NOT NULL, channel TEXT NOT NULL, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT notification_dedup_ledger_pkey PRIMARY KEY (id)); ALTER TABLE notification_dedup_ledger ADD CONSTRAINT notification_dedup_ledger_extra_chk CHECK ("intervalDays" > 1000)`],
     ];
     for (const [id, m, sql] of conflicts) {
@@ -349,7 +387,7 @@ async function main() {
       const url = await createDb('p5_val_r1', baseOld);
       const s0 = await snapshot(url); const o0 = await oldRows(url, oldCols);
       const evA = await run('R0', { url, migrations: ALL });
-      check('R0', 'setup: six migrations applied', evA.outcome === 'OK');
+      check('R0', `setup: ${N} migrations applied`, evA.outcome === 'OK');
       const sA = await snapshot(url); const oA = await oldRows(url, oldCols);
       check('R1', 'recovery without --confirm-maintenance is refused (MAINTENANCE_NOT_CONFIRMED) and changes nothing',
         refusal(await run('R1a', { url, mode: 'recover', recover: P5[2] })) === 'MAINTENANCE_NOT_CONFIRMED' && same(sA, await snapshot(url)));
@@ -363,6 +401,10 @@ async function main() {
           `DELETE FROM notification_dedup_ledger WHERE id = 'p5val-L1'`],
         [P5[0], `INSERT INTO notification_email_outbox ("userId", email, "eventType", title, message, "notBefore", "deferredReason") VALUES ('u', 'u@p5val.example.invalid', 'E', 't', 'm', now() + interval '2 days', 'WEEKEND')`, /TW021_RECOVERY_REFUSED: deferred/,
           `DELETE FROM notification_email_outbox WHERE "deferredReason" = 'WEEKEND'`],
+        [P6[0], `INSERT INTO notification_digest_runs (id, "slotKey", "scheduledFor", "eligibleAt") VALUES ('p6val-R1', 'SCHEDULED:2027-01-08', '2027-01-08 07:00', '2027-01-11 07:00')`, /P6_1_RECOVERY_REFUSED: digest runs recorded/,
+          `DELETE FROM notification_digest_runs WHERE id = 'p6val-R1'`],
+        [P6[0], `INSERT INTO notification_subject_ledger (id, "tenantKey", "recipientUserId", "subjectType", "subjectId", lifecycle, "eventType", "interval", channel) VALUES ('p6val-S1', 'T', 'U', 'CONTRACT', 'K1', '2027-01-01', 'CONTRACT_ENDING', 7, 'IN_APP')`, /P6_1_RECOVERY_REFUSED: subject ledger not empty/,
+          `DELETE FROM notification_subject_ledger WHERE id = 'p6val-S1'`],
         [P4[1], `UPDATE profile_notes SET "isPrivate" = true WHERE id = '${ID('N1')}'`, /BD32_RECOVERY_REFUSED: BD-32 data present/,
           `UPDATE profile_notes SET "isPrivate" = false WHERE id = '${ID('N1')}'`],
       ];
@@ -374,20 +416,22 @@ async function main() {
           refusal(ev) === 'RECOVER_REFUSED_BY_SCRIPT' && expect.test(ev.refusal.detail.message) && same(before, await snapshot(url)), { message: ev.refusal?.detail?.message });
         await withClient(url, (c) => c.query(undo));
       }
-      // R3: neutral data → recover Phase 5 in reverse order, then re-apply
-      for (const m of [...P5].reverse()) {
+      // R3: neutral data → recover Phase 6 then Phase 5 in reverse order
+      // (Phase 6 references the Phase 5 ledger), then re-apply
+      const LATE = [...P5, ...P6];
+      for (const m of [...LATE].reverse()) {
         const ev = await run(`R3-${m}`, { url, mode: 'recover', recover: m, confirmMaintenance: m });
         check('R3', `${m}: recovered with neutral data (objects gone, history rolled back)`, ev.outcome === 'OK' && ev.results[0].outcome === 'RECOVERED', { refusal: ev.refusal });
       }
       const sR = await snapshot(url);
       const p5Objects = { columns: [], tables: [], indexes: [], constraints: [], enums: [] };
-      for (const m of P5) for (const k of Object.keys(p5Objects)) p5Objects[k].push(...(MANIFEST[m].objects[k] ?? []));
+      for (const m of LATE) for (const k of Object.keys(p5Objects)) p5Objects[k].push(...(MANIFEST[m].objects[k] ?? []));
       const p5Cat = await withClient(url, (c) => objectCatalog(c, p5Objects));
       const p5Absent = Object.values(p5Cat).every((k) => Object.values(k).every((v) => v === null));
-      check('R3', 'after recovering Phase 5: the Phase 5 objects are absent and pre-existing rows unchanged',
+      check('R3', 'after recovering Phases 6 and 5: their objects are absent and pre-existing rows unchanged',
         p5Absent && same(await oldRows(url, oldCols), oA)
-        && sR.history.filter((h) => P5.includes(h.migration_name)).every((h) => h.rolled_back));
-      const evRe = await run('R4', { url, migrations: P5 });
+        && sR.history.filter((h) => LATE.includes(h.migration_name)).every((h) => h.rolled_back));
+      const evRe = await run('R4', { url, migrations: LATE });
       const sRe = await snapshot(url);
       check('R4', 're-apply after recovery: APPLIED_VERIFIED again and the catalog equals the first apply', evRe.outcome === 'OK' && same(sRe.cat, sA.cat));
       check('R0', 'pre-existing rows (pre-existing columns) identical to the base throughout', same(await oldRows(url, oldCols), o0) && same(oA, o0));
@@ -401,7 +445,7 @@ async function main() {
       check('P1', 'db push base without --allow-no-history is refused', refusal(await run('P1a', { url, migrations: ALL })) === 'HISTORY_TABLE_MISSING');
       const ev = await run('P1', { url, migrations: ALL, allowNoHistory: true });
       const s1 = await snapshot(url);
-      check('P1', 'db push shape: all six APPLIED_VERIFIED against the SAME expected catalogs (history: evidence only)', ev.outcome === 'OK' && ALL.every((m) => outcomes(ev)[m] === 'APPLIED_VERIFIED'), { refusal: ev.refusal });
+      check('P1', `db push shape: all ${N} APPLIED_VERIFIED against the SAME expected catalogs (history: evidence only)`, ev.outcome === 'OK' && ALL.every((m) => outcomes(ev)[m] === 'APPLIED_VERIFIED'), { refusal: ev.refusal });
       check('P1', 'db push shape: pre-existing rows (incl. an outbox row) unchanged', same(r0.rows, s1.rows));
       await dropDb('p5_val_p1');
     }
@@ -411,7 +455,7 @@ async function main() {
       const g = spawnSync('grep', ['-rlE', 'scripts/saas/migrate|guarded-executor', join(BACKEND, 'src')], { encoding: 'utf8' });
       check('K1', 'no application source references the executor (never run at start-up)', g.stdout.trim() === '');
       const boot = readFileSync(join(BACKEND, 'src', 'prisma', 'prisma.service.ts'), 'utf8');
-      check('K1', 'the boot DDL does not create any Phase 5 object', !/notBefore|claimToken|notification_dedup_ledger|notificationsMuted|expiryReminderDays/.test(boot));
+      check('K1', 'the boot DDL does not create any Phase 5 or Phase 6 object', !/notBefore|claimToken|notification_dedup_ledger|notificationsMuted|expiryReminderDays|notification_digest_runs|notification_digest_items|notification_subject_ledger/.test(boot));
     }
   } finally {
     for (const db of [...created]) await dropDb(db).catch(() => {});
