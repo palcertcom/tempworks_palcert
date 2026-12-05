@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { FinanceService } from './finance.service';
+import { BulkFinancialService } from './bulk-financial.service';
 import { FinanceController } from './finance.controller';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { FeatureFlagsModule } from '../saas/feature-flags/feature-flags.module';
@@ -20,7 +21,7 @@ import { TenantAuditLogModule } from '../saas/audit/tenant-audit-log.module';
 @Module({
   imports: [NotificationsModule, FeatureFlagsModule, TenantAuditLogModule],
   controllers: [FinanceController],
-  providers: [FinanceService, TenantPrismaService, PilotPrismaAccessor],
+  providers: [FinanceService, BulkFinancialService, TenantPrismaService, PilotPrismaAccessor],
   exports: [FinanceService],
 })
 export class FinanceModule {}

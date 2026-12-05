@@ -51,6 +51,10 @@ const specialPermissions: { name: string; module: string; action: string }[] = [
   { name: 'agencies:manage-permissions',    module: 'agencies',  action: 'manage-permissions' },
   { name: 'employees:manage-agency-access', module: 'employees', action: 'manage-agency-access' },
   { name: 'finance:status',        module: 'finance',     action: 'status' },
+  // Phase 6 (BD-42, 2026-12-05): independent bulk financial authority. Not
+  // added to any role set below — finance:create never implies it; System
+  // Admin receives every permission by design; other roles only by grant.
+  { name: 'finance:bulk-create',   module: 'finance',     action: 'bulk-create' },
   { name: 'recycle-bin:restore',   module: 'recycle-bin', action: 'restore' },
   { name: 'job-ads:publish',       module: 'job-ads',     action: 'publish' },
 ];

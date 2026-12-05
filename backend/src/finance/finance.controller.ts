@@ -13,6 +13,8 @@ import {
   ApiParam, ApiConsumes, ApiBody,
 } from '@nestjs/swagger';
 import { FinanceService } from './finance.service';
+import { BulkFinancialService, BULK_FINANCE_PERMISSION } from './bulk-financial.service';
+import { BulkFinancialConfirmDto, BulkFinancialPreviewDto } from './dto/bulk-financial.dto';
 import { CreateFinancialRecordDto } from './dto/create-financial-record.dto';
 import { UpdateFinancialRecordDto } from './dto/update-financial-record.dto';
 import { UpdateStatusDto } from './dto/update-status.dto';
@@ -34,7 +36,10 @@ import {
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('finance')
 export class FinanceController {
-  constructor(private readonly financeService: FinanceService) {}
+  constructor(
+    private readonly financeService: FinanceService,
+    private readonly bulk: BulkFinancialService,
+  ) {}
 
   // ── Constants endpoint (used by frontend dropdowns) ──────────────────────────
 
@@ -119,6 +124,35 @@ export class FinanceController {
   @ApiParam({ name: 'applicantId', description: 'Applicant UUID (stable person reference)' })
   getPersonRecords(@Param('applicantId') applicantId: string, @CurrentUser() user: any) {
     return this.financeService.getPersonRecords(applicantId, user);
+  }
+
+  // ── Bulk financial transactions (Phase 6, TW-026 / BD-39 – BD-42) ─────────
+  // Independent permission finance:bulk-create (no @Roles: a finance role or
+  // finance:create never implies it). The service re-checks it, the tenant,
+  // every employee, the payroll locks and the preview inside the transaction.
+
+  @Post('bulk/preview')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(BULK_FINANCE_PERMISSION)
+  @ApiOperation({ summary: 'Server-calculated preview of a bulk financial transaction (authorizes nothing)' })
+  bulkPreview(@Body() dto: BulkFinancialPreviewDto, @CurrentUser() user: any) {
+    return this.bulk.preview(user, dto);
+  }
+
+  @Post('bulk')
+  @RequirePermission(BULK_FINANCE_PERMISSION)
+  @ApiOperation({ summary: 'Confirm a previewed bulk financial transaction (all-or-nothing, idempotent)' })
+  bulkConfirm(@Body() dto: BulkFinancialConfirmDto, @CurrentUser() user: any) {
+    return this.bulk.confirm(user, dto);
+  }
+
+  @Get('bulk/:batchId')
+  @Roles(...FINANCE_READ_ROLES)
+  @RequirePermission('finance:read')
+  @ApiOperation({ summary: 'A committed bulk financial transaction of the selected tenant' })
+  @ApiParam({ name: 'batchId', description: 'Financial batch UUID' })
+  bulkGet(@Param('batchId') batchId: string, @CurrentUser() user: any) {
+    return this.bulk.get(user, batchId);
   }
 
   // ── Single record ─────────────────────────────────────────────────────────────

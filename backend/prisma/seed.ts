@@ -66,6 +66,12 @@ async function main() {
     { name: 'employees:manage-agency-access', module: 'employees', action: 'manage-agency-access' },
     // Finance state transition (PENDING → DEDUCTED)
     { name: 'finance:status',   module: 'finance',   action: 'status' },
+    // Phase 6 (BD-42, 2026-12-05): independent bulk financial transaction
+    // authority. Kept in step with prisma/sync-permissions.ts. Not added to
+    // any role set: finance:create never implies it; System Admin (the
+    // tenant administrator, BD-01) receives every permission by design;
+    // every other role only by an explicit grant.
+    { name: 'finance:bulk-create', module: 'finance', action: 'bulk-create' },
     // Recycle bin restore
     { name: 'recycle-bin:restore', module: 'recycle-bin', action: 'restore' },
     // Job ads publish
