@@ -13,14 +13,24 @@
 // Three databases are created in that instance, owned by the NOSUPERUSER role
 // `tw_secfix`:
 //
-//   A  tw_secfix_migrate  PURE MIGRATION-PATH VALIDATION: empty database, then
-//                         `prisma migrate deploy` exactly as docker-entrypoint.sh
-//                         runs it. Records success or the exact blocking
-//                         migration and error. Nothing is substituted.
+//   A  tw_secfix_migrate  PURE MIGRATION-PATH VALIDATION (Phase 7A): empty
+//                         database, then the supported FRESH-INSTALL path —
+//                         scripts/release/release-migrate.mjs `install`
+//                         (original-import baseline verified, then every release
+//                         migration through the guarded executor), then the
+//                         application's read-only readiness check. Nothing is
+//                         substituted. (`prisma migrate deploy` is no longer a
+//                         supported path: doc 69.)
 //   B  tw_secfix_main     PRODUCTION-SHAPED COMPATIBILITY FIXTURE (the only one
-//                         the tests use). Follows the repository's own
-//                         fresh-database recipe; NOT claimed to be equivalent to
-//                         any production database (see doc 09 §2).
+//                         the tests use). The ORIGINAL IMPORTED schema rebuilt
+//                         with revision 63527e8's own recipe (db push, its
+//                         hand-written SQL, its 13 folder migrations, its
+//                         start-up DDL), then the supported UPGRADE path —
+//                         release-migrate `upgrade` — exactly as a database of
+//                         the original deployment would be upgraded; then the
+//                         real server boots (read-only readiness check, no DDL)
+//                         and the seeds run. NOT claimed to be equivalent to any
+//                         production database (see doc 09 §2, doc 69).
 //   C  tw_secfix_dbpush   DIAGNOSTIC ONLY: `prisma db push`, used solely to diff
 //                         against B. Never used by tests.
 //
@@ -34,7 +44,7 @@
 //   failed    the build stopped; no test result is valid
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import {
   BACKEND_DIR, EVIDENCE_DIR, SERVER_CWD, WORK_DIR, backendRequire, dbUrl, ensureDirs, generateCredentials,
   sanitize, writeEnvFile,
@@ -50,6 +60,9 @@ import { acquireLock } from '../lib/lock.mjs';
 import { startServer } from '../lib/server.mjs';
 import { seedSecurityFixture } from './seed-security.mjs';
 import { AREA_PRECONDITIONS, MIGRATION_POSTCONDITIONS, TABLE_AREAS } from './postconditions.mjs';
+import { run as releaseRun, FIXTURE_BUILD } from '../../../scripts/release/release-migrate.mjs';
+import { buildRecipeDb } from '../../../scripts/release/lib/recipe-db.mjs';
+import { BASELINE_REVISION, HISTORICAL_MIGRATIONS } from '../../../scripts/release/release-manifest.mjs';
 
 const pg = backendRequire('pg');
 const PRISMA = join(BACKEND_DIR, 'node_modules', '.bin', 'prisma');
@@ -132,28 +145,23 @@ const marker = (url, purpose) => asFixture(url, (c) => writeMarkerTable(c, purpo
 
 // ── Mode A: pure migration-path validation ───────────────────────────────────
 async function modeA() {
-  console.log('Mode A — pure migration-path validation: empty database + prisma migrate deploy');
+  console.log('Mode A — pure migration-path validation: empty database + release-migrate install (supported fresh-install path)');
   const url = dbUrl(creds, APPROVED_DATABASES.migrate);
   assertSafeDatabaseUrl(url, { expect: 'migrate' });
   await verifyLiveDatabase(pg, url, { requireMarker: false });
-  const r = run('A: prisma migrate deploy on an empty database', PRISMA, ['migrate', 'deploy'],
-    { env: { DATABASE_URL: url }, file: 'A-migrate-deploy-empty.txt', allowFail: true });
-  let rs = [];
-  try {
-    rs = await rows(url, `SELECT migration_name, finished_at IS NOT NULL AS finished, rolled_back_at IS NOT NULL AS rolled_back FROM _prisma_migrations ORDER BY started_at`);
-  } catch (e) { rs = [{ error: e.message }]; }
-  const failed = rs.find((x) => x.finished === false);
-  const errLine = (r.out.match(/(ERROR|Error|error)[^\n]*\n?[^\n]*/g) || []).slice(0, 6).join('\n');
+  const t0 = Date.now();
+  const ev = await releaseRun({ command: 'install', url, localOnly: true, allowDb: APPROVED_DATABASES.migrate, env: { NODE_ENV: 'test' }, fixtureBuild: FIXTURE_BUILD });
+  evidence('A-release-install.json', JSON.stringify(ev, null, 2));
+  const readiness = ev.steps.find((x) => x.step === 'READINESS');
+  summary.steps.push({ label: 'A: release-migrate install on an empty database', exit: ev.outcome === 'OK' ? 0 : 1, ms: Date.now() - t0, evidence: 'A-release-install.json' });
   summary.modeA = {
-    purpose: 'pure migration-path validation (not used by tests)',
-    exit: r.status,
-    succeeded: r.status === 0,
-    appliedBeforeFailure: rs.filter((x) => x.finished).map((x) => x.migration_name),
-    blockingMigration: failed?.migration_name ?? null,
-    error: sanitize(errLine, creds).slice(0, 1500),
-    totalFolderMigrations: folderMigrations().length,
+    purpose: 'pure migration-path validation (not used by tests): the supported fresh-install path',
+    succeeded: ev.outcome === 'OK',
+    refusal: ev.refusal ?? null,
+    applied: (ev.steps.find((x) => x.step === 'APPLY')?.results ?? []).map((r) => `${r.name}: ${r.outcome}`),
+    readiness: readiness ? { ready: readiness.ok, failures: readiness.failureCount } : null,
   };
-  console.log(`    → migrate deploy exit ${r.status}; blocking migration: ${summary.modeA.blockingMigration ?? '(none)'}`);
+  console.log(`  [${ev.outcome === 'OK' ? 'ok' : 'FAIL'}] A: install ${ev.outcome}${ev.refusal ? ' ' + ev.refusal.code : ''}; readiness ${readiness?.ok ? 'READY' : 'NOT READY'}`);
   await marker(url, 'mode-A pure migration-path validation');
 }
 
@@ -188,92 +196,57 @@ async function modeB() {
   await verifyLiveDatabase(pg, url, { requireMarker: false });
   const env = { DATABASE_URL: url };
 
-  run('B1: prisma db push (base schema; repository fresh-DB recipe step 1)', PRISMA, ['db', 'push', '--accept-data-loss'], { env, file: 'B1-dbpush.txt' });
+  // B1–B3: the ORIGINAL IMPORTED schema, rebuilt with revision 63527e8's own
+  // recipe (scripts/release/lib/recipe-db.mjs). REV-014 still applies: a
+  // historical folder migration is recorded only when its SQL succeeded or
+  // when every declared postcondition holds (saas_phase249, MIG-02).
+  // The recipe's SQL runs through the node pg driver in a child process
+  // (lib/sql-child.mjs) as the fixture role, never through a client binary,
+  // with the same allow-listed, re-validated environment as every child.
+  const SQL_CHILD = join(BACKEND_DIR, 'test', 'security', 'lib', 'sql-child.mjs');
+  const recipeEnv = (db) => assertSafeChildEnv({ ...childEnv({ DATABASE_URL: dbUrl(creds, db), NODE_ENV: 'development' }), PATH: `${dirname(process.execPath)}:/usr/bin:/bin` }, { expectDb: 'main' });
+  const sqlChild = (db, args) => spawnSync(process.execPath, [SQL_CHILD, ...args], { cwd: BACKEND_DIR, env: recipeEnv(db), encoding: 'utf8', timeout: 300_000 });
+  const fx = {
+    childEnv: recipeEnv,
+    redact: (t) => sanitize(String(t), creds),
+    scalar: (db, q) => { const r = sqlChild(db, ['scalar', q]); if (r.status !== 0) throw new Error(sanitize(r.stderr, creds)); return r.stdout.trim(); },
+    execFile: (db, f) => { const r = sqlChild(db, ['file', f]); return { status: r.status, out: r.stdout, err: r.stderr }; },
+    execStatements: (db, f) => { const r = sqlChild(db, ['statements', f]); if (r.status !== 0) throw new Error(sanitize(r.stderr, creds)); return { status: 0, stderr: r.stderr }; },
+  };
+  const t1 = Date.now();
+  const recipe = buildRecipeDb(fx, APPROVED_DATABASES.main, { ref: BASELINE_REVISION, work: join(BACKEND_DIR, '.release-work', 'secfix-b0'), folders: HISTORICAL_MIGRATIONS, postconditions: MIGRATION_POSTCONDITIONS, create: false });
+  evidence('B1-B3-original-import-recipe.json', JSON.stringify(recipe, null, 2));
+  summary.steps.push({ label: `B1–B3: original imported schema (revision ${BASELINE_REVISION.slice(0, 7)} recipe: db push, hand-written SQL, 13 historical migrations, its start-up DDL)`, exit: 0, ms: Date.now() - t1, evidence: 'B1-B3-original-import-recipe.json' });
+  console.log('  [ok] B1–B3: original imported schema rebuilt with its own recipe');
   await marker(url, 'mode-B production-shaped compatibility fixture (synthetic data only)');
-
-  const sql = run('B2: hand-written SQL migrations (prisma/run-all-migrations.ts)', TS_NODE, ['--transpile-only', 'prisma/run-all-migrations.ts'],
-    { env, file: 'B2-sql-migrations.txt', allowFail: true });
-  const failedSql = [...sql.out.matchAll(/^\s+· (\S+\.sql): (.*)$/gm)].map((m) => ({ file: m[1], error: m[2].slice(0, 300) }));
-  summary.modeB = { purpose: 'production-shaped compatibility fixture (used by tests; not claimed equivalent to production)', sqlMigrations: { exit: sql.status, succeeded: (sql.out.match(/Succeeded: (\d+\/\d+)/) || [])[1] || null, failed: failedSql } };
-  if (sql.status !== 0 || failedSql.length) {
-    qualify({ id: 'B2', issue: 'hand-written SQL migration failure', status: 'unsatisfied', detail: failedSql, affectedAreas: Object.keys(AREA_PRECONDITIONS) });
+  summary.modeB = {
+    purpose: 'production-shaped compatibility fixture (used by tests; not claimed equivalent to production): original imported schema + supported upgrade path',
+    recipe: { revision: BASELINE_REVISION, steps: recipe.steps, startup: recipe.boot },
+    folderMigrations: recipe.folder.map((f) => ({ migration: f.name, recordedAs: f.recorded ? (f.how === 'sql' ? 'applied (SQL succeeded)' : 'applied (documented exception: postconditions verified)') : 'NOT recorded', ...(f.recovered ? { postconditions: f.recovered.postconditions } : {}) })),
+  };
+  for (const f of recipe.folder) {
+    if (!f.recorded) qualify({ id: `B3:${f.name}`, issue: 'historical folder migration not reproducible', status: 'unsatisfied', affectedAreas: Object.keys(AREA_PRECONDITIONS) });
+    else if (f.how !== 'sql') qualify({ id: `B3:${f.name}`, issue: 'historical folder migration conflicts with a db-push object (MIG-02); recorded because every declared postcondition holds', status: 'verified-postconditions', migration: f.name, affectedAreas: [], exception: 'documented exception (fixture/postconditions.mjs)' });
   }
 
-  // REV-014: a folder migration is recorded as applied ONLY when its SQL ran
-  // successfully, or when its declared postconditions hold (documented exception).
-  const folder = [];
-  for (const m of folderMigrations()) {
-    const file = join('prisma', 'migrations', m, 'migration.sql');
-    const ex = run(`B3: execute folder migration ${m}`, PRISMA, ['db', 'execute', '--file', file], { env, file: `B3-exec-${m}.txt`, allowFail: true });
-    const entry = { migration: m, executeExit: ex.status };
-    let record = ex.status === 0;
-    if (ex.status !== 0) {
-      entry.error = sanitize((ex.out.match(/Error[^\n]*\n?[^\n]*\n?[^\n]*/) || [''])[0], creds).slice(0, 600);
-      const checks = MIGRATION_POSTCONDITIONS[m];
-      entry.postconditions = checks ? await checkAll(url, checks) : null;
-      const failedChecks = checks ? checks.filter((c, i) => !entry.postconditions[i].ok) : null;
-      const verified = !!checks && failedChecks.length === 0;
-      const tables = [...new Set((readFileSync(join(BACKEND_DIR, file), 'utf8').match(/"([a-z_]+)"/g) || []).map((s) => s.slice(1, -1)).filter((x) => TABLE_AREAS[x] !== undefined))];
-      const touched = [...new Set(tables.flatMap((x) => TABLE_AREAS[x]))];
-      const onlyQualifying = !!checks && failedChecks.length > 0 && failedChecks.every((c) => c.impact?.effect === 'qualify');
-      let status; let affectedAreas;
-      if (verified) { status = 'verified-postconditions'; affectedAreas = touched; }
-      else if (onlyQualifying) { status = 'qualified'; affectedAreas = [...new Set(failedChecks.flatMap((c) => c.impact.areas))]; }
-      else { status = 'unsatisfied'; affectedAreas = touched.length ? touched : Object.keys(AREA_PRECONDITIONS); }
-      qualify({
-        id: `B3:${m}`, issue: 'folder migration SQL failed when executed', migration: m, error: entry.error, tables, status, affectedAreas,
-        unsatisfiedPostconditions: failedChecks ? failedChecks.map((c) => ({ what: c.what, impact: c.impact ?? { effect: 'block' } })) : 'no postconditions declared',
-        verifyAfterRun: onlyQualifying ? failedChecks.map((c) => ({ ...c.impact.verifyAfterRun, areas: c.impact.areas })) : undefined,
-        exception: verified ? 'recorded as applied ONLY because every declared postcondition was verified independently (fixture/postconditions.mjs)' : undefined,
-      });
-      record = verified;
-    }
-    if (record) {
-      const rs = run(`B3: migrate resolve --applied ${m}`, PRISMA, ['migrate', 'resolve', '--applied', m], { env, file: `B3-resolve-${m}.txt`, allowFail: true });
-      entry.resolveExit = rs.status;
-      entry.recordedAs = ex.status === 0 ? 'applied (SQL succeeded)' : 'applied (documented exception: postconditions verified)';
-      if (rs.status !== 0) qualify({ id: `B3-resolve:${m}`, issue: 'migrate resolve failed', status: 'unsatisfied', affectedAreas: Object.keys(AREA_PRECONDITIONS) });
-    } else {
-      entry.recordedAs = 'NOT recorded as applied (SQL failed and postconditions not verified)';
-    }
-    folder.push(entry);
-  }
-  summary.modeB.folderMigrations = folder;
+  // B4: the supported upgrade path (scripts/release/release-migrate.mjs).
+  const t2 = Date.now();
+  const up = await releaseRun({ command: 'upgrade', url, localOnly: true, allowDb: APPROVED_DATABASES.main, env: { NODE_ENV: 'test' }, fixtureBuild: FIXTURE_BUILD });
+  evidence('B4-release-upgrade.json', JSON.stringify(up, null, 2));
+  summary.steps.push({ label: 'B4: release-migrate upgrade (supported path; guarded executor; read-only readiness)', exit: up.outcome === 'OK' ? 0 : 1, ms: Date.now() - t2, evidence: 'B4-release-upgrade.json' });
+  summary.modeB.upgrade = { outcome: up.outcome, refusal: up.refusal ?? null, applied: (up.steps.find((x) => x.step === 'APPLY')?.results ?? []).map((r) => `${r.name}: ${r.outcome}`) };
+  if (up.outcome !== 'OK') throw new Error(`B4: release upgrade refused: ${JSON.stringify(up.refusal).slice(0, 600)}`);
+  console.log('  [ok] B4: release-migrate upgrade');
 
-  const dep = run('B4: prisma migrate deploy (production entrypoint command)', PRISMA, ['migrate', 'deploy'], { env, file: 'B4-migrate-deploy.txt', allowFail: true });
-  const applying = [...dep.out.matchAll(/Applying migration `([^`]+)`/g)].map((x) => x[1]);
-  const failingMig = applying[applying.length - 1] || null;
-  summary.modeB.migrateDeploy = { exit: dep.status, noPending: /No pending migrations/i.test(dep.out), failingMigration: dep.status !== 0 ? failingMig : null };
-  if (dep.status !== 0) {
-    // migrate deploy stops at the first migration that is not recorded. If that
-    // is a migration already reported in B3 (its SQL failed there), the failure
-    // is the same root cause and inherits that item's impact; anything else is
-    // a new, unexplained failure and blocks every area.
-    const prior = summary.qualifications.find((q) => q.id === `B3:${failingMig}`);
-    if (prior) qualify({ id: 'B4', issue: `prisma migrate deploy stops at ${failingMig} (same root cause as ${prior.id})`, status: prior.status === 'unsatisfied' ? 'unsatisfied' : 'consequence', causedBy: prior.id, affectedAreas: prior.affectedAreas });
-    else qualify({ id: 'B4', issue: 'prisma migrate deploy failed on the compatibility fixture (unexplained)', status: 'unsatisfied', affectedAreas: Object.keys(AREA_PRECONDITIONS) });
-  }
-
-  console.log('  … booting the real server once (startup DDL + healAdditiveDrift)');
+  console.log('  … booting the real server once (read-only schema readiness; no DDL)');
   mkdirSync(join(SERVER_CWD, 'uploads'), { recursive: true });
   const srv = await startServer({ db: 'main', logName: 'B5-server-bootstrap.log' });
   const stopped = await srv.stop();
-  summary.steps.push({ label: 'B5: real server boot (main.ts startup DDL + heal), then stop', exit: 0, stopped });
-  console.log('  [ok] B5: real server boot completed and stopped');
+  summary.steps.push({ label: 'B5: real server boot (read-only schema readiness), then stop', exit: 0, stopped });
   const bootLog = readFileSync(join(WORK_DIR, 'B5-server-bootstrap.log'), 'utf8');
-  summary.modeB.heal = (bootLog.match(/drift-heal: [^\n\x1b]*/) || [null])[0];
-  const seen = new Map();
-  for (const m of bootLog.matchAll(/Startup migration error: ([^\n\x1b]*)/g)) seen.set(m[1], (seen.get(m[1]) || 0) + 1);
-  for (const [msg, count] of seen) {
-    const m = [null, msg];
-    const table = (m[1].match(/relation "([a-z_]+)"/) || [])[1] || null;
-    const known = table !== null && TABLE_AREAS[table] !== undefined;
-    const affected = known ? TABLE_AREAS[table] : Object.keys(AREA_PRECONDITIONS);
-    qualify({
-      id: `B5:${table ?? 'unknown'}`, issue: 'startup DDL error during the real server boot', error: m[1].slice(0, 300), occurrences: count, tables: table ? [table] : [],
-      status: known && affected.length === 0 ? 'no-tested-area' : 'unsatisfied', affectedAreas: affected,
-    });
-  }
+  summary.modeB.readiness = (bootLog.match(/Schema ready: [^\n\x1b]*/) || [null])[0];
+  if (!summary.modeB.readiness) throw new Error('B5: the server did not report a ready schema');
+  console.log(`  [ok] B5: ${summary.modeB.readiness}`);
 
   const seedEnv = { ...env, SEED_ADMIN_EMAIL: creds.SECFIX_ADMIN_EMAIL, SEED_ADMIN_PASSWORD: creds.SECFIX_ADMIN_PASSWORD };
   run('B6: canonical seed (prisma/seed.ts: roles, permissions, owner tenant, platform admin)', TS_NODE, ['--transpile-only', 'prisma/seed.ts'], { env: seedEnv, file: 'B6-seed.txt' });
