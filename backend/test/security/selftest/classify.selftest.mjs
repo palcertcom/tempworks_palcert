@@ -34,6 +34,11 @@ test('declared application 429 (app429) is not an infrastructure anomaly; an und
   assert.equal(classify({ trace: [{ method: 'POST', path: '/auth/2fa/resend', status: 429, code: 'AUTH.TWO_FACTOR_RESEND_LIMIT', app429: true }] }).outcome, 'PASS');
   assert.equal(classify({ trace: [{ method: 'POST', path: '/auth/2fa/resend', status: 429, code: 'AUTH.TWO_FACTOR_RESEND_LIMIT' }] }).outcome, 'INFRA_ERROR');
 });
+test('declared fail-closed 5xx (app5xx) is not an infrastructure anomaly; an undeclared 5xx still is', () => {
+  assert.equal(classify({ trace: [{ method: 'POST', path: '/attendance', status: 503, code: 'ATTENDANCE.LOCK_STATE_UNAVAILABLE', app5xx: true }] }).outcome, 'PASS');
+  assert.equal(classify({ trace: [{ method: 'POST', path: '/attendance', status: 503, code: 'ATTENDANCE.LOCK_STATE_UNAVAILABLE' }] }).outcome, 'INFRA_ERROR');
+  assert.equal(classify({ trace: [{ method: 'POST', path: '/attendance', status: 503, code: 'ATTENDANCE.LOCK_STATE_UNAVAILABLE', app5xx: true }, { method: 'GET', path: '/y', status: 500 }] }).outcome, 'INFRA_ERROR');
+});
 test('malformed JSON → INFRA_ERROR', () => assert.equal(classify({ expectation: EXP, error: V(), trace: [{ ...ok, malformed: true }] }).outcome, 'INFRA_ERROR'));
 test('network error → INFRA_ERROR', () => assert.equal(classify({ expectation: EXP, error: new InfraError('ECONNRESET'), trace: [{ method: 'GET', path: '/y', status: null, network: 'ECONNRESET' }] }).outcome, 'INFRA_ERROR'));
 test('fixture error (missing record, failed positive setup) → SETUP_ERROR, never XFAIL', () =>

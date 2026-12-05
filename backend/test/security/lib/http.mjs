@@ -64,6 +64,9 @@ function readable(path) {
 // code is the answer under test (an application rate limit), not throttling:
 // it is not retried and not counted as an infrastructure anomaly. A 429 from
 // the global throttler (no such code) is still retried and still INFRA.
+// opts.app5xxCode: likewise for a 5xx — a deliberate fail-closed answer (e.g.
+// SEC-35 ATTENDANCE.LOCK_STATE_UNAVAILABLE, 503) is the answer under test
+// only when the body carries exactly this code; any other 5xx stays INFRA.
 const codeOf = (r) => (r.body && typeof r.body === 'object' && !Array.isArray(r.body) ? (r.body.code || r.body.error || '') : '');
 export async function api(method, path, opts = {}) {
   let r;
@@ -81,7 +84,8 @@ export async function api(method, path, opts = {}) {
     throw new InfraError(`network error on ${method} ${readable(path)}: ${e.message}`, entry);
   }
   const code = r.body && typeof r.body === 'object' && !Array.isArray(r.body) ? (r.body.code || r.body.error || '') : '';
-  const entry = { method, path: readable(path), status: r.status, code: code && r.status >= 400 ? String(code) : undefined, malformed: r.malformed || undefined, app429: isApp429(r) || undefined };
+  const app5xx = r.status >= 500 && !!opts.app5xxCode && code === opts.app5xxCode && !r.malformed;
+  const entry = { method, path: readable(path), status: r.status, code: code && r.status >= 400 ? String(code) : undefined, malformed: r.malformed || undefined, app429: isApp429(r) || undefined, app5xx: app5xx || undefined };
   entry.text = `${method} ${entry.path} → ${r.status}${entry.code ? ' ' + entry.code : ''}${r.malformed ? ' MALFORMED-JSON' : ''}`;
   trace.push(entry);
   return r;

@@ -81,7 +81,7 @@ export function matchesExpectation(err, exp) {
 export function infraAnomaly(entry) {
   if (!entry || typeof entry !== 'object') return null;
   if (entry.network) return `network error on ${entry.method} ${entry.path}: ${entry.network}`;
-  if (entry.status >= 500) return `HTTP ${entry.status} on ${entry.method} ${entry.path}`;
+  if (entry.status >= 500 && !entry.app5xx) return `HTTP ${entry.status} on ${entry.method} ${entry.path}`;
   if (entry.status === 429 && !entry.app429) return `HTTP 429 (throttled after retries) on ${entry.method} ${entry.path}`;
   if (entry.malformed) return `malformed JSON response on ${entry.method} ${entry.path}`;
   return null;

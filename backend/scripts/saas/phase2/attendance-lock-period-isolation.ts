@@ -19,9 +19,17 @@
  *
  * Phase 2 Package E (legacy harness): attendance writes (cases 7-10) pass the
  * principal the auth layer produces (SEC-10, BD-05); case 8 uses the
- * per-employee lock model (Phase 2C #33; BD-41 open). Lock management itself
- * (lockPeriod / unlockPeriod / listLockedPeriods) takes no caller and is
- * unchanged.
+ * per-employee lock model (Phase 2C #33; BD-41 open).
+ *
+ * Phase 3 Package A (legacy harness, SEC-35 / BD-41-A): lock management
+ * (lockPeriod / unlockPeriod / listLockedPeriods) now requires the caller and
+ * scopes by the caller's session tenant, not by the pilot flag. Changed
+ * expectations: case 1 (a caller-less lock is refused, nothing is written —
+ * the NULL-tenant row it used to create was the SEC-35 defect), cases 4/5
+ * (tenantId is shown to platform principals only, so membership is checked
+ * by id), case 8 (the employee lock now shares month M with tenant A's
+ * tenant-wide lock — refused before SEC-35 by UNIQUE(tenantId, year, month)),
+ * case 11 (lock checks are per employee). Each change is marked at the case.
  *
  * Output: backend/reports/saas/phase2/attendance-lock-period-isolation.{json,md}
  */
@@ -110,14 +118,18 @@ async function main(): Promise<void> {
     const pilot = new PilotPrismaAccessor(prisma, new TenantPrismaService(prisma, ff), ff);
     const svc = makeService(prisma, pilot, ff);
     try {
-      const r: any = await svc.lockPeriod({ year: Y, month: M, reason: 'legacy' } as any, undefined);
-      legacyLockId = r.id;
+      // Phase 3 Package A (legacy harness): was "pilot off lockPeriod produces NULL-tenant row" with no caller — that row is the SEC-35 defect (it is attributed to no tenant and, under the old UNIQUE(year, month), blocked every tenant); a caller-less lock is now refused (ATTENDANCE.CALLER_REQUIRED) and nothing is written (SEC-35, BD-41-A)
+      let refusal = 'no-error';
+      try {
+        const r: any = await svc.lockPeriod({ year: Y, month: M, reason: 'legacy' } as any, undefined);
+        legacyLockId = r.id;
+      } catch (e: any) { refusal = `${e?.status ?? '?'}:${e?.response?.code ?? e?.message ?? ''}`; }
       const c2 = pgClient(url); await c2.connect();
-      const row = await c2.query<{ tenantId: string | null }>(`SELECT "tenantId" FROM attendance_locked_periods WHERE id = $1`, [r.id]);
+      const row = await c2.query<{ n: string }>(`SELECT COUNT(*)::text AS n FROM attendance_locked_periods WHERE year = $1 AND month = $2 AND "tenantId" IS NULL`, [Y, M]);
       await c2.end();
-      out.push({ name: '1. pilot off lockPeriod produces NULL-tenant row',
-        ok: row.rows[0]?.tenantId === null,
-        detail: `tenantId=${row.rows[0]?.tenantId}` });
+      out.push({ name: '1. caller-less lockPeriod refused; no NULL-tenant row written',
+        ok: refusal === '403:ATTENDANCE.CALLER_REQUIRED' && row.rows[0]?.n === '0' && !legacyLockId,
+        detail: `refusal=${refusal} nullTenantRows=${row.rows[0]?.n}` });
     } finally { await prisma.$disconnect(); }
   });
 
@@ -130,13 +142,14 @@ async function main(): Promise<void> {
     try {
       const r: any = await withRequestContext({ requestId: newRequestId() }, async () => {
         attach(tA, 'a');
-        return svc.lockPeriod({ year: Y, month: M, reason: 'A' } as any, undefined);
+        // Phase 3 Package A (legacy harness): was caller-less; now tenant A's principal (SEC-35)
+        return svc.lockPeriod({ year: Y, month: M, reason: 'A' } as any, callerA);
       });
       lockAId = r.id;
       const c2 = pgClient(url); await c2.connect();
       const row = await c2.query<{ tenantId: string | null }>(`SELECT "tenantId" FROM attendance_locked_periods WHERE id = $1`, [r.id]);
       await c2.end();
-      out.push({ name: '2. pilot A lockPeriod stamps tenantId = A',
+      out.push({ name: '2. tenant A lockPeriod stamps tenantId = A',
         ok: row.rows[0]?.tenantId === tA,
         detail: `tenantId=${row.rows[0]?.tenantId?.slice(0,8)}` });
     } finally { await prisma.$disconnect(); }
@@ -151,10 +164,11 @@ async function main(): Promise<void> {
     try {
       const r: any = await withRequestContext({ requestId: newRequestId() }, async () => {
         attach(tB, 'b');
-        return svc.lockPeriod({ year: Y, month: M, reason: 'B' } as any, undefined);
+        // Phase 3 Package A (legacy harness): was caller-less; now tenant B's principal (SEC-35)
+        return svc.lockPeriod({ year: Y, month: M, reason: 'B' } as any, callerB);
       });
       lockBId = r.id;
-      out.push({ name: '3. pilot B lockPeriod for SAME (year, month) succeeds',
+      out.push({ name: '3. tenant B lockPeriod for SAME (year, month) succeeds',
         ok: !!r.id && r.id !== lockAId,
         detail: `idA=${lockAId.slice(0,8)} idB=${r.id?.slice(0,8)}` });
     } finally { await prisma.$disconnect(); }
@@ -168,9 +182,11 @@ async function main(): Promise<void> {
     try {
       const r: any[] = await withRequestContext({ requestId: newRequestId() }, async () => {
         attach(tA, 'a');
-        return svc.listLockedPeriods();
+        // Phase 3 Package A (legacy harness): was caller-less; now tenant A's principal (SEC-35)
+        return svc.listLockedPeriods(callerA);
       });
-      const onlyA = r.every((row) => row.tenantId === tA);
+      // Phase 3 Package A (legacy harness): tenantId is returned to platform principals only (SEC-35: no foreign attribution data); "only A rows" is checked as "B's row absent"
+      const onlyA = !r.some((row) => row.id === lockBId) && r.every((row) => row.tenantId === undefined);
       out.push({ name: '4. tenant A listLockedPeriods returns only A rows',
         ok: onlyA && r.some((row) => row.id === lockAId),
         detail: `count=${r.length} hasA=${r.some((row)=>row.id===lockAId)}` });
@@ -185,9 +201,11 @@ async function main(): Promise<void> {
     try {
       const r: any[] = await withRequestContext({ requestId: newRequestId() }, async () => {
         attach(tB, 'b');
-        return svc.listLockedPeriods();
+        // Phase 3 Package A (legacy harness): was caller-less; now tenant B's principal (SEC-35)
+        return svc.listLockedPeriods(callerB);
       });
-      const onlyB = r.every((row) => row.tenantId === tB);
+      // Phase 3 Package A (legacy harness): as case 4 (tenantId is platform-only)
+      const onlyB = !r.some((row) => row.id === lockAId) && r.every((row) => row.tenantId === undefined);
       out.push({ name: '5. tenant B listLockedPeriods returns only B rows',
         ok: onlyB && r.some((row) => row.id === lockBId),
         detail: `count=${r.length} hasB=${r.some((row)=>row.id===lockBId)}` });
@@ -204,7 +222,8 @@ async function main(): Promise<void> {
       try {
         await withRequestContext({ requestId: newRequestId() }, async () => {
           attach(tA, 'a');
-          await svc.unlockPeriod(lockBId, undefined);
+          // Phase 3 Package A (legacy harness): was caller-less; now tenant A's principal (SEC-35)
+          await svc.unlockPeriod(lockBId, callerA);
         });
       } catch { threw = true; }
       const c2 = pgClient(url); await c2.connect();
@@ -224,7 +243,8 @@ async function main(): Promise<void> {
     try {
       await withRequestContext({ requestId: newRequestId() }, async () => {
         attach(tB, 'b');
-        return svc.lockPeriod({ year: Y, month: 9 } as any, undefined);
+        // Phase 3 Package A (legacy harness): was caller-less; now tenant B's principal (SEC-35)
+        return svc.lockPeriod({ year: Y, month: 9 } as any, callerB);
       });
       const r: any = await withRequestContext({ requestId: newRequestId() }, async () => {
         attach(tA, 'a');
@@ -243,13 +263,13 @@ async function main(): Promise<void> {
     const pilot = new PilotPrismaAccessor(prisma, new TenantPrismaService(prisma, ff), ff);
     const svc = makeService(prisma, pilot, ff);
     try {
-      // The employee lock uses a month without a tenant-wide lock: UNIQUE(tenantId, year, month) still
-      // refuses a second lock row for (A, Y, M) (known defect B4 / TW-026, not in scope here).
-      const ME = 3;
+      // Phase 3 Package A (legacy harness): the employee lock now shares month M with tenant A's tenant-wide lock (case 2) — UNIQUE(tenantId, year, month) refused that before SEC-35 (B4 / TW-026); the migration replaced it with partial unique indexes (SEC-35, BD-41-A)
+      const ME = M;
       const mm = String(ME).padStart(2, '0');
       await withRequestContext({ requestId: newRequestId() }, async () => {
         attach(tA, 'a');
-        return svc.lockPeriod({ year: Y, month: ME, reason: 'A-emp', employeeId: empA } as any, actorA);
+        // Phase 3 Package A (legacy harness): the second argument is now the caller principal, not the actor id (SEC-35)
+        return svc.lockPeriod({ year: Y, month: ME, reason: 'A-emp', employeeId: empA } as any, callerA);
       });
       let refusal = 'no-error';
       try {
@@ -265,9 +285,9 @@ async function main(): Promise<void> {
       const blocked = /^400:.*is locked/.test(refusal) && n.rows[0]?.n === '0';
       const tenantWideBlocks = await withRequestContext({ requestId: newRequestId() }, async () => {
         attach(tA, 'a');
-        return svc.isPeriodLocked(Y, M, empA); // tenant A's tenant-wide lock (case 2) vs empA
+        return svc.isPeriodLocked(Y, 9, empB); // tenant B's tenant-wide lock (case 7) vs empB
       });
-      out.push({ name: '8. tenant A lock blocks tenant A mutation', ok: blocked,
+      out.push({ name: '8. tenant A employee lock (same month as A tenant-wide lock) blocks tenant A mutation', ok: blocked,
         detail: `${blocked ? 'BadRequest (locked)' : 'UNEXPECTED'} refusal=${refusal} written=${n.rows[0]?.n}; observed (BD-41 open): tenant-wide lock blocks a single-employee write=${tenantWideBlocks}` });
     } finally { await prisma.$disconnect(); }
   });
@@ -320,11 +340,13 @@ async function main(): Promise<void> {
       const [a, b] = await Promise.all([
         withRequestContext({ requestId: newRequestId() }, async () => {
           attach(tA, 'a');
-          return svc.isPeriodLocked(Y, M); // expect true (A lock exists)
+          // Phase 3 Package A (legacy harness): lock checks are per employee (Phase 2C #33; SEC-35): empA holds the case 8 lock in (Y, M)
+          return svc.isPeriodLocked(Y, M, empA); // expect true
         }),
         withRequestContext({ requestId: newRequestId() }, async () => {
           attach(tB, 'b');
-          return svc.isPeriodLocked(Y, 8); // expect false (no B lock)
+          // Phase 3 Package A (legacy harness): empB has no employee lock in (Y, M), even though tenant A's employee lock and both tenant-wide locks exist there
+          return svc.isPeriodLocked(Y, M, empB); // expect false
         }),
       ]);
       out.push({ name: '11. concurrent ALS frames: lock checks isolated',
@@ -347,17 +369,18 @@ async function main(): Promise<void> {
       // First lock for (tA, Y2, M2)
       await withRequestContext({ requestId: newRequestId() }, async () => {
         attach(tA, 'a');
-        return svc.lockPeriod({ year: Y2, month: M2 } as any, undefined);
+        // Phase 3 Package A (legacy harness): was caller-less; now tenant A's principal (SEC-35)
+        return svc.lockPeriod({ year: Y2, month: M2 } as any, callerA);
       });
       let threw = false;
       try {
         await withRequestContext({ requestId: newRequestId() }, async () => {
           attach(tA, 'a');
-          await svc.lockPeriod({ year: Y2, month: M2 } as any, undefined);
+          await svc.lockPeriod({ year: Y2, month: M2 } as any, callerA);
         });
       } catch { threw = true; }
       out.push({ name: '13. duplicate (tenantId, year, month) on same tenant rejected',
-        ok: threw, detail: threw ? 'BadRequest already locked' : 'UNEXPECTED' });
+        ok: threw, detail: threw ? 'refused (already locked)' : 'UNEXPECTED' });
     } finally { await prisma.$disconnect(); }
   });
 
