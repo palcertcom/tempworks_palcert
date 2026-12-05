@@ -20,7 +20,11 @@ import { getPilotScope, PilotScope } from '../saas/prisma/tenant-pilot-scope';
 import { strictCallerTenantWhere, strictPersonTenantWhere } from '../saas/prisma/active-tenant-where';
 import { buildSuperUserTenantWhereDirect, assertRequestedTenantExists } from '../saas/prisma/super-user-tenant-filter';
 import { TenantAuditLogService } from '../saas/audit/tenant-audit-log.service';
-import { guardEmployeeFinanceMonths } from './finance-payroll-lock';
+import { Prisma } from '@prisma/client';
+import {
+  LockedFinancialRecord, deductionDatesOf, financeRecordGone, guardEmployeeFinanceMonths, lockFinancialRecord,
+  requireFinanceDate,
+} from './finance-payroll-lock';
 
 // Roles that receive financial notifications
 const FINANCE_ROLES = ['System Admin', 'Finance', 'HR Manager'];
@@ -293,6 +297,12 @@ export class FinanceService {
 
   // ── CRUD ─────────────────────────────────────────────────────────────────────
 
+  /** Phase 7A (REV-075): whether the transaction-type catalog has any row (active or not). */
+  async transactionTypeCatalogConfigured(): Promise<boolean> {
+    const n = await (this.prisma as any).financeTransactionType.count(); // @tenant-reviewed: phase216-global (FinanceTransactionType is a global catalog)
+    return n > 0;
+  }
+
   /** Configurable transaction types surfaced by the constants endpoint.
    *  The list lives in the DB (seeded once with the hardcoded defaults)
    *  so System Admins can manage it from Settings without a deploy. */
@@ -375,13 +385,13 @@ export class FinanceService {
     // Phase 6 (BD-41-C): an employee's financial record is payroll-affecting;
     // its month must not be locked (employee lock or the employee's tenant
     // lock). Keys, lock check and insert share one transaction.
-    const record = await this.payrollGuarded(dto.entityType, dto.entityId, [dto.transactionDate], (db) => db.financialRecord.create({ // @tenant-reviewed: phase217-pilot-scope (writes tenantId in pilot mode via scope.tenantData)
+    const record = await this.financeWrite<any>({ entityType: dto.entityType, entityId: dto.entityId }, () => [dto.transactionDate], (db) => db.financialRecord.create({ // @tenant-reviewed: phase217-pilot-scope (writes tenantId in pilot mode via scope.tenantData)
       data: {
         entityType:                 dto.entityType,
         entityId:                   dto.entityId,
         applicantId,
         stageAtCreation,
-        transactionDate:            new Date(dto.transactionDate),
+        transactionDate:            requireFinanceDate(dto.transactionDate, 'transactionDate'),
         currency:                   dto.currency ?? 'EUR',
         transactionType:            dto.transactionType,
         description:                dto.description,
@@ -451,10 +461,11 @@ export class FinanceService {
     delete data.entityId;
     delete data.applicantId;
     delete data.stageAtCreation;
-    if (dto.transactionDate) data.transactionDate = new Date(dto.transactionDate);
+    if (dto.transactionDate) data.transactionDate = requireFinanceDate(dto.transactionDate, 'transactionDate');
 
-    // Phase 6 (BD-41-C): the record's month and, when the date changes, the new month.
-    const updated = await this.payrollGuarded(existing.entityType, existing.entityId, [existing.transactionDate, dto.transactionDate], (db) => db.financialRecord.update({ // @tenant-reviewed: phase217-pilot-scope-precheck (findOne above is tenant-scoped in pilot mode)
+    // Phase 6 (BD-41-C) / 7A (REV-072): the record's CURRENT month (reloaded
+    // under the row lock) and, when the date changes, the new month.
+    const updated = await this.financeWrite({ recordId: id }, (rec) => [rec!.transactionDate, dto.transactionDate], (db) => db.financialRecord.update({ // @tenant-reviewed: phase217-pilot-scope-precheck (findOne above is tenant-scoped in pilot mode)
       where: { id }, data, include: this.recordInclude,
     }));
 
@@ -500,8 +511,10 @@ export class FinanceService {
 
   async remove(id: string, actorId?: string, caller?: any) {
     const existing = await this.findOne(id, caller);
-    // Phase 6 (BD-41-C): deleting a record of a locked payroll month is refused.
-    await this.payrollGuarded(existing.entityType, existing.entityId, [existing.transactionDate], (db) => db.financialRecord.update({ // @tenant-reviewed: phase217-pilot-scope-precheck (findOne above is tenant-scoped in pilot mode)
+    // Phase 6 (BD-41-C) / 7A (REV-072): deleting a record removes its amount
+    // and its deductions from payroll: its month and every deduction month
+    // must be unlocked.
+    await this.financeWrite({ recordId: id }, async (rec, db) => [rec!.transactionDate, ...(await deductionDatesOf(db, id))], (db) => db.financialRecord.update({ // @tenant-reviewed: phase217-pilot-scope-precheck (findOne above is tenant-scoped in pilot mode)
       where: { id }, data: { deletedAt: new Date(), deletedBy: actorId ?? null },
     }));
     await this.auditLog(actorId, 'FINANCIAL_RECORD_DELETED', id);
@@ -530,30 +543,34 @@ export class FinanceService {
   async updateStatus(id: string, dto: UpdateStatusDto, actorId?: string, caller?: any) {
     const record = await this.findOne(id, caller);
 
-    // Validation: DEDUCTED requires a deductionAmount
-    if (dto.status === 'DEDUCTED') {
-      const deductionAmt = dto.deductionAmount ?? Number(record.deductionAmount ?? 0);
-      if (deductionAmt <= 0) {
-        throw new BadRequestException(
-          'A positive deductionAmount is required when marking a record as DEDUCTED',
-        );
-      }
-      if (deductionAmt > Number(record.companyDisbursedAmount)) {
-        throw new BadRequestException(
-          'deductionAmount cannot exceed companyDisbursedAmount',
-        );
-      }
-    }
-
     const data: any = { status: dto.status };
     if (dto.deductionAmount !== undefined) data.deductionAmount = dto.deductionAmount;
-    if (dto.deductionDate)    data.deductionDate    = new Date(dto.deductionDate);
+    if (dto.deductionDate)    data.deductionDate    = requireFinanceDate(dto.deductionDate, 'deductionDate');
     if (dto.payrollReference) data.payrollReference = dto.payrollReference;
 
-    // Phase 6 (BD-41-C): the deduction month(s) concerned (new and current).
-    const updated = await this.payrollGuarded(record.entityType, record.entityId, [dto.deductionDate, record.deductionDate], (db) => db.financialRecord.update({ // @tenant-reviewed: phase217-pilot-scope-precheck (findOne above is tenant-scoped in pilot mode)
-      where: { id }, data, include: this.recordInclude,
-    }));
+    // Phase 6 (BD-41-C) / 7A (REV-072): a status change of an employee's
+    // record changes what payroll recovers: the record's month, its current
+    // deduction month and a new deduction month must all be unlocked. The
+    // record is reloaded under its row lock and validated against that state.
+    const updated = await this.financeWrite({ recordId: id }, (rec) => [rec!.transactionDate, rec!.deductionDate, dto.deductionDate], (db, rec) => {
+      // Validation: DEDUCTED requires a deductionAmount
+      if (dto.status === 'DEDUCTED') {
+        const deductionAmt = dto.deductionAmount !== undefined ? new Prisma.Decimal(dto.deductionAmount) : new Prisma.Decimal(rec!.deductionAmount ?? 0);
+        if (deductionAmt.lte(0)) {
+          throw new BadRequestException(
+            'A positive deductionAmount is required when marking a record as DEDUCTED',
+          );
+        }
+        if (deductionAmt.gt(new Prisma.Decimal(rec!.companyDisbursedAmount))) {
+          throw new BadRequestException(
+            'deductionAmount cannot exceed companyDisbursedAmount',
+          );
+        }
+      }
+      return db.financialRecord.update({ // @tenant-reviewed: phase217-pilot-scope-precheck (findOne above is tenant-scoped in pilot mode)
+        where: { id }, data, include: this.recordInclude,
+      });
+    });
 
     await this.auditLog(actorId, 'FINANCIAL_RECORD_STATUS_CHANGED', id, {
       oldStatus: record.status, newStatus: dto.status,
@@ -593,84 +610,87 @@ export class FinanceService {
 
   async addDeduction(
     recordId: string,
-    dto: { amount: number; deductionDate: string; payrollReference?: string; notes?: string },
+    dto: { amount: number | string; deductionDate: string; payrollReference?: string; notes?: string },
     actorId?: string,
     caller?: any,
   ) {
-    const record = await this.findOne(recordId, caller);
-    if ((record as any).deletedAt) throw new BadRequestException('Record is deleted');
+    // Authorization / tenant pre-check (non-revealing 404); the state used
+    // for the decision is reloaded under the record's row lock below.
+    await this.findOne(recordId, caller);
 
-    const amount = Number(dto.amount);
-    if (!amount || amount <= 0) {
-      throw new BadRequestException('Deduction amount must be a positive number');
+    // Phase 7A (REV-073): exact decimal arithmetic (numeric(10,2)), never
+    // floating point. More than two decimal places is refused, not rounded.
+    const amount = parseMoney(dto.amount);
+    if (!amount || amount.lte(0)) {
+      throw new BadRequestException({ code: 'FINANCE.DEDUCTION_AMOUNT_INVALID', message: 'Deduction amount must be a positive number with at most two decimal places' });
     }
+    const deductionDate = requireFinanceDate(dto.deductionDate, 'deductionDate');
 
-    const existingSum = (record as any).deductions?.reduce(
-      (s: number, d: any) => s + Number(d.amount ?? 0),
-      0,
-    ) ?? Number(record.deductionAmount ?? 0);
-    const disbursed = Number(record.companyDisbursedAmount);
-    const newSum = existingSum + amount;
-    if (newSum > disbursed) {
-      throw new BadRequestException(
-        `Deductions would exceed the disbursed amount (${disbursed.toFixed(2)}). Remaining: ${(disbursed - existingSum).toFixed(2)}.`,
-      );
-    }
-
-    const deductionDate = new Date(dto.deductionDate);
-    if (isNaN(deductionDate.getTime())) {
-      throw new BadRequestException('Invalid deductionDate');
-    }
-
-    // Phase 6 (BD-41-C): a deduction is processed in the payroll month of its
-    // deductionDate, which must not be locked; both writes share one transaction.
-    const nextStatus = Math.abs(newSum - disbursed) < 0.005 ? 'DEDUCTED' : 'PARTIAL';
-    const updated = await this.payrollGuarded(record.entityType, record.entityId, [deductionDate], async (db) => {
-    await db.financialRecordDeduction.create({
-      data: {
-        financialRecordId: recordId,
-        amount,
-        deductionDate,
-        payrollReference: dto.payrollReference ?? null,
-        notes: dto.notes ?? null,
-        createdById: actorId ?? null,
-      },
+    // Phase 7A (REV-073): ONE transaction — record row lock (FOR UPDATE),
+    // payroll locks of the deduction month (BD-41-C), the running total
+    // recomputed from the deduction rows under that lock, the insert, the
+    // aggregate update and the audit entry. Two concurrent deductions are
+    // serialised on the row lock, so the sum can never exceed the disbursed
+    // amount. Notifications are sent only after the commit.
+    const result = await this.financeWrite({ recordId }, () => [deductionDate], async (db, rec) => {
+      const agg: Array<{ s: string }> = await db.$queryRaw(Prisma.sql`
+        SELECT COALESCE(SUM(d."amount"), 0)::text AS s FROM "financial_record_deductions" d WHERE d."financialRecordId" = ${recordId}`);
+      const existingSum = new Prisma.Decimal(agg[0]?.s ?? '0');
+      const disbursed = new Prisma.Decimal(rec!.companyDisbursedAmount);
+      const newSum = existingSum.plus(amount);
+      if (newSum.gt(disbursed)) {
+        throw new BadRequestException({
+          code: 'FINANCE.DEDUCTION_EXCEEDS_DISBURSED',
+          message: `Deductions would exceed the disbursed amount (${disbursed.toFixed(2)}). Remaining: ${disbursed.minus(existingSum).toFixed(2)}.`,
+          params: { disbursed: disbursed.toFixed(2), remaining: disbursed.minus(existingSum).toFixed(2) },
+        });
+      }
+      // DEDUCTED exactly when the sum reaches the disbursed amount; otherwise
+      // PARTIAL so the expanded panel can still show "Add another deduction".
+      const nextStatus = newSum.eq(disbursed) ? 'DEDUCTED' : 'PARTIAL';
+      await db.financialRecordDeduction.create({
+        data: {
+          financialRecordId: recordId,
+          amount: amount.toFixed(2),
+          deductionDate,
+          payrollReference: dto.payrollReference ?? null,
+          notes: dto.notes ?? null,
+          createdById: actorId ?? null,
+        },
+      });
+      const updated = await db.financialRecord.update({ // @tenant-reviewed: phase217-pilot-scope-precheck (findOne above is tenant-scoped in pilot mode)
+        where: { id: recordId },
+        data: {
+          deductionAmount: newSum.toFixed(2),
+          deductionDate,
+          payrollReference: dto.payrollReference ?? rec!.payrollReference,
+          status: nextStatus,
+        },
+        include: this.recordInclude,
+      });
+      await this.tenantAuditLog.writeInTx(db, {
+        userId: actorId, action: 'FINANCIAL_RECORD_DEDUCTION_ADDED', entity: 'FinancialRecord', entityId: recordId,
+        changes: { amount: amount.toFixed(2), deductionDate: dto.deductionDate, payrollReference: dto.payrollReference, runningTotal: newSum.toFixed(2), nextStatus },
+      });
+      return { updated, newSum, nextStatus, currency: rec!.currency, entityType: rec!.entityType, entityId: rec!.entityId };
     });
+    const { updated, newSum, nextStatus, currency, entityType, entityId } = result;
 
-    // Status flips to DEDUCTED when the sum reaches the disbursed
-    // amount (within rounding tolerance); otherwise PARTIAL so the
-    // expanded panel can still show "Add another deduction".
-    return db.financialRecord.update({ // @tenant-reviewed: phase217-pilot-scope-precheck (findOne above is tenant-scoped in pilot mode)
-      where: { id: recordId },
-      data: {
-        deductionAmount: newSum,
-        deductionDate,
-        payrollReference: dto.payrollReference ?? record.payrollReference,
-        status: nextStatus,
-      },
-      include: this.recordInclude,
-    });
-    });
-
-    await this.auditLog(actorId, 'FINANCIAL_RECORD_DEDUCTION_ADDED', recordId, {
-      amount, deductionDate: dto.deductionDate, payrollReference: dto.payrollReference,
-      runningTotal: newSum, nextStatus,
-    });
-
+    // ── Notifications (after commit) ─────────────────────────────────────────
     if (nextStatus === 'DEDUCTED') {
-      const entityName = await this.resolveEntityNameForNotif(record.entityType, record.entityId);
+      const entityName = await this.resolveEntityNameForNotif(entityType, entityId);
       const amountStr = newSum.toFixed(2);
       this.notifications.notifyUsersByRoles(
         FINANCE_ROLES,
         NOTIF_EVENTS.FINANCIAL_RECORD_DEDUCTED,
         'Record Fully Deducted',
-        `A financial record for ${entityName} has been fully deducted (${record.currency} ${amountStr}).`,
-        record.entityType,
-        record.entityId,
+        `A financial record for ${entityName} has been fully deducted (${currency} ${amountStr}).`,
+        entityType,
+        entityId,
         {
           titleKey: 'events.financeRecordFullyDeducted.title',
           messageKey: 'events.financeRecordFullyDeducted.body',
-          params: { entityName, currency: record.currency, amount: amountStr },
+          params: { entityName, currency, amount: amountStr },
         },
       ).catch(e => this.logger.error('Notification error (deduct):', e));
     }
@@ -682,21 +702,21 @@ export class FinanceService {
     // sees the binding to payroll batches as it happens, including
     // partial deductions split across pay periods.
     if (dto.payrollReference?.trim()) {
-      const entityName = await this.resolveEntityNameForNotif(record.entityType, record.entityId);
+      const entityName = await this.resolveEntityNameForNotif(entityType, entityId);
       const amountStr = amount.toFixed(2);
       this.notifications.notifyUsersByRoles(
         FINANCE_ROLES,
         NOTIF_EVENTS.FINANCIAL_DEDUCTION_PROCESSED,
         'Deduction Processed',
-        `A deduction of ${record.currency} ${amountStr} for ${entityName} was processed (payroll ref ${dto.payrollReference}).`,
-        record.entityType,
-        record.entityId,
+        `A deduction of ${currency} ${amountStr} for ${entityName} was processed (payroll ref ${dto.payrollReference}).`,
+        entityType,
+        entityId,
         {
           titleKey: 'events.financeDeductionProcessed.title',
           messageKey: 'events.financeDeductionProcessed.body',
           params: {
             entityName,
-            currency: record.currency,
+            currency,
             amount: amountStr,
             payrollReference: dto.payrollReference,
           },
@@ -725,43 +745,42 @@ export class FinanceService {
     });
     if (!parent) throw new NotFoundException('Deduction not found');
 
-    // Phase 6 (BD-41-C): removing a deduction of a locked payroll month is refused.
-    await this.payrollGuarded(parent.entityType, parent.entityId, [deduction.deductionDate], (db) =>
-      db.financialRecordDeduction.delete({ where: { id: deductionId } }));
-
-    // Recompute aggregates from whatever remains.
-    const remaining = await (this.prisma as any).financialRecordDeduction.findMany({
-      where: { financialRecordId: recordId },
-      orderBy: { deductionDate: 'desc' },
+    // Phase 7A (REV-073): ONE transaction — record row lock, the deduction
+    // re-read under it (every deduction write holds the same row lock), the
+    // payroll lock of the deduction's month (BD-41-C), the delete, the
+    // aggregates recomputed exactly from the remaining rows, the audit entry.
+    const reread = async (db: any) => {
+      const d = await db.financialRecordDeduction.findUnique({ where: { id: deductionId } });
+      if (!d || d.financialRecordId !== recordId) throw new NotFoundException('Deduction not found');
+      return d;
+    };
+    return this.financeWrite({ recordId }, async (_rec, db) => [(await reread(db)).deductionDate], async (db, rec) => {
+      const d = await reread(db);
+      await db.financialRecordDeduction.delete({ where: { id: deductionId } });
+      const remaining = await db.financialRecordDeduction.findMany({
+        where: { financialRecordId: recordId },
+        orderBy: [{ deductionDate: 'desc' }, { createdAt: 'desc' }],
+      });
+      const newSum = remaining.reduce((acc: Prisma.Decimal, r: any) => acc.plus(new Prisma.Decimal(r.amount ?? 0)), new Prisma.Decimal(0));
+      const disbursed = new Prisma.Decimal(rec!.companyDisbursedAmount);
+      const nextStatus = newSum.isZero() ? 'PENDING' : newSum.eq(disbursed) ? 'DEDUCTED' : 'PARTIAL';
+      const latest = remaining[0];
+      const updated = await db.financialRecord.update({ // @tenant-reviewed: phase217-pilot-scope-precheck (parent already tenant-checked above)
+        where: { id: recordId },
+        data: {
+          deductionAmount: newSum.isZero() ? null : newSum.toFixed(2),
+          deductionDate: latest?.deductionDate ?? null,
+          payrollReference: latest?.payrollReference ?? null,
+          status: nextStatus,
+        },
+        include: this.recordInclude,
+      });
+      await this.tenantAuditLog.writeInTx(db, {
+        userId: actorId, action: 'FINANCIAL_RECORD_DEDUCTION_REMOVED', entity: 'FinancialRecord', entityId: recordId,
+        changes: { removedAmount: new Prisma.Decimal(d.amount).toFixed(2), runningTotal: newSum.toFixed(2), nextStatus },
+      });
+      return updated;
     });
-    const newSum = remaining.reduce((s: number, d: any) => s + Number(d.amount ?? 0), 0);
-    const record = await this.legacyPrisma.financialRecord.findUnique({ where: { id: recordId } }); // @tenant-reviewed: phase217-pilot-scope-precheck (parent already tenant-checked above)
-    const disbursed = Number(record?.companyDisbursedAmount ?? 0);
-    const nextStatus = newSum === 0
-      ? 'PENDING'
-      : Math.abs(newSum - disbursed) < 0.005
-        ? 'DEDUCTED'
-        : 'PARTIAL';
-    const latest = remaining[0];
-
-    const updated = await this.legacyPrisma.financialRecord.update({ // @tenant-reviewed: phase217-pilot-scope-precheck (parent already tenant-checked above)
-      where: { id: recordId },
-      data: {
-        deductionAmount: newSum > 0 ? newSum : null,
-        deductionDate: latest?.deductionDate ?? null,
-        payrollReference: latest?.payrollReference ?? null,
-        status: nextStatus,
-      },
-      include: this.recordInclude,
-    });
-
-    await this.auditLog(actorId, 'FINANCIAL_RECORD_DEDUCTION_REMOVED', recordId, {
-      removedAmount: Number(deduction.amount),
-      runningTotal: newSum,
-      nextStatus,
-    });
-
-    return updated;
   }
 
   // ── Attachments ──────────────────────────────────────────────────────────────
@@ -1268,23 +1287,43 @@ export class FinanceService {
     );
   }
 
-  // ── Payroll locks (Phase 6, BD-41-C) ────────────────────────────────────────
+  // ── Payroll locks (Phase 6 BD-41-C; Phase 7A REV-072) ───────────────────────
 
   /**
-   * Run a financial write of an EMPLOYEE's record under the payroll-lock
-   * policy: in one transaction, take the shared tenant-month and
-   * employee-month keys of `dates`' months (the SEC-35 / BD-41-B order),
-   * refuse when the employee's lock or the employee's tenant lock covers one
-   * of them (FINANCE.PERIOD_LOCKED), then write. Records of applicants and
-   * agencies have no payroll and are written as before.
+   * Every individual financial write runs here, in ONE transaction, in the
+   * lock order documented in finance-payroll-lock.ts:
+   *   1. an existing record's row FOR UPDATE — the record is RELOADED, so
+   *      the months checked are those of the committed state, not of a read
+   *      made before the transaction (a deleted record answers 404);
+   *   2. for an EMPLOYEE record: the employee row FOR SHARE, the shared
+   *      tenant-month and employee-month keys of every month `datesOf`
+   *      returns (old AND new month when a date moves), the lock rows —
+   *      FINANCE.PERIOD_LOCKED when one is locked; a missing or invalid date
+   *      is refused (FINANCE.DATE_REQUIRED / FINANCE.INVALID_DATE);
+   *   3. then `write`.
+   * Records of applicants and agencies have no payroll; they still get the
+   * row lock and the reload.
    */
-  private async payrollGuarded(
-    entityType: string, entityId: string, dates: Array<Date | string | null | undefined>, write: (db: any) => Promise<any>,
-  ): Promise<any> {
-    if (entityType !== 'EMPLOYEE' || !dates.some((d) => !!d)) return write(this.prisma);
-    return this.legacyPrisma.$transaction(async (tx) => {
-      await guardEmployeeFinanceMonths(tx, entityId, dates);
-      return write(tx);
+  private async financeWrite<T = any>(
+    target: { recordId: string } | { entityType: string; entityId: string },
+    datesOf: (rec: LockedFinancialRecord | null, db: any) => Array<Date | string | null | undefined> | Promise<Array<Date | string | null | undefined>>,
+    write: (db: any, rec: LockedFinancialRecord | null) => Promise<T>,
+  ): Promise<T> {
+    return (this.legacyPrisma as any).$transaction(async (tx: any): Promise<T> => {
+      let rec: LockedFinancialRecord | null = null;
+      let entityType: string;
+      let entityId: string;
+      if ('recordId' in target) {
+        rec = await lockFinancialRecord(tx, target.recordId);
+        if (!rec || rec.deletedAt) throw financeRecordGone();
+        entityType = rec.entityType; entityId = rec.entityId;
+      } else {
+        entityType = target.entityType; entityId = target.entityId;
+      }
+      if (entityType === 'EMPLOYEE') {
+        await guardEmployeeFinanceMonths(tx, entityId, await datesOf(rec, tx));
+      }
+      return write(tx, rec);
     });
   }
 
@@ -1306,4 +1345,14 @@ export class FinanceService {
       changes,
     });
   }
+}
+
+/**
+ * Phase 7A (REV-073): a money amount as an exact decimal with at most two
+ * decimal places (numeric(10,2)); null when it is not one.
+ */
+export function parseMoney(v: unknown): Prisma.Decimal | null {
+  const t = typeof v === 'number' ? (Number.isFinite(v) ? String(v) : '') : typeof v === 'string' ? v.trim() : '';
+  if (!/^\d{1,8}(\.\d{1,2})?$/.test(t)) return null;
+  return new Prisma.Decimal(t);
 }

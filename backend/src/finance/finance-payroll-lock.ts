@@ -31,6 +31,23 @@
  * concurrent lock change on the same month are strictly serialised. The
  * lock rows are read after the keys are held; a lookup failure refuses the
  * write (fail closed).
+ *
+ * Phase 7A (REV-072) — one documented order for every individual financial
+ * write, all inside ONE transaction:
+ *   1. the financial record row, FOR UPDATE (writes to an existing record:
+ *      the record — dates, amounts, status — is RELOADED here, never taken
+ *      from a read made before the transaction);
+ *   2. the employee row, FOR SHARE (employeeOwners);
+ *   3. the tenant-month keys, SHARED, months ascending;
+ *   4. the employee-month keys, SHARED;
+ *   5. then the data rows (deductions, attachments, the record itself).
+ * Lock / unlock take one EXCLUSIVE key and no row of these tables; attendance
+ * writes take keys then attendance rows; bulk creation takes employee rows
+ * then keys and inserts new rows. No path takes these in the opposite order,
+ * so no cycle is possible. Every date that decides a month must be present
+ * and valid; a missing or invalid date is refused (FINANCE.DATE_REQUIRED /
+ * FINANCE.INVALID_DATE), never silently skipped. A write that moves a date
+ * is checked against BOTH the old and the new month.
  */
 import { Prisma } from '@prisma/client';
 import { BadRequestException, ConflictException, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
@@ -169,8 +186,7 @@ export async function findFinanceLocks(db: any, tenantId: string | null, employe
  * tenant checks decide the request); a conflicting owner is refused.
  */
 export async function guardEmployeeFinanceMonths(tx: any, employeeId: string, dates: Array<Date | string | null | undefined>): Promise<EmployeeOwner | null> {
-  const months = distinctYearMonths(dates.filter((d): d is Date | string => !!d).map(monthOf));
-  if (!months.length) return null;
+  const months = distinctYearMonths(validFinanceDates(dates).map(monthOf));
   let owners: Map<string, EmployeeOwner>;
   try {
     owners = await employeeOwners(tx, [employeeId], true);
@@ -199,4 +215,113 @@ export function financeEmployeesNotFound(ids: string[]): NotFoundException {
     message: 'Some selected employees were not found in the selected tenant',
     params: { employeeIds: ids, count: ids.length },
   });
+}
+
+/**
+ * Phase 7A (REV-072): the dates that decide the payroll months of a write.
+ * Absent values (a field the write does not set, a record without a
+ * deduction date) are ignored; a PRESENT value that is not a valid date is
+ * refused, and at least one valid date is required — a lock check is never
+ * skipped because a date is missing or malformed.
+ */
+/**
+ * Phase 7A (REV-072): parse a financial date given as an API string. A
+ * calendar date that does not exist (2035-02-31, 2035-13-01) is REFUSED —
+ * `new Date()` would silently roll it into another day and month, and so
+ * into another payroll period. Accepts YYYY-MM-DD with an optional ISO time
+ * part; anything else is refused. null for a refused value.
+ */
+export function parseFinanceDate(value: string | Date | null | undefined): Date | null {
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
+  if (typeof value !== 'string') return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:$|T)/.exec(value.trim());
+  if (!m) return null;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const cal = new Date(Date.UTC(y, mo - 1, d));
+  if (cal.getUTCFullYear() !== y || cal.getUTCMonth() !== mo - 1 || cal.getUTCDate() !== d) return null;
+  const x = new Date(value.trim());
+  return Number.isNaN(x.getTime()) ? null : x;
+}
+
+/** parseFinanceDate, or 400 FINANCE.INVALID_DATE (nothing is saved). */
+export function requireFinanceDate(value: string | Date | null | undefined, field: string): Date {
+  const x = parseFinanceDate(value);
+  if (!x) {
+    throw new BadRequestException({ code: 'FINANCE.INVALID_DATE', message: `${field} is not a valid calendar date; nothing was saved`, params: { field } });
+  }
+  return x;
+}
+
+export function validFinanceDates(dates: Array<Date | string | null | undefined>): Date[] {
+  const out: Date[] = [];
+  for (const d of dates) {
+    if (d === null || d === undefined || d === '') continue;
+    const x = parseFinanceDate(d);
+    if (!x) {
+      throw new BadRequestException({ code: 'FINANCE.INVALID_DATE', message: 'A date of the financial change is not a valid date; nothing was saved' });
+    }
+    out.push(x);
+  }
+  if (!out.length) {
+    throw new BadRequestException({ code: 'FINANCE.DATE_REQUIRED', message: 'The financial change needs a valid date to check the payroll period; nothing was saved' });
+  }
+  return out;
+}
+
+/** The fields of a financial record that the locked write path relies on. */
+export interface LockedFinancialRecord {
+  id: string;
+  entityType: string;
+  entityId: string;
+  transactionDate: Date;
+  deductionDate: Date | null;
+  companyDisbursedAmount: string;
+  deductionAmount: string | null;
+  status: string;
+  currency: string;
+  payrollReference: string | null;
+  deletedAt: Date | null;
+}
+
+/** Step 1 of the lock order: reload the record and lock its row (FOR UPDATE). */
+export async function lockFinancialRecord(tx: any, id: string): Promise<LockedFinancialRecord | null> {
+  const rows: LockedFinancialRecord[] = await tx.$queryRaw(Prisma.sql`
+    SELECT r."id", r."entityType", r."entityId", r."transactionDate", r."deductionDate",
+           r."companyDisbursedAmount"::text AS "companyDisbursedAmount", r."deductionAmount"::text AS "deductionAmount",
+           r."status", r."currency", r."payrollReference", r."deletedAt"
+      FROM "financial_records" r
+     WHERE r."id" = ${id}
+       FOR UPDATE OF r`);
+  return rows[0] ?? null;
+}
+
+/** Deduction dates of a record (read after its row lock: stable). */
+export async function deductionDatesOf(tx: any, recordId: string): Promise<Date[]> {
+  const rows: Array<{ deductionDate: Date }> = await tx.$queryRaw(Prisma.sql`
+    SELECT d."deductionDate" FROM "financial_record_deductions" d WHERE d."financialRecordId" = ${recordId}`);
+  return rows.map((r) => r.deductionDate);
+}
+
+/**
+ * Phase 7A (REV-072): a recycle-bin restore of soft-deleted EMPLOYEE records
+ * puts amounts back into payroll months, so it is a payroll-affecting write:
+ * lock the rows, then refuse when a month of a restored record (transaction
+ * or deduction date) is locked. Call inside the restore transaction.
+ */
+export async function guardEmployeeRecordRestore(tx: any, employeeId: string, recordIds: string[] | null): Promise<void> {
+  const rows: Array<{ id: string; transactionDate: Date }> = await tx.$queryRaw(Prisma.sql`
+    SELECT r."id", r."transactionDate" FROM "financial_records" r
+     WHERE r."entityType" = 'EMPLOYEE' AND r."entityId" = ${employeeId} AND r."deletedAt" IS NOT NULL
+       ${recordIds ? Prisma.sql`AND r."id" IN (${Prisma.join(recordIds.length ? recordIds : [''])})` : Prisma.empty}
+     ORDER BY r."id"
+       FOR UPDATE OF r`);
+  if (!rows.length) return;
+  const dates: Date[] = [];
+  for (const r of rows) dates.push(r.transactionDate, ...(await deductionDatesOf(tx, r.id)));
+  await guardEmployeeFinanceMonths(tx, employeeId, dates);
+}
+
+/** 404 when the record disappeared (deleted) between the check and the write. */
+export function financeRecordGone(): NotFoundException {
+  return new NotFoundException({ code: 'FINANCE.RECORD_NOT_FOUND', message: 'Financial record not found' });
 }

@@ -9,6 +9,7 @@ import { getPilotScope } from '../saas/prisma/tenant-pilot-scope';
 import { isTenantScopedEntity } from './tenant-scope-map';
 import { DocumentAccessPolicy, DocumentCaller, actorIdOf } from '../documents/document-access.policy';
 import { assertRecycleRecordReachable } from './recycle-tenant-scope';
+import { guardEmployeeRecordRestore } from '../finance/finance-payroll-lock';
 
 export interface RestoreResult {
   success: boolean;
@@ -193,6 +194,10 @@ export class RestoreService {
     const warnings: string[] = [];
 
     await this.legacyPrisma.$transaction(async tx => { // @tenant-reviewed: phase211-pilot-scope (ownership pre-checked)
+      // Phase 7A (REV-072): restoring the employee's financial records puts
+      // their amounts back into payroll months — refused when one is locked.
+      // Taken first (record rows, employee FOR SHARE, keys: the documented order).
+      if (withRelated) await guardEmployeeRecordRestore(tx, id, null);
       await tx.employee.update({ where: { id }, data: { deletedAt: null, deletedBy: null, deletionReason: null } });
       restored.employee = 1;
 
@@ -352,6 +357,9 @@ export class RestoreService {
     const restored: Record<string, number> = {};
 
     await this.legacyPrisma.$transaction(async tx => { // @tenant-reviewed: phase211-pilot-scope (ownership pre-checked)
+      // Phase 7A (REV-072): an employee's record returns to payroll — its
+      // month and its deduction months must be unlocked.
+      if (record.entityType === 'EMPLOYEE') await guardEmployeeRecordRestore(tx, record.entityId, [id]);
       await tx.financialRecord.update({ where: { id }, data: { deletedAt: null, deletedBy: null, deletionReason: null } });
       restored.financialRecord = 1;
 
