@@ -994,6 +994,7 @@
       "selectAtLeastOne": "Select at least one candidate",
       "pickWorkflow": "Pick a workflow",
       "bulkAppliedCount": "Bulk action applied to {{count}} candidate(s)",
+      "bulkPartial": "Applied to {{ok}}, failed for {{failed}}. First error: {{error}}",
       "bulkActionFailed": "Bulk action failed",
       "done": "Done",
       "total": "Total",
@@ -3170,7 +3171,13 @@
         "MISSING_NONE": "Missing",
         "MISSING_REJECTED": "Rejected",
         "MISSING_EXPIRED": "Expired",
-        "MISSING_UNRESOLVED": "Unknown document type"
+        "MISSING_UNRESOLVED": "Unknown document type",
+        "MISSING_TYPE_DELETED": "Document type deleted",
+        "MISSING_TYPE_MISSING": "Document type not found",
+        "MISSING_AMBIGUOUS": "Ambiguous document type",
+        "MISSING_INVALID_CONFIGURATION": "Invalid configuration",
+        "MISSING_SOURCE_MISSING": "Requirement source not found",
+        "MISSING_SOURCE_TENANT_CONFLICT": "Requirement source belongs to another company"
       },
       "source": {
         "STAGE": "Stage: {{label}}",

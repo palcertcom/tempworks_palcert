@@ -747,6 +747,7 @@
       "selectAtLeastOne": "اختر مرشحًا واحدًا على الأقل",
       "pickWorkflow": "اختر سير العمل",
       "bulkAppliedCount": "تم تطبيق الإجراء الجماعي على {{count}} مرشح/مرشحين",
+      "bulkPartial": "تم التطبيق على {{ok}}، وفشل لـ {{failed}}. أول خطأ: {{error}}",
       "bulkActionFailed": "فشل الإجراء الجماعي",
       "done": "تم",
       "searchPh": "ابحث بالاسم أو البريد الإلكتروني أو المعرف…",
@@ -3244,7 +3245,13 @@
         "MISSING_NONE": "مفقود",
         "MISSING_REJECTED": "مرفوض",
         "MISSING_EXPIRED": "منتهي الصلاحية",
-        "MISSING_UNRESOLVED": "نوع مستند غير معروف"
+        "MISSING_UNRESOLVED": "نوع مستند غير معروف",
+        "MISSING_TYPE_DELETED": "نوع الوثيقة محذوف",
+        "MISSING_TYPE_MISSING": "نوع الوثيقة غير موجود",
+        "MISSING_AMBIGUOUS": "نوع وثيقة غير محدد بشكل قاطع",
+        "MISSING_INVALID_CONFIGURATION": "إعداد غير صالح",
+        "MISSING_SOURCE_MISSING": "مصدر المتطلب غير موجود",
+        "MISSING_SOURCE_TENANT_CONFLICT": "مصدر المتطلب يتبع شركة أخرى"
       },
       "source": {
         "STAGE": "المرحلة: {{label}}",

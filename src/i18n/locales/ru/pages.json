@@ -731,6 +731,7 @@
       "selectAtLeastOne": "Выберите хотя бы одного кандидата",
       "pickWorkflow": "Выберите workflow",
       "bulkAppliedCount": "Массовое действие применено к {{count}} кандидат(ам)",
+      "bulkPartial": "Применено к {{ok}}, не удалось для {{failed}}. Первая ошибка: {{error}}",
       "bulkActionFailed": "Массовое действие не выполнено",
       "done": "Готово",
       "searchPh": "Поиск по имени, e-mail, ID…",
@@ -3210,7 +3211,13 @@
         "MISSING_NONE": "Отсутствует",
         "MISSING_REJECTED": "Отклонён",
         "MISSING_EXPIRED": "Истёк срок",
-        "MISSING_UNRESOLVED": "Неизвестный тип документа"
+        "MISSING_UNRESOLVED": "Неизвестный тип документа",
+        "MISSING_TYPE_DELETED": "Тип документа удалён",
+        "MISSING_TYPE_MISSING": "Тип документа не найден",
+        "MISSING_AMBIGUOUS": "Неоднозначный тип документа",
+        "MISSING_INVALID_CONFIGURATION": "Недопустимая конфигурация",
+        "MISSING_SOURCE_MISSING": "Источник требования не найден",
+        "MISSING_SOURCE_TENANT_CONFLICT": "Источник требования принадлежит другой компании"
       },
       "source": {
         "STAGE": "Этап: {{label}}",

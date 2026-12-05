@@ -48,7 +48,8 @@
     "USER_NOT_FOUND": "User not found.",
     "PRINCIPAL_REQUIRED": "Pre pokračovanie sa prihláste.",
     "PLATFORM_ADMIN_REQUIRED": "Táto akcia vyžaduje oprávnenia správcu platformy.",
-    "TENANT_ACCESS_REVOKED": "Váš prístup k tejto organizácii už nie je platný. Prihláste sa znova."
+    "TENANT_ACCESS_REVOKED": "Váš prístup k tejto organizácii už nie je platný. Prihláste sa znova.",
+    "CAPABILITY_REVOKED": "Na vykonanie tejto akcie už nemáte oprávnenie."
   },
   "validation": {
     "required": "Toto pole je povinné.",
@@ -130,7 +131,13 @@
     "CONVERT_MISSING_EMERGENCY_CONTACT": "Na prevod tohto kandidáta na zamestnanca je potrebný núdzový kontakt (meno a telefónne číslo). Nič sa nezmenilo.",
     "CONVERT_MISSING_NATIONALITY": "Na prevod tohto kandidáta na zamestnanca je potrebná štátna príslušnosť. Doplňte ju v profile kandidáta a skúste to znova. Nič sa nezmenilo.",
     "CONVERT_MISSING_DATE_OF_BIRTH": "Na prevod tohto kandidáta na zamestnanca je potrebný dátum narodenia. Doplňte ho v profile kandidáta a skúste to znova. Nič sa nezmenilo.",
-    "ALREADY_CONVERTED": "Tento kandidát už bol prevedený alebo už nie je dostupný."
+    "ALREADY_CONVERTED": "Tento kandidát už bol prevedený alebo už nie je dostupný.",
+    "CONVERT_INVALID_DATE_OF_BIRTH": "Dátum narodenia nie je platný minulý dátum. Pred konverziou na zamestnanca ho opravte.",
+    "CONVERT_TENANT_CONFLICT": "Tento záznam je prepojený s viacerými spoločnosťami. Konverzia bola zamietnutá; požiadajte administrátora platformy o kontrolu.",
+    "CONVERT_TENANT_UNRESOLVED": "Spoločnosť tohto záznamu sa nepodarilo určiť. Konverzia bola zamietnutá.",
+    "CONVERT_STATE_CHANGED": "Kandidát bol počas konverzie zmenený. Obnovte stránku a skúste to znova.",
+    "CONVERT_INVALID_AGENCY": "Agentúra kandidáta nepatrí do tejto spoločnosti. Konverzia bola zamietnutá.",
+    "CONVERT_FOREIGN_RECORDS": "Niektoré záznamy pripojené k tomuto kandidátovi patria inej spoločnosti. Konverzia bola zamietnutá; požiadajte administrátora platformy o kontrolu."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -203,7 +210,10 @@
     "STAGE_HAS_NO_ELIGIBLE_APPROVERS": "Fáza \"{{stageName}}\" vyžaduje schválenie, ale nemá oprávneného schvaľovateľa. Nemožno ju dokončiť, kým nie je nastavený schvaľovateľ.",
     "REQUIRED_DOCUMENTS_MISSING": "Fázu \"{{stageName}}\" nemožno dokončiť: {{count}} povinný(ch) dokument(ov) nie je overených ({{documents}}).",
     "STAGE_SKIP_NOT_ALLOWED": "Fázy nemožno preskočiť: najprv je potrebné dokončiť \"{{stageName}}\".",
-    "STAGE_NOT_OPEN": "Kandidát už nie je v tejto fáze. Obnovte nástenku a skúste to znova."
+    "STAGE_NOT_OPEN": "Kandidát už nie je v tejto fáze. Obnovte nástenku a skúste to znova.",
+    "ASSIGNMENT_ATTRIBUTION_CONFLICT": "Toto priradenie pracovného postupu je prepojené s viacerými spoločnosťami a nedá sa zmeniť.",
+    "ASSIGNMENT_HAS_CONFLICTING_NOTES": "Toto priradenie má poznámky prepojené s viacerými spoločnosťami. Nemožno ho odstrániť, kým nebudú skontrolované.",
+    "REQUIRED_DOCUMENTS_CONFIG_INVALID": "Konfigurácia povinných dokumentov pre túto fázu je neplatná. Fázu nemožno dokončiť, kým ju administrátor neopraví."
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",
@@ -249,7 +259,8 @@
     "OWNER_NOT_FOUND": "Profil sa nenašiel.",
     "ATTACHMENT_NOT_FOUND": "Príloha sa nenašla.",
     "ACTION_NOT_PERMITTED": "Nemáte oprávnenie meniť poznámky tohto profilu.",
-    "AUTHOR_OR_ADMIN_REQUIRED": "Túto poznámku môže zmeniť iba jej autor alebo administrátor vlastniacej organizácie."
+    "AUTHOR_OR_ADMIN_REQUIRED": "Túto poznámku môže zmeniť iba jej autor alebo administrátor vlastniacej organizácie.",
+    "CHANGED": "Poznámku zmenil niekto iný. Obnovte stránku a skúste to znova."
   },
   "attendance": {
     "CALLER_REQUIRED": "Zmeny dochádzky vyžadujú prihláseného používateľa.",

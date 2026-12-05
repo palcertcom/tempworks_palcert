@@ -715,6 +715,7 @@
       "selectAtLeastOne": "Mindestens einen Kandidaten auswählen",
       "pickWorkflow": "Workflow auswählen",
       "bulkAppliedCount": "Massenaktion auf {{count}} Kandidat(en) angewendet",
+      "bulkPartial": "Angewendet auf {{ok}}, fehlgeschlagen für {{failed}}. Erster Fehler: {{error}}",
       "bulkActionFailed": "Massenaktion fehlgeschlagen",
       "done": "Fertig",
       "searchPh": "Nach Name, E-Mail, ID suchen…",
@@ -3176,7 +3177,13 @@
         "MISSING_NONE": "Fehlt",
         "MISSING_REJECTED": "Abgelehnt",
         "MISSING_EXPIRED": "Abgelaufen",
-        "MISSING_UNRESOLVED": "Unbekannter Dokumenttyp"
+        "MISSING_UNRESOLVED": "Unbekannter Dokumenttyp",
+        "MISSING_TYPE_DELETED": "Dokumenttyp gelöscht",
+        "MISSING_TYPE_MISSING": "Dokumenttyp nicht gefunden",
+        "MISSING_AMBIGUOUS": "Mehrdeutiger Dokumenttyp",
+        "MISSING_INVALID_CONFIGURATION": "Ungültige Konfiguration",
+        "MISSING_SOURCE_MISSING": "Quelle der Anforderung nicht gefunden",
+        "MISSING_SOURCE_TENANT_CONFLICT": "Quelle der Anforderung gehört zu einem anderen Unternehmen"
       },
       "source": {
         "STAGE": "Phase: {{label}}",

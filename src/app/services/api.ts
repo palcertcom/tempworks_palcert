@@ -2853,7 +2853,7 @@ export interface DocumentRequirement {
   category: string | null;
   sources: Array<{ kind: 'STAGE' | 'STAGE_TEMPLATE' | 'JOB_TYPE' | 'JOB_AD'; id: string; label: string }>;
   state: RequirementState;
-  reason: 'NONE' | 'REJECTED' | 'EXPIRED' | 'UNRESOLVED' | null;
+  reason: 'NONE' | 'REJECTED' | 'EXPIRED' | 'UNRESOLVED' | 'TYPE_DELETED' | 'TYPE_MISSING' | 'AMBIGUOUS' | 'INVALID_CONFIGURATION' | 'SOURCE_MISSING' | 'SOURCE_TENANT_CONFLICT' | null;
   documentId: string | null;
   expiryDate: string | null;
   /** Information only (TW-005): never satisfies a requirement. */

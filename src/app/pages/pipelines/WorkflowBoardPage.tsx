@@ -80,61 +80,12 @@ function NoteModal({ progressId, onClose }: { progressId: string; onClose: () =>
   );
 }
 
-// ─── Advance Stage Modal ──────────────────────────────────────────────────────
-
-function AdvanceModal({ assignmentId, workflow, onClose, onAdvanced }: { assignmentId: string; workflow: any; onClose: () => void; onAdvanced: () => void }) {
-  const { t } = useTranslation('pages');
-  const { t: tc } = useTranslation('common');
-  const [selectedStageId, setSelectedStageId] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedStageId) return;
-    setSaving(true);
-    setError('');
-    try {
-      await workflowApi.advanceToStage(assignmentId, selectedStageId);
-      onAdvanced();
-      onClose();
-    } catch (err: any) {
-      // Phase 4 (BD-31): a refused transition (missing mandatory documents,
-      // stage skipping, approval or no eligible approvers) is shown, never
-      // swallowed.
-      setError(apiError(err, t('pipelines.errors.advanceFailed')));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="bg-card border border-border rounded-xl shadow-2xl w-full max-w-sm mx-4 p-5">
-        <h3 className="text-base font-semibold text-foreground mb-3">{t('pipelines.board.advanceToStage')}</h3>
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <div className="space-y-1.5">
-            {workflow?.stages?.map((s: any) => (
-              <label key={s.id} className="flex items-center gap-3 p-2.5 rounded-lg border cursor-pointer hover:bg-muted transition-colors" style={{ borderColor: selectedStageId === s.id ? s.color : undefined }}>
-                <input type="radio" name="stage" value={s.id} checked={selectedStageId === s.id} onChange={() => setSelectedStageId(s.id)} className="sr-only" />
-                <div className="w-2.5 h-2.5 rounded-full" style={{ background: s.color }} />
-                <span className="text-sm text-foreground">{s.name}</span>
-                {selectedStageId === s.id && <CheckCircle2 className="w-4 h-4 ms-auto" style={{ color: s.color }} />}
-              </label>
-            ))}
-          </div>
-          {error && <p className="text-sm text-destructive" role="alert" data-testid="advance-error">{error}</p>}
-          <div className="flex gap-2">
-            <button type="button" onClick={onClose} className="flex-1 border border-border rounded-lg px-3 py-2 text-sm hover:bg-muted transition-colors">{tc('actions.cancel')}</button>
-            <button type="submit" disabled={saving || !selectedStageId} className="flex-1 bg-primary text-primary-foreground rounded-lg px-3 py-2 text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors">
-              {saving ? t('pipelines.board.advancing') : t('pipelines.board.advance')}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
-}
+// Phase 5 (P4-ADVANCE-DIALOG): the board's former free-form "Advance to
+// stage" dialog was never opened from any control and is removed. The
+// board's forward transition is "Complete stage" (server-chosen next ACTIVE
+// stage, every BD-31 rule). Moving a candidate to an earlier stage stays on
+// the profile's stage selector (same advanceToStage endpoint, same backward
+// policy) — no transition semantics change.
 
 // ─── Assign Candidate Modal ───────────────────────────────────────────────────
 
@@ -466,7 +417,6 @@ export function WorkflowBoardPage() {
   const [error, setError]   = useState('');
 
   const [noteProgressId, setNoteProgressId] = useState<string | null>(null);
-  const [advanceState,   setAdvanceState]   = useState<{ assignmentId: string } | null>(null);
   const [showAssign,     setShowAssign]     = useState(false);
   const [viewAll,        setViewAll]        = useState<{ id: string; name: string } | null>(null);
 
@@ -627,14 +577,6 @@ export function WorkflowBoardPage() {
       )}
       {viewAll && (
         <CandidateNotesDialog candidateId={viewAll.id} candidateName={viewAll.name} onClose={() => setViewAll(null)} />
-      )}
-      {advanceState && (
-        <AdvanceModal
-          assignmentId={advanceState.assignmentId}
-          workflow={workflowData}
-          onClose={() => setAdvanceState(null)}
-          onAdvanced={load}
-        />
       )}
       {showAssign && (
         <AssignModal workflow={workflowData} onClose={() => setShowAssign(false)} onAssigned={load} />

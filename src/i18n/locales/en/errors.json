@@ -48,7 +48,8 @@
     "USER_NOT_FOUND": "User not found.",
     "PRINCIPAL_REQUIRED": "Please sign in to continue.",
     "PLATFORM_ADMIN_REQUIRED": "This action requires platform administrator rights.",
-    "TENANT_ACCESS_REVOKED": "Your access to this organisation is no longer valid. Please sign in again."
+    "TENANT_ACCESS_REVOKED": "Your access to this organisation is no longer valid. Please sign in again.",
+    "CAPABILITY_REVOKED": "You are no longer permitted to perform this action."
   },
   "user": {
     "NOT_FOUND": "User not found.",
@@ -88,7 +89,13 @@
     "CONVERT_MISSING_EMERGENCY_CONTACT": "An emergency contact (name and phone number) is required to convert this candidate to an employee. Nothing was changed.",
     "CONVERT_MISSING_NATIONALITY": "A nationality is required to convert this candidate to an employee. Add it to the candidate profile, then retry. Nothing was changed.",
     "CONVERT_MISSING_DATE_OF_BIRTH": "A date of birth is required to convert this candidate to an employee. Add it to the candidate profile, then retry. Nothing was changed.",
-    "ALREADY_CONVERTED": "This candidate has already been converted or is no longer available."
+    "ALREADY_CONVERTED": "This candidate has already been converted or is no longer available.",
+    "CONVERT_INVALID_DATE_OF_BIRTH": "The date of birth is not a valid past date. Correct it before converting to an employee.",
+    "CONVERT_TENANT_CONFLICT": "This record is linked to more than one company. Conversion was refused; ask a platform administrator to review it.",
+    "CONVERT_TENANT_UNRESOLVED": "The company of this record could not be determined. Conversion was refused.",
+    "CONVERT_STATE_CHANGED": "The candidate was changed while the conversion was running. Reload and try again.",
+    "CONVERT_INVALID_AGENCY": "The candidate's agency does not belong to this company. Conversion was refused.",
+    "CONVERT_FOREIGN_RECORDS": "Some records attached to this candidate belong to another company. Conversion was refused; ask a platform administrator to review it."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -161,7 +168,10 @@
     "STAGE_HAS_NO_ELIGIBLE_APPROVERS": "Stage \"{{stageName}}\" requires approval but has no eligible approver. It cannot be completed until an approver is configured.",
     "REQUIRED_DOCUMENTS_MISSING": "Stage \"{{stageName}}\" cannot be completed: {{count}} mandatory document(s) are not verified ({{documents}}).",
     "STAGE_SKIP_NOT_ALLOWED": "Stages cannot be skipped: \"{{stageName}}\" must be completed first.",
-    "STAGE_NOT_OPEN": "The candidate is no longer in this stage. Refresh the board and try again."
+    "STAGE_NOT_OPEN": "The candidate is no longer in this stage. Refresh the board and try again.",
+    "ASSIGNMENT_ATTRIBUTION_CONFLICT": "This workflow assignment is linked to more than one company and cannot be changed.",
+    "ASSIGNMENT_HAS_CONFLICTING_NOTES": "This assignment has notes linked to more than one company. It cannot be removed until they are reviewed.",
+    "REQUIRED_DOCUMENTS_CONFIG_INVALID": "The required-documents configuration for this stage is invalid. The stage cannot be completed until an administrator corrects it."
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",
@@ -249,7 +259,8 @@
     "OWNER_NOT_FOUND": "The profile was not found.",
     "ATTACHMENT_NOT_FOUND": "The attachment was not found.",
     "ACTION_NOT_PERMITTED": "You are not permitted to change notes on this profile.",
-    "AUTHOR_OR_ADMIN_REQUIRED": "Only the author of this note or an administrator of the owning organisation can change it."
+    "AUTHOR_OR_ADMIN_REQUIRED": "Only the author of this note or an administrator of the owning organisation can change it.",
+    "CHANGED": "The note was changed by someone else. Reload and try again."
   },
   "attendance": {
     "CALLER_REQUIRED": "Attendance changes require a signed-in user.",

@@ -731,6 +731,7 @@
       "selectAtLeastOne": "Vyberte aspoň jedného kandidáta",
       "pickWorkflow": "Vyberte workflow",
       "bulkAppliedCount": "Hromadná akcia použitá pre {{count}} kandidát(ov)",
+      "bulkPartial": "Použité na {{ok}}, zlyhalo pre {{failed}}. Prvá chyba: {{error}}",
       "bulkActionFailed": "Hromadná akcia zlyhala",
       "done": "Hotovo",
       "searchPh": "Hľadať podľa mena, e-mailu, ID…",
@@ -3210,7 +3211,13 @@
         "MISSING_NONE": "Chýba",
         "MISSING_REJECTED": "Zamietnutý",
         "MISSING_EXPIRED": "Platnosť vypršala",
-        "MISSING_UNRESOLVED": "Neznámy typ dokumentu"
+        "MISSING_UNRESOLVED": "Neznámy typ dokumentu",
+        "MISSING_TYPE_DELETED": "Typ dokumentu odstránený",
+        "MISSING_TYPE_MISSING": "Typ dokumentu nenájdený",
+        "MISSING_AMBIGUOUS": "Nejednoznačný typ dokumentu",
+        "MISSING_INVALID_CONFIGURATION": "Neplatná konfigurácia",
+        "MISSING_SOURCE_MISSING": "Zdroj požiadavky nenájdený",
+        "MISSING_SOURCE_TENANT_CONFLICT": "Zdroj požiadavky patrí inej spoločnosti"
       },
       "source": {
         "STAGE": "Fáza: {{label}}",

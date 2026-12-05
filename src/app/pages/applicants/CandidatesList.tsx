@@ -313,8 +313,13 @@ export function CandidatesList() {
       const failed = result.results?.filter((r: any) => !r.success) ?? [];
       if (failed.length === 0) toast.success(t('applicants.candidates.bulkAppliedCount', { count: selected.size }));
       else toast.warning(
-        `Applied to ${selected.size - failed.length}, failed for ${failed.length}` +
-          (failed[0]?.error ? ` (first error: ${failed[0].error})` : ''),
+        // Phase 5 (P4-DOB / REV-060): the per-row refusal carries a stable
+        // `code` (+ params); show it localized, falling back to the message.
+        t('applicants.candidates.bulkPartial', {
+          ok: selected.size - failed.length,
+          failed: failed.length,
+          error: apiError({ code: failed[0]?.code, params: failed[0]?.params, message: failed[0]?.error }, t('applicants.candidates.bulkActionFailed')),
+        }),
       );
       setSelected(new Set());
       await fetchCandidates();

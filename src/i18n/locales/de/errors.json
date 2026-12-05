@@ -48,7 +48,8 @@
     "USER_NOT_FOUND": "User not found.",
     "PRINCIPAL_REQUIRED": "Bitte melden Sie sich an, um fortzufahren.",
     "PLATFORM_ADMIN_REQUIRED": "Für diese Aktion sind Plattform-Administratorrechte erforderlich.",
-    "TENANT_ACCESS_REVOKED": "Ihr Zugriff auf diese Organisation ist nicht mehr gültig. Bitte melden Sie sich erneut an."
+    "TENANT_ACCESS_REVOKED": "Ihr Zugriff auf diese Organisation ist nicht mehr gültig. Bitte melden Sie sich erneut an.",
+    "CAPABILITY_REVOKED": "Sie sind nicht mehr berechtigt, diese Aktion auszuführen."
   },
   "validation": {
     "required": "Dieses Feld ist erforderlich.",
@@ -130,7 +131,13 @@
     "CONVERT_MISSING_EMERGENCY_CONTACT": "Für die Umwandlung dieses Kandidaten in einen Mitarbeiter ist ein Notfallkontakt (Name und Telefonnummer) erforderlich. Es wurde nichts geändert.",
     "CONVERT_MISSING_NATIONALITY": "Für die Umwandlung dieses Kandidaten in einen Mitarbeiter ist eine Staatsangehörigkeit erforderlich. Ergänzen Sie sie im Kandidatenprofil und versuchen Sie es erneut. Es wurde nichts geändert.",
     "CONVERT_MISSING_DATE_OF_BIRTH": "Für die Umwandlung dieses Kandidaten in einen Mitarbeiter ist ein Geburtsdatum erforderlich. Ergänzen Sie es im Kandidatenprofil und versuchen Sie es erneut. Es wurde nichts geändert.",
-    "ALREADY_CONVERTED": "Dieser Kandidat wurde bereits umgewandelt oder ist nicht mehr verfügbar."
+    "ALREADY_CONVERTED": "Dieser Kandidat wurde bereits umgewandelt oder ist nicht mehr verfügbar.",
+    "CONVERT_INVALID_DATE_OF_BIRTH": "Das Geburtsdatum ist kein gültiges vergangenes Datum. Korrigieren Sie es vor der Umwandlung in einen Mitarbeiter.",
+    "CONVERT_TENANT_CONFLICT": "Dieser Datensatz ist mehr als einem Unternehmen zugeordnet. Die Umwandlung wurde abgelehnt; bitten Sie einen Plattformadministrator um Prüfung.",
+    "CONVERT_TENANT_UNRESOLVED": "Das Unternehmen dieses Datensatzes konnte nicht ermittelt werden. Die Umwandlung wurde abgelehnt.",
+    "CONVERT_STATE_CHANGED": "Der Kandidat wurde während der Umwandlung geändert. Laden Sie neu und versuchen Sie es erneut.",
+    "CONVERT_INVALID_AGENCY": "Die Agentur des Kandidaten gehört nicht zu diesem Unternehmen. Die Umwandlung wurde abgelehnt.",
+    "CONVERT_FOREIGN_RECORDS": "Einige diesem Kandidaten zugeordnete Datensätze gehören zu einem anderen Unternehmen. Die Umwandlung wurde abgelehnt; bitten Sie einen Plattformadministrator um Prüfung."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -203,7 +210,10 @@
     "STAGE_HAS_NO_ELIGIBLE_APPROVERS": "Die Phase \"{{stageName}}\" erfordert eine Genehmigung, hat aber keinen berechtigten Genehmiger. Sie kann erst abgeschlossen werden, wenn ein Genehmiger festgelegt ist.",
     "REQUIRED_DOCUMENTS_MISSING": "Die Phase \"{{stageName}}\" kann nicht abgeschlossen werden: {{count}} Pflichtdokument(e) sind nicht verifiziert ({{documents}}).",
     "STAGE_SKIP_NOT_ALLOWED": "Phasen können nicht übersprungen werden: \"{{stageName}}\" muss zuerst abgeschlossen werden.",
-    "STAGE_NOT_OPEN": "Der Kandidat befindet sich nicht mehr in dieser Phase. Aktualisieren Sie das Board und versuchen Sie es erneut."
+    "STAGE_NOT_OPEN": "Der Kandidat befindet sich nicht mehr in dieser Phase. Aktualisieren Sie das Board und versuchen Sie es erneut.",
+    "ASSIGNMENT_ATTRIBUTION_CONFLICT": "Diese Workflow-Zuweisung ist mehr als einem Unternehmen zugeordnet und kann nicht geändert werden.",
+    "ASSIGNMENT_HAS_CONFLICTING_NOTES": "Diese Zuweisung hat Notizen, die mehr als einem Unternehmen zugeordnet sind. Sie kann erst nach deren Prüfung entfernt werden.",
+    "REQUIRED_DOCUMENTS_CONFIG_INVALID": "Die Konfiguration der erforderlichen Dokumente für diese Phase ist ungültig. Die Phase kann erst abgeschlossen werden, wenn ein Administrator sie korrigiert."
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",
@@ -249,7 +259,8 @@
     "OWNER_NOT_FOUND": "Das Profil wurde nicht gefunden.",
     "ATTACHMENT_NOT_FOUND": "Der Anhang wurde nicht gefunden.",
     "ACTION_NOT_PERMITTED": "Sie dürfen Notizen zu diesem Profil nicht ändern.",
-    "AUTHOR_OR_ADMIN_REQUIRED": "Nur der Autor dieser Notiz oder ein Administrator der zuständigen Organisation kann sie ändern."
+    "AUTHOR_OR_ADMIN_REQUIRED": "Nur der Autor dieser Notiz oder ein Administrator der zuständigen Organisation kann sie ändern.",
+    "CHANGED": "Die Notiz wurde von jemand anderem geändert. Laden Sie neu und versuchen Sie es erneut."
   },
   "attendance": {
     "CALLER_REQUIRED": "Änderungen an der Anwesenheit erfordern einen angemeldeten Benutzer.",

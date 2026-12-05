@@ -715,6 +715,7 @@
       "selectAtLeastOne": "En az bir aday seçin",
       "pickWorkflow": "Bir iş akışı seçin",
       "bulkAppliedCount": "Toplu işlem {{count}} adaya uygulandı",
+      "bulkPartial": "{{ok}} kayda uygulandı, {{failed}} kayıtta başarısız oldu. İlk hata: {{error}}",
       "bulkActionFailed": "Toplu işlem başarısız",
       "done": "Tamam",
       "searchPh": "Ad, e-posta, kimlik no ile ara…",
@@ -3176,7 +3177,13 @@
         "MISSING_NONE": "Eksik",
         "MISSING_REJECTED": "Reddedildi",
         "MISSING_EXPIRED": "Süresi doldu",
-        "MISSING_UNRESOLVED": "Bilinmeyen belge türü"
+        "MISSING_UNRESOLVED": "Bilinmeyen belge türü",
+        "MISSING_TYPE_DELETED": "Belge türü silindi",
+        "MISSING_TYPE_MISSING": "Belge türü bulunamadı",
+        "MISSING_AMBIGUOUS": "Belirsiz belge türü",
+        "MISSING_INVALID_CONFIGURATION": "Geçersiz yapılandırma",
+        "MISSING_SOURCE_MISSING": "Gereksinim kaynağı bulunamadı",
+        "MISSING_SOURCE_TENANT_CONFLICT": "Gereksinim kaynağı başka bir şirkete ait"
       },
       "source": {
         "STAGE": "Aşama: {{label}}",

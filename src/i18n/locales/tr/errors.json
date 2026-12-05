@@ -48,7 +48,8 @@
     "USER_NOT_FOUND": "User not found.",
     "PRINCIPAL_REQUIRED": "Devam etmek için lütfen oturum açın.",
     "PLATFORM_ADMIN_REQUIRED": "Bu işlem platform yöneticisi yetkisi gerektirir.",
-    "TENANT_ACCESS_REVOKED": "Bu kuruluşa erişiminiz artık geçerli değil. Lütfen tekrar oturum açın."
+    "TENANT_ACCESS_REVOKED": "Bu kuruluşa erişiminiz artık geçerli değil. Lütfen tekrar oturum açın.",
+    "CAPABILITY_REVOKED": "Artık bu işlemi gerçekleştirme yetkiniz yok."
   },
   "validation": {
     "required": "Bu alan zorunludur.",
@@ -130,7 +131,13 @@
     "CONVERT_MISSING_EMERGENCY_CONTACT": "Bu adayı çalışana dönüştürmek için bir acil durum kişisi (ad ve telefon numarası) gereklidir. Hiçbir şey değiştirilmedi.",
     "CONVERT_MISSING_NATIONALITY": "Bu adayı çalışana dönüştürmek için uyruk gereklidir. Aday profiline ekleyip tekrar deneyin. Hiçbir şey değiştirilmedi.",
     "CONVERT_MISSING_DATE_OF_BIRTH": "Bu adayı çalışana dönüştürmek için doğum tarihi gereklidir. Aday profiline ekleyip tekrar deneyin. Hiçbir şey değiştirilmedi.",
-    "ALREADY_CONVERTED": "Bu aday zaten dönüştürüldü veya artık mevcut değil."
+    "ALREADY_CONVERTED": "Bu aday zaten dönüştürüldü veya artık mevcut değil.",
+    "CONVERT_INVALID_DATE_OF_BIRTH": "Doğum tarihi geçerli bir geçmiş tarih değil. Çalışana dönüştürmeden önce düzeltin.",
+    "CONVERT_TENANT_CONFLICT": "Bu kayıt birden fazla şirketle ilişkili. Dönüştürme reddedildi; bir platform yöneticisinden incelemesini isteyin.",
+    "CONVERT_TENANT_UNRESOLVED": "Bu kaydın şirketi belirlenemedi. Dönüştürme reddedildi.",
+    "CONVERT_STATE_CHANGED": "Dönüştürme sırasında aday değiştirildi. Yeniden yükleyip tekrar deneyin.",
+    "CONVERT_INVALID_AGENCY": "Adayın ajansı bu şirkete ait değil. Dönüştürme reddedildi.",
+    "CONVERT_FOREIGN_RECORDS": "Bu adaya bağlı bazı kayıtlar başka bir şirkete ait. Dönüştürme reddedildi; bir platform yöneticisinden incelemesini isteyin."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -203,7 +210,10 @@
     "STAGE_HAS_NO_ELIGIBLE_APPROVERS": "\"{{stageName}}\" aşaması onay gerektiriyor ancak uygun bir onaylayıcısı yok. Bir onaylayıcı atanana kadar tamamlanamaz.",
     "REQUIRED_DOCUMENTS_MISSING": "\"{{stageName}}\" aşaması tamamlanamıyor: {{count}} zorunlu belge doğrulanmadı ({{documents}}).",
     "STAGE_SKIP_NOT_ALLOWED": "Aşamalar atlanamaz: önce \"{{stageName}}\" tamamlanmalıdır.",
-    "STAGE_NOT_OPEN": "Aday artık bu aşamada değil. Panoyu yenileyip tekrar deneyin."
+    "STAGE_NOT_OPEN": "Aday artık bu aşamada değil. Panoyu yenileyip tekrar deneyin.",
+    "ASSIGNMENT_ATTRIBUTION_CONFLICT": "Bu iş akışı ataması birden fazla şirketle ilişkili ve değiştirilemez.",
+    "ASSIGNMENT_HAS_CONFLICTING_NOTES": "Bu atamanın birden fazla şirketle ilişkili notları var. İncelenene kadar kaldırılamaz.",
+    "REQUIRED_DOCUMENTS_CONFIG_INVALID": "Bu aşama için zorunlu belge yapılandırması geçersiz. Bir yönetici düzeltene kadar aşama tamamlanamaz."
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",
@@ -249,7 +259,8 @@
     "OWNER_NOT_FOUND": "Profil bulunamadı.",
     "ATTACHMENT_NOT_FOUND": "Ek bulunamadı.",
     "ACTION_NOT_PERMITTED": "Bu profildeki notları değiştirme yetkiniz yok.",
-    "AUTHOR_OR_ADMIN_REQUIRED": "Bu notu yalnızca yazarı veya sahip kuruluşun yöneticisi değiştirebilir."
+    "AUTHOR_OR_ADMIN_REQUIRED": "Bu notu yalnızca yazarı veya sahip kuruluşun yöneticisi değiştirebilir.",
+    "CHANGED": "Not başka biri tarafından değiştirildi. Yeniden yükleyip tekrar deneyin."
   },
   "attendance": {
     "CALLER_REQUIRED": "Devam değişiklikleri için oturum açmış bir kullanıcı gerekir.",
