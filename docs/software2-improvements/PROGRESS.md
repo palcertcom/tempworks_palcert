@@ -335,7 +335,7 @@ No deployment or production operation is authorized. A locally successful migrat
 
 | Item | Requirement | Where addressed | Status |
 |---|---|---|---|
-| Package A | REV-060 conversion under lock + P4-DOB; REV-061 / 062 note attribution; REV-063 + P4-DOCUMENT-TYPE-ID; P4-ADVANCE-DIALOG; REV-064 control evidence; REV-065 guarded executor | `54` §2, `57` | VERIFIED (test 46: 15 PASS; executor 74 / 74) |
+| Package A | REV-060 conversion under lock + P4-DOB; REV-061 / 062 note attribution; REV-063 + P4-DOCUMENT-TYPE-ID; P4-ADVANCE-DIALOG; REV-064 safe BD-32 recovery; REV-065 guarded executor; A9 runner self-tests and control evidence | `54` §2, `57` | VERIFIED (test 46: 15 PASS; executor 74 / 74) |
 | Package B | Notification inventory; REV-059 (digest batches, revalidation, fail-closed preferences, durable dedup); BD-48 platform-only configuration | `54` §1, §3; `56` | VERIFIED |
 | Package C | TW-023 per-document mute (BD-38); archive resolves open alerts | `54` §4, `56` §5 | VERIFIED |
 | Package D | TW-022 configurable intervals (BD-37) | `54` §5, `56` §4 | VERIFIED |
@@ -428,8 +428,8 @@ No deployment or production operation is authorized. A locally successful migrat
 | 2026-12-05 | `ae69b3b` | Phase 4 browser acceptance (19 checks), screenshots `screenshots/phase4/` |
 | 2026-12-05 | `f1ce23e`, docs commit | Docs `48` – `53`; updates to `02`, `04`, `08`, `12`, `29`, `36`, `37`, `44`, `47`, PROGRESS |
 | 2026-12-05 | `161aab7` | Phase 5: additive notification migrations TW-023 / TW-022 / TW-021 (P5-NOTIFICATION-SCHEMA) |
-| 2026-12-05 | `aa26d0a` | Phase 5 (REV-065): guarded local migration executor, guarded BD-32 recovery, self-test 74 / 74 |
-| 2026-12-05 | `072f82f`, `bce204f`, `428b492`, `fe06ff6`, `6990ccf` | Phase 5 Package A: REV-060 (P4-DOB), REV-061 / 062, REV-063 (P4-DOCUMENT-TYPE-ID), REV-064, Advance dialog removal, test 46 |
+| 2026-12-05 | `aa26d0a` | Phase 5 (REV-064 + REV-065; the message names REV-065 only): guarded BD-32 recovery, guarded local migration executor, self-test 74 / 74 |
+| 2026-12-05 | `072f82f`, `bce204f`, `428b492`, `fe06ff6`, `6990ccf` | Phase 5 Package A: REV-060 (P4-DOB), REV-061 / 062, REV-063 (P4-DOCUMENT-TYPE-ID), A9 runner self-tests (`fe06ff6`, labelled REV-064), Advance dialog removal, test 46 |
 | 2026-12-05 | `87b1bbe` | Phase 5: notification delivery engine (classes, weekend deferral, ledger, outbox claim / lease / acceptance, revalidation, digest batches) |
 | 2026-12-05 | `bc312f9` | Phase 5: BD-48 platform-only global configuration; TW-022 reminder intervals |
 | 2026-12-05 | `432b670` | Phase 5: TW-023 per-document mute; archive resolves open alerts |

@@ -186,8 +186,8 @@ Phase 5 implemented the eight decisions of 2026-12-05 (`58`). Effect on this gat
 - **Closed in code and verified:**
   - REV-059 (digest without a scan ceiling; per-event preferences fail closed; recipient revalidation before delivery; durable dedup);
   - REV-060 – REV-063 (conversion under lock, note ownership, stage-note conflicts, required documents fail closed);
-  - REV-064 (negative-control verdicts need assertion evidence);
-  - REV-065 (guarded local migration executor);
+  - REV-064 (safe BD-32 recovery: refuses whenever privacy or provenance data would be lost) and REV-065 (guarded local migration executor);
+  - A9 (negative-control verdicts need assertion evidence; runner self-tests);
   - **SEC-21 / BD-48:** global document types, job categories, notification rules and reminder intervals are PlatformAdmin-only (`P5-BD48-GLOBAL-CONFIG-01`, NC-14). BD-48 leaves the list of pending **decisions**; production configuration ownership stays an operational item.
 - **New operational release blockers:** the production migrations `saas_tw023_document_notification_mute`, `saas_tw022_expiry_reminder_intervals` and `saas_tw021_notification_delivery_controls` (preflight, then apply with the guarded executor outside start-up; `57` §7). None is authorized.
 - **Delivery:** at-least-once from the outbox; exactly-once delivery by the provider is not claimed (`56` §7).

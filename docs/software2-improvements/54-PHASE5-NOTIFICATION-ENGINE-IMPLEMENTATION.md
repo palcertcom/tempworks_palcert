@@ -91,8 +91,8 @@
 | 2.4 REV-062 | Stage-note carry-over and the BD-32 backfill refuse conflicting attribution instead of coalescing; reconciliation compares every attribution | `P5-STAGE-NOTE-CONFLICT-01`, migration validation B1 |
 | 2.5 REV-063 / P4-DOCUMENT-TYPE-ID | Required documents fail closed on a configuration problem: a deleted, missing or ambiguous type, invalid configuration, a missing source or another tenant's source all give explicit reasons and never count as complete. `documentTypeId` is canonical; names stay compatible and an unresolvable name is reported. Another tenant's stage or job ad is flagged without disclosing its name. Re-checked under the transition locks. No migration (`57` §6) | `P5-RD-*`, updated `P4-RD-FOREIGN-AD-01` (stricter) |
 | 2.6 P4-ADVANCE-DIALOG | The unused board Advance dialog was removed; Complete covers every approved function; no backward-transition rule changed | Test 45 unchanged and passing |
-| 2.7 REV-064 | Negative controls count only CAUGHT verdicts backed by assertion or declared-constraint evidence; invalid runs are reported separately. Runner self-tests for syntax-invalid, never-starting, nonzero-exit, missing-manifest, duplicate and unexpected outcomes; setup / infrastructure outcomes are never success | Runner self-tests; `55` §3 |
-| 2.8 REV-065 | Guarded local migration executor (environment checks, advisory lock, manifest, expected catalog, history checksum, preflight, apply + verify + reconcile in one transaction, evidence); guarded BD-32 recovery that refuses whenever it would lose privacy or provenance data | Executor self-test 74 / 74 (`57`) |
+| 2.7 A9 runner self-tests and mutation evidence classes (commit `fe06ff6`, labelled "REV-064" in its message; see §8) | Negative controls count only CAUGHT verdicts backed by assertion or declared-constraint evidence; invalid runs are reported separately. Runner self-tests for syntax-invalid, never-starting, nonzero-exit, missing-manifest, duplicate and unexpected outcomes; setup / infrastructure outcomes are never success | Runner self-tests; `55` §3 |
+| 2.8 REV-065 guarded executor and REV-064 safe BD-32 recovery (commit `aa26d0a`) | Guarded local migration executor (environment checks, advisory lock, manifest, expected catalog, history checksum, preflight, apply + verify + reconcile in one transaction, evidence); guarded BD-32 recovery that refuses whenever it would lose privacy or provenance data | Executor self-test 74 / 74 (`57`) |
 
 ## 3. Package B — engine corrections
 
@@ -173,6 +173,10 @@
 6. **Test 47 isolation in the full suite.**
    - In the full suite, the five worker tests failed: earlier tests leave many due outbox rows, and the worker claims the 50 oldest, so the synthetic rows were not in the batch under test.
    - The synthetic rows are now inserted with an old `createdAt`. No assertion and no worker code changed.
-7. **Phase 4 register wording.** `53` says "verbatim (English only)"; the clarification is recorded in `58` §0.
+7. **Commit labels.**
+   - In the authorization, REV-064 is the safe BD-32 migration recovery, REV-065 the guarded executor, and A9 the runner self-tests and mutation evidence classes.
+   - Commit `fe06ff6` (A9) says "REV-064" in its message, and `aa26d0a` (REV-064 + REV-065) says only "REV-065".
+   - The pushed history was not rewritten. The documents use the authorization's numbering.
+8. **Phase 4 register wording.** `53` says "verbatim (English only)"; the clarification is recorded in `58` §0.
 
 **Residuals:** R-1 – R-6 in `59` §6.

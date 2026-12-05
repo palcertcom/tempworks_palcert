@@ -58,7 +58,7 @@ The second run on the corrected code is the result above. Evidence: `evidence/ph
 
 ## 3. Negative controls
 
-`node test/security/negative-controls.mjs` (committed). Each control mutates one compiled guard, runs the guarding test files, and counts as CAUGHT only when a guarding test fails with **assertion or declared-constraint evidence** (REV-064). The build is then restored and the guarding files must pass again.
+`node test/security/negative-controls.mjs` (committed). Each control mutates one compiled guard, runs the guarding test files, and counts as CAUGHT only when a guarding test fails with **assertion or declared-constraint evidence** (A9). The build is then restored and the guarding files must pass again.
 
 **Phase 5 controls (NC-08 – NC-15)** — `evidence/phase5/negative-controls-p5.json`
 
@@ -92,7 +92,7 @@ Restored build: test 47 25 / 25 PASS (green). This run was on the code before `e
 
 Restored build: 40 / 40 PASS (green). The runner exits 1 because NC-07 is not caught.
 
-**NC-07** is the same situation as in Phase 4 (`49` §4). The database constraint stops the mutated code, but no test assertion observes it: the request ends as HTTP 500, which the runner classes as INFRA_ERROR. Under REV-064 an INFRA_ERROR is never success, so NC-07 is reported as not caught and is **not** counted. The guard it targets is covered at application level by NC-07B. Making the constraint refusal observable (a declared-constraint expectation in `P4-TERM-LINK-01`) is a possible later test improvement. It was not made here, because Phase 5 does not change that test.
+**NC-07** is the same situation as in Phase 4 (`49` §4). The database constraint stops the mutated code, but no test assertion observes it: the request ends as HTTP 500, which the runner classes as INFRA_ERROR. Under the A9 evidence rules an INFRA_ERROR is never success, so NC-07 is reported as not caught and is **not** counted. The guard it targets is covered at application level by NC-07B. Making the constraint refusal observable (a declared-constraint expectation in `P4-TERM-LINK-01`) is a possible later test improvement. It was not made here, because Phase 5 does not change that test.
 
 ## 4. Browser acceptance (14 / 14)
 
