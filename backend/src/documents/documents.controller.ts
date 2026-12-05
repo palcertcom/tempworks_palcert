@@ -19,6 +19,7 @@ import { VerifyDocumentDto } from './dto/verify-document.dto';
 import { RevertVerificationDto } from './dto/revert-verification.dto';
 import { FilterDocumentsDto } from './dto/filter-documents.dto';
 import { RenewDocumentDto } from './dto/renew-document.dto';
+import { MuteDocumentNotificationsDto } from './dto/mute-document-notifications.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -334,6 +335,26 @@ export class DocumentsController {
   @ApiOperation({ summary: 'Archive a document ("No longer valid") — keeps it in history, hides it from active views' })
   archive(@Param('id') id: string, @CurrentUser() user: any) {
     return this.documentsService.archive(id, documentPrincipal(user));
+  }
+
+  // ── Phase 5 (TW-023): per-document notification mute ──────────────────────
+
+  @Post(':id/notifications/mute')
+  @Roles('System Admin', 'HR Manager', 'Compliance Officer')
+  @RequirePermission('documents:update')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Mute the expiry reminders of one document (reason required, audited)' })
+  muteNotifications(@Param('id') id: string, @Body() dto: MuteDocumentNotificationsDto, @CurrentUser() user: any) {
+    return this.documentsService.muteNotifications(id, dto.reason, documentPrincipal(user));
+  }
+
+  @Delete(':id/notifications/mute')
+  @Roles('System Admin', 'HR Manager', 'Compliance Officer')
+  @RequirePermission('documents:update')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Lift the notification mute of one document (audited)' })
+  unmuteNotifications(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.documentsService.unmuteNotifications(id, documentPrincipal(user));
   }
 
   @Post(':id/unarchive')

@@ -1761,9 +1761,27 @@ export class DocumentsService {
       });
       // Auto-archive the superseded original in the same transaction.
       if (!alreadyArchived) {
-        await tx.document.updateMany({
+        const archivedAt = new Date();
+        const ar = await tx.document.updateMany({
           where: { id: originalId, archivedAt: null, deletedAt: null },
-          data: { archivedAt: new Date(), archivedBy: renewedById },
+          data: { archivedAt, archivedBy: renewedById },
+        });
+        if (ar.count === 1) await this.closeArchivedDocumentAlerts(tx, originalId, renewedById, archivedAt, 'renewed');
+      }
+      // Phase 5 (TW-023): a mute ends with the renewal — the new document is
+      // never muted, and the original's mute is cleared (audited; the
+      // earlier mute stays in the audit history).
+      if (original.notificationsMutedAt) {
+        await tx.document.update({
+          where: { id: originalId },
+          data: { notificationsMutedAt: null, notificationsMutedById: null, notificationsMuteReason: null },
+        });
+        await tx.auditLog.create({ // @tenant-reviewed: phase5-mute-audit (document owner tenant)
+          data: {
+            userId: renewedById ?? null, action: 'DOCUMENT_NOTIFICATIONS_UNMUTED', entity: 'Document', entityId: originalId,
+            changes: { cause: 'RENEWED', renewedBy: created.id, previous: { mutedAt: original.notificationsMutedAt.toISOString(), mutedById: original.notificationsMutedById ?? null, reason: original.notificationsMuteReason ?? null } } as any,
+            ...((owner?.tenantId ?? facts.tenantId) ? { tenantId: owner?.tenantId ?? facts.tenantId } : {}),
+          },
         });
       }
       return created;
@@ -1826,6 +1844,27 @@ export class DocumentsService {
    * under the document's row lock: actor, owner tenant, document id,
    * operation, previous and new state, timestamp.
    */
+  /**
+   * Phase 5 (BD-38): an archived document raises no notifications. In the
+   * archiving transaction its OPEN / ACKNOWLEDGED compliance alerts are
+   * RESOLVED with a note (rows kept: history preserved) and its PENDING
+   * expiry e-mails are CANCELLED (rows kept). Queued rows of any other kind
+   * are re-checked by the e-mail worker before delivery.
+   */
+  private async closeArchivedDocumentAlerts(
+    tx: Prisma.TransactionClient, id: string, actorId: string | undefined | null, at: Date, cause: 'archived' | 'renewed',
+  ) {
+    await tx.complianceAlert.updateMany({ // @tenant-reviewed: phase5-archive-alerts (alerts of this authorized, locked document)
+      where: { documentId: id, status: { in: ['OPEN', 'ACKNOWLEDGED'] as any } },
+      data: { status: 'RESOLVED' as any, resolvedAt: at, resolvedById: actorId ?? null, notes: cause === 'renewed' ? 'Document renewed and archived' : 'Document archived' },
+    });
+    await tx.$executeRawUnsafe(
+      `UPDATE "notification_email_outbox" SET "status" = 'CANCELLED', "lastError" = $2
+        WHERE "documentId" = $1 AND "status" = 'PENDING' AND ("eventClass" = 'EXPIRY' OR "eventType" IN ('DOCUMENT_EXPIRING_SOON','DOCUMENT_EXPIRED'))`,
+      id, `document ${cause}`,
+    );
+  }
+
   private async writeArchiveAudit(
     tx: Prisma.TransactionClient, actorId: string | undefined, id: string,
     operation: 'ARCHIVE' | 'UNARCHIVE', doc: any, ownerTenantId: string | null, at: Date,
@@ -1866,11 +1905,92 @@ export class DocumentsService {
         data: { archivedAt: at, archivedBy: actorId ?? null },
       });
       if (r.count !== 1) return { doc, changed: false };
+      await this.closeArchivedDocumentAlerts(tx, id, actorId, at, 'archived');
       await this.writeArchiveAudit(tx, actorId, id, 'ARCHIVE', doc, owner?.tenantId ?? doc.tenantId ?? null, at);
       return { doc, changed: true };
     });
     if (!res.changed) return { message: 'Document already archived', id, changed: false };
     return { message: 'Document archived', id, changed: true };
+  }
+
+  /**
+   * Phase 5 (TW-023, BD-38) — mute the expiry reminders of ONE document.
+   * Same capability as editing the document ('update': System Admin / HR
+   * Manager / Compliance Officer or documents:update, in the document
+   * owner's tenant), decided under the document row lock. A reason
+   * (1–500 characters) is mandatory and audited. Archived or deleted
+   * documents cannot be muted (they raise no reminders anyway).
+   *
+   * Effect, in the same transaction:
+   *   - expiry reminders (in-app scan, digest row, expiry emails) stop for
+   *     this document;
+   *   - its PENDING expiry emails in the outbox are CANCELLED (kept);
+   *   - notifications already delivered are left untouched;
+   *   - the document stays in counters, compliance alerts and compliance
+   *     reports (BD-38: muting is not hiding).
+   * Unmute restores reminders from the next scan.
+   */
+  async muteNotifications(id: string, reason: string, caller: DocumentCaller) {
+    const actorId = actorIdOf(caller);
+    const text = String(reason ?? '').trim();
+    if (!text || text.length > 500) {
+      throw new BadRequestException({ code: 'DOCUMENT.MUTE_REASON_REQUIRED', message: 'A reason (1 to 500 characters) is required to mute notifications for a document.' });
+    }
+    return this.access.withLockedDocument(caller, id, 'update', async (tx, _facts, owner) => {
+      const doc: any = await tx.document.findUnique({
+        where: { id }, select: { docId: true, name: true, archivedAt: true, deletedAt: true, tenantId: true, notificationsMutedAt: true, notificationsMuteReason: true },
+      });
+      if (doc.archivedAt || doc.deletedAt) {
+        throw new ConflictException({ code: 'DOCUMENT.MUTE_NOT_ACTIVE', message: 'Only an active document can be muted; archived and deleted documents raise no reminders.' });
+      }
+      const at = new Date();
+      await tx.document.update({ where: { id }, data: { notificationsMutedAt: at, notificationsMutedById: actorId ?? null, notificationsMuteReason: text } });
+      // BD-38: a muted document stays in counters and compliance reports —
+      // its compliance alerts are NOT closed (they are compliance records,
+      // not notifications); only the reminders stop.
+      const openAlerts = await tx.complianceAlert.count({ // @tenant-reviewed: phase5-mute (alerts of this authorized, locked document)
+        where: { documentId: id, status: { in: ['OPEN', 'ACKNOWLEDGED'] as any } },
+      });
+      const outbox = await tx.$executeRawUnsafe(
+        `UPDATE "notification_email_outbox" SET "status" = 'CANCELLED', "lastError" = 'document notifications muted'
+          WHERE "documentId" = $1 AND "status" = 'PENDING' AND ("eventClass" = 'EXPIRY' OR "eventType" IN ('DOCUMENT_EXPIRING_SOON','DOCUMENT_EXPIRED'))`,
+        id,
+      );
+      const tenantId = owner?.tenantId ?? doc.tenantId ?? null;
+      await tx.auditLog.create({ // @tenant-reviewed: phase5-mute-audit (document owner tenant)
+        data: {
+          userId: actorId ?? null, action: 'DOCUMENT_NOTIFICATIONS_MUTED', entity: 'Document', entityId: id,
+          changes: {
+            docId: doc.docId ?? null, reason: text, at: at.toISOString(),
+            previous: doc.notificationsMutedAt ? { mutedAt: new Date(doc.notificationsMutedAt).toISOString(), reason: doc.notificationsMuteReason ?? null } : null,
+            openAlertsKept: openAlerts, pendingEmailsCancelled: outbox,
+          } as any,
+          ...(tenantId ? { tenantId } : {}),
+        },
+      });
+      return { id, muted: true, mutedAt: at.toISOString(), reason: text, openAlertsKept: openAlerts, pendingEmailsCancelled: outbox };
+    });
+  }
+
+  /** Phase 5 (TW-023): lift the mute (same capability, audited; reminders resume from the next scan). */
+  async unmuteNotifications(id: string, caller: DocumentCaller) {
+    const actorId = actorIdOf(caller);
+    return this.access.withLockedDocument(caller, id, 'update', async (tx, _facts, owner) => {
+      const doc: any = await tx.document.findUnique({
+        where: { id }, select: { docId: true, tenantId: true, notificationsMutedAt: true, notificationsMutedById: true, notificationsMuteReason: true },
+      });
+      if (!doc.notificationsMutedAt) return { id, muted: false, changed: false };
+      await tx.document.update({ where: { id }, data: { notificationsMutedAt: null, notificationsMutedById: null, notificationsMuteReason: null } });
+      const tenantId = owner?.tenantId ?? doc.tenantId ?? null;
+      await tx.auditLog.create({ // @tenant-reviewed: phase5-mute-audit (document owner tenant)
+        data: {
+          userId: actorId ?? null, action: 'DOCUMENT_NOTIFICATIONS_UNMUTED', entity: 'Document', entityId: id,
+          changes: { cause: 'MANUAL', docId: doc.docId ?? null, previous: { mutedAt: new Date(doc.notificationsMutedAt).toISOString(), mutedById: doc.notificationsMutedById ?? null, reason: doc.notificationsMuteReason ?? null } } as any,
+          ...(tenantId ? { tenantId } : {}),
+        },
+      });
+      return { id, muted: false, changed: true };
+    });
   }
 
   async unarchive(id: string, caller: DocumentCaller) {
