@@ -40,7 +40,7 @@ const REPRESENTATIVE = [
   ['APPLICANT.CONVERT_MISSING_NATIONALITY', 400, undefined],
   ['ATTENDANCE.PERIOD_LOCKED', 409, { month: 3, year: 2027 }],
   ['NOTIFICATIONS.DIGEST_SEND_ALL_RUNNING', 409, undefined],
-  ...(raw('en', 'FINANCE.BULK_PERIOD_LOCKED') ? [['FINANCE.BULK_PERIOD_LOCKED', 409, { month: 3, year: 2027 }]] : []),
+  ...(raw('en', 'FINANCE.PERIOD_LOCKED') ? [['FINANCE.PERIOD_LOCKED', 400, { month: 3, year: 2027 }]] : []),
   ...(raw('en', 'FINANCE.BULK_AMOUNT_INVALID') ? [['FINANCE.BULK_AMOUNT_INVALID', 400, undefined]] : []),
 ];
 

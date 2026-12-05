@@ -229,6 +229,20 @@ export const CONTROLS = [
     mutation: 'the document\'s own tenant stamp wins over its owner',
     edits: [{ file: 'notifications/document-reminder-eligibility.js', find: 'const tenantId = documentOwnerTenant(doc.tenantId ?? null, owner);', replace: 'const tenantId = doc.tenantId ?? documentOwnerTenant(doc.tenantId ?? null, owner);' }],
     files: ['48-phase6-notification-reliability.test.mjs'],
+    // The digest re-check before delivery relies on this rule alone. The
+    // in-app scanner derives its audience tenant from the owner and compares
+    // it with the subject tenant twice (before the claim and inside the
+    // creating transaction), so a stamp that "wins" there reminds nobody —
+    // P6-INAPP-OWNERSHIP-01 rightly still passes under this mutation. NC-30
+    // guards the in-app path through the stamp/owner conflict rule.
+    expect: ['P6-DIGEST-REVALIDATE-01'],
+  },
+  {
+    id: 'NC-30', priority: 'incorrect document ownership (in-app scanner)',
+    gate: 'a document whose tenant stamp conflicts with its owner reminds nobody in-app (REV-070)',
+    mutation: 'the document-stamp / owner-tenant conflict check is skipped (the owner tenant wins silently)',
+    edits: [{ file: 'notifications/document-reminder-eligibility.js', find: 'if (docTenant && docTenant !== ownerTenant)', replace: 'if (false)' }],
+    files: ['48-phase6-notification-reliability.test.mjs'],
     expect: ['P6-INAPP-OWNERSHIP-01'],
   },
   {
@@ -265,7 +279,7 @@ export const CONTROLS = [
   },
   {
     id: 'NC-25', priority: 'bulk-finance authorization',
-    gate: 'bulk financial transactions need the independent finance:bulk-create permission; finance:create is not bulk authority (BD-39)',
+    gate: 'bulk financial transactions need the independent finance:bulk-create permission; finance:create is not bulk authority (BD-42)',
     mutation: 'the bulk permission is the ordinary finance:create',
     edits: [{ file: 'finance/bulk-financial.service.js', find: "exports.BULK_FINANCE_PERMISSION = 'finance:bulk-create';", replace: "exports.BULK_FINANCE_PERMISSION = 'finance:create';" }],
     files: ['52-phase6-bulk-finance.test.mjs'],
@@ -273,7 +287,7 @@ export const CONTROLS = [
   },
   {
     id: 'NC-26', priority: 'bulk-finance atomicity',
-    gate: 'the aggregate batch audit is written in the batch transaction: an audit failure leaves no batch and no record (BD-39 / E6, E9)',
+    gate: 'the aggregate batch audit is written in the batch transaction: an audit failure leaves no batch and no record (BD-40 atomicity, BD-42 audit; authorization §8 E6, E9)',
     mutation: 'the aggregate audit is written best-effort outside the transaction',
     edits: [{ file: 'finance/bulk-financial.service.js', find: 'await tx.auditLog.create({', replace: 'await (async (d) => { try { await this.prisma.auditLog.create(d); } catch { /* best effort */ } })({' }],
     files: ['52-phase6-bulk-finance.test.mjs'],
@@ -281,7 +295,7 @@ export const CONTROLS = [
   },
   {
     id: 'NC-27', priority: 'financial idempotency',
-    gate: 'one committed batch per (actor, idempotency key): a retried submission replays it (BD-39 / E7)',
+    gate: 'one committed batch per (actor, idempotency key): a retried submission replays it (authorization §8 E7)',
     mutation: 'the stored idempotency key is no longer the client\'s key',
     edits: [{ file: 'finance/bulk-financial.service.js', find: 'idempotencyKey: dto.idempotencyKey, requestHash,', replace: "idempotencyKey: dto.idempotencyKey.slice(0, 80) + '-' + String(batchId).slice(0, 12), requestHash," }],
     files: ['52-phase6-bulk-finance.test.mjs'],

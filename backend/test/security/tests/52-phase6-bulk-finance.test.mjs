@@ -163,13 +163,24 @@ secTest('P6-BULK-SELECTION-01', { area: 'finance', sec: ['TW-026', 'E3'], title:
     unknown: [body({ employeeIds: [P.A1, randomUUID()] }), 404, 'FINANCE.BULK_EMPLOYEES_NOT_FOUND'],
     applicant_id: [body({ employeeIds: [P.APP] }), 404, 'FINANCE.BULK_EMPLOYEES_NOT_FOUND'],
     duplicate: [body({ employeeIds: [P.A1, P.A2, P.A1] }), 400, 'FINANCE.BULK_DUPLICATE_EMPLOYEES'],
-    other_tenant_named: [body({ tenantId: ids.T_B }), 400, 'FINANCE.BULK_TENANT_MISMATCH'],
+    // A body tenantId is never authority: a tenant the caller may not select
+    // is refused by the BD-05 selection check (403), as on every finance route.
+    other_tenant_named: [body({ tenantId: ids.T_B }), 403, 'TENANT.SELECTION_NOT_AUTHORIZED'],
+    unknown_tenant_named: [body({ tenantId: randomUUID() }), 403, 'TENANT.SELECTION_NOT_AUTHORIZED'],
   };
   for (const [k, [b, status, code]] of Object.entries(cases)) {
     const r = await preview(t, { ...b, transactionDate: '2034-02-10' });
     violation('SELECTION_VALIDATED', r.status === status && codeOf(r) === code, `${k} preview: HTTP ${r.status} ${codeOf(r)}`);
     const c = await confirm(t, { ...b, transactionDate: '2034-02-10' }, 'b'.repeat(64));
     violation('SELECTION_VALIDATED', c.status >= 400 && c.status < 500, `${k} confirm: HTTP ${c.status} ${codeOf(c)}`);
+  }
+  // A platform operator may select any existing tenant, but a bulk mutation
+  // still runs in the session tenant only: another tenant named in the body is
+  // a mismatch, an unknown one is not found; neither reaches a write.
+  const pt = await tokenFor('U_PLATFORM');
+  for (const [k, tid, status, code] of [['platform_other_tenant', ids.T_B, 400, 'FINANCE.BULK_TENANT_MISMATCH'], ['platform_unknown_tenant', randomUUID(), 400, 'TENANT.NOT_FOUND']]) {
+    const r = await preview(pt, body({ tenantId: tid, transactionDate: '2034-02-10' }));
+    violation('SELECTION_VALIDATED', r.status === status && codeOf(r) === code, `${k} preview: HTTP ${r.status} ${codeOf(r)}`);
   }
   // The mutation runs in the selected tenant only: an aggregate / foreign selection is refused.
   const agg = await api('POST', '/finance/bulk/preview?tenantScope=all', { token: t, body: body() });

@@ -362,7 +362,7 @@ secTest('P6-REM-LIFECYCLE-01', { area: 'notes', sec: ['TW-019', 'BD-34'], title:
 });
 
 const T_RETRY = at('2027-08-03T07:00:00Z'); // Tue
-secTest('P6-REM-RETRY-01', { area: 'notifications', sec: ['TW-019', 'R-4'], title: 'an unreadable preference claims nothing and the reminder stays due; a crash inside the claim rolls it back; a restarted worker completes the delivery exactly once' }, async () => {
+secTest('P6-REM-RETRY-01', { area: 'notifications', sec: ['TW-019', 'R-4'], title: 'an unreadable preference claims nothing and the reminder stays due; a crash inside the claim rolls it back; a restarted worker completes the delivery exactly once; an unreadable preference at delivery retries the e-mail instead of cancelling it' }, async () => {
   await seed();
   const n = await note(P.E_A);
   const R = await recipient('P6R_R_RETRY');
@@ -383,6 +383,19 @@ secTest('P6-REM-RETRY-01', { area: 'notifications', sec: ['TW-019', 'R-4'], titl
   // per channel (ledger), not the settling worker's share of it.
   violation('HISTORY_RECORDS_DELIVERY', disp[0]?.details?.claimed?.in_app === true && disp[0]?.details?.claimed?.email === true,
     'the DISPATCHED entry records both channels as delivered', { claimed: disp[0]?.details?.claimed });
+  // REV-066 at delivery: an unreadable preference neither sends nor cancels
+  // the queued e-mail; it is delivered once the preference is readable.
+  const T3 = new Date(T_RETRY.getTime() + 6 * MIN);
+  const s3 = services(T3, { patch: (ns) => { const orig = ns.channelDecision.bind(ns); ns.channelDecision = (u, e, ch) => (ch === 'email' ? Promise.resolve('UNKNOWN') : orig(u, e, ch)); } });
+  await s3.worker.runOnce({ now: T3 }); // one worker pass while the preference is unreadable
+  const kept = (await outbox(r.id))[0];
+  violation('DELIVERY_RETRIED_NOT_CANCELLED', kept.status === 'PENDING' && /revalidation failed/.test(kept.lastError ?? '') && !s3.sent.some((m) => m.to === emailOf('P6R_R_RETRY')),
+    'an unreadable preference at delivery keeps the e-mail pending for a retry (not cancelled, not sent)', { status: kept.status, attempts: kept.attemptCount, lastError: kept.lastError });
+  const T4 = new Date(T_RETRY.getTime() + 60 * MIN);
+  const s4 = services(T4);
+  await drain(s4, T4);
+  violation('DELIVERED_WHEN_READABLE', (await outbox(r.id))[0].status === 'SENT' && s4.sent.filter((m) => m.to === emailOf('P6R_R_RETRY')).length === 1,
+    'delivered once when the preference is readable again', { status: (await outbox(r.id))[0].status });
 });
 
 const T_SUPP = at('2027-09-07T07:00:00Z'); // Tue
