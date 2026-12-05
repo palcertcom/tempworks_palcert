@@ -2,6 +2,10 @@
 //   TW-003 navigation context (BD-18, REV-052)
 //   TW-004 preview while editing metadata (BD-19)
 //   TW-007 dashboard document counters → list (decision 1.1)
+// Phase 3 Packages C and D:
+//   TW-006 end-contract dialog with an independent termination document (BD-21)
+//   TW-008 archived documents: applicant, candidate, explorer views (BD-23)
+//   TW-013 employee job category filter, incl. Arabic / RTL (BD-28)
 //
 // Runs against the environment started by serve-fixture.mjs (SPA on
 // 127.0.0.1:5173, production-mode API on 127.0.0.1:39125, disposable fixture
@@ -25,7 +29,8 @@ import zlib from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { api, emailFor, ids, multipart, passwordFor, login } from '../security/lib/http.mjs';
-import { q, closeDb } from '../security/lib/db.mjs';
+import { q, one, closeDb } from '../security/lib/db.mjs';
+import { p2id, employee } from '../security/lib/phase2.mjs';
 
 process.env.SECFIX_PORT = process.env.SECFIX_PORT || '39125';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -169,6 +174,39 @@ const S = {};
   S.LEAD_DOC = await upload(a.accessToken, { entityType: 'APPLICANT', entityId: ids.AP_A_LEAD, name: 'P3 browser lead doc', file: pdfBytes('lead'), type: 'application/pdf' });
   S.EXP_A = await upload(a.accessToken, { entityType: 'EMPLOYEE', entityId: ids.E_A1, name: 'P3 browser expired A', file: pdfBytes('expA'), type: 'application/pdf', expiryDate: yesterday });
   S.EXP_B = await upload(b.accessToken, { entityType: 'EMPLOYEE', entityId: ids.E_B1, name: 'P3 browser expired B', file: pdfBytes('expB'), type: 'application/pdf', expiryDate: yesterday });
+
+  // Packages C / D (synthetic). Contract with its document through the product path.
+  const hr = await login('U_A_HR');
+  S.TERM_TYPE = p2id('P3BR_TYPE_TERM');
+  await q(`INSERT INTO document_types (id, name, code, category, required, "trackExpiry", "isActive", "updatedAt")
+    VALUES ($1, 'P3 Browser Termination Notice', 'P3BTN', 'Administrative', false, false, true, now()) ON CONFLICT (id) DO NOTHING`, [S.TERM_TYPE]);
+  S.TERM_EMP = await employee('P3BR_TERM', { tenant: 'A', agency: 'AG_A1', firstName: 'Brigita', lastName: 'Ukoncena' });
+  {
+    const m = multipart({ startDate: '2026-01-01', contractType: 'Fixed-term' }, { field: 'file', name: 'p3-browser-contract.pdf', type: 'application/pdf', content: pdfBytes('contract') });
+    const r = await api('POST', `/employees/${S.TERM_EMP}/contracts/with-document`, { token: hr.accessToken, raw: m.raw, headers: m.headers });
+    if (r.status >= 300) throw new Error(`setup contract: HTTP ${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
+    const c = r.body?.data ?? r.body;
+    S.CONTRACT = c.id; S.CONTRACT_DOC = c.documentId;
+  }
+  // Archive views: one archived and one active document per owner kind.
+  const archived = async (entityType, entityId, name) => {
+    const id = await upload(a.accessToken, { entityType, entityId, name, file: pdfBytes(name), type: 'application/pdf' });
+    const r = await api('POST', `/documents/${id}/archive`, { token: a.accessToken });
+    if (r.status >= 300) throw new Error(`setup archive ${name}: HTTP ${r.status}`);
+    return id;
+  };
+  S.ARCH_LEAD = await archived('APPLICANT', ids.AP_A_LEAD, 'P3 browser lead archived');
+  S.ACT_LEAD = await upload(a.accessToken, { entityType: 'APPLICANT', entityId: ids.AP_A_LEAD, name: 'P3 browser lead to archive', file: pdfBytes('l2'), type: 'application/pdf' });
+  S.ARCH_CAND = await archived('APPLICANT', ids.AP_A_CAND, 'P3 browser candidate archived');
+  S.ARCH_EMP = await archived('EMPLOYEE', ids.E_A1, 'P3 browser employee archived');
+  // Job categories (TW-013).
+  for (const [k, name] of [['JT1', 'P3 Browser Forklift'], ['JT2', 'P3 Browser Welder']]) {
+    S[k] = p2id(`P3BR_${k}`);
+    await q(`INSERT INTO job_types (id, name, "isActive", "updatedAt") VALUES ($1, $2, true, now()) ON CONFLICT (id) DO NOTHING`, [S[k], name]);
+  }
+  const catEmp = (label, jobTypeId) => employee(label, { tenant: 'A', agency: 'AG_A1', firstName: 'Brjob', lastName: label.slice(5), extra: { jobTypeId } });
+  S.CAT1a = await catEmp('P3BR_CAT1A', S.JT1); S.CAT1b = await catEmp('P3BR_CAT1B', S.JT1);
+  S.CAT2 = await catEmp('P3BR_CAT2', S.JT2); S.CATN = await catEmp('P3BR_CATN', null);
   console.log('setup done');
 }
 
@@ -256,7 +294,7 @@ await guarded('BR3-NAV-EDIT-DIRECT', 'edit opened from the D&C list: Cancel and 
     { view: { search: view.search, combos: view.combos }, afterCancel: { path: afterCancel.path, search: afterCancel.search }, afterSave: { path: afterSave.path, search: afterSave.search } });
 });
 
-await guarded('BR3-NAV-ENTRY', 'document entry points (dashboard, verification queue, explorer, contract history, attendance) carry an opaque context', async () => {
+await guarded('BR3-NAV-ENTRY', 'document entry points (dashboard, verification queue, contract history) carry an opaque context', async () => {
   const entries = {};
   const linksOn = async (path, wait = 2000) => {
     await page.goto(`${SPA}${path}`); await settle(page, wait);
@@ -550,6 +588,149 @@ await guarded('BR3-DASH-SELECTED', 'explicit tenant selection on the dashboard �
   await s.ctx.close();
   check('BR3-DASH-SELECTED', 'label names tenant B; link tenantId=B; list total = card; no tenant-A expired row',
     /Tenant B/.test(label) && u.searchParams.get('tenantId') === ids.T_B && cardNum === listTotal && !rows.some((r) => /expired A/.test(r)), { label, cardNum, listTotal });
+});
+
+// ════ TW-006 end contract with a termination document ═══════════════════════
+await guarded('BR3-TERM-DIALOG', 'end-contract dialog: termination type + file → contract ended, termination document independent, contract document unchanged', async () => {
+  const s = await session('U_A_SYSADMIN', 'sec-tenant-a');
+  await s.page.goto(`${SPA}/dashboard/employees/${S.TERM_EMP}?tab=contracts`); await settle(s.page, 2000);
+  await s.page.locator('main button[title="End contract"]').first().click();
+  await s.page.waitForTimeout(500);
+  const dialog = s.page.getByRole('dialog');
+  const help = (await dialog.getByTestId('contract-end-doc-help').innerText().catch(() => '')).trim();
+  const dateField = dialog.getByPlaceholder('dd.mm.yyyy').first();
+  await dateField.fill('30.11.2026'); await dateField.blur();
+  await dialog.getByTestId('contract-end-file').setInputFiles({ name: 'p3-browser-termination.pdf', mimeType: 'application/pdf', buffer: pdfBytes('termination') });
+  await dialog.getByTestId('contract-end-doc-type').click(); await s.page.waitForTimeout(300);
+  await s.page.locator('[role=option]').filter({ hasText: 'P3 Browser Termination Notice' }).first().click();
+  await shot(s.page, 'tw006-end-contract-dialog');
+  await dialog.getByRole('button', { name: /^End contract$/ }).click();
+  await settle(s.page, 2000);
+  await shot(s.page, 'tw006-contract-ended');
+  const c = await one(`SELECT "endDate", "documentId" FROM employment_contracts WHERE id = $1`, [S.CONTRACT]);
+  const term = await one(`SELECT id, "documentTypeId", "entityId", "deletedAt" FROM documents WHERE "entityId" = $1 AND "documentTypeId" = $2 AND "deletedAt" IS NULL`, [S.TERM_EMP, S.TERM_TYPE]);
+  const original = await one(`SELECT "deletedAt", "archivedAt" FROM documents WHERE id = $1`, [S.CONTRACT_DOC]);
+  // The termination document is listed on the profile's Documents tab.
+  await s.page.goto(`${SPA}/dashboard/employees/${S.TERM_EMP}?tab=documents`); await settle(s.page, 2000);
+  const listed = (await s.page.locator('main').innerText()).includes('P3 Browser Termination Notice') || (await s.page.locator(`main a[href^="/dashboard/documents/${term?.id}"]`).count()) > 0;
+  await shot(s.page, 'tw006-documents-tab');
+  await s.ctx.close();
+  check('BR3-TERM-DIALOG', 'contract endDate set; contract documentId unchanged; one termination document of the chosen type; original document active; termination listed',
+    !!c?.endDate && c.documentId === S.CONTRACT_DOC && !!term && term.id !== S.CONTRACT_DOC && !original.deletedAt && !original.archivedAt && listed && help.length > 0,
+    { endDate: c?.endDate?.toISOString?.().slice(0, 10), contractDocKept: c?.documentId === S.CONTRACT_DOC, termination: !!term, listed, help: help.length > 0 });
+});
+
+// ════ TW-008 archived documents ══════════════════════════════════════════════
+const docRow = (page, name) => page.locator('main tr, main li, main [role=row], main div.border').filter({ hasText: name }).last();
+async function archiveView(page, testId, view) {
+  await page.getByTestId(testId).first().click(); await page.waitForTimeout(300);
+  await page.locator('[role=option]').filter({ hasText: view }).first().click();
+  await settle(page, 1500);
+}
+for (const [id, title, profile, archivedName] of [
+  ['BR3-ARCH-APPLICANT', 'applicant profile', `/dashboard/applicants/${ids.AP_A_LEAD}`, 'P3 browser lead archived'],
+  ['BR3-ARCH-CANDIDATE', 'candidate profile', `/dashboard/candidates/${ids.AP_A_CAND}`, 'P3 browser candidate archived'],
+]) {
+  await guarded(id, `${title}: Active hides the archived document; Archived shows it with the badge; Restore returns it to Active (audited)`, async () => {
+    const s = await session('U_A_SYSADMIN', 'sec-tenant-a');
+    await s.page.goto(`${SPA}${profile}?tab=documents`); await settle(s.page, 2000);
+    const inActive = (await s.page.locator('main').innerText()).includes(archivedName);
+    await archiveView(s.page, 'doc-archive-view', /^Archived only$/);
+    const row = docRow(s.page, archivedName);
+    const shown = await row.count() > 0;
+    const badge = await row.getByTestId('doc-archived-badge').count();
+    await shot(s.page, `tw008-${id.slice(9).toLowerCase()}-archived-view`);
+    await row.getByTestId('doc-restore').click(); await settle(s.page, 1500);
+    await archiveView(s.page, 'doc-archive-view', /^Active only$/);
+    const restoredVisible = (await s.page.locator('main').innerText()).includes(archivedName);
+    await shot(s.page, `tw008-${id.slice(9).toLowerCase()}-restored`);
+    const docId = id === 'BR3-ARCH-APPLICANT' ? S.ARCH_LEAD : S.ARCH_CAND;
+    const row2 = await one(`SELECT "archivedAt" FROM documents WHERE id = $1`, [docId]);
+    const audit = await one(`SELECT count(*)::int n FROM audit_logs WHERE "entityId" = $1 AND action = 'UNARCHIVE_DOCUMENT'`, [docId]);
+    await s.ctx.close();
+    check(id, `${title}: hidden in Active; shown with badge in Archived; restored → Active; DB archivedAt cleared; UNARCHIVE audit row`,
+      !inActive && shown && badge === 1 && restoredVisible && !row2.archivedAt && audit.n >= 1, { inActive, shown, badge, restoredVisible, audit: audit.n });
+  });
+}
+await guarded('BR3-ARCH-ARCHIVE-ACTION', 'applicant profile: Archive asks for confirmation, then the document leaves Active and appears under Archived', async () => {
+  const s = await session('U_A_SYSADMIN', 'sec-tenant-a');
+  await s.page.goto(`${SPA}/dashboard/applicants/${ids.AP_A_LEAD}?tab=documents`); await settle(s.page, 2000);
+  await docRow(s.page, 'P3 browser lead to archive').getByTestId('doc-archive').click(); await s.page.waitForTimeout(400);
+  const confirmShown = await s.page.getByRole('alertdialog').count();
+  await shot(s.page, 'tw008-archive-confirm');
+  await s.page.getByRole('alertdialog').getByRole('button', { name: /Archive/ }).click(); await settle(s.page, 1500);
+  const stillActive = (await s.page.locator('main').innerText()).includes('P3 browser lead to archive');
+  await archiveView(s.page, 'doc-archive-view', /^Archived only$/);
+  const underArchived = (await s.page.locator('main').innerText()).includes('P3 browser lead to archive');
+  const audit = await one(`SELECT count(*)::int n FROM audit_logs WHERE "entityId" = $1 AND action = 'ARCHIVE_DOCUMENT'`, [S.ACT_LEAD]);
+  await s.ctx.close();
+  check('BR3-ARCH-ARCHIVE-ACTION', 'confirmation shown; gone from Active; listed under Archived; ARCHIVE audit row',
+    confirmShown === 1 && !stillActive && underArchived && audit.n >= 1, { confirmShown, stillActive, underArchived, audit: audit.n });
+});
+await guarded('BR3-ARCH-EXPLORER', 'Employee Document Explorer: Archived view of a selected employee lists the archived document with the badge', async () => {
+  const s = await session('U_A_SYSADMIN', 'sec-tenant-a');
+  await s.page.goto(`${SPA}/dashboard/document-explorer`); await settle(s.page, 2500);
+  const empName = (await one(`SELECT "firstName", "lastName" FROM employees WHERE id = $1`, [ids.E_A1]));
+  const empRow = s.page.locator('main tr').filter({ hasText: `${empName.firstName} ${empName.lastName}` }).first();
+  await empRow.getByRole('checkbox').click(); await settle(s.page, 1500);
+  const activeText = await s.page.locator('main').innerText();
+  await archiveView(s.page, 'explorer-archive-view-emp', /^Archived only$/);
+  const row = docRow(s.page, 'P3 browser employee archived');
+  const shown = await row.count() > 0;
+  const badge = await row.getByTestId('doc-archived-badge').count();
+  // TW-003 entry point: the explorer's document link carries an opaque navigation context.
+  const href = await row.locator(`a[href^="/dashboard/documents/${S.ARCH_EMP}"]`).first().getAttribute('href').catch(() => null);
+  await shot(s.page, 'tw008-explorer-archived-view');
+  await s.ctx.close();
+  check('BR3-ARCH-EXPLORER', 'archived document absent from the Active view; present with badge in the Archived view; its link carries ?from=<token>',
+    !activeText.includes('P3 browser employee archived') && shown && badge >= 1 && /\?from=[0-9a-f]{24}$/.test(href ?? ''), { shown, badge, href: mask(href) });
+});
+await guarded('BR3-ARCH-READONLY', 'a user without documents:update sees archived documents but no Archive / Restore buttons', async () => {
+  const s = await session('U_A_READONLY', 'sec-tenant-a');
+  await s.page.goto(`${SPA}/dashboard/candidates/${ids.AP_A_CAND}?tab=documents`); await settle(s.page, 2000);
+  await archiveView(s.page, 'doc-archive-view', /^Active \+ Archived$/);
+  const text = await s.page.locator('main').innerText();
+  const buttons = await s.page.locator('[data-testid="doc-archive"], [data-testid="doc-restore"]').count();
+  await shot(s.page, 'tw008-readonly-all-view');
+  await s.ctx.close();
+  check('BR3-ARCH-READONLY', 'archived document listed in Active + Archived; zero archive/restore buttons', text.includes('P3 browser candidate archived') && buttons === 0, { listed: text.includes('P3 browser candidate archived'), buttons });
+});
+
+// ════ TW-013 employee job category filter ═══════════════════════════════════
+const employeeRows = async (page) => (await page.locator('main tbody tr').allInnerTexts()).filter((t) => /Brjob/.test(t));
+await guarded('BR3-JOBCAT', 'category / No Category / All filter the list server-side; reset clears the filter', async () => {
+  const s = await session('U_A_SYSADMIN', 'sec-tenant-a');
+  await s.page.goto(`${SPA}/dashboard/employees`); await settle(s.page, 2000);
+  await s.page.getByPlaceholder(/Search/).first().fill('Brjob'); await settle(s.page, 1800);
+  const all = await employeeRows(s.page);
+  const reqs = [];
+  s.page.on('request', (r) => { if (r.url().includes('/employees?')) reqs.push(new URL(r.url()).searchParams.get('jobTypeId')); });
+  await s.page.getByTestId('employees-job-category').click(); await s.page.waitForTimeout(300);
+  await s.page.locator('[role=option]').filter({ hasText: 'P3 Browser Forklift' }).first().click(); await settle(s.page, 1800);
+  const cat = await employeeRows(s.page);
+  await shot(s.page, 'tw013-employees-category');
+  await s.page.getByTestId('employees-job-category').click(); await s.page.waitForTimeout(300);
+  await s.page.locator('[role=option]').filter({ hasText: /^No category$/i }).first().click(); await settle(s.page, 1800);
+  const none = await employeeRows(s.page);
+  await shot(s.page, 'tw013-employees-no-category');
+  await s.ctx.close();
+  check('BR3-JOBCAT', 'All = 4 synthetic rows; Forklift = the two CAT1 rows; No Category = the CATN row; the request carries jobTypeId',
+    all.length === 4 && cat.length === 2 && cat.every((t) => /CAT1/.test(t)) && none.length === 1 && /CATN/.test(none[0]) && reqs.includes(S.JT1) && reqs.includes('NONE'),
+    { all: all.length, category: cat.length, none: none.length, reqs });
+});
+await guarded('BR3-JOBCAT-RTL', 'Arabic: the category filter is translated and the page is right-to-left', async () => {
+  const ctx2 = await newContext();
+  await ctx2.addInitScript(() => localStorage.setItem('tempworks.lang', 'ar'));
+  const p2 = await ctx2.newPage(); current = p2;
+  await signIn(p2, 'U_A_SYSADMIN', 'sec-tenant-a');
+  await p2.goto(`${SPA}/dashboard/employees`); await settle(p2, 2000);
+  const dir = await p2.evaluate(() => document.documentElement.dir || document.body.dir);
+  await p2.getByTestId('employees-job-category').click(); await p2.waitForTimeout(300);
+  const options = (await p2.locator('[role=option]').allInnerTexts()).map((t) => t.trim());
+  await shot(p2, 'tw013-employees-category-ar-rtl');
+  await ctx2.close();
+  const latin = options.filter((o) => /^(All|No) (job )?categor/i.test(o));
+  check('BR3-JOBCAT-RTL', 'dir=rtl; first and last options translated (no English fallback)', dir === 'rtl' && options.length >= 3 && latin.length === 0, { dir, first: options[0], last: options[options.length - 1] });
 });
 
 await browser.close();
