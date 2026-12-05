@@ -100,10 +100,11 @@ function services(at, opts = {}) {
   const { email, sent } = mailer(opts);
   const notifications = new Notifications(prisma, undefined);
   notifications.clock = policy.fixedClock(at);
-  const worker = new Worker(prisma, email, { get: () => notifications });
-  worker.clock = policy.fixedClock(at);
   const cron = new Cron(prisma, email, notifications, { deleteCronJob() {}, addCronJob() {} });
   cron.clock = policy.fixedClock(at);
+  // Phase 6: the worker resolves the digest service too (scheduled digest messages).
+  const worker = new Worker(prisma, email, { get: (cls) => (cls === Cron ? cron : notifications) });
+  worker.clock = policy.fixedClock(at);
   return { notifications, worker, cron, email, sent };
 }
 const scan = (at) => services(at).notifications.checkDocumentExpiry({ now: at });
@@ -483,26 +484,39 @@ secTest('P5-OUTBOX-CLAIM-01', { area: 'notifications', sec: ['TW-021'], title: '
 });
 
 // ── Digest: weekend deferral, preferences, REV-059 > 5,000 documents ───────
-secTest('P5-DIGEST-WEEKEND-01', { area: 'notifications', sec: ['TW-021', 'BD-36'], title: 'the scheduled digest is not sent on Saturday or Sunday: one durable deferral to Monday 08:00 Bratislava, run once; "Send Me" is not deferred' }, async () => {
+// Phase 6 (REV-068, R-4): the weekend deferral is the durable run row
+// (notification_digest_runs.eligibleAt), no longer a system_settings flag;
+// the e-mail leaves through the outbox, so the worker is stepped too.
+const drain = async (s, at) => { for (let i = 0; i < 100; i += 1) { const r = await s.worker.runOnce({ now: at }); if (!(r.sent + r.failed + r.cancelled + r.deferred)) break; } };
+const digestMails = (sent, marker) => sent.filter((m) => m.html.includes(marker));
+secTest('P5-DIGEST-WEEKEND-01', { area: 'notifications', sec: ['TW-021', 'BD-36', 'REV-068'], title: 'the scheduled digest is not sent on Saturday or Sunday: one durable run per day, eligible Monday 08:00 Bratislava, executed once (one e-mail per recipient); "Send Me" is not deferred' }, async () => {
   await seed();
   await doc('P5N_DIGEST_WKND', { expiry: day('2027-01-11') });
-  await q(`DELETE FROM system_settings WHERE key = 'notifications.documentDigestDeferredUntil'`);
+  const MARK = 'P2DOC P5N_DIGEST_WKND';
   let s = services(SAT);
   const r1 = await s.cron.scheduledRun(SAT);
-  violation('NOT_SENT_SATURDAY', s.sent.length === 0 && r1.deferredUntil === MON_0800.toISOString(), `Saturday: ${s.sent.length} mail(s), ${JSON.stringify(r1)}`);
+  await drain(s, SAT);
+  violation('NOT_SENT_SATURDAY', digestMails(s.sent, MARK).length === 0 && r1.deferredUntil === MON_0800.toISOString(), `Saturday: ${digestMails(s.sent, MARK).length} mail(s), ${JSON.stringify(r1)}`);
   s = services(SUN);
   await s.cron.scheduledRun(SUN);
-  const pending = await q(`SELECT value FROM system_settings WHERE key = 'notifications.documentDigestDeferredUntil'`);
-  violation('ONE_DURABLE_DEFERRAL', s.sent.length === 0 && pending.length === 1 && new Date(pending[0].value).toISOString() === MON_0800.toISOString(), JSON.stringify(pending));
+  await s.cron.scheduledRun(SUN); // a second tick (another instance) adds nothing
+  await drain(s, SUN);
+  const pending = await q(`SELECT "slotKey", "eligibleAt", status FROM notification_digest_runs WHERE "slotKey" IN ('SCHEDULED:2027-01-09', 'SCHEDULED:2027-01-10') ORDER BY "slotKey"`);
+  violation('ONE_DURABLE_RUN_PER_DAY', digestMails(s.sent, MARK).length === 0 && pending.length === 2 && pending.every((p) => p.status === 'PENDING' && p.eligibleAt.toISOString() === MON_0800.toISOString()), JSON.stringify(pending));
   s = services(MON_0759);
-  violation('NOT_BEFORE_0800', (await s.cron.runDeferredIfDue(MON_0759)) === null && !s.sent.length, 'the deferred digest ran before 08:00');
+  violation('NOT_BEFORE_0800', (await s.cron.executeDueRuns(MON_0759)) === 0, 'a deferred digest run executed before 08:00');
+  await drain(s, MON_0759);
+  violation('NOTHING_BEFORE_0800', digestMails(s.sent, MARK).length === 0, 'a digest e-mail went out before 08:00');
   const a = services(MON_0800); const b = services(MON_0800);
-  const [ra, rb] = await Promise.all([a.cron.runDeferredIfDue(MON_0800), b.cron.runDeferredIfDue(MON_0800)]);
-  violation('RUNS_ONCE_AT_0800', [ra, rb].filter(Boolean).length === 1 && (a.sent.length + b.sent.length) > 0 && (!a.sent.length || !b.sent.length), `runs: ${[ra, rb].filter(Boolean).length}`);
-  violation('DEFERRAL_CONSUMED', (await q(`SELECT 1 FROM system_settings WHERE key = 'notifications.documentDigestDeferredUntil'`)).length === 0, 'the deferral is still pending');
+  const [ra, rb] = await Promise.all([a.cron.executeDueRuns(MON_0800), b.cron.executeDueRuns(MON_0800)]);
+  const done = await q(`SELECT "slotKey", status FROM notification_digest_runs WHERE "slotKey" IN ('SCHEDULED:2027-01-09', 'SCHEDULED:2027-01-10')`);
+  violation('RUNS_ONCE_AT_0800', ra + rb === 2 && done.every((r) => r.status === 'COMPLETED'), `executed ${ra}+${rb}: ${JSON.stringify(done)}`);
+  await drain(a, MON_0800);
+  const ok = digestMails(a.sent, MARK).filter((m) => m.to === 'p5n.r.ok@phase5.test');
+  violation('ONE_EMAIL_PER_RECIPIENT', ok.length === 1 && ok[0].html.split(MARK).length - 1 === 1, `recipient received ${ok.length} digest(s)`);
   s = services(SAT);
   await s.cron.runOnce({ onlyUserId: ids.U_A_HR, now: SAT });
-  violation('SEND_ME_NOT_DEFERRED', s.sent.length === 1, `Send Me on Saturday: ${s.sent.length}`);
+  violation('SEND_ME_NOT_DEFERRED', s.sent.length >= 1 && s.sent.every((m) => m.to === ids.EMAIL.U_A_HR), `Send Me on Saturday: ${s.sent.length}`);
 });
 
 secTest('P5-DIGEST-PREF-01', { area: 'notifications', sec: ['TW-021'], title: 'a digest recipient whose preference is unreadable receives no digest (fail closed); a valid recipient does' }, async () => {
@@ -526,7 +540,8 @@ secTest('P5-DIGEST-5000-01', { area: 'notifications', sec: ['REV-059'], title: '
   try {
     const s = services(TUE);
     const res = await s.cron.runOnce({ now: TUE });
-    const count = (to, prefix) => (s.sent.find((m) => m.to === to)?.html.match(new RegExp(prefix.replace(/ /g, ' '), 'g')) ?? []).length;
+    // Phase 6 (R-4): the rows of one recipient may span several segment e-mails.
+    const count = (to, prefix) => s.sent.filter((m) => m.to === to).reduce((n, m) => n + (m.html.match(new RegExp(prefix, 'g')) ?? []).length, 0);
     const a = await one(`SELECT email FROM users WHERE id = $1`, [ids.U_A_HR]);
     const b = await one(`SELECT email FROM users WHERE id = $1`, [ids.U_B_HR]);
     violation('NO_TRUNCATION_A', count(a.email, 'P5N BULK A ') === N_A, `tenant A rows ${count(a.email, 'P5N BULK A ')} of ${N_A}`);

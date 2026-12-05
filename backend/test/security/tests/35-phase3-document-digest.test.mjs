@@ -114,12 +114,19 @@ async function run(opts) {
   const scheduler = { deleteCronJob() {}, addCronJob() {} };
   const cron = new Cron(prisma, email, notifications, scheduler);
   const result = await cron.runOnce(opts);
-  for (const m of mails) {
-    const t = transport.find((x) => x.to === m.to);
-    m.subject = t?.subject; m.html = t?.html ?? '';
-    m.rows = m.rows.filter((r) => String(r.documentName).startsWith('P2DOC P3G_'));
-  }
-  return { result, mails, transport };
+  // Phase 6 (R-4): a recipient's digest may be split into segments of
+  // MAX_ITEMS_PER_EMAIL rows; the segments of one recipient are merged here
+  // (each transport call is paired with its own digest call, in order).
+  const merged = new Map();
+  mails.forEach((m, i) => {
+    const t = transport[i];
+    const prev = merged.get(m.to);
+    const rows = m.rows.filter((r) => String(r.documentName).startsWith('P2DOC P3G_'));
+    if (!prev) merged.set(m.to, { ...m, rows, subject: t?.subject, html: t?.html ?? '', segments: 1 });
+    else { prev.rows.push(...rows); prev.html += t?.html ?? ''; prev.segments += 1; }
+  });
+  const recipients = [...new Set(transport.map((t) => t.to))].map((to) => ({ to }));
+  return { result, mails: [...merged.values()], transport: recipients };
 }
 const mailTo = (mails, label) => mails.find((m) => m.to === (ids.EMAIL?.[label] ?? `${label.toLowerCase().replace(/_/g, '.')}@digest.test`));
 const names = (m) => new Set((m?.rows ?? []).map((r) => r.documentName.replace('P2DOC ', '')));
@@ -221,7 +228,7 @@ secTest('P3-DIGEST-PLATFORM-01', { area: 'notifications', sec: ['REV-053', 'BD-0
   violation('PLATFORM_EXISTING', pa.has('P3G_YESTERDAY') && pa.has('P3G_B') && pa.has('P3G_C'), 'platform recipient without a tenant no longer sees every tenant');
   violation('PLATFORM_LABELS', rowFor(mailTo(mails, 'U_PA_NOTENANT'), 'P3G_C')?.tenantLabel === 'Secfix Tenant C', 'platform rows are not labelled');
   const me = await run({ now: BEFORE_MIDNIGHT, onlyUserId: ids.U_B_HR });
-  violation('SEND_ME_ONLY_CALLER', me.transport.length === 1 && me.transport[0].to === ids.EMAIL.U_B_HR, `Send Me delivered ${me.transport.length} e-mails`);
+  violation('SEND_ME_ONLY_CALLER', me.transport.length === 1 && me.transport[0].to === ids.EMAIL.U_B_HR, `Send Me reached ${me.transport.length} recipient(s)`);
   violation('SEND_ME_SCOPE', names(me.mails[0]).has('P3G_B') && !names(me.mails[0]).has('P3G_YESTERDAY'), 'Send Me widened the caller scope');
   const removed = await run({ now: BEFORE_MIDNIGHT, onlyUserId: U.P3G_R_REMOVED });
   violation('SEND_ME_REMOVED', removed.transport.length === 0, 'Send Me reached a user without a current membership');
