@@ -83,7 +83,7 @@ Further evidence:
 
 - §4 step 3 and §6: psql's `-1` option is no longer recommended for `migration.sql` or `migration.down.sql`. Each file has its own transaction.
 - §6: maintenance mode is required **before** the unique indexes are removed, and lasts until they are back and verified.
-- Phase 4 adds a further, independent migration (`saas_tw006_contract_termination_document`, see `52`). The same rules apply: no `-1`, and maintenance mode before any recovery script that removes a constraint.
+- Phase 4 adds three further, independent migrations: `saas_tw006_contract_termination_document`, `saas_bd32_unified_profile_notes` and `saas_tw005_document_procurement` (`52`). The same rules apply: no `-1`, a read-only preflight first, and maintenance mode before any recovery script that removes a constraint.
 - The SQL files of this migration are unchanged. Only the guidance was corrected.
 
 ## 7. Status
@@ -91,3 +91,4 @@ Further evidence:
 - Local migration: validated (62/62).
 - Production preflight, migration and verification: **not performed, not authorized**. SEC-35 stays a release blocker (`36`).
 - Historical NULL-tenant / global lock semantics and remediation: **pending** (BD-41 remainder, BD-09).
+- Phase 4 re-validation at the final tree: 62/62 PASS (`49` §6). BD-41-B (tenant-wide lock enforcement) needed no schema change and uses this migration's partial unique indexes.

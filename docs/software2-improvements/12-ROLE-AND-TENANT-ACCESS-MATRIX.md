@@ -263,3 +263,24 @@ Rows derive from `prisma/sync-permissions.ts`. An agency override can add or rem
 | Global settings (job / document types, notification rules) | Global | **Tenant HR Managers can edit global rows** (proposed BD-48) | Mass-assignment closed |
 
 The "System Admin" role **name** grants nothing cross-tenant in any of these modules (BD-01).
+
+## 11. Phase 4: notes, transitions, procurement and payroll locks (`48` – `53`)
+
+Every row requires the tenant scope and the action permission listed in §9 / §10 **in addition** to the rule shown.
+
+| Action | Who may do it | Refusal |
+|---|---|---|
+| Read a non-private note (profile, stage, board, View All) | Any caller who may read the owner in its tenant (`employees:read` / `applicants:read`, or the workflow capability) | Owner out of scope: 404 |
+| Read a **private** note | Its **author**, or a **System Admin of the note's owning tenant** (active membership in that tenant). Platform authority, a role in another tenant, or ordinary workflow access do **not** grant it | 404 (existence not revealed) |
+| Edit, soft-delete, or add / remove an attachment on a note | Its author, or a System Admin of the owning tenant | 403 `NOTE.AUTHOR_OR_ADMIN_REQUIRED` |
+| Physically delete a note | Nobody (soft delete only) | — |
+| Complete a stage from the board | A caller with the workflow transition capability who meets the stage's responsibility rule; stage without approval; mandatory documents complete | 409 `WORKFLOW.REQUIRED_DOCUMENTS_MISSING`, 403 `WORKFLOW.RESPONSIBLE_ONLY`, 409 `WORKFLOW.STAGE_NOT_OPEN` |
+| Complete or advance a stage that requires approval | The configured approvers (tenant members), then the transition capability | 403 `WORKFLOW.APPROVAL_PENDING`; 409 `WORKFLOW.STAGE_HAS_NO_ELIGIBLE_APPROVERS` when no eligible approver exists |
+| Skip a stage | Nobody | 409 `WORKFLOW.STAGE_SKIP_NOT_ALLOWED` |
+| Modify a global workflow template | PlatformAdmin with platform-configuration authority only | 403 `WORKFLOW.GLOBAL_TEMPLATE_READ_ONLY` |
+| Read procurement tracking and requirements | `documents:read` and the document policy's owner check | 403 / 404 |
+| Record a procurement state | Document `update` capability and the owner check; the row takes the owner's authoritative tenant | 400 `PROCUREMENT.OWNER_TENANT_UNRESOLVED` (fail closed) |
+| Convert a candidate to an employee | Unchanged permission (`applicants:convert` route rules); nationality, date of birth, address and emergency contact required | 400 `APPLICANT.CONVERT_MISSING_NATIONALITY` / `…_DATE_OF_BIRTH` |
+| End a contract with a termination document | Unchanged contract permission plus the document upload capability for the employee | 409 `CONTRACT.TERMINATION_ALREADY_RECORDED` on a second termination |
+| Write attendance in a locked month | Nobody: an employee lock, or a tenant-wide lock of the employee's **own** tenant, blocks every writer, including supporting-document changes | 400 `ATTENDANCE.PERIOD_LOCKED` (`params.scope` = `EMPLOYEE` / `TENANT`); 503 `ATTENDANCE.LOCK_STATE_UNAVAILABLE` if the lock state cannot be read |
+| Lock or unlock a month | Unchanged (SEC-35): the caller's own tenant only; the audit row is written in the same transaction | 403 / 404 across tenants |

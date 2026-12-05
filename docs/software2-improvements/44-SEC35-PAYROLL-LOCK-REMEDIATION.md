@@ -77,7 +77,7 @@ Finance transactions do not consult attendance locks; whether they should is pen
 - **Fail closed:**
   - A lock-state lookup error refuses the write (503 `ATTENDANCE.LOCK_STATE_UNAVAILABLE`), and nothing is written.
   - Any employee lock blocks writes, whatever its tenant stamp.
-- **Superseded in Phase 4 (BD-41-B, approved 2026-12-05):** a tenant-wide record now blocks every attendance change for every employee whose authoritative tenant is the lock's tenant. It never affects another tenant. The effective policy, the advisory-lock order and the tests are in `48` §A2. Before Phase 4 a tenant-wide record did not block individual entries (Phase 2C #33). Historical global-lock semantics and attribution, and how finance relates to payroll locks, remain pending (BD-41 remainder).
+- **Superseded in Phase 4 (BD-41-B, approved 2026-12-05):** a tenant-wide record now blocks every attendance change for every employee whose authoritative tenant is the lock's tenant. It never affects another tenant. The effective policy, the advisory-lock order and the tests are in `48` §2 (A2). Before Phase 4 a tenant-wide record did not block individual entries (Phase 2C #33). Historical global-lock semantics and attribution, and how finance relates to payroll locks, remain pending (BD-41 remainder).
 
 ## 5. Schema changes
 
@@ -350,5 +350,7 @@ See `47` §6. In short:
 | Production migration | **Not authorized** |
 | Production verification | **Pending** |
 | Historical NULL-tenant / global semantics, finance and locks | **Pending** (BD-41 remainder) |
+| Tenant-wide lock enforcement (BD-41-B, Phase 4) | Implemented and verified: `41-phase4-tenant-payroll-lock` (8), lock self-test, legacy `phase249` 13/13, negative controls NC-06A/B (`49`) |
+| Local re-validation at the Phase 4 tree | `sec35/migration-validation.mjs` 62/62 (`49` §6) |
 
 **SEC-35 stays a release blocker until the operational migration and its production verification are separately authorized and completed.** A locally successful migration is not authorization to run it against production.

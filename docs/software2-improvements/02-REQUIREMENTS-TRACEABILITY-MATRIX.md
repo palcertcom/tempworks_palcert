@@ -158,6 +158,36 @@ Test results are in `43`. Only the requirements whose status changed are listed 
 
 Totals after Phase 3: 12 VERIFIED, 1 IMPLEMENTED (TW-006, part blocked), 0 IN_PROGRESS, 13 unchanged.
 
+### Phase 4 status update (ten approved decisions of 2026-12-05; `48` – `53`)
+
+Phase 4 implemented the ten decisions recorded in `53`:
+- TW-006-SCHEMA, REV-054, BD-41-B;
+- BD-06, BD-20, BD-30, BD-31, BD-32, BD-33;
+- TW-005-SCHEMA.
+
+Results:
+- **Tests (`49`):** 595 / 595 executed, 589 PASS, 6 OBSERVED; 46 Phase 4 HTTP tests; 19 / 19 browser checks; 10 / 10 negative controls caught.
+- **Migrations:** the three are validated **locally only** (`52`). Production application is not authorized.
+
+Only the rows whose status changed are listed.
+
+| ID | Title | Status after Phase 4 | Evidence / what remains |
+|---|---|---|---|
+| TW-003 | Document navigation context | **VERIFIED** (gap closed) | The attendance entry point now has browser evidence (P4BR-18) |
+| TW-005 | Required documents tracking | **VERIFIED** (approved scope; migration local only) | One resolver over stage + job type + job ad; VERIFIED-only satisfaction; red display; procurement tracking that never satisfies (`50`). **Blocked:** procurement transition rules and notifications (not approved). **Operationally pending:** the TW-005 production migration |
+| TW-006 | Contract attachment integration | **VERIFIED** (approved scope; migration local only) | Structured `terminationDocumentId`; atomic end (REV-058); the original contract document preserved (`48` §2). **Operationally pending:** production migration. Historical rows are not linked automatically (not authorized) |
+| TW-015 | Workflow main page notes | **VERIFIED** | Latest three visible notes per row, View All with earlier stages, privacy before the limit (BD-30, `51` §3) |
+| TW-016 | Workflow stage transition | **VERIFIED** (forward transitions) | Documents and approval gates on every forward path, no skipping, board Complete, eligible approvers (BD-31, `50` §3). **Pending:** backward transitions and reopening (unchanged by decision) |
+| TW-017 | Centralized profile notes | **VERIFIED** (locally; migration and backfill pending) | `profile_notes` is the single store; one note policy (BD-32, `51`). **Operationally pending:** BD-32 production migration and historical backfill |
+| TW-018 | Notes preservation | **VERIFIED** | Notes kept on Applicant → Candidate; moved inside the conversion transaction on → Employee with author, time, attachments, provenance and privacy (BD-33). Conversion is atomic (REV-054) |
+| TW-024 | Workflow tenant scope | Security CLOSED_IN_CODE; **BD-06 VERIFIED** | Global templates usable by all and modified only by PlatformAdmin; execution data isolated (`BD06-*`) |
+| TW-026 | Bulk non-attendance transactions | SECURITY_PREPARED / BLOCKED | **BD-41-B** is enforced: a tenant-wide lock blocks every employee of that tenant only (`41-*`). Bulk finance and the rest of BD-41 (historical global locks, finance locks) stay pending; BD-39, BD-40 and BD-42 are open. The SEC-35 / BD-41 production migration is still not authorized |
+
+Totals after Phase 4: **18 VERIFIED** (some limited to the approved scope or to local migration validation, as stated), 0 IMPLEMENTED-only, **8 not done**:
+- TW-019, TW-020, TW-021, TW-022 and TW-023: features not started; their decisions are pending (BD-34 – BD-38) and the features are excluded from Phase 4.
+- TW-024 and TW-025: security closed in code; release blockers BD-09 and SEC-16 remain.
+- TW-026: blocked.
+
 ## Part B — Detailed traceability records
 
 ### TW-001 — Fix Document Search

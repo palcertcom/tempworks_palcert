@@ -255,6 +255,28 @@ Phase 2's functional changes added protections that the suite now checks: owner 
 
 Every other register status is unchanged. Release gates stay pending: BD-02, BD-07, BD-09, BD-14, BD-44, BD-45, BD-48, the SEC-16 historical migration, real provider-bucket verification, the SEC-35 operational migration and production verification, and final operational validation. Zero XFAIL is not sufficient evidence of production readiness.
 
+### Phase 4 status (`48` – `53`)
+
+| Item | Status after Phase 4 | Change | Tests |
+|---|---|---|---|
+| **SEC-35** | **Fixed in code (BD-41-A + BD-41-B); still a release blocker** until the production migration is authorized and verified | A tenant-wide lock now blocks every employee of that tenant and never another tenant (BD-41-B). One fail-closed policy covers every attendance mutation and supporting-document action (REV-055). Lock audit is atomic (REV-056). Recovery documentation is corrected (REV-057) | `41-phase4-tenant-payroll-lock` (8), lock self-test, legacy `phase249` 13/13, SEC-35 validation 62/62; negative controls NC-06A/B |
+| REV-054 (conversion integrity) | **CLOSED_IN_CODE (Verified)** | Validation before any write; one transaction with rollback; no invented personal data | `43-phase4-conversion` (5), `P3-CONVERT-NATIONALITY-01`; NC-05 |
+| REV-058 (contract end) | **CLOSED_IN_CODE (Verified)** | The termination document, the end date and the link are written in one transaction; the original contract document is never overwritten; the CHECK constraint refuses the old overwrite | `40-*` (6); NC-07, NC-07B |
+| Private notes (BD-30 / BD-32) | **CLOSED_IN_CODE (Verified)** | One note policy: private notes only for the author and the owning tenant's System Admins, applied before the latest-3 limit; private notes the caller may not see are answered as not found | `42-*`, `BD30-*`, `BD32-*`; NC-03A/B |
+| Workflow transitions (BD-31) | **CLOSED_IN_CODE (Verified)** for forward transitions | Documents and approval gates on every forward path; no skipping; misconfigured approval stages cannot complete | `45-*`, `BD31-*`; NC-01, NC-02 |
+| Global templates (BD-06) | **Verified** | PlatformAdmin-only modification; tenant execution data isolated | `BD06-*` (3) |
+| REV-059 (digest limits) | **OPEN — deferred to Phase 5** | 5,000-document scan limit, pagination, per-event preferences, recipient authorization before delivery, deduplication, scheduling | — |
+
+**New migrations.** Three additive migrations were added: TW-006, BD-32 and TW-005. They are validated **locally only** (`52`). Like SEC-35, they must be applied in production and verified before a release that contains the Phase 4 code. That application is **not authorized**. The fresh migration chain still fails at `profile_notes` (MIG-01, unchanged).
+
+Release gates stay pending:
+- BD-02, BD-07, BD-09, BD-14, BD-44, BD-45, BD-48;
+- the SEC-16 historical migration and real provider-bucket verification;
+- the SEC-35, TW-006, BD-32 and TW-005 production migrations, and the BD-32 historical backfill;
+- final operational validation.
+
+Zero XFAIL is not sufficient evidence of production readiness.
+
 ### 4.1 Workflow-specific (TW-024) summary
 
 The 12 workflow/pipeline paths (L1–L12) are detailed in `02` § TW-024 and its security addendum. Shared templates (`Workflow.tenantId NULL`) must stay readable and usable by every tenant (decision BD-06), while tenant-specific configuration and candidate execution (assignments, progress, approvals, notes) must be scoped to the owning tenant. Today neither distinction is enforced in production. **Phase 1.2:** both are enforced in code on the branch by the `WorkflowAccessPolicy`, pilot off (`28`, `29`). Global templates stay readable and assignable, and tenants can no longer modify them (BD-06 itself is still pending). Not deployed.

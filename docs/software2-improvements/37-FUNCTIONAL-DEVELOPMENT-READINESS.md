@@ -86,3 +86,45 @@ Recommended next order (input for a later proposal; not authorized):
 4. **Notifications** (BD-36 / BD-37 / BD-38 / BD-48): TW-023 → TW-022 → TW-021.
 5. **New modules needing migrations** (separate approval): TW-019, TW-020, TW-026.
 6. **Release-gate operations:** BD-02, BD-07, BD-09, BD-14, BD-44, BD-45, BD-48, the SEC-16 historical migration, provider-bucket verification, the SEC-35 operational migration and production verification, and final operational validation. These are operations, not development.
+
+## 5. Phase 4 update (`48` – `53`)
+
+Phase 4 implemented the ten approved decisions (`53`):
+- TW-006-SCHEMA, REV-054, BD-41-B;
+- BD-06, BD-20, BD-30, BD-31, BD-32, BD-33;
+- TW-005-SCHEMA.
+
+Items 1–3 of the Phase 3 recommendation are done.
+
+Summary (26) after Phase 4:
+- **18 VERIFIED:** TW-001 – TW-018. Some are verified for their approved scope or with local-only migration validation:
+  - TW-005, TW-006 and TW-017 need their production migrations (and, for TW-017, the historical backfill);
+  - TW-016 covers forward transitions only;
+  - TW-008 and TW-013 cover their approved scope only.
+- **2 with security work closed and operational blockers:** TW-024 and TW-025.
+- **6 not started or blocked:** TW-019, TW-020, TW-021, TW-022, TW-023 and TW-026. Their decisions are pending, and Phase 4 explicitly excluded them.
+
+**Recommended Phase 5 scope** (input for a proposal; not authorized):
+
+1. **REV-059 (notifications).**
+   - Remove the 5,000-document scan limit of the digest (paginate).
+   - Add per-event e-mail preferences.
+   - Re-check recipient authorization immediately before delivery.
+   - Deduplicate.
+   - Define scheduled behaviour.
+   
+   Then TW-023 → TW-022 → TW-021 once BD-36 / BD-37 / BD-38 / BD-48 are decided.
+2. **Decisions surfaced in Phase 4** (`08` Phase 4 status):
+   - confirm the date-of-birth refusal at conversion;
+   - procurement transition rules and notifications;
+   - required-document lists by type id;
+   - the board Advance dialog (remove or wire);
+   - backward transitions and reopening (BD-31 remainder).
+3. **New modules needing migrations** (separate approval): TW-019 (note reminders, BD-34), TW-020 (appointments, BD-35) and TW-026 (bulk finance; BD-39 – BD-42 and the BD-41 remainder).
+4. **Release-gate operations** (operations, not development; each needs its own authorization):
+   - BD-02, BD-07, BD-09, BD-14, BD-44, BD-45, BD-48;
+   - the SEC-16 historical migration and provider-bucket verification;
+   - the production preflights and migrations for SEC-35, TW-006, BD-32 and TW-005;
+   - the BD-32 backfill;
+   - final operational validation.
+5. **Repository health:** the fresh migration chain fails at `profile_notes` (MIG-01). Repairing it needs its own approval, because it touches migration history.

@@ -119,3 +119,22 @@ The controller has no `@Roles` / `@RequirePermission` gate (JWT only). Phase 1.2
 | Transition conditions | Inventoried and preserved; BD-31 rules documented as unresolved (`33` §5) | as listed there |
 | `PATCH /workflow/work-permits/:id`, `PATCH /workflow/visas/:id` (legacy module) | Validated DTOs; the owner cannot be changed | `WP-MASS-REPARENT-01`, `VISA-MASS-REPARENT-01` |
 | Workflow notifications | Recipients restricted to members of the candidate's tenant | `NOTIF-WORKFLOW-MEMBERS-01` |
+
+## 8. Phase 4 changes (BD-06, BD-20, BD-30, BD-31, BD-32; `50`, `51`)
+
+| Path | Guard (route) | Change | Tests |
+|---|---|---|---|
+| `POST /workflows/progress/:progressId/complete` (**new**, board "Complete stage") | `WRITE_ROLES` + `workflow:update`, tenant gate on the progress | The server picks the next active stage (no skipping by construction). The full forward gate applies: approvals, eligible approvers, responsibility, mandatory documents (share-locked). It applies only if the candidate is still in that stage, so a double submit moves exactly once | `P4-BOARD-COMPLETE-RULES-01`, P4BR-05 |
+| `POST /workflows/assignments/:assignmentId/advance` | unchanged | Adds the mandatory-documents gate. A jump over open stages is refused (`WORKFLOW.STAGE_SKIP_NOT_ALLOWED`). A `requiresApproval` stage without eligible approvers is refused (`WORKFLOW.STAGE_HAS_NO_ELIGIBLE_APPROVERS`) | `P4-TRANSITION-*`, `BD31-REQUIRES-APPROVAL-NO-APPROVERS-01` |
+| `PATCH /workflows/progress/:progressId` | unchanged | `COMPLETED` goes through the same full gate. A new `SKIPPED` is refused. Historical `SKIPPED` / `COMPLETED` rows are untouched | `WF-PROGRESS-SKIP-GATE-01`, `P4-TRANSITION-NO-SKIP-01` |
+| Legacy stage-template auto-complete (`/workflow` module, documents service) | internal | No longer completes a stage whose approvals or required actions are outstanding. Requirements come from the shared resolver | `P4-LEGACY-AUTOCOMPLETE-01` |
+| `GET /workflows/:id/board` | unchanged | Rows add `requiredDocs` (resolver summary), `recentNotes` (latest 3 visible notes, privacy applied before the limit) and `notesTotal` | `P4-NOTE-BOARD-LATEST3-01`, P4BR-01 – 07 |
+| `GET /workflows/candidate/:candidateId/notes` (**new**, View All) | `ALL_ROLES` + `workflow:read`, candidate scope | Every note of the candidate the caller may read, across stages and assignments, newest first | `P4-NOTE-VIEWALL-01`, P4BR-08 |
+| `POST /workflows/progress/:progressId/notes` | unchanged | Writes a `WORKFLOW_STAGE` profile note with provenance (BD-32) | `P4-NOTE-STAGE-WRITE-01` |
+| `DELETE /workflows/notes/:noteId` | unchanged | Author or a System Admin of the note's tenant only (BD-32). Soft delete. A carried copy is deleted with its legacy original | `P4-NOTE-STAGE-DELETE-RULE-01`, `BD32-NOTE-AUTHOR-01` |
+| Assignment removal | unchanged | Carries the assignment's historical stage notes first. Refused (`WORKFLOW.ASSIGNMENT_HAS_UNMIGRATABLE_NOTES`) when a note cannot be carried | `P4-NOTE-ASSIGNMENT-REMOVE-01` |
+| `GET /workflows/stages/:stageId/details` | unchanged | Requirements list from the resolver (sources, state, reason, procurement). Notes through the unified reader (privacy) | `P4-RD-*`, `BD30-PRIVATE-NOTE-VISIBILITY-01` |
+| Global template configuration (`PATCH` / `DELETE` workflow or stage of a `tenantId NULL` workflow) | unchanged | Tenants: 403 `WORKFLOW.GLOBAL_TEMPLATE_READ_ONLY`. PlatformAdmin (platform-configuration authority) only (BD-06) | `BD06-GLOBAL-TEMPLATE-01` |
+| Execution data on a global template | unchanged | Assignments, progress, approvals and notes are tenant-stamped and isolated per tenant (BD-06) | `BD06-EXECUTION-ISOLATION-01` |
+
+**Unchanged (pending, BD-31):** backward transitions and reopening keep the Phase 1.2 / 1.3 gate without the documents check.

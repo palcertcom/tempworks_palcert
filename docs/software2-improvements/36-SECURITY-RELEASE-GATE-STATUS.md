@@ -146,3 +146,32 @@ Phase 3 implemented the SEC-35 remediation under the partial approval BD-41-A (`
   - final operational validation
 
 Zero XFAIL is not sufficient evidence of production readiness.
+
+## 9. Phase 4 update (`48` – `53`)
+
+Phase 4 implemented the ten decisions of 2026-12-05 (`53`). Effect on this gate:
+
+- **Suite:** 595 declared / 595 executed: **589 PASS**, 6 OBSERVED (pending decisions BD-07, BD-08, BD-09 ×3, BD-42), **0 XFAIL**, 0 FAIL, 0 XPASS, 0 SETUP_ERROR, 0 INFRA_ERROR (`49` §1). The header row above is still the Phase 1.3 figure.
+- **Negative controls:** 10 / 10 deliberate gate removals were detected by the suite, and the restored build is green (`49` §4).
+- **Closed in code and verified:**
+  - REV-054 (atomic conversion, no invented data);
+  - REV-055 / REV-056 (one fail-closed payroll-lock policy, atomic lock audit);
+  - REV-058 (atomic contract end; contract document never overwritten);
+  - private-note visibility (BD-30 / BD-32);
+  - forward-transition gates (BD-31);
+  - global-template isolation (BD-06).
+- **SEC-35:** code fixed under BD-41-A **and** BD-41-B. **It is still a release blocker** until its production migration is authorized, applied and verified.
+- **New operational release blockers** (Phase 4 code depends on them):
+  - the production migrations `saas_tw006_contract_termination_document`, `saas_bd32_unified_profile_notes` and `saas_tw005_document_procurement`. Each must be preceded by its read-only preflight, which is **mandatory**: the migrations alone do not detect conflicts X3, X6 and X7 (`52` §3);
+  - the BD-32 historical stage-notes backfill. It is not required for correctness, because the union view reads unmigrated notes, but it is required to retire the legacy store.
+  - None of these is authorized.
+- **Deferred to Phase 5:** REV-059 (digest scan limit of 5,000 documents, pagination, per-event e-mail preferences, recipient authorization immediately before delivery, deduplication, scheduled behaviour).
+- **Schema:** exactly the three authorized changes. No dependency, manifest or lockfile change.
+- **Pre-existing:** the fresh migration chain still fails at `profile_notes` (MIG-01). It is recorded, not repaired.
+- **Release blockers otherwise unchanged:**
+  - BD-02, BD-07, BD-09, BD-14, BD-44, BD-45, BD-48;
+  - SEC-16 historical migration and real provider-bucket verification;
+  - the SEC-35 operational migration and its production verification;
+  - final operational validation.
+
+Zero XFAIL is not sufficient evidence of production readiness.

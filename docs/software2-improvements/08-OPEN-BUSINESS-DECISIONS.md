@@ -162,3 +162,38 @@ Decisions surfaced by Phase 3 (proposals for the product owner, not decided):
 | Termination-document reference (TW-006, BD-21) | May `employment_contracts` gain a nullable `terminationDocumentId` column so the contract history shows the termination document? | `46` §6.2, `42` §3.1 | Approve the additive column (proposal SQL in `46` §6.2) |
 | Tenant-wide payroll lock records (BD-41) | Should a tenant-wide lock record block every employee of that tenant in the month? Today it is stored but does not block entries | `44` §4, `46` §5 | Decide together with the historical global-lock semantics |
 | Archived documents and stage requirements (TW-005, BD-20) | Should an archived document still satisfy a workflow stage requirement? Today it does | `42` §7 | Decide with BD-20 / BD-31 before TW-005 |
+
+### Phase 4 status (see `48` – `53`)
+
+The Phase 4 authorization (2026-12-05, review decision CONDITIONAL GO) approved **ten decisions**. Their wording is recorded in `53` exactly as received. The authorization was in English only, so **no Arabic wording is recorded**: none was supplied, and none was invented.
+
+| Decision | Register entry | Status |
+|---|---|---|
+| 1.1 TW-006-SCHEMA: optional `terminationDocumentId` | Phase 3 proposal "Termination-document reference" above | **Approved**, implemented and verified; migration validated locally only; production migration and historical linking **not authorized** |
+| 1.2 REV-054: nationality mandatory at conversion, atomic conversion | Phase 2 proposal "Candidate conversion without nationality" above | **Approved**, implemented and verified. **For confirmation:** a missing date of birth is also refused now, because the old placeholder date is no longer invented (`53` 1.2) |
+| 1.3 BD-41-B: tenant-wide lock enforcement | Phase 3 proposal "Tenant-wide payroll lock records" above; BD-41 | **Partial approval**, implemented and verified. Still pending: historical global-lock semantics and attribution, finance and payroll locks, separate finance lock records |
+| 1.4 BD-06: shared and tenant-owned templates | BD-06 | **Approved**, verified |
+| 1.5 BD-20: required documents | BD-20; Phase 3 proposal "Archived documents and stage requirements" above (answered: an archived document never satisfies) | **Approved**, implemented and verified |
+| 1.6 BD-30: notes on the board | BD-30 | **Approved**, implemented and verified |
+| 1.7 BD-31: stage transitions | BD-31 | **Approved** for the stated rules, implemented and verified. Backward transitions, reopening and other legacy semantics stay **pending** |
+| 1.8 BD-32: unified notes store | BD-32 | **Approved**, implemented; migration and backfill validated locally only; production application **not authorized** |
+| 1.9 BD-33: notes preserved through conversion | BD-33 | **Approved**, implemented and verified |
+| 1.10 TW-005-SCHEMA: procurement persistence | TW-005 | **Approved**, implemented; migration validated locally only. **Procurement transition rules and notification policies are not approved** and are not implemented |
+
+Still pending:
+- the release gates BD-02, BD-07, BD-09, BD-14, BD-44, BD-45 and BD-48;
+- BD-08, BD-34 – BD-40 and BD-42;
+- the remainder of BD-41 and of BD-31;
+- procurement rules and notifications;
+- document retention (BD-23 remainder).
+
+No production operation has been authorized.
+
+Decisions surfaced by Phase 4 (proposals for the product owner, not decided):
+
+| Topic | Question | Found in | Recommendation |
+|---|---|---|---|
+| Date of birth at conversion | Confirm that a candidate without a date of birth must be refused at conversion (the old placeholder `1990-01-01` is gone) | `53` 1.2, `51` §4.2 | Confirm; ask for it in the conversion dialog like nationality |
+| Procurement transitions and notifications | Which state changes are allowed (for example `CANCELLED` → `APPLIED`), and who is notified? | `50` §2 | Decide before procurement is used operationally; until then any approved state can be recorded and nobody is notified |
+| Required-document lists by name | Job types and job ads list required documents by **name**, so a renamed document type becomes "unresolved" (shown red) | `50` §5 | Approve a later migration to type ids, or a rename guard |
+| Board Advance dialog | The board's Advance dialog has no opener (dead code) | `48` §10 | Remove it, or define an advance action on the board |
