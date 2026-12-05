@@ -124,6 +124,15 @@ try {
   check('legacy plain-text 4xx (GENERIC.BAD_REQUEST) keeps the controlled server text', legacy.message === 'Employee already has an active contract');
   const legacyStack = envelope.parseErrorResponse(400, 'Bad Request', JSON.stringify({ code: 'GENERIC.BAD_REQUEST', message: 'TypeError: x is undefined\n    at Foo (/app/dist/a.js:1:2)' }), '/x');
   check('legacy text that looks internal (stack) → localized generic', legacyStack.message === raw('sk', 'GENERIC.BAD_REQUEST') && legacyStack.serverMessage === undefined, legacyStack.message);
+  // framework default texts (a permission guard's "Forbidden resource", …) are not developer-written → localized generic
+  for (const lang of ['ar', 'de']) {
+    await setLang(lang);
+    for (const [status, text, code] of [[403, 'Forbidden resource', 'GENERIC.FORBIDDEN'], [404, 'Cannot GET /api/v1/nope', 'GENERIC.NOT_FOUND'], [401, 'Unauthorized', 'GENERIC.UNAUTHORIZED'], [429, 'ThrottlerException: Too Many Requests', 'GENERIC.RATE_LIMITED']]) {
+      const fw = envelope.parseErrorResponse(status, 'x', JSON.stringify({ code, message: text }), '/x');
+      check(`[${lang}] framework default text "${text}" (${status}) → localized ${code}`, fw.message === raw(lang, code) && fw.message !== text, fw.message);
+    }
+  }
+  await setLang('sk');
   const fiveHundred = envelope.parseErrorResponse(500, 'Internal Server Error', JSON.stringify({ code: 'GENERIC.UNEXPECTED', message: 'Internal server error' }), '/x');
   check('5xx → localized "unexpected"', fiveHundred.message === raw('sk', 'GENERIC.UNEXPECTED'));
 

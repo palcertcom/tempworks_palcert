@@ -58,6 +58,31 @@ export const STATUS_DEFAULT_CODES: Record<number, string> = {
   422: 'GENERIC.UNPROCESSABLE',
   429: 'GENERIC.RATE_LIMITED',
 };
+/**
+ * The framework's own default texts (NestJS guards and built-in HTTP
+ * exceptions, the throttler, an unknown route). They are not
+ * developer-written messages, so they are never shown in place of the
+ * localized generic message of the status.
+ */
+const FRAMEWORK_DEFAULT_TEXTS = new Set([
+  'bad request', 'unauthorized', 'forbidden', 'forbidden resource', 'not found', 'conflict',
+  'unprocessable entity', 'too many requests', 'throttlerexception: too many requests',
+]);
+export function isFrameworkDefaultText(text: string | undefined): boolean {
+  if (!text) return false;
+  const t = text.trim().toLowerCase();
+  return FRAMEWORK_DEFAULT_TEXTS.has(t) || /^cannot (get|post|put|patch|delete|head|options) \//.test(t);
+}
+
+/**
+ * A legacy handler's plain text that may be shown as is: the status's
+ * generic code, below 500, controlled (not internal, not a framework default).
+ */
+export function keepsLegacyServerText(e: Pick<ApiError, 'code' | 'statusCode' | 'serverMessage'>): boolean {
+  return !!e.code && STATUS_DEFAULT_CODES[e.statusCode] === e.code && e.statusCode < 500
+    && !!e.serverMessage && !isFrameworkDefaultText(e.serverMessage);
+}
+
 export function codeForStatus(status: number): string {
   return STATUS_DEFAULT_CODES[status] ?? (status >= 500 || status === 0 ? 'GENERIC.UNEXPECTED' : 'GENERIC.BAD_REQUEST');
 }
@@ -170,7 +195,7 @@ export function finalizeApiError(e: ApiError): ApiError {
   try { message = localizer ? localizer(e) : ''; } catch { message = ''; }
   if (!message) {
     message = ENGLISH_FALLBACK[e.code ?? '']
-      ?? (e.code && STATUS_DEFAULT_CODES[e.statusCode] === e.code && e.statusCode < 500 && e.serverMessage ? e.serverMessage : ENGLISH_FALLBACK['GENERIC.UNEXPECTED']);
+      ?? (keepsLegacyServerText(e) ? e.serverMessage! : ENGLISH_FALLBACK[codeForStatus(e.statusCode)] ?? ENGLISH_FALLBACK['GENERIC.UNEXPECTED']);
   }
   e.message = message;
   return e;

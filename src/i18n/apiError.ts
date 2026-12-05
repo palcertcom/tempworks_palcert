@@ -2,8 +2,8 @@ import i18n from './index';
 import {
   codeForStatus,
   isApiError,
+  keepsLegacyServerText,
   registerApiErrorLocalizer,
-  STATUS_DEFAULT_CODES,
   type ApiError,
 } from '../app/services/apiErrorEnvelope';
 
@@ -22,7 +22,9 @@ function lookup(code: string, params?: Record<string, unknown>): string {
  *   1. A handler that threw plain text gets the status's generic code
  *      (GENERIC.BAD_REQUEST, …); its text is controlled, developer-written
  *      and locator-redacted by the server, so it is kept (4xx only) — the
- *      behaviour before F-1. Codes replace these texts over time.
+ *      behaviour before F-1. Codes replace these texts over time. The
+ *      framework's own default texts ("Forbidden resource" from a
+ *      permission guard, "Not Found", …) are not kept: rule 3 applies.
  *   2. A code with a translation (in the active language, else English via
  *      i18next's fallback) → the translation, with the safe params.
  *   3. Anything else (an unknown code, a missing translation, a 5xx, a
@@ -31,7 +33,7 @@ function lookup(code: string, params?: Record<string, unknown>): string {
  */
 export function localizeApiError(e: ApiError): string {
   const code = e.code;
-  if (code && STATUS_DEFAULT_CODES[e.statusCode] === code && e.statusCode < 500 && e.serverMessage) return e.serverMessage;
+  if (keepsLegacyServerText(e)) return e.serverMessage!;
   if (code) { const t = lookup(code, e.params); if (t) return t; }
   return lookup(codeForStatus(e.statusCode)) || lookup('GENERIC.UNEXPECTED') || 'Something went wrong.';
 }
