@@ -793,6 +793,12 @@ model DocumentType {
   required          Boolean   @default(false)
   trackExpiry       Boolean   @default(true)
   renewalPeriodDays Int?
+  /// Phase 5 (TW-022 / BD-37) per-document-type expiry reminder intervals
+  /// (days before expiry). NULL = inherit the global default
+  /// (system_settings `notifications.expiryReminderDays`, else 60,30,14,7).
+  /// 1–6 distinct integers 1–365, stored strictly descending (DB CHECK).
+  /// Not renewalPeriodDays (that is the compliance alert lead time).
+  expiryReminderDays Int[]
   isActive          Boolean   @default(true)
   /// Per-locale overrides. Shape: { "ar": { "name": "…", "description": "…" }, "de": { … }, … }.
   translations      Json?
@@ -884,6 +890,15 @@ model Document {
   /// archives an old document once its replacement is on file.
   archivedAt      DateTime?
   archivedBy      String?
+  /// Phase 5 (TW-023 / BD-38) per-document notification mute. NOT a
+  /// DocumentStatus: a muted document stays in every counter, list and
+  /// compliance report; only expiry reminders (in-app and email, including
+  /// queued and deferred ones) are suppressed. The three fields are set
+  /// together (reason mandatory) or all NULL (DB CHECK). A renewal starts
+  /// unmuted (a new row); the archived predecessor sends nothing anyway.
+  notificationsMutedAt    DateTime?
+  notificationsMutedById  String?
+  notificationsMuteReason String?
 
   documentType     DocumentType      @relation(fields: [documentTypeId], references: [id])
   uploadedBy       User              @relation("UploadedDocuments", fields: [uploadedById], references: [id])
@@ -903,6 +918,7 @@ model Document {
   @@index([expiryDate])
   @@index([tenantId])
   @@index([tenantId, status])
+  @@index([notificationsMutedAt])
   @@map("documents")
 }
 
@@ -2781,4 +2797,28 @@ model ProfileNoteAttachment {
 
   @@index([noteId])
   @@map("profile_note_attachments")
+}
+
+/// Phase 5 (BD-37 / REV-059) — durable de-duplication ledger for expiry
+/// reminders: ONE row per (tenant, recipient, document, expiry lifecycle,
+/// event, interval, channel). A reminder is emitted only by the transaction
+/// that inserts its row (INSERT … ON CONFLICT DO NOTHING), so a re-scan, a
+/// restart or a second instance never repeats it. `tenantKey` is the tenant
+/// id or 'PLATFORM'; `expiryLifecycle` is the document's expiry date
+/// (YYYY-MM-DD, Europe/Bratislava) — a changed expiry date starts a new
+/// lifecycle. No foreign keys: the ledger outlives the rows it names.
+model NotificationDedupLedger {
+  id              String   @id @default(uuid())
+  tenantKey       String
+  recipientUserId String
+  documentId      String
+  expiryLifecycle String
+  eventType       String
+  intervalDays    Int
+  channel         String
+  createdAt       DateTime @default(now())
+
+  @@unique([tenantKey, recipientUserId, documentId, expiryLifecycle, eventType, intervalDays, channel], map: "notification_dedup_ledger_key")
+  @@index([documentId])
+  @@map("notification_dedup_ledger")
 }
