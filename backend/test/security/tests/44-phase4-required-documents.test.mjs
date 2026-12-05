@@ -106,8 +106,17 @@ secTest('P4-RD-FOREIGN-AD-01', { area: 'documents', sec: ['BD-20', 'BD-06'], tit
   const cand = await candidateOnWf('P4R_FOREIGNAD', { jobAdId: T.AD_B });
   const r = await requirements('APPLICANT', cand);
   assertOk(r, 'requirements');
-  violation('FOREIGN_AD_IGNORED', !byType(r, T.T4.id) && !payloadOf(r).requirements.some((x) => x.sources.some((s) => s.kind === 'JOB_AD')),
+  // Phase 5 (REV-063): the foreign ad imposes NO document requirement and is
+  // reported as a configuration conflict (fail closed: never complete),
+  // without disclosing the other tenant's ad title.
+  const p = payloadOf(r);
+  const adEntries = p.requirements.filter((x) => x.sources.some((s) => s.kind === 'JOB_AD'));
+  violation('FOREIGN_AD_IGNORED', !byType(r, T.T4.id) && adEntries.every((x) => x.documentTypeId === null),
     'a tenant-B job ad added a requirement to a tenant-A candidate');
+  violation('FOREIGN_AD_FLAGGED', adEntries.length === 1 && adEntries[0].state === 'MISSING' && adEntries[0].reason === 'SOURCE_TENANT_CONFLICT' && p.complete === false,
+    `foreign ad not flagged as a conflict: ${JSON.stringify(adEntries)} complete=${p.complete}`);
+  violation('FOREIGN_AD_NOT_DISCLOSED', adEntries.every((x) => !x.documentTypeName && x.sources.every((s) => !s.label)),
+    `the other tenant's ad title was disclosed: ${JSON.stringify(adEntries)}`);
 });
 
 secTest('P4-PROC-NEVER-SATISFIES-01', { area: 'documents', sec: ['TW-005', 'BD-20'], title: 'procurement states are recorded, audited and tenant-stamped, but never verify a document or satisfy a requirement' }, async () => {

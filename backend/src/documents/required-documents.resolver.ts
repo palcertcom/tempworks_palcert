@@ -30,12 +30,52 @@
  *
  * Every consumer (stage details, the transition gate, the legacy employee
  * stage gate, the board) calls this function, so they agree by construction.
+ *
+ * Phase 5 (REV-063) — FAIL CLOSED on invalid configuration. A requirement is
+ * never dropped because its configuration is broken; instead the broken
+ * entry becomes a requirement in state MISSING with a configuration reason,
+ * and the summary is not complete (`invalid` > 0) — a transition is refused
+ * with a localized error naming what an authorized user must correct:
+ *   TYPE_DELETED            a stage requirement (or a reference) points to a
+ *                           soft-deleted document type;
+ *   TYPE_MISSING            a stage requirement row whose document type no
+ *                           longer exists;
+ *   UNRESOLVED              a name that matches no live document type;
+ *   AMBIGUOUS               a name that matches more than one live document
+ *                           type case-insensitively (never guessed);
+ *   INVALID_CONFIGURATION   a job ad's requiredDocuments cannot be parsed as
+ *                           a JSON list of strings;
+ *   SOURCE_MISSING          the person, or the stage, references a job type /
+ *                           job ad / stage / stage template that does not
+ *                           exist at all (a soft-deleted job type or job ad is
+ *                           still read: its requirements keep applying);
+ *   SOURCE_TENANT_CONFLICT  the job ad, or the stage's workflow, belongs to
+ *                           another tenant than the person.
+ * A genuinely empty requirement set (no source configures anything) is
+ * complete.
+ *
+ * Phase 5 (P4-DOCUMENT-TYPE-ID, approved 2026-12-05) — documentTypeId is the
+ * canonical identity. Stage requirements are stored by id. In the
+ * name-based lists (JobType.requiredDocuments, JobAd.requiredDocuments,
+ * StageTemplate.requirementsDocuments) an entry that equals a document type
+ * id is resolved BY ID (stable across renames); any other entry is a legacy
+ * name, still supported, and reported when unresolved / ambiguous / deleted.
+ * Adding dedicated id columns to those three tables needs a schema change
+ * that is NOT authorized: it is a separate proposal (doc 57 §5).
  */
 import { isExpiredAt } from './document-expiry';
 
 export type RequirementSourceKind = 'STAGE' | 'STAGE_TEMPLATE' | 'JOB_TYPE' | 'JOB_AD';
 export type RequirementState = 'SATISFIED' | 'IN_REVIEW' | 'MISSING';
-export type RequirementMissingReason = 'NONE' | 'REJECTED' | 'EXPIRED' | 'UNRESOLVED';
+export type RequirementMissingReason =
+  | 'NONE' | 'REJECTED' | 'EXPIRED' | 'UNRESOLVED'
+  // Phase 5 (REV-063): configuration reasons (fail closed).
+  | 'TYPE_DELETED' | 'TYPE_MISSING' | 'AMBIGUOUS' | 'INVALID_CONFIGURATION' | 'SOURCE_MISSING' | 'SOURCE_TENANT_CONFLICT';
+
+/** Reasons that mean the CONFIGURATION is invalid (not the person's documents). */
+export const CONFIGURATION_REASONS: ReadonlySet<RequirementMissingReason> = new Set<RequirementMissingReason>([
+  'UNRESOLVED', 'TYPE_DELETED', 'TYPE_MISSING', 'AMBIGUOUS', 'INVALID_CONFIGURATION', 'SOURCE_MISSING', 'SOURCE_TENANT_CONFLICT',
+]);
 
 export interface RequirementSubject {
   kind: 'APPLICANT' | 'EMPLOYEE';
@@ -74,20 +114,26 @@ export interface RequirementSummary {
   satisfied: number;
   inReview: number;
   missing: number;
+  /** Requirements whose configuration is invalid (REV-063); never complete while > 0. */
+  invalid: number;
   /** Every requirement SATISFIED (vacuously true with no requirements). */
   complete: boolean;
 }
 
 export const subjectKey = (s: { kind: string; id: string }) => `${s.kind}:${s.id}`;
 
-function parseNames(raw: unknown): string[] {
-  if (Array.isArray(raw)) return raw.map(String);
-  if (typeof raw !== 'string' || !raw.trim()) return [];
+/** Parse a name list. `null` means the stored value is malformed (fail closed, REV-063). */
+function parseNames(raw: unknown): string[] | null {
+  if (raw === null || raw === undefined) return [];
+  if (Array.isArray(raw)) return raw.every((x) => typeof x === 'string') ? raw as string[] : null;
+  if (typeof raw !== 'string') return null;
+  if (!raw.trim()) return [];
   try {
     const v = JSON.parse(raw);
-    return Array.isArray(v) ? v.map(String) : [];
+    if (v === null) return [];
+    return Array.isArray(v) && v.every((x) => typeof x === 'string') ? v : null;
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -114,29 +160,40 @@ export async function resolveRequiredDocuments(
     stageIds.length
       ? db.workflowStageRequiredDoc.findMany({
           where: { stageId: { in: stageIds }, isRequired: true },
-          select: { stageId: true, documentType: { select: { id: true, name: true, category: true, deletedAt: true } } },
+          select: { stageId: true, documentTypeId: true, documentType: { select: { id: true, name: true, category: true, deletedAt: true } } },
         })
       : [],
-    stageIds.length ? db.workflowStage.findMany({ where: { id: { in: stageIds } }, select: { id: true, name: true } }) : [],
+    stageIds.length ? db.workflowStage.findMany({ where: { id: { in: stageIds } }, select: { id: true, name: true, workflow: { select: { tenantId: true } } } }) : [],
+    // REV-063: a soft-deleted job type / job ad is still read (its requirements keep applying).
     jobTypeIds.length
-      ? db.jobType.findMany({ where: { id: { in: jobTypeIds }, deletedAt: null }, select: { id: true, name: true, requiredDocuments: true } })
+      ? db.jobType.findMany({ where: { id: { in: jobTypeIds } }, select: { id: true, name: true, requiredDocuments: true } })
       : [],
     jobAdIds.length
-      ? db.jobAd.findMany({ where: { id: { in: jobAdIds }, deletedAt: null }, select: { id: true, title: true, requiredDocuments: true, tenantId: true } })
+      ? db.jobAd.findMany({ where: { id: { in: jobAdIds } }, select: { id: true, title: true, requiredDocuments: true, tenantId: true } })
       : [],
     templateIds.length
       ? db.stageTemplate.findMany({ where: { id: { in: templateIds } }, select: { id: true, name: true, requirementsDocuments: true } })
       : [],
   ]);
 
-  // Name → document type (only when some name-based requirement exists).
-  const anyNames = templates.some((t: any) => (t.requirementsDocuments ?? []).length) || jobTypes.some((j: any) => (j.requiredDocuments ?? []).length) || jobAds.some((a: any) => parseNames(a.requiredDocuments).length);
-  const typeByName = new Map<string, { id: string; name: string; category: string | null }>();
+  // Name / id → document type (only when some list-based requirement exists).
+  const anyNames = templates.some((t: any) => (t.requirementsDocuments ?? []).length) || jobTypes.some((j: any) => (j.requiredDocuments ?? []).length) || jobAds.some((a: any) => (parseNames(a.requiredDocuments) ?? ['?']).length);
+  const liveByName = new Map<string, Array<{ id: string; name: string; category: string | null }>>();
+  const deletedByName = new Map<string, { id: string; name: string; category: string | null }>();
+  const typeById = new Map<string, { id: string; name: string; category: string | null; deletedAt: Date | null }>();
   if (anyNames) {
-    const types = await db.documentType.findMany({ where: { deletedAt: null }, select: { id: true, name: true, category: true } });
-    for (const t of types) typeByName.set(norm(t.name), t);
+    const types = await db.documentType.findMany({ select: { id: true, name: true, category: true, deletedAt: true } });
+    for (const t of types) {
+      typeById.set(t.id, t);
+      const k = norm(t.name);
+      if (t.deletedAt) { deletedByName.set(k, t); continue; }
+      const list = liveByName.get(k) ?? [];
+      list.push(t);
+      liveByName.set(k, list);
+    }
   }
   const stageName = new Map<string, string>(stages.map((s: any) => [s.id, s.name]));
+  const stageById = new Map<string, any>(stages.map((s: any) => [s.id, s]));
 
   // Requirements per subject (union, provenance kept).
   const reqsOf = new Map<string, Map<string, ResolvedRequirement>>();
@@ -150,30 +207,75 @@ export async function resolveRequiredDocuments(
     if (!r) { r = blank(key, typeId, name, category); m.set(key, r); }
     if (!r.sources.some((x) => x.kind === src.kind && x.id === src.id)) r.sources.push(src);
   };
+  /** A requirement that cannot be resolved, with its configuration reason (REV-063). */
+  const addInvalid = (m: Map<string, ResolvedRequirement>, key: string, label: string, reason: RequirementMissingReason, src: RequirementSource) => {
+    let r = m.get(key);
+    if (!r) { r = blank(key, null, label, null); r.reason = reason; m.set(key, r); }
+    if (!r.sources.some((x) => x.kind === src.kind && x.id === src.id)) r.sources.push(src);
+  };
   const addByName = (m: Map<string, ResolvedRequirement>, rawName: string, src: RequirementSource) => {
     const name = String(rawName ?? '').trim();
     if (!name) return;
-    const t = typeByName.get(norm(name));
-    add(m, t?.id ?? null, t?.name ?? name, t?.category ?? null, src);
+    // P4-DOCUMENT-TYPE-ID: an entry equal to a document type id is resolved by id.
+    const byId = typeById.get(name);
+    if (byId) {
+      if (byId.deletedAt) addInvalid(m, `deleted:${byId.id}`, byId.name, 'TYPE_DELETED', src);
+      else add(m, byId.id, byId.name, byId.category ?? null, src);
+      return;
+    }
+    const live = liveByName.get(norm(name)) ?? [];
+    if (live.length === 1) { add(m, live[0].id, live[0].name, live[0].category ?? null, src); return; }
+    if (live.length > 1) { addInvalid(m, `ambiguous:${norm(name)}`, name, 'AMBIGUOUS', src); return; }
+    const del = deletedByName.get(norm(name));
+    if (del) { addInvalid(m, `deleted:${del.id}`, del.name, 'TYPE_DELETED', src); return; }
+    add(m, null, name, null, src); // UNRESOLVED (reason set by blank())
   };
 
   for (const s of subjects) {
     const m = new Map<string, ResolvedRequirement>();
     if (s.stageId) {
-      for (const r of stageReqs) {
-        if (r.stageId !== s.stageId || !r.documentType || r.documentType.deletedAt) continue;
-        add(m, r.documentType.id, r.documentType.name, r.documentType.category ?? null,
-          { kind: 'STAGE', id: s.stageId, label: stageName.get(s.stageId) ?? '' });
+      const st = stageById.get(s.stageId);
+      const src: RequirementSource = { kind: 'STAGE', id: s.stageId, label: stageName.get(s.stageId) ?? '' };
+      if (!st) {
+        addInvalid(m, `source:STAGE:${s.stageId}`, '', 'SOURCE_MISSING', src);
+      } else if (st.workflow?.tenantId && s.tenantId && st.workflow.tenantId !== s.tenantId) {
+        // Another tenant's stage: flagged, but its name is never disclosed.
+        addInvalid(m, `source:STAGE:${s.stageId}`, '', 'SOURCE_TENANT_CONFLICT', { ...src, label: '' });
+      } else {
+        for (const r of stageReqs) {
+          if (r.stageId !== s.stageId) continue;
+          if (!r.documentType) { addInvalid(m, `missing:${r.documentTypeId}`, '', 'TYPE_MISSING', src); continue; }
+          if (r.documentType.deletedAt) { addInvalid(m, `deleted:${r.documentType.id}`, r.documentType.name, 'TYPE_DELETED', src); continue; }
+          add(m, r.documentType.id, r.documentType.name, r.documentType.category ?? null, src);
+        }
       }
     }
-    const tpl = s.stageTemplateId ? templates.find((t: any) => t.id === s.stageTemplateId) : null;
-    if (tpl) for (const n of tpl.requirementsDocuments ?? []) addByName(m, n, { kind: 'STAGE_TEMPLATE', id: tpl.id, label: tpl.name });
-    const jt = s.jobTypeId ? jobTypes.find((j: any) => j.id === s.jobTypeId) : null;
-    if (jt) for (const n of jt.requiredDocuments ?? []) addByName(m, n, { kind: 'JOB_TYPE', id: jt.id, label: jt.name });
-    const ad = s.jobAdId ? jobAds.find((a: any) => a.id === s.jobAdId) : null;
-    // An ad of ANOTHER tenant never imposes requirements on this person.
-    if (ad && (!ad.tenantId || !s.tenantId || ad.tenantId === s.tenantId)) {
-      for (const n of parseNames(ad.requiredDocuments)) addByName(m, n, { kind: 'JOB_AD', id: ad.id, label: ad.title });
+    if (s.stageTemplateId) {
+      const tpl = templates.find((t: any) => t.id === s.stageTemplateId);
+      const src: RequirementSource = { kind: 'STAGE_TEMPLATE', id: s.stageTemplateId, label: tpl?.name ?? '' };
+      if (!tpl) addInvalid(m, `source:STAGE_TEMPLATE:${s.stageTemplateId}`, '', 'SOURCE_MISSING', src);
+      else for (const n of tpl.requirementsDocuments ?? []) addByName(m, n, src);
+    }
+    if (s.jobTypeId) {
+      const jt = jobTypes.find((j: any) => j.id === s.jobTypeId);
+      const src: RequirementSource = { kind: 'JOB_TYPE', id: s.jobTypeId, label: jt?.name ?? '' };
+      if (!jt) addInvalid(m, `source:JOB_TYPE:${s.jobTypeId}`, '', 'SOURCE_MISSING', src);
+      else for (const n of jt.requiredDocuments ?? []) addByName(m, n, src);
+    }
+    if (s.jobAdId) {
+      const ad = jobAds.find((a: any) => a.id === s.jobAdId);
+      const src: RequirementSource = { kind: 'JOB_AD', id: s.jobAdId, label: ad?.title ?? '' };
+      if (!ad) {
+        addInvalid(m, `source:JOB_AD:${s.jobAdId}`, '', 'SOURCE_MISSING', src);
+      } else if (ad.tenantId && s.tenantId && ad.tenantId !== s.tenantId) {
+        // REV-063: an ad of ANOTHER tenant is a configuration conflict (fail closed), not "no requirements".
+        // Its title is another tenant's data: flagged, never disclosed.
+        addInvalid(m, `source:JOB_AD:${ad.id}`, '', 'SOURCE_TENANT_CONFLICT', { ...src, label: '' });
+      } else {
+        const names = parseNames(ad.requiredDocuments);
+        if (names === null) addInvalid(m, `source:JOB_AD:${ad.id}`, ad.title, 'INVALID_CONFIGURATION', src);
+        else for (const n of names) addByName(m, n, src);
+      }
     }
     reqsOf.set(subjectKey(s), m);
   }
@@ -230,10 +332,12 @@ export async function resolveRequiredDocuments(
     const requirements = [...m.values()];
     const satisfied = requirements.filter((r) => r.state === 'SATISFIED').length;
     const inReview = requirements.filter((r) => r.state === 'IN_REVIEW').length;
+    const invalid = requirements.filter((r) => r.state === 'MISSING' && r.reason !== null && CONFIGURATION_REASONS.has(r.reason)).length;
     out.set(subjectKey(s), {
       requirements, total: requirements.length, satisfied, inReview,
       missing: requirements.length - satisfied - inReview,
-      complete: satisfied === requirements.length,
+      invalid,
+      complete: satisfied === requirements.length && invalid === 0,
     });
   }
   return out;
