@@ -21,6 +21,7 @@ import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ActivateAccountDto, ResetPasswordDto } from './dto/reset-password.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { Public } from '../common/decorators/public.decorator';
+import { TenantIndependent } from './decorators/tenant-independent.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
 
@@ -77,6 +78,7 @@ export class AuthController {
   // Phase 3.17 — re-issue a JWT bound to a different tenant the user
   // has an ACTIVE membership in. Requires a valid current session.
   // @tenant-reviewed: phase317-multi-tenant-login
+  @TenantIndependent()
   @Post('switch-tenant')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Switch the active tenant for the current session' })
@@ -91,6 +93,7 @@ export class AuthController {
   // Logout
   // ---------------------------------------------------------------------------
   @UseGuards(JwtAuthGuard)
+  @TenantIndependent()
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth()
@@ -123,6 +126,7 @@ export class AuthController {
   // Get current user
   // ---------------------------------------------------------------------------
   @UseGuards(JwtAuthGuard)
+  @TenantIndependent()
   @Get('me')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get current user profile' })
@@ -141,6 +145,7 @@ export class AuthController {
   // Change password
   // ---------------------------------------------------------------------------
   @UseGuards(JwtAuthGuard)
+  @TenantIndependent()
   @Post('change-password')
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth()
@@ -181,6 +186,7 @@ export class AuthController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @TenantIndependent()
   @Post('2fa/enable')
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth()
@@ -191,6 +197,7 @@ export class AuthController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @TenantIndependent()
   @Post('2fa/disable')
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth()

@@ -47,7 +47,7 @@ export function EmployeeProfile() {
   const currentUser = getCurrentUser();
   // Permission-based: matches the `finance:read` permission seeded on
   // Finance/HR Manager roles and ticked in the Roles UI for custom
-  // roles. System Admin bypasses via usePermissions.
+  // roles (Phase 7A, BD-07: System Admin needs the permission too).
   const isFinanceOrAdmin = canView('finance');
   const [employee, setEmployee] = useState<any>(null);
   // Phase 2 (TW-003, BD-18): the tab is URL-addressable so returning from a
@@ -99,7 +99,8 @@ export function EmployeeProfile() {
   const [, setAssignment] = useState<any>(null);
   const [, setAllWorkflows] = useState<any[]>([]);
 
-  const canManageAgencyAccess = currentUser?.role === 'System Admin' || currentUser?.role === 'HR Manager';
+  // Phase 7A (BD-07): a listed role AND employees:manage-agency-access (as on the server).
+  const canManageAgencyAccess = (currentUser?.role === 'System Admin' || currentUser?.role === 'HR Manager') && can('employees', 'manage-agency-access');
   const [agencyAccess, setAgencyAccess] = useState<any[]>([]);
   const [grantAgencyId, setGrantAgencyId] = useState<string>('');
   const [grantNotes, setGrantNotes] = useState<string>('');

@@ -281,8 +281,39 @@ export interface AuthorizedTenantRole {
 
 /** What an endpoint requires (the @Roles / @RequirePermission pair RolesGuard applies). */
 export interface CapabilityRequirement {
-  roles?: string[] | null;
-  permissions?: string[] | null;
+  roles?: readonly string[] | null;
+  permissions?: readonly string[] | null;
+}
+
+/**
+ * Phase 7A (BD-07, approved 2026-12-05) — THE capability rule, used by the
+ * RolesGuard, the aggregate read scope and every service-level check that
+ * mirrors a route's @Roles + @RequirePermission pair:
+ *
+ *   roles  perms  → allowed when
+ *   none   none     always (authentication / other guards decide)
+ *   set    none     the role is listed
+ *   none   set      one of the permissions is held (live, effective)
+ *   set    set      the role is listed AND one of the permissions is held
+ *
+ * There is NO role-name shortcut: the "System Admin" name satisfies a role
+ * condition only where it is listed, and never a permission condition — a
+ * System Admin needs the permission like any other role, so revoking a
+ * permission from a role takes effect for every holder of that role.
+ * `effective` is resolved lazily (only when a permission is required).
+ */
+export async function requirementSatisfied(
+  roleName: string | null | undefined,
+  req: CapabilityRequirement,
+  effective: () => Promise<ReadonlySet<string>> | ReadonlySet<string>,
+): Promise<boolean> {
+  const roles = req.roles ?? [];
+  const perms = req.permissions ?? [];
+  if (roles.length === 0 && perms.length === 0) return true;
+  if (roles.length > 0 && !(roleName && roles.includes(roleName))) return false;
+  if (perms.length === 0) return true;
+  const held = await effective();
+  return perms.some((p) => held.has(p));
 }
 
 export const TENANT_AGGREGATE_KEY = 'tw:tenant-aggregate-read';
@@ -363,14 +394,7 @@ export async function tenantRoleSatisfies(
   agencyId: string | null | undefined,
   req: CapabilityRequirement,
 ): Promise<boolean> {
-  const roles = req.roles ?? [];
-  const perms = req.permissions ?? [];
-  if (roles.length === 0 && perms.length === 0) return true;
-  if (t.roleName === 'System Admin') return true;
-  if (roles.includes(t.roleName)) return true;
-  if (perms.length === 0) return false;
-  const effective = await resolveEffectivePermissions(db, { roleId: t.roleId, roleSource: t.source, agencyId: agencyId ?? null });
-  return perms.some((p) => effective.has(p));
+  return requirementSatisfied(t.roleName, req, () => resolveEffectivePermissions(db, { roleId: t.roleId, roleSource: t.source, agencyId: agencyId ?? null }));
 }
 
 /**

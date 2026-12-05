@@ -71,12 +71,12 @@ const READ_ACTIONS: ReadonlySet<DocumentAction> = new Set(['read', 'download']);
 
 // Phase 1.1-C (REV-027) — action capabilities. Each rule mirrors the
 // @Roles + @RequirePermission pair of the route that performs the action
-// directly (RolesGuard OR-semantics: a listed built-in role, or one of the
-// permissions via role + agency override; "System Admin" is the guard's
-// universal role bypass). Evaluated in the SERVICE, so indirect paths
-// (employee views, contracts, compliance, recycle bin) are held to the same
-// document capability as the document routes. Reject is an outcome of
-// 'verify'. Unchanged role / permission semantics (no business decision).
+// directly. Evaluated in the SERVICE, so indirect paths (employee views,
+// contracts, compliance, recycle bin) are held to the same document
+// capability as the document routes. Reject is an outcome of 'verify'.
+// Phase 7A (BD-07, approved 2026-12-05): the RolesGuard rule applies — a
+// listed role AND one of the permissions; "System Admin" is no universal
+// bypass and needs the permission like any other role.
 const R_READ = ['System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Finance', 'Read Only'] as const;
 const R_CREATE = ['System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter'] as const;
 const R_UPDATE = ['System Admin', 'HR Manager', 'Compliance Officer'] as const;
@@ -86,9 +86,10 @@ export const DOCUMENT_ACTION_RULES: Readonly<Record<DocumentAction, { roles: rea
   upload:        { roles: R_CREATE, permissions: ['documents:create'] },
   renew:         { roles: R_CREATE, permissions: ['documents:create'] },
   verify:        { roles: R_UPDATE, permissions: ['documents:update'] },
-  // Phase 2 (BD-24): its own permission; only the guard's universal role
-  // (System Admin) besides it — HR / Compliance are NOT granted it by role.
-  'revert-verification': { roles: ['System Admin'], permissions: ['documents:revert-verification'] },
+  // Phase 2 (BD-24): its own permission and nothing else — no role list
+  // (BD-07: an empty role list means the permission alone decides; System
+  // Admin holds it through the seed, every other role only by explicit grant).
+  'revert-verification': { roles: [], permissions: ['documents:revert-verification'] },
   update:        { roles: R_UPDATE, permissions: ['documents:update'] },
   archive:       { roles: R_UPDATE, permissions: ['documents:update'] },
   unarchive:     { roles: R_UPDATE, permissions: ['documents:update'] },
@@ -108,12 +109,14 @@ export interface CallerCapabilities {
 
 /** Whether `caps` may perform `action` on a document of `entityType` (capability only; tenant is decided separately). */
 export function canPerform(caps: CallerCapabilities, action: DocumentAction, entityType?: string): boolean {
-  if (caps.role === 'System Admin') return true;
   const rule = DOCUMENT_ACTION_RULES[action];
-  const granted = rule.roles.includes(caps.role) || rule.permissions.some((p) => caps.permissions.has(p));
+  // BD-07: role listed AND permission held (requirementSatisfied, synchronous form).
+  const granted = (rule.roles.length === 0 || rule.roles.includes(caps.role)) && rule.permissions.some((p) => caps.permissions.has(p));
   if (granted) return action === 'link' ? canPerform(caps, 'read', entityType) : true;
-  // Attendance proof files: `attendance:read` reads ATTENDANCE-linked files only.
-  if (READ_ACTIONS.has(action) && entityType === 'ATTENDANCE' && caps.permissions.has('attendance:read')) return true;
+  // Attendance proof files: `attendance:read` reads ATTENDANCE-linked files
+  // only — still with a listed role (BD-07: the document routes list both
+  // permissions with the same roles).
+  if (READ_ACTIONS.has(action) && entityType === 'ATTENDANCE' && rule.roles.includes(caps.role) && caps.permissions.has('attendance:read')) return true;
   return false;
 }
 

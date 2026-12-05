@@ -137,7 +137,6 @@ export function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
   const user = ctxUser ?? localUser;
   const userRole = user?.role ?? '';
   const permissions = user?.permissions ?? [];
-  const isAdmin = userRole === 'System Admin';
 
   const viewerPaLevel = (user as any)?.platformAdmin?.level ?? 'NONE';
 
@@ -151,15 +150,15 @@ export function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
     // Role-based blocklist takes precedence — agency users must never see
     // internal-only items (e.g. Leads) even if their permission set allows it.
     if (item.hideForRoles && item.hideForRoles.includes(userRole)) return false;
-    if (item.anyPermission) return isAdmin || item.anyPermission.some((p) => permissions.includes(p));
+    // Phase 7A (BD-07): no role-name bypass; a listed role AND the permission.
+    if (item.anyPermission) return (!item.roles || item.roles.includes(userRole)) && item.anyPermission.some((p) => permissions.includes(p));
     if (!item.permission) {
       // No permission gate — respect the role allow-list when present so
       // entries like "Tenant Members" can be limited to System Admin.
       if (item.roles) return item.roles.includes(userRole);
       return true;
     }
-    if (isAdmin) return true;
-    if (item.roles && item.roles.includes(userRole)) return true;
+    if (item.roles && !item.roles.includes(userRole)) return false;
     return permissions.includes(item.permission);
   });
 

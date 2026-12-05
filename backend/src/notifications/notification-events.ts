@@ -292,7 +292,10 @@ export const NOTIF_EVENT_META: NotifEventMeta[] = [
   { key: NOTIF_EVENTS.SYSTEM_AUDIT_ALERT, type: 'SYSTEM', category: 'System',
     label: 'Audit alert',
     description: 'An audit-defined critical action was performed.',
-    requiredPermission: 'audit:read', defaultInApp: true, defaultEmail: true },
+    // Phase 7A (BD-07): 'audit:read' never existed in the permission catalogue
+    // (only the System Admin role-name bypass delivered this event). The audit
+    // log is gated by logs:read (GET /logs), so that is the permission required.
+    requiredPermission: 'logs:read', defaultInApp: true, defaultEmail: true },
   { key: NOTIF_EVENTS.SYSTEM_VERSION_UPDATED, type: 'SYSTEM', category: 'System',
     label: 'New version available',
     description: 'The platform was upgraded — release notes / version delta sent to every active user.',

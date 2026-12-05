@@ -136,7 +136,7 @@ export class AppointmentsService {
   private async permissions(caller: any, db: any = this.prisma): Promise<{ has: (p: string) => boolean }> {
     // Agency-side roles: no appointment capability in this release.
     if (APPOINTMENT_EXCLUDED_ROLES.includes(caller?.role)) return { has: () => false };
-    if (caller?.role === 'System Admin') return { has: () => true };
+    // Phase 7A (BD-07): no role-name shortcut — System Admin needs the permission too.
     const eff = await resolveEffectivePermissions(db, caller);
     return { has: (p: string) => eff.has(p) };
   }

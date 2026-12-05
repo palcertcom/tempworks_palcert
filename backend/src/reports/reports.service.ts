@@ -25,7 +25,7 @@ import {
   CreateReportDto, UpdateReportDto, RunReportDto, ExportFormat,
   ReportFilterDto, ReportColumnDto, ReportSortingDto,
 } from './dto/report.dto';
-import { sessionTenantRecordWhere, resolveEffectivePermissions } from '../auth/tenant-authority';
+import { sessionTenantRecordWhere, resolveEffectivePermissions, requirementSatisfied } from '../auth/tenant-authority';
 
 // ─── Phase 3 Reports Hardening — Phase A ──────────────────────────────────────
 // Limits enforced server-side regardless of what the client sends.
@@ -1528,16 +1528,25 @@ export class ReportsService {
 
   /**
    * Phase 3 (TW-007, approved decision 1.1): document figures on the mixed
-   * dashboard need the same authority as the document list (the list's role
-   * set or `documents:read` in the session tenant, as RolesGuard decides
-   * it); `reports:read` alone grants no confidential document counters.
+   * dashboard need the same authority as the document list (GET /documents:
+   * its role set AND `documents:read` in the session tenant, exactly as
+   * RolesGuard decides it since Phase 7A BD-07 — a listed role name alone no
+   * longer suffices, and revoking documents:read hides the figures);
+   * `reports:read` alone grants no confidential document counters.
    */
+  static readonly DOCUMENT_LIST_REQUIREMENT = {
+    roles: ['System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Finance', 'Read Only'],
+    permissions: ['documents:read'],
+  } as const;
+
   async canReadDocuments(user: any): Promise<boolean> {
     if (!user) return false;
-    const DOC_ROLES = ['System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Finance', 'Read Only'];
-    if (DOC_ROLES.includes(String(user.role ?? ''))) return true;
     try {
-      return (await resolveEffectivePermissions(this.prisma as any, user)).has('documents:read');
+      return await requirementSatisfied(
+        user.role,
+        { roles: [...ReportsService.DOCUMENT_LIST_REQUIREMENT.roles], permissions: [...ReportsService.DOCUMENT_LIST_REQUIREMENT.permissions] },
+        () => resolveEffectivePermissions(this.prisma as any, user),
+      );
     } catch {
       return false; // fail closed
     }

@@ -99,7 +99,7 @@ export class ProfileNotesService {
   /** Also used by note reminders (Phase 6, TW-019). */
   async assertCapability(caller: any, ownerType: string, action: NoteAction, db: any = this.prisma): Promise<void> {
     const permission = `${ownerModule(ownerType)}:${action}`;
-    if (caller?.role === 'System Admin') return;
+    // Phase 7A (BD-07): no role-name shortcut — System Admin needs the permission too.
     const effective = await resolveEffectivePermissions(db, caller);
     if (effective.has(permission)) return;
     throw new ForbiddenException({ code: 'NOTE.ACTION_NOT_PERMITTED', message: 'You are not permitted to perform this note action', params: { action } });

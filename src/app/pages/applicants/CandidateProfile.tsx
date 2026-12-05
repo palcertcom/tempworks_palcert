@@ -722,7 +722,7 @@ export function CandidateProfile() {
                 </div>
               </div>
 
-              {applicantData.approvalStatus === 'PENDING_APPROVAL' && (currentUser?.role === 'System Admin' || currentUser?.role === 'HR Manager') && (
+              {applicantData.approvalStatus === 'PENDING_APPROVAL' && (currentUser?.role === 'System Admin' || currentUser?.role === 'HR Manager') && can('applicants', 'approve') && (
                 <div className="mt-4 flex items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3">
                   <div className="flex-1 text-sm">
                     <p className="font-medium text-amber-900">{t('pages:applicants.profile.candidateApproval.pendingTitle')}</p>

@@ -199,10 +199,9 @@ export async function tenantAudience(db: Db, tenantId: string, req: AudienceRequ
     if (req.excludeRoles && tr.source !== 'none' && req.excludeRoles.includes(tr.roleName)) continue;
     if (req.requiredPermission) {
       if (tr.source === 'none') continue;
-      if (tr.roleName !== 'System Admin') {
-        const perms = await resolveEffectivePermissions(db, { id: u.id, roleId: tr.roleId, roleSource: tr.source, agencyId: u.agencyId });
-        if (!perms.has(req.requiredPermission)) continue;
-      }
+      // Phase 7A (BD-07): the permission is required of every role, System Admin included.
+      const perms = await resolveEffectivePermissions(db, { id: u.id, roleId: tr.roleId, roleSource: tr.source, agencyId: u.agencyId });
+      if (!perms.has(req.requiredPermission)) continue;
     }
     out.push(u.id);
   }

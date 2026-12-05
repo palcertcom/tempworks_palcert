@@ -184,8 +184,8 @@ export class WorkflowService {
     const userId: string | null = caller?.id ?? currentWorkflowPrincipal()?.userId ?? null;
     const adminTenants = await noteAdminTenants(this.legacyPrisma, userId);
     let includeProfileNotes = false;
-    if (caller?.role === 'System Admin') includeProfileNotes = true;
-    else if (caller) {
+    // Phase 7A (BD-07): applicants:read decides for every role, System Admin included.
+    if (caller) {
       const perms = await resolveEffectivePermissions(this.legacyPrisma as any, caller).catch(() => new Set<string>());
       includeProfileNotes = perms.has('applicants:read');
     }

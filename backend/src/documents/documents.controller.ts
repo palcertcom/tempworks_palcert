@@ -306,8 +306,11 @@ export class DocumentsController {
   // Phase 2 (BD-24): withdraw a verification decision (VERIFIED / REJECTED →
   // PENDING) with a mandatory reason. Its own permission; metadata updates
   // can never change the verification status.
+  // Phase 7A (BD-07 with BD-24): BD-24 defines this capability by its own
+  // permission alone ("authorized users"); under BD-07 a role list would make
+  // an explicit grant to any other role ineffective, so the route is
+  // permission-only — System Admin needs the grant like everyone else.
   @Post(':id/revert-verification')
-  @Roles('System Admin')
   @RequirePermission('documents:revert-verification')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Return a verified or rejected document to pending (reason required)' })

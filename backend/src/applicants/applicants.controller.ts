@@ -21,7 +21,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
-import { canReachTenantRecord, hasPlatformAuthority, platformLevelAtLeast, requireMutationTenant, resolveEffectivePermissions } from '../auth/tenant-authority';
+import { canReachTenantRecord, hasPlatformAuthority, platformLevelAtLeast, requireMutationTenant, requirementSatisfied, resolveEffectivePermissions } from '../auth/tenant-authority';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../common/storage/storage.service';
 import { imageNotFound, sendPersonalImage } from '../common/storage/personal-image';
@@ -253,8 +253,8 @@ export class ApplicantsController {
   @ApiOperation({ summary: 'Perform a bulk action on multiple applicants' })
   async bulkAction(@Body() dto: BulkActionDto, @CurrentUser() user: any) {
     // Phase 1.3 (REV-039, SEC-17): a bulk DELETE is a deletion. It needs what
-    // DELETE /applicants/:id needs (System Admin / HR Manager role or
-    // `applicants:delete`) and, for cross-tenant (platform) reach, a SUPER
+    // DELETE /applicants/:id needs (System Admin / HR Manager role AND
+    // `applicants:delete`, BD-07) and, for cross-tenant (platform) reach, a SUPER
     // PlatformAdmin — the POST method alone would only require OPERATOR.
     let caller = user;
     if (dto?.action === BulkActionType.DELETE) caller = await this.assertBulkDeleteAllowed(user);
@@ -276,9 +276,11 @@ export class ApplicantsController {
     }
     const denied = () => new ForbiddenException({ code: 'APPLICANT.BULK_DELETE_NOT_PERMITTED', message: 'You are not permitted to delete applicants' });
     if (!caller?.role) throw denied();
-    if (caller.role === 'System Admin' || caller.role === 'HR Manager') return caller;
-    const effective = await resolveEffectivePermissions(this.prisma, caller);
-    if (!effective.has('applicants:delete')) throw denied();
+    // Phase 7A (BD-07): the same rule as DELETE /applicants/:id — a listed
+    // role AND applicants:delete (no role-name shortcut).
+    const ok = await requirementSatisfied(caller.role, { roles: ['System Admin', 'HR Manager'], permissions: ['applicants:delete'] },
+      () => resolveEffectivePermissions(this.prisma, caller));
+    if (!ok) throw denied();
     return caller;
   }
 
