@@ -377,5 +377,22 @@
     "REQUIREMENT_NAME_AMBIGUOUS": "\"{{name}}\" matches more than one document type. Choose the document type from the list.",
     "REQUIREMENT_NAME_DELETED": "\"{{name}}\" is a deleted document type and cannot be required.",
     "REQUIREMENT_NAME_UNRESOLVED": "\"{{name}}\" is not a known document type. Choose the document type from the list."
+  },
+  "note_reminder": {
+    "NOT_FOUND": "The reminder was not found.",
+    "TIME_INVALID": "Enter a valid date and time.",
+    "TIME_NONEXISTENT": "This time does not exist on that day in Europe/Bratislava because the clocks go forward. Choose another time.",
+    "TIME_AMBIGUOUS": "This time occurs twice on that day in Europe/Bratislava because the clocks go back. Choose the first or the second occurrence.",
+    "TIME_IN_PAST": "The reminder time must be in the future.",
+    "TIME_TOO_FAR": "A reminder can be scheduled at most {{maxYears}} years ahead.",
+    "ASSIGNEE_INVALID": "Choose an active user as the assignee.",
+    "ASSIGNEE_NOT_AUTHORIZED": "The chosen user cannot see this note, so the reminder cannot be assigned to them.",
+    "TENANT_REQUIRED": "Reminders are available only for profiles that belong to an organisation.",
+    "NOT_PERMITTED": "You are not permitted to change this reminder.",
+    "ALREADY_CLOSED": "This reminder is already completed or cancelled.",
+    "CHANGED": "The reminder was changed by someone else. Reload and try again.",
+    "TOO_MANY": "This note already has the maximum of {{max}} open reminders.",
+    "NOTHING_TO_CHANGE": "Nothing was changed.",
+    "REASON_TOO_LONG": "The reason can have at most {{max}} characters."
   }
 }

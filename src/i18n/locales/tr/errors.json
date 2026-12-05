@@ -377,5 +377,22 @@
     "REQUIREMENT_NAME_AMBIGUOUS": "\"{{name}}\" birden fazla belge türüyle eşleşiyor. Belge türünü listeden seçin.",
     "REQUIREMENT_NAME_DELETED": "\"{{name}}\" silinmiş bir belge türüdür ve zorunlu tutulamaz.",
     "REQUIREMENT_NAME_UNRESOLVED": "\"{{name}}\" bilinen bir belge türü değil. Belge türünü listeden seçin."
+  },
+  "note_reminder": {
+    "NOT_FOUND": "Hatırlatıcı bulunamadı.",
+    "TIME_INVALID": "Geçerli bir tarih ve saat girin.",
+    "TIME_NONEXISTENT": "Saatler ileri alındığı için bu saat o gün Europe/Bratislava saatinde yoktur. Başka bir saat seçin.",
+    "TIME_AMBIGUOUS": "Saatler geri alındığı için bu saat o gün Europe/Bratislava saatinde iki kez yaşanır. İlkini veya ikincisini seçin.",
+    "TIME_IN_PAST": "Hatırlatma zamanı gelecekte olmalıdır.",
+    "TIME_TOO_FAR": "Bir hatırlatıcı en fazla {{maxYears}} yıl sonrası için planlanabilir.",
+    "ASSIGNEE_INVALID": "Sorumlu kişi olarak aktif bir kullanıcı seçin.",
+    "ASSIGNEE_NOT_AUTHORIZED": "Seçilen kullanıcı bu notu göremediği için hatırlatıcı ona atanamaz.",
+    "TENANT_REQUIRED": "Hatırlatıcılar yalnızca bir kuruluşa ait profiller için kullanılabilir.",
+    "NOT_PERMITTED": "Bu hatırlatıcıyı değiştirme yetkiniz yok.",
+    "ALREADY_CLOSED": "Bu hatırlatıcı zaten tamamlandı veya iptal edildi.",
+    "CHANGED": "Hatırlatıcı başka biri tarafından değiştirildi. Yeniden yükleyip tekrar deneyin.",
+    "TOO_MANY": "Bu notta zaten en fazla {{max}} açık hatırlatıcı var.",
+    "NOTHING_TO_CHANGE": "Hiçbir şey değiştirilmedi.",
+    "REASON_TOO_LONG": "Neden en fazla {{max}} karakter olabilir."
   }
 }

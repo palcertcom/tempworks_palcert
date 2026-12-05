@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import {
-  profileNotesApi, workflowApi, NOTE_CATEGORIES, NOTE_PRIORITIES, NOTE_STATUSES,
-  type ProfileNote, type ProfileNoteOwner, type ProfileNoteCategory,
+  profileNotesApi, noteRemindersApi, workflowApi, NOTE_CATEGORIES, NOTE_PRIORITIES, NOTE_STATUSES,
+  type NoteReminder, type ProfileNote, type ProfileNoteOwner, type ProfileNoteCategory,
   type ProfileNotePriority, type ProfileNoteStatus,
 } from '../../services/api';
 import { openProtectedFileOrToast } from '../../services/protectedFiles';
@@ -19,6 +19,7 @@ import {
   Plus, Paperclip, Trash2, Pencil, ChevronDown, ChevronUp, X, Download, Lock, GitBranch,
 } from 'lucide-react';
 import { Switch } from '../ui/switch';
+import { NoteReminders } from './NoteReminders';
 
 const PRIORITY_STYLES: Record<ProfileNotePriority, string> = {
   LOW:      'bg-slate-100 text-slate-700 border-slate-200',
@@ -68,6 +69,8 @@ function humanFileSize(bytes: number): string {
 export function ProfileNotesList({ ownerType, ownerId, canWrite = true }: Props) {
   const { t } = useTranslation('pages');
   const [notes, setNotes] = useState<ProfileNote[]>([]);
+  // Phase 6 (TW-019): reminders of the notes of this profile, by note.
+  const [reminders, setReminders] = useState<NoteReminder[]>([]);
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
@@ -90,12 +93,27 @@ export function ProfileNotesList({ ownerType, ownerId, canWrite = true }: Props)
     try {
       const rows = await profileNotesApi.list(ownerType, ownerId);
       setNotes(rows ?? []);
+      void refreshReminders();
     } catch {
       toast.error('Failed to load notes');
     } finally {
       setLoading(false);
     }
   };
+
+  const refreshReminders = async () => {
+    try {
+      setReminders((await noteRemindersApi.listForOwner(ownerType, ownerId)) ?? []);
+    } catch {
+      setReminders([]);
+    }
+  };
+
+  const remindersByNote = useMemo(() => {
+    const m = new Map<string, NoteReminder[]>();
+    for (const r of reminders) m.set(r.noteId, [...(m.get(r.noteId) ?? []), r]);
+    return m;
+  }, [reminders]);
 
   useEffect(() => { refresh(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [ownerType, ownerId]);
 
@@ -319,6 +337,14 @@ export function ProfileNotesList({ ownerType, ownerId, canWrite = true }: Props)
                         <Trash2 className="w-3 h-3 me-1" /> Delete
                       </Button>
                     </div>
+                  )}
+                  {!note.legacyStageNote && (
+                    <NoteReminders
+                      noteId={note.id}
+                      reminders={remindersByNote.get(note.id) ?? []}
+                      canCreate={canWrite}
+                      onChanged={refreshReminders}
+                    />
                   )}
                   {canWrite && note.legacyStageNote && (
                     <p className="text-xs text-muted-foreground mt-1" data-testid="note-legacy-readonly">{t('profileNotes.legacyReadOnly')}</p>

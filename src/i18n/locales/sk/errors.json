@@ -377,5 +377,22 @@
     "REQUIREMENT_NAME_AMBIGUOUS": "\"{{name}}\" zodpovedá viac ako jednému typu dokumentu. Vyberte typ dokumentu zo zoznamu.",
     "REQUIREMENT_NAME_DELETED": "\"{{name}}\" je odstránený typ dokumentu a nemožno ho vyžadovať.",
     "REQUIREMENT_NAME_UNRESOLVED": "\"{{name}}\" nie je známy typ dokumentu. Vyberte typ dokumentu zo zoznamu."
+  },
+  "note_reminder": {
+    "NOT_FOUND": "Pripomienka sa nenašla.",
+    "TIME_INVALID": "Zadajte platný dátum a čas.",
+    "TIME_NONEXISTENT": "Tento čas v daný deň v Europe/Bratislava neexistuje, pretože sa hodiny posúvajú dopredu. Vyberte iný čas.",
+    "TIME_AMBIGUOUS": "Tento čas sa v daný deň v Europe/Bratislava vyskytuje dvakrát, pretože sa hodiny posúvajú späť. Vyberte prvý alebo druhý výskyt.",
+    "TIME_IN_PAST": "Čas pripomienky musí byť v budúcnosti.",
+    "TIME_TOO_FAR": "Pripomienku možno naplánovať najviac {{maxYears}} roky vopred.",
+    "ASSIGNEE_INVALID": "Ako zodpovednú osobu vyberte aktívneho používateľa.",
+    "ASSIGNEE_NOT_AUTHORIZED": "Vybraný používateľ túto poznámku nevidí, preto mu pripomienku nemožno prideliť.",
+    "TENANT_REQUIRED": "Pripomienky sú dostupné len pre profily, ktoré patria organizácii.",
+    "NOT_PERMITTED": "Nemáte oprávnenie meniť túto pripomienku.",
+    "ALREADY_CLOSED": "Táto pripomienka je už dokončená alebo zrušená.",
+    "CHANGED": "Pripomienku zmenil niekto iný. Obnovte stránku a skúste to znova.",
+    "TOO_MANY": "Táto poznámka už má maximálny počet {{max}} otvorených pripomienok.",
+    "NOTHING_TO_CHANGE": "Nič sa nezmenilo.",
+    "REASON_TOO_LONG": "Dôvod môže mať najviac {{max}} znakov."
   }
 }

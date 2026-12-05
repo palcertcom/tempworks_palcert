@@ -2942,3 +2942,56 @@ export const profileNotesApi = {
   removeAttachment: (attachmentId: string) =>
     apiFetch<{ ok: true }>(`/profile-notes/attachments/${attachmentId}`, { method: 'DELETE' }),
 };
+
+/** Phase 6 (TW-019 / BD-34): a note reminder — one assignee, one Europe/Bratislava date and time. */
+export type NoteReminderStatus = 'SCHEDULED' | 'COMPLETED' | 'CANCELLED';
+export interface NoteReminderUser { id: string; firstName?: string | null; lastName?: string | null }
+export interface NoteReminder {
+  id: string;
+  noteId: string;
+  status: NoteReminderStatus;
+  version: number;
+  remindAt: string;
+  localDate: string;
+  localTime: string;
+  timeZone: string;
+  assignee: NoteReminderUser | null;
+  createdBy: NoteReminderUser | null;
+  createdAt: string;
+  updatedAt: string;
+  deliveredAt: string | null;
+  suppressedAt: string | null;
+  suppressedReason: string | null;
+  completedAt: string | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+  overdue: boolean;
+  canManage: boolean;
+  canComplete: boolean;
+}
+export interface NoteReminderEvent {
+  id: string;
+  action: 'CREATED' | 'RESCHEDULED' | 'REASSIGNED' | 'COMPLETED' | 'CANCELLED' | 'DISPATCHED' | 'SUPPRESSED';
+  version: number;
+  createdAt: string;
+  actor: NoteReminderUser | null;
+  details: Record<string, any> | null;
+}
+export type ReminderDisambiguation = 'EARLIER' | 'LATER';
+
+export const noteRemindersApi = {
+  listForOwner: (ownerType: ProfileNoteOwner, ownerId: string) =>
+    apiFetch<NoteReminder[]>(`/profile-notes/reminders?ownerType=${encodeURIComponent(ownerType)}&ownerId=${encodeURIComponent(ownerId)}`),
+  assignees: (noteId: string) =>
+    apiFetch<NoteReminderUser[]>(`/profile-notes/${encodeURIComponent(noteId)}/reminder-assignees`),
+  create: (noteId: string, data: { assigneeId: string; date: string; time: string; disambiguation?: ReminderDisambiguation }) =>
+    apiFetch<NoteReminder>(`/profile-notes/${encodeURIComponent(noteId)}/reminders`, { method: 'POST', body: JSON.stringify(data) }),
+  update: (id: string, data: { assigneeId?: string; date?: string; time?: string; disambiguation?: ReminderDisambiguation; version?: number }) =>
+    apiFetch<NoteReminder>(`/profile-notes/reminders/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  complete: (id: string, version?: number) =>
+    apiFetch<NoteReminder>(`/profile-notes/reminders/${encodeURIComponent(id)}/complete`, { method: 'POST', body: JSON.stringify({ version }) }),
+  cancel: (id: string, data: { reason?: string; version?: number }) =>
+    apiFetch<NoteReminder>(`/profile-notes/reminders/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: JSON.stringify(data) }),
+  history: (id: string) =>
+    apiFetch<NoteReminderEvent[]>(`/profile-notes/reminders/${encodeURIComponent(id)}/history`),
+};
