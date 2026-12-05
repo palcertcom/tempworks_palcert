@@ -1,0 +1,203 @@
+{
+  "startedAt": "2026-12-05T17:02:18.784Z",
+  "checks": [
+    {
+      "id": "C10",
+      "title": "backup archive is not publicly exposed",
+      "outcome": "PASS",
+      "evidence": {
+        "localArchiveMode": "600",
+        "backupDirMode": "700",
+        "offsiteAnonymousGet": 403,
+        "offsiteAcl": "private",
+        "offsiteChecksumVerified": true
+      }
+    },
+    {
+      "id": "C1",
+      "title": "database rows and relationships preserved",
+      "outcome": "PASS",
+      "evidence": {
+        "tablesCompared": 99,
+        "tablesDiffering": [],
+        "foreignKeys": {
+          "source": "142/0",
+          "restored": "142/0"
+        }
+      }
+    },
+    {
+      "id": "C2",
+      "title": "file bytes and checksums preserved",
+      "outcome": "PASS",
+      "evidence": {
+        "objects": 5,
+        "restored": 5,
+        "differing": []
+      }
+    },
+    {
+      "id": "C3",
+      "title": "anonymous access to restored confidential documents denied",
+      "outcome": "PASS",
+      "evidence": {
+        "confidential": [
+          {
+            "key": "documents/EMPLOYEE/<uuid>/Passport/b007cd5d-4efa-47e9-8155-0d5b1d68c06a.pdf",
+            "anonymous": 403,
+            "acl": "private"
+          },
+          {
+            "key": "documents/drill-historical-public-97f109ab.pdf",
+            "anonymous": 403,
+            "acl": "private"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C4",
+      "title": "anonymous access to restored personal images denied",
+      "outcome": "PASS",
+      "evidence": {
+        "key": "users/<uuid>/avatars/<uuid>.png",
+        "anonymous": 403,
+        "acl": "private"
+      }
+    },
+    {
+      "id": "C7",
+      "title": "approved public logo remains anonymously accessible",
+      "outcome": "PASS",
+      "evidence": {
+        "key": "tenants/<uuid>/branding/<uuid>.png",
+        "anonymous": 200,
+        "acl": "public"
+      }
+    },
+    {
+      "id": "C8",
+      "title": "unknown object restored privately; historical public confidential object restored private",
+      "outcome": "PASS",
+      "evidence": {
+        "unknown": {
+          "anonymous": 403,
+          "acl": "private"
+        },
+        "historicalPublicConfidential": {
+          "sourceAnonymousBefore": 200,
+          "restoredAnonymous": 403,
+          "restoredAcl": "private"
+        }
+      }
+    },
+    {
+      "id": "C5",
+      "title": "authorized protected-file retrieval succeeds",
+      "outcome": "PASS",
+      "evidence": {
+        "document": {
+          "status": 200,
+          "bytesMatch": true
+        },
+        "avatar": {
+          "status": 200,
+          "bytesMatch": true
+        }
+      }
+    },
+    {
+      "id": "C6",
+      "title": "cross-tenant retrieval denied",
+      "outcome": "PASS",
+      "evidence": {
+        "tenantBDocument": 404,
+        "tenantBAvatar": 404,
+        "anonymousApi": 401,
+        "bytesOrLocatorInDenials": false
+      }
+    },
+    {
+      "id": "C9",
+      "title": "restore failure is not reported as success; ambiguous or unsafe restores refused",
+      "outcome": "PASS",
+      "evidence": {
+        "injectedObjectFault": {
+          "exit": 1,
+          "reportedOk": false,
+          "message": "object-storage restore FAILED (database restored, objects incomplete — re-run the restore): [spaces-sync] object restore FAILED at 5/5 (users/840cdbc6-e390-481d-8db9-61ee90b94227/avatars/c28bbd06-865f-4b90-866a-02b890d89"
+        },
+        "noTargetBucket": {
+          "exit": 1,
+          "databaseCreated": false
+        },
+        "targetMismatch": {
+          "exit": 1
+        },
+        "nonLoopbackEndpointInLocalMode": {
+          "exit": 1
+        },
+        "unsafeArchive": {
+          "exit": 1,
+          "fileEscaped": false
+        }
+      }
+    }
+  ],
+  "control": {
+    "description": "pre-Phase-7A spaces-sync.mjs upload (commit eff19b7) on the same package",
+    "confidentialAnonymousGet": 200,
+    "detectsRR01": true
+  },
+  "steps": [
+    "work dir <tmp>/tw-secure-restore-Hw75DC",
+    "throwaway PostgreSQL on 127.0.0.1:43811",
+    "source database = copy of the synthetic security fixture",
+    "ACL-enforcing S3 simulator on http://127.0.0.1:33417",
+    "backup archive <work>/backups/tempworks-dr_2026-12-05T17-02-25Z_33688958.tar.gz",
+    "restore OK (recovery bucket had 0 objects before)"
+  ],
+  "notes": [
+    "source copy: 3 fixture document row(s) with deliberately dangling file references removed before the backup",
+    "before backup, the historical confidential object is anonymously readable in the SOURCE bucket: HTTP 200 (simulated pre-Phase-1 history)"
+  ],
+  "objects": {
+    "total": 5,
+    "confidential": "documents/EMPLOYEE/02dd8f48-16a4-49f9-8df1-3f73b139aa5c/Passport/b007cd5d-4efa-47e9-8155-0d5b1d68c06a.pdf",
+    "personalImage": "users/840cdbc6-e390-481d-8db9-61ee90b94227/avatars/c28bbd06-865f-4b90-866a-02b890d89b6c.png",
+    "publicAsset": "tenants/eec07036-84a9-400a-89dd-2edc367bcaf1/branding/d86b63c9-3408-4137-bdae-0b1f309472cf.png",
+    "unknown": "misc/drill-unknown-object.bin",
+    "historicalPublicConfidential": "documents/drill-historical-public-97f109ab.pdf"
+  },
+  "backup": {
+    "exit": 0,
+    "recoverability": "COMPLETE",
+    "referenced": 79,
+    "missingReferences": 0,
+    "missingSample": [],
+    "capturedObjects": 5
+  },
+  "restoreLogTail": [
+    "✓ dump is a readable custom-format archive (737 TOC entries, 200 table defs)",
+    "✓ integrity: every component and file matches its checksum",
+    "✓ recoverability COMPLETE: all DB-referenced files and database prerequisites captured",
+    "✓ prerequisites met on target: required roles, extensions",
+    "     [spaces-sync] restored 5/5 object(s) to rec-uploads with class ACLs (confidential 3, personal-image 1, public-asset 1)",
+    "remapping storage URLs: http://127.0.0.1:33417/src-uploads/… → http://127.0.0.1:33417/rec-uploads/…",
+    "     NOTICE:  storage URL remap: 5 row(s) updated",
+    "✓ storage URL remap complete — no document references the old storage.",
+    "✓ catalog reconstructed: package registered as COMPLETED + VERIFIED + RESTORE-TESTED.",
+    "✓ all 100 tables present after restore",
+    "✓ database owned by postgres; it can create objects in schema public (future migrations work)",
+    "RESTORE OK — database + uploads restored and verified on target."
+  ],
+  "egressAttempts": 0,
+  "finishedAt": "2026-12-05T17:02:56.400Z",
+  "summary": {
+    "checks": 10,
+    "pass": 10,
+    "fail": 0,
+    "error": false,
+    "controlDetectsRR01": true
+  }
+}
