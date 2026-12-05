@@ -1,0 +1,106 @@
+// Phase 5 (REV-065) — what each guarded migration creates, which pre-existing
+// tables it touches (their pre-existing rows must be unchanged), and its
+// row-level preflight. The exact expected definitions are in
+// expected/<name>.json, captured from a validated apply on a disposable
+// p<N>_val_* database (scripts/saas/migrate/executor-selftest.mjs --capture)
+// and reviewed before being committed.
+import { runPreflight as phase4Preflight } from '../phase4/phase4-preflight.mjs';
+
+const p4 = (name) => async (c) => (await phase4Preflight(c)).migrations[name].blockers;
+
+async function one(c, sql, params = []) { return (await c.query(sql, params)).rows[0]; }
+async function tableExists(c, t) {
+  return (await c.query(`SELECT 1 FROM pg_class WHERE relname = $1 AND relkind IN ('r','p') AND relnamespace = current_schema()::regnamespace`, [t])).rowCount > 0;
+}
+async function columnExists(c, t, k) {
+  return (await c.query(`SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1 AND column_name = $2`, [t, k])).rowCount > 0;
+}
+
+export const MANIFEST = {
+  saas_tw006_contract_termination_document: {
+    touches: ['employment_contracts'],
+    objects: {
+      columns: [['employment_contracts', 'terminationDocumentId']],
+      indexes: ['employment_contracts_terminationDocumentId_key'],
+      constraints: [['employment_contracts', 'employment_contracts_terminationDocumentId_fkey'], ['employment_contracts', 'employment_contracts_termination_not_contract_doc_chk']],
+    },
+    preflight: p4('saas_tw006_contract_termination_document'),
+  },
+  saas_bd32_unified_profile_notes: {
+    touches: ['profile_notes', 'profile_note_attachments'],
+    objects: {
+      columns: ['deletedById', 'isPrivate', 'sourceType', 'sourceStageNoteId', 'workflowAssignmentId', 'workflowProgressId', 'workflowStageId', 'workflowStageName', 'originalOwnerType', 'originalOwnerId']
+        .map((k) => ['profile_notes', k]).concat([['profile_note_attachments', 'deletedAt'], ['profile_note_attachments', 'deletedById']]),
+      indexes: ['profile_notes_sourceStageNoteId_key', 'profile_notes_workflowProgressId_idx', 'profile_notes_originalOwnerType_originalOwnerId_idx'],
+      constraints: [['profile_notes', 'profile_notes_source_type_chk'], ['profile_notes', 'profile_notes_stage_source_chk'], ['profile_notes', 'profile_notes_original_owner_chk']],
+    },
+    preflight: p4('saas_bd32_unified_profile_notes'),
+  },
+  saas_tw005_document_procurement: {
+    touches: [],
+    objects: {
+      tables: ['document_procurements'],
+      enums: ['DocumentProcurementStatus'],
+      indexes: ['document_procurements_ownerType_ownerId_documentTypeId_key', 'document_procurements_tenantId_idx'],
+      constraints: [['document_procurements', 'document_procurements_documentTypeId_fkey'], ['document_procurements', 'document_procurements_owner_type_chk']],
+    },
+    preflight: p4('saas_tw005_document_procurement'),
+  },
+
+  // ── Phase 5 (P5-NOTIFICATION-SCHEMA) ──────────────────────────────────────
+  saas_tw023_document_notification_mute: {
+    touches: ['documents'],
+    objects: {
+      columns: [['documents', 'notificationsMutedAt'], ['documents', 'notificationsMutedById'], ['documents', 'notificationsMuteReason']],
+      indexes: ['documents_notificationsMutedAt_idx'],
+      constraints: [['documents', 'documents_notification_mute_chk']],
+    },
+    async preflight(c) {
+      const blockers = [];
+      if (!(await tableExists(c, 'documents'))) blockers.push({ code: 'TABLE_MISSING', object: 'documents' });
+      return blockers;
+    },
+  },
+  saas_tw022_expiry_reminder_intervals: {
+    touches: ['document_types', 'system_settings'],
+    objects: {
+      columns: [['document_types', 'expiryReminderDays']],
+      constraints: [['document_types', 'document_types_expiry_reminder_days_chk']],
+    },
+    async preflight(c) {
+      const blockers = [];
+      if (!(await tableExists(c, 'document_types'))) blockers.push({ code: 'TABLE_MISSING', object: 'document_types' });
+      // A stored global default must already satisfy the BD-37 rule (it is validated, never rewritten).
+      if (await tableExists(c, 'system_settings')) {
+        const r = await one(c, `SELECT value FROM system_settings WHERE key = 'notifications.expiryReminderDays'`);
+        if (r) {
+          let ok = false;
+          try { const v = JSON.parse(r.value); ok = Array.isArray(v) && v.length >= 1 && v.length <= 6 && v.every((n) => Number.isInteger(n) && n >= 1 && n <= 365) && new Set(v).size === v.length; } catch { ok = false; }
+          if (!ok) blockers.push({ code: 'GLOBAL_REMINDER_DAYS_INVALID', object: 'system_settings[notifications.expiryReminderDays]' });
+        }
+      }
+      return blockers;
+    },
+  },
+  saas_tw021_notification_delivery_controls: {
+    touches: ['notification_email_outbox'],
+    objects: {
+      columns: ['notBefore', 'deferredReason', 'documentId', 'eventClass', 'claimedAt', 'claimToken']
+        .map((k) => ['notification_email_outbox', k]),
+      tables: ['notification_dedup_ledger'],
+      indexes: ['notification_email_outbox_status_notBefore_idx', 'notification_dedup_ledger_key', 'notification_dedup_ledger_documentId_idx'],
+      constraints: [['notification_email_outbox', 'notification_email_outbox_deferral_chk'], ['notification_dedup_ledger', 'notification_dedup_ledger_channel_chk']],
+    },
+    async preflight(c) {
+      const blockers = [];
+      // The outbox is created by the application's existing boot DDL; on a
+      // database where it exists its status values must be the known ones.
+      if (await tableExists(c, 'notification_email_outbox') && await columnExists(c, 'notification_email_outbox', 'status')) {
+        const r = await one(c, `SELECT count(*)::int n FROM notification_email_outbox
+                                 WHERE status NOT IN ('PENDING','SENDING','SENT','FAILED','CANCELLED','SKIPPED_DIGEST')`);
+        if (r.n) blockers.push({ code: 'OUTBOX_UNKNOWN_STATUS', count: r.n });
+      }
+      return blockers;
+    },
+  },
+};

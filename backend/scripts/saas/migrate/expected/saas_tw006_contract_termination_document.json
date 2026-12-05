@@ -1,0 +1,25 @@
+{
+  "columns": {
+    "employment_contracts.terminationDocumentId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    }
+  },
+  "tables": {},
+  "indexes": {
+    "employment_contracts_terminationDocumentId_key": "employment_contracts:CREATE UNIQUE INDEX \"employment_contracts_terminationDocumentId_key\" ON employment_contracts USING btree (\"terminationDocumentId\")"
+  },
+  "constraints": {
+    "employment_contracts.employment_contracts_terminationDocumentId_fkey": [
+      "employment_contracts:f:FOREIGN KEY (\"terminationDocumentId\") REFERENCES documents(id) ON UPDATE CASCADE ON DELETE SET NULL"
+    ],
+    "employment_contracts.employment_contracts_termination_not_contract_doc_chk": [
+      "employment_contracts:c:CHECK (((\"terminationDocumentId\" IS NULL) OR (\"documentId\" IS NULL) OR (\"terminationDocumentId\" <> \"documentId\")))"
+    ]
+  },
+  "enums": {}
+}

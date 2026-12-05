@@ -18,6 +18,9 @@
 //   U2  upgrade, "db push" shape: same, and the resulting catalog of the
 //       touched tables is identical to U1's
 //   I1  idempotency: a second run of all three changes nothing
+//   R2  (Phase 5, REV-064) the BD-32 recovery script refuses without the
+//       maintenance confirmation and whenever BD-32 data (privacy,
+//       provenance, soft-deleted attachments) exists; nothing changes
 //   R1  recovery: the three down scripts (reverse order) return the catalog
 //       to its pre-migration state without touching pre-existing rows;
 //       re-applying gives the migrated catalog again
@@ -336,8 +339,33 @@ async function main() {
         const r2 = await applyAll(c);
         const s2 = { cat: await catalog(c), rows: await rowsHash(c, oldCols) };
         check('I1', 'second run of all three succeeds and changes nothing (catalog + rows)', allOk(r1) && allOk(r2) && same(s1, s2), { r2 });
+        // Phase 5 (REV-064): the BD-32 recovery script is guarded.
+        // R2 — without the maintenance confirmation it refuses and changes nothing.
+        {
+          const before = { cat: await catalog(c), rows: await rowsHash(c, oldCols) };
+          const r = await apply(c, DOWN[MIGRATIONS[1]]);
+          const after = { cat: await catalog(c), rows: await rowsHash(c, oldCols) };
+          check('R2', 'BD-32 recovery without maintenance confirmation is refused (BD32_RECOVERY_REFUSED) and changes nothing',
+            !r.ok && /BD32_RECOVERY_REFUSED: maintenance not confirmed/.test(r.message) && same(before, after), r);
+        }
+        // R2 — with BD-32 data present (a private note) it refuses even when confirmed.
+        {
+          await c.query(`SET tempworks.recovery_confirmed = 'saas_bd32_unified_profile_notes'`);
+          await c.query(`UPDATE profile_notes SET "isPrivate" = true WHERE id = $1`, [ID('N1')]);
+          const before = { cat: await catalog(c), rows: await rowsHash(c, oldCols) };
+          const r = await apply(c, DOWN[MIGRATIONS[1]]);
+          const after = { cat: await catalog(c), rows: await rowsHash(c, oldCols) };
+          check('R2', 'BD-32 recovery with a private note present is refused (privacy is never dropped) and changes nothing',
+            !r.ok && /BD32_RECOVERY_REFUSED: BD-32 data present \(private=1/.test(r.message) && same(before, after), r);
+          await c.query(`UPDATE profile_notes SET "isPrivate" = false WHERE id = $1`, [ID('N1')]);
+          await c.query(`UPDATE profile_note_attachments SET "deletedAt" = now() WHERE id = $1`, [ID('NA1')]);
+          const r2 = await apply(c, DOWN[MIGRATIONS[1]]);
+          check('R2', 'BD-32 recovery with a soft-deleted attachment present is refused', !r2.ok && /soft-deleted attachments present/.test(r2.message), r2);
+          await c.query(`UPDATE profile_note_attachments SET "deletedAt" = NULL WHERE id = $1`, [ID('NA1')]);
+        }
         const downs = {};
         for (const m of [...MIGRATIONS].reverse()) downs[m] = await apply(c, DOWN[m]);
+        await c.query(`RESET tempworks.recovery_confirmed`);
         const s3 = { cat: await catalog(c), rows: await rowsHash(c, oldCols) };
         check('R1', 'three recovery scripts run (reverse order)', allOk(downs), downs);
         check('R1', 'catalog back to the pre-migration state (columns, indexes, constraints, enums)', same(s3.cat, cat0), { diff: { columns: diff(cat0.columns, s3.cat.columns), indexes: diff(cat0.indexes, s3.cat.indexes), constraints: diff(cat0.constraints, s3.cat.constraints) } });
