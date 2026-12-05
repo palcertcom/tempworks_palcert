@@ -1,0 +1,267 @@
+{
+  "phase": "4",
+  "kind": "browser acceptance (real Chromium via Playwright against the locally built backend + Vite production build, synthetic fixture tenants only)",
+  "script": "backend/test/browser/phase4-acceptance.mjs",
+  "fixture": "backend/test/browser/serve-fixture.mjs (disposable loopback PostgreSQL, NODE_ENV=production)",
+  "runAtCodeHead": "f23e99ab4bce0a20276e18a79db58dbf02c73c50",
+  "note": "This is a single complete run of all 19 checks with the committed script. Each check drives the UI by clicks/typing; HTTP calls are only used for synthetic fixture setup and for the explicit server-side refusal assertions noted in each check.",
+  "summary": {
+    "total": 19,
+    "pass": 19,
+    "fail": 0
+  },
+  "screenshots": [
+    "p4-01-board-missing.png",
+    "p4-01-stage-missing.png",
+    "p4-02-stage-applied.png",
+    "p4-03-stage-pending.png",
+    "p4-04-board-verified.png",
+    "p4-04-stage-verified.png",
+    "p4-05-board-completed.png",
+    "p4-06-board-approval-row.png",
+    "p4-06-profile-refused.png",
+    "p4-07-board-latest3.png",
+    "p4-08-view-all.png",
+    "p4-09-admin-sees-private.png",
+    "p4-09-other-member-view-all.png",
+    "p4-10-add-note.png",
+    "p4-10-profile-edited.png",
+    "p4-11-attachment-opened.png",
+    "p4-12-candidate-notes.png",
+    "p4-12-promoted.png",
+    "p4-13-convert-dialog.png",
+    "p4-13-employee-profile.png",
+    "p4-14-nationality-required.png",
+    "p4-15-employee-notes.png",
+    "p4-15-other-member-notes.png",
+    "p4-16-contract-and-termination.png",
+    "p4-17-employee-lock.png",
+    "p4-17-tenant-b-unlocked.png",
+    "p4-17-tenant-wide-lock.png",
+    "p4-18-attachment-popover.png",
+    "p4-18-back-on-sheet.png",
+    "p4-18-document-page.png",
+    "p4-19-ar-board.png",
+    "p4-19-ar-requirements.png",
+    "p4-19-ar-view-all.png"
+  ],
+  "checks": [
+    {
+      "id": "P4BR-01-MISSING",
+      "title": "badge red; Complete disabled; 2 requirements, both MISSING (Not provided)",
+      "outcome": "PASS",
+      "observed": {
+        "tone": "red",
+        "disabled": true,
+        "st": [
+          {
+            "state": "MISSING",
+            "text": "P4 Browser Passport zo973 Missing Stage: P4B Documents Procurement Not tracked Requested Applied In progress Received (not verified) Cancelled"
+          },
+          {
+            "state": "MISSING",
+            "text": "P4 Browser Medical zo973 Missing Stage: P4B Documents Procurement Not tracked Requested Applied In progress Received (not verified) Cancelled"
+          }
+        ]
+      }
+    },
+    {
+      "id": "P4BR-02-APPLIED",
+      "title": "badge red; passport requirement MISSING with procurement APPLIED",
+      "outcome": "PASS",
+      "observed": {
+        "tone": "red",
+        "state": "MISSING",
+        "proc": "APPLIED"
+      }
+    },
+    {
+      "id": "P4BR-03-PENDING",
+      "title": "badge amber; Complete disabled; both IN_REVIEW",
+      "outcome": "PASS",
+      "observed": {
+        "tone": "amber",
+        "disabled": true,
+        "st": [
+          {
+            "state": "IN_REVIEW",
+            "text": "P4 Browser Passport zo973 In review Stage: P4B Documents Procurement Not tracked Requested Applied In progress Received (not verified) Cancelled"
+          },
+          {
+            "state": "IN_REVIEW",
+            "text": "P4 Browser Medical zo973 In review Stage: P4B Documents Procurement Not tracked Requested Applied In progress Received (not verified) Cancelled"
+          }
+        ]
+      }
+    },
+    {
+      "id": "P4BR-04-VERIFIED",
+      "title": "badge green; Complete enabled; both SATISFIED",
+      "outcome": "PASS",
+      "observed": {
+        "tone": "green",
+        "enabled": true,
+        "st": [
+          {
+            "state": "SATISFIED",
+            "text": "P4 Browser Passport zo973 Verified Stage: P4B Documents"
+          },
+          {
+            "state": "SATISFIED",
+            "text": "P4 Browser Medical zo973 Verified Stage: P4B Documents"
+          }
+        ]
+      }
+    },
+    {
+      "id": "P4BR-05-COMPLETE",
+      "title": "Viktor now in P4B Interview (DB + row); Mira still in P4B Documents",
+      "outcome": "PASS",
+      "observed": {
+        "after": "P4B Interview",
+        "shown": true,
+        "afterMiss": "P4B Documents"
+      }
+    },
+    {
+      "id": "P4BR-06-NO-APPROVERS",
+      "title": "board row: no Complete button, link to the stage page; profile move refused with \"no eligible approvers\" message; candidate still in P4B Approval",
+      "outcome": "PASS",
+      "observed": {
+        "hasComplete": 0,
+        "approvalLink": 1,
+        "toast": "Stage \"P4B Approval\" requires approval but has no eligible approver; it cannot be completed until an approver is configured.",
+        "st": "P4B Approval"
+      }
+    },
+    {
+      "id": "P4BR-07-LATEST3",
+      "title": "author sees 3 notes: private 6, 5, 4 (newest first)",
+      "outcome": "PASS",
+      "observed": {
+        "notes": [
+          "Fixture U_A_HR · 12/5/26, 5:45 AM Stage: P4B Interview Private P4B private note 6",
+          "Fixture U_A_HR · 12/5/26, 5:45 AM Stage: P4B Interview P4B note 5",
+          "Fixture U_A_HR · 12/5/26, 5:45 AM Stage: P4B Interview P4B note 4"
+        ]
+      }
+    },
+    {
+      "id": "P4BR-08-VIEWALL",
+      "title": "6 notes for the author, incl. \"note 1 (earlier stage)\" with its stage name",
+      "outcome": "PASS",
+      "observed": {
+        "label": "View all (6)",
+        "count": 6
+      }
+    },
+    {
+      "id": "P4BR-09-PRIVATE",
+      "title": "other member: no private note in the row or View All (row = notes 5, 4, 3); admin: private note shown with the Private badge",
+      "outcome": "PASS",
+      "observed": {
+        "otherHasPrivate": false,
+        "adminHasPrivate": true,
+        "badge": 1
+      }
+    },
+    {
+      "id": "P4BR-10-CREATE-EDIT",
+      "title": "created as a WORKFLOW_STAGE note (row shows it); edited on the profile; one row, new text",
+      "outcome": "PASS",
+      "observed": {
+        "created": true,
+        "inRow": true,
+        "edited": "P4B browser note edited"
+      }
+    },
+    {
+      "id": "P4BR-12-LEAD-TO-CANDIDATE",
+      "title": "tier CANDIDATE; the lead note is listed on the candidate profile",
+      "outcome": "PASS",
+      "observed": {
+        "tier": "CANDIDATE"
+      }
+    },
+    {
+      "id": "P4BR-14-NO-NATIONALITY",
+      "title": "toast names the missing nationality; applicant not converted; no employee row",
+      "outcome": "PASS",
+      "observed": {
+        "toast": "Cannot convert candidate: required employee data is missing (nationality). Complete the candidate profile, then retry. Nothing was changed.",
+        "converted": false,
+        "employees": 0
+      }
+    },
+    {
+      "id": "P4BR-13-CONVERT",
+      "title": "redirected to the new employee; applicant linked to it",
+      "outcome": "PASS",
+      "observed": {
+        "linked": true
+      }
+    },
+    {
+      "id": "P4BR-15-NOTES-KEPT",
+      "title": "author: both notes + attachment name + origin badge; other member: shared note only; DB: EMPLOYEE owner, original CANDIDATE",
+      "outcome": "PASS",
+      "observed": {
+        "origin": 2,
+        "otherSeesPrivate": false,
+        "rows": 2
+      }
+    },
+    {
+      "id": "P4BR-11-ATTACHMENT-PREVIEW",
+      "title": "opened as a blob: URL via /profile-notes/attachments/:id/file",
+      "outcome": "PASS",
+      "observed": {
+        "scheme": "blob",
+        "fileRequests": 1
+      }
+    },
+    {
+      "id": "P4BR-16-CONTRACT-TERMINATION",
+      "title": "both links on the contract; DB: terminationDocumentId set and different from the unchanged documentId",
+      "outcome": "PASS",
+      "observed": {
+        "contractLink": 1,
+        "termLink": 1,
+        "linked": true
+      }
+    },
+    {
+      "id": "P4BR-17-PAYROLL-LOCKS",
+      "title": "A/03: whole organisation (both employees); A2/04: this employee; A/04: unlocked; B/03: unlocked; write into A/03 refused (PERIOD_LOCKED, scope TENANT)",
+      "outcome": "PASS",
+      "observed": {
+        "tw": "whole organisation",
+        "twOther": "whole organisation",
+        "emp": "this employee",
+        "free": null,
+        "tenantB": false,
+        "write": "400 ATTENDANCE.PERIOD_LOCKED TENANT"
+      }
+    },
+    {
+      "id": "P4BR-18-ATTENDANCE-DOC-NAV",
+      "title": "document opened with an opaque context; Back after refresh lands on the same sheet with month=5 year=2031",
+      "outcome": "PASS",
+      "observed": {
+        "onDoc": true,
+        "landed": "/dashboard/attendance/<id>?month=5&year=2031",
+        "monthShown": true
+      }
+    },
+    {
+      "id": "P4BR-19-RTL",
+      "title": "dir=rtl; table header, View All dialog and requirements list in Arabic with no English UI strings",
+      "outcome": "PASS",
+      "observed": {
+        "dir": "rtl",
+        "head": "المرشح\tالمرحلة الحالية\tالمستندات الإلزامية\tأحدث الملاحظات\tالإجراءات",
+        "englishInRequirements": false
+      }
+    }
+  ]
+}
