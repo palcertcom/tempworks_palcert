@@ -4,7 +4,7 @@
 import { after, before } from 'node:test';
 import { secTest, violation } from '../lib/harness.mjs';
 import { startServer } from '../lib/server.mjs';
-import { backendRequire } from '../lib/paths.mjs';
+import { backendRequire, DIST_DIR } from '../lib/paths.mjs';
 import { ids, trace } from '../lib/http.mjs';
 
 const jwt = backendRequire('jsonwebtoken');
@@ -92,7 +92,7 @@ secTest('AUTH-CFG-NO-BYPASS-01', { area: 'auth', sec: ['SEC-23', 'SEC-27'], titl
   const { execFileSync } = await import('node:child_process');
   let hits = '';
   try {
-    hits = execFileSync('grep', ['-rlE', 'AUTH_ALLOW_INSECURE|AUTH_REFRESH_V2|INSECURE_DEFAULT', join(BACKEND_DIR, 'src'), join(BACKEND_DIR, 'dist', 'src')], { encoding: 'utf8' });
+    hits = execFileSync('grep', ['-rlE', 'AUTH_ALLOW_INSECURE|AUTH_REFRESH_V2|INSECURE_DEFAULT', join(BACKEND_DIR, 'src'), join(DIST_DIR, 'src')], { encoding: 'utf8' });
   } catch (e) { if (e.status !== 1) throw e; }   // grep exit 1 = no match
   violation('NO_INSECURE_SWITCH', hits.trim() === '', `insecure switch referenced in: ${hits.trim()}`, {});
 });

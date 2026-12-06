@@ -120,3 +120,32 @@ console.log('ready'); setInterval(() => {}, 1000);`;
     } finally { rmSync(be, { recursive: true, force: true }); }
   });
 }
+
+// Phase 7A (E5 correction): tests that load compiled services in-process must
+// run the same build as the server — under a negative control, the mutated
+// copy. The first full Phase 7A run exposed tests that hard-coded
+// backend/dist: their controls (e.g. NC-08 durable dedup) ran against the
+// authoritative build and were reported NOT_CAUGHT without ever executing the
+// mutation.
+test('SECFIX_DIST_DIR: default is the authoritative build; only a disposable copy under <work>/nc is accepted', async () => {
+  const { resolveDistDir, NC_ROOT, BACKEND_DIR } = await import('../lib/paths.mjs');
+  assert.equal(resolveDistDir({}), join(BACKEND_DIR, 'dist'));
+  assert.throws(() => resolveDistDir({ SECFIX_DIST_DIR: join(BACKEND_DIR, 'dist') }), /disposable copy/);
+  assert.throws(() => resolveDistDir({ SECFIX_DIST_DIR: '/tmp/elsewhere/dist' }), /disposable copy/);
+  assert.throws(() => resolveDistDir({ SECFIX_DIST_DIR: join(NC_ROOT, 'X', '..', '..', 'dist') }), /disposable copy/);
+  const copy = join(NC_ROOT, 'selftest-resolve', 'dist');
+  mkdirSync(join(copy, 'src'), { recursive: true });
+  try {
+    assert.throws(() => resolveDistDir({ SECFIX_DIST_DIR: copy }), /no src\/main\.js/);
+    writeFileSync(join(copy, 'src', 'main.js'), '');
+    assert.equal(resolveDistDir({ SECFIX_DIST_DIR: copy }), copy);
+  } finally { rmSync(join(NC_ROOT, 'selftest-resolve'), { recursive: true, force: true }); }
+});
+
+test('no security test hard-codes backend/dist (every in-process load goes through DIST_DIR)', async () => {
+  const { readdirSync } = await import('node:fs');
+  const dir = join(import.meta.dirname, '..', 'tests');
+  const offenders = readdirSync(dir).filter((f) => f.endsWith('.mjs'))
+    .filter((f) => /BACKEND_DIR\s*,\s*['"]dist['"]|['"]\.\.\/\.\.\/dist\//.test(readFileSync(join(dir, f), 'utf8')));
+  assert.deepEqual(offenders, [], `tests resolving the build without DIST_DIR: ${offenders.join(', ')}`);
+});

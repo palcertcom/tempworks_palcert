@@ -18,7 +18,7 @@ import { secTest, assert, violation, need } from '../lib/harness.mjs';
 import { ids } from '../lib/http.mjs';
 import { q, one, closeDb } from '../lib/db.mjs';
 import { p2id, employee, applicant, document, cloneRow } from '../lib/phase2.mjs';
-import { backendRequire, BACKEND_DIR, dbUrl, readEnvFile } from '../lib/paths.mjs';
+import { backendRequire, BACKEND_DIR, dbUrl, readEnvFile, DIST_DIR } from '../lib/paths.mjs';
 import { APPROVED_DATABASES } from '../lib/safety.mjs';
 
 // 23:30 CET on Sat 28 Mar 2026 · 00:00 CET on Sun 29 Mar (DST starts 02:00) · midday CEST.
@@ -35,7 +35,7 @@ let seeded;
 async function seed() {
   if (seeded) return seeded;
   seeded = (async () => {
-    const dist = (p) => import(pathToFileURL(join(BACKEND_DIR, 'dist', 'src', p)).href);
+    const dist = (p) => import(pathToFileURL(join(DIST_DIR, 'src', p)).href);
     ({ DocumentDigestCron: Cron } = await dist('notifications/document-digest.cron.js'));
     ({ NotificationsService: Notifications } = await dist('notifications/notifications.service.js'));
     ({ EmailService: Email } = await dist('email/email.service.js'));

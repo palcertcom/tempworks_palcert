@@ -21,7 +21,7 @@ import { secTest, decisionProbe, assert, assertOk, assertDenied, need, violation
 import { noForeignData, rowUnchanged } from '../lib/checks.mjs';
 import { api, ids, tokenFor, containsId } from '../lib/http.mjs';
 import { one, q, closeDb } from '../lib/db.mjs';
-import { BACKEND_DIR, SERVER_CWD, dbUrl, readEnvFile } from '../lib/paths.mjs';
+import { BACKEND_DIR, SERVER_CWD, dbUrl, readEnvFile, DIST_DIR } from '../lib/paths.mjs';
 import { APPROVED_DATABASES } from '../lib/safety.mjs';
 
 after(closeDb);
@@ -219,7 +219,7 @@ secTest('WF-NO-LOCATORS-01', { area: 'workflow', sec: ['SEC-16'], title: 'BD-47:
 function runCompiledScript(rel, args = []) {
   const url = dbUrl(readEnvFile(), APPROVED_DATABASES.main);
   try {
-    const out = execFileSync(process.execPath, [join(BACKEND_DIR, 'dist', rel), ...args], {
+    const out = execFileSync(process.execPath, [join(DIST_DIR, rel), ...args], {
       cwd: SERVER_CWD, encoding: 'utf8', timeout: 60_000,
       env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: url },
     });

@@ -354,7 +354,7 @@ const NODE_TESTS_TIMEOUT_MS = 20 * 60_000;
 const CONTROL_TIMEOUT_MS = 35 * 60_000;
 
 /** Fresh fixture, a server on `mainPath` (a disposable copy, or the authoritative build for the unmutated run), the guarding files. */
-async function runFiles(lockToken, files, mainPath) {
+async function runFiles(lockToken, files, mainPath, { testsDist = null } = {}) {
   const RESULTS_DIR = join(WORK_DIR, 'results');
   rmSync(RESULTS_DIR, { recursive: true, force: true });
   const b = spawnSync(process.execPath, [join(SECURITY_DIR, 'fixture', 'build.mjs')], {
@@ -367,7 +367,12 @@ async function runFiles(lockToken, files, mainPath) {
   try {
     r = await runNodeTests({
       files: files.map((f) => join('test/security/tests', f)), cwd: BACKEND_DIR,
-      env: assertSafeChildEnv({ PATH: process.env.PATH, HOME: CHILD_HOME, TZ: 'UTC', LANG: 'C.UTF-8', NODE_OPTIONS: `--require ${GUARD}`, SECFIX_EGRESS_LOG: EGRESS_LOG, SECFIX_PORT: String(PORT), SECFIX_EGRESS_ROLE: 'tests' }),
+      // The tests that load compiled services in-process (notification scans,
+      // report composition, DR scripts) must run the SAME build as the server:
+      // the mutated copy. Without this they silently exercised the
+      // authoritative build and could never catch a mutation.
+      env: assertSafeChildEnv({ PATH: process.env.PATH, HOME: CHILD_HOME, TZ: 'UTC', LANG: 'C.UTF-8', NODE_OPTIONS: `--require ${GUARD}`, SECFIX_EGRESS_LOG: EGRESS_LOG, SECFIX_PORT: String(PORT), SECFIX_EGRESS_ROLE: 'tests',
+        ...(testsDist ? { SECFIX_DIST_DIR: testsDist } : {}) }),
       timeoutMs: NODE_TESTS_TIMEOUT_MS,
     });
   } finally { await srv.stop(); }
@@ -376,7 +381,7 @@ async function runFiles(lockToken, files, mainPath) {
     for (const f of readdirSync(RESULTS_DIR)) for (const l of readFileSync(join(RESULTS_DIR, f), 'utf8').split('\n').filter(Boolean)) res.push(JSON.parse(l));
   } catch { /* no results → reported below */ }
   const loadFailures = (r.stdout + r.stderr).split('\n').filter((l) => /SyntaxError|ERR_MODULE/.test(l)).length;
-  return { res, nodeTestExit: r.timedOut ? null : r.status, signal: r.signal ?? (r.timedOut ? 'TIMEOUT' : null), loadFailures, servedFrom: mainPath };
+  return { res, nodeTestExit: r.timedOut ? null : r.status, signal: r.signal ?? (r.timedOut ? 'TIMEOUT' : null), loadFailures, servedFrom: mainPath, testsDistDir: testsDist ?? join(BACKEND_DIR, 'dist') };
 }
 
 /** Phase 7A (NC-07): a declared controlled response must be what the guarding test saw (never a 5xx). */
@@ -431,7 +436,7 @@ try {
     const t0 = Date.now();
     const { result: run, error, record } = await withDisposableDist(
       { backendDir: BACKEND_DIR, root: join(NC_ROOT, c.id), edits: c.edits, timeoutMs: CONTROL_TIMEOUT_MS, label: c.id },
-      (copy) => runFiles(lock.token, c.files, join(copy.dist, 'src', 'main.js')),
+      (copy) => runFiles(lock.token, c.files, join(copy.dist, 'src', 'main.js'), { testsDist: copy.dist }),
     );
     await stopAllServers().catch(() => {});
     try { for (const k of runNodeTests.active) k(); } catch { /* none */ }
@@ -459,7 +464,7 @@ try {
         id: c.id, priority: c.priority, gate: c.gate, mutation: c.mutation, testFiles: c.files,
         expectedToCatch: c.expect, caughtBy: cls.accepted.map((e) => e.id), caughtHow: cls.evidence.map((e) => `${e.id}:${e.outcome}:${e.class}`), evidence: cls.evidence,
         verdict, verdictReason, evidenceLayer: c.evidenceLayer ?? 'APPLICATION_ASSERTION', applicationResponse: response, databaseEvidence: c.databaseEvidence ?? null,
-        counts: s.counts, notPassing: s.notPassing, loadFailures: run.loadFailures, servedFrom: rel(run.servedFrom), artifact, seconds: Math.round((Date.now() - t0) / 1000),
+        counts: s.counts, notPassing: s.notPassing, loadFailures: run.loadFailures, servedFrom: rel(run.servedFrom), testsDistDir: rel(run.testsDistDir), artifact, seconds: Math.round((Date.now() - t0) / 1000),
       };
     }
     if (!record.authoritativeUnchanged || !record.disposed) { entry.verdict = 'INVALID_RUN'; entry.verdictReason = `artifact safety: authoritativeUnchanged=${record.authoritativeUnchanged} disposed=${record.disposed}`; }

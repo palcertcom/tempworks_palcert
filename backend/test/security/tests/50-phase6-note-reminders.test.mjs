@@ -19,7 +19,7 @@ import { secTest, assert, assertOk, violation, need } from '../lib/harness.mjs';
 import { api, ids, tokenFor, listOf, payloadOf } from '../lib/http.mjs';
 import { q, one, closeDb } from '../lib/db.mjs';
 import { p2id, employee, applicant, cloneRow, codeOf } from '../lib/phase2.mjs';
-import { backendRequire, BACKEND_DIR, dbUrl, readEnvFile } from '../lib/paths.mjs';
+import { backendRequire, BACKEND_DIR, dbUrl, readEnvFile, DIST_DIR } from '../lib/paths.mjs';
 import { APPROVED_DATABASES } from '../lib/safety.mjs';
 
 const HR = () => tokenFor('U_A_HR');
@@ -40,7 +40,7 @@ let seeded;
 async function seed() {
   if (seeded) return seeded;
   seeded = (async () => {
-    const dist = (p) => import(pathToFileURL(join(BACKEND_DIR, 'dist', 'src', p)).href);
+    const dist = (p) => import(pathToFileURL(join(DIST_DIR, 'src', p)).href);
     ({ NotificationsService: Notifications } = await dist('notifications/notifications.service.js'));
     ({ NotificationEmailWorker: Worker } = await dist('notifications/notification-email-worker.service.js'));
     ({ EmailService: Email } = await dist('email/email.service.js'));

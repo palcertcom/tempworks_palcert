@@ -20,10 +20,10 @@ import { pathToFileURL } from 'node:url';
 import { secTest, violation, need } from '../lib/harness.mjs';
 import { ids } from '../lib/http.mjs';
 import { q, one, closeDb } from '../lib/db.mjs';
-import { backendRequire, BACKEND_DIR, dbUrl, readEnvFile } from '../lib/paths.mjs';
+import { backendRequire, BACKEND_DIR, dbUrl, readEnvFile, DIST_DIR } from '../lib/paths.mjs';
 import { APPROVED_DATABASES } from '../lib/safety.mjs';
 
-const dist = (p) => import(pathToFileURL(join(BACKEND_DIR, 'dist', 'src', p)).href);
+const dist = (p) => import(pathToFileURL(join(DIST_DIR, 'src', p)).href);
 let Cron; let Notifications; let Email; let elig; let pool; let prisma;
 const LEGACY = 'notifications.documentDigestDeferredUntil';
 

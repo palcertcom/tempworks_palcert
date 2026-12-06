@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import { secTest, assert, assertOk, assertDenied, need, violation } from '../lib/harness.mjs';
 import { api, ids, tokenFor, login, payloadOf } from '../lib/http.mjs';
 import { one, q, closeDb } from '../lib/db.mjs';
-import { BACKEND_DIR } from '../lib/paths.mjs';
+import { BACKEND_DIR, DIST_DIR } from '../lib/paths.mjs';
 
 after(closeDb);
 const raw = (r) => JSON.stringify(r.body ?? '');
@@ -111,9 +111,9 @@ secTest('REP-TENANT-CONFLICT-02', { area: 'reports', sec: ['REV-045', 'SEC-08'],
 
 secTest('REP-TENANT-CONFLICT-03', { area: 'reports', sec: ['REV-045'], title: 'tenant-safe runtime: the stored-tenant / ownership terms exclude the conflicting row at SQL level' }, async () => {
   const req = createRequire(join(BACKEND_DIR, 'package.json'));
-  const { composeReportSql } = req(join(BACKEND_DIR, 'dist', 'src', 'saas', 'reports', 'runtime', 'compose-sql.js'));
-  const { TENANT_SAFE_SOURCES } = req(join(BACKEND_DIR, 'dist', 'src', 'saas', 'reports', 'runtime', 'report-sources.js'));
-  const { consistencyTerms } = req(join(BACKEND_DIR, 'dist', 'src', 'reports', 'report-tenant-scope.js'));
+  const { composeReportSql } = req(join(DIST_DIR, 'src', 'saas', 'reports', 'runtime', 'compose-sql.js'));
+  const { TENANT_SAFE_SOURCES } = req(join(DIST_DIR, 'src', 'saas', 'reports', 'runtime', 'report-sources.js'));
+  const { consistencyTerms } = req(join(DIST_DIR, 'src', 'reports', 'report-tenant-scope.js'));
   const m = TENANT_SAFE_SOURCES.documents;
   need(m?.status === 'READY', 'tenant-safe documents source not available');
   const run = async (engineTerms) => {

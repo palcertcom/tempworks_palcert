@@ -23,7 +23,7 @@ import { api, ids, tokenFor, payloadOf } from '../lib/http.mjs';
 import { q, one, closeDb, txClient } from '../lib/db.mjs';
 import { p2id, employee, applicant, document, cloneRow, codeOf } from '../lib/phase2.mjs';
 import { workflowWith } from '../lib/phase4.mjs';
-import { backendRequire, BACKEND_DIR, dbUrl, readEnvFile } from '../lib/paths.mjs';
+import { backendRequire, BACKEND_DIR, dbUrl, readEnvFile, DIST_DIR } from '../lib/paths.mjs';
 import { APPROVED_DATABASES } from '../lib/safety.mjs';
 
 const at = (iso) => new Date(iso);
@@ -42,7 +42,7 @@ const prefs = (on) => JSON.stringify(Object.fromEntries(ALL.map((e) => [e, { in_
 async function seed() {
   if (seeded) return seeded;
   seeded = (async () => {
-    const dist = (p) => import(pathToFileURL(join(BACKEND_DIR, 'dist', 'src', p)).href);
+    const dist = (p) => import(pathToFileURL(join(DIST_DIR, 'src', p)).href);
     ({ NotificationsService: Notifications } = await dist('notifications/notifications.service.js'));
     ({ NotificationEmailWorker: Worker } = await dist('notifications/notification-email-worker.service.js'));
     cronMod = await dist('notifications/document-digest.cron.js');

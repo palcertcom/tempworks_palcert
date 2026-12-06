@@ -24,7 +24,7 @@ import { noForeignWrite, rowUnchanged } from '../lib/checks.mjs';
 import { api, ids, tokenFor, listOf, payloadOf, containsId, multipart } from '../lib/http.mjs';
 import { one, q, closeDb } from '../lib/db.mjs';
 import { zipContains } from '../lib/zip.mjs';
-import { BACKEND_DIR, SERVER_CWD, dbUrl, readEnvFile } from '../lib/paths.mjs';
+import { BACKEND_DIR, SERVER_CWD, dbUrl, readEnvFile, DIST_DIR } from '../lib/paths.mjs';
 import { APPROVED_DATABASES } from '../lib/safety.mjs';
 
 after(async () => { await closeDb(); });
@@ -295,7 +295,7 @@ function runCompiledScript(rel, args = [], env = {}) {
   const creds = readEnvFile();
   const url = dbUrl(creds, APPROVED_DATABASES.main);
   try {
-    const out = execFileSync(process.execPath, [join(BACKEND_DIR, 'dist', rel), ...args], {
+    const out = execFileSync(process.execPath, [join(DIST_DIR, rel), ...args], {
       cwd: SERVER_CWD, encoding: 'utf8', timeout: 60_000,
       env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: url, ...env },
     });

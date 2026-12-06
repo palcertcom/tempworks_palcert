@@ -14,6 +14,22 @@ export const SERVER_CWD = join(WORK_DIR, 'server');              // server cwd: 
 export const ENV_FILE = join(WORK_DIR, 'secfix.env');            // generated test-only credentials
 export const IDS_FILE = join(WORK_DIR, 'fixture-ids.json');      // seeded ids (no secrets)
 
+// The compiled application the tests exercise. Normally the authoritative
+// build (backend/dist). The negative-control runner (Phase 7A, E5) points
+// SECFIX_DIST_DIR at a DISPOSABLE mutated copy, so that tests which load
+// compiled services in-process (not only over HTTP) run the mutation too.
+// Only a copy under the runner's own work root is accepted.
+export const NC_ROOT = join(WORK_DIR, 'nc');
+export function resolveDistDir(env = process.env) {
+  const v = env.SECFIX_DIST_DIR;
+  if (!v) return join(BACKEND_DIR, 'dist');
+  const d = resolve(v);
+  if (!d.startsWith(NC_ROOT + '/') || !/\/dist$/.test(d)) throw new Error(`SECFIX_DIST_DIR must be a disposable copy <work>/nc/<control>/dist (got ${d})`);
+  if (!existsSync(join(d, 'src', 'main.js'))) throw new Error(`SECFIX_DIST_DIR has no src/main.js: ${d}`);
+  return d;
+}
+export const DIST_DIR = resolveDistDir();
+
 // Resolve the backend's own dependencies (pg, bcrypt, @prisma/client, …)
 // so the fixture never installs or pins anything of its own.
 export const backendRequire = createRequire(join(BACKEND_DIR, 'package.json'));

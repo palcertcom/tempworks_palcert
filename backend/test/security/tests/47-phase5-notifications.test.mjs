@@ -20,7 +20,7 @@ import { secTest, assert, assertOk, violation, need } from '../lib/harness.mjs';
 import { api, ids, tokenFor, multipart, payloadOf } from '../lib/http.mjs';
 import { q, one, closeDb } from '../lib/db.mjs';
 import { p2id, employee, document, cloneRow, codeOf } from '../lib/phase2.mjs';
-import { backendRequire, BACKEND_DIR, dbUrl, readEnvFile } from '../lib/paths.mjs';
+import { backendRequire, BACKEND_DIR, dbUrl, readEnvFile, DIST_DIR } from '../lib/paths.mjs';
 import { APPROVED_DATABASES } from '../lib/safety.mjs';
 
 // Europe/Bratislava instants (January = CET, UTC+1; July = CEST, UTC+2).
@@ -42,7 +42,7 @@ let seeded;
 async function seed() {
   if (seeded) return seeded;
   seeded = (async () => {
-    const dist = (p) => import(pathToFileURL(join(BACKEND_DIR, 'dist', 'src', p)).href);
+    const dist = (p) => import(pathToFileURL(join(DIST_DIR, 'src', p)).href);
     ({ NotificationsService: Notifications } = await dist('notifications/notifications.service.js'));
     ({ NotificationEmailWorker: Worker } = await dist('notifications/notification-email-worker.service.js'));
     ({ DocumentDigestCron: Cron } = await dist('notifications/document-digest.cron.js'));
@@ -160,7 +160,7 @@ secTest('P5-POLICY-INTERVALS-01', { area: 'notifications', sec: ['TW-022', 'BD-3
 
 secTest('P5-POLICY-CLASSES-01', { area: 'notifications', sec: ['TW-021', 'BD-36'], title: 'every notification event has a class; security / transactional email is never deferred, scheduled / expiry / informational email is' }, async () => {
   await seed();
-  const { NOTIF_EVENTS } = await import(pathToFileURL(join(BACKEND_DIR, 'dist', 'src', 'notifications', 'notification-events.js')).href);
+  const { NOTIF_EVENTS } = await import(pathToFileURL(join(DIST_DIR, 'src', 'notifications', 'notification-events.js')).href);
   const missing = Object.values(NOTIF_EVENTS).filter((e) => !policy.EVENT_CLASS[e]);
   violation('ALL_CLASSIFIED', missing.length === 0, `unclassified: ${missing.join(', ')}`);
   violation('EXEMPT_NOT_DEFERRED', policy.emailNotBefore('SECURITY', SAT) === null && policy.emailNotBefore('TRANSACTIONAL', SAT) === null, 'an exempt class was deferred');
