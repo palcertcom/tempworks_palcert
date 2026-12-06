@@ -1,0 +1,109 @@
+# Phase 7A (E6) — the release gate as a re-executable CI job. Every step calls
+# backend/scripts/ci/release-gate.sh, so the local equivalent of this whole
+# workflow is:
+#
+#   bash backend/scripts/ci/release-gate.sh all
+#
+# Nothing here deploys, connects to production, sends e-mail or performs a
+# real financial transaction: databases are disposable local PostgreSQL
+# clusters started inside the job, object storage is a local simulator, the
+# application runs behind the security suite's egress guard, and the job has
+# no secrets. Evidence (logs, reports) is uploaded for failed and successful
+# runs alike.
+name: release-gate
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [claude/tempworks-software2-improvements]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    env:
+      GATE_EVIDENCE: ${{ github.workspace }}/gate-evidence
+      PLAYWRIGHT_VERSION: 1.63.0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Tooling (PostgreSQL server binaries, Playwright outside the project manifests)
+        timeout-minutes: 15
+        run: |
+          ls -d /usr/lib/postgresql/*/bin || sudo apt-get install -y postgresql-16
+          npm install -g "playwright@${PLAYWRIGHT_VERSION}"
+          npx -y "playwright@${PLAYWRIGHT_VERSION}" install --with-deps chromium
+          echo "NODE_PATH=$(npm root -g)" >> "$GITHUB_ENV"
+
+      - name: 1 clean install
+        timeout-minutes: 20
+        run: bash backend/scripts/ci/release-gate.sh install
+      - name: 2 backend type check
+        timeout-minutes: 10
+        run: bash backend/scripts/ci/release-gate.sh backend-tsc
+      - name: 3 backend build
+        timeout-minutes: 10
+        run: bash backend/scripts/ci/release-gate.sh backend-build
+      - name: 4 frontend type check
+        timeout-minutes: 10
+        run: bash backend/scripts/ci/release-gate.sh frontend-tsc
+      - name: 5 frontend build
+        timeout-minutes: 10
+        run: bash backend/scripts/ci/release-gate.sh frontend-build
+      - name: 6 static checks
+        timeout-minutes: 15
+        run: bash backend/scripts/ci/release-gate.sh static-checks
+      - name: 7 mutation-body guard
+        timeout-minutes: 5
+        run: bash backend/scripts/ci/release-gate.sh mutation-body
+      - name: 8 runner / fixture self-tests
+        timeout-minutes: 15
+        run: bash backend/scripts/ci/release-gate.sh selftests
+      - name: 9 full HTTP security suite
+        timeout-minutes: 60
+        run: bash backend/scripts/ci/release-gate.sh security-suite
+      - name: 10 legacy harnesses
+        timeout-minutes: 90
+        run: bash backend/scripts/ci/release-gate.sh legacy-harnesses
+      - name: 11 migration validation
+        timeout-minutes: 30
+        run: bash backend/scripts/ci/release-gate.sh migrations
+      - name: 12 browser acceptance
+        timeout-minutes: 45
+        run: bash backend/scripts/ci/release-gate.sh browser
+      - name: 13 backup / restore drill
+        timeout-minutes: 30
+        run: bash backend/scripts/ci/release-gate.sh backup-restore
+      - name: 14 private storage
+        timeout-minutes: 15
+        run: bash backend/scripts/ci/release-gate.sh private-storage
+      - name: 15 dependency audit
+        timeout-minutes: 10
+        run: bash backend/scripts/ci/release-gate.sh dependency-audit
+      - name: 16 evidence
+        if: always()
+        timeout-minutes: 5
+        run: bash backend/scripts/ci/release-gate.sh evidence
+
+      - name: Upload evidence (failed and successful runs)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-gate-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: gate-evidence/
+          retention-days: 30
