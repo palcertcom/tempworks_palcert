@@ -55,7 +55,10 @@ static_checks() {
   local n=0
   for s in $(node -e "const s=require('./package.json').scripts;console.log(Object.keys(s).filter(k=>!['build','dev','preview','i18n:check'].includes(k)).join(' '))"); do
     n=$((n + 1))
-    if npm run -s "$s" >"$EVID/static-$s.log" 2>&1; then echo "PASS $s"; else echo "FAIL $s (see static-$s.log)"; fail=1; fi
+    # Log names without ':' (script names like `i18n:check-keys`): the CI
+    # artifact upload refuses file names containing a colon.
+    local log="static-${s//:/_}.log"
+    if npm run -s "$s" >"$EVID/$log" 2>&1; then echo "PASS $s"; else echo "FAIL $s (see $log)"; fail=1; fi
   done
   if node scripts/api-error-localization-check.mjs >"$EVID/static-api-error-localization.log" 2>&1; then echo "PASS api-error-localization"; else echo "FAIL api-error-localization"; fail=1; fi
   echo "static checks run: $((n + 1))"
