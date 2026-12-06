@@ -1,21 +1,25 @@
 // Phase 4 negative controls (mutation checks for the security suite).
 //
-// For each control, one approved gate is deliberately broken in the
-// COMPILED backend (dist/), a fresh fixture is built, the real server is
-// started on the mutated build, and the test files that guard the gate are
-// run. A control is CAUGHT when at least one of its declared guarding tests
-// no longer passes. The original compiled file is restored byte-for-byte after
-// every control (verified with SHA-256), and a final "restored" run of all
-// guarding files must be fully green.
+// For each control, one approved gate is deliberately broken in a DISPOSABLE
+// COPY of the compiled backend (Phase 7A, E5 — lib/disposable-dist.mjs): the
+// authoritative release artifact backend/dist is never written. A fresh
+// fixture is built, the real server is started on the mutated copy, and the
+// test files that guard the gate are run. A control is CAUGHT when at least
+// one of its declared guarding tests fails on ASSERTION evidence (or a
+// declared constraint). Each copy is disposed after success, failure, timeout
+// and interruption (signal handlers); the authoritative dist is tree-hashed
+// before and after every control and at the end, and any change fails the
+// run. Per control the report records the copy's base hash and the original /
+// mutated SHA-256 of every mutated file. A final run of all guarding files on
+// the authoritative (never-mutated) build must be fully green.
 //
 // Local only: the fixture is the disposable loopback PostgreSQL instance of
 // the security suite. Nothing here touches source files, a shared database or
 // production. Usage (from backend/):
 //   env -i PATH="$PATH" HOME=/root node test/security/negative-controls.mjs [--only=NC-01,NC-05] [--out=<file>]
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { join } from 'node:path';
-import { readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { BACKEND_DIR, SECURITY_DIR, WORK_DIR, ensureDirs } from './lib/paths.mjs';
 import { assertCleanShellEnvironment, assertSafeChildEnv, scrubPgEnvironment } from './lib/safety.mjs';
 import { CHILD_HOME, EGRESS_LOG, GUARD, startServer, stopAllServers } from './lib/server.mjs';
@@ -23,9 +27,9 @@ import { acquireLock } from './lib/lock.mjs';
 import { stopInstance } from './lib/pg-instance.mjs';
 import { runNodeTests } from './lib/run-node-tests.mjs';
 import { classifyControl } from './lib/mutation-evidence.mjs';
+import { disposeAll, sha256File, treeHash, withDisposableDist } from './lib/disposable-dist.mjs';
 
 const PORT = 39125;
-const D = (p) => join(BACKEND_DIR, 'dist', 'src', p);
 
 /** Each mutation: compiled file, exact text (must occur exactly `count` times), replacement. */
 export const CONTROLS = [
@@ -112,10 +116,18 @@ export const CONTROLS = [
     edits: [{ file: 'contracts/contracts.service.js', find: 'data.terminationDocumentId = doc.id;', replace: '{ data.terminationDocumentId = doc.id; data.documentId = doc.id; }' }],
     files: ['40-phase4-contract-termination-link.test.mjs'],
     expect: ['P4-TERM-LINK-01'],
-    // The overwrite is refused by the migration's CHECK constraint
-    // (termination document <> contract document) before any assertion runs:
-    // the database is the second line of defence. NC-07B removes the
-    // contract link instead, which the CHECK allows, to reach the assertion.
+    // Phase 7A (NC-07): the overwrite is refused by the migration's CHECK
+    // constraint (termination document <> contract document) — the second,
+    // independent line of defence, proven on its own by the database test
+    // P7A-NC07-DB-CHECK-01. Until Phase 7A that rejection surfaced as an
+    // unexplained HTTP 500 (INFRA, never accepted as a catch). The service now
+    // translates it into a controlled 409 CONTRACT.TERMINATION_DOCUMENT_CONFLICT,
+    // so the guarding test fails on its assertion; the runner additionally
+    // requires that exact controlled response. NC-07B removes the contract
+    // link instead (allowed by the CHECK) to reach the application assertions.
+    evidenceLayer: 'DATABASE_CONSTRAINT_TRANSLATED_BY_APPLICATION',
+    responseEvidence: { testId: 'P4-TERM-LINK-01', status: 409, code: 'CONTRACT.TERMINATION_DOCUMENT_CONFLICT' },
+    databaseEvidence: { testId: 'P7A-NC07-DB-CHECK-01', constraint: 'employment_contracts_termination_not_contract_doc_chk', sqlstate: '23514', note: 'recorded by the full security suite, independent of this mutation' },
   },
   {
     id: 'NC-07B', priority: 'original contract document preservation',
@@ -329,58 +341,6 @@ export const CONTROLS = [
   },
 ];
 
-const sha = (b) => createHash('sha256').update(b).digest('hex');
-const count = (s, f) => s.split(f).length - 1;
-
-function applyEdits(edits) {
-  const originals = new Map();
-  for (const e of edits) {
-    const path = D(e.file);
-    if (!originals.has(path)) originals.set(path, readFileSync(path));
-  }
-  const text = new Map([...originals].map(([p, b]) => [p, b.toString('utf8')]));
-  for (const e of edits) {
-    const path = D(e.file);
-    const n = count(text.get(path), e.find);
-    if (n !== (e.count ?? 1)) throw new Error(`anchor occurs ${n}x (expected ${e.count ?? 1}) in ${e.file}: ${e.find}`);
-    text.set(path, text.get(path).split(e.find).join(e.replace));
-  }
-  for (const [p, t] of text) writeFileSync(p, t);
-  return originals;
-}
-
-function restore(originals) {
-  for (const [p, b] of originals) {
-    writeFileSync(p, b);
-    if (sha(readFileSync(p)) !== sha(b)) throw new Error(`restore verification failed for ${p}`);
-  }
-}
-
-async function runFiles(lockToken, files) {
-  const RESULTS_DIR = join(WORK_DIR, 'results');
-  rmSync(RESULTS_DIR, { recursive: true, force: true });
-  const b = spawnSync(process.execPath, [join(SECURITY_DIR, 'fixture', 'build.mjs')], {
-    cwd: BACKEND_DIR, stdio: ['ignore', 'pipe', 'pipe'],
-    env: assertSafeChildEnv({ PATH: process.env.PATH, HOME: process.env.HOME || CHILD_HOME, SECFIX_LOCK_TOKEN: lockToken }),
-  });
-  if (b.status !== 0) throw new Error(`fixture build exit ${b.status}: ${String(b.stdout).slice(-1500)}`);
-  const srv = await startServer({ port: PORT });
-  let r;
-  try {
-    r = await runNodeTests({
-      files: files.map((f) => join('test/security/tests', f)), cwd: BACKEND_DIR,
-      env: assertSafeChildEnv({ PATH: process.env.PATH, HOME: CHILD_HOME, TZ: 'UTC', LANG: 'C.UTF-8', NODE_OPTIONS: `--require ${GUARD}`, SECFIX_EGRESS_LOG: EGRESS_LOG, SECFIX_PORT: String(PORT), SECFIX_EGRESS_ROLE: 'tests' }),
-      timeoutMs: 30 * 60_000,
-    });
-  } finally { await srv.stop(); }
-  const res = [];
-  try {
-    for (const f of readdirSync(RESULTS_DIR)) for (const l of readFileSync(join(RESULTS_DIR, f), 'utf8').split('\n').filter(Boolean)) res.push(JSON.parse(l));
-  } catch { /* no results → reported below */ }
-  const loadFailures = (r.stdout + r.stderr).split('\n').filter((l) => /SyntaxError|ERR_MODULE/.test(l)).length;
-  return { res, nodeTestExit: r.status, signal: r.signal ?? null, loadFailures };
-}
-
 const summarize = (res) => {
   const counts = {};
   for (const x of res) counts[x.outcome] = (counts[x.outcome] || 0) + 1;
@@ -389,50 +349,134 @@ const summarize = (res) => {
   return { counts, notPassing };
 };
 
+const FIXTURE_BUILD_TIMEOUT_MS = 10 * 60_000;
+const NODE_TESTS_TIMEOUT_MS = 20 * 60_000;
+const CONTROL_TIMEOUT_MS = 35 * 60_000;
+
+/** Fresh fixture, a server on `mainPath` (a disposable copy, or the authoritative build for the unmutated run), the guarding files. */
+async function runFiles(lockToken, files, mainPath) {
+  const RESULTS_DIR = join(WORK_DIR, 'results');
+  rmSync(RESULTS_DIR, { recursive: true, force: true });
+  const b = spawnSync(process.execPath, [join(SECURITY_DIR, 'fixture', 'build.mjs')], {
+    cwd: BACKEND_DIR, stdio: ['ignore', 'pipe', 'pipe'], timeout: FIXTURE_BUILD_TIMEOUT_MS, killSignal: 'SIGKILL',
+    env: assertSafeChildEnv({ PATH: process.env.PATH, HOME: process.env.HOME || CHILD_HOME, SECFIX_LOCK_TOKEN: lockToken }),
+  });
+  if (b.status !== 0) throw Object.assign(new Error(`fixture build ${b.error?.code === 'ETIMEDOUT' ? 'timed out' : `exit ${b.status} signal ${b.signal} ${b.error?.code ?? ''}`}: ${String(b.stdout).slice(-1500)} ${String(b.stderr).slice(-800)}`), { code: 'FIXTURE_FAILED' });
+  const srv = await startServer({ port: PORT, mainPath, logName: 'nc-server.log' });
+  let r;
+  try {
+    r = await runNodeTests({
+      files: files.map((f) => join('test/security/tests', f)), cwd: BACKEND_DIR,
+      env: assertSafeChildEnv({ PATH: process.env.PATH, HOME: CHILD_HOME, TZ: 'UTC', LANG: 'C.UTF-8', NODE_OPTIONS: `--require ${GUARD}`, SECFIX_EGRESS_LOG: EGRESS_LOG, SECFIX_PORT: String(PORT), SECFIX_EGRESS_ROLE: 'tests' }),
+      timeoutMs: NODE_TESTS_TIMEOUT_MS,
+    });
+  } finally { await srv.stop(); }
+  const res = [];
+  try {
+    for (const f of readdirSync(RESULTS_DIR)) for (const l of readFileSync(join(RESULTS_DIR, f), 'utf8').split('\n').filter(Boolean)) res.push(JSON.parse(l));
+  } catch { /* no results → reported below */ }
+  const loadFailures = (r.stdout + r.stderr).split('\n').filter((l) => /SyntaxError|ERR_MODULE/.test(l)).length;
+  return { res, nodeTestExit: r.timedOut ? null : r.status, signal: r.signal ?? (r.timedOut ? 'TIMEOUT' : null), loadFailures, servedFrom: mainPath };
+}
+
+/** Phase 7A (NC-07): a declared controlled response must be what the guarding test saw (never a 5xx). */
+function responseCheck(c, notPassing) {
+  if (!c.responseEvidence) return null;
+  const e = c.responseEvidence;
+  const hit = notPassing.find((x) => x.id === e.testId);
+  const observed = !!hit && hit.outcome === 'FAIL' && hit.reason.includes(`HTTP ${e.status}`) && hit.reason.includes(e.code);
+  return { testId: e.testId, expectedStatus: e.status, expectedCode: e.code, observed, seen: hit ? `${hit.outcome}: ${hit.reason}` : 'test passed (mutation not exercised)' };
+}
+
+const rel = (p) => relative(BACKEND_DIR, p).split(sep).join('/');
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')));
 const only = args.only ? new Set(args.only.split(',')) : null;
 const out = args.out || join(WORK_DIR, 'negative-controls.json');
+const NC_ROOT = join(WORK_DIR, 'nc');
+const AUTH_DIST = join(BACKEND_DIR, 'dist');
 
 scrubPgEnvironment(); assertCleanShellEnvironment(); ensureDirs();
 const lock = acquireLock('negative controls');
-const report = { startedAt: new Date().toISOString(), controls: [], restored: null };
-try {
-  for (const c of CONTROLS.filter((x) => !only || only.has(x.id))) {
-    const t0 = Date.now();
-    const originals = applyEdits(c.edits);
-    let run;
-    try { run = await runFiles(lock.token, c.files); } finally { restore(originals); await stopAllServers().catch(() => {}); }
-    const s = summarize(run.res);
-    // Phase 5 (A9): evidence classes — only ASSERTION or a DECLARED
-    // EXPECTED_CONSTRAINT catches a mutation; INFRA / SETUP never does, and a
-    // load failure or abnormal process exit makes the run INVALID.
-    const cls = classifyControl(c, { notPassing: s.notPassing, loadFailures: run.loadFailures, nodeTestExit: run.nodeTestExit, signal: run.signal });
-    const caughtBy = cls.accepted.map((e) => e.id);
-    const caughtHow = cls.evidence.map((e) => `${e.id}:${e.outcome}:${e.class}`);
-    const entry = {
-      id: c.id, priority: c.priority, gate: c.gate, mutation: c.mutation,
-      mutatedFiles: [...new Set(c.edits.map((e) => `dist/src/${e.file}`))], testFiles: c.files,
-      expectedToCatch: c.expect, caughtBy, caughtHow, evidence: cls.evidence,
-      verdict: cls.verdict, verdictReason: cls.reason,
-      counts: s.counts, notPassing: s.notPassing, loadFailures: run.loadFailures, seconds: Math.round((Date.now() - t0) / 1000),
-    };
-    report.controls.push(entry);
-    console.log(`${entry.verdict.padEnd(10)} ${c.id} (${c.priority}) caughtBy=[${caughtHow.join(', ')}] counts=${JSON.stringify(s.counts)}`);
-    writeFileSync(out, JSON.stringify(report, null, 2));
-  }
-  // Restored build: every guarding file must be fully green again.
-  const allFiles = [...new Set(CONTROLS.filter((x) => !only || only.has(x.id)).flatMap((c) => c.files))].sort();
-  const run = await runFiles(lock.token, allFiles);
-  const s = summarize(run.res);
-  report.restored = { testFiles: allFiles, counts: s.counts, notPassing: s.notPassing, loadFailures: run.loadFailures, green: s.notPassing.length === 0 && run.loadFailures === 0 && run.nodeTestExit === 0 };
-  console.log(`RESTORED   ${report.restored.green ? 'GREEN' : 'NOT GREEN'} ${JSON.stringify(s.counts)}`);
-} finally {
+const report = { startedAt: new Date().toISOString(), artifact: null, controls: [], restored: null };
+const writeReport = () => { try { mkdirSync(join(out, '..'), { recursive: true }); writeFileSync(out, JSON.stringify(report, null, 2)); } catch (e) { console.error('report write failed', e.message); } };
+
+// Leftover copies of an interrupted earlier run are disposed before anything starts.
+rmSync(NC_ROOT, { recursive: true, force: true });
+const auth0 = treeHash(AUTH_DIST);
+report.artifact = { path: 'dist', treeSha256Before: auth0.hash, files: auth0.files, mainSha256: sha256File(join(AUTH_DIST, 'src', 'main.js')) };
+
+let finalized = false;
+async function finalize(reason) {
+  if (finalized) return; finalized = true;
   report.finishedAt = new Date().toISOString();
-  mkdirSync(join(out, '..'), { recursive: true });
-  writeFileSync(out, JSON.stringify(report, null, 2));
+  report.finishReason = reason;
+  disposeAll(); rmSync(NC_ROOT, { recursive: true, force: true });
+  report.copiesDisposed = !existsSync(NC_ROOT);
+  const auth1 = treeHash(AUTH_DIST);
+  report.artifact.treeSha256After = auth1.hash;
+  report.artifact.unchanged = auth1.hash === auth0.hash;
+  if (!report.artifact.unchanged) console.error('AUTHORITATIVE dist CHANGED during the negative-control run');
+  writeReport();
   await stopAllServers().catch(() => {});
+  try { for (const k of runNodeTests.active) k(); } catch { /* none */ }
   try { stopInstance(); } catch (e) { console.error('stop', e.message); }
   lock.release();
 }
-const ok = report.controls.every((c) => c.verdict === 'CAUGHT') && report.restored?.green;
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+  process.on(sig, async () => { console.error(`\nreceived ${sig}: disposing copies and cleaning up`); await finalize(sig); process.exit(1); });
+}
+
+try {
+  for (const c of CONTROLS.filter((x) => !only || only.has(x.id))) {
+    const t0 = Date.now();
+    const { result: run, error, record } = await withDisposableDist(
+      { backendDir: BACKEND_DIR, root: join(NC_ROOT, c.id), edits: c.edits, timeoutMs: CONTROL_TIMEOUT_MS, label: c.id },
+      (copy) => runFiles(lock.token, c.files, join(copy.dist, 'src', 'main.js')),
+    );
+    await stopAllServers().catch(() => {});
+    try { for (const k of runNodeTests.active) k(); } catch { /* none */ }
+    const artifact = {
+      copy: rel(record.root), copyBaseSha256: record.baseHash, mutations: record.mutations ?? [],
+      mutationsIntact: record.mutationsIntact ?? false, disposed: record.disposed,
+      authoritativeTreeSha256Before: record.authoritativeBefore, authoritativeTreeSha256After: record.authoritativeAfter, authoritativeUnchanged: record.authoritativeUnchanged,
+    };
+    let entry;
+    if (error || !run) {
+      // Infrastructure failure (fixture, server start, timeout, mis-applied anchor): never a catch.
+      entry = { id: c.id, priority: c.priority, gate: c.gate, mutation: c.mutation, testFiles: c.files, expectedToCatch: c.expect,
+        verdict: 'INVALID_RUN', verdictReason: `infrastructure: ${String(error?.message ?? 'no result').slice(0, 400)}`, evidenceLayer: 'INFRA',
+        caughtBy: [], caughtHow: [], artifact, seconds: Math.round((Date.now() - t0) / 1000) };
+    } else {
+      const s = summarize(run.res);
+      // Phase 5 (A9): evidence classes — only ASSERTION or a DECLARED
+      // EXPECTED_CONSTRAINT catches a mutation; INFRA / SETUP never does, and a
+      // load failure or abnormal process exit makes the run INVALID.
+      const cls = classifyControl(c, { notPassing: s.notPassing, loadFailures: run.loadFailures, nodeTestExit: run.nodeTestExit, signal: run.signal });
+      const response = responseCheck(c, s.notPassing);
+      let verdict = cls.verdict; let verdictReason = cls.reason;
+      if (verdict === 'CAUGHT' && response && !response.observed) { verdict = 'NOT_CAUGHT'; verdictReason = `the declared controlled response (${response.expectedStatus} ${response.expectedCode}) was not observed`; }
+      entry = {
+        id: c.id, priority: c.priority, gate: c.gate, mutation: c.mutation, testFiles: c.files,
+        expectedToCatch: c.expect, caughtBy: cls.accepted.map((e) => e.id), caughtHow: cls.evidence.map((e) => `${e.id}:${e.outcome}:${e.class}`), evidence: cls.evidence,
+        verdict, verdictReason, evidenceLayer: c.evidenceLayer ?? 'APPLICATION_ASSERTION', applicationResponse: response, databaseEvidence: c.databaseEvidence ?? null,
+        counts: s.counts, notPassing: s.notPassing, loadFailures: run.loadFailures, servedFrom: rel(run.servedFrom), artifact, seconds: Math.round((Date.now() - t0) / 1000),
+      };
+    }
+    if (!record.authoritativeUnchanged || !record.disposed) { entry.verdict = 'INVALID_RUN'; entry.verdictReason = `artifact safety: authoritativeUnchanged=${record.authoritativeUnchanged} disposed=${record.disposed}`; }
+    report.controls.push(entry);
+    console.log(`${entry.verdict.padEnd(10)} ${c.id} (${c.priority}) caughtBy=[${entry.caughtHow.join(', ')}] ${entry.counts ? `counts=${JSON.stringify(entry.counts)}` : entry.verdictReason}`);
+    writeReport();
+    if (!record.authoritativeUnchanged) throw new Error('authoritative dist changed: run aborted');
+  }
+  // Unmutated build (the authoritative artifact itself, never edited): every guarding file must be fully green.
+  const allFiles = [...new Set(CONTROLS.filter((x) => !only || only.has(x.id)).flatMap((c) => c.files))].sort();
+  const run = await runFiles(lock.token, allFiles, join(AUTH_DIST, 'src', 'main.js'));
+  const s = summarize(run.res);
+  report.restored = { note: 'run on the authoritative, never-mutated dist', testFiles: allFiles, counts: s.counts, notPassing: s.notPassing, loadFailures: run.loadFailures, green: s.notPassing.length === 0 && run.loadFailures === 0 && run.nodeTestExit === 0 };
+  console.log(`UNMUTATED  ${report.restored.green ? 'GREEN' : 'NOT GREEN'} ${JSON.stringify(s.counts)}`);
+} finally {
+  await finalize('end of run');
+}
+console.log(`authoritative dist ${report.artifact.unchanged ? 'unchanged' : 'CHANGED'} (${report.artifact.treeSha256Before.slice(0, 16)}… → ${report.artifact.treeSha256After.slice(0, 16)}…); copies disposed: ${report.copiesDisposed}`);
+const ok = report.controls.every((c) => c.verdict === 'CAUGHT') && report.restored?.green && report.artifact.unchanged && report.copiesDisposed;
 process.exit(ok ? 0 : 1);

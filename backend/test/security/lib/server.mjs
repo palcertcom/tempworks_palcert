@@ -114,12 +114,14 @@ function killGroup(child, sig) {
   try { process.kill(-child.pid, sig); } catch { try { child.kill(sig); } catch { /* gone */ } }
 }
 
-export async function startServer({ port = Number(process.env.SECFIX_PORT || 39123), db = 'main', logName = 'server.log', extra } = {}) {
+// Phase 7A (E5): `mainPath` starts a disposable copy of the build (negative
+// controls); the default is the authoritative dist/src/main.js.
+export async function startServer({ port = Number(process.env.SECFIX_PORT || 39123), db = 'main', logName = 'server.log', extra, mainPath } = {}) {
   ensureDirs();
   mkdirSync(join(SERVER_CWD, 'uploads'), { recursive: true });
   mkdirSync(CHILD_HOME, { recursive: true });
-  const main = join(BACKEND_DIR, 'dist', 'src', 'main.js');
-  if (!existsSync(main)) throw new Error('dist/src/main.js not found — run `npm run build` in backend/ first');
+  const main = mainPath ?? join(BACKEND_DIR, 'dist', 'src', 'main.js');
+  if (!existsSync(main)) throw new Error(`${mainPath ? 'disposable copy main.js' : 'dist/src/main.js'} not found — run \`npm run build\` in backend/ first`);
   const env = serverEnv({ port, db, extra });
   const log = createWriteStream(join(WORK_DIR, logName), { flags: 'a' });
   const child = spawn(process.execPath, [main], { cwd: SERVER_CWD, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
