@@ -191,6 +191,36 @@ model RolePermission {
   @@map("role_permissions")
 }
 
+/// Phase 7A-RBAC (D-07 / REV-078): durable history of effective changes to a
+/// global role's grants. Written in the same transaction as the change and its
+/// audit entry by the supported paths only (fresh install, role init, Roles
+/// UI, approved change sets, role hard delete). No foreign keys: the history
+/// outlives the role / permission rows. Never read by effective-permission
+/// resolution; not a tenant-specific grant model (scope is GLOBAL_ROLE).
+/// Migration: saas_p7a_rbac_1_role_permission_history (CHECK constraint there).
+model RolePermissionChange {
+  id                String   @id @default(uuid())
+  roleId            String
+  roleName          String
+  permissionId      String
+  permissionName    String
+  operation         String
+  previousState     String
+  newState          String
+  source            String
+  actorId           String?
+  approvalRef       String?
+  changeSetId       String?
+  changeSetChecksum String?
+  releaseSha        String?
+  scope             String   @default("GLOBAL_ROLE")
+  createdAt         DateTime @default(now())
+
+  @@index([roleId, permissionId, createdAt], map: "role_permission_changes_role_permission_idx")
+  @@index([changeSetId])
+  @@map("role_permission_changes")
+}
+
 model User {
   id             String     @id @default(uuid())
   userNumber     String?    @unique

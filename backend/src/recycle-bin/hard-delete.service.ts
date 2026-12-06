@@ -366,6 +366,15 @@ export class HardDeleteService {
 
     const deleted: Record<string, number> = {};
     await this.legacyPrisma.$transaction(async tx => { // @tenant-reviewed: phase211-pilot-scope (ownership pre-checked)
+      // Phase 7A-RBAC (D-07 / P6): the role's grants are removed with a
+      // durable history row each, under the shared role-permission lock.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('tempworks:role-permissions', 0))`; // @tenant-reviewed: phase7a-rbac global role-permission lock (no tenant data)
+      const grants = await tx.rolePermission.findMany({ where: { roleId: id }, select: { permissionId: true, permission: { select: { name: true } } } }); // @tenant-reviewed: phase211-pilot-scope (ownership pre-checked)
+      if (grants.length) {
+        await tx.rolePermissionChange.createMany({ // @tenant-reviewed: phase7a-rbac global role-permission history
+          data: grants.map((g) => ({ roleId: id, roleName: record.name, permissionId: g.permissionId, permissionName: g.permission.name, operation: 'REVOKE', previousState: 'GRANTED', newState: 'ABSENT', source: 'ROLE_HARD_DELETE', actorId })),
+        });
+      }
       deleted.rolePermissions = (await tx.rolePermission.deleteMany({ where: { roleId: id } })).count;
       deleted.docTypePermissions = (await tx.documentTypePermission.deleteMany({ where: { roleId: id } })).count;
       deleted.role = (await tx.role.delete({ where: { id } })).id ? 1 : 0;

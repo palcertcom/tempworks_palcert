@@ -5,6 +5,9 @@ import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
 import { CreateRoleDto } from './dto/create-role.dto';
 import { guardString, guardStringArray, guardObject } from '../common/validation/body-guards';
 
+/** Shared with prisma/permissions/permission-core.cjs (ROLE_PERMISSION_LOCK_KEY). */
+export const ROLE_PERMISSION_LOCK_KEY = 'tempworks:role-permissions';
+
 /**
  * Phase 2.6 — first TenantPrisma pilot module.
  *
@@ -62,38 +65,62 @@ export class RolesService {
     return role;
   }
 
+  /**
+   * Phase 7A-RBAC (D-07 / P6, A4): every grant change of a global role takes
+   * the role-permission advisory lock shared with the permission tools
+   * (prisma/permissions/permission-core.cjs), changes only the difference
+   * (never delete-and-reinsert, so no request observes an empty role), and
+   * writes its history rows and its audit entry in the SAME transaction: an
+   * audit or history failure rolls the change back.
+   */
+  private async lockRolePermissions(tx: any): Promise<void> {
+    await tx.$executeRaw`SET LOCAL lock_timeout = '15s'`; // @tenant-reviewed: phase7a-rbac global role-permission lock (no tenant data)
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${ROLE_PERMISSION_LOCK_KEY}, 0))`; // @tenant-reviewed: phase7a-rbac global role-permission lock (no tenant data)
+  }
+
+  private async assertKnownPermissions(ids: string[] | undefined) {
+    if (!ids?.length) return;
+    const known = await this.prisma.permission.count({ where: { id: { in: ids } } }); // @tenant-reviewed: phase26-pilot-accessor
+    if (known !== ids.length) {
+      throw new BadRequestException({ code: 'VALIDATION.INVALID', message: 'Unknown permission id', params: { field: 'permissionIds' } });
+    }
+  }
+
   async create(dto: CreateRoleDto, actorId?: string) {
+    const permissionIds = guardStringArray((dto as any)?.permissionIds, 'permissionIds', { optional: true, maxItems: 1000, maxLength: 64 });
+    const uniquePermissionIds = permissionIds ? Array.from(new Set(permissionIds)) : [];
+    await this.assertKnownPermissions(uniquePermissionIds);
     const existing = await this.prisma.role.findUnique({ where: { name: dto.name } }); // @tenant-reviewed: phase26-pilot-accessor
     if (existing) throw new ConflictException('Role with this name already exists');
 
-    const role = await this.prisma.role.create({ // @tenant-reviewed: phase26-pilot-accessor
-      data: {
-        name: dto.name,
-        description: dto.description,
-        permissions: dto.permissionIds
-          ? { create: dto.permissionIds.map((id) => ({ permissionId: id })) }
-          : undefined,
-      },
-      include: { permissions: { include: { permission: true } } },
-    });
-
-    await this.auditLog.log({
-      userId: actorId,
-      action: 'CREATE',
-      entity: 'Role',
-      entityId: role.id,
-      changes: { name: role.name, permissionCount: dto.permissionIds?.length ?? 0 },
-    });
-
-    return role;
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockRolePermissions(tx);
+      const role = await tx.role.create({ // @tenant-reviewed: phase26-pilot-accessor
+        data: { name: dto.name, description: dto.description },
+      });
+      if (uniquePermissionIds.length) {
+        await tx.rolePermission.createMany({ data: uniquePermissionIds.map((pid) => ({ roleId: role.id, permissionId: pid })) }); // @tenant-reviewed: phase26-pilot-accessor
+        const perms = await tx.permission.findMany({ where: { id: { in: uniquePermissionIds } }, select: { id: true, name: true } }); // @tenant-reviewed: phase26-pilot-accessor
+        await tx.rolePermissionChange.createMany({ // @tenant-reviewed: phase7a-rbac global role-permission history
+          data: perms.map((p) => ({ roleId: role.id, roleName: role.name, permissionId: p.id, permissionName: p.name, operation: 'GRANT', previousState: 'ABSENT', newState: 'GRANTED', source: 'ROLE_CREATE', actorId: actorId ?? null })),
+        });
+      }
+      await this.auditLog.logInTx(tx, {
+        userId: actorId,
+        action: 'CREATE',
+        entity: 'Role',
+        entityId: role.id,
+        changes: { name: role.name, permissionCount: uniquePermissionIds.length },
+      });
+      return tx.role.findUniqueOrThrow({ where: { id: role.id }, include: { permissions: { include: { permission: true } } } }); // @tenant-reviewed: phase26-pilot-accessor
+    }, { maxWait: 10_000, timeout: 30_000 });
   }
 
   async update(id: string, dto: Partial<CreateRoleDto>, actorId?: string) {
-    // Phase 7A (E3): Partial<CreateRoleDto> is not validated by the pipe, and
-    // the old sequence deleted the role's permissions BEFORE inserting the new
-    // set, outside a transaction: a malformed or unknown permissionIds wiped
-    // every permission of a (global) role. Types and ids are now checked first
-    // and the replacement is atomic.
+    // Phase 7A (E3): Partial<CreateRoleDto> is not validated by the pipe:
+    // types and ids are checked first. Phase 7A-RBAC (D-07): the permission
+    // list is applied as a DIFFERENCE (grant what is new, revoke what was
+    // removed) with history and audit in the same transaction.
     guardObject(dto ?? {}, '(body)');
     guardString(dto?.name, 'name', { optional: true, max: 100, nonEmpty: true });
     guardString(dto?.description, 'description', { optional: true, nullable: true, max: 2000 });
@@ -102,38 +129,57 @@ export class RolesService {
     if (role.isSystem && dto.name && dto.name !== role.name) throw new BadRequestException('Cannot rename system roles');
 
     const uniquePermissionIds = permissionIds ? Array.from(new Set(permissionIds)) : undefined;
-    if (uniquePermissionIds?.length) {
-      const known = await this.prisma.permission.count({ where: { id: { in: uniquePermissionIds } } }); // @tenant-reviewed: phase26-pilot-accessor
-      if (known !== uniquePermissionIds.length) {
-        throw new BadRequestException({ code: 'VALIDATION.INVALID', message: 'Unknown permission id', params: { field: 'permissionIds' } });
-      }
-    }
+    await this.assertKnownPermissions(uniquePermissionIds);
 
-    const updated = await this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockRolePermissions(tx);
+      const locked = await tx.$queryRaw<{ id: string; name: string; deletedAt: Date | null }[]>`SELECT id, name, "deletedAt" FROM roles WHERE id = ${id} FOR UPDATE`; // @tenant-reviewed: phase7a-rbac global role row lock
+      if (!locked.length || locked[0].deletedAt) throw new NotFoundException('Role not found');
+      const roleName = dto.name ?? locked[0].name;
+      let granted: { id: string; name: string }[] = [];
+      let revoked: { id: string; name: string }[] = [];
       if (uniquePermissionIds !== undefined) {
-        await tx.rolePermission.deleteMany({ where: { roleId: id } }); // @tenant-reviewed: phase26-pilot-accessor
-        if (uniquePermissionIds.length > 0) {
-          await tx.rolePermission.createMany({ // @tenant-reviewed: phase26-pilot-accessor
-            data: uniquePermissionIds.map((pid) => ({ roleId: id, permissionId: pid })),
+        const current = await tx.rolePermission.findMany({ where: { roleId: id }, select: { permissionId: true, permission: { select: { name: true } } } }); // @tenant-reviewed: phase26-pilot-accessor
+        const held = new Set(current.map((c) => c.permissionId));
+        const target = new Set(uniquePermissionIds);
+        revoked = current.filter((c) => !target.has(c.permissionId)).map((c) => ({ id: c.permissionId, name: c.permission.name }));
+        const toGrant = uniquePermissionIds.filter((pid) => !held.has(pid));
+        if (revoked.length) {
+          await tx.rolePermission.deleteMany({ where: { roleId: id, permissionId: { in: revoked.map((r) => r.id) } } }); // @tenant-reviewed: phase26-pilot-accessor
+        }
+        if (toGrant.length) {
+          await tx.rolePermission.createMany({ data: toGrant.map((pid) => ({ roleId: id, permissionId: pid })) }); // @tenant-reviewed: phase26-pilot-accessor
+          granted = await tx.permission.findMany({ where: { id: { in: toGrant } }, select: { id: true, name: true } }); // @tenant-reviewed: phase26-pilot-accessor
+        }
+        const history = [
+          ...granted.map((p) => ({ permissionId: p.id, permissionName: p.name, operation: 'GRANT', previousState: 'ABSENT', newState: 'GRANTED' })),
+          ...revoked.map((p) => ({ permissionId: p.id, permissionName: p.name, operation: 'REVOKE', previousState: 'GRANTED', newState: 'ABSENT' })),
+        ];
+        if (history.length) {
+          await tx.rolePermissionChange.createMany({ // @tenant-reviewed: phase7a-rbac global role-permission history
+            data: history.map((h) => ({ ...h, roleId: id, roleName, source: 'ROLES_UI', actorId: actorId ?? null })),
           });
         }
       }
-      return tx.role.update({ // @tenant-reviewed: phase26-pilot-accessor
+      const updated = await tx.role.update({ // @tenant-reviewed: phase26-pilot-accessor
         where: { id },
         data: { name: dto.name, description: dto.description },
         include: { permissions: { include: { permission: true } } },
       });
-    });
-
-    await this.auditLog.log({
-      userId: actorId,
-      action: 'UPDATE',
-      entity: 'Role',
-      entityId: id,
-      changes: { name: dto.name, permissionsUpdated: uniquePermissionIds !== undefined },
-    });
-
-    return updated;
+      await this.auditLog.logInTx(tx, {
+        userId: actorId,
+        action: 'UPDATE',
+        entity: 'Role',
+        entityId: id,
+        changes: {
+          name: dto.name,
+          permissionsUpdated: uniquePermissionIds !== undefined,
+          granted: granted.map((p) => p.name).sort(),
+          revoked: revoked.map((p) => p.name).sort(),
+        },
+      });
+      return updated;
+    }, { maxWait: 10_000, timeout: 30_000 });
   }
 
   async remove(id: string, actorId?: string) {

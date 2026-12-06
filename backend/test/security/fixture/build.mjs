@@ -250,7 +250,7 @@ async function modeB() {
 
   const seedEnv = { ...env, SEED_ADMIN_EMAIL: creds.SECFIX_ADMIN_EMAIL, SEED_ADMIN_PASSWORD: creds.SECFIX_ADMIN_PASSWORD };
   run('B6: canonical seed (prisma/seed.ts: roles, permissions, owner tenant, platform admin)', TS_NODE, ['--transpile-only', 'prisma/seed.ts'], { env: seedEnv, file: 'B6-seed.txt' });
-  run('B7: permission sync (prisma/sync-permissions.ts)', TS_NODE, ['--transpile-only', 'prisma/sync-permissions.ts'], { env, file: 'B7-sync-permissions.txt' });
+  run('B7: read-only permission reconciliation report (P4, prisma/sync-permissions.ts; changes nothing)', TS_NODE, ['--transpile-only', 'prisma/sync-permissions.ts'], { env, file: 'B7-sync-permissions.txt' });
 
   await verifyLiveDatabase(pg, url, { requireMarker: true });
   const ids = await seedSecurityFixture(url, creds);

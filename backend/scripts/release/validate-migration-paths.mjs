@@ -44,7 +44,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { startThrowawayCluster } from './lib/throwaway-pg.mjs';
@@ -94,7 +94,11 @@ async function captureMode(cluster) {
     if (r.status !== 0) throw new Error(`raw apply ${name}: ${cluster.redact(r.err).slice(0, 600)}`);
     const cat = await withDb(cluster, db, (c) => objectCatalog(c, MANIFEST[name].objects));
     const file = join(BACKEND, 'scripts', 'saas', 'migrate', 'expected', `${name}.json`);
-    if (['saas_p7a_1_startup_schema_consolidation', 'saas_sec35_attendance_lock_isolation'].includes(name)) {
+    // Captured (written) for the migrations whose catalog is derived here and
+    // for a NEW migration that has no committed catalog yet (Phase 7A-RBAC:
+    // saas_p7a_rbac_1_role_permission_history); every other committed file is
+    // only compared, never overwritten.
+    if (['saas_p7a_1_startup_schema_consolidation', 'saas_sec35_attendance_lock_isolation'].includes(name) || !existsSync(file)) {
       writeFileSync(file, JSON.stringify(cat, null, 2) + '\n');
       objectsMatch[name] = 'CAPTURED';
     } else {
@@ -187,7 +191,7 @@ async function validate(cluster) {
   const e1 = await tool(cluster, 'p7_val_e1', 'install', { evidencePath: join(WORK, 'e1-install.json') });
   check('E1', 'install on an empty database', e1.outcome === 'OK', { refusal: e1.refusal });
   const e1h = await historyOf(cluster, 'p7_val_e1');
-  check('E1', 'history: 13 historical rows carry the verified-baseline marker, 13 release rows', e1h.filter((r) => /^tempworks:baseline-verified:/.test(r.logs ?? '')).length === 13 && e1h.filter((r) => RELEASE_MIGRATIONS.includes(r.migration_name) && r.f && !r.r).length === 13, { rows: e1h.length });
+  check('E1', `history: ${HISTORICAL_MIGRATIONS.length} historical rows carry the verified-baseline marker, ${RELEASE_MIGRATIONS.length} release rows`, e1h.filter((r) => /^tempworks:baseline-verified:/.test(r.logs ?? '')).length === HISTORICAL_MIGRATIONS.length && e1h.filter((r) => RELEASE_MIGRATIONS.includes(r.migration_name) && r.f && !r.r).length === RELEASE_MIGRATIONS.length, { rows: e1h.length });
   check('E1', 'history checksums equal the files', e1h.every((r) => r.checksum === migrationChecksum(r.migration_name)));
   const E1 = await catalogOf(cluster, 'p7_val_e1');
   const v1 = await tool(cluster, 'p7_val_e1', 'verify');
@@ -266,7 +270,10 @@ async function validate(cluster) {
   // E5 Phase 6 schema
   fromTpl('p7_val_e5', 'p7_val_tpl_p6');
   const e5 = await tool(cluster, 'p7_val_e5', 'upgrade', { evidencePath: join(WORK, 'e5-upgrade.json') });
-  check('E5', 'upgrade of the Phase 6 schema (only the consolidation pending)', e5.outcome === 'OK' && JSON.stringify(e5.pending) === JSON.stringify(['saas_p7a_1_startup_schema_consolidation']), { refusal: e5.refusal, pending: e5.pending });
+  // Pending on the Phase 6 schema: the consolidation, and every release
+  // migration written after Phase 6 (Phase 7A-RBAC: the role-permission history).
+  const E5_PENDING = ['saas_p7a_1_startup_schema_consolidation', 'saas_p7a_rbac_1_role_permission_history'];
+  check('E5', `upgrade of the Phase 6 schema (only ${E5_PENDING.join(' and ')} pending)`, e5.outcome === 'OK' && JSON.stringify(e5.pending) === JSON.stringify(E5_PENDING), { refusal: e5.refusal, pending: e5.pending });
   const d15 = unexplained(diffCatalogs(E1, await catalogOf(cluster, 'p7_val_e5')), ALLOWED);
   check('E5', 'catalog equals the fresh install (E1)', d15.length === 0, { diffs: d15.slice(0, 12), count: d15.length });
 

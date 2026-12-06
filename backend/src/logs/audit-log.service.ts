@@ -42,6 +42,18 @@ export class AuditLogService {
     );
   }
 
+  /**
+   * Phase 7A-RBAC (D-07, A4): write an audit entry INSIDE the caller's
+   * transaction. Unlike log(), this THROWS: a failed audit write rolls back
+   * the change it describes (role-permission changes must be audited
+   * atomically). Same tenant attribution rules as log(). No broadcast.
+   */
+  async logInTx(tx: { auditLog: { create: (args: any) => Promise<unknown> } }, data: AuditLogData): Promise<void> {
+    const { tenantId, ...rest } = data;
+    const resolvedTenantId = tenantId === undefined ? (TenantContext.optional?.()?.id ?? null) : tenantId;
+    await tx.auditLog.create({ data: { ...rest, ...(resolvedTenantId ? { tenantId: resolvedTenantId } : {}) } });
+  }
+
   /** Create an audit log entry. Never throws – logging must not break the main flow. */
   async log(data: AuditLogData): Promise<void> {
     try {

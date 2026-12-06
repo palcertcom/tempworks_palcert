@@ -19,6 +19,7 @@
 #    9 security-suite    the full HTTP security suite (fixture + server + manifest reconciliation)
 #   10 legacy-harnesses  the 22 legacy SaaS harnesses on a disposable cluster
 #   11 migrations        release-migrate install / verify on a disposable cluster + canonical-check test
+#                        + Phase 7A-RBAC safe permission management (A7 1–16, negative control)
 #   12 browser           browser acceptance, phases 2 – 7A (Playwright, synthetic fixture)
 #   13 backup-restore    secure backup / restore drill (local S3 simulator)
 #   14 private-storage   private-storage / confidential-locator checks
@@ -69,6 +70,9 @@ static_checks() {
 migrations() {
   cd "$BACKEND" || return 2
   node --test --test-reporter=spec scripts/release/tests/check-canonical.test.mjs || return 1
+  # Phase 7A-RBAC (D-07 / REV-078): safe permission management, A7 tests 1–16
+  # + negative control, on a throwaway local cluster.
+  node --test --test-concurrency=1 --test-reporter=spec scripts/permissions/tests/permission-safety.test.mjs || return 1
   bash scripts/ci/legacy-harnesses.sh --evidence="$EVID/migrations" --schema-only
 }
 # `timeout` executes programs, not shell functions: the function steps run as

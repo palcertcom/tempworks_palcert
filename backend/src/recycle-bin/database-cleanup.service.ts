@@ -184,9 +184,18 @@ export class DatabaseCleanupService {
       removed.agencies = (await this.prisma.agency.deleteMany({ where: { id: { notIn: preservedAgencyIds } } })).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
 
       // 19. Non-preserved roles (role_permissions cascade)
-      removed.rolePermissions = (await this.prisma.rolePermission.deleteMany({ // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
-        where: { roleId: { notIn: preservedRoleIds } },
-      })).count;
+      // Phase 7A-RBAC (D-07 / P6): history rows and the grant removal commit
+      // together, under the shared role-permission lock.
+      removed.rolePermissions = await this.prisma.$transaction(async (tx) => { // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('tempworks:role-permissions', 0))`; // @tenant-reviewed: phase7a-rbac global role-permission lock (no tenant data)
+        const grants = await tx.rolePermission.findMany({ where: { roleId: { notIn: preservedRoleIds } }, select: { roleId: true, permissionId: true, role: { select: { name: true } }, permission: { select: { name: true } } } }); // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
+        if (grants.length) {
+          await tx.rolePermissionChange.createMany({ // @tenant-reviewed: phase7a-rbac global role-permission history
+            data: grants.map((g) => ({ roleId: g.roleId, roleName: g.role.name, permissionId: g.permissionId, permissionName: g.permission.name, operation: 'REVOKE', previousState: 'GRANTED', newState: 'ABSENT', source: 'ROLE_HARD_DELETE', actorId: actorId ?? null })),
+          });
+        }
+        return (await tx.rolePermission.deleteMany({ where: { roleId: { notIn: preservedRoleIds } } })).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
+      });
       removed.roles = (await this.prisma.role.deleteMany({ where: { id: { notIn: preservedRoleIds } } })).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
 
       // 20. Identifier sequences (reset counters)

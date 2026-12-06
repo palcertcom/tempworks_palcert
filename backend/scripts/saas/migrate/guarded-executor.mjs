@@ -211,7 +211,10 @@ async function rowsHash(c, tables, columnsByTable) {
   for (const t of tables) {
     const cols = columnsByTable[t];
     if (!cols?.length) { out[t] = null; continue; }
-    const r = await c.query(`SELECT md5(string_agg(md5(row(${cols.map((k) => `"${k}"`).join(', ')})::text), '' ORDER BY "id")) AS h, count(*)::int AS n FROM "${t}"`);
+    // Ordered by "id"; a table without one (e.g. role_permissions, composite
+    // key — Phase 7A-RBAC) is ordered by the whole row's text.
+    const order = cols.includes('id') ? '"id"' : `row(${cols.map((k) => `"${k}"`).join(', ')})::text`;
+    const r = await c.query(`SELECT md5(string_agg(md5(row(${cols.map((k) => `"${k}"`).join(', ')})::text), '' ORDER BY ${order})) AS h, count(*)::int AS n FROM "${t}"`);
     out[t] = { count: r.rows[0].n, md5: r.rows[0].h };
   }
   return out;

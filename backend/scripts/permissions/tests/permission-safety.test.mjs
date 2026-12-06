@@ -1,0 +1,393 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Phase 7A-RBAC Package A — D-07 / REV-078 acceptance tests (authorization
+// §3 A7, tests 1–16) for the safe permission operations, on a THROWAWAY local
+// PostgreSQL cluster (initdb in a temp directory, loopback, deleted at the
+// end). Synthetic data only.
+//
+//   node --test --test-concurrency=1 scripts/permissions/tests/permission-safety.test.mjs
+//
+// The schema is installed through the supported path (release-migrate install,
+// working-tree fixture mode). The Roles UI path is exercised through the REAL
+// RolesService (src/roles/roles.service.ts, loaded with ts-node) against the
+// same database, so test 12 checks the actual coordination, not a stand-in.
+// ─────────────────────────────────────────────────────────────────────────────
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { startThrowawayCluster } from '../../release/lib/throwaway-pg.mjs';
+import { run as releaseRun, FIXTURE_BUILD } from '../../release/release-migrate.mjs';
+import { run as adminRun, core } from '../permission-admin.mjs';
+
+const BACKEND = resolve(new URL('../../../', import.meta.url).pathname);
+const require = createRequire(join(BACKEND, 'package.json'));
+const { Client, Pool } = require('pg');
+const HEAD = spawnSync('git', ['-C', BACKEND, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
+const TS_NODE = join(BACKEND, 'node_modules', '.bin', 'ts-node');
+const catalog = core.loadCatalog();
+const TPL = 'p7_val_rbac_tpl';      // release-installed, no roles
+const TPL_FI = 'p7_val_rbac_tpl_fi'; // + P1 fresh install
+let cluster; let n = 0; let scratch;
+
+async function withDb(db, fn) { const c = new Client({ connectionString: cluster.url(db) }); await c.connect(); try { return await fn(c); } finally { await c.end(); } }
+function copyOf(tpl) { const db = `p7_val_rbac_${++n}`; cluster.psql('postgres', `CREATE DATABASE "${db}" TEMPLATE "${tpl}"`); return db; }
+const admin = (db, o) => adminRun({ url: cluster.url(db), localOnly: true, env: { NODE_ENV: 'test' }, skipGitCheck: true, releaseSha: HEAD, ...o });
+/** Every row of the permission state + history + audit, hashed. */
+async function stateHash(c) {
+  const q = async (sql) => (await c.query(sql)).rows.map((r) => Object.values(r).join('|')).join('\n');
+  return core.sha256([
+    await q(`SELECT r.name, p.name FROM role_permissions rp JOIN roles r ON r.id = rp."roleId" JOIN permissions p ON p.id = rp."permissionId" ORDER BY 1, 2`),
+    await q(`SELECT name, module, action FROM permissions ORDER BY name`),
+    await q(`SELECT id, name, description, "isSystem", "deletedAt" FROM roles ORDER BY id`),
+    await q(`SELECT id FROM role_permission_changes ORDER BY id`),
+    await q(`SELECT id FROM audit_logs ORDER BY id`),
+  ].join('\n#\n'));
+}
+const grantsOf = async (c, role) => (await c.query(`SELECT p.name FROM role_permissions rp JOIN roles r ON r.id = rp."roleId" JOIN permissions p ON p.id = rp."permissionId" WHERE r.name = $1 ORDER BY 1`, [role])).rows.map((r) => r.name);
+const roleId = async (c, role) => (await c.query(`SELECT id FROM roles WHERE name = $1`, [role])).rows[0].id;
+const count = async (c, sql, p = []) => (await c.query(sql, p)).rows[0].n;
+/** A grant made outside every supported path (simulates an unknown historical change). */
+async function rawGrant(c, role, perm, op) {
+  if (op === 'GRANT') await c.query(`INSERT INTO role_permissions ("roleId","permissionId") SELECT r.id, p.id FROM roles r, permissions p WHERE r.name = $1 AND p.name = $2`, [role, perm]);
+  else await c.query(`DELETE FROM role_permissions rp USING roles r, permissions p WHERE rp."roleId" = r.id AND rp."permissionId" = p.id AND r.name = $1 AND p.name = $2`, [role, perm]);
+}
+async function draftAndApply(db, id, entries, extra = {}) {
+  const d = await admin(db, { command: 'draft', id, approvalRef: `TEST-${id}`, entries });
+  assert.equal(d.outcome, 'OK', JSON.stringify(d.refusal));
+  const cs = d.result;
+  const a = await admin(db, { command: 'apply', changeSet: cs, checksum: cs.checksum, ...extra });
+  return { cs, a };
+}
+function tsNode(script, db, args = [], env = {}) {
+  return spawnSync(TS_NODE, ['--transpile-only', script, ...args], { cwd: BACKEND, encoding: 'utf8', timeout: 180_000,
+    env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: cluster.url(db), NODE_ENV: 'test', SEED_ADMIN_EMAIL: 'admin@example.invalid', SEED_ADMIN_PASSWORD: 'Synthetic-Only-Pa55!', ...env } });
+}
+
+before(async () => {
+  scratch = mkdtempSync(join(tmpdir(), 'tw-rbac-'));
+  cluster = await startThrowawayCluster('rbac');
+  cluster.psql('postgres', `CREATE DATABASE "${TPL}"`);
+  const ev = await releaseRun({ command: 'install', url: cluster.url(TPL), localOnly: true, env: { NODE_ENV: 'test' }, fixtureBuild: FIXTURE_BUILD });
+  assert.equal(ev.outcome, 'OK', JSON.stringify(ev.refusal));
+  cluster.psql('postgres', `CREATE DATABASE "${TPL_FI}" TEMPLATE "${TPL}"`);
+  const fi = await admin(TPL_FI, { command: 'fresh-install' });
+  assert.equal(fi.outcome, 'OK', JSON.stringify(fi.refusal));
+});
+after(() => { cluster?.stop(); if (scratch) rmSync(scratch, { recursive: true, force: true }); });
+
+test('A7-13 fresh installation creates exactly the approved defaults, with history and one audit entry', async () => {
+  await withDb(TPL_FI, async (c) => {
+    for (const r of catalog.roles) assert.deepEqual(await grantsOf(c, r.name), [...r.permissions].sort(), r.name);
+    assert.equal(await count(c, `SELECT count(*)::int n FROM roles`), catalog.roles.length);
+    assert.equal(await count(c, `SELECT count(*)::int n FROM roles WHERE "isSystem"`), catalog.roles.length);
+    const total = catalog.roles.reduce((s, r) => s + r.permissions.length, 0);
+    assert.equal(await count(c, `SELECT count(*)::int n FROM role_permissions`), total);
+    assert.equal(await count(c, `SELECT count(*)::int n FROM role_permission_changes WHERE source = 'FRESH_INSTALL' AND operation = 'GRANT'`), total);
+    assert.equal(await count(c, `SELECT count(*)::int n FROM audit_logs WHERE action = 'PERMISSIONS_FRESH_INSTALL'`), 1);
+    // Explicit lists, not wildcards: the explicit-only permission and the
+    // legacy baseline definitions are held by nobody.
+    assert.equal(await count(c, `SELECT count(*)::int n FROM role_permissions rp JOIN permissions p ON p.id = rp."permissionId" WHERE p.name = ANY($1::text[])`, [catalog.explicitOnly]), 0);
+    assert.equal(await count(c, `SELECT count(*)::int n FROM role_permissions rp JOIN permissions p ON p.id = rp."permissionId" WHERE NOT (p.name = ANY($1::text[]))`, [catalog.permissions.map((p) => p.name)]), 0);
+  });
+});
+
+test('A7-14 fresh initialization refuses an existing installation (and a database with only roles)', async () => {
+  const db = copyOf(TPL_FI);
+  const before = await withDb(db, stateHash);
+  const r = await admin(db, { command: 'fresh-install' });
+  assert.equal(r.refusal?.code, 'FRESH_INSTALL_REFUSED');
+  assert.equal(await withDb(db, stateHash), before);
+  const db2 = copyOf(TPL);
+  await withDb(db2, (c) => c.query(`INSERT INTO roles (id, name, "updatedAt") VALUES ('r-pre', 'Pre-existing role', now())`));
+  assert.equal((await admin(db2, { command: 'fresh-install' })).refusal?.code, 'FRESH_INSTALL_REFUSED');
+  assert.equal(await withDb(db2, (c) => count(c, `SELECT count(*)::int n FROM role_permissions`)), 0);
+});
+
+test('A7-1/2/3 registering a new permission grants it to nobody — System Admin and Read Only included', async () => {
+  const db = copyOf(TPL_FI);
+  const extended = JSON.parse(JSON.stringify(catalog));
+  extended.permissions.push({ name: 'widgets:read', module: 'widgets', action: 'read' }, { name: 'widgets:approve', module: 'widgets', action: 'approve' });
+  core.validateCatalog(extended);
+  extended.sha256 = core.sha256(core.canonical(extended));
+  await withDb(db, async (c) => {
+    const grantsBefore = await core.grantSetHash(c);
+    const r = await core.registerDefinitions(c, { catalog: extended });
+    assert.deepEqual(r.registered.sort(), ['widgets:approve', 'widgets:read']);
+    assert.equal(await core.grantSetHash(c), grantsBefore, 'P2 changed a grant');
+    assert.equal(await count(c, `SELECT count(*)::int n FROM permissions WHERE name LIKE 'widgets:%'`), 2);
+    assert.equal(await count(c, `SELECT count(*)::int n FROM role_permissions rp JOIN permissions p ON p.id = rp."permissionId" WHERE p.name LIKE 'widgets:%'`), 0);
+    assert.ok(!(await grantsOf(c, 'System Admin')).includes('widgets:approve'), 'System Admin received a new permission');
+    assert.ok(!(await grantsOf(c, 'Read Only')).includes('widgets:read'), 'Read Only received a new :read permission');
+    // Idempotent.
+    const again = await core.registerDefinitions(c, { catalog: extended });
+    assert.equal(again.registered.length, 0);
+  });
+});
+
+test('A7-4/5/6/7 reconciliation is read-only: custom grants and revocations survive; unknown absences are reported, never restored', async () => {
+  const db = copyOf(TPL_FI);
+  // Recorded custom grant + recorded revocation through an approved change set (P5).
+  const { a } = await draftAndApply(db, 'cs-custom-and-revoke', [
+    { operation: 'GRANT', role: { name: 'Recruiter' }, permission: { name: 'workflow:create' } },
+    { operation: 'REVOKE', role: { name: 'HR Manager' }, permission: { name: 'logs:read' } },
+  ]);
+  assert.equal(a.outcome, 'OK', JSON.stringify(a.refusal));
+  // Changes outside every supported path: origin/intent unknown.
+  await withDb(db, async (c) => { await rawGrant(c, 'Compliance Officer', 'reports:read', 'REVOKE'); await rawGrant(c, 'Finance', 'vehicles:read', 'GRANT'); });
+  const before = await withDb(db, stateHash);
+  const rep = await admin(db, { command: 'report' });
+  assert.equal(rep.outcome, 'OK', JSON.stringify(rep.refusal));
+  assert.equal(await withDb(db, stateHash), before, 'A7-7: the report changed the database');
+  const role = (name) => rep.result.roles.find((r) => r.name === name);
+  assert.deepEqual(role('Recruiter').extraGrants.recordedCustomGrant.map((x) => x.permission), ['workflow:create']);
+  assert.deepEqual(role('HR Manager').missingDefaults.recordedRevocation.map((x) => x.permission), ['logs:read']);
+  assert.deepEqual(role('Compliance Officer').missingDefaults.unknownHistory, ['reports:read']);
+  assert.deepEqual(role('Finance').extraGrants.unknownOrigin, ['vehicles:read']);
+  assert.ok(role('Compliance Officer').candidateEntries.every((e) => e.requiresApproval));
+  assert.match(rep.result.proposedChanges, /^NONE_AUTOMATIC/);
+  assert.equal(role('System Admin').status, 'MATCHES');
+  // The legacy command (now the same read-only report) and the seed (P3 only)
+  // change nothing either.
+  const sync = tsNode('prisma/sync-permissions.ts', db);
+  assert.equal(sync.status, 0, sync.stderr);
+  const seed = tsNode('prisma/seed.ts', db);
+  assert.equal(seed.status, 0, seed.stderr.slice(-2000));
+  await withDb(db, async (c) => {
+    assert.ok((await grantsOf(c, 'Recruiter')).includes('workflow:create'), 'A7-4: custom grant removed');
+    assert.ok(!(await grantsOf(c, 'HR Manager')).includes('logs:read'), 'A7-5: recorded revocation restored');
+    assert.ok(!(await grantsOf(c, 'Compliance Officer')).includes('reports:read'), 'A7-6: unknown absence restored');
+    assert.ok((await grantsOf(c, 'Finance')).includes('vehicles:read'), 'unknown-origin extra grant removed');
+  });
+});
+
+test('A7-8 an apply without an approved, checksummed change set is refused', async () => {
+  const db = copyOf(TPL_FI);
+  const before = await withDb(db, stateHash);
+  assert.equal((await admin(db, { command: 'apply' })).refusal?.code, 'CHANGE_SET_REQUIRED');
+  const d = await admin(db, { command: 'draft', id: 'cs-no-checksum', approvalRef: 'TEST', entries: [{ operation: 'GRANT', role: { name: 'Recruiter' }, permission: { name: 'workflow:create' } }] });
+  assert.equal((await admin(db, { command: 'apply', changeSet: d.result })).refusal?.code, 'CHANGE_SET_CHECKSUM_MISMATCH');
+  const noRef = { ...d.result, approvalRef: '' };
+  assert.equal((await admin(db, { command: 'apply', changeSet: noRef, checksum: core.changeSetChecksum(noRef) })).refusal?.code, 'CHANGE_SET_INVALID');
+  const tampered = JSON.parse(JSON.stringify(d.result)); tampered.entries[0].permission.name = 'roles:update';
+  assert.equal((await admin(db, { command: 'apply', changeSet: tampered, checksum: d.result.checksum })).refusal?.code, 'CHANGE_SET_CHECKSUM_MISMATCH');
+  assert.equal((await admin(db, { command: 'apply', changeSet: d.result, checksum: d.result.checksum, releaseSha: 'f'.repeat(40) })).refusal?.code, 'RELEASE_SHA_MISMATCH');
+  assert.equal(await withDb(db, stateHash), before);
+});
+
+test('A7-9 stale, repeated or foreign change sets are refused', async () => {
+  const db = copyOf(TPL_FI);
+  const d = await admin(db, { command: 'draft', id: 'cs-stale', approvalRef: 'TEST', entries: [{ operation: 'GRANT', role: { name: 'Recruiter' }, permission: { name: 'workflow:create' } }] });
+  // The affected role changes after review → the fingerprint differs.
+  await withDb(db, (c) => rawGrant(c, 'Recruiter', 'vehicles:read', 'GRANT'));
+  const before = await withDb(db, stateHash);
+  const r = await admin(db, { command: 'apply', changeSet: d.result, checksum: d.result.checksum });
+  assert.equal(r.refusal?.code, 'STALE_CHANGE_SET');
+  assert.equal(await withDb(db, stateHash), before);
+  // Bound to one database: the same change set on another copy is refused.
+  const other = copyOf(TPL_FI);
+  assert.equal((await admin(other, { command: 'apply', changeSet: d.result, checksum: d.result.checksum })).refusal?.code, 'TARGET_MISMATCH');
+  // Applied once; a replay is refused.
+  const db3 = copyOf(TPL_FI);
+  const { cs, a } = await draftAndApply(db3, 'cs-once', [{ operation: 'REVOKE', role: { name: 'Finance' }, permission: { name: 'logs:read' } }]);
+  assert.equal(a.outcome, 'OK', JSON.stringify(a.refusal));
+  const replay = await admin(db3, { command: 'apply', changeSet: cs, checksum: cs.checksum });
+  assert.equal(replay.refusal?.code, 'CHANGE_SET_ALREADY_APPLIED');
+  // An expected-previous state that no longer holds (concurrent identical change).
+  const db4 = copyOf(TPL_FI);
+  const d4 = await admin(db4, { command: 'draft', id: 'cs-prev', approvalRef: 'TEST', entries: [{ operation: 'REVOKE', role: { name: 'Finance' }, permission: { name: 'logs:read' } }] });
+  await withDb(db4, (c) => rawGrant(c, 'Finance', 'logs:read', 'REVOKE'));
+  assert.equal((await admin(db4, { command: 'apply', changeSet: d4.result, checksum: d4.result.checksum })).refusal?.code, 'STALE_CHANGE_SET');
+});
+
+test('A7-10 an injected failure mid-apply rolls back the complete change set', async () => {
+  const db = copyOf(TPL_FI);
+  const d = await admin(db, { command: 'draft', id: 'cs-fault', approvalRef: 'TEST', entries: [
+    { operation: 'GRANT', role: { name: 'Recruiter' }, permission: { name: 'workflow:create' } },
+    { operation: 'REVOKE', role: { name: 'HR Manager' }, permission: { name: 'logs:read' } },
+    { operation: 'GRANT', role: { name: 'Finance' }, permission: { name: 'vehicles:read' } },
+  ] });
+  const before = await withDb(db, stateHash);
+  const r = await admin(db, { command: 'apply', changeSet: d.result, checksum: d.result.checksum, testHooks: { afterEntry: async (i) => { if (i === 1) throw new Error('injected failure after entry 2 of 3'); } } });
+  assert.equal(r.refusal?.code, 'FAILED_ROLLED_BACK');
+  assert.match(r.refusal.detail.message, /injected failure/);
+  assert.equal(await withDb(db, stateHash), before, 'partial change set left behind');
+  // The same, unmodified change set then applies cleanly.
+  const ok = await admin(db, { command: 'apply', changeSet: d.result, checksum: d.result.checksum });
+  assert.equal(ok.outcome, 'OK', JSON.stringify(ok.refusal));
+  assert.equal(ok.result.applied, 3);
+});
+
+test('A7-11 an audit-write failure rolls back the permission changes', async () => {
+  const db = copyOf(TPL_FI);
+  const d = await admin(db, { command: 'draft', id: 'cs-audit', approvalRef: 'TEST', entries: [{ operation: 'REVOKE', role: { name: 'Recruiter' }, permission: { name: 'logs:read' } }] });
+  const before = await withDb(db, stateHash);
+  // A real database error from the audit INSERT (NOT NULL violation on id).
+  const r = await admin(db, { command: 'apply', changeSet: d.result, checksum: d.result.checksum, testHooks: { auditRow: (row) => ({ ...row, id: null }) } });
+  assert.equal(r.refusal?.code, 'FAILED_ROLLED_BACK');
+  assert.equal(r.refusal.detail.sqlstate, '23502'); // not_null_violation raised by PostgreSQL on audit_logs
+  assert.equal(await withDb(db, stateHash), before);
+  assert.ok((await withDb(db, (c) => grantsOf(c, 'Recruiter'))).includes('logs:read'));
+});
+
+test('A7-12 concurrent Roles UI edits (real RolesService) and change sets stay consistent; no request sees an empty role', async () => {
+  const db = copyOf(TPL_FI);
+  // Load the real service with ts-node (transpile only) and a real Prisma client.
+  require('reflect-metadata');
+  require('ts-node').register({ transpileOnly: true, project: join(BACKEND, 'tsconfig.json') });
+  const { RolesService } = require(join(BACKEND, 'src', 'roles', 'roles.service.ts'));
+  const { AuditLogService } = require(join(BACKEND, 'src', 'logs', 'audit-log.service.ts'));
+  const { PrismaClient } = require('@prisma/client');
+  const { PrismaPg } = require('@prisma/adapter-pg');
+  const pool = new Pool({ connectionString: cluster.url(db), max: 8 });
+  const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
+  const svc = new RolesService(prisma, new AuditLogService(prisma, { get: () => null }), { client: () => prisma });
+  try {
+    const hrId = await withDb(db, (c) => roleId(c, 'HR Manager'));
+    const perms = new Map((await prisma.permission.findMany()).map((p) => [p.name, p.id]));
+    const hrDefaults = catalog.roles.find((r) => r.name === 'HR Manager').permissions;
+    // Watcher: a separate connection samples the role's grant count throughout.
+    let minSeen = Infinity; let stop = false; let samples = 0;
+    const watcher = (async () => { await withDb(db, async (c) => { while (!stop) { minSeen = Math.min(minSeen, await count(c, `SELECT count(*)::int n FROM role_permissions WHERE "roleId" = $1`, [hrId])); samples++; } }); })();
+    // Change set drafted on the reviewed state: revoke HR Manager users:override.
+    const d = await admin(db, { command: 'draft', id: 'cs-concurrent', approvalRef: 'TEST', entries: [{ operation: 'REVOKE', role: { name: 'HR Manager' }, permission: { name: 'users:override' } }] });
+    // Roles UI edit: drop logs:read, add vehicles:export — issued concurrently.
+    const uiTarget = hrDefaults.filter((p) => p !== 'logs:read').concat('vehicles:export').map((p) => perms.get(p));
+    const [ui, cs] = await Promise.all([
+      svc.update(hrId, { permissionIds: uiTarget }, null),
+      admin(db, { command: 'apply', changeSet: d.result, checksum: d.result.checksum }),
+    ]);
+    // Several more UI edits racing each other.
+    await Promise.all([1, 2, 3].map((k) => svc.update(hrId, { permissionIds: uiTarget.slice(0, uiTarget.length - k) }, null).catch((e) => e)));
+    stop = true; await watcher;
+    assert.ok(ui?.id === hrId, 'Roles UI update failed');
+    // Serialization: either the change set ran first (then the UI edit, which
+    // replaces the set, re-adds users:override as a recorded ROLES_UI grant) or
+    // the UI edit ran first (then the change set is STALE and changes nothing).
+    assert.ok(cs.outcome === 'OK' || cs.refusal?.code === 'STALE_CHANGE_SET', JSON.stringify(cs.refusal));
+    assert.ok(samples > 3 && minSeen > 0, `a reader observed an empty role (min ${minSeen} over ${samples} samples)`);
+    await withDb(db, async (c) => {
+      // History replays to exactly the current state (every change recorded once, in order).
+      const hist = (await c.query(`SELECT "permissionName", operation FROM role_permission_changes WHERE "roleId" = $1 ORDER BY "createdAt", id`, [hrId])).rows;
+      const replay = new Set();
+      for (const h of hist) { if (h.operation === 'GRANT') { assert.ok(!replay.has(h.permissionName), `double grant ${h.permissionName}`); replay.add(h.permissionName); } else { assert.ok(replay.has(h.permissionName), `revoke of absent ${h.permissionName}`); replay.delete(h.permissionName); } }
+      assert.deepEqual([...replay].sort(), await grantsOf(c, 'HR Manager'));
+      const ui = await count(c, `SELECT count(*)::int n FROM audit_logs WHERE entity = 'Role' AND action = 'UPDATE' AND "entityId" = $1`, [hrId]);
+      assert.equal(ui, 4, 'one audit entry per committed Roles UI update');
+      const rolesUiHist = await count(c, `SELECT count(*)::int n FROM role_permission_changes WHERE "roleId" = $1 AND source = 'ROLES_UI'`, [hrId]);
+      assert.ok(rolesUiHist >= 2);
+    });
+    // A Roles UI audit failure rolls the UI change back too.
+    const beforeAudit = await withDb(db, stateHash);
+    const failing = new RolesService(prisma, { logInTx: async () => { throw new Error('injected audit failure'); } }, { client: () => prisma });
+    await assert.rejects(failing.update(hrId, { permissionIds: [perms.get('dashboard:read')] }, null), /injected audit failure/);
+    assert.equal(await withDb(db, stateHash), beforeAudit);
+  } finally {
+    await prisma.$disconnect(); await pool.end();
+  }
+});
+
+test('A7-15 legacy unsafe commands cannot reset established grants', async () => {
+  const db = copyOf(TPL_FI);
+  await draftAndApply(db, 'cs-legacy', [{ operation: 'REVOKE', role: { name: 'HR Manager' }, permission: { name: 'logs:read' } }, { operation: 'GRANT', role: { name: 'Recruiter' }, permission: { name: 'workflow:create' } }]);
+  await withDb(db, (c) => rawGrant(c, 'Finance', 'logs:read', 'REVOKE'));
+  const before = await withDb(db, stateHash);
+  const results = {
+    'sync --apply': tsNode('prisma/sync-permissions.ts', db, ['--apply']),
+    'sync --force': tsNode('prisma/sync-permissions.ts', db, ['--force']),
+    'seed-admin.ts': tsNode('prisma/seed-admin.ts', db),
+    'add-logs-permission.ts': tsNode('prisma/add-logs-permission.ts', db),
+    'grant-agency-manager-attendance.ts': tsNode('scripts/saas/grant-agency-manager-attendance.ts', db),
+    'seed.js': spawnSync(process.execPath, ['prisma/seed.js'], { cwd: BACKEND, encoding: 'utf8', env: { PATH: process.env.PATH, DATABASE_URL: cluster.url(db) } }),
+  };
+  for (const [k, r] of Object.entries(results)) assert.equal(r.status, 3, `${k}: exit ${r.status} ${r.stderr?.slice(-300)}`);
+  assert.equal(await withDb(db, stateHash), before, 'a legacy command changed the database');
+  // The report form of the old command and the canonical seed (P3) on an
+  // existing installation keep every established grant.
+  const grantsBefore = await withDb(db, core.grantSetHash);
+  assert.equal(tsNode('prisma/sync-permissions.ts', db).status, 0);
+  const seed = tsNode('prisma/seed.ts', db);
+  assert.equal(seed.status, 0, seed.stderr.slice(-2000));
+  assert.match(seed.stdout, /Existing installation: grants untouched/);
+  assert.equal(await withDb(db, core.grantSetHash), grantsBefore, 'seed.ts changed established grants');
+});
+
+test('A7-16 non-local targets and unsafe environments are refused before connecting', async () => {
+  const db = copyOf(TPL_FI);
+  const before = await withDb(db, stateHash);
+  const base = { command: 'register', url: cluster.url(db), localOnly: true, env: { NODE_ENV: 'test' }, releaseSha: HEAD, skipGitCheck: true };
+  const cases = [
+    [{ localOnly: false }, 'LOCAL_ONLY_FLAG_MISSING'],
+    [{ env: { NODE_ENV: 'production' } }, 'PRODUCTION_ENVIRONMENT'],
+    [{ url: 'postgresql://u:p@db.example.invalid:5432/p7_val_rbac_x' }, 'NON_LOOPBACK_HOST'],
+    [{ url: cluster.url('tempworks_production'), allowDb: 'tempworks_production' }, 'DATABASE_NAME_NOT_LOCAL'],
+    [{ url: cluster.url('tempworks') }, 'DATABASE_NAME_NOT_LOCAL'],
+    [{ releaseSha: undefined }, 'RELEASE_SHA_REQUIRED'],
+    [{ skipGitCheck: false, releaseSha: '0'.repeat(40) }, 'RELEASE_SHA_MISMATCH'],
+    [{ skipGitCheck: true, env: { NODE_ENV: 'development' }, releaseSha: '0'.repeat(40) }, 'RELEASE_SHA_MISMATCH'], // the test bypass is test-only
+  ];
+  for (const [o, code] of cases) {
+    for (const command of ['register', 'fresh-install', 'apply', 'report']) {
+      const r = await adminRun({ ...base, command, ...o });
+      if (command === 'report' && /RELEASE_SHA/.test(code)) assert.notEqual(r.refusal?.code, 'RELEASE_SHA_MISMATCH');
+      else assert.equal(r.refusal?.code, code, `${command} ${JSON.stringify(o)}`);
+    }
+  }
+  // The CLI itself, end to end.
+  const cli = spawnSync(process.execPath, ['scripts/permissions/permission-admin.mjs', 'report', `--url=postgresql://u:p@db.example.invalid:5432/x`, '--local-only'], { cwd: BACKEND, encoding: 'utf8', env: { PATH: process.env.PATH } });
+  assert.equal(cli.status, 1); assert.match(cli.stdout, /NON_LOOPBACK_HOST/);
+  assert.equal(await withDb(db, stateHash), before);
+});
+
+test('A7-P3 new-role initialization creates absent catalog roles only and never touches existing ones', async () => {
+  const db = copyOf(TPL_FI);
+  await withDb(db, async (c) => {
+    await rawGrant(c, 'Finance', 'logs:read', 'REVOKE');
+    // Remove "Agency User" completely (no grants, no row) to make it genuinely new.
+    await c.query(`DELETE FROM role_permissions WHERE "roleId" = (SELECT id FROM roles WHERE name = 'Agency User')`);
+    await c.query(`DELETE FROM roles WHERE name = 'Agency User'`);
+  });
+  const financeBefore = await withDb(db, (c) => grantsOf(c, 'Finance'));
+  const r = await admin(db, { command: 'init-roles' });
+  assert.equal(r.outcome, 'OK', JSON.stringify(r.refusal));
+  assert.deepEqual(r.result.created.map((x) => x.name), ['Agency User']);
+  await withDb(db, async (c) => {
+    assert.deepEqual(await grantsOf(c, 'Agency User'), [...catalog.roles.find((x) => x.name === 'Agency User').permissions].sort());
+    assert.deepEqual(await grantsOf(c, 'Finance'), financeBefore);
+    assert.equal(await count(c, `SELECT count(*)::int n FROM role_permission_changes WHERE source = 'ROLE_INIT'`), catalog.roles.find((x) => x.name === 'Agency User').permissions.length);
+  });
+});
+
+test('A7-history the history table rejects inconsistent rows and is never a tenant grant model', async () => {
+  await withDb(TPL_FI, async (c) => {
+    await assert.rejects(c.query(`INSERT INTO role_permission_changes (id,"roleId","roleName","permissionId","permissionName",operation,"previousState","newState",source) VALUES ('x','r','R','p','a:b','GRANT','GRANTED','ABSENT','ROLES_UI')`), /role_permission_changes_chk/);
+    await assert.rejects(c.query(`INSERT INTO role_permission_changes (id,"roleId","roleName","permissionId","permissionName",operation,"previousState","newState",source) VALUES ('y','r','R','p','a:b','GRANT','ABSENT','GRANTED','CHANGE_SET')`), /role_permission_changes_chk/);
+    await assert.rejects(c.query(`INSERT INTO role_permission_changes (id,"roleId","roleName","permissionId","permissionName",operation,"previousState","newState",source,scope) VALUES ('z','r','R','p','a:b','GRANT','ABSENT','GRANTED','ROLES_UI','TENANT')`), /role_permission_changes_chk/);
+    assert.equal(await count(c, `SELECT count(*)::int n FROM membership_permission_overrides`), 0);
+  });
+  // The effective-permission resolver does not read the history table.
+  const src = readFileSync(join(BACKEND, 'src', 'auth', 'tenant-authority.ts'), 'utf8');
+  assert.ok(!/rolePermissionChange|role_permission_changes/.test(src));
+  writeFileSync(join(scratch, 'ok'), '1');
+});
+
+test('A7-NC negative control: the pre-D-07 sync (git 9779e19) DOES reset grants — the checks above would catch a regression', async () => {
+  const db = copyOf(TPL_FI);
+  await draftAndApply(db, 'cs-nc', [{ operation: 'REVOKE', role: { name: 'HR Manager' }, permission: { name: 'logs:read' } }, { operation: 'GRANT', role: { name: 'Recruiter' }, permission: { name: 'workflow:create' } }]);
+  const old = spawnSync('git', ['-C', BACKEND, 'show', '9779e19:backend/prisma/sync-permissions.ts'], { encoding: 'utf8' });
+  assert.equal(old.status, 0, old.stderr);
+  const f = join(scratch, 'old-sync-permissions.ts');
+  writeFileSync(f, old.stdout.replace("from './pg-ssl'", `from '${join(BACKEND, 'prisma', 'pg-ssl')}'`).replace("join(__dirname, '../.env')", "'/nonexistent/.env'"));
+  const histBefore = await withDb(db, (c) => count(c, `SELECT count(*)::int n FROM role_permission_changes`));
+  const r = spawnSync(TS_NODE, ['--transpile-only', '--project', join(BACKEND, 'tsconfig.json'), f], { cwd: BACKEND, encoding: 'utf8', timeout: 120_000,
+    env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: cluster.url(db), NODE_PATH: join(BACKEND, 'node_modules') } });
+  assert.equal(r.status, 0, r.stderr.slice(-1500));
+  await withDb(db, async (c) => {
+    assert.ok((await grantsOf(c, 'HR Manager')).includes('logs:read'), 'old sync did not restore the revocation (NC ineffective)');
+    assert.ok(!(await grantsOf(c, 'Recruiter')).includes('workflow:create'), 'old sync did not remove the custom grant (NC ineffective)');
+    // ...and it recorded neither change: the history still ends in the revocation.
+    assert.equal(await count(c, `SELECT count(*)::int n FROM role_permission_changes`), histBefore);
+  });
+});

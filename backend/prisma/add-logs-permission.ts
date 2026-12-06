@@ -1,50 +1,13 @@
-/**
- * One-time migration: grant logs:read to every role that is missing it.
- * Run with:  npx ts-node backend/prisma/add-logs-permission.ts
- */
-import { PrismaClient } from '@prisma/client';
-import { Pool } from 'pg';
-import { PrismaPg } from '@prisma/adapter-pg';
-import * as dotenv from 'dotenv';
-import { resolvePoolSsl } from './pg-ssl';
-
-dotenv.config();
-
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: resolvePoolSsl(process.env.DATABASE_URL),
-});
-const adapter = new PrismaPg(pool);
-const prisma = new PrismaClient({ adapter });
-
-async function main() {
-  const permission = await prisma.permission.findUnique({ where: { name: 'logs:read' } });
-  if (!permission) {
-    console.error('logs:read permission not found – run the full seed first.');
-    process.exit(1);
-  }
-
-  const roles = await prisma.role.findMany({ select: { id: true, name: true } });
-
-  let added = 0;
-  for (const role of roles) {
-    const existing = await prisma.rolePermission.findFirst({
-      where: { roleId: role.id, permissionId: permission.id },
-    });
-    if (!existing) {
-      await prisma.rolePermission.create({
-        data: { roleId: role.id, permissionId: permission.id },
-      });
-      console.log(`  ✓ Added logs:read to "${role.name}"`);
-      added++;
-    } else {
-      console.log(`  – "${role.name}" already has logs:read`);
-    }
-  }
-
-  console.log(`\nDone. Added logs:read to ${added} role(s).`);
-}
-
-main()
-  .catch(e => { console.error(e); process.exit(1); })
-  .finally(() => prisma.$disconnect());
+export {};
+// Phase 7A-RBAC (D-07 / REV-078, approval 1.1) — RETIRED. This script used to
+// grant logs:read to EVERY role that lacked it (including custom and agency roles),
+// on whatever DATABASE_URL pointed to, outside any transaction and without
+// history. It could silently reset or widen established grants, so it now
+// REFUSES and changes nothing. Supported paths (doc 82):
+//   * empty installation  → npm run seed            (P2 registration + P1 fresh install)
+//   * new catalog role    → npm run seed            (P3: creates absent roles only)
+//   * any existing role   → an approved change set, local-only:
+//       node scripts/permissions/permission-admin.mjs apply --change-set=<file> --checksum=<sha256> --release-sha=<HEAD> --local-only
+//   * report              → npm run db:sync-permissions (read-only)
+console.error('REFUSED: add-logs-permission.ts is retired (Phase 7A-RBAC, D-07). It would change role grants outside the supported, audited paths. See docs/software2-improvements/82-SAFE-PERMISSION-MANAGEMENT.md.');
+process.exit(3);

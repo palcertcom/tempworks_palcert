@@ -5,6 +5,8 @@ import * as bcrypt from 'bcryptjs';
 import * as dotenv from 'dotenv';
 import { join } from 'path';
 import { resolvePoolSsl } from './pg-ssl';
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const permissionCore = require('./permissions/permission-core.cjs');
 
 dotenv.config({ path: join(__dirname, '../.env') });
 
@@ -20,233 +22,36 @@ const prisma = new PrismaClient({ adapter: new PrismaPg(pool as any) });
 async function main() {
   console.log('Starting database seed...');
 
-  // ── Permissions ──────────────────────────────────────────────────────────
-  // Core CRUD modules. Every permission row is `<module>:<action>`.
-  const modules = [
-    'dashboard',
-    'employees', 'applicants', 'applications', 'documents',
-    'workflow', 'agencies', 'compliance', 'reports',
-    'notifications', 'settings', 'users', 'roles', 'logs',
-    // Modules added in later releases — enumerated so the Roles matrix
-    // shows them and @Roles guards can be replaced over time.
-    'vehicles', 'finance', 'attendance', 'job-ads', 'recycle-bin',
-  ];
-  const actions = ['read', 'create', 'update', 'delete'];
-
-  const permissionData: { name: string; module: string; action: string }[] = [];
-  for (const mod of modules) {
-    for (const action of actions) {
-      permissionData.push({ name: `${mod}:${action}`, module: mod, action });
+  // ── Permissions and roles ───────────────────────────────────────────────
+  // Phase 7A-RBAC (D-07 / REV-078, approval 1.1): the seed no longer deletes
+  // and re-inserts role grants. It uses the supported operations of
+  // prisma/permissions/permission-core.cjs only:
+  //   P2  register the catalog's permission definitions (grants nothing);
+  //   P1  on an EMPTY installation (no roles, no grants, no history): create
+  //       the catalog roles with their approved default sets;
+  //   P3  otherwise: create only catalog roles that do not exist yet.
+  // Existing roles and their grants are never changed here. The defaults are
+  // the explicit lists in prisma/permissions/permission-catalog.json (no
+  // "every permission" wildcard for System Admin or Read Only).
+  const pc = await pool.connect();
+  try {
+    const catalog = permissionCore.loadCatalog();
+    const reg = await permissionCore.registerDefinitions(pc, { catalog });
+    console.log(`Permission definitions: ${reg.registered.length} registered, ${reg.alreadyRegistered} already present (no grant changed)`);
+    const st = await permissionCore.installationState(pc);
+    if (!st.roles && !st.grants && !st.history) {
+      const fi = await permissionCore.freshInstall(pc, { catalog });
+      console.log(`Fresh installation (P1, ${fi.matrix}): ${fi.roles.map((r: any) => `${r.name}=${r.granted}`).join(', ')}`);
+    } else {
+      const ir = await permissionCore.initNewRoles(pc, { catalog });
+      console.log(`Existing installation: grants untouched; new catalog roles created (P3): ${ir.created.map((r: any) => r.name).join(', ') || 'none'}`);
     }
+  } finally {
+    pc.release();
   }
-  // Special (non-CRUD) permissions. Keep as a single authoritative list.
-  const specialPermissions: { name: string; module: string; action: string }[] = [
-    // Documents / compliance flows
-    { name: 'documents:verify',    module: 'documents',    action: 'verify' },
-    // Phase 2 (BD-24): kept in step with prisma/sync-permissions.ts. Granted
-    // to System Admin through "every permission"; other roles only by grant.
-    { name: 'documents:revert-verification', module: 'documents', action: 'revert-verification' },
-    { name: 'compliance:resolve',  module: 'compliance',   action: 'resolve' },
-    // Reports + module-level exports
-    { name: 'reports:export',      module: 'reports',      action: 'export' },
-    { name: 'applicants:export',   module: 'applicants',   action: 'export' },
-    { name: 'employees:export',    module: 'employees',    action: 'export' },
-    { name: 'vehicles:export',     module: 'vehicles',     action: 'export' },
-    { name: 'finance:export',      module: 'finance',      action: 'export' },
-    { name: 'attendance:export',   module: 'attendance',   action: 'export' },
-    // Agency-submitted candidate approval gate
-    { name: 'applicants:approve',     module: 'applicants', action: 'approve' },
-    { name: 'applicants:convert',     module: 'applicants', action: 'convert' },
-    { name: 'applicants:bulk-action', module: 'applicants', action: 'bulk-action' },
-    // Agency user lifecycle + per-user manager-override grants
-    { name: 'users:approve',  module: 'users', action: 'approve' },
-    { name: 'users:override', module: 'users', action: 'override' },
-    // Agency tenancy admin controls
-    { name: 'agencies:manage-permissions', module: 'agencies', action: 'manage-permissions' },
-    { name: 'employees:manage-agency-access', module: 'employees', action: 'manage-agency-access' },
-    // Finance state transition (PENDING → DEDUCTED)
-    { name: 'finance:status',   module: 'finance',   action: 'status' },
-    // Phase 6 (BD-42, 2026-12-05): independent bulk financial transaction
-    // authority. Kept in step with prisma/sync-permissions.ts. Phase 7A
-    // (P7-FINANCE-PERMISSION, approved 2026-12-05): EXPLICIT-ONLY — granted
-    // to no role automatically, System Admin included; an existing explicit
-    // grant is preserved (see EXPLICIT_ONLY_PERMISSIONS).
-    { name: 'finance:bulk-create', module: 'finance', action: 'bulk-create' },
-    // Recycle bin restore
-    { name: 'recycle-bin:restore', module: 'recycle-bin', action: 'restore' },
-    // Job ads publish
-    { name: 'job-ads:publish', module: 'job-ads', action: 'publish' },
-  ];
-  permissionData.push(...specialPermissions);
-
-  for (const p of permissionData) {
-    await prisma.permission.upsert({
-      where: { name: p.name },
-      update: { module: p.module, action: p.action },
-      create: p,
-    });
-  }
-  console.log(`Upserted ${permissionData.length} permissions`);
-
-  const allPermissions = await prisma.permission.findMany();
-  const pMap = new Map(allPermissions.map(p => [p.name, p.id]));
-
-  const getPerms = (...names: string[]) =>
-    names.filter(n => pMap.has(n)).map(n => ({ permissionId: pMap.get(n)! }));
-
-  // ── Roles ─────────────────────────────────────────────────────────────────
-  // Phase 7A (P7-FINANCE-PERMISSION): permissions the seed never grants and
-  // never removes — only an explicit grant in the Roles UI gives them.
-  // Kept in step with prisma/sync-permissions.ts.
-  const EXPLICIT_ONLY_PERMISSIONS = ['finance:bulk-create'];
-  const rolesData = [
-    {
-      name: 'System Admin',
-      description: 'Full system access',
-      isSystem: true,
-      perms: allPermissions.map(p => p.name).filter((n) => !EXPLICIT_ONLY_PERMISSIONS.includes(n)),
-    },
-    {
-      name: 'HR Manager',
-      description: 'Manages HR processes and employees',
-      isSystem: true,
-      perms: [
-        'dashboard:read',
-        'employees:read','employees:create','employees:update','employees:export',
-        'employees:manage-agency-access',
-        'applicants:read','applicants:create','applicants:update','applicants:export',
-        'applicants:approve','applicants:convert','applicants:bulk-action',
-        'applications:read','applications:create','applications:update',
-        'documents:read','documents:create','documents:update','documents:verify',
-        'workflow:read','workflow:update',
-        'agencies:read','agencies:update',
-        'compliance:read','compliance:resolve',
-        'reports:read','reports:export',
-        'notifications:read','notifications:create',
-        'users:read','users:create','users:update','users:approve','users:override',
-        'logs:read',
-        'vehicles:read',
-        'attendance:read','attendance:export',
-        'job-ads:read','job-ads:create','job-ads:update','job-ads:publish',
-        'recycle-bin:read',
-      ],
-    },
-    {
-      name: 'Compliance Officer',
-      description: 'Manages compliance and document verification',
-      isSystem: true,
-      perms: [
-        'dashboard:read',
-        'employees:read','applicants:read','applications:read',
-        'documents:read','documents:create','documents:update','documents:verify',
-        'workflow:read','workflow:update',
-        'compliance:read','compliance:resolve',
-        'reports:read','reports:export',
-        'notifications:read','notifications:create',
-        'logs:read',
-        'vehicles:read',
-        'attendance:read',
-        'recycle-bin:read',
-      ],
-    },
-    {
-      name: 'Recruiter',
-      description: 'Handles recruitment and applications',
-      isSystem: true,
-      perms: [
-        'dashboard:read',
-        'employees:read',
-        'applicants:read','applicants:create','applicants:update','applicants:export',
-        'applicants:convert','applicants:bulk-action',
-        'applications:read','applications:create','applications:update',
-        'documents:read','documents:create',
-        'workflow:read',
-        'agencies:read',
-        'compliance:read',
-        'reports:read',
-        'notifications:read',
-        'logs:read',
-        'job-ads:read','job-ads:create','job-ads:update',
-        'attendance:read',
-      ],
-    },
-    // Agency-side roles are scoped to their own agency only — tenancy
-    // filters in each service enforce the "own agency only" rule.
-    // Permissions cover: candidates, agency profile, and agency user
-    // management (Manager only). Tempworks internals (workflow,
-    // reports, documents, employees, compliance, finance, logs,
-    // notifications, roles, settings, recycle-bin, etc.) are
-    // intentionally absent.
-    {
-      name: 'Agency Manager',
-      description: 'Manages own agency: candidates, profile, agency users, and attendance (Tempworks approval for new candidates)',
-      isSystem: true,
-      perms: [
-        'applicants:read','applicants:create','applicants:update',
-        'applicants:export','applicants:bulk-action',
-        'employees:read','employees:update',
-        'agencies:read','agencies:update',
-        'users:read','users:create','users:update','users:delete',
-        // Phase 2B (#36) — Agency Managers may manage attendance for
-        // employees in their own tenant + agency. Backend re-enforces
-        // tenant/agency match, period-unlock, and the permission.
-        'attendance:read','attendance:create','attendance:update','attendance:delete','attendance:export',
-      ],
-    },
-    {
-      name: 'Agency User',
-      description: 'Submits and edits own-agency candidates; views own agency profile',
-      isSystem: true,
-      perms: [
-        'applicants:read','applicants:create','applicants:update',
-        'employees:read','employees:update',
-        'agencies:read',
-      ],
-    },
-    {
-      name: 'Finance',
-      description: 'Financial reporting and read access',
-      isSystem: true,
-      perms: [
-        'dashboard:read',
-        'employees:read','applicants:read','applications:read',
-        'agencies:read',
-        'reports:read','reports:export',
-        'notifications:read',
-        'logs:read',
-        'finance:read','finance:create','finance:update','finance:delete',
-        'finance:export','finance:status',
-        'attendance:read','attendance:export',
-      ],
-    },
-    {
-      name: 'Read Only',
-      description: 'Read-only access across the system',
-      isSystem: true,
-      perms: modules.map(m => `${m}:read`),
-    },
-  ];
-
-  const roleMap = new Map<string, string>();
-  for (const r of rolesData) {
-    const role = await prisma.role.upsert({
-      where: { name: r.name },
-      update: { description: r.description },
-      create: { name: r.name, description: r.description, isSystem: r.isSystem },
-    });
-    roleMap.set(r.name, role.id);
-
-    // set permissions (an explicit grant of an EXPLICIT_ONLY permission is kept)
-    await prisma.rolePermission.deleteMany({ where: { roleId: role.id, permission: { name: { notIn: EXPLICIT_ONLY_PERMISSIONS } } } });
-    const rolePerms = getPerms(...r.perms.filter((n) => !EXPLICIT_ONLY_PERMISSIONS.includes(n)));
-    if (rolePerms.length > 0) {
-      await prisma.rolePermission.createMany({
-        data: rolePerms.map(rp => ({ roleId: role.id, permissionId: rp.permissionId })),
-        skipDuplicates: true,
-      });
-    }
-  }
-  console.log(`Upserted ${rolesData.length} roles with permissions`);
+  const roleMap = new Map<string, string>(
+    (await prisma.role.findMany({ where: { deletedAt: null }, select: { id: true, name: true } })).map((r) => [r.name, r.id]),
+  );
 
   // ── TempWorks Owner Agency (must exist before creating admin user) ─────────
   let ownerAgency = await prisma.agency.findFirst({ where: { email: 'admin@tempworks.sk' } });

@@ -14,7 +14,9 @@
 //       tw023 → tw022 → tw021 (Phase 5; tw021 alters the outbox that
 //       consolidation creates);
 //       twp6_1 … twp6_5 (Phase 6; twp6_2 references document_types rows
-//       used by tw005; twp6_5 references financial_records).
+//       used by tw005; twp6_5 references financial_records);
+//       p7a_rbac_1 (Phase 7A-RBAC, D-07: role-permission history; independent
+//       new table, appended last so earlier checksums and order are kept).
 //
 // prisma/release/release-manifest.json is the APPROVED, checksummed form of
 // this list (written by `node scripts/release/release-manifest.mjs --write`,
@@ -58,6 +60,7 @@ export const RELEASE_MIGRATIONS = Object.freeze([
   'saas_twp6_3_note_reminders',
   'saas_twp6_4_appointments',
   'saas_twp6_5_financial_batches',
+  'saas_p7a_rbac_1_role_permission_history',
 ]);
 
 export const MANIFEST_PATH = join(BACKEND, 'prisma', 'release', 'release-manifest.json');

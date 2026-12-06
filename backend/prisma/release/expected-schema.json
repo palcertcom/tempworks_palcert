@@ -2244,6 +2244,35 @@
     "reports_tenantId_idx": "CREATE INDEX \"reports_tenantId_idx\" ON reports USING btree (\"tenantId\")"
    }
   },
+  "role_permission_changes": {
+   "columns": {
+    "actorId": "text",
+    "approvalRef": "text",
+    "changeSetChecksum": "text",
+    "changeSetId": "text",
+    "createdAt": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP",
+    "id": "text NOT NULL",
+    "newState": "text NOT NULL",
+    "operation": "text NOT NULL",
+    "permissionId": "text NOT NULL",
+    "permissionName": "text NOT NULL",
+    "previousState": "text NOT NULL",
+    "releaseSha": "text",
+    "roleId": "text NOT NULL",
+    "roleName": "text NOT NULL",
+    "scope": "text NOT NULL DEFAULT 'GLOBAL_ROLE'::text",
+    "source": "text NOT NULL"
+   },
+   "constraints": {
+    "role_permission_changes_chk": "c:CHECK (((((operation = 'GRANT'::text) AND (\"previousState\" = 'ABSENT'::text) AND (\"newState\" = 'GRANTED'::text)) OR ((operation = 'REVOKE'::text) AND (\"previousState\" = 'GRANTED'::text) AND (\"newState\" = 'ABSENT'::text))) AND (source = ANY (ARRAY['FRESH_INSTALL'::text, 'ROLE_INIT'::text, 'ROLE_CREATE'::text, 'ROLES_UI'::text, 'CHANGE_SET'::text, 'ROLE_HARD_DELETE'::text])) AND (scope = 'GLOBAL_ROLE'::text) AND ((length(\"roleName\") >= 1) AND (length(\"roleName\") <= 200)) AND ((length(\"permissionName\") >= 1) AND (length(\"permissionName\") <= 200)) AND ((source <> 'CHANGE_SET'::text) OR ((\"approvalRef\" IS NOT NULL) AND (\"changeSetId\" IS NOT NULL) AND (\"changeSetChecksum\" ~ '^[0-9a-f]{64}$'::text) AND (\"releaseSha\" ~ '^[0-9a-f]{40}$'::text))) AND ((\"approvalRef\" IS NULL) OR ((length(\"approvalRef\") >= 1) AND (length(\"approvalRef\") <= 200))) AND ((\"changeSetId\" IS NULL) OR ((length(\"changeSetId\") >= 1) AND (length(\"changeSetId\") <= 200)))))",
+    "role_permission_changes_pkey": "p:PRIMARY KEY (id)"
+   },
+   "indexes": {
+    "role_permission_changes_changeSetId_idx": "CREATE INDEX \"role_permission_changes_changeSetId_idx\" ON role_permission_changes USING btree (\"changeSetId\")",
+    "role_permission_changes_pkey": "CREATE UNIQUE INDEX role_permission_changes_pkey ON role_permission_changes USING btree (id)",
+    "role_permission_changes_role_permission_idx": "CREATE INDEX role_permission_changes_role_permission_idx ON role_permission_changes USING btree (\"roleId\", \"permissionId\", \"createdAt\")"
+   }
+  },
   "role_permissions": {
    "columns": {
     "permissionId": "text NOT NULL",

@@ -343,4 +343,40 @@ export const MANIFEST = {
       return blockers;
     },
   },
+  // ── Phase 7A-RBAC (D-07 / REV-078) ────────────────────────────────────────
+  saas_p7a_rbac_1_role_permission_history: {
+    // Additive: one new history table, no foreign keys; roles, permissions
+    // and role_permissions are only read by the supported permission tools,
+    // never changed by this migration. No data is written: grants that
+    // existed before keep an UNKNOWN origin (no invented history).
+    touches: ['roles', 'permissions', 'role_permissions'],
+    objects: {
+      tables: ['role_permission_changes'],
+      indexes: ['role_permission_changes_role_permission_idx', 'role_permission_changes_changeSetId_idx'],
+      constraints: [['role_permission_changes', 'role_permission_changes_chk']],
+    },
+    async preflight(c) {
+      const blockers = [];
+      for (const t of ['roles', 'permissions', 'role_permissions']) {
+        if (!(await tableExists(c, t))) blockers.push({ code: 'DEPENDENCY_MISSING', object: t });
+      }
+      // A table left by a partial earlier attempt must have the expected
+      // shape and its rows must satisfy the CHECK about to be added.
+      if (await tableExists(c, 'role_permission_changes')) {
+        const cols = ['roleId', 'roleName', 'permissionId', 'permissionName', 'operation', 'previousState', 'newState', 'source', 'approvalRef', 'changeSetId', 'changeSetChecksum', 'releaseSha', 'scope'];
+        const missing = [];
+        for (const k of cols) if (!(await columnExists(c, 'role_permission_changes', k))) missing.push(k);
+        if (missing.length) blockers.push({ code: 'HISTORY_TABLE_SHAPE_CONFLICT', object: 'role_permission_changes', missing });
+        else {
+          const bad = await one(c, `SELECT count(*)::int n FROM "role_permission_changes"
+            WHERE NOT ((("operation" = 'GRANT' AND "previousState" = 'ABSENT' AND "newState" = 'GRANTED')
+                        OR ("operation" = 'REVOKE' AND "previousState" = 'GRANTED' AND "newState" = 'ABSENT'))
+                   AND "source" IN ('FRESH_INSTALL','ROLE_INIT','ROLE_CREATE','ROLES_UI','CHANGE_SET','ROLE_HARD_DELETE')
+                   AND "scope" = 'GLOBAL_ROLE')`);
+          if (bad.n) blockers.push({ code: 'HISTORY_ROWS_VIOLATE_CHECK', object: 'role_permission_changes', count: bad.n });
+        }
+      }
+      return blockers;
+    },
+  },
 };
