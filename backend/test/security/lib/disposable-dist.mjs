@@ -159,13 +159,16 @@ export async function withDisposableDist({ backendDir, root, edits, timeoutMs = 
 // directories it needs, laid out like backend/:
 //
 //   <root>/prisma, <root>/scripts, <root>/src   byte-for-byte copies (mutation targets)
+//   <root>/test/security/fixture                 byte-for-byte copy (imported by scripts/release)
 //   <root>/package.json, tsconfig*.json         copies (ts-node / createRequire roots)
 //   <root>/node_modules, <root>/dist            symlinks → read-only originals
 //
 // The authoritative directories are tree-hashed before and after; any change
 // fails the control. The copy is disposed after success, failure, timeout and
 // interruption exactly like a dist copy (same `activeCopies` set).
-export const SOURCE_DIRS = Object.freeze(['prisma', 'scripts', 'src']);
+// test/security/fixture is imported by scripts/release (migration postconditions):
+// copied (and hashed) like the rest, never a mutation target of a source control.
+export const SOURCE_DIRS = Object.freeze(['prisma', 'scripts', 'src', 'test/security/fixture']);
 export const SOURCE_FILES = Object.freeze(['package.json', 'tsconfig.json', 'tsconfig.build.json']);
 
 /** Combined tree hash of the authoritative source directories. */

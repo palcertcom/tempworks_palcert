@@ -346,7 +346,7 @@ export const CONTROLS = [
   // node:test file of the COPY on a throwaway PostgreSQL cluster. Assertion
   // evidence only (TAP failureType testCodeFailure + ERR_ASSERTION).
   {
-    id: 'NC-30', priority: 'sync restores a revoked grant', mode: 'source',
+    id: 'NC-45', priority: 'sync restores a revoked grant', mode: 'source',
     gate: 'reconciliation (P4) is read-only: a recorded revocation and an unknown absence are reported, never restored (D-07 / REV-078, A7-5 / A7-6)',
     mutation: 'reconciliation runs read-write and re-grants every missing default',
     edits: [{ file: 'prisma/permissions/permission-core.cjs', find: '    out.grantSetSha256 = await grantSetHash(c);\n    return out;\n  }, { readOnly: true });', replace: '    for (const role of out.roles) for (const n of [...(role.missingDefaults?.unknownHistory ?? []), ...(role.missingDefaults?.recordedRevocation ?? []).map((x) => x.permission)]) await c.query(`INSERT INTO "role_permissions" ("roleId","permissionId") SELECT $1, id FROM "permissions" WHERE name = $2 ON CONFLICT DO NOTHING`, [role.id, n]);\n    out.grantSetSha256 = await grantSetHash(c);\n    return out;\n  }, { readOnly: false });' }],
@@ -397,7 +397,7 @@ export const CONTROLS = [
     mutation: 'the membership routes and their in-transaction requirement use users:read',
     edits: [
       { file: 'tenants/tenant-members.controller.js', find: '(0, require_permission_decorator_1.RequirePermission)(\'tenants:manage-members\'),', replace: '(0, require_permission_decorator_1.RequirePermission)(\'users:read\'),' },
-      { file: 'tenants/tenants.service.js', find: 'TenantsService.MEMBERS_REQUIREMENT = {{ roles: [\'System Admin\'], permissions: [\'tenants:manage-members\'] }};', replace: 'TenantsService.MEMBERS_REQUIREMENT = {{ roles: [\'System Admin\'], permissions: [\'users:read\'] }};' },
+      { file: 'tenants/tenants.service.js', find: 'TenantsService.MEMBERS_REQUIREMENT = { roles: [\'System Admin\'], permissions: [\'tenants:manage-members\'] };', replace: 'TenantsService.MEMBERS_REQUIREMENT = { roles: [\'System Admin\'], permissions: [\'users:read\'] };' },
     ],
     files: ['66-phase7a-rbac-members.test.mjs'],
     expect: ['P7AR-D01-NO-PERMISSION-01'],
@@ -406,7 +406,7 @@ export const CONTROLS = [
     id: 'NC-36', priority: 'last administrator under concurrency',
     gate: 'two concurrent removals cannot leave a tenant without an active administrator: the tenant-membership advisory lock serializes them (D-01)',
     mutation: 'the exclusive tenant-membership lock is a shared lock (no serialization)',
-    edits: [{ file: 'tenants/tenants.service.js', find: 'SELECT pg_advisory_xact_lock(hashtextextended(${{lockKey}}, 0))', replace: 'SELECT pg_advisory_xact_lock_shared(hashtextextended(${{lockKey}}, 0))' }],
+    edits: [{ file: 'tenants/tenants.service.js', find: 'SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))', replace: 'SELECT pg_advisory_xact_lock_shared(hashtextextended(${lockKey}, 0))' }],
     files: ['66-phase7a-rbac-members.test.mjs'],
     expect: ['P7AR-D01-CONCURRENT-01'],
   },
@@ -432,7 +432,7 @@ export const CONTROLS = [
     mutation: 'the lock routes and the in-transaction requirement use attendance:create',
     edits: [
       { file: 'attendance/attendance.controller.js', find: '(0, require_permission_decorator_1.RequirePermission)(\'attendance:lock\'),', replace: '(0, require_permission_decorator_1.RequirePermission)(\'attendance:create\'),', count: 2 },
-      { file: 'attendance/attendance.service.js', find: 'permissions: [\'attendance:lock\'] }} }});', replace: 'permissions: [\'attendance:create\'] }} }});' },
+      { file: 'attendance/attendance.service.js', find: 'permissions: [\'attendance:lock\'] } });', replace: 'permissions: [\'attendance:create\'] } });' },
     ],
     files: ['68-phase7a-rbac-attendance-lock.test.mjs'],
     expect: ['P7AR-R02-CREATE-NOT-LOCK-01', 'P7AR-R02-ADMIN-WITHOUT-GRANT-01'],
@@ -460,6 +460,22 @@ export const CONTROLS = [
     edits: [{ file: 'prisma/permissions/permission-core.cjs', find: 'registered.push(p.name);', replace: 'registered.push(p.name); if (p.action === \'read\') await c.query(`INSERT INTO "role_permissions" ("roleId","permissionId") SELECT r.id, x.id FROM "roles" r, "permissions" x WHERE r.name = \'Read Only\' AND x.name = $1 ON CONFLICT DO NOTHING`, [p.name]);' }, { file: 'prisma/permissions/permission-core.cjs', find: 'if (before !== after) throw new PermissionRefusal(\'INVARIANT_GRANTS_CHANGED\', { operation: \'P2\' });', replace: 'if (false) throw new PermissionRefusal(\'INVARIANT_GRANTS_CHANGED\', { operation: \'P2\' });' }],
     files: ['scripts/permissions/tests/permission-safety.test.mjs'], testNamePattern: '^A7-1/2/3 ',
     expect: ['A7-1/2/3'],
+  },
+  {
+    id: 'NC-43', priority: 'deletion-request queue tenant scope',
+    gate: 'the deletion-request review queue lists only the session tenant\'s requests (R-10 / BD-05, E4 finding)',
+    mutation: 'the session-tenant predicate is dropped from the queue (the pre-fix behaviour with the pilot scope off)',
+    edits: [{ file: 'applicants/applicants.service.js', find: 'where.AND = [...(where.AND ?? []), { applicant: sessionPredicate }];', replace: 'void 0;' }],
+    files: ['69-phase7a-rbac-final-matrix.test.mjs'],
+    expect: ['P7AR-R10-QUEUE-TENANT-01'],
+  },
+  {
+    id: 'NC-44', priority: 'applicant by-id tenant gate',
+    gate: 'a by-id applicant route answers 404 for a record of another tenant (BD-05, E3 finding)',
+    mutation: 'the ApplicantTenantInterceptor never refuses',
+    edits: [{ file: 'applicants/applicant-tenant.interceptor.js', find: 'if (rec && !allowed.includes(', replace: 'if (false && rec && !allowed.includes(' }],
+    files: ['69-phase7a-rbac-final-matrix.test.mjs'],
+    expect: ['P7AR-APPLICANT-TENANT-01'],
   },
 ];
 
@@ -638,10 +654,20 @@ try {
     report.restoredSource = { note: 'run on the authoritative, never-mutated source', testFiles: sourceFiles, counts: s.counts, notPassing: s.notPassing, loadFailures: run.loadFailures, sourceUnchanged: unchanged,
       green: s.notPassing.filter((x) => x.outcome !== 'SKIPPED').length === 0 && run.loadFailures === 0 && run.nodeTestExit === 0 && unchanged && run.res.length > 0 };
     console.log(`UNMUTATED-SOURCE ${report.restoredSource.green ? 'GREEN' : 'NOT GREEN'} ${JSON.stringify(s.counts)}`);
+    // The same files in an UNMUTATED disposable copy: proves the copy itself is a
+    // faithful environment (a missing directory would otherwise look like a
+    // failed control rather than a broken copy).
+    const base = await withDisposableSource({ backendDir: BACKEND_DIR, root: join(NC_ROOT, 'UNMUTATED-SOURCE-COPY'), edits: [], timeoutMs: CONTROL_TIMEOUT_MS, label: 'unmutated-source-copy' },
+      (copy) => runSourceFiles(copy.root, sourceFiles));
+    const bs = base.result ? summarize(base.result.res) : { counts: {}, notPassing: [] };
+    report.restoredSourceCopy = { note: 'run in an unmutated disposable source copy', testFiles: sourceFiles, counts: bs.counts, notPassing: bs.notPassing, error: base.error ? String(base.error.message ?? base.error) : null,
+      disposed: base.record.disposed, authoritativeUnchanged: base.record.authoritativeUnchanged,
+      green: !base.error && !!base.result && bs.notPassing.filter((x) => x.outcome !== 'SKIPPED').length === 0 && base.result.loadFailures === 0 && base.result.nodeTestExit === 0 && base.result.res.length > 0 && base.record.disposed && base.record.authoritativeUnchanged };
+    console.log(`UNMUTATED-SOURCE-COPY ${report.restoredSourceCopy.green ? 'GREEN' : 'NOT GREEN'} ${JSON.stringify(bs.counts)}`);
   }
 } finally {
   await finalize('end of run');
 }
 console.log(`authoritative dist ${report.artifact.unchanged ? 'unchanged' : 'CHANGED'} (${report.artifact.treeSha256Before.slice(0, 16)}… → ${report.artifact.treeSha256After.slice(0, 16)}…); copies disposed: ${report.copiesDisposed}`);
-const ok = report.controls.every((c) => c.verdict === 'CAUGHT') && report.restored?.green && (report.restoredSource ? report.restoredSource.green : true) && report.artifact.unchanged && report.copiesDisposed;
+const ok = report.controls.every((c) => c.verdict === 'CAUGHT') && report.restored?.green && (report.restoredSource ? report.restoredSource.green : true) && (report.restoredSourceCopy ? report.restoredSourceCopy.green : true) && report.artifact.unchanged && report.copiesDisposed;
 process.exit(ok ? 0 : 1);

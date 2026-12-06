@@ -154,10 +154,11 @@ test('no security test hard-codes backend/dist (every in-process load goes throu
 
 function fakeSourceBackend() {
   const dir = mkdtempSync(join(WORK_DIR, 'selftest-ds-'));
-  for (const d of ['prisma/permissions', 'scripts', 'src', 'node_modules', 'dist']) mkdirSync(join(dir, d), { recursive: true });
+  for (const d of ['prisma/permissions', 'scripts', 'src', 'test/security/fixture', 'node_modules', 'dist']) mkdirSync(join(dir, d), { recursive: true });
   writeFileSync(join(dir, 'prisma', 'permissions', 'core.cjs'), "exports.reconcile = () => 'read-only';\n");
   writeFileSync(join(dir, 'scripts', 'a.mjs'), '// a\n');
   writeFileSync(join(dir, 'src', 'b.ts'), '// b\n');
+  writeFileSync(join(dir, 'test', 'security', 'fixture', 'postconditions.mjs'), 'export const MIGRATION_POSTCONDITIONS = [];\n');
   writeFileSync(join(dir, 'package.json'), '{}');
   return dir;
 }
@@ -170,6 +171,8 @@ test('source copy: the mutation lands in the copy only, the authoritative source
     const ok = await withDisposableSource({ backendDir: be, root: join(be, '..', `${be.split('/').pop()}-copy1`), edits }, (copy) => {
       assert.match(readFileSync(join(copy.root, 'prisma', 'permissions', 'core.cjs'), 'utf8'), /read-write/);
       assert.ok(existsSync(join(copy.root, 'package.json')));
+      // scripts/release imports the fixture postconditions: the copy carries them.
+      assert.ok(existsSync(join(copy.root, 'test', 'security', 'fixture', 'postconditions.mjs')));
       return 'ran';
     });
     assert.equal(ok.result, 'ran'); assert.equal(ok.error, null);
