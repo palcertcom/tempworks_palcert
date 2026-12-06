@@ -2,7 +2,7 @@
 // own fresh disposable fixture (serve-fixture.mjs), and fails unless every
 // suite exits 0 with at least one PASS and no FAIL.
 //
-//   node test/browser/run-acceptance.mjs <out-dir> [--phases=6,7a]
+//   node test/browser/run-acceptance.mjs <out-dir> [--phases=6,7a,7a-rbac]
 //
 // Playwright is resolved like the suites do (createRequire('playwright')):
 // set NODE_PATH to a global install when it is not a project dependency.
@@ -43,7 +43,11 @@ for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { if (s
 for (const p of phases) {
   const work = join(OUT, `work-${p}`); const out = join(OUT, `phase${p}`);
   rmSync(work, { recursive: true, force: true }); mkdirSync(work, { recursive: true }); mkdirSync(out, { recursive: true });
-  serve = spawn(process.execPath, [join(HERE, 'serve-fixture.mjs'), work], { cwd: BACKEND, env: { PATH: process.env.PATH, HOME: process.env.HOME }, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+  // Phase 7A-RBAC (E4): the default-role browser acceptance runs on RBAC
+  // fixture Profile B (exactly the approved defaults); every other suite on
+  // Profile A (the explicit-grant fixture).
+  const rbacProfile = p === '7a-rbac' ? 'B' : 'A';
+  serve = spawn(process.execPath, [join(HERE, 'serve-fixture.mjs'), work], { cwd: BACKEND, env: { PATH: process.env.PATH, HOME: process.env.HOME, SECFIX_RBAC_PROFILE: rbacProfile }, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
   const serveLog = []; serve.stdout.on('data', (d) => serveLog.push(d)); serve.stderr.on('data', (d) => serveLog.push(d));
   let ready = false;
   for (let i = 0; i < 900 && serve.exitCode === null; i++) { if (existsSync(join(work, 'READY.json'))) { ready = true; break; } await wait(1000); }

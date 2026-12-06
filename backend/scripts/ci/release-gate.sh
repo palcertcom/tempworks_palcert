@@ -16,11 +16,14 @@
 #    6 static-checks     every check script in the root package.json
 #    7 mutation-body     mutation-body guard (with the Phase 7A review rule)
 #    8 selftests         runner / fixture / guard self-tests (pure set)
-#    9 security-suite    the full HTTP security suite (fixture + server + manifest reconciliation)
+#    9 security-suite    the full HTTP security suite (fixture + server + manifest reconciliation),
+#                        RBAC fixture Profile A (explicit-grant fixture)
+#   9b security-suite-profile-b  Phase 7A-RBAC default-role acceptance: RBAC fixture
+#                        Profile B (exactly the approved defaults, hash-verified) + the shared RBAC files
 #   10 legacy-harnesses  the 22 legacy SaaS harnesses on a disposable cluster
 #   11 migrations        release-migrate install / verify on a disposable cluster + canonical-check test
 #                        + Phase 7A-RBAC safe permission management (A7 1–16, negative control)
-#   12 browser           browser acceptance, phases 2 – 7A (Playwright, synthetic fixture)
+#   12 browser           browser acceptance, phases 2 – 7A + 7A-RBAC default roles (Playwright, synthetic fixture; 7a-rbac on Profile B)
 #   13 backup-restore    secure backup / restore drill (local S3 simulator)
 #   14 private-storage   private-storage / confidential-locator checks
 #   15 dependency-audit  npm audit vs the documented residuals
@@ -92,12 +95,15 @@ step() {
     static-checks)    run 15 06-static-checks bash -c static_checks ;;
     mutation-body)    run 5 07-mutation-body bash -c "cd '$BACKEND' && node scripts/ci/mutation-body-guard.mjs" ;;
     selftests)        run 15 08-selftests bash -c "cd '$BACKEND' && env -i PATH=\"\$PATH\" HOME=\"\$HOME\" node test/security/run.mjs --selftests-only" ;;
-    security-suite)   run 60 09-security-suite bash -c "cd '$BACKEND' && env -i PATH=\"\$PATH\" HOME=\"\$HOME\" node test/security/run.mjs" ;;
+    # Phase 7A-RBAC (E1, §8): both RBAC fixture profiles are required. Each
+    # run's evidence is kept separately (the work directory is reused).
+    security-suite)   run 60 09-security-suite bash -c "cd '$BACKEND' && env -i PATH=\"\$PATH\" HOME=\"\$HOME\" node test/security/run.mjs --profile=A; rc=\$?; rm -rf '$EVID/security-suite-profileA'; cp -r test/security/.work/evidence '$EVID/security-suite-profileA' 2>/dev/null; exit \$rc" ;;
+    security-suite-profile-b) run 30 09b-security-suite-profile-b bash -c "cd '$BACKEND' && env -i PATH=\"\$PATH\" HOME=\"\$HOME\" node test/security/run.mjs --profile=B; rc=\$?; rm -rf '$EVID/security-suite-profileB'; cp -r test/security/.work/evidence '$EVID/security-suite-profileB' 2>/dev/null; exit \$rc" ;;
     legacy-harnesses) run 90 10-legacy-harnesses bash "$BACKEND/scripts/ci/legacy-harnesses.sh" --evidence="$EVID/legacy-harnesses" ;;
     migrations)       run 30 11-migrations bash -c migrations ;;
     # Every browser acceptance suite (phases 2 – 7A), each on its own fresh
     # fixture; the runner's default (6, 7a) alone would leave 80 checks out.
-    browser)          run 120 12-browser bash -c "cd '$BACKEND' && node test/browser/run-acceptance.mjs '$EVID/browser' --phases=2,3,4,5,6,7a" ;;
+    browser)          run 150 12-browser bash -c "cd '$BACKEND' && node test/browser/run-acceptance.mjs '$EVID/browser' --phases=2,3,4,5,6,7a,7a-rbac" ;;
     backup-restore)   run 30 13-backup-restore bash -c "cd '$BACKEND' && node scripts/dr/tests/secure-restore-drill.mjs --out '$EVID/secure-restore-drill.json'" ;;
     private-storage)  run 15 14-private-storage bash -c "cd '$BACKEND' && node --test --test-reporter=spec test/security/selftest/confidential-locators.selftest.mjs && node scripts/ci/private-storage-check.mjs" ;;
     dependency-audit) run 10 15-dependency-audit bash -c "cd '$BACKEND' && node scripts/ci/dependency-audit.mjs --evidence='$EVID/dependency-audit'" ;;
@@ -106,7 +112,7 @@ step() {
   esac
 }
 
-ALL=(install backend-tsc backend-build frontend-tsc frontend-build static-checks mutation-body selftests security-suite legacy-harnesses migrations browser backup-restore private-storage dependency-audit evidence)
+ALL=(install backend-tsc backend-build frontend-tsc frontend-build static-checks mutation-body selftests security-suite security-suite-profile-b legacy-harnesses migrations browser backup-restore private-storage dependency-audit evidence)
 [ $# -gt 0 ] || { echo "usage: $0 all | <step> [...]   steps: ${ALL[*]}"; exit 2; }
 if [ "$1" = all ]; then set -- "${ALL[@]}"; fi
 for s in "$@"; do step "$s"; done

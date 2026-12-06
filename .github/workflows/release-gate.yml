@@ -80,6 +80,9 @@ jobs:
       - name: 9 full HTTP security suite
         timeout-minutes: 60
         run: bash backend/scripts/ci/release-gate.sh security-suite
+      - name: 9b default-role acceptance (RBAC fixture Profile B)
+        timeout-minutes: 30
+        run: bash backend/scripts/ci/release-gate.sh security-suite-profile-b
       - name: 10 legacy harnesses
         timeout-minutes: 90
         run: bash backend/scripts/ci/release-gate.sh legacy-harnesses
@@ -87,7 +90,7 @@ jobs:
         timeout-minutes: 30
         run: bash backend/scripts/ci/release-gate.sh migrations
       - name: 12 browser acceptance
-        timeout-minutes: 125
+        timeout-minutes: 155
         run: bash backend/scripts/ci/release-gate.sh browser
       - name: 13 backup / restore drill
         timeout-minutes: 30

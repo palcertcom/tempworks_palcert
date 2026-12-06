@@ -30,7 +30,7 @@ scrubPgEnvironment(); assertCleanShellEnvironment(); ensureDirs();
 const lock = acquireLock('browser acceptance');
 let preview;
 try {
-  const b = spawnSync(process.execPath, [join(SECURITY_DIR, 'fixture', 'build.mjs')], { cwd: BACKEND_DIR, stdio: ['ignore', 'pipe', 'inherit'], env: assertSafeChildEnv({ PATH: process.env.PATH, HOME: process.env.HOME || CHILD_HOME, SECFIX_LOCK_TOKEN: lock.token }) });
+  const b = spawnSync(process.execPath, [join(SECURITY_DIR, 'fixture', 'build.mjs')], { cwd: BACKEND_DIR, stdio: ['ignore', 'pipe', 'inherit'], env: assertSafeChildEnv({ PATH: process.env.PATH, HOME: process.env.HOME || CHILD_HOME, SECFIX_LOCK_TOKEN: lock.token, SECFIX_RBAC_PROFILE: ['A', 'B'].includes(process.env.SECFIX_RBAC_PROFILE) ? process.env.SECFIX_RBAC_PROFILE : 'A' }) });
   if (b.status !== 0) throw new Error(`fixture build failed (exit ${b.status})`);
   const srv = await startServer({ port: API_PORT, logName: 'browser-server.log' });
   const outDir = join(WORK, 'spa');
