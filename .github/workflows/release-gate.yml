@@ -87,7 +87,7 @@ jobs:
         timeout-minutes: 30
         run: bash backend/scripts/ci/release-gate.sh migrations
       - name: 12 browser acceptance
-        timeout-minutes: 45
+        timeout-minutes: 125
         run: bash backend/scripts/ci/release-gate.sh browser
       - name: 13 backup / restore drill
         timeout-minutes: 30

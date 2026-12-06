@@ -19,7 +19,7 @@
 #    9 security-suite    the full HTTP security suite (fixture + server + manifest reconciliation)
 #   10 legacy-harnesses  the 22 legacy SaaS harnesses on a disposable cluster
 #   11 migrations        release-migrate install / verify on a disposable cluster + canonical-check test
-#   12 browser           browser acceptance (Playwright, synthetic fixture)
+#   12 browser           browser acceptance, phases 2 – 7A (Playwright, synthetic fixture)
 #   13 backup-restore    secure backup / restore drill (local S3 simulator)
 #   14 private-storage   private-storage / confidential-locator checks
 #   15 dependency-audit  npm audit vs the documented residuals
@@ -91,7 +91,9 @@ step() {
     security-suite)   run 60 09-security-suite bash -c "cd '$BACKEND' && env -i PATH=\"\$PATH\" HOME=\"\$HOME\" node test/security/run.mjs" ;;
     legacy-harnesses) run 90 10-legacy-harnesses bash "$BACKEND/scripts/ci/legacy-harnesses.sh" --evidence="$EVID/legacy-harnesses" ;;
     migrations)       run 30 11-migrations bash -c migrations ;;
-    browser)          run 45 12-browser bash -c "cd '$BACKEND' && node test/browser/run-acceptance.mjs '$EVID/browser'" ;;
+    # Every browser acceptance suite (phases 2 – 7A), each on its own fresh
+    # fixture; the runner's default (6, 7a) alone would leave 80 checks out.
+    browser)          run 120 12-browser bash -c "cd '$BACKEND' && node test/browser/run-acceptance.mjs '$EVID/browser' --phases=2,3,4,5,6,7a" ;;
     backup-restore)   run 30 13-backup-restore bash -c "cd '$BACKEND' && node scripts/dr/tests/secure-restore-drill.mjs --out '$EVID/secure-restore-drill.json'" ;;
     private-storage)  run 15 14-private-storage bash -c "cd '$BACKEND' && node --test --test-reporter=spec test/security/selftest/confidential-locators.selftest.mjs && node scripts/ci/private-storage-check.mjs" ;;
     dependency-audit) run 10 15-dependency-audit bash -c "cd '$BACKEND' && node scripts/ci/dependency-audit.mjs --evidence='$EVID/dependency-audit'" ;;
