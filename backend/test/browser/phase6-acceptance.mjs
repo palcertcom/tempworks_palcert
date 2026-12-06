@@ -448,6 +448,15 @@ const selectBulkRows = async (page) => {
   }
 };
 const openBulk = async (page) => { await page.getByTestId('bulk-finance-open').click(); await page.waitForTimeout(900); return page.getByTestId('bulk-finance-dialog'); };
+// Phase 7A (approval 1.7, P7-FINANCE-PERMISSION): finance:bulk-create is
+// never implied by a role — not even the tenant administrator's. P6BR-10..13
+// therefore grant it EXPLICITLY to the 'System Admin' role for their duration
+// and revoke it afterwards; P6BR-14 keeps proving that without the grant the
+// bulk action is absent and a revoked grant refuses the confirmation.
+const adminRole = await one(`SELECT id FROM roles WHERE name = 'System Admin'`);
+const grantAdminBulk = () => q(`INSERT INTO role_permissions ("roleId", "permissionId") VALUES ($1, $2) ON CONFLICT DO NOTHING`, [adminRole.id, perm.id]);
+const revokeAdminBulk = () => q(`DELETE FROM role_permissions WHERE "roleId" = $1 AND "permissionId" = $2`, [adminRole.id, perm.id]);
+await grantAdminBulk();
 const fillBulk = async (page, dlg, { date, amount }) => {
   await pick(page, 'bulk-finance-type', /^Cash Advance$/, dlg);
   await dlg.getByTestId('bulk-finance-date').fill(date);
@@ -538,6 +547,8 @@ await guarded('P6BR-13-BULK-LOCKED', 'a locked payroll period: the preview names
     await q(`DELETE FROM attendance_locked_periods WHERE id = $1`, [lockId]);
   }
 });
+
+await revokeAdminBulk();
 
 await guarded('P6BR-14-BULK-UNAUTHORIZED', 'an unauthorized financial batch: no bulk action without the permission; a permission revoked after the preview refuses the confirmation and nothing is written', async () => {
   const f0 = await session('U_A_FINANCE');
@@ -636,6 +647,8 @@ await guarded('P6BR-17-RTL', 'Arabic: reminders, appointments, the appointment l
   const list = (await a.page.getByTestId('appointments-page').innerText().catch(() => '')).trim();
   await shot(a.page, 'p6-17-ar-appointments-list');
   await a.ctx.close();
+  // The bulk dialog needs finance:bulk-create (approval 1.7): the same explicit, temporary role grant as P6BR-10..13.
+  await grantAdminBulk();
   const m = await session('U_A_SYSADMIN', { lang: 'ar', viewport: { width: 390, height: 844 } });
   await employeesPage(m.page, 'ar'); await selectBulkRows(m.page);
   await m.page.getByTestId('bulk-finance-open').scrollIntoViewIfNeeded();
@@ -647,6 +660,7 @@ await guarded('P6BR-17-RTL', 'Arabic: reminders, appointments, the appointment l
   const mdir = await m.page.evaluate(() => document.documentElement.dir || document.body.dir);
   await shot(m.page, 'p6-17-ar-bulk-preview-mobile');
   await m.ctx.close();
+  await revokeAdminBulk();
   const fits = !!box && box.x >= 0 && box.x + box.width <= 391;
   const texts = { rem, apt, list, bulk };
   const bad = Object.fromEntries(Object.entries(texts).map(([k, v]) => [k, (strip(v).match(englishUi) ?? [null])[0]]));
@@ -656,6 +670,7 @@ await guarded('P6BR-17-RTL', 'Arabic: reminders, appointments, the appointment l
 });
 
 await revokeBulk();
+await revokeAdminBulk();
 await browser.close();
 await closeDb();
 writeFileSync(join(OUT, 'results.json'), JSON.stringify(results, null, 2));
