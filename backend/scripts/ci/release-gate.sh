@@ -68,20 +68,26 @@ migrations() {
   node --test --test-reporter=spec scripts/release/tests/check-canonical.test.mjs || return 1
   bash scripts/ci/legacy-harnesses.sh --evidence="$EVID/migrations" --schema-only
 }
+# `timeout` executes programs, not shell functions: the function steps run as
+# `timeout … bash -c <function>`, so the child shell needs them and the paths.
+export BACKEND ROOT EVID
+export -f static_checks migrations
 
 step() {
   case "$1" in
     install)          run 20 01-install bash -c "cd '$ROOT' && npm ci --no-audit --no-fund && cd '$BACKEND' && npm ci --no-audit --no-fund" ;;
     backend-tsc)      run 10 02-backend-tsc bash -c "cd '$BACKEND' && npx prisma generate && npx tsc --noEmit -p tsconfig.json" ;;
     backend-build)    run 10 03-backend-build bash -c "cd '$BACKEND' && npm run build" ;;
-    frontend-tsc)     run 10 04-frontend-tsc bash -c "cd '$ROOT' && npx tsc --noEmit -p tsconfig.json" ;;
+    # The frontend manifest has no TypeScript of its own: use the backend's
+    # pinned compiler (never whatever major `npx` would download).
+    frontend-tsc)     run 10 04-frontend-tsc bash -c "cd '$ROOT' && '$BACKEND/node_modules/.bin/tsc' --version && '$BACKEND/node_modules/.bin/tsc' --noEmit -p tsconfig.json" ;;
     frontend-build)   run 10 05-frontend-build bash -c "cd '$ROOT' && npm run build" ;;
-    static-checks)    run 15 06-static-checks static_checks ;;
+    static-checks)    run 15 06-static-checks bash -c static_checks ;;
     mutation-body)    run 5 07-mutation-body bash -c "cd '$BACKEND' && node scripts/ci/mutation-body-guard.mjs" ;;
     selftests)        run 15 08-selftests bash -c "cd '$BACKEND' && env -i PATH=\"\$PATH\" HOME=\"\$HOME\" node test/security/run.mjs --selftests-only" ;;
     security-suite)   run 60 09-security-suite bash -c "cd '$BACKEND' && env -i PATH=\"\$PATH\" HOME=\"\$HOME\" node test/security/run.mjs" ;;
     legacy-harnesses) run 90 10-legacy-harnesses bash "$BACKEND/scripts/ci/legacy-harnesses.sh" --evidence="$EVID/legacy-harnesses" ;;
-    migrations)       run 30 11-migrations migrations ;;
+    migrations)       run 30 11-migrations bash -c migrations ;;
     browser)          run 45 12-browser bash -c "cd '$BACKEND' && node test/browser/run-acceptance.mjs '$EVID/browser'" ;;
     backup-restore)   run 30 13-backup-restore bash -c "cd '$BACKEND' && node scripts/dr/tests/secure-restore-drill.mjs --out '$EVID/secure-restore-drill.json'" ;;
     private-storage)  run 15 14-private-storage bash -c "cd '$BACKEND' && node --test --test-reporter=spec test/security/selftest/confidential-locators.selftest.mjs && node scripts/ci/private-storage-check.mjs" ;;
