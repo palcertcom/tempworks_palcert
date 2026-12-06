@@ -144,6 +144,8 @@ export class SettingsController {
 
   @Post('transaction-types')
   @Roles('System Admin', 'HR Manager', 'Finance')
+  // Phase 7A (E3): global list (no tenant column) — platform operator only (BD-01).
+  @PlatformOnly('OPERATOR')
   @RequirePermission('settings:create')
   @ApiOperation({ summary: 'Create a transaction type' })
   createTransactionType(
@@ -155,6 +157,8 @@ export class SettingsController {
 
   @Patch('transaction-types/:id')
   @Roles('System Admin', 'HR Manager', 'Finance')
+  // Phase 7A (E3): global list (no tenant column) — platform operator only (BD-01).
+  @PlatformOnly('OPERATOR')
   @RequirePermission('settings:update')
   @ApiOperation({ summary: 'Update a transaction type' })
   @ApiParam({ name: 'id' })
@@ -178,6 +182,8 @@ export class SettingsController {
 
   @Post('work-history-event-types')
   @Roles('System Admin', 'HR Manager')
+  // Phase 7A (E3): global list (no tenant column) — platform operator only (BD-01).
+  @PlatformOnly('OPERATOR')
   @RequirePermission('settings:create')
   @ApiOperation({ summary: 'Create a Work History event type' })
   createWorkHistoryEventType(
@@ -189,6 +195,8 @@ export class SettingsController {
 
   @Patch('work-history-event-types/:id')
   @Roles('System Admin', 'HR Manager')
+  // Phase 7A (E3): global list (no tenant column) — platform operator only (BD-01).
+  @PlatformOnly('OPERATOR')
   @RequirePermission('settings:update')
   @ApiOperation({ summary: 'Update a Work History event type' })
   @ApiParam({ name: 'id' })
@@ -202,6 +210,8 @@ export class SettingsController {
 
   @Delete('work-history-event-types/:id')
   @Roles('System Admin')
+  // Phase 7A (E3): global list (no tenant column) — platform operator only (BD-01).
+  @PlatformOnly('OPERATOR')
   @RequirePermission('settings:delete')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Deactivate a Work History event type' })
@@ -212,6 +222,8 @@ export class SettingsController {
 
   @Delete('transaction-types/:id')
   @Roles('System Admin', 'Finance')
+  // Phase 7A (E3): global list (no tenant column) — platform operator only (BD-01).
+  @PlatformOnly('OPERATOR')
   @RequirePermission('settings:delete')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Deactivate a transaction type' })

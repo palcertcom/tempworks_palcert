@@ -28,9 +28,13 @@ export class ContractsAdminController {
 
   @Put('document-types')
   @Roles('System Admin', 'HR Manager')
+  // Phase 7A (E3): `contracts.documentTypeIds` is ONE system_settings row
+  // with no tenant column — a tenant HR Manager changed it for every tenant.
+  // Like every other global setting it is platform-operator only (BD-01).
+  @PlatformOnly('OPERATOR')
   @RequirePermission('settings:update')
   @ApiOperation({ summary: 'Set which document type ids auto-create/update contracts on upload' })
-  setDocumentTypes(@Body() body: { documentTypeIds: string[] }, @Request() req: any) {
+  setDocumentTypes(@Body() body: { documentTypeIds?: unknown }, @Request() req: any) {
     return this.service.setDocumentTypeIds(body?.documentTypeIds ?? [], req.user?.id);
   }
 

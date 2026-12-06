@@ -177,8 +177,10 @@ export function DocumentTypes() {
                 <label key={dt.id} className="flex items-center gap-2 text-sm rounded border bg-card px-3 py-2 cursor-pointer">
                   <Checkbox
                     checked={contractTypeIds.includes(dt.id)}
-                    disabled={savingContractMap}
-                    onCheckedChange={() => toggleContractType(dt.id)}
+                    // Phase 7A (E3): the mapping is one platform-wide setting;
+                    // only a platform operator may change it (server: PlatformOnly).
+                    disabled={savingContractMap || !platformManaged}
+                    onCheckedChange={() => { if (platformManaged) toggleContractType(dt.id); }}
                   />
                   <span className="truncate">{dt.name}</span>
                   <span className="ms-auto text-xs text-muted-foreground">{dt.category}</span>
