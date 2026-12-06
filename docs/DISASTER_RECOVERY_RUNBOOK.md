@@ -9,6 +9,22 @@ configuration, secrets and the deployable application release.
 **Toolkit:** `backend/scripts/dr/` (standalone, needs neither the app nor the
 backup-catalog DB) and the in-app **Settings → Database Backup** page.
 
+> **Phase 7A (RR-01, 2026-12-05) — restore ACLs and schema.** The object
+> upload of a restore (`spaces-sync.mjs`) takes every object's ACL from the
+> application's storage policy: only approved logos / branding are
+> `public-read`; confidential documents, personal images and unknown keys are
+> restored **private**, even if they were public in the source. Each write is
+> verified (size, checksum, effective ACL) and the first failure stops the
+> restore as FAILED — re-run it; never correct ACLs by hand and never pass an
+> ACL override. The recovery bucket must be named explicitly. Archives and
+> snapshot objects are private; `restore.sh` refuses unsafe archive members.
+> The restored database is NOT migrated by the application: the image runs a
+> read-only readiness check and refuses to start on a schema that is not
+> exactly its release's; schema changes go through `release-migrate`
+> (`docs/software2-improvements/69`). Local drill evidence:
+> `docs/software2-improvements/70`. Production execution needs separate
+> authorization (Phase 7B / 7C).
+
 ---
 
 ## 0. TL;DR — recover on a clean server
