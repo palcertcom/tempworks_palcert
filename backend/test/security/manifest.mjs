@@ -732,6 +732,7 @@ export const MANIFEST = Object.freeze([
   { id: 'P7A-E3-TENANT-MEMBERS-01', file: '62-phase7a-mutation-bodies.test.mjs', kind: 'security' },
   { id: 'P7A-E3-USERS-BULK-IMPORT-01', file: '62-phase7a-mutation-bodies.test.mjs', kind: 'security' },
   { id: 'P7A-E3-USERS-OVERRIDES-01', file: '62-phase7a-mutation-bodies.test.mjs', kind: 'security' },
+  { id: 'P7A-NC07-DB-CHECK-01', file: '63-phase7a-nc07.test.mjs', kind: 'security' },
   { id: 'AUTH-JWT-BOOT-01', file: '90-jwt-secrets.test.mjs', kind: 'security' },
   { id: 'AUTH-JWT-DEFAULT-FORGE-01', file: '90-jwt-secrets.test.mjs', kind: 'security' },
   { id: 'AUTH-CFG-MISSING-DIGEST-01', file: '90-jwt-secrets.test.mjs', kind: 'security' },

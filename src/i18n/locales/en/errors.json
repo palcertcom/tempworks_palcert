@@ -258,7 +258,8 @@
     "TERMINATION_TYPE_INVALID": "The termination document type must be an active type that is not a contract type.",
     "END_BEFORE_START": "The end date cannot be before the contract start date.",
     "TERMINATION_ALREADY_RECORDED": "A termination document is already recorded for this contract.",
-    "DOCUMENT_IS_TERMINATION": "The termination document cannot be linked as the contract document."
+    "DOCUMENT_IS_TERMINATION": "The termination document cannot be linked as the contract document.",
+    "TERMINATION_DOCUMENT_CONFLICT": "The contract document and the termination document must be different documents."
   },
   "compliance": {
     "ALERT_NOT_FOUND": "Compliance alert not found."

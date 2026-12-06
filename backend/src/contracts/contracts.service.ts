@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { Injectable, NotFoundException, BadRequestException, ConflictException, Logger, Inject, Optional, forwardRef } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { guardStringArray } from '../common/validation/body-guards';
+import { isTerminationDocumentCheckViolation, terminationDocumentConflict } from './contract-constraints';
 import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
 import { getPilotScope, PilotScope } from '../saas/prisma/tenant-pilot-scope';
 import { CreateContractDto, UpdateContractDto, EndContractDto } from './dto/contract.dto';
@@ -474,6 +475,11 @@ export class ContractsService {
       });
     } catch (e) {
       if (upload) await this.documents!.discardUncommittedUploadObject(upload.locator);
+      // Phase 7A (NC-07): the database CHECK (termination document <> contract
+      // document) is the second line of defence; its rejection rolled the
+      // transaction back (contract document kept) and is answered with a
+      // controlled 409, never an unexplained 500.
+      if (isTerminationDocumentCheckViolation(e)) throw terminationDocumentConflict();
       throw e;
     }
 
@@ -533,6 +539,11 @@ export class ContractsService {
     return (tx as any).employmentContract.update({ // @tenant-reviewed: contracts-pilot-scope (row locked above)
       where: { id: contractId }, data, include: this.include,
     });
+    }).catch((e: unknown) => {
+      // Phase 7A (NC-07): a concurrent termination link that slipped past the
+      // pre-check above is refused by the CHECK constraint — controlled 409.
+      if (isTerminationDocumentCheckViolation(e)) throw terminationDocumentConflict();
+      throw e;
     });
     await this.refreshEmployeeContractDates(employeeId, actorId);
     await this.auditLog(actorId, 'EMPLOYMENT_CONTRACT_UPDATED', contractId, { employeeId, ...dto });

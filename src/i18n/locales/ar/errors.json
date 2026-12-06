@@ -258,7 +258,8 @@
     "TERMINATION_TYPE_INVALID": "يجب أن يكون نوع مستند الإنهاء نوعًا نشطًا وليس نوع عقد.",
     "END_BEFORE_START": "لا يمكن أن يكون تاريخ الانتهاء قبل تاريخ بدء العقد.",
     "TERMINATION_ALREADY_RECORDED": "تم تسجيل مستند إنهاء لهذا العقد مسبقاً.",
-    "DOCUMENT_IS_TERMINATION": "لا يمكن ربط مستند الإنهاء كمستند للعقد."
+    "DOCUMENT_IS_TERMINATION": "لا يمكن ربط مستند الإنهاء كمستند للعقد.",
+    "TERMINATION_DOCUMENT_CONFLICT": "يجب أن يكون مستند العقد ومستند الإنهاء مستندين مختلفين."
   },
   "compliance": {
     "ALERT_NOT_FOUND": "لم يتم العثور على تنبيه الامتثال."

@@ -258,7 +258,8 @@
     "TERMINATION_TYPE_INVALID": "Fesih belgesi türü, sözleşme türü olmayan etkin bir tür olmalıdır.",
     "END_BEFORE_START": "Bitiş tarihi sözleşme başlangıç tarihinden önce olamaz.",
     "TERMINATION_ALREADY_RECORDED": "Bu sözleşme için zaten bir fesih belgesi kayıtlı.",
-    "DOCUMENT_IS_TERMINATION": "Fesih belgesi sözleşme belgesi olarak bağlanamaz."
+    "DOCUMENT_IS_TERMINATION": "Fesih belgesi sözleşme belgesi olarak bağlanamaz.",
+    "TERMINATION_DOCUMENT_CONFLICT": "Sözleşme belgesi ile fesih belgesi farklı belgeler olmalıdır."
   },
   "compliance": {
     "ALERT_NOT_FOUND": "Uyumluluk uyarısı bulunamadı."
