@@ -108,7 +108,7 @@ export const MANIFEST = Object.freeze([
   { id: 'NOTIF-FANOUT-SAME-01', file: '05-notifications.test.mjs', kind: 'security' },
   { id: 'NOTIF-FANOUT-CROSS-01', file: '05-notifications.test.mjs', kind: 'security' },
   { id: 'NOTIF-FANOUT-OWNER-01', file: '05-notifications.test.mjs', kind: 'security' },
-  { id: 'BD08-PLATFORM-NOTIFICATIONS', file: '05-notifications.test.mjs', kind: 'decision' },
+  { id: 'BD08-PLATFORM-NOTIFICATIONS', file: '05-notifications.test.mjs', kind: 'security' },
   { id: 'NOTIF-PREFS-MASS-01', file: '05-notifications.test.mjs', kind: 'security' },
   { id: 'ATT-CREATE-SAME-01', file: '06-modules.test.mjs', kind: 'security' },
   { id: 'ATT-CREATE-CROSS-01', file: '06-modules.test.mjs', kind: 'security' },

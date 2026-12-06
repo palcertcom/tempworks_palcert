@@ -2,7 +2,7 @@
 // notification recipients. Recipients of a document event must follow the
 // tenant of the document's OWNER.
 import { after } from 'node:test';
-import { secTest, decisionProbe, assert, assertOk, need, violation } from '../lib/harness.mjs';
+import { secTest, assert, assertOk, need, violation } from '../lib/harness.mjs';
 import { noForeignData, rowUnchanged } from '../lib/checks.mjs';
 import { api, ids, tokenFor, containsId, multipart, loginV2 } from '../lib/http.mjs';
 import { one, q, closeDb } from '../lib/db.mjs';
@@ -92,13 +92,22 @@ secTest('NOTIF-FANOUT-OWNER-01', { area: 'notifications', sec: ['SEC-06'], title
   violation('RECIPIENTS_IN_OWNER_TENANT', leaked.length === 0, `tenant-A users notified about a tenant-B document: ${leaked.join(', ')}`, { leaked });
 });
 
-decisionProbe('BD08-PLATFORM-NOTIFICATIONS', {
-  area: 'notifications', decision: 'BD-08', sec: ['SEC-06'],
-  title: 'does the platform administrator receive tenant document notifications?',
-  alternatives: { 'hq-receives': 'platform staff notified about customer tenants', 'tenant-only': 'only the owner tenant\'s staff' },
-}, async () => {
+// Phase 7A (BD-08 approved 2026-12-05, approval 1.5): the former decision
+// probe is now a behavioral test. A notification that carries company data
+// goes only to members with an appropriate membership and permission in that
+// company (or an explicit, specific delegation); platform authority alone gives
+// no automatic access. The positive side (tenant-A staff are notified) is
+// NOTIF-FANOUT-SAME-01; Send All is P7A-BD08-SEND-ALL-01.
+secTest('BD08-PLATFORM-NOTIFICATIONS', {
+  area: 'notifications', sec: ['SEC-06', 'BD-08'],
+  title: 'a tenant-A document upload does not notify a platform administrator who has no tenant-A membership',
+}, async (ctx) => {
   need(fanoutA, 'NOTIF-FANOUT-SAME-01 did not run');
-  return `platform admin notified about tenant-A upload: ${fanoutA.includes('U_PLATFORM')}`;
+  need((await q(`SELECT 1 FROM tenant_memberships WHERE "userId" = $1 AND "tenantId" = $2 AND status = 'ACTIVE'`, [ids.U_PLATFORM, ids.T_A])).length === 0,
+    'fixture: U_PLATFORM must have no active tenant-A membership for this test');
+  ctx.note(`recipients: ${fanoutA.join(', ') || '(none)'}`);
+  violation('COMPANY_DATA_RECIPIENT_PERMITTED', !fanoutA.includes('U_PLATFORM'),
+    'the platform administrator (no tenant-A membership) was notified about a tenant-A document', { recipients: fanoutA });
 });
 
 secTest('NOTIF-PREFS-MASS-01', { area: 'notifications', sec: ['SEC-25'], title: 'notification preferences ignore non-matrix keys' }, async (ctx) => {
