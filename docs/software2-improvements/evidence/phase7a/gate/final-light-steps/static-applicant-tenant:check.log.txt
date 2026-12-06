@@ -1,0 +1,16 @@
+✓ applicants.service: resolveJobAdForApplication helper present
+✓ publicSubmit: strips body tenantId + derives tenant from published Job Ad
+✓ create(): strips body tenantId + enforces Job Ad tenant
+✓ convertToEmployee: preserves applicant tenantId
+✓ PublicEmployeeApplication.tsx: sends no tenantId/agencyId
+✓ applicant-jobad-tenant-audit.ts: dry-run + staging-gated
+✓ super-tenant-edit.ts: SUPER-gated tenant reassignment helper present
+✓ super-tenant-edit.ts: drops foreign agency when tenant changes
+✓ applicants.service.update: SUPER tenant reassignment wired
+✓ employees.service.update: SUPER tenant reassignment wired
+✓ super-user-tenant-field.tsx: gated on SUPER
+✓ EditApplicant.tsx: SUPER tenant edit field wired
+✓ EditCandidate.tsx: SUPER tenant edit field wired
+✓ EditEmployee.tsx: SUPER tenant edit field wired
+
+All applicant-tenant checks passed.

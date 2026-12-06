@@ -1,0 +1,14 @@
+04-frontend-tsc exit=2 seconds=2
+05-frontend-build exit=0 seconds=16
+06-static-checks exit=127 seconds=0
+07-mutation-body exit=0 seconds=1
+08-selftests exit=2 seconds=0
+14-private-storage exit=0 seconds=0
+15-dependency-audit exit=0 seconds=3
+04-frontend-tsc exit=0 seconds=24
+06-static-checks exit=0 seconds=5
+02-backend-tsc exit=0 seconds=15
+03-backend-build exit=0 seconds=21
+08-selftests exit=0 seconds=10
+09-security-suite exit=0 seconds=366
+13-backup-restore exit=1 seconds=1

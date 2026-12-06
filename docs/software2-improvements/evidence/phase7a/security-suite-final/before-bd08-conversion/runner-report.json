@@ -1,0 +1,91 @@
+{
+  "startedAt": "2026-12-06T07:44:43.584Z",
+  "steps": [
+    {
+      "name": "exclusive fixture lock acquired",
+      "ok": true
+    },
+    {
+      "name": "manifest: 740 tests declared, 740 found in tests/",
+      "ok": true,
+      "detail": "{\"problems\":[],\"onlyInManifest\":[],\"onlyInFiles\":[]}"
+    },
+    {
+      "name": "self-tests (pure): 179 pass, 0 fail",
+      "ok": true
+    },
+    {
+      "name": "fixture build (exit 0)",
+      "ok": true
+    },
+    {
+      "name": "fixture status: qualified",
+      "ok": true,
+      "detail": "blocked: "
+    },
+    {
+      "name": "database identity: tw_secfix_main as tw_secfix on 127.0.0.1/32:54329 (PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)), marker + instance token verified",
+      "ok": true
+    },
+    {
+      "name": "self-tests (live): 14 pass, 0 fail",
+      "ok": true
+    },
+    {
+      "name": "server http://127.0.0.1:39123 (NODE_ENV=production, pilot flags absent, egress guard on); listening sockets: 127.0.0.1:39123",
+      "ok": true
+    },
+    {
+      "name": "node --test exit 0",
+      "ok": true
+    }
+  ],
+  "selftest_pure": {
+    "exit": 0,
+    "signal": null,
+    "timedOut": false,
+    "error": null,
+    "pass": 179,
+    "fail": 0,
+    "skipped": 0,
+    "todo": 0,
+    "cancelled": 0
+  },
+  "fixture": {
+    "status": "qualified",
+    "blockedAreas": [],
+    "qualifiedAreas": [],
+    "qualifications": [
+      {
+        "id": "B3:saas_phase249_attendance_locked_period_tenant",
+        "status": "verified-postconditions",
+        "areas": []
+      }
+    ]
+  },
+  "selftest_live": {
+    "exit": 0,
+    "signal": null,
+    "timedOut": false,
+    "error": null,
+    "pass": 14,
+    "fail": 0,
+    "skipped": 0,
+    "todo": 0,
+    "cancelled": 0
+  },
+  "cleanup": {
+    "reason": "end of run",
+    "errors": [],
+    "servers": [],
+    "nodeGroups": 3,
+    "instance": {
+      "stopped": true,
+      "exit": 0
+    },
+    "lock": {
+      "released": true
+    }
+  },
+  "exitCode": 0
+}

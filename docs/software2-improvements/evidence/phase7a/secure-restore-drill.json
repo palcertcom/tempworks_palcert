@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-05T17:02:18.784Z",
+  "startedAt": "2026-12-06T08:34:10.522Z",
   "checks": [
     {
       "id": "C10",
@@ -43,12 +43,12 @@
       "evidence": {
         "confidential": [
           {
-            "key": "documents/EMPLOYEE/<uuid>/Passport/b007cd5d-4efa-47e9-8155-0d5b1d68c06a.pdf",
+            "key": "documents/EMPLOYEE/<uuid>/Passport/1a02e57a-7a37-4178-aca4-1f074fed9314.pdf",
             "anonymous": 403,
             "acl": "private"
           },
           {
-            "key": "documents/drill-historical-public-97f109ab.pdf",
+            "key": "documents/drill-historical-public-bd9bba89.pdf",
             "anonymous": 403,
             "acl": "private"
           }
@@ -125,7 +125,7 @@
         "injectedObjectFault": {
           "exit": 1,
           "reportedOk": false,
-          "message": "object-storage restore FAILED (database restored, objects incomplete — re-run the restore): [spaces-sync] object restore FAILED at 5/5 (users/840cdbc6-e390-481d-8db9-61ee90b94227/avatars/c28bbd06-865f-4b90-866a-02b890d89"
+          "message": "object-storage restore FAILED (database restored, objects incomplete — re-run the restore): [spaces-sync] object restore FAILED at 5/5 (users/840cdbc6-e390-481d-8db9-61ee90b94227/avatars/9bec6d40-607e-4000-bb16-7b58876ac"
         },
         "noTargetBucket": {
           "exit": 1,
@@ -150,11 +150,12 @@
     "detectsRR01": true
   },
   "steps": [
-    "work dir <tmp>/tw-secure-restore-Hw75DC",
-    "throwaway PostgreSQL on 127.0.0.1:43811",
+    "work dir <tmp>/tw-secure-restore-1HlPrb",
+    "throwaway PostgreSQL on 127.0.0.1:44405",
+    "fresh synthetic security fixture built for the drill (under the fixture lock)",
     "source database = copy of the synthetic security fixture",
-    "ACL-enforcing S3 simulator on http://127.0.0.1:33417",
-    "backup archive <work>/backups/tempworks-dr_2026-12-05T17-02-25Z_33688958.tar.gz",
+    "ACL-enforcing S3 simulator on http://127.0.0.1:35153",
+    "backup archive <work>/backups/tempworks-dr_2026-12-06T08-34-51Z_52f705b8.tar.gz",
     "restore OK (recovery bucket had 0 objects before)"
   ],
   "notes": [
@@ -163,11 +164,11 @@
   ],
   "objects": {
     "total": 5,
-    "confidential": "documents/EMPLOYEE/02dd8f48-16a4-49f9-8df1-3f73b139aa5c/Passport/b007cd5d-4efa-47e9-8155-0d5b1d68c06a.pdf",
-    "personalImage": "users/840cdbc6-e390-481d-8db9-61ee90b94227/avatars/c28bbd06-865f-4b90-866a-02b890d89b6c.png",
-    "publicAsset": "tenants/eec07036-84a9-400a-89dd-2edc367bcaf1/branding/d86b63c9-3408-4137-bdae-0b1f309472cf.png",
+    "confidential": "documents/EMPLOYEE/02dd8f48-16a4-49f9-8df1-3f73b139aa5c/Passport/1a02e57a-7a37-4178-aca4-1f074fed9314.pdf",
+    "personalImage": "users/840cdbc6-e390-481d-8db9-61ee90b94227/avatars/9bec6d40-607e-4000-bb16-7b58876ac28b.png",
+    "publicAsset": "tenants/ff3a5912-4cd2-4c28-85c5-3e31caeaf84d/branding/f5d95b7d-373a-4483-9159-102732f62c09.png",
     "unknown": "misc/drill-unknown-object.bin",
-    "historicalPublicConfidential": "documents/drill-historical-public-97f109ab.pdf"
+    "historicalPublicConfidential": "documents/drill-historical-public-bd9bba89.pdf"
   },
   "backup": {
     "exit": 0,
@@ -183,7 +184,7 @@
     "✓ recoverability COMPLETE: all DB-referenced files and database prerequisites captured",
     "✓ prerequisites met on target: required roles, extensions",
     "     [spaces-sync] restored 5/5 object(s) to rec-uploads with class ACLs (confidential 3, personal-image 1, public-asset 1)",
-    "remapping storage URLs: http://127.0.0.1:33417/src-uploads/… → http://127.0.0.1:33417/rec-uploads/…",
+    "remapping storage URLs: http://127.0.0.1:35153/src-uploads/… → http://127.0.0.1:35153/rec-uploads/…",
     "     NOTICE:  storage URL remap: 5 row(s) updated",
     "✓ storage URL remap complete — no document references the old storage.",
     "✓ catalog reconstructed: package registered as COMPLETED + VERIFIED + RESTORE-TESTED.",
@@ -192,7 +193,7 @@
     "RESTORE OK — database + uploads restored and verified on target."
   ],
   "egressAttempts": 0,
-  "finishedAt": "2026-12-05T17:02:56.400Z",
+  "finishedAt": "2026-12-06T08:35:30.131Z",
   "summary": {
     "checks": 10,
     "pass": 10,
