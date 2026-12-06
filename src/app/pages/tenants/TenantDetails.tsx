@@ -63,7 +63,7 @@ export function TenantDetails() {
     catch (err) { toast.error(apiError(err)); }
   };
   const onDelete = async () => {
-    if (!await confirm({ title: t('tenants.confirmDeleteTitle'), description: t('tenants.confirmDeleteDesc'), variant: 'destructive' })) return;
+    if (!await confirm({ title: t('tenants.confirmDeleteTitle'), description: t('tenants.confirmDeleteDesc'), tone: 'destructive' })) return;
     try { await tenantsApi.remove(tenant.id); toast.success(t('tenants.toastDeleted')); load(); }
     catch (err) { toast.error(apiError(err)); }
   };
@@ -281,7 +281,7 @@ export function MembersTab({ tenantId, canManage }: { tenantId: string; canManag
     if (!await confirm({
       title: t('tenants.members.confirmRevokeTitle', { defaultValue: 'Revoke tenant access?' }),
       description: t('tenants.members.confirmRevokeDesc', { defaultValue: `${name} will no longer be able to sign in to this tenant.` }),
-      variant: 'destructive',
+      tone: 'destructive',
     })) return;
     try {
       await tenantsApi.revokeMembership(tenantId, row.userId);

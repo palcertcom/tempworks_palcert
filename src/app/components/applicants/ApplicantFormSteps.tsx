@@ -2636,7 +2636,7 @@ ${section(S('personalSection'), `<div class="grid">
 ${section(S('contactSection'), `<div class="grid">
   ${field(S('email'), d.email)}${field(S('phone'), d.phone ? `${d.phoneCode} ${d.phone}` : '')}
   ${field(S('whatsapp'), d.phoneIsWhatsApp ? `${d.phoneCode} ${d.phone} (${S('sameAsPhone')})` : d.whatsapp ? `${d.whatsappCode} ${d.whatsapp}` : '')}
-  ${field(S('emergencyContact'), d.emergencyContact)}${field(S('emergencyPhone'), d.emergencyPhone)}
+  ${field(S('emergencyContact'), [d.emergencyFirstName, d.emergencyLastName].filter(Boolean).join(' '))}${field(S('emergencyPhone'), d.emergencyPhone ? `${d.emergencyPhoneCode} ${d.emergencyPhone}`.trim() : '')}
 </div>`)}
 </div>
 ${d.hasDrivingLicense === 'yes' ? section(S('drivingLicenseSection'), `<div class="grid">
@@ -2651,7 +2651,7 @@ ${d.drivingExpType ? section(S('drivingExpSection'), `<div class="grid">
   ${field(S('transportTypes'), d.transportTypes?.join(', '))}${field(S('truckBrands'), d.truckBrands?.join(', '))}
   ${field(S('gearbox'), d.gearboxType)}
 </div>`) : ''}
-${d.education.length > 0 ? section(S('educationSection'), d.education.map(e => `<div class="entry"><div class="entry-title">${e.level || S('degree')} — ${e.institution || ''}</div>${field(S('field'), e.fieldOfStudy)}${field(S('country'), e.country)}${field(S('period'), [e.startDate, e.current ? S('present') : e.endDate].filter(Boolean).join(' – '))}</div>`).join('')) : ''}
+${d.education.length > 0 ? section(S('educationSection'), d.education.map(e => `<div class="entry"><div class="entry-title">${e.level || S('degree')} — ${e.institution || ''}</div>${field(S('field'), e.fieldOfStudy)}${field(S('country'), e.country)}${field(S('period'), [e.startDate, e.ongoing ? S('present') : e.endDate].filter(Boolean).join(' – '))}</div>`).join('')) : ''}
 ${d.workHistory.length > 0 ? section(S('workSection'), d.workHistory.map(w => `<div class="entry"><div class="entry-title">${w.jobTitle || S('position')} — ${w.company || ''}</div>${field(S('country'), w.country)}${field(S('period'), [w.startDate, w.current ? S('present') : w.endDate].filter(Boolean).join(' – '))}${field(S('reasonForLeaving'), w.reasonForLeaving)}${field(S('reference'), w.referenceName ? `${w.referenceName} | ${w.referencePhone} | ${w.referenceEmail}` : '')}</div>`).join('')) : ''}
 ${d.languages.length > 0 ? section(S('languagesSection'), d.languages.map(l => `<div class="entry"><div class="entry-title">${enumLabel('language', l.language) || l.language}${l.motherTongue ? ` (${S('motherTongue')})` : ''}</div>${l.motherTongue ? '' : `${field(S('speaking'), enumLabel('proficiency', l.speakingLevel) || l.speakingLevel)}${field(S('reading'), enumLabel('proficiency', l.readingLevel) || l.readingLevel)}${field(S('writing'), enumLabel('proficiency', l.writingLevel) || l.writingLevel)}${field(S('listening'), enumLabel('proficiency', l.listeningLevel) || l.listeningLevel)}`}</div>`).join('')) : ''}
 ${d.skills.length > 0 ? section(S('skillsSection'), `<div class="grid">${d.skills.map(s => field(s.skill, (enumLabel('skillLevel', s.level) || s.level) || '—')).join('')}</div>`) : ''}
@@ -2788,8 +2788,8 @@ function Step11Review({ d, u, settings, photoFile, existingPhotoUrl, uploadedFil
           <ReviewField label={F.phone} value={d.phone ? `${d.phoneCode} ${d.phone}` : undefined} />
           <ReviewField label={F.whatsapp} value={d.phoneIsWhatsApp ? `${d.phoneCode} ${d.phone} (${t('applicants.form.step11.sameAsPhone')})` : d.whatsapp ? `${d.whatsappCode} ${d.whatsapp}` : undefined} />
           {!hideEmergencyContact && <>
-            <ReviewField label={F.emergencyContact} value={d.emergencyContact} />
-            <ReviewField label={F.emergencyPhone} value={d.emergencyPhone} />
+            <ReviewField label={F.emergencyContact} value={[d.emergencyFirstName, d.emergencyLastName].filter(Boolean).join(' ') || undefined} />
+            <ReviewField label={F.emergencyPhone} value={d.emergencyPhone ? `${d.emergencyPhoneCode} ${d.emergencyPhone}`.trim() : undefined} />
           </>}
         </div>
       </ReviewSection>
@@ -2839,7 +2839,7 @@ function Step11Review({ d, u, settings, photoFile, existingPhotoUrl, uploadedFil
             <div key={e.id} className="p-3 bg-gray-50 rounded-lg space-y-1">
               <p className="text-sm font-semibold text-gray-900">{e.level} — {e.institution}</p>
               {e.fieldOfStudy && <p className="text-xs text-gray-500">{e.fieldOfStudy}</p>}
-              {e.country && <p className="text-xs text-gray-500">{e.country} · {e.startDate} – {e.current ? t('applicants.form.step11.presentLabel') : e.endDate}</p>}
+              {e.country && <p className="text-xs text-gray-500">{e.country} · {e.startDate} – {e.ongoing ? t('applicants.form.step11.presentLabel') : e.endDate}</p>}
             </div>
           ))}
         </ReviewSection>

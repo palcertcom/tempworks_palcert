@@ -58,6 +58,8 @@ interface FinancialRecord {
   deductionAmount?: number;
   deductionDate?: string;
   payrollReference?: string;
+  /** Lifecycle stage of the person when the record was created (server field). */
+  stageAtCreation?: 'LEAD' | 'CANDIDATE' | 'EMPLOYEE' | string | null;
   /** Each partial payroll deduction against this record. Sum ≤ companyDisbursedAmount. */
   deductions?: Array<{
     id: string;

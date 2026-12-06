@@ -162,6 +162,11 @@ export interface PaginationMeta {
 export interface PaginatedResponse<T> {
   data: T[];
   meta: PaginationMeta;
+  /** Some list endpoints answer the flat shape `{ data, total }` (notifications)
+   *  or `{ items, total }` (older log routes); the callers read whichever is
+   *  present. Declared so that type check covers those reads. */
+  total?: number;
+  items?: T[];
 }
 
 // Phase 6 (F-1): the structured error every failed request rejects with
@@ -2637,7 +2642,7 @@ export const vehiclesApi = {
 
   // Maintenance record attachments
   addMaintenanceAttachment: (recordId: string, formData: FormData) =>
-    apiFetch<any>(`/vehicles/maintenance/records/${recordId}/attachments`, { method: 'POST', body: formData, skipContentType: true }),
+    apiFetch<any>(`/vehicles/maintenance/records/${recordId}/attachments`, { method: 'POST', body: formData }),
 
   getMaintenanceAttachments: (recordId: string) =>
     apiFetch<any>(`/vehicles/maintenance/records/${recordId}/attachments`, { method: 'GET' }),

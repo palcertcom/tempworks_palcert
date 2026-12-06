@@ -114,7 +114,7 @@ const yn = (v: string | boolean | undefined) =>
 
 export function ApplicantPDF({ applicant, photoDataUrl }: { applicant: any; photoDataUrl?: string }) {
   const ad = applicant.applicationData ?? {};
-  const now = formatDate();
+  const now = formatDate(new Date());
   // Refresh the module-level `S` snapshot at render time so a language
   // switch is picked up without reloading the page.
   S = buildStyles();
@@ -470,7 +470,7 @@ export async function buildApplicantPdfBlob(applicant: any, documents: any[] = [
   }
 
   const mergedBytes = await mergedPdf.save();
-  return new Blob([mergedBytes], { type: 'application/pdf' });
+  return new Blob([new Uint8Array(mergedBytes)], { type: 'application/pdf' });
 }
 
 // ── Export Dialog ─────────────────────────────────────────────────────────────

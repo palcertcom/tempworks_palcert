@@ -169,7 +169,7 @@ function CandidateCardCorridor({
   const handleToggleFlag = async () => {
     setTogglingFlag(true);
     try {
-      await workflowApi.toggleFlag(candidate.progressId, !flagged, !flagged ? flagReason : null);
+      await workflowApi.toggleFlag(candidate.progressId, { flagged: !flagged, reason: !flagged ? flagReason : null });
       setFlagged(!flagged);
       onRefresh();
     } catch (err) {

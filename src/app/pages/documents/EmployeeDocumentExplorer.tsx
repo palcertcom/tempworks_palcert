@@ -211,7 +211,7 @@ export function EmployeeDocumentExplorer() {
   const docNav = useNavigationOrigin();
   const { t } = useTranslation('pages');
   const { t: tEnums } = useTranslation('enums');
-  const tDX = (key: string, opts?: any) => t(`documents.explorer.${key}`, opts);
+  const tDX = (key: string, opts?: Record<string, unknown>): string => t(`documents.explorer.${key}`, opts ?? {});
   const { t: tc } = useTranslation('common');
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<'employees' | 'applicants'>('employees');

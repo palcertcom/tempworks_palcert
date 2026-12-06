@@ -46,7 +46,7 @@ export function MaintenanceRecordsList() {
   const { t } = useTranslation('pages');
   const { t: tc } = useTranslation('common');
   const { t: tEnums } = useTranslation('enums');
-  const tMR = (key: string, opts?: any) => t(`vehicles.maintenanceRecords.${key}`, opts);
+  const tMR = (key: string, opts?: Record<string, unknown>): string => t(`vehicles.maintenanceRecords.${key}`, opts ?? {});
   const navigate = useNavigate();
   const { canCreate } = usePermissions();
   // SPIKE-010 Phase F2/F3 — SUPER USER per-list tenant override.

@@ -22,7 +22,7 @@ import { Label } from '../../components/ui/label';
 import { settingsApi } from '../../services/api';
 import { apiError } from '../../../i18n/apiError';
 
-export type ReminderParse = { ok: true; days: number[] } | { ok: false; error: string };
+export type ReminderParse = { ok: true; days: number[]; error?: undefined } | { ok: false; days?: undefined; error: string };
 
 /** Parse "60, 30, 14" into a canonical descending list, or the rule broken. Empty → []. */
 export function parseReminderDays(text: string): ReminderParse {

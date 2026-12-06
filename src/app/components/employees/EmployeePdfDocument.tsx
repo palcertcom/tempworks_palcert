@@ -57,7 +57,7 @@ const fmtDate = (v: any) => {
 
 export function EmployeePDF({ employee, photoDataUrl }: { employee: any; photoDataUrl?: string }) {
   const e = employee ?? {};
-  const now = formatDate();
+  const now = formatDate(new Date());
   const fullName = [e.firstName, e.lastName].filter(Boolean).join(' ') || '—';
   const status = typeof e.status === 'string' ? e.status.replace(/_/g, ' ').toLowerCase() : '';
   const address = [e.addressLine1, e.addressLine2].filter(Boolean).join(', ');
@@ -186,5 +186,5 @@ export async function buildEmployeePdfBlob(employee: any, documents: any[] = [])
   }
 
   const mergedBytes = await mergedPdf.save();
-  return new Blob([mergedBytes], { type: 'application/pdf' });
+  return new Blob([new Uint8Array(mergedBytes)], { type: 'application/pdf' });
 }
