@@ -1,0 +1,46 @@
+{
+  "passed": 8,
+  "total": 8,
+  "cases": [
+    {
+      "name": "1. pilot OFF: ALS A ⇒ tenantId=A; no ALS / no explicit tenant ⇒ tenantId NULL",
+      "ok": true,
+      "detail": "alsA.tenantId=e56c5207-eb0d-49d1-9e41-858fc6a9288b noCtx.tenantId=null"
+    },
+    {
+      "name": "2. pilot ON + ALS A: tenantId=A",
+      "ok": true,
+      "detail": "tenantId=e56c5207-eb0d-49d1-9e41-858fc6a9288b"
+    },
+    {
+      "name": "3. pilot ON + ALS B: tenantId=B",
+      "ok": true,
+      "detail": "tenantId=2963fe5b-ff82-4c99-91c6-719c6f88100d"
+    },
+    {
+      "name": "4. pilot ON, no ALS: tenantId is NULL",
+      "ok": true,
+      "detail": "tenantId=null"
+    },
+    {
+      "name": "5. explicit tenantId override: tenantId=B (no ALS)",
+      "ok": true,
+      "detail": "tenantId=2963fe5b-ff82-4c99-91c6-719c6f88100d"
+    },
+    {
+      "name": "6. decide() inactive when flag off",
+      "ok": true,
+      "detail": "no tenant in scope"
+    },
+    {
+      "name": "7. write() never throws on DB error",
+      "ok": true,
+      "detail": "swallowed"
+    },
+    {
+      "name": "8. source-level: no `legacyPrisma.auditLog.create` left in piloted modules",
+      "ok": true,
+      "detail": "noInline=true delegates=true"
+    }
+  ]
+}

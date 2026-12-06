@@ -1,0 +1,55 @@
+{
+  "tool": "release-migrate",
+  "version": 1,
+  "command": "install",
+  "startedAt": "2026-12-06T07:00:20.551Z",
+  "steps": [
+    {
+      "step": "ENVIRONMENT",
+      "at": "2026-12-06T07:00:20.551Z",
+      "ok": true,
+      "checks": [
+        {
+          "check": "local-only flag",
+          "ok": true
+        },
+        {
+          "check": "NODE_ENV is not production",
+          "ok": true
+        },
+        {
+          "check": "loopback host",
+          "ok": true,
+          "host": "127.0.0.1"
+        },
+        {
+          "check": "disposable local database name",
+          "ok": true,
+          "database": "tw_local_legacy"
+        }
+      ]
+    },
+    {
+      "step": "RELEASE",
+      "at": "2026-12-06T07:00:20.561Z",
+      "ok": true,
+      "releaseSha": "1f70fe53a7be1b8e18607fdf3e8b066da1fa5c37",
+      "manifest": "consistent"
+    },
+    {
+      "step": "LOCK",
+      "at": "2026-12-06T07:00:20.569Z",
+      "ok": true,
+      "lock": "tempworks.release-migrate"
+    }
+  ],
+  "outcome": "REFUSED",
+  "refusal": {
+    "code": "INSTALL_TARGET_NOT_EMPTY",
+    "detail": {
+      "relations": 103,
+      "enums": 36
+    }
+  },
+  "finishedAt": "2026-12-06T07:00:20.580Z"
+}
