@@ -253,9 +253,14 @@ async function modeB() {
   run('B7: read-only permission reconciliation report (P4, prisma/sync-permissions.ts; changes nothing)', TS_NODE, ['--transpile-only', 'prisma/sync-permissions.ts'], { env, file: 'B7-sync-permissions.txt' });
 
   await verifyLiveDatabase(pg, url, { requireMarker: true });
-  const ids = await seedSecurityFixture(url, creds);
-  summary.steps.push({ label: 'B8: deterministic security seed (seed-security.mjs)', exit: 0, records: ids.__counts });
-  console.log('  [ok] B8: deterministic security seed');
+  // Phase 7A-RBAC E1: SECFIX_RBAC_PROFILE=A (default, explicit-grant fixture)
+  // or B (genuine default-role fixture, verified against the approved matrix).
+  const profile = process.env.SECFIX_RBAC_PROFILE || 'A';
+  const ids = await seedSecurityFixture(url, creds, { profile });
+  summary.rbacProfile = ids.RBAC_PROFILE;
+  writeFileSync(join(EVIDENCE_DIR, 'rbac-profile.json'), JSON.stringify(ids.RBAC_PROFILE, null, 2) + '\n');
+  summary.steps.push({ label: `B8: deterministic security seed (seed-security.mjs), RBAC profile ${profile}`, exit: 0, records: ids.__counts });
+  console.log(`  [ok] B8: deterministic security seed — RBAC profile ${profile}: ${ids.RBAC_PROFILE.persistedBuiltInGrants} built-in grants, sha256 ${ids.RBAC_PROFILE.persistedBuiltInSha256.slice(0, 16)}… (approved defaults ${ids.RBAC_PROFILE.approvedDefaultsSha256.slice(0, 16)}…, equal: ${ids.RBAC_PROFILE.equalsApprovedDefaults})`);
 
   // Schema preconditions of every test area.
   summary.areaPreconditions = {};

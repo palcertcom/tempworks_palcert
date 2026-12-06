@@ -33,10 +33,15 @@ import { runNodeTests } from './lib/run-node-tests.mjs';
 import { scanTests, diffManifest } from './lib/manifest.mjs';
 import { evaluateRun, exitAfterCleanup, selftestVerdict } from './lib/suite.mjs';
 import { distinctFindings } from './lib/reconcile.mjs';
-import { MANIFEST } from './manifest.mjs';
+import { MANIFEST as FULL_MANIFEST } from './manifest.mjs';
+import { parseProfile, manifestForProfile } from './lib/profiles.mjs';
 import { EXPECTED_FAILURES } from './expectations.mjs';
 
 const args = new Set(process.argv.slice(2));
+// Phase 7A-RBAC E1: --profile=A (explicit-grant fixture, complete suite; the
+// default) or --profile=B (genuine default-role fixture, acceptance suite).
+const PROFILE = parseProfile(process.argv.slice(2));
+const MANIFEST = manifestForProfile(FULL_MANIFEST, PROFILE);
 const PORT = Number(process.env.SECFIX_PORT || 39123);
 const RESULTS_DIR = join(WORK_DIR, 'results');
 const report = { startedAt: new Date().toISOString(), steps: [] };
@@ -131,9 +136,9 @@ async function main() {
 
   // 2. Manifest.
   const scan = scanTests();
-  const drift = diffManifest(MANIFEST, scan.tests);
+  const drift = diffManifest(FULL_MANIFEST, scan.tests);
   const manifestOk = scan.problems.length === 0 && !drift.onlyInFiles.length && !drift.onlyInManifest.length;
-  step(`manifest: ${MANIFEST.length} tests declared, ${scan.tests.length} found in tests/`, manifestOk, JSON.stringify({ problems: scan.problems, ...drift }));
+  step(`manifest: ${FULL_MANIFEST.length} tests declared, ${scan.tests.length} found in tests/; RBAC profile ${PROFILE} executes ${MANIFEST.length}`, manifestOk, JSON.stringify({ problems: scan.problems, ...drift }));
   if (!manifestOk) return 1;
 
   // 3. Pure self-tests.
@@ -145,13 +150,13 @@ async function main() {
 
   // 4. Fixture build (child process; inherits the lock).
   const b = spawnSync(process.execPath, [join(SECURITY_DIR, 'fixture', 'build.mjs')], {
-    cwd: BACKEND_DIR, stdio: 'inherit', env: assertSafeChildEnv({ PATH: process.env.PATH, HOME: process.env.HOME || CHILD_HOME, SECFIX_LOCK_TOKEN: lock.token, ...(process.env.SECFIX_PG_PORT ? { SECFIX_PG_PORT: process.env.SECFIX_PG_PORT } : {}) }),
+    cwd: BACKEND_DIR, stdio: 'inherit', env: assertSafeChildEnv({ PATH: process.env.PATH, HOME: process.env.HOME || CHILD_HOME, SECFIX_LOCK_TOKEN: lock.token, SECFIX_RBAC_PROFILE: PROFILE, ...(process.env.SECFIX_PG_PORT ? { SECFIX_PG_PORT: process.env.SECFIX_PG_PORT } : {}) }),
   });
   step(`fixture build (exit ${b.status}${b.signal ? ', signal ' + b.signal : ''})`, b.status === 0);
   if (b.status !== 0) return b.status === 2 ? 2 : 1;
   creds = readEnvFile();
   const fixture = JSON.parse(readFileSync(join(EVIDENCE_DIR, 'fixture-build.json'), 'utf8'));
-  report.fixture = { status: fixture.status, blockedAreas: fixture.blockedAreas, qualifiedAreas: fixture.qualifiedAreas, qualifications: fixture.qualifications.map((q) => ({ id: q.id, status: q.status, areas: q.affectedAreas })) };
+  report.fixture = { rbacProfile: fixture.rbacProfile, status: fixture.status, blockedAreas: fixture.blockedAreas, qualifiedAreas: fixture.qualifiedAreas, qualifications: fixture.qualifications.map((q) => ({ id: q.id, status: q.status, areas: q.affectedAreas })) };
   step(`fixture status: ${fixture.status}`, ['ok', 'qualified'].includes(fixture.status), `blocked: ${fixture.blockedAreas.join(', ')}`);
 
   const row = await verifyLiveDatabase(backendRequire('pg'), dbUrl(creds, APPROVED_DATABASES.main), { requireMarker: true });
@@ -181,12 +186,14 @@ async function main() {
   }
 
   // 9. Reconciliation.
-  const ev = evaluateRun({ manifest: MANIFEST, expectations: EXPECTED_FAILURES, nodeRun, resultsDir: RESULTS_DIR, fixture, postRunChecks });
+  const ids = new Set(MANIFEST.map((m) => m.id));
+  const expectations = Object.fromEntries(Object.entries(EXPECTED_FAILURES).filter(([id]) => ids.has(id)));
+  const ev = evaluateRun({ manifest: MANIFEST, expectations, nodeRun, resultsDir: RESULTS_DIR, fixture, postRunChecks });
   const results = [...ev.byId.values()].sort((a, c) => a.id.localeCompare(c.id));
   const egress = existsSync(EGRESS_LOG) ? readFileSync(EGRESS_LOG, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
   const findings = distinctFindings(results, EXPECTED_FAILURES);
   const summary = {
-    at: new Date().toISOString(), runnerExit: ev.ok ? 0 : 1, nodeTestExit: nodeRun.status, nodeTestSignal: nodeRun.signal, nodeTestTimedOut: nodeRun.timedOut,
+    at: new Date().toISOString(), rbacProfile: PROFILE, runnerExit: ev.ok ? 0 : 1, nodeTestExit: nodeRun.status, nodeTestSignal: nodeRun.signal, nodeTestTimedOut: nodeRun.timedOut,
     manifest: { declared: MANIFEST.length, executed: ev.byId.size, missing: ev.missing, unexpected: ev.unexpected, duplicates: ev.duplicates },
     counts: ev.counts, problems: ev.problems, fixture: report.fixture, postRunChecks,
     distinctFindingsReproduced: findings.map((f) => ({ sec: f.sec, xfailTests: f.tests.length })),
@@ -203,6 +210,7 @@ async function main() {
   writeFileSync(join(EVIDENCE_DIR, 'test-results.md'), sanitize(lines.join('\n') + '\n', creds));
 
   console.log('\n──────── Phase 1.0-R security baseline ────────');
+  console.log(`RBAC fixture profile ${PROFILE}: ${report.fixture.rbacProfile ? `${report.fixture.rbacProfile.persistedBuiltInGrants} built-in grants, sha256 ${report.fixture.rbacProfile.persistedBuiltInSha256}, equals approved defaults: ${report.fixture.rbacProfile.equalsApprovedDefaults}` : 'n/a'}`);
   console.log(`manifest: ${MANIFEST.length} declared / ${ev.byId.size} executed / missing ${ev.missing.length} / unexpected ${ev.unexpected.length} / duplicates ${ev.duplicates.length}`);
   for (const k of Object.keys(ev.counts)) console.log(`${k.padEnd(12)} ${ev.counts[k]}`);
   console.log(`distinct findings reproduced (XFAIL): ${findings.length} — ${findings.map((f) => `${f.sec}×${f.tests.length}`).join(', ')}`);

@@ -5,9 +5,10 @@
 // derived from a label with detId(), so records can be named in tests and the
 // fixture is identical on every build. All e-mail addresses use the reserved
 // `.test` TLD; all names are fictitious; files contain placeholder text only.
-import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SERVER_CWD, IDS_FILE, backendRequire, detId } from '../lib/paths.mjs';
+import { SERVER_CWD, IDS_FILE, BACKEND_DIR, backendRequire, detId } from '../lib/paths.mjs';
 import { assertSafeDatabaseUrl } from '../lib/safety.mjs';
 
 export const SSRF_CANARY_PORT = Number(process.env.SECFIX_CANARY_PORT || 32124) // below the kernel ephemeral range (32768-60999): a client socket can never hold it (P7A E4);
@@ -15,8 +16,29 @@ export const OUTSIDE_CANARY = 'SECFIX-OUTSIDE-STORAGE-ROOT-CANARY';
 const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 11, 1); // fixed reference date for deterministic dates
 
-export async function seedSecurityFixture(url, creds) {
+// Phase 7A-RBAC Package E (E1): the two authorization fixture profiles.
+//   A  explicit-grant fixture: catalog defaults + FIXTURE_EXPLICIT_GRANTS
+//      (the full regression suite runs on it);
+//   B  genuine default-role fixture: the fresh-installation defaults of the
+//      final catalog and NOTHING else on the built-in roles. The persisted
+//      built-in grant set is compared, by name, with the approved matrix and
+//      the build fails on any difference (no undocumented test-only grant).
+export const RBAC_PROFILES = ['A', 'B'];
+const BUILT_IN_ROLES = ['System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Agency Manager', 'Agency User', 'Finance', 'Read Only'];
+const sha256 = (s) => createHash('sha256').update(s).digest('hex');
+
+/** "Role|permission" lines (sorted) of the approved defaults, plus the profile's explicit grants. */
+export function expectedBuiltInGrants(catalog, explicit = {}) {
+  const lines = new Set();
+  for (const r of catalog.roles) for (const p of r.permissions) lines.add(`${r.name}|${p}`);
+  for (const [r, ps] of Object.entries(explicit)) for (const p of ps) lines.add(`${r}|${p}`);
+  return [...lines].sort();
+}
+export const grantLinesSha256 = (lines) => sha256(lines.join('\n'));
+
+export async function seedSecurityFixture(url, creds, { profile = 'A' } = {}) {
   assertSafeDatabaseUrl(url, { expect: 'main' });
+  if (!RBAC_PROFILES.includes(profile)) throw new Error(`unknown RBAC fixture profile "${profile}" (A or B)`);
   const { Pool } = backendRequire('pg');
   const { PrismaPg } = backendRequire('@prisma/adapter-pg');
   const { PrismaClient } = backendRequire('@prisma/client');
@@ -145,27 +167,24 @@ export async function seedSecurityFixture(url, creds) {
     }
     ids.EMAIL.U_PLATFORM = creds.SECFIX_ADMIN_EMAIL;
 
-    // ── Phase 7A (BD-07, approved 2026-12-05): explicit grants ──────────────
-    // Under "role AND permission" a built-in role listed on a route still
-    // needs the permission. The canonical seed does not give these built-in
-    // roles the permissions below (the default-grant alignment is a separate,
-    // PENDING product decision — nothing is granted automatically in the
-    // product). In this disposable fixture the tenant administrator is taken
-    // to have granted them explicitly (Roles UI), so the pre-existing tests of
-    // workflows, attendance, recycle bin, compliance and reports exercise
-    // their own subject (tenant isolation, concurrency, locks) instead of the
-    // missing grant. The BD-07 behaviour itself (a listed role WITHOUT the
-    // permission is refused; a revoked permission is revoked for every role,
-    // System Admin included) is covered by BD07-PERMISSION-REVOKE and
-    // P7A-BD07-*, which add and remove grants around themselves.
-    const FIXTURE_EXPLICIT_GRANTS = {
-      'HR Manager': ['workflow:create', 'workflow:delete', 'attendance:create', 'recycle-bin:create', 'compliance:update', 'reports:create', 'attendance:lock'],
-      'Recruiter': ['workflow:create'],
+    // ── Phase 7A (BD-07) / 7A-RBAC (D-02 final matrix): explicit grants ────
+    // Profile A. Under "role AND permission" a built-in role listed on a route
+    // still needs the permission. Since Phase 7A-RBAC Package D the catalog's
+    // default role grants ARE the approved final matrix (D-02, R-01..R-11):
+    // the grants this fixture formerly added by hand (HR workflow:create /
+    // workflow:delete / attendance:create / compliance:update / reports:create,
+    // Recruiter workflow:create) are defaults now, and recycle-bin:create no
+    // longer opens restore (R-05: recycle-bin:restore). What remains below is
+    // the explicit, non-default part the tests need:
+    //   - attendance:lock (R-02, explicit-only: no role holds it by default)
+    //     for the three lock roles, so the payroll-lock tests can lock;
+    //   - Finance attendance:create / attendance:delete — custom grants that
+    //     P7AR-R02-CREATE-NOT-LOCK-01 uses to show neither implies lock/unlock
+    //     (Finance is not an attendance WRITE role, so they open no write).
+    // Profile B (Package E, E1) seeds the defaults only: no explicit grant.
+    const FIXTURE_EXPLICIT_GRANTS = profile === 'B' ? {} : {
+      'HR Manager': ['attendance:lock'],
       'Finance': ['attendance:create', 'attendance:delete', 'attendance:lock'],
-      // Phase 7A-RBAC (R-02): attendance:lock is explicit-only — no role holds
-      // it by default (System Admin included). The payroll-lock tests of this
-      // fixture lock as these three roles, so the fixture grants it to them
-      // explicitly; P7AR-R02-* remove and restore it around themselves.
       'System Admin': ['attendance:lock'],
     };
     for (const [roleName, perms] of Object.entries(FIXTURE_EXPLICIT_GRANTS)) {
@@ -179,6 +198,34 @@ export async function seedSecurityFixture(url, creds) {
       }
     }
     ids.FIXTURE_EXPLICIT_GRANTS = FIXTURE_EXPLICIT_GRANTS;
+
+    // E1: verify the persisted built-in grant set against the approved matrix
+    // (by role and permission name, independent of generated ids).
+    const catalogText = readFileSync(join(BACKEND_DIR, 'prisma/permissions/permission-catalog.json'), 'utf8');
+    const catalog = JSON.parse(catalogText);
+    const expected = expectedBuiltInGrants(catalog, FIXTURE_EXPLICIT_GRANTS);
+    const actual = (await prisma.$queryRawUnsafe(
+      `SELECT r.name || '|' || p.name AS k FROM role_permissions rp JOIN roles r ON r.id = rp."roleId" JOIN permissions p ON p.id = rp."permissionId"
+        WHERE r."deletedAt" IS NULL ORDER BY 1`)).map((x) => x.k).filter((k) => BUILT_IN_ROLES.includes(k.split('|')[0])).sort();
+    const missing = expected.filter((k) => !actual.includes(k));
+    const extra = actual.filter((k) => !expected.includes(k));
+    if (missing.length || extra.length) {
+      throw new Error(`RBAC fixture profile ${profile}: the persisted built-in grants differ from the approved matrix (missing ${missing.join(', ') || '—'}; extra ${extra.join(', ') || '—'})`);
+    }
+    const defaults = expectedBuiltInGrants(catalog);
+    ids.RBAC_PROFILE = {
+      profile,
+      catalogSha256: sha256(catalogText),
+      catalogMatrix: catalog.matrix ?? null,
+      approvedDefaultsSha256: grantLinesSha256(defaults),
+      approvedDefaultGrants: defaults.length,
+      persistedBuiltInSha256: grantLinesSha256(actual),
+      persistedBuiltInGrants: actual.length,
+      explicitGrants: FIXTURE_EXPLICIT_GRANTS,
+      equalsApprovedDefaults: grantLinesSha256(actual) === grantLinesSha256(defaults),
+      documentedTestRoles: ['SECFIX Attendance Clerk', 'SECFIX Employee Reader'],
+    };
+    if (profile === 'B' && !ids.RBAC_PROFILE.equalsApprovedDefaults) throw new Error('RBAC fixture profile B is not the approved default matrix');
 
     // ── Employees (shared surname token "Secfixson" so searches span tenants)
     const employee = async (label, tenant, ag, extra = {}) => {
