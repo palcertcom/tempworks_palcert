@@ -27,7 +27,7 @@ import { acquireLock } from './lib/lock.mjs';
 import { stopInstance } from './lib/pg-instance.mjs';
 import { runNodeTests } from './lib/run-node-tests.mjs';
 import { classifyControl } from './lib/mutation-evidence.mjs';
-import { disposeAll, sha256File, treeHash, withDisposableDist } from './lib/disposable-dist.mjs';
+import { disposeAll, parseTapOutcomes, sha256File, sourceTreeHash, treeHash, withDisposableDist, withDisposableSource } from './lib/disposable-dist.mjs';
 
 const PORT = 39125;
 
@@ -339,6 +339,128 @@ export const CONTROLS = [
     files: ['52-phase6-bulk-finance.test.mjs'],
     expect: ['P6-BULK-LOCK-TENANT-01'],
   },
+  // ── Phase 7A-RBAC (E5): authorization §5 E5 negative controls ─────────────
+  // Source-mode controls (mode: 'source') mutate the permission core, which
+  // runs from source (not dist): a disposable copy of prisma/, scripts/ and
+  // src/ (lib/disposable-dist.mjs withDisposableSource), and the guarding
+  // node:test file of the COPY on a throwaway PostgreSQL cluster. Assertion
+  // evidence only (TAP failureType testCodeFailure + ERR_ASSERTION).
+  {
+    id: 'NC-30', priority: 'sync restores a revoked grant', mode: 'source',
+    gate: 'reconciliation (P4) is read-only: a recorded revocation and an unknown absence are reported, never restored (D-07 / REV-078, A7-5 / A7-6)',
+    mutation: 'reconciliation runs read-write and re-grants every missing default',
+    edits: [{ file: 'prisma/permissions/permission-core.cjs', find: '    out.grantSetSha256 = await grantSetHash(c);\n    return out;\n  }, { readOnly: true });', replace: '    for (const role of out.roles) for (const n of [...(role.missingDefaults?.unknownHistory ?? []), ...(role.missingDefaults?.recordedRevocation ?? []).map((x) => x.permission)]) await c.query(`INSERT INTO "role_permissions" ("roleId","permissionId") SELECT $1, id FROM "permissions" WHERE name = $2 ON CONFLICT DO NOTHING`, [role.id, n]);\n    out.grantSetSha256 = await grantSetHash(c);\n    return out;\n  }, { readOnly: false });' }],
+    files: ['scripts/permissions/tests/permission-safety.test.mjs'], testNamePattern: '^A7-4/5/6/7 ',
+    expect: ['A7-4/5/6/7'],
+  },
+  {
+    id: 'NC-31', priority: 'reconciliation deletes a custom grant', mode: 'source',
+    gate: 'reconciliation (P4) never removes a recorded custom grant or an extra grant of unknown origin (D-07, A7-4)',
+    mutation: 'reconciliation runs read-write and revokes every grant outside the defaults',
+    edits: [{ file: 'prisma/permissions/permission-core.cjs', find: '    out.grantSetSha256 = await grantSetHash(c);\n    return out;\n  }, { readOnly: true });', replace: '    for (const role of out.roles) for (const n of [...(role.extraGrants?.unknownOrigin ?? []), ...(role.extraGrants?.recordedCustomGrant ?? []).map((x) => x.permission)]) await c.query(`DELETE FROM "role_permissions" WHERE "roleId" = $1 AND "permissionId" = (SELECT id FROM "permissions" WHERE name = $2)`, [role.id, n]);\n    out.grantSetSha256 = await grantSetHash(c);\n    return out;\n  }, { readOnly: false });' }],
+    files: ['scripts/permissions/tests/permission-safety.test.mjs'], testNamePattern: '^A7-4/5/6/7 ',
+    expect: ['A7-4/5/6/7'],
+  },
+  {
+    id: 'NC-32', priority: 'permission registration grants access', mode: 'source',
+    gate: 'registering a new permission definition (P2) grants it to nobody, System Admin included (A7-1 / A7-2)',
+    mutation: 'P2 grants every newly registered permission to System Admin (and the P2 grant-set invariant is disabled)',
+    edits: [{ file: 'prisma/permissions/permission-core.cjs', find: 'registered.push(p.name);', replace: 'registered.push(p.name); await c.query(`INSERT INTO "role_permissions" ("roleId","permissionId") SELECT r.id, x.id FROM "roles" r, "permissions" x WHERE r.name = \'System Admin\' AND x.name = $1 ON CONFLICT DO NOTHING`, [p.name]);' }, { file: 'prisma/permissions/permission-core.cjs', find: 'if (before !== after) throw new PermissionRefusal(\'INVARIANT_GRANTS_CHANGED\', { operation: \'P2\' });', replace: 'if (false) throw new PermissionRefusal(\'INVARIANT_GRANTS_CHANGED\', { operation: \'P2\' });' }],
+    files: ['scripts/permissions/tests/permission-safety.test.mjs'], testNamePattern: '^A7-1/2/3 ',
+    expect: ['A7-1/2/3'],
+  },
+  {
+    id: 'NC-33', priority: 'own-account identity',
+    gate: 'own-account routes act on the authenticated identity only; a user id in the body never selects another account (S-1)',
+    mutation: 'PATCH /users/preferences targets body.userId (DTO validation bypassed)',
+    edits: [
+      { file: 'users/users.controller.js', find: '__metadata("design:paramtypes", [String, update_preferences_dto_1.UpdatePreferencesDto])', replace: '__metadata("design:paramtypes", [String, Object])' },
+      { file: 'users/users.controller.js', find: 'return this.usersService.updatePreferences(userId, dto, userId);', replace: 'return this.usersService.updatePreferences(dto.userId ?? userId, dto, userId);' },
+    ],
+    files: ['65-phase7a-rbac-own-account.test.mjs'],
+    expect: ['P7AR-S1-IDENTITY-01'],
+  },
+  {
+    id: 'NC-34', priority: 'own-account restricted fields',
+    gate: 'role, status, agency (tenant), e-mail and security state cannot be written through own-account routes (S-1)',
+    mutation: 'the own-profile routes accept roleId, status, agencyId and email (DTO whitelist bypassed, fields stored)',
+    edits: [
+      { file: 'users/users.controller.js', find: '__metadata("design:paramtypes", [String, update_profile_dto_1.UpdateProfileDto])', replace: '__metadata("design:paramtypes", [String, Object])', count: 2 },
+      { file: 'users/users.service.js', find: 'if (dto.postalCode !== undefined)\n            safeData.postalCode = dto.postalCode;', replace: 'if (dto.postalCode !== undefined)\n            safeData.postalCode = dto.postalCode;\n        for (const k of [\'roleId\', \'status\', \'agencyId\', \'email\']) if (dto[k] !== undefined) safeData[k] = dto[k];' },
+    ],
+    files: ['65-phase7a-rbac-own-account.test.mjs'],
+    expect: ['P7AR-S1-RESTRICTED-FIELDS-01'],
+  },
+  {
+    id: 'NC-35', priority: 'membership management permission',
+    gate: 'membership mutations need the dedicated tenants:manage-members (D-01); users:read / users:update is not membership authority',
+    mutation: 'the membership routes and their in-transaction requirement use users:read',
+    edits: [
+      { file: 'tenants/tenant-members.controller.js', find: '(0, require_permission_decorator_1.RequirePermission)(\'tenants:manage-members\'),', replace: '(0, require_permission_decorator_1.RequirePermission)(\'users:read\'),' },
+      { file: 'tenants/tenants.service.js', find: 'TenantsService.MEMBERS_REQUIREMENT = {{ roles: [\'System Admin\'], permissions: [\'tenants:manage-members\'] }};', replace: 'TenantsService.MEMBERS_REQUIREMENT = {{ roles: [\'System Admin\'], permissions: [\'users:read\'] }};' },
+    ],
+    files: ['66-phase7a-rbac-members.test.mjs'],
+    expect: ['P7AR-D01-NO-PERMISSION-01'],
+  },
+  {
+    id: 'NC-36', priority: 'last administrator under concurrency',
+    gate: 'two concurrent removals cannot leave a tenant without an active administrator: the tenant-membership advisory lock serializes them (D-01)',
+    mutation: 'the exclusive tenant-membership lock is a shared lock (no serialization)',
+    edits: [{ file: 'tenants/tenants.service.js', find: 'SELECT pg_advisory_xact_lock(hashtextextended(${{lockKey}}, 0))', replace: 'SELECT pg_advisory_xact_lock_shared(hashtextextended(${{lockKey}}, 0))' }],
+    files: ['66-phase7a-rbac-members.test.mjs'],
+    expect: ['P7AR-D01-CONCURRENT-01'],
+  },
+  {
+    id: 'NC-37', priority: 'user creation without membership',
+    gate: 'a created or bulk-imported user is committed together with its tenant membership, in one transaction (D-03)',
+    mutation: 'the membership insert is skipped (the user row still commits)',
+    edits: [{ file: 'users/users.service.js', find: 'const membership = await tx.tenantMembership.create({', replace: 'const membership = { id: null }; false && await tx.tenantMembership.create({' }],
+    files: ['67-phase7a-rbac-user-creation.test.mjs'],
+    expect: ['P7AR-D03-BULK-01', 'P7AR-D03-SINGLE-01'],
+  },
+  {
+    id: 'NC-38', priority: 'PlatformOnly composition',
+    gate: 'a PlatformOnly route also requires its declared roles and permissions (REV-081): platform level alone is not enough',
+    mutation: 'a satisfied platform level returns before the role and permission check',
+    edits: [{ file: 'auth/guards/roles.guard.js', find: 'throw (0, tenant_authority_1.platformOnlyDenied)(platformOnly);\n        }\n        else if', replace: 'throw (0, tenant_authority_1.platformOnlyDenied)(platformOnly);\n            return true;\n        }\n        else if' }],
+    files: ['64-phase7a-rbac-authz.test.mjs'],
+    expect: ['P7AR-REV081-ROLE-ONLY-01', 'P7AR-REV081-TRUTH-TABLE-01', 'P7AR-REV081-TENANTLESS-PLATFORM-01'],
+  },
+  {
+    id: 'NC-39', priority: 'payroll lock permission',
+    gate: 'locking / unlocking payroll needs the explicit-only attendance:lock; attendance:create is not lock authority (R-02)',
+    mutation: 'the lock routes and the in-transaction requirement use attendance:create',
+    edits: [
+      { file: 'attendance/attendance.controller.js', find: '(0, require_permission_decorator_1.RequirePermission)(\'attendance:lock\'),', replace: '(0, require_permission_decorator_1.RequirePermission)(\'attendance:create\'),', count: 2 },
+      { file: 'attendance/attendance.service.js', find: 'permissions: [\'attendance:lock\'] }} }});', replace: 'permissions: [\'attendance:create\'] }} }});' },
+    ],
+    files: ['68-phase7a-rbac-attendance-lock.test.mjs'],
+    expect: ['P7AR-R02-CREATE-NOT-LOCK-01', 'P7AR-R02-ADMIN-WITHOUT-GRANT-01'],
+  },
+  {
+    id: 'NC-40', priority: 'Finance document access',
+    gate: 'Finance has no blanket document access: attendance:read opens attendance proofs only (R-09)',
+    mutation: 'the attendance-proof rule applies to every document',
+    edits: [{ file: 'documents/document-access.policy.js', find: 'if (READ_ACTIONS.has(action) && entityType === \'ATTENDANCE\' && rule.roles.includes(caps.role)', replace: 'if (READ_ACTIONS.has(action) && rule.roles.includes(caps.role)' }],
+    files: ['69-phase7a-rbac-final-matrix.test.mjs'],
+    expect: ['P7AR-R09-FINANCE-DOCUMENTS-01'],
+  },
+  {
+    id: 'NC-41', priority: 'agency deletion request',
+    gate: 'an agency deletion request records a PENDING request only; it never deletes the candidate (R-10)',
+    mutation: 'submitting the request soft-deletes the candidate',
+    edits: [{ file: 'applicants/applicants.service.js', find: 'await this.tenantAuditLog.writeInTx(tx, { userId: requestedById, action: \'DELETE_REQUEST_SUBMITTED\',', replace: 'await tx.applicant.update({ where: { id: candidateId }, data: { deletedAt: new Date() } }); await this.tenantAuditLog.writeInTx(tx, { userId: requestedById, action: \'DELETE_REQUEST_SUBMITTED\',' }],
+    files: ['69-phase7a-rbac-final-matrix.test.mjs'],
+    expect: ['P7AR-R10-SUBMIT-01'],
+  },
+  {
+    id: 'NC-42', priority: 'Read Only automatic reads', mode: 'source',
+    gate: 'Read Only holds exactly the reviewed allowlist: a newly registered :read permission is granted to nobody (R-11, A7-3)',
+    mutation: 'P2 grants every newly registered :read permission to Read Only (and the P2 grant-set invariant is disabled)',
+    edits: [{ file: 'prisma/permissions/permission-core.cjs', find: 'registered.push(p.name);', replace: 'registered.push(p.name); if (p.action === \'read\') await c.query(`INSERT INTO "role_permissions" ("roleId","permissionId") SELECT r.id, x.id FROM "roles" r, "permissions" x WHERE r.name = \'Read Only\' AND x.name = $1 ON CONFLICT DO NOTHING`, [p.name]);' }, { file: 'prisma/permissions/permission-core.cjs', find: 'if (before !== after) throw new PermissionRefusal(\'INVARIANT_GRANTS_CHANGED\', { operation: \'P2\' });', replace: 'if (false) throw new PermissionRefusal(\'INVARIANT_GRANTS_CHANGED\', { operation: \'P2\' });' }],
+    files: ['scripts/permissions/tests/permission-safety.test.mjs'], testNamePattern: '^A7-1/2/3 ',
+    expect: ['A7-1/2/3'],
+  },
 ];
 
 const summarize = (res) => {
@@ -382,6 +504,25 @@ async function runFiles(lockToken, files, mainPath, { testsDist = null } = {}) {
   } catch { /* no results → reported below */ }
   const loadFailures = (r.stdout + r.stderr).split('\n').filter((l) => /SyntaxError|ERR_MODULE/.test(l)).length;
   return { res, nodeTestExit: r.timedOut ? null : r.status, signal: r.signal ?? (r.timedOut ? 'TIMEOUT' : null), loadFailures, servedFrom: mainPath, testsDistDir: testsDist ?? join(BACKEND_DIR, 'dist') };
+}
+
+/**
+ * Phase 7A-RBAC (E5) — a source-mode control: the guarding node:test files of
+ * `root` (a disposable source copy, or backend/ itself for the unmutated run),
+ * TAP reporter, on their own throwaway PostgreSQL cluster (no fixture, no
+ * server). Outcomes come from the TAP report (parseTapOutcomes).
+ */
+function runSourceFiles(root, files, testNamePattern = null) {
+  const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', '--test-reporter=tap',
+    ...(testNamePattern ? ['--test-name-pattern', testNamePattern] : []), ...files.map((f) => join(root, f))], {
+    cwd: root, stdio: ['ignore', 'pipe', 'pipe'], timeout: NODE_TESTS_TIMEOUT_MS, killSignal: 'SIGKILL', maxBuffer: 64 * 1024 * 1024,
+    env: assertSafeChildEnv({ PATH: process.env.PATH, HOME: process.env.HOME || CHILD_HOME, TZ: 'UTC', LANG: 'C.UTF-8' }),
+  });
+  const res = parseTapOutcomes(r.stdout);
+  const loadFailures = (String(r.stdout) + String(r.stderr)).split('\n').filter((l) => /SyntaxError|ERR_MODULE_NOT_FOUND|Cannot find module/.test(l)).length;
+  // A failing guarding test exits 1: that is the expected, normal exit of a caught control.
+  const nodeTestExit = r.error?.code === 'ETIMEDOUT' ? null : r.status;
+  return { res, nodeTestExit, signal: r.signal ?? (r.error?.code === 'ETIMEDOUT' ? 'TIMEOUT' : null), loadFailures, servedFrom: root, testsDistDir: join(root, 'dist'), tapTail: String(r.stdout).slice(-4000) };
 }
 
 /** Phase 7A (NC-07): a declared controlled response must be what the guarding test saw (never a 5xx). */
@@ -434,10 +575,15 @@ for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
 try {
   for (const c of CONTROLS.filter((x) => !only || only.has(x.id))) {
     const t0 = Date.now();
-    const { result: run, error, record } = await withDisposableDist(
-      { backendDir: BACKEND_DIR, root: join(NC_ROOT, c.id), edits: c.edits, timeoutMs: CONTROL_TIMEOUT_MS, label: c.id },
-      (copy) => runFiles(lock.token, c.files, join(copy.dist, 'src', 'main.js'), { testsDist: copy.dist }),
-    );
+    const { result: run, error, record } = c.mode === 'source'
+      ? await withDisposableSource(
+        { backendDir: BACKEND_DIR, root: join(NC_ROOT, c.id), edits: c.edits, timeoutMs: CONTROL_TIMEOUT_MS, label: c.id },
+        (copy) => runSourceFiles(copy.root, c.files, c.testNamePattern ?? null),
+      )
+      : await withDisposableDist(
+        { backendDir: BACKEND_DIR, root: join(NC_ROOT, c.id), edits: c.edits, timeoutMs: CONTROL_TIMEOUT_MS, label: c.id },
+        (copy) => runFiles(lock.token, c.files, join(copy.dist, 'src', 'main.js'), { testsDist: copy.dist }),
+      );
     await stopAllServers().catch(() => {});
     try { for (const k of runNodeTests.active) k(); } catch { /* none */ }
     const artifact = {
@@ -474,14 +620,28 @@ try {
     if (!record.authoritativeUnchanged) throw new Error('authoritative dist changed: run aborted');
   }
   // Unmutated build (the authoritative artifact itself, never edited): every guarding file must be fully green.
-  const allFiles = [...new Set(CONTROLS.filter((x) => !only || only.has(x.id)).flatMap((c) => c.files))].sort();
-  const run = await runFiles(lock.token, allFiles, join(AUTH_DIST, 'src', 'main.js'));
-  const s = summarize(run.res);
-  report.restored = { note: 'run on the authoritative, never-mutated dist', testFiles: allFiles, counts: s.counts, notPassing: s.notPassing, loadFailures: run.loadFailures, green: s.notPassing.length === 0 && run.loadFailures === 0 && run.nodeTestExit === 0 };
-  console.log(`UNMUTATED  ${report.restored.green ? 'GREEN' : 'NOT GREEN'} ${JSON.stringify(s.counts)}`);
+  const selected = CONTROLS.filter((x) => !only || only.has(x.id));
+  const allFiles = [...new Set(selected.filter((c) => c.mode !== 'source').flatMap((c) => c.files))].sort();
+  const sourceFiles = [...new Set(selected.filter((c) => c.mode === 'source').flatMap((c) => c.files))].sort();
+  if (allFiles.length) {
+    const run = await runFiles(lock.token, allFiles, join(AUTH_DIST, 'src', 'main.js'));
+    const s = summarize(run.res);
+    report.restored = { note: 'run on the authoritative, never-mutated dist', testFiles: allFiles, counts: s.counts, notPassing: s.notPassing, loadFailures: run.loadFailures, green: s.notPassing.length === 0 && run.loadFailures === 0 && run.nodeTestExit === 0 };
+    console.log(`UNMUTATED  ${report.restored.green ? 'GREEN' : 'NOT GREEN'} ${JSON.stringify(s.counts)}`);
+  } else report.restored = { note: 'no dist-mode control selected', testFiles: [], green: true };
+  if (sourceFiles.length) {
+    // Phase 7A-RBAC (E5): the guarding source tests on the authoritative, never-mutated source (full files, no name filter).
+    const src0 = sourceTreeHash(BACKEND_DIR).hash;
+    const run = runSourceFiles(BACKEND_DIR, sourceFiles);
+    const s = summarize(run.res);
+    const unchanged = sourceTreeHash(BACKEND_DIR).hash === src0;
+    report.restoredSource = { note: 'run on the authoritative, never-mutated source', testFiles: sourceFiles, counts: s.counts, notPassing: s.notPassing, loadFailures: run.loadFailures, sourceUnchanged: unchanged,
+      green: s.notPassing.filter((x) => x.outcome !== 'SKIPPED').length === 0 && run.loadFailures === 0 && run.nodeTestExit === 0 && unchanged && run.res.length > 0 };
+    console.log(`UNMUTATED-SOURCE ${report.restoredSource.green ? 'GREEN' : 'NOT GREEN'} ${JSON.stringify(s.counts)}`);
+  }
 } finally {
   await finalize('end of run');
 }
 console.log(`authoritative dist ${report.artifact.unchanged ? 'unchanged' : 'CHANGED'} (${report.artifact.treeSha256Before.slice(0, 16)}… → ${report.artifact.treeSha256After.slice(0, 16)}…); copies disposed: ${report.copiesDisposed}`);
-const ok = report.controls.every((c) => c.verdict === 'CAUGHT') && report.restored?.green && report.artifact.unchanged && report.copiesDisposed;
+const ok = report.controls.every((c) => c.verdict === 'CAUGHT') && report.restored?.green && (report.restoredSource ? report.restoredSource.green : true) && report.artifact.unchanged && report.copiesDisposed;
 process.exit(ok ? 0 : 1);

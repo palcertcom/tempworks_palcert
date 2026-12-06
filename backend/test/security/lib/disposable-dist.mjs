@@ -150,3 +150,114 @@ export async function withDisposableDist({ backendDir, root, edits, timeoutMs = 
   if (!record.authoritativeUnchanged) error = new Error('the authoritative dist changed during the control');
   return { result, error, record };
 }
+
+// ── Phase 7A-RBAC (E5) — disposable SOURCE copies ───────────────────────────
+//
+// The permission-safety controls mutate `prisma/permissions/permission-core.cjs`,
+// which is not compiled into dist: the safe permission operations run from
+// source. A source control therefore gets a disposable copy of the source
+// directories it needs, laid out like backend/:
+//
+//   <root>/prisma, <root>/scripts, <root>/src   byte-for-byte copies (mutation targets)
+//   <root>/package.json, tsconfig*.json         copies (ts-node / createRequire roots)
+//   <root>/node_modules, <root>/dist            symlinks → read-only originals
+//
+// The authoritative directories are tree-hashed before and after; any change
+// fails the control. The copy is disposed after success, failure, timeout and
+// interruption exactly like a dist copy (same `activeCopies` set).
+export const SOURCE_DIRS = Object.freeze(['prisma', 'scripts', 'src']);
+export const SOURCE_FILES = Object.freeze(['package.json', 'tsconfig.json', 'tsconfig.build.json']);
+
+/** Combined tree hash of the authoritative source directories. */
+export function sourceTreeHash(backendDir, dirs = SOURCE_DIRS) {
+  const h = createHash('sha256'); let files = 0;
+  for (const d of dirs) { const t = treeHash(resolve(backendDir, d)); h.update(`${d} ${t.hash}\n`); files += t.files; }
+  return { hash: h.digest('hex'), files };
+}
+
+export function createDisposableSource({ backendDir, root, dirs = SOURCE_DIRS, files = SOURCE_FILES, links = ['node_modules', 'dist'] }) {
+  const absRoot = resolve(root);
+  for (const d of dirs) { const a = resolve(backendDir, d); if (absRoot === a || absRoot.startsWith(a + sep)) throw new Error(`disposable source root lies inside the authoritative ${d}`); }
+  if (existsSync(absRoot)) throw new Error(`disposable copy root already exists: ${absRoot}`);
+  mkdirSync(absRoot, { recursive: true });
+  const copy = { root: absRoot, dist: null, source: true, disposed: false };
+  activeCopies.add(copy);
+  try {
+    for (const d of dirs) cpSync(resolve(backendDir, d), join(absRoot, d), { recursive: true, dereference: false, errorOnExist: true, force: false });
+    for (const f of files) if (existsSync(resolve(backendDir, f))) cpSync(resolve(backendDir, f), join(absRoot, f));
+    for (const l of links) if (existsSync(join(backendDir, l))) symlinkSync(resolve(backendDir, l), join(absRoot, l), 'dir');
+    const a = sourceTreeHash(backendDir, dirs); const c = sourceTreeHash(absRoot, dirs);
+    if (a.hash !== c.hash) throw new Error('the disposable source copy differs from the authoritative source');
+    copy.baseHash = c.hash; copy.files = c.files;
+  } catch (e) { disposeCopy(copy); throw e; }
+  return copy;
+}
+
+/** Apply text edits to files of a SOURCE copy (paths relative to the copy root, i.e. backend/). */
+export function applySourceEdits(copy, edits) {
+  if (copy.disposed) throw new Error('copy already disposed');
+  const text = new Map(); const original = new Map();
+  for (const e of edits) {
+    const p = join(copy.root, e.file);
+    if (!resolve(p).startsWith(copy.root + sep) || lstatSync(p).isSymbolicLink()) throw new Error(`edit target escapes the copy: ${e.file}`);
+    if (!text.has(p)) { const b = readFileSync(p); original.set(p, sha(b)); text.set(p, b.toString('utf8')); }
+    const n = occurrences(text.get(p), e.find);
+    if (n !== (e.count ?? 1)) throw new Error(`anchor occurs ${n}x (expected ${e.count ?? 1}) in ${e.file}: ${e.find}`);
+    text.set(p, text.get(p).split(e.find).join(e.replace));
+  }
+  const out = [];
+  for (const [p, t] of text) {
+    writeFileSync(p, t);
+    const mutated = sha256File(p);
+    if (mutated === original.get(p)) throw new Error(`mutation did not change ${relative(copy.root, p)}`);
+    out.push({ file: relative(copy.root, p).split(sep).join('/'), originalSha256: original.get(p), mutatedSha256: mutated });
+  }
+  copy.mutations = out;
+  return out;
+}
+
+/** withDisposableDist for a source copy: the authoritative source directories must hash the same afterwards. */
+export async function withDisposableSource({ backendDir, root, edits, timeoutMs = 20 * 60_000, label = 'control' }, fn) {
+  const before = sourceTreeHash(backendDir).hash;
+  const copy = createDisposableSource({ backendDir, root });
+  const record = { root: copy.root, baseHash: copy.baseHash, authoritativeBefore: before, mode: 'source' };
+  let result; let error = null;
+  try {
+    record.mutations = applySourceEdits(copy, edits);
+    result = await withTimeout(Promise.resolve().then(() => fn(copy, record.mutations)), timeoutMs, label);
+    record.mutationsIntact = verifyMutationsIntact(copy);
+    if (!record.mutationsIntact) throw new Error('a mutated file of the copy changed during the run');
+  } catch (e) { error = e; }
+  finally {
+    record.disposed = disposeCopy(copy);
+    record.authoritativeAfter = sourceTreeHash(backendDir).hash;
+    record.authoritativeUnchanged = record.authoritativeAfter === before;
+  }
+  if (!record.disposed) error = error ?? new Error(`disposable copy not removed: ${copy.root}`);
+  if (!record.authoritativeUnchanged) error = new Error('the authoritative source changed during the control');
+  return { result, error, record };
+}
+
+/**
+ * Parse node:test TAP output into harness-shaped outcomes: a failed test whose
+ * error is an assertion (ERR_ASSERTION) is FAIL (assertion evidence); any
+ * other failure (hook, timeout, thrown error) is INFRA_ERROR. The id is the
+ * test name up to the first space (e.g. "A7-1/2/3").
+ */
+export function parseTapOutcomes(tap) {
+  const lines = String(tap).split('\n');
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const m = /^(\s*)(not ok|ok) \d+ - (.+?)(\s+#\s*(SKIP|TODO).*)?$/.exec(lines[i]);
+    if (!m || m[1].length > 0) continue; // top-level tests only
+    const name = m[3].trim(); const id = name.split(/\s+/)[0];
+    if (m[2] === 'ok') { out.push({ id, name, outcome: m[5] ? 'SKIPPED' : 'PASS' }); continue; }
+    let j = i + 1; const block = [];
+    while (j < lines.length && /^\s{2,}/.test(lines[j]) && !/^\s*(not ok|ok) \d+ - /.test(lines[j])) block.push(lines[j++]);
+    const yaml = block.join('\n');
+    const assertion = /code:\s*'ERR_ASSERTION'/.test(yaml) && /failureType:\s*'testCodeFailure'/.test(yaml);
+    const reason = (/error:\s*\|?-?\s*(.*)/.exec(yaml)?.[1] ?? '').replace(/^'|'$/g, '').trim();
+    out.push({ id, name, outcome: assertion ? 'FAIL' : 'INFRA_ERROR', reason: reason || yaml.slice(0, 240) });
+  }
+  return out;
+}

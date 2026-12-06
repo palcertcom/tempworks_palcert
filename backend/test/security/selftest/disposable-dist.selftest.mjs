@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { WORK_DIR, ensureDirs } from '../lib/paths.mjs';
-import { applyEditsToCopy, createDisposableDist, disposeCopy, treeHash, withDisposableDist } from '../lib/disposable-dist.mjs';
+import { applyEditsToCopy, createDisposableDist, disposeCopy, parseTapOutcomes, sourceTreeHash, treeHash, withDisposableDist, withDisposableSource } from '../lib/disposable-dist.mjs';
 
 ensureDirs();
 const LIB = pathToFileURL(join(import.meta.dirname, '..', 'lib', 'disposable-dist.mjs')).href;
@@ -148,4 +148,59 @@ test('no security test hard-codes backend/dist (every in-process load goes throu
   const offenders = readdirSync(dir).filter((f) => f.endsWith('.mjs'))
     .filter((f) => /BACKEND_DIR\s*,\s*['"]dist['"]|['"]\.\.\/\.\.\/dist\//.test(readFileSync(join(dir, f), 'utf8')));
   assert.deepEqual(offenders, [], `tests resolving the build without DIST_DIR: ${offenders.join(', ')}`);
+});
+
+// ── Phase 7A-RBAC (E5): source-mode copies and TAP classification ───────────
+
+function fakeSourceBackend() {
+  const dir = mkdtempSync(join(WORK_DIR, 'selftest-ds-'));
+  for (const d of ['prisma/permissions', 'scripts', 'src', 'node_modules', 'dist']) mkdirSync(join(dir, d), { recursive: true });
+  writeFileSync(join(dir, 'prisma', 'permissions', 'core.cjs'), "exports.reconcile = () => 'read-only';\n");
+  writeFileSync(join(dir, 'scripts', 'a.mjs'), '// a\n');
+  writeFileSync(join(dir, 'src', 'b.ts'), '// b\n');
+  writeFileSync(join(dir, 'package.json'), '{}');
+  return dir;
+}
+
+test('source copy: the mutation lands in the copy only, the authoritative source hashes the same, the copy is disposed (success and failure)', async () => {
+  const be = fakeSourceBackend();
+  try {
+    const h0 = sourceTreeHash(be).hash;
+    const edits = [{ file: 'prisma/permissions/core.cjs', find: "'read-only'", replace: "'read-write'" }];
+    const ok = await withDisposableSource({ backendDir: be, root: join(be, '..', `${be.split('/').pop()}-copy1`), edits }, (copy) => {
+      assert.match(readFileSync(join(copy.root, 'prisma', 'permissions', 'core.cjs'), 'utf8'), /read-write/);
+      assert.ok(existsSync(join(copy.root, 'package.json')));
+      return 'ran';
+    });
+    assert.equal(ok.result, 'ran'); assert.equal(ok.error, null);
+    assert.equal(ok.record.disposed, true); assert.equal(ok.record.authoritativeUnchanged, true);
+    assert.equal(ok.record.mutations.length, 1);
+    assert.match(readFileSync(join(be, 'prisma', 'permissions', 'core.cjs'), 'utf8'), /read-only/);
+    const bad = await withDisposableSource({ backendDir: be, root: join(be, '..', `${be.split('/').pop()}-copy2`), edits }, () => { throw new Error('guarding test crashed'); });
+    assert.match(bad.error.message, /guarding test crashed/); assert.equal(bad.record.disposed, true);
+    const missing = await withDisposableSource({ backendDir: be, root: join(be, '..', `${be.split('/').pop()}-copy3`), edits: [{ file: 'prisma/permissions/core.cjs', find: 'absent anchor', replace: 'x' }] }, () => 'never');
+    assert.match(missing.error.message, /anchor occurs 0x/); assert.equal(missing.record.disposed, true);
+    const escape = await withDisposableSource({ backendDir: be, root: join(be, '..', `${be.split('/').pop()}-copy4`), edits: [{ file: '../outside.js', find: 'a', replace: 'b' }] }, () => 'never');
+    assert.ok(escape.error); assert.equal(escape.record.disposed, true);
+    assert.equal(sourceTreeHash(be).hash, h0);
+  } finally { rmSync(be, { recursive: true, force: true }); }
+});
+
+test('TAP classification: only an ERR_ASSERTION test failure is assertion evidence; a thrown error or a hook failure is INFRA', () => {
+  const tap = [
+    'TAP version 13',
+    'ok 1 - A7-1/2/3 registering grants nobody',
+    '  ---', '  duration_ms: 3', '  ...',
+    'not ok 2 - A7-4/5/6/7 reconciliation is read-only',
+    '  ---', '  duration_ms: 9', "  failureType: 'testCodeFailure'", "  error: 'A7-7: the report changed the database'", "  code: 'ERR_ASSERTION'", '  ...',
+    'not ok 3 - A7-9 stale change sets',
+    '  ---', "  failureType: 'testCodeFailure'", "  error: 'connect ECONNREFUSED'", "  code: 'ERR_TEST_FAILURE'", '  ...',
+    'not ok 4 - A7-10 rollback',
+    '  ---', "  failureType: 'hookFailed'", "  error: 'cluster did not start'", "  code: 'ERR_ASSERTION'", '  ...',
+    '    not ok 1 - a nested subtest is not a top-level outcome',
+    '1..4',
+  ].join('\n');
+  const r = parseTapOutcomes(tap);
+  assert.deepEqual(r.map((x) => [x.id, x.outcome]), [['A7-1/2/3', 'PASS'], ['A7-4/5/6/7', 'FAIL'], ['A7-9', 'INFRA_ERROR'], ['A7-10', 'INFRA_ERROR']]);
+  assert.match(r[1].reason, /changed the database/);
 });
