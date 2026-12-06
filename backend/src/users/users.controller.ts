@@ -34,8 +34,10 @@ export class UsersController {
   @Roles('System Admin', 'HR Manager')
   @RequirePermission('users:create')
   @ApiOperation({ summary: 'Bulk import users from CSV records' })
-  bulkImport(@Body() dto: { records: any[] }, @CurrentUser('id') actorId: string) {
-    return this.usersService.bulkImport(dto.records, actorId);
+  bulkImport(@Body() dto: { records?: unknown }, @CurrentUser() caller: any) {
+    return this.usersService.bulkImport(dto?.records, caller?.id, {
+      role: caller?.role, agencyIsSystem: caller?.agencyIsSystem === true, tenantId: caller?.tenantId ?? null,
+    });
   }
 
   @Get('bulk-export')
@@ -115,7 +117,7 @@ export class UsersController {
   @ApiOperation({ summary: 'Create new user (Agency Manager scoped to own agency with max-users limit)' })
   @ApiResponse({ status: 201, description: 'User created successfully' })
   create(@Body() dto: CreateUserDto, @CurrentUser() caller: any) {
-    return this.usersService.create(dto, caller?.role, caller?.agencyId, caller?.id, caller?.tenantId);
+    return this.usersService.create(dto, caller?.role, caller?.agencyId, caller?.id, caller?.tenantId, caller?.agencyIsSystem === true);
   }
 
   @Patch(':id')
@@ -272,12 +274,12 @@ export class UsersController {
   @ApiOperation({ summary: 'Grant or revoke a permission override for a user' })
   async setPermission(
     @Param('id') id: string,
-    @Body() dto: { permission: string; granted: boolean },
+    @Body() dto: { permission?: unknown; granted?: unknown },
     @CurrentUser('id') actorId: string,
     @CurrentUser() caller: any,
   ) {
     await this.usersService.assertUserReachable(caller, id);
-    return this.usersService.setPermissionOverride(id, dto.permission, dto.granted, actorId);
+    return this.usersService.setPermissionOverride(id, dto?.permission, dto?.granted, actorId);
   }
 
   @Delete(':id/permissions/:permission')

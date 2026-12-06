@@ -5,6 +5,10 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { NotificationsService } from './notifications.service';
 import { resolveAcceptLanguage } from '../common/i18n/server-translate';
 import { NOTIF_EVENT_META } from './notification-events';
+import { guardStringArray } from '../common/validation/body-guards';
+
+/** Phase 7A (E3): one request may address at most this many notifications. */
+const NOTIFICATION_BULK_MAX_IDS = 1000;
 
 @Controller('notifications')
 @UseGuards(JwtAuthGuard)
@@ -114,18 +118,24 @@ export class NotificationsController {
   }
 
   @Post('bulk-delete')
-  async bulkDelete(@Request() req: any, @Body() body: { ids: string[] }) {
-    return this.notificationsService.bulkSoftDelete(body?.ids ?? [], req.user.id);
+  async bulkDelete(@Request() req: any, @Body() body: { ids?: unknown }) {
+    // Phase 7A (E3): a list of ids, bounded (a non-array or [{}] was a 500).
+    const ids = guardStringArray(body?.ids ?? [], 'ids', { maxItems: NOTIFICATION_BULK_MAX_IDS, maxLength: 64 }) ?? [];
+    return this.notificationsService.bulkSoftDelete(ids, req.user.id);
   }
 
   @Post('bulk-mark-read')
-  async bulkMarkRead(@Request() req: any, @Body() body: { ids: string[] }) {
-    return this.notificationsService.bulkMarkAsRead(body?.ids ?? [], req.user.id);
+  async bulkMarkRead(@Request() req: any, @Body() body: { ids?: unknown }) {
+    // Phase 7A (E3): a list of ids, bounded (a non-array or [{}] was a 500).
+    const ids = guardStringArray(body?.ids ?? [], 'ids', { maxItems: NOTIFICATION_BULK_MAX_IDS, maxLength: 64 }) ?? [];
+    return this.notificationsService.bulkMarkAsRead(ids, req.user.id);
   }
 
   @Post('bulk-mark-unread')
-  async bulkMarkUnread(@Request() req: any, @Body() body: { ids: string[] }) {
-    return this.notificationsService.bulkMarkAsUnread(body?.ids ?? [], req.user.id);
+  async bulkMarkUnread(@Request() req: any, @Body() body: { ids?: unknown }) {
+    // Phase 7A (E3): a list of ids, bounded (a non-array or [{}] was a 500).
+    const ids = guardStringArray(body?.ids ?? [], 'ids', { maxItems: NOTIFICATION_BULK_MAX_IDS, maxLength: 64 }) ?? [];
+    return this.notificationsService.bulkMarkAsUnread(ids, req.user.id);
   }
 
   @Delete(':notificationId')

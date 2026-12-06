@@ -21,6 +21,24 @@ import { CreateDocumentTypeDto } from './dto/create-document-type.dto';
 import { CreateNotificationRuleDto } from './dto/create-notification-rule.dto';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NOTIF_EVENTS } from '../notifications/notification-events';
+import { guardString, guardInt, guardBoolean, guardEnum, guardObject, guardStringArray } from '../common/validation/body-guards';
+import { WorkflowCategory } from '@prisma/client';
+
+/** Phase 7A (E3): typed body of a stage TEMPLATE create/update (`any`
+ *  bodies; an unknown category or a non-array requirement list was a 500). */
+const STAGE_TEMPLATE_CATEGORIES = Object.values(WorkflowCategory) as string[];
+function assertStageTemplateBody(dto: any, isCreate: boolean) {
+  guardObject(dto ?? {}, '(body)');
+  guardString(dto?.name, 'name', { optional: !isCreate, max: 100, nonEmpty: true });
+  guardString(dto?.description, 'description', { optional: true, nullable: true, max: 2000 });
+  guardString(dto?.color, 'color', { optional: true, nullable: true, max: 32 });
+  guardEnum(dto?.category, 'category', STAGE_TEMPLATE_CATEGORIES, { optional: true });
+  guardBoolean(dto?.isActive, 'isActive', { optional: true });
+  guardInt(dto?.order, 'order', { optional: true, min: 0, max: 100000 });
+  for (const f of ['requirementsActions', 'requirementsApprovals', 'requirementsDocuments', 'requirementDocumentTypeIds']) {
+    guardStringArray(dto?.[f], f, { optional: true, maxItems: 200, maxLength: 200 });
+  }
+}
 
 @Injectable()
 export class SettingsService {
@@ -99,6 +117,8 @@ export class SettingsService {
   }
 
   async updateVehicleSetting(shortKey: string, values: string[], userId: string) {
+    // Phase 7A (E3): a non-array was a TypeError (500); bounded list of text.
+    guardStringArray(values ?? [], 'values', { maxItems: 500, maxLength: 200 });
     const fullKey = `vehicle.${shortKey}`;
     if (!this.VEHICLE_LOOKUP_KEYS.includes(fullKey)) {
       throw new NotFoundException(`Unknown vehicle settings key: ${shortKey}`);
@@ -440,6 +460,10 @@ export class SettingsService {
   }
 
   async createTransactionType(dto: { name: string; sortOrder?: number; isActive?: boolean }, actorId?: string) {
+    // Phase 7A (E3): typed body (a wrong type was a 500).
+    guardString(dto?.name, 'name', { max: 120 });
+    guardInt(dto.sortOrder, 'sortOrder', { optional: true, min: -100000, max: 100000 });
+    guardBoolean(dto.isActive, 'isActive', { optional: true });
     const trimmed = (dto.name ?? '').trim();
     if (!trimmed) throw new NotFoundException('Name is required');
     try {
@@ -467,6 +491,10 @@ export class SettingsService {
     dto: { name?: string; sortOrder?: number; isActive?: boolean },
     actorId?: string,
   ) {
+    // Phase 7A (E3): typed body (a wrong type was a 500).
+    guardString(dto?.name, 'name', { optional: true, max: 120, nonEmpty: true });
+    guardInt(dto?.sortOrder, 'sortOrder', { optional: true, min: -100000, max: 100000 });
+    guardBoolean(dto?.isActive, 'isActive', { optional: true });
     const existing = await (this.prisma as any).financeTransactionType.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Transaction type not found');
     const data: any = {};
@@ -477,7 +505,7 @@ export class SettingsService {
       const updated = await (this.prisma as any).financeTransactionType.update({ where: { id }, data });
       await this.auditLog.log({
         userId: actorId, action: 'UPDATE', entity: 'FinanceTransactionType',
-        entityId: id, changes: dto as any,
+        entityId: id, changes: data, // the applied fields, never the raw body
       });
       return updated;
     } catch (err: any) {
@@ -503,6 +531,11 @@ export class SettingsService {
     dto: { value: string; label: string; sortOrder?: number; isActive?: boolean },
     actorId?: string,
   ) {
+    // Phase 7A (E3): typed body (a wrong type was a 500).
+    guardString(dto?.value, 'value', { max: 64 });
+    guardString(dto.label, 'label', { max: 120 });
+    guardInt(dto.sortOrder, 'sortOrder', { optional: true, min: -100000, max: 100000 });
+    guardBoolean(dto.isActive, 'isActive', { optional: true });
     const value = (dto.value ?? '').trim();
     const label = (dto.label ?? '').trim();
     if (!value) throw new NotFoundException('Value is required');
@@ -532,6 +565,11 @@ export class SettingsService {
     dto: { value?: string; label?: string; sortOrder?: number; isActive?: boolean },
     actorId?: string,
   ) {
+    // Phase 7A (E3): typed body (a wrong type was a 500).
+    guardString(dto?.value, 'value', { optional: true, max: 64, nonEmpty: true });
+    guardString(dto?.label, 'label', { optional: true, max: 120, nonEmpty: true });
+    guardInt(dto?.sortOrder, 'sortOrder', { optional: true, min: -100000, max: 100000 });
+    guardBoolean(dto?.isActive, 'isActive', { optional: true });
     const existing = await (this.prisma as any).workHistoryEventTypeSetting.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Event type not found');
     const data: any = {};
@@ -543,7 +581,7 @@ export class SettingsService {
       const updated = await (this.prisma as any).workHistoryEventTypeSetting.update({ where: { id }, data });
       await this.auditLog.log({
         userId: actorId, action: 'UPDATE', entity: 'WorkHistoryEventType',
-        entityId: id, changes: dto as any,
+        entityId: id, changes: data, // the applied fields, never the raw body
       });
       return updated;
     } catch (err: any) {
@@ -697,6 +735,7 @@ export class SettingsService {
   }
 
   async createWorkflowStage(dto: any, actorId?: string) {
+    assertStageTemplateBody(dto, true);
     const maxOrder = await this.prisma.stageTemplate.aggregate({ _max: { order: true } });
     const nextOrder = (maxOrder._max.order ?? 0) + 1;
     const types = (await requestedTypes(this.prisma, dto?.requirementDocumentTypeIds, dto?.requirementsDocuments)) ?? [];
@@ -723,6 +762,7 @@ export class SettingsService {
   }
 
   async updateWorkflowStage(id: string, dto: any, actorId?: string) {
+    assertStageTemplateBody(dto, false);
     const stage = await this.prisma.stageTemplate.findUnique({ where: { id } });
     if (!stage) throw new NotFoundException('Workflow stage not found');
     // Phase 2 Package E (REV-048 / SEC-21): only the template's editable
@@ -741,7 +781,8 @@ export class SettingsService {
       action: 'UPDATE',
       entity: 'StageTemplate',
       entityId: id,
-      changes: dto,
+      // Phase 7A (E3): the applied fields, never the raw body.
+      changes: { ...data, ...(types ? { requirementDocumentTypeIds: types.map((t) => t.id) } : {}) },
     });
     return updated;
   }
@@ -761,7 +802,21 @@ export class SettingsService {
   }
 
   async reorderWorkflowStages(orders: { id: string; order: number }[], actorId?: string) {
-    await Promise.all(
+    // Phase 7A (E3): a non-array was a TypeError (500); a bad entry failed
+    // after other rows had been updated (parallel, no transaction). Every
+    // entry is checked first and the reorder is one transaction.
+    if (!Array.isArray(orders)) {
+      throw new ReminderBadRequest({ code: 'VALIDATION.ARRAY_EXPECTED', message: 'orders must be a list', params: { field: 'orders' } });
+    }
+    if (orders.length > 1000) {
+      throw new ReminderBadRequest({ code: 'VALIDATION.MAX_VALUE', message: 'Too many entries', params: { field: 'orders', max: 1000 } });
+    }
+    for (const o of orders) {
+      guardObject(o, 'orders');
+      guardString((o as any).id, 'orders.id', { max: 64, nonEmpty: true });
+      guardInt((o as any).order, 'orders.order', { min: 0, max: 100000 });
+    }
+    await this.prisma.$transaction(
       orders.map(({ id, order }) =>
         this.prisma.stageTemplate.update({ where: { id }, data: { order } }),
       ),
@@ -771,7 +826,7 @@ export class SettingsService {
       action: 'UPDATE',
       entity: 'StageTemplate',
       entityId: 'bulk',
-      changes: { reorder: orders },
+      changes: { reorder: orders.map(({ id, order }) => ({ id, order })) },
     });
     return { message: 'Stages reordered' };
   }
@@ -800,6 +855,16 @@ export class SettingsService {
   }
 
   async updateSystemInfo(data: Record<string, string>, userId: string): Promise<Record<string, string>> {
+    // Phase 7A (E3): every value of a known key must be text (an object was a
+    // 500 after earlier keys had been written); unknown keys stay ignored and
+    // are no longer copied into the audit record.
+    guardObject(data ?? {}, '(body)');
+    const applied: Record<string, string> = {};
+    for (const [field, value] of Object.entries(data ?? {})) {
+      if (!this.SYSTEM_INFO_KEYS.includes(`system.${field}`)) continue;
+      guardString(value, field, { max: 500 });
+      applied[field] = value;
+    }
     // Snapshot the current version BEFORE the upsert so we can detect a
     // delta and fire SYSTEM_VERSION_UPDATED to every active user. The
     // value lives in the same `system_settings` table the form writes
@@ -824,7 +889,7 @@ export class SettingsService {
       action: 'UPDATE',
       entity: 'SystemInfo',
       entityId: 'system',
-      changes: data as any,
+      changes: applied as any,
     });
 
     const nextVersion = typeof data.version === 'string' ? data.version.trim() : null;

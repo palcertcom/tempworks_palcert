@@ -132,11 +132,11 @@ export class AgenciesController {
   @ApiOperation({ summary: 'Grant or revoke a permission for every user of this agency. Body: { permission, allow }' })
   async setPermissionOverride(
     @Param('id') id: string,
-    @Body() dto: { permission: string; allow: boolean },
+    @Body() dto: { permission?: unknown; allow?: unknown },
     @CurrentUser() user: any,
   ) {
     await this.agenciesService.assertAgencyReachable(user, id);
-    return this.agenciesService.setPermissionOverride(id, dto.permission, dto.allow, user?.id);
+    return this.agenciesService.setPermissionOverride(id, dto?.permission, dto?.allow, user?.id);
   }
 
   @Delete(':id/permission-overrides/:permission')

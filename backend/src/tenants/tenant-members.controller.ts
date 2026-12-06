@@ -6,6 +6,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantsService } from './tenants.service';
+import { guardString } from '../common/validation/body-guards';
 
 /**
  * Phase 3.17 — Tenant membership management with a relaxed RBAC model.
@@ -77,6 +78,8 @@ export class TenantMembersController {
     @Req() req: any,
   ) {
     await this.assertCanManage(req, id);
+    // Phase 7A (E3): an object userId reached findUnique as a filter (500).
+    guardString(body?.userId, 'userId', { max: 64, nonEmpty: true });
     return this.tenants.grantMembership(id, body.userId, actorId);
   }
 

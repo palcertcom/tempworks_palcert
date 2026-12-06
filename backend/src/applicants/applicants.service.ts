@@ -6,7 +6,8 @@ import {
   Injectable, NotFoundException, ConflictException, ForbiddenException, BadRequestException, Logger, Optional,
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
-import { Prisma } from '@prisma/client';
+import { Prisma, ApplicantTier, ApplicantStatus } from '@prisma/client';
+import { guardEnum, guardString } from '../common/validation/body-guards';
 import { PrismaService } from '../prisma/prisma.service';
 import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
 import { getPilotScope, PilotScope, isModuleAllowed } from '../saas/prisma/tenant-pilot-scope';
@@ -265,6 +266,14 @@ export async function conversionForeignCounts(db: any, id: string, tenantId: str
  * a client can never choose the record id, its owner, creator, approval,
  * conversion or deletion state, its tenant, or write related rows (nested
  * Prisma relation input).
+ *
+ * Phase 7A (E3): the relation half of this list was a blocklist and went
+ * stale — the Phase 6 `appointments` relation was never added, so a body
+ * could carry a nested `appointments` create/connect. Relations are now
+ * excluded STRUCTURALLY: only the model's scalar columns (the generated
+ * Prisma.ApplicantScalarFieldEnum) survive, so a relation added later is
+ * refused without anyone remembering to list it. Unknown keys are dropped
+ * as well (Prisma would otherwise answer an unexplained 500).
  */
 const APPLICANT_SERVER_OWNED_KEYS = [
   'id', 'leadNumber', 'candidateNumber', 'candidateConvertedAt', 'employeeConvertedAt', 'convertedToEmployeeId',
@@ -276,10 +285,24 @@ const APPLICANT_SERVER_OWNED_KEYS = [
   'agencyHistory', 'workflowAssignments', 'deleteRequests',
 ] as const;
 
+const APPLICANT_SCALAR_COLUMNS: ReadonlySet<string> = new Set(Object.keys(Prisma.ApplicantScalarFieldEnum));
+
 export function stripApplicantServerOwned<T extends Record<string, any>>(body: T): T {
-  const out: Record<string, any> = { ...(body ?? {}) };
+  const src: Record<string, any> = body && typeof body === 'object' && !Array.isArray(body) ? body : {};
+  const out: Record<string, any> = {};
+  for (const k of Object.keys(src)) {
+    if (APPLICANT_SCALAR_COLUMNS.has(k)) out[k] = src[k];
+  }
   for (const k of APPLICANT_SERVER_OWNED_KEYS) delete out[k];
   return out as T;
+}
+
+/** Phase 7A (E3): the staff create body is an intersection type, so the
+ *  global ValidationPipe does not see the class rules; the two enum columns
+ *  it writes from the body are checked here (an unknown value was a 500). */
+function assertApplicantEnums(dto: { tier?: unknown; status?: unknown }) {
+  if (dto.tier !== undefined && dto.tier !== null && dto.tier !== '') guardEnum(dto.tier, 'tier', Object.values(ApplicantTier));
+  if (dto.status !== undefined && dto.status !== null && dto.status !== '') guardEnum(dto.status, 'status', Object.values(ApplicantStatus));
 }
 
 /** The acting session for bulk actions and conversion (Phase 6 adds requiredPlatformLevel). */
@@ -588,6 +611,7 @@ export class ApplicantsService {
   // ── Create ────────────────────────────────────────────────────────────────────
 
   async create(dto: CreateApplicantDto & { tier?: string }, actorId?: string, actor?: { role: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null }) {
+    assertApplicantEnums(dto);
     const isExternal = !!(actor && this.isExternalActor(actor));
     const isAgencySideRole = actor?.role === 'Agency User' || actor?.role === 'Agency Manager';
     // External tenants: the new record is always pinned to the
@@ -992,6 +1016,9 @@ export class ApplicantsService {
   // already had the candidate in their inbox).
 
   async assignOwner(id: string, ownerUserId: string | null, actorId?: string) {
+    // Phase 7A (E3): an object here matched a user as a Prisma filter and then
+    // failed the update with a 500.
+    guardString(ownerUserId, 'ownerUserId', { nullable: true, max: 64 });
     const existing = await this.findOne(id);
     const previousOwnerId = (existing as any).ownerUserId as string | null;
     if (previousOwnerId === ownerUserId) {
@@ -1011,6 +1038,22 @@ export class ApplicantsService {
           code: 'APPLICANT.OWNER_NOT_FOUND',
           message: 'The selected owner user does not exist or is inactive',
         });
+      }
+      // Phase 7A (E3): the owner receives this record's notifications and is
+      // shown as its responsible person — they must be an ACTIVE member of
+      // the record's company (a user of another tenant could be assigned).
+      const recordTenantId = (existing as any).tenantId as string | null;
+      if (recordTenantId) {
+        const membership = await this.legacyPrisma.tenantMembership.findFirst({
+          where: { userId: ownerUserId, tenantId: recordTenantId, status: 'ACTIVE' },
+          select: { id: true },
+        });
+        if (!membership) {
+          throw new BadRequestException({
+            code: 'APPLICANT.OWNER_NOT_FOUND',
+            message: 'The selected owner is not a member of this company',
+          });
+        }
       }
     }
 
@@ -2178,6 +2221,10 @@ export class ApplicantsService {
   }
 
   async reviewDeleteRequest(requestId: string, status: 'APPROVED' | 'REJECTED', reviewNotes: string | undefined, reviewedById: string) {
+    // Phase 7A (E3): `status` is a String column — any value was stored (and
+    // audited as REJECTED); reviewNotes of another type was a 500.
+    guardEnum(status, 'status', ['APPROVED', 'REJECTED'] as const);
+    guardString(reviewNotes, 'reviewNotes', { optional: true, nullable: true, max: 2000 });
     // Phase 2.29 — tenant-scoped pre-check. CandidateDeleteRequest
     // has no tenantId column; gate via the parent applicant relation
     // filter when pilot is active.

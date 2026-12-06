@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException, ConflictException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { guardString, guardBoolean, guardEnum, guardInt, guardStringArray } from '../common/validation/body-guards';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../common/storage/storage.service';
 import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
@@ -369,6 +370,8 @@ export class AgenciesService {
         message: 'Only platform SUPER admins can bulk-assign agencies to a tenant.',
       });
     }
+    // Phase 7A (E3): text only (a crafted {toString} object was coerced).
+    guardString(tenantId, 'tenantId', { optional: true, nullable: true, max: 64 });
     const trimmed = (tenantId ?? '').toString().trim();
     if (!trimmed) {
       throw new BadRequestException({
@@ -530,15 +533,23 @@ export class AgenciesService {
 
   async setPermissionOverride(
     agencyId: string,
-    permission: string,
-    allow: boolean,
+    permission: unknown,
+    allow: unknown,
     actorId?: string,
   ) {
+    // Phase 7A (E3): `allow` must be a boolean (missing => the row was created
+    // with the DB default `true` while the audit said REVOKE) and the
+    // permission must exist in the permission catalogue (any string was stored).
+    guardString(permission, 'permission', { max: 100, nonEmpty: true });
+    guardBoolean(allow, 'allow');
+    if (!(await this.legacyPrisma.permission.findUnique({ where: { name: permission as string }, select: { id: true } }))) {
+      throw new BadRequestException({ code: 'VALIDATION.ENUM_INVALID', message: 'Unknown permission', params: { field: 'permission' } });
+    }
     await this.findOne(agencyId);
     const record = await this.legacyPrisma.agencyPermissionOverride.upsert({ // @tenant-reviewed: phase236-permission-gate (parent agency gated above)
-      where:  { agencyId_permission: { agencyId, permission } },
-      create: { agencyId, permission, allow },
-      update: { allow },
+      where:  { agencyId_permission: { agencyId, permission: permission as string } },
+      create: { agencyId, permission: permission as string, allow: allow as boolean },
+      update: { allow: allow as boolean },
     });
     // @tenant-reviewed: phase236-audit-log-pilot
     await this.tenantAuditLog.write({

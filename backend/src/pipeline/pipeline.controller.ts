@@ -16,6 +16,7 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { WorkflowPrincipalInterceptor } from './workflow-access.policy';
+import { guardBoolean } from '../common/validation/body-guards';
 
 const ALL_ROLES = ['System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Finance', 'Read Only'];
 const WRITE_ROLES = ['System Admin', 'HR Manager', 'Recruiter'];
@@ -354,10 +355,13 @@ export class WorkflowController {
   @ApiOperation({ summary: 'Toggle flagged state on a candidate stage progress' })
   toggleFlag(
     @Param('progressId') progressId: string,
-    @Body() body: { flagged: boolean; reason?: string | null },
+    @Body() body: { flagged?: unknown; reason?: unknown },
     @Request() req: any,
   ) {
-    return this.workflowService.toggleProgressFlag(progressId, !!body.flagged, body.reason ?? null, req.user?.id);
+    // Phase 7A (E3): `flagged` must be a boolean — the string "false" used
+    // to FLAG the progress (!!"false" === true).
+    const flagged = guardBoolean(body?.flagged, 'flagged') as boolean;
+    return this.workflowService.toggleProgressFlag(progressId, flagged, (body?.reason ?? null) as string | null, req.user?.id);
   }
 
   // ─── Approvals ────────────────────────────────────────────────────────────

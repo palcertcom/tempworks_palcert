@@ -23,6 +23,7 @@ import { documentPrincipal } from '../documents/document-access.policy';
 import { canReachTenantRecord, recordTenantOf, requireMutationTenant, sessionTenantRecordWhere } from '../auth/tenant-authority';
 import { StorageService } from '../common/storage/storage.service';
 import { imageNotFound, sendPersonalImage } from '../common/storage/personal-image';
+import { guardBoolean } from '../common/validation/body-guards';
 @ApiTags('Employees')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -289,10 +290,13 @@ export class EmployeesController {
   @ApiOperation({ summary: 'Lock or unlock an employee\'s self-edit access' })
   setProfileLock(
     @Param('id') id: string,
-    @Body() body: { locked: boolean },
+    @Body() body: { locked?: unknown },
     @CurrentUser() user: any,
   ) {
-    return this.employeesService.setProfileLock(id, !!body?.locked, user?.id, {
+    // Phase 7A (E3): a boolean is required — the string "false" used to LOCK
+    // the profile (!!"false" === true).
+    const locked = guardBoolean(body?.locked, 'locked') as boolean;
+    return this.employeesService.setProfileLock(id, locked, user?.id, {
       role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem,
     });
   }

@@ -44,6 +44,7 @@ import * as ExcelJS from 'exceljs';
 import { tServer, ServerLocale } from '../common/i18n/server-translate';
 import { DocumentAccessPolicy, DocumentCaller } from '../documents/document-access.policy';
 import { sessionTenantRecordWhere } from '../auth/tenant-authority';
+import { guardString, guardBoolean } from '../common/validation/body-guards';
 
 /**
  * Phase 2.33 — Employees reads-first TenantPrisma pilot.
@@ -381,6 +382,12 @@ export class EmployeesService {
     dto: { notes?: string; canView?: boolean; canEdit?: boolean } = {},
     actorId?: string,
   ) {
+    // Phase 7A (E3): typed body ("false" or an object agencyId was a 500 at
+    // the upsert, after the object had matched as a Prisma filter).
+    guardString(agencyId, 'agencyId', { max: 64, nonEmpty: true });
+    guardBoolean(dto?.canView, 'canView', { optional: true });
+    guardBoolean(dto?.canEdit, 'canEdit', { optional: true });
+    guardString(dto?.notes, 'notes', { optional: true, nullable: true, max: 2000 });
     // Phase 2.34 — both target sides are tenant-gated in pilot mode.
     // In legacy mode the gates collapse to plain by-id lookups
     // (`tenantWhere()` → `{}`) — byte-equivalent to pre-2.34 behaviour
@@ -412,6 +419,10 @@ export class EmployeesService {
     dto: { canView?: boolean; canEdit?: boolean; notes?: string },
     actorId?: string,
   ) {
+    // Phase 7A (E3): typed body (a non-boolean flag was a 500).
+    guardBoolean(dto?.canView, 'canView', { optional: true });
+    guardBoolean(dto?.canEdit, 'canEdit', { optional: true });
+    guardString(dto?.notes, 'notes', { optional: true, nullable: true, max: 2000 });
     // Phase 2.34 — gate both sides BEFORE the access-row lookup so a
     // foreign-tenant employee or agency cannot drive any update.
     await this.findEmployeeOrFail(employeeId);

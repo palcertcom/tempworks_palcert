@@ -862,10 +862,16 @@ export class NotificationsService {
     effective: UserNotifPrefs;
     meta: typeof NOTIF_EVENT_META;
   }> {
-    const incoming = this.coerceMatrixPayload(data);
-    // Round-trip through mergeWithDefaults so unknown / stale event
-    // keys are dropped and SMS is force-false.
+    // Phase 7A (E3): the lenient coerceMatrixPayload kept the client's raw
+    // channel objects, and mergeWithDefaults spreads them into the stored
+    // JSON — extra keys and non-boolean values were persisted. The role
+    // matrix now goes through the same strict allowlist as a user's own
+    // preferences (event keys, in_app/email/sms, booleans only; 400 else).
+    const incoming = parseRoleDefaultsPayload(data);
+    // Round-trip through mergeWithDefaults so SMS is force-false.
     const sanitised = mergeWithDefaults(incoming);
+    const role = await this.legacyPrisma.role.findUnique({ where: { id: typeof roleId === 'string' ? roleId : '' }, select: { id: true } });
+    if (!role) throw new NotFoundException({ code: 'ROLE.NOT_FOUND', message: 'Role not found' });
     await this.legacyPrisma.$executeRawUnsafe(
       `UPDATE "roles" SET "notificationDefaults" = $2::jsonb, "updatedAt" = NOW() WHERE id = $1`,
       roleId,
@@ -874,25 +880,6 @@ export class NotificationsService {
     return this.getRoleDefaults(roleId).then(r => ({ ...r, saved: sanitised }));
   }
 
-  /** Shared helper used by both updatePreferences (per-user) and
-   *  setRoleDefaults (per-role) to accept both the flat shape and the
-   *  nested-under-preferences shape from the UI. */
-  private coerceMatrixPayload(data: any): Partial<UserNotifPrefs> {
-    const payload = data ?? {};
-    const isChannelPrefs = (v: any) =>
-      v && typeof v === 'object' && !Array.isArray(v) &&
-      ('in_app' in v || 'email' in v || 'sms' in v);
-    const out: Partial<UserNotifPrefs> = {};
-    for (const [k, v] of Object.entries(payload)) {
-      if (k === 'meta' || k === 'effective' || k === 'roleId') continue;
-      if (k === 'preferences' || k === 'saved') {
-        if (v && typeof v === 'object') Object.assign(out, v as object);
-        continue;
-      }
-      if (isChannelPrefs(v)) (out as any)[k] = v;
-    }
-    return out;
-  }
 
   /**
    * Stage 6 — enqueue an email for a single user when they want the
@@ -2779,6 +2766,31 @@ const PREF_MODEL_FIELDS: Record<string, (v: unknown) => boolean> = {
 };
 const PREF_READ_ONLY_ECHO = new Set(['id', 'userId', 'createdAt', 'updatedAt', 'meta']);
 const PREF_CHANNELS = new Set(['in_app', 'email', 'sms']);
+
+/** Phase 7A (E3): strict parser for a ROLE's notification defaults. Same
+ *  allowlist as parseNotificationPreferencesPayload for the event matrix;
+ *  the echo keys the admin UI sends back (`meta`, `effective`, `roleId`,
+ *  `saved`) are ignored; per-user model fields do not apply to a role. */
+export function parseRoleDefaultsPayload(data: any): Partial<UserNotifPrefs> {
+  if (data === undefined || data === null) return {};
+  const invalid = (field: string) => new BadRequestException({
+    code: 'NOTIFICATION.PREFERENCE_INVALID',
+    message: 'Invalid notification preference field',
+    params: { field },
+  });
+  if (typeof data !== 'object' || Array.isArray(data)) throw invalid('(body)');
+  const { meta: _m, effective: _e, roleId: _r, saved, preferences, ...flat } = data as Record<string, unknown>;
+  const merged: Record<string, unknown> = { ...flat };
+  for (const [name, block] of [['saved', saved], ['preferences', preferences]] as const) {
+    if (block === undefined) continue;
+    if (!block || typeof block !== 'object' || Array.isArray(block)) throw invalid(name);
+    Object.assign(merged, block);
+  }
+  const { incomingMatrix, modelFields } = parseNotificationPreferencesPayload(merged);
+  const modelKeys = Object.keys(modelFields);
+  if (modelKeys.length) throw invalid(modelKeys[0]);
+  return incomingMatrix;
+}
 
 export function parseNotificationPreferencesPayload(data: any): {
   incomingMatrix: Partial<UserNotifPrefs>;

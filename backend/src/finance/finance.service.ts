@@ -21,6 +21,7 @@ import { strictCallerTenantWhere, strictPersonTenantWhere } from '../saas/prisma
 import { buildSuperUserTenantWhereDirect, assertRequestedTenantExists } from '../saas/prisma/super-user-tenant-filter';
 import { TenantAuditLogService } from '../saas/audit/tenant-audit-log.service';
 import { Prisma } from '@prisma/client';
+import { guardString } from '../common/validation/body-guards';
 import {
   LockedFinancialRecord, deductionDatesOf, financeRecordGone, guardEmployeeFinanceMonths, lockFinancialRecord,
   requireFinanceDate,
@@ -625,6 +626,10 @@ export class FinanceService {
       throw new BadRequestException({ code: 'FINANCE.DEDUCTION_AMOUNT_INVALID', message: 'Deduction amount must be a positive number with at most two decimal places' });
     }
     const deductionDate = requireFinanceDate(dto.deductionDate, 'deductionDate');
+    // Phase 7A (E3): the two free-text fields were unchecked (an object was a
+    // 500 inside the transaction).
+    guardString(dto.payrollReference, 'payrollReference', { optional: true, nullable: true, max: 200 });
+    guardString(dto.notes, 'notes', { optional: true, nullable: true, max: 2000 });
 
     // Phase 7A (REV-073): ONE transaction — record row lock (FOR UPDATE),
     // payroll locks of the deduction month (BD-41-C), the running total

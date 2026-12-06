@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { Injectable, NotFoundException, BadRequestException, ConflictException, Logger, Inject, Optional, forwardRef } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { guardStringArray } from '../common/validation/body-guards';
 import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
 import { getPilotScope, PilotScope } from '../saas/prisma/tenant-pilot-scope';
 import { CreateContractDto, UpdateContractDto, EndContractDto } from './dto/contract.dto';
@@ -811,8 +812,17 @@ export class ContractsService {
     return { documentTypeIds, available };
   }
 
-  async setDocumentTypeIds(ids: string[], actorId?: string): Promise<{ documentTypeIds: string[] }> {
-    const clean = Array.from(new Set((ids ?? []).filter(x => typeof x === 'string' && x.trim()))).map(x => x.trim());
+  async setDocumentTypeIds(ids: unknown, actorId?: string): Promise<{ documentTypeIds: string[] }> {
+    // Phase 7A (E3): a non-array body was a TypeError (500); unknown ids were
+    // stored silently. Every id must name an existing document type.
+    const list = guardStringArray(ids ?? [], 'documentTypeIds', { maxItems: 200, maxLength: 64 }) ?? [];
+    const clean = Array.from(new Set(list.map(x => x.trim()).filter(Boolean)));
+    if (clean.length) {
+      const found = await this.legacyPrisma.documentType.findMany({ where: { id: { in: clean } }, select: { id: true } });
+      if (found.length !== clean.length) {
+        throw new BadRequestException({ code: 'VALIDATION.INVALID', message: 'Unknown document type id', params: { field: 'documentTypeIds' } });
+      }
+    }
     const value = JSON.stringify(clean);
     await this.legacyPrisma.systemSetting.upsert({
       where: { key: ContractsService.SETTING_KEY },

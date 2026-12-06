@@ -22,6 +22,7 @@ import { BackupScheduleService } from './backup-schedule.service';
 import { StoragePurgeService } from '../common/storage/storage-purge.service';
 import { CreateBackupDto, ListBackupsDto, RestoreBackupDto } from './dto/backup.dto';
 import { PlatformOnly } from '../auth/tenant-authority';
+import { guardInt } from '../common/validation/body-guards';
 
 @ApiTags('Backup')
 @ApiBearerAuth()
@@ -97,9 +98,11 @@ export class BackupController {
   @Post('storage-purge')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Run the deferred-deletion purge now (skips while a backup runs; never deletes referenced objects)' })
-  runStoragePurge(@Body() body: { graceHours?: number }) {
-    const g = body?.graceHours;
-    return this.purge.runPurge({ graceHours: typeof g === 'number' && g >= 0 ? g : undefined });
+  runStoragePurge(@Body() body: { graceHours?: unknown }) {
+    // Phase 7A (E3): bounded (a huge value overflowed make_interval -> 500).
+    // At most one year; omitted -> the service default.
+    const g = guardInt(body?.graceHours, 'graceHours', { optional: true, min: 0, max: 8760 });
+    return this.purge.runPurge({ graceHours: g ?? undefined });
   }
 
   // ── Preflight ───────────────────────────────────────────────────────────────

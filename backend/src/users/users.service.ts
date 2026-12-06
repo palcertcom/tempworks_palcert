@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException, ConflictException, ForbiddenException, BadRequestException } from '@nestjs/common';
+import { guardString, guardBoolean, guardEnum, guardInt, guardStringArray } from '../common/validation/body-guards';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../common/storage/storage.service';
@@ -308,13 +309,46 @@ export class UsersService {
   // ---------------------------------------------------------------------------
   // Create user — sets PENDING status, empty password, sends activation email
   // ---------------------------------------------------------------------------
-  async create(dto: CreateUserDto, callerRole?: string, callerAgencyId?: string, actorId?: string, callerTenantId?: string | null) {
-    if (callerRole !== 'System Admin' && dto.roleId) {
-      const roleName = await this.getRoleName(dto.roleId);
+  /**
+   * Phase 7A (E3) — the assignment rules of a NEW user, shared by single
+   * create and bulk import:
+   *   - only a System Admin may hand out the System Admin role;
+   *   - without platform authority, the agency must belong to the caller's
+   *     own tenant (the new user's membership follows the agency's tenant,
+   *     so a foreign agency would plant a user in another company).
+   * Bulk import previously applied neither rule.
+   */
+  private async assertNewUserAssignable(
+    roleId: unknown,
+    agencyId: unknown,
+    caller: { role?: string; agencyIsSystem?: boolean; tenantId?: string | null },
+  ) {
+    if (caller.role !== 'System Admin' && typeof roleId === 'string' && roleId) {
+      const roleName = await this.getRoleName(roleId);
       if (roleName === 'System Admin') {
         throw new ForbiddenException({ code: 'USER.SYSTEM_ADMIN_ONLY_CREATE', message: 'Only System Admins can create System Admin users' });
       }
     }
+    if (agencyId !== undefined && agencyId !== null && agencyId !== '' && caller.agencyIsSystem !== true) {
+      if (typeof agencyId !== 'string') {
+        throw new BadRequestException({ code: 'VALIDATION.STRING_EXPECTED', message: 'agencyId must be text', params: { field: 'agencyId' } });
+      }
+      const agency = await this.prisma.agency.findUnique({ where: { id: agencyId }, select: { tenantId: true } });
+      if (!agency) throw new NotFoundException({ code: 'AGENCY.NOT_FOUND', message: 'Agency not found' });
+      if (!caller.tenantId || agency.tenantId !== caller.tenantId) {
+        throw new ForbiddenException({ code: 'AGENCY.CROSS_TENANT', message: 'The agency belongs to another tenant' });
+      }
+    }
+  }
+
+  async create(dto: CreateUserDto, callerRole?: string, callerAgencyId?: string, actorId?: string, callerTenantId?: string | null, callerIsPlatform?: boolean) {
+    // Agency Manager: agency and role are forced below; the rule still runs
+    // for the role (an Agency Manager cannot assign System Admin).
+    await this.assertNewUserAssignable(
+      dto.roleId,
+      callerRole === 'Agency Manager' ? undefined : dto.agencyId,
+      { role: callerRole, agencyIsSystem: callerIsPlatform === true, tenantId: callerTenantId ?? null },
+    );
 
     if (callerRole === 'Agency Manager') {
       if (!callerAgencyId) throw new ForbiddenException({ code: 'USER.AGENCY_NOT_ASSIGNED', message: 'Agency Manager has no agency assigned' });
@@ -694,6 +728,10 @@ export class UsersService {
     if (!['NONE', 'SUPPORT', 'OPERATOR', 'SUPER'].includes(level)) {
       throw new BadRequestException({ code: 'PLATFORM_ADMIN.INVALID_LEVEL' });
     }
+    // Phase 7A (E3): checked BEFORE any write — a non-string reason used to
+    // make the platform audit insert fail (caught, silently) AFTER the level
+    // had changed, leaving a privilege change with no audit record.
+    guardString(reason, 'reason', { optional: true, nullable: true, max: 1000 });
     if (!actorUserId) {
       throw new ForbiddenException({ code: 'PLATFORM_ADMIN.MISSING_ACTOR' });
     }
@@ -789,19 +827,27 @@ export class UsersService {
   // ---------------------------------------------------------------------------
   // Grant/revoke permission override
   // ---------------------------------------------------------------------------
-  async setPermissionOverride(userId: string, permission: string, granted: boolean, actorId?: string) {
+  async setPermissionOverride(userId: string, permission: unknown, granted: unknown, actorId?: string) {
+    // Phase 7A (E3): `granted` must be a boolean (missing => the row was created
+    // with the DB default while the audit said PERMISSION_REVOKED) and the
+    // permission must exist in the permission catalogue.
+    guardString(permission, 'permission', { max: 100, nonEmpty: true });
+    guardBoolean(granted, 'granted');
+    if (!(await this.prisma.permission.findUnique({ where: { name: permission as string }, select: { id: true } }))) {
+      throw new BadRequestException({ code: 'VALIDATION.ENUM_INVALID', message: 'Unknown permission', params: { field: 'permission' } });
+    }
     const user = await this.prisma.user.findFirst({ where: { id: userId, deletedAt: null } });
     if (!user) throw new NotFoundException({ code: 'USER.NOT_FOUND', message: 'User not found' });
 
     const override = await this.prisma.agencyUserPermission.upsert({
-      where: { userId_permission: { userId, permission } },
-      create: { userId, permission, granted, grantedById: actorId },
-      update: { granted, grantedById: actorId },
+      where: { userId_permission: { userId, permission: permission as string } },
+      create: { userId, permission: permission as string, granted: granted as boolean, grantedById: actorId },
+      update: { granted: granted as boolean, grantedById: actorId },
     });
 
     await this.auditLog.log({
       userId: actorId,
-      action: granted ? 'PERMISSION_GRANTED' : 'PERMISSION_REVOKED',
+      action: granted === true ? 'PERMISSION_GRANTED' : 'PERMISSION_REVOKED',
       entity: 'User',
       entityId: userId,
       changes: { permission, granted },
@@ -898,19 +944,55 @@ export class UsersService {
   // ---------------------------------------------------------------------------
   // Bulk import (CSV)
   // ---------------------------------------------------------------------------
-  async bulkImport(records: any[], actorId?: string): Promise<{ success: number; failed: number; errors: string[] }> {
+  /** Phase 7A (E3): upper bound of one bulk import request. */
+  static readonly BULK_IMPORT_MAX_RECORDS = 500;
+  private static readonly BULK_IMPORT_STRING_FIELDS = [
+    'email', 'firstName', 'middleName', 'lastName', 'phone', 'roleId', 'agencyId',
+    'dateOfBirth', 'gender', 'citizenship', 'jobTitle', 'department',
+  ] as const;
+
+  async bulkImport(
+    records: unknown,
+    actorId?: string,
+    caller: { role?: string; agencyIsSystem?: boolean; tenantId?: string | null } = {},
+  ): Promise<{ success: number; failed: number; errors: string[] }> {
+    // Phase 7A (E3): a non-array body was a TypeError (500) and there was no
+    // size cap; every row now passes the same assignment rules as a single
+    // create (no System Admin role from a non-System-Admin, no agency of
+    // another tenant without platform authority) before anything is written.
+    if (!Array.isArray(records)) {
+      throw new BadRequestException({ code: 'VALIDATION.ARRAY_EXPECTED', message: 'records must be a list', params: { field: 'records' } });
+    }
+    if (records.length > UsersService.BULK_IMPORT_MAX_RECORDS) {
+      throw new BadRequestException({ code: 'VALIDATION.MAX_VALUE', message: `At most ${UsersService.BULK_IMPORT_MAX_RECORDS} records per import`, params: { field: 'records', max: UsersService.BULK_IMPORT_MAX_RECORDS } });
+    }
     let success = 0;
     let failed = 0;
     const errors: string[] = [];
 
     for (let i = 0; i < records.length; i++) {
-      const record = records[i];
+      const record: any = records[i];
       const rowLabel = `Row ${i + 1}`;
+
+      if (!record || typeof record !== 'object' || Array.isArray(record)
+        || UsersService.BULK_IMPORT_STRING_FIELDS.some((f) => record[f] !== undefined && record[f] !== null && typeof record[f] !== 'string')) {
+        failed++;
+        errors.push(`${rowLabel}: Invalid record (text values expected)`);
+        continue;
+      }
 
       // Validate required fields
       if (!record.email || !record.firstName || !record.lastName || !record.roleId) {
         failed++;
         errors.push(`${rowLabel}: Missing required fields (email, firstName, lastName, roleId)`);
+        continue;
+      }
+
+      try {
+        await this.assertNewUserAssignable(record.roleId, record.agencyId, caller);
+      } catch (err: any) {
+        failed++;
+        errors.push(`${rowLabel}: ${err?.response?.message ?? err?.message ?? 'not allowed'}`);
         continue;
       }
 
@@ -1105,6 +1187,11 @@ export class UsersService {
     flags: { allowManagerView?: boolean; allowManagerEdit?: boolean; allowManagerDelete?: boolean },
     actorId?: string,
   ) {
+    // Phase 7A (E3): a non-boolean flag is refused (it was silently ignored,
+    // so the caller was told the change succeeded when nothing changed).
+    for (const f of ['allowManagerView', 'allowManagerEdit', 'allowManagerDelete'] as const) {
+      guardBoolean((flags as any)?.[f], f, { optional: true });
+    }
     const existing = await this.prisma.user.findFirst({ where: { id, deletedAt: null } });
     if (!existing) throw new NotFoundException({ code: 'USER.NOT_FOUND', message: 'User not found' });
     const data: any = {};

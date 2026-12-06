@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuditLogService } from '../logs/audit-log.service';
 import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
 import { CreateRoleDto } from './dto/create-role.dto';
+import { guardString, guardStringArray, guardObject } from '../common/validation/body-guards';
 
 /**
  * Phase 2.6 — first TenantPrisma pilot module.
@@ -88,22 +89,40 @@ export class RolesService {
   }
 
   async update(id: string, dto: Partial<CreateRoleDto>, actorId?: string) {
+    // Phase 7A (E3): Partial<CreateRoleDto> is not validated by the pipe, and
+    // the old sequence deleted the role's permissions BEFORE inserting the new
+    // set, outside a transaction: a malformed or unknown permissionIds wiped
+    // every permission of a (global) role. Types and ids are now checked first
+    // and the replacement is atomic.
+    guardObject(dto ?? {}, '(body)');
+    guardString(dto?.name, 'name', { optional: true, max: 100, nonEmpty: true });
+    guardString(dto?.description, 'description', { optional: true, nullable: true, max: 2000 });
+    const permissionIds = guardStringArray((dto as any)?.permissionIds, 'permissionIds', { optional: true, maxItems: 1000, maxLength: 64 });
     const role = await this.findOne(id);
     if (role.isSystem && dto.name && dto.name !== role.name) throw new BadRequestException('Cannot rename system roles');
 
-    if (dto.permissionIds !== undefined) {
-      await this.prisma.rolePermission.deleteMany({ where: { roleId: id } }); // @tenant-reviewed: phase26-pilot-accessor
-      if (dto.permissionIds.length > 0) {
-        await this.prisma.rolePermission.createMany({ // @tenant-reviewed: phase26-pilot-accessor
-          data: dto.permissionIds.map((pid) => ({ roleId: id, permissionId: pid })),
-        });
+    const uniquePermissionIds = permissionIds ? Array.from(new Set(permissionIds)) : undefined;
+    if (uniquePermissionIds?.length) {
+      const known = await this.prisma.permission.count({ where: { id: { in: uniquePermissionIds } } }); // @tenant-reviewed: phase26-pilot-accessor
+      if (known !== uniquePermissionIds.length) {
+        throw new BadRequestException({ code: 'VALIDATION.INVALID', message: 'Unknown permission id', params: { field: 'permissionIds' } });
       }
     }
 
-    const updated = await this.prisma.role.update({ // @tenant-reviewed: phase26-pilot-accessor
-      where: { id },
-      data: { name: dto.name, description: dto.description },
-      include: { permissions: { include: { permission: true } } },
+    const updated = await this.prisma.$transaction(async (tx) => {
+      if (uniquePermissionIds !== undefined) {
+        await tx.rolePermission.deleteMany({ where: { roleId: id } }); // @tenant-reviewed: phase26-pilot-accessor
+        if (uniquePermissionIds.length > 0) {
+          await tx.rolePermission.createMany({ // @tenant-reviewed: phase26-pilot-accessor
+            data: uniquePermissionIds.map((pid) => ({ roleId: id, permissionId: pid })),
+          });
+        }
+      }
+      return tx.role.update({ // @tenant-reviewed: phase26-pilot-accessor
+        where: { id },
+        data: { name: dto.name, description: dto.description },
+        include: { permissions: { include: { permission: true } } },
+      });
     });
 
     await this.auditLog.log({
@@ -111,7 +130,7 @@ export class RolesService {
       action: 'UPDATE',
       entity: 'Role',
       entityId: id,
-      changes: { name: dto.name, permissionsUpdated: dto.permissionIds !== undefined },
+      changes: { name: dto.name, permissionsUpdated: uniquePermissionIds !== undefined },
     });
 
     return updated;

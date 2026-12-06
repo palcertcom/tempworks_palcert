@@ -8,6 +8,7 @@ import { VersionWatcherService } from './version-watcher.service';
 import { DocumentDigestCron } from './document-digest.cron';
 import { NOTIF_EVENTS } from './notification-events';
 import { PlatformOnly } from '../auth/tenant-authority';
+import { guardString, guardBoolean, guardEnum, guardObject } from '../common/validation/body-guards';
 
 /**
  * Stage 7 — admin entry points for the SYSTEM_* events.
@@ -31,6 +32,20 @@ import { PlatformOnly } from '../auth/tenant-authority';
  *     a user who muted in-app for SYSTEM_AUDIT_ALERT still gets
  *     nothing; the email channel still queues.
  */
+/**
+ * Phase 7A (E3): the announcement endpoints read free-form bodies (inline
+ * types, no class DTO): a non-string title/message/priority was a 500 at
+ * .trim()/.toUpperCase(), an object tenantId reached Prisma as a filter.
+ */
+const ANNOUNCEMENT_PRIORITIES = ['URGENT', 'HIGH', 'NORMAL', 'LOW'] as const;
+function assertAnnouncementBody(body: any) {
+  guardObject(body ?? {}, '(body)');
+  guardString(body?.title, 'title', { optional: true, nullable: true, max: 200 });
+  guardString(body?.message, 'message', { optional: true, nullable: true, max: 5000 });
+  guardString(body?.tenantId, 'tenantId', { optional: true, nullable: true, max: 64 });
+  guardEnum(body?.priority, 'priority', ANNOUNCEMENT_PRIORITIES, { optional: true, nullable: true });
+}
+
 @Controller('notifications/admin')
 @UseGuards(JwtAuthGuard, RolesGuard)
 // Phase 1.2 (BD-01): digests, role defaults and broadcasts are platform-wide;
@@ -177,6 +192,11 @@ export class NotificationsAdminController {
       priority?: string;
     },
   ) {
+    assertAnnouncementBody(body);
+    guardString(body.scheduledFor, 'scheduledFor', { optional: true, nullable: true, max: 40 });
+    if (typeof body.scheduledFor === 'string' && body.scheduledFor && Number.isNaN(Date.parse(body.scheduledFor))) {
+      throw new BadRequestException({ code: 'VALIDATION.DATE_INVALID', message: 'scheduledFor must be a date', params: { field: 'scheduledFor' } });
+    }
     return this.notifications.notifyAllUsers(
       body.tenantId,
       NOTIF_EVENTS.SYSTEM_MAINTENANCE,
@@ -208,6 +228,9 @@ export class NotificationsAdminController {
       priority?: string;
     },
   ) {
+    assertAnnouncementBody(body);
+    guardString(body.entityType, 'entityType', { optional: true, max: 64 });
+    guardString(body.entityId, 'entityId', { optional: true, max: 64 });
     return this.notifications.notifyAllUsers(
       body.tenantId,
       NOTIF_EVENTS.SYSTEM_AUDIT_ALERT,
@@ -241,6 +264,9 @@ export class NotificationsAdminController {
       priority?: string;
     },
   ) {
+    assertAnnouncementBody(body);
+    guardString(body.jobId, 'jobId', { optional: true, max: 128 });
+    guardBoolean(body.success, 'success', { optional: true });
     return this.notifications.notifyAllUsers(
       body.tenantId,
       NOTIF_EVENTS.SYSTEM_BULK_JOB_RESULT,
@@ -274,6 +300,7 @@ export class NotificationsAdminController {
       priority?: string;
     } = {},
   ) {
+    assertAnnouncementBody(body);
     return this.versionWatcher.broadcast({
       tenantId: body.tenantId,
       message:  body.message,

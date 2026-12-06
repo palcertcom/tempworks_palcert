@@ -33,6 +33,7 @@ import {
 import { revalidateActorInTx } from '../auth/actor-revalidation';
 import { CONFIGURATION_REASONS, RequirementSubject, resolveRequiredDocuments, subjectKey } from '../documents/required-documents.resolver';
 import { isExpiredAt } from '../documents/document-expiry';
+import { guardString, guardBoolean, guardInt, guardStringArray, guardObject } from '../common/validation/body-guards';
 
 /** Every value of the CandidateProgressStatus enum (B5: PATCH progress is validated against it). */
 const PROGRESS_STATUSES = ['ACTIVE', 'IN_PROGRESS', 'COMPLETED', 'SKIPPED', 'BLOCKED'] as const;
@@ -595,6 +596,8 @@ export class WorkflowService {
    * afterwards if desired.
    */
   async copyWorkflow(sourceId: string, overrides: { name?: string } | undefined, actorId?: string, callerTenantId?: string | null) {
+    // Phase 7A (E3): same bound as create (a non-string name was a 500).
+    guardString(overrides?.name, 'name', { optional: true, nullable: true, max: 120 });
     // @tenant-reviewed: phase263-workflow-tenant-scope (source readable if own or NULL-global template)
     const source = await this.prisma.workflow.findFirst({
       where: { id: sourceId, deletedAt: null, ...this.workflowReadWhere() },
@@ -717,6 +720,15 @@ export class WorkflowService {
   }
 
   async updateWorkflow(id: string, dto: Partial<CreateWorkflowDto>, updatedById?: string) {
+    // Phase 7A (E3): Partial<CreateWorkflowDto> is not validated by the pipe.
+    // Types are checked BEFORE any write: `isDefault: "yes"` used to clear the
+    // other workflows' default flag and only then fail the update with a 500.
+    guardObject(dto ?? {}, '(body)');
+    guardString(dto?.name, 'name', { optional: true, max: 120, nonEmpty: true });
+    guardString(dto?.description, 'description', { optional: true, nullable: true, max: 2000 });
+    guardBoolean(dto?.isDefault, 'isDefault', { optional: true });
+    guardBoolean(dto?.isPublic, 'isPublic', { optional: true });
+    guardString(dto?.color, 'color', { optional: true, nullable: true, max: 32 });
     const current = await this.findMutableWorkflowOrFail(id); // @tenant-reviewed: phase263-workflow-tenant-scope (refuses global templates + cross-tenant)
     if (dto.isDefault) {
       // @tenant-reviewed: phase263-workflow-tenant-scope (per-tenant default flag only within the workflow's own tenant)
@@ -737,7 +749,10 @@ export class WorkflowService {
       include: WORKFLOW_INCLUDE,
     });
     if (updatedById) {
-      await this.auditLog(updatedById, 'UPDATE', 'Workflow', id, dto as any); // @tenant-reviewed: phase262-pipeline-audit-log-pilot
+      // Phase 7A (E3): the applied fields, never the raw body.
+      const applied = Object.fromEntries((['name', 'description', 'isDefault', 'isPublic', 'color'] as const)
+        .filter((k) => (dto as any)[k] !== undefined).map((k) => [k, (dto as any)[k]]));
+      await this.auditLog(updatedById, 'UPDATE', 'Workflow', id, applied as any); // @tenant-reviewed: phase262-pipeline-audit-log-pilot
     }
     return updated;
   }
@@ -926,6 +941,20 @@ export class WorkflowService {
       requiredDocTypeIds, minApprovals, approvalMode, ...rawStageData
     } = dto as any;
 
+    // Phase 7A (E3): Partial<CreateWorkflowStageDto> is not validated by the
+    // pipe — the values are typed here (`order: "x"` or a string id list was a
+    // 500, after the transaction had started).
+    guardString(rawStageData.name, 'name', { optional: true, max: 100, nonEmpty: true });
+    guardString(rawStageData.description, 'description', { optional: true, nullable: true, max: 2000 });
+    guardString(rawStageData.color, 'color', { optional: true, nullable: true, max: 32 });
+    guardInt(rawStageData.order, 'order', { optional: true, min: 0, max: 10000 });
+    guardInt(rawStageData.slaHours, 'slaHours', { optional: true, nullable: true, min: 0, max: 87600 });
+    for (const f of ['requiresApproval', 'responsibleAny', 'isFinal', 'isActive']) guardBoolean(rawStageData[f], f, { optional: true });
+    for (const [f, v] of [['assignedUserIds', assignedUserIds], ['approverUserIds', approverUserIds], ['responsibleUserIds', responsibleUserIds], ['requiredDocTypeIds', requiredDocTypeIds]] as const) {
+      guardStringArray(v, f, { optional: true, maxItems: 500, maxLength: 64 });
+    }
+    guardInt(minApprovals, 'minApprovals', { optional: true, nullable: true, min: 1, max: 500 });
+    guardString(approvalMode, 'approvalMode', { optional: true, nullable: true, max: 16 });
     // Phase 1.2 (B2): the body is not validated by the DTO (Partial<>), so only
     // stage fields are taken — `workflowId`, `id` and anything else are ignored.
     const updatePayload: any = pickStageFields(rawStageData);
@@ -1265,6 +1294,11 @@ export class WorkflowService {
     actorId?: string,
     actor?: { role?: string },
   ) {
+    // Phase 7A (E3): element, workflowId and notes types (an object workflowId
+    // reached a Prisma filter).
+    if (Array.isArray(dto?.candidateIds)) guardStringArray(dto.candidateIds, 'candidateIds', { maxItems: 500, maxLength: 64 });
+    guardString(dto?.workflowId, 'workflowId', { max: 64, nonEmpty: true });
+    guardString(dto?.notes, 'notes', { optional: true, nullable: true, max: 2000 });
     if (!Array.isArray(dto.candidateIds) || dto.candidateIds.length === 0) {
       throw new BadRequestException({ code: 'WORKFLOW.CANDIDATE_IDS_REQUIRED', message: 'candidateIds is required and must be non-empty' });
     }
@@ -2182,6 +2216,8 @@ export class WorkflowService {
   // ─── Flag ─────────────────────────────────────────────────────────────────
 
   async toggleProgressFlag(progressId: string, flagged: boolean, reason: string | null, actorId?: string) {
+    // Phase 7A (E3): an object reason was a 500; bounded like other notes.
+    guardString(reason, 'reason', { nullable: true, max: 2000 });
     // Phase 2.62 — progress parent gate via assignment.tenantId.
     const progress = await this.findProgressForMutationOrFail(progressId); // @tenant-reviewed: phase262-pipeline-transition-pilot
     const updated = await this.prisma.candidateStageProgress.update({
