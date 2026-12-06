@@ -228,3 +228,41 @@ Phase 6 implemented the eleven decisions of 2026-12-05 (`66`) and the Phase 5 re
 - **TW-024 and TW-025** stay **OPERATIONALLY_PENDING** until these gates are demonstrated.
 
 Zero XFAIL is not sufficient evidence of production readiness, and is not a claim that the system is secure as a whole.
+
+## 12. Phase 7A update (`68` – `77`)
+
+Phase 7A (Authorized Engineering Release Readiness, CONDITIONAL GO, engineering only, 2026-12-05) implemented the nine approvals of `77` and the corrections of the independent review (`68`). The detailed gate matrix and the release-blocker register are in `76`; this section summarises them.
+
+- **Closed in code and verified locally:**
+  - RR-01: a restore never exposes confidential objects (`70`);
+  - L-1: no DDL at start-up; refusal to start on an unready schema (`69` §2.5);
+  - L-2 and MIG-01: the release migration tool and the baseline path. Applied migrations and history are untouched (`69`);
+  - REV-072 – REV-077 (`71` §3);
+  - BD-07, BD-08, BD-45 and P7-FINANCE-PERMISSION (`71` §2);
+  - BD-14: no reachable high or critical advisory remains (`71` §1).
+- **Quality gate (approval 1.9):**
+  - 27 / 27 static checks;
+  - 0 type errors in the backend and in the whole frontend;
+  - every unvalidated mutation body reviewed and tested;
+  - incomplete runs fail;
+  - negative controls run on disposable copies;
+  - one re-executable gate (`backend/scripts/ci/release-gate.sh`) and its GitHub Actions workflow.
+- **Final local results:** <!-- P7A-36-RESULTS -->
+- **New pending decisions** (not converted into approvals, `08`):
+  - #42;
+  - the default-role grant gaps under BD-07 (252 route × role pairs fail closed, `71` §2.1);
+  - bulk-import memberships;
+  - residual dependency majors.
+- **Release blockers:** the operational gates G-O-01 – G-O-17 of `76` §3, among them:
+  - BD-02, BD-09, BD-44;
+  - production migration history and the release migration;
+  - backfills and reconciliations;
+  - permission synchronization and grants;
+  - SEC-16 conversion;
+  - provider and CDN verification;
+  - the staging rehearsal (`75`);
+  - operational acceptance;
+  - the release authorization.
+- **TW-024 and TW-025** stay **OPERATIONALLY_PENDING**.
+
+Phase 7A ends at **<!-- P7A-OUTCOME -->** at the most. That is not a production GO. Production access, even read-only, requires a separate Phase 7B authorization (`74`).

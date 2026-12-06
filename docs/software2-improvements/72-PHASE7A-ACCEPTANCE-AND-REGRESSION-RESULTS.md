@@ -93,7 +93,24 @@ The 22 legacy harnesses run on a schema installed **only** by `release-migrate i
 
 Each suite runs on its own fresh fixture (`test/browser/run-acceptance.mjs`).
 
-<!-- BROWSER-FINAL -->
+| Suite | Checks | Result | Evidence |
+|---|---|---|---|
+| Phase 2 | 14 | **14 PASS, 0 FAIL** (exit 0) | `evidence/phase7a/browser/phase2/` |
+| Phase 3 | 33 | **33 PASS, 0 FAIL** (exit 0) | `…/phase3/` |
+| Phase 4 | 19 | **19 PASS, 0 FAIL** (exit 0) | `…/phase4/` |
+| Phase 5 | 14 | **14 PASS, 0 FAIL** (exit 0) | `…/phase5/` |
+| Phase 6 | 17 | **17 PASS, 0 FAIL** (exit 0; after the S4 fix) | `…/phase6/` |
+| Phase 7A | 5 | **5 PASS, 0 FAIL** (exit 0; after the S6 fix) | `…/phase7a/`, `screenshots/phase7a/` |
+| **Total** | **102** | **102 PASS, 0 FAIL**; every suite exit 0 with at least one PASS | `summary.json`, `summary-phases-2to5.json` |
+
+Phase 7A checks (`test/browser/phase7a-acceptance.mjs`). Each check also reads the server or the database, not just the screen:
+- **P7ABR-01:** the global finance transaction types and work-history event types are read-only for a tenant System Admin. The server refuses the write (403) and nothing is stored (E3).
+- **P7ABR-02:** a platform OPERATOR still manages them (positive control).
+- **P7ABR-03:** the contract document-type mapping is read-only for a tenant System Admin and editable for the OPERATOR (E3).
+- **P7ABR-04:** bulk finance requires `finance:bulk-create` explicitly, also from the System Admin (1.7). With the permission, the dialog states the approved scope (1.8).
+- **P7ABR-05:** the scope statement and the settings page render RTL in Arabic, and the NC-07 error text exists in all six languages.
+
+This run's screenshots of phases 2 – 6 are not committed; the screenshots of earlier runs of the same checks are in `screenshots/phaseN/`.
 
 **Failed run 1 (kept).** Phase 7A: 4 / 5. P7ABR-04 queried a non-existent column (S6). Phase 6: 16 / 17. P6BR-17 found no bulk button, because the System Admin no longer holds `finance:bulk-create` implicitly (S4, approval 1.7). Both were fixed in `0610e4c`: the query was corrected, and P6BR-17 uses the same explicit temporary grant as P6BR-10..13. P6BR-14 still proves the action is absent without the grant. Evidence: `evidence/phase7a/browser/failed-run-1/`.
 
@@ -104,8 +121,8 @@ Each suite runs on its own fresh fixture (`test/browser/run-acceptance.mjs`).
 | Check | Result | Evidence |
 |---|---|---|
 | Migration paths (fresh install, upgrade from each supported base, refusals) | 50 / 50 | `migration-paths-validation.json` (`69`) |
-| Canonical schema tests | PASS | `check-canonical-tests.tap`; final run in gate step 11 |
-| Schema-only release install / verify / status / re-install refused | PASS | `migrations-schema-only/` |
+| Canonical schema tests | 6 / 6 PASS | `check-canonical-tests.tap`; final run in gate step 11 (`gate/step11-migrations/`) |
+| Schema-only release install / verify / status / re-install refused | PASS (final code, gate step 11) | `gate/step11-migrations/migrations/`; earlier run `migrations-schema-only/` |
 | Baseline B0 reproducibility | identical hashes | `baseline-repro.log`, `baseline-verify.log` |
 | Start-up safety in the container (no DDL, refusal on mismatch) | 40 / 40 | `startup-safety-container.json` |
 | Guarded executor self-test | 157 / 157 | `guarded-executor-selftest.json` |

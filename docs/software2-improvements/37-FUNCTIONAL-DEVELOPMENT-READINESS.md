@@ -167,3 +167,24 @@ Summary (26) after Phase 6:
 - **2 OPERATIONALLY_PENDING:** TW-024 and TW-025 (security closed in code; release gates `36` §11 not yet demonstrated).
 
 VERIFIED means the approved acceptance criteria were demonstrated locally. It does **not** mean production ready. Phase 7 (`67`) is a proposal only and needs independent review and explicit product-owner authorization.
+
+## 8. Phase 7A update (`68` – `77`)
+
+Phase 7A added no functional feature. It closed engineering release blockers and changed behaviour only where an approval required it:
+- BD-07: role and permission are both required. System Admin no longer bypasses permissions.
+- BD-45: users without a tenant are refused.
+- BD-08: notifications that carry company data go to permitted members only.
+- 1.7: `finance:bulk-create` must be granted explicitly to every actor.
+- 1.8: the bulk finance types are scoped as approved.
+
+The full matrix is `73`.
+
+| Result (26 TW) | Count |
+|---|---|
+| VERIFIED_LOCALLY for the approved scope | 26 (12 of them with out-of-scope parts named in `73`) |
+| BLOCKED parts (pending decisions) | TW-008 retention / destruction; TW-016 reopen |
+| OPERATIONALLY_PENDING | 26: no requirement is production ready until the operational gates of `76` §3 pass |
+
+**Functional regression (pending decision D-02).** With the default role grants, BD-07 refuses some self-service routes for five roles: the `/users/me` profile, preferences and photo. The refusal fails closed. The product owner decides which grants to add (`71` §2.1, `08`). Nothing is granted automatically.
+
+Nothing here is PRODUCTION_READY. Phase 7B (`74`) and Phase 7C (`75`) are proposals that need separate authorization.
