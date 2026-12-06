@@ -22,7 +22,7 @@
 // Exit codes: 0 every check passed and every outcome is PASS/XFAIL/OBSERVED;
 // 1 anything else; 2 a safety guard refused to run.
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BACKEND_DIR, EVIDENCE_DIR, SECURITY_DIR, WORK_DIR, backendRequire, dbUrl, ensureDirs, readEnvFile, sanitize } from './lib/paths.mjs';
 import { APPROVED_DATABASES, SafetyError, assertCleanShellEnvironment, assertSafeChildEnv, scrubPgEnvironment, verifyLiveDatabase } from './lib/safety.mjs';
@@ -31,7 +31,7 @@ import { acquireLock } from './lib/lock.mjs';
 import { stopInstance } from './lib/pg-instance.mjs';
 import { runNodeTests } from './lib/run-node-tests.mjs';
 import { scanTests, diffManifest } from './lib/manifest.mjs';
-import { evaluateRun } from './lib/suite.mjs';
+import { evaluateRun, exitAfterCleanup, selftestVerdict } from './lib/suite.mjs';
 import { distinctFindings } from './lib/reconcile.mjs';
 import { MANIFEST } from './manifest.mjs';
 import { EXPECTED_FAILURES } from './expectations.mjs';
@@ -82,14 +82,34 @@ for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   process.on(sig, async () => { console.error(`\nreceived ${sig}: cleaning up`); await cleanup(sig); process.exit(1); });
 }
 
-async function selftests(label, files, extraEnv = {}) {
+const HISTORY_KEEP = 20;
+function archivePreviousEvidence() {
+  const entries = readdirSync(EVIDENCE_DIR).filter((f) => f !== 'history' && !/^run\d|^phase1-0-/.test(f));
+  if (entries.length) {
+    let tag = 'unknown-exitunknown';
+    try {
+      const prev = JSON.parse(readFileSync(join(EVIDENCE_DIR, 'runner-report.json'), 'utf8'));
+      tag = `${String(prev.startedAt ?? 'unknown').replace(/[^0-9A-Za-z]/g, '')}-exit${prev.exitCode ?? 'unknown'}`;
+    } catch { tag = `${Date.now()}-incomplete`; }
+    const dest = join(EVIDENCE_DIR, 'history', tag);
+    mkdirSync(dest, { recursive: true });
+    for (const f of entries) renameSync(join(EVIDENCE_DIR, f), join(dest, f));
+  }
+  const hist = join(EVIDENCE_DIR, 'history');
+  if (existsSync(hist)) {
+    const runs = readdirSync(hist).sort();
+    for (const old of runs.slice(0, Math.max(0, runs.length - HISTORY_KEEP))) rmSync(join(hist, old), { recursive: true, force: true });
+  }
+}
+
+async function selftests(label, files, extraEnv = {}, { minPass = 1 } = {}) {
   const r = await runNodeTests({ files, cwd: BACKEND_DIR, env: baseEnv({ SECFIX_SELFTEST: '1', SECFIX_EGRESS_ROLE: 'selftest', ...extraEnv }), timeoutMs: 5 * 60_000 });
-  const num = (k) => r.stdout.match(new RegExp(`^(?:ℹ|#) ${k} (\\d+)$`, 'm'))?.[1];
-  const passM = [, num('pass')]; const failM = [, num('fail')]; const skipM = [, num('skipped')];
-  const res = { exit: r.status, signal: r.signal, timedOut: r.timedOut, error: r.error, pass: Number(passM?.[1] ?? NaN), fail: Number(failM?.[1] ?? NaN), skipped: Number(skipM?.[1] ?? NaN) };
+  // Phase 7A (E4): skipped / todo / cancelled self-tests fail the step too.
+  const v = selftestVerdict(r);
+  const res = { exit: r.status, signal: r.signal, timedOut: r.timedOut, error: r.error, pass: v.pass, fail: v.fail, skipped: v.skipped, todo: v.todo, cancelled: v.cancelled };
   writeFileSync(join(EVIDENCE_DIR, `selftest-${label}.txt`), sanitize(`${r.stdout}\n${r.stderr}`, creds));
-  const ok = r.status === 0 && !r.signal && !r.timedOut && !r.error && res.fail === 0 && res.pass > 0;
-  step(`self-tests (${label}): ${res.pass} pass, ${res.fail} fail${res.skipped ? `, ${res.skipped} skipped` : ''}`, ok, ok ? null : `exit ${r.status} signal ${r.signal} timeout ${r.timedOut} ${r.error ?? ''}`);
+  const ok = v.ok && v.pass >= minPass;
+  step(`self-tests (${label}): ${res.pass} pass, ${res.fail} fail${res.skipped ? `, ${res.skipped} skipped` : ''}${res.todo ? `, ${res.todo} todo` : ''}${res.cancelled ? `, ${res.cancelled} cancelled` : ''}`, ok, ok ? null : `exit ${r.status} signal ${r.signal} timeout ${r.timedOut} ${r.error ?? ''}`);
   report[`selftest_${label}`] = res;
   return ok;
 }
@@ -103,8 +123,10 @@ async function main() {
   lock = acquireLock('security suite run');
   step('exclusive fixture lock acquired', true);
 
-  // Fresh evidence for this run.
-  for (const f of readdirSync(EVIDENCE_DIR)) if (!/^run\d|^phase1-0-/.test(f)) rmSync(join(EVIDENCE_DIR, f), { recursive: true, force: true });
+  // Fresh evidence for this run. Phase 7A (E4): the previous run's evidence —
+  // a failed run's included — is MOVED to evidence/history/<start>-exit<code>
+  // (the newest HISTORY_KEEP runs are kept), never deleted unseen.
+  archivePreviousEvidence();
   for (const p of [RESULTS_DIR, EGRESS_LOG, join(WORK_DIR, 'server.log')]) rmSync(p, { recursive: true, force: true });
 
   // 2. Manifest.
@@ -133,7 +155,8 @@ async function main() {
   step(`database identity: ${row.db} as ${row.usr} on ${row.addr}:${row.port} (PostgreSQL ${row.version}), marker + instance token verified`, true);
 
   // 5. Live database-safety self-tests.
-  if (!await selftests('live', [sel('db-safety.selftest.mjs')], { SECFIX_LIVE: '1' })) return 1;
+  const liveDeclared = (readFileSync(sel('db-safety.selftest.mjs'), 'utf8').match(/^liveTest\('LIVE:/gm) ?? []).length;
+  if (!await selftests('live', [sel('db-safety.selftest.mjs')], { SECFIX_LIVE: '1' }, { minPass: liveDeclared })) return 1;
 
   // 6. Server.
   const srv = await startServer({ port: PORT });
@@ -196,7 +219,9 @@ try {
   code = e instanceof SafetyError ? 2 : 1;
 } finally {
   const c = await cleanup('end of run');
-  if (c?.errors?.length && code === 0) { console.error('runner exit forced to 1: cleanup failed'); code = 1; }
+  // Phase 7A (E4): shared rule (lib/suite.mjs, self-tested).
+  const after = exitAfterCleanup(code, lock && !lock.inherited ? c : { errors: [] });
+  if (after !== code) { console.error('runner exit forced to 1: required cleanup failed or did not report'); code = after; }
   // Evidence belongs to the lock owner; a rejected runner writes nothing into the shared work directory.
   if (lock && !lock.inherited) { try { writeFileSync(join(EVIDENCE_DIR, 'runner-report.json'), sanitize(JSON.stringify({ ...report, exitCode: code }, null, 2), creds)); } catch (e) { console.error(`evidence write failed: ${e.message}`); if (code === 0) code = 1; } }
 }

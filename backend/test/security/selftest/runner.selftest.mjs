@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { reconcile, distinctFindings, parseResultLines } from '../lib/reconcile.mjs';
-import { evaluateRun } from '../lib/suite.mjs';
+import { evaluateRun, exitAfterCleanup, selftestVerdict } from '../lib/suite.mjs';
+import { nodeSummary } from '../lib/reconcile.mjs';
 import { runNodeTests } from '../lib/run-node-tests.mjs';
 import { scanTests, diffManifest } from '../lib/manifest.mjs';
 import { MANIFEST } from '../manifest.mjs';
@@ -184,4 +185,49 @@ test('e2e: extra result id not in the manifest → not ok', async () => {
   const s = fakeSuite('extra', `${GOOD_BODY}\ntest('b', () => { emit({id:'Z-9',outcome:'PASS',kind:'security'}); });`);
   try { const { ev } = await evalFake(s); assert.ok(codes(ev).includes('RESULT_UNEXPECTED')); }
   finally { rmSync(s.dir, { recursive: true, force: true }); }
+});
+
+// ── Phase 7A (E4): skipped / todo / cancelled tests and cleanup failures ───
+const SUMMARY = (o = {}) => ['tests', 'suites', 'pass', 'fail', 'cancelled', 'skipped', 'todo'].map((k) => `ℹ ${k} ${o[k] ?? (k === 'tests' || k === 'pass' ? 3 : 0)}`).join('\n') + '\nℹ duration_ms 12.5\n';
+test('node summary is parsed (spec and TAP prefixes); no summary → null', () => {
+  assert.deepEqual(nodeSummary(SUMMARY({ skipped: 2 })).skipped, 2);
+  assert.equal(nodeSummary('# tests 4\n# pass 4\n').pass, 4);
+  assert.equal(nodeSummary('no summary here'), null);
+  assert.equal(nodeSummary(undefined), null);
+});
+for (const [k, code] of [['skipped', 'NODE_SKIPPED'], ['todo', 'NODE_TODO'], ['cancelled', 'NODE_CANCELLED'], ['fail', 'NODE_FAILED_TESTS']]) {
+  test(`a ${k} node test with exit 0 → not ok (${code})`, () => assert.ok(codes(run({ nodeRun: { ...NODE_OK, stdout: SUMMARY({ [k]: 1 }) } })).includes(code)));
+}
+test('output without a run summary → not ok (NODE_SUMMARY_MISSING)', () => assert.ok(codes(run({ nodeRun: { ...NODE_OK, stdout: 'partial output' } })).includes('NODE_SUMMARY_MISSING')));
+test('a clean summary keeps a complete run ok', () => assert.equal(run({ nodeRun: { ...NODE_OK, stdout: SUMMARY() } }).ok, true));
+test('e2e: a test that calls t.skip() after writing its result → not ok (NODE_SKIPPED)', async () => {
+  const s = fakeSuite('skip', GOOD_BODY + "\ntest('b', (t) => { t.skip('silently'); });");
+  try { const { nodeRun, ev } = await evalFake(s); assert.equal(nodeRun.status, 0, 'node itself exits 0 for a skipped test'); assert.ok(codes(ev).includes('NODE_SKIPPED'), JSON.stringify(ev.problems)); }
+  finally { rmSync(s.dir, { recursive: true, force: true }); }
+});
+test('e2e: test.skip / test.todo declarations → not ok', async () => {
+  const s = fakeSuite('todo', GOOD_BODY + "\ntest.skip('c', () => {});\ntest.todo('d');");
+  try { const { ev } = await evalFake(s); assert.ok(codes(ev).includes('NODE_SKIPPED') && codes(ev).includes('NODE_TODO'), JSON.stringify(ev.problems)); }
+  finally { rmSync(s.dir, { recursive: true, force: true }); }
+});
+test('e2e: a subtest cancelled by its parent → not ok', async () => {
+  const s = fakeSuite('cancel', GOOD_BODY + "\ntest('e', (t) => { t.test('never awaited', async () => { await new Promise((r) => setTimeout(r, 200)); }); });");
+  try { const { ev } = await evalFake(s); assert.equal(ev.ok, false, JSON.stringify(ev.problems)); }
+  finally { rmSync(s.dir, { recursive: true, force: true }); }
+});
+test('cleanup exit rule: a failed or silent cleanup turns success into failure; failures and safety refusals keep their code', () => {
+  assert.equal(exitAfterCleanup(0, { errors: [] }), 0);
+  assert.equal(exitAfterCleanup(0, { errors: ['instance stop exit 1'] }), 1);
+  assert.equal(exitAfterCleanup(0, undefined), 1, 'cleanup that did not report');
+  assert.equal(exitAfterCleanup(0, { reason: 'x' }), 1, 'cleanup without an error list');
+  assert.equal(exitAfterCleanup(1, { errors: [] }), 1);
+  assert.equal(exitAfterCleanup(2, { errors: ['lock'] }), 2, 'a safety refusal keeps exit 2');
+});
+test('self-test verdict: skipped / todo / cancelled / no summary are failures', () => {
+  const R0 = { status: 0, signal: null, timedOut: false, error: null };
+  assert.equal(selftestVerdict({ ...R0, stdout: SUMMARY() }).ok, true);
+  for (const k of ['skipped', 'todo', 'cancelled', 'fail']) assert.equal(selftestVerdict({ ...R0, stdout: SUMMARY({ [k]: 1 }) }).ok, false, k);
+  assert.equal(selftestVerdict({ ...R0, stdout: SUMMARY({ pass: 0, tests: 0 }) }).ok, false, 'no test passed');
+  assert.equal(selftestVerdict({ ...R0, stdout: 'crashed' }).ok, false, 'no summary');
+  assert.equal(selftestVerdict({ ...R0, status: 1, stdout: SUMMARY() }).ok, false, 'exit 1');
 });

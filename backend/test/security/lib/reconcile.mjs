@@ -12,6 +12,18 @@
 // → { ok, problems: [...], counts, byId, missing, unexpected, duplicates }
 import { ACCEPTABLE, OUTCOMES } from './classify.mjs';
 
+/**
+ * Phase 7A (E4): the counters of node's run summary (`ℹ tests 12`, `ℹ skipped 0`,
+ * …; `#` with the TAP reporter). null when the output carries no summary —
+ * the run did not complete.
+ */
+export function nodeSummary(stdout) {
+  if (typeof stdout !== 'string') return null;
+  const out = {};
+  for (const m of stdout.matchAll(/^(?:ℹ|#) (tests|suites|pass|fail|cancelled|skipped|todo|duration_ms) ([\d.]+)$/gm)) out[m[1]] = Number(m[2]);
+  return out.tests === undefined ? null : out;
+}
+
 export function reconcile({ manifest, results, expectations, nodeRun, fixture, malformedLines = 0, postRunChecks = [] }) {
   const problems = [];
   const add = (code, msg) => problems.push({ code, msg });
@@ -23,6 +35,19 @@ export function reconcile({ manifest, results, expectations, nodeRun, fixture, m
     if (nodeRun.timedOut) add('NODE_TIMEOUT', 'node --test exceeded the time limit and was killed');
     if (nodeRun.signal) add('NODE_SIGNAL', `node --test terminated by signal ${nodeRun.signal}`);
     if (nodeRun.status !== 0) add('NODE_EXIT', `node --test exit status ${nodeRun.status}`);
+    // Phase 7A (E4): node exits 0 when a test is skipped, left as todo or
+    // cancelled — none of those executed its checks, so none is success.
+    // (Checked whenever the run's output is known.)
+    if (typeof nodeRun.stdout === 'string') {
+      const s = nodeSummary(nodeRun.stdout);
+      if (!s) add('NODE_SUMMARY_MISSING', 'node --test printed no run summary: the execution did not complete');
+      else {
+        if (s.skipped > 0) add('NODE_SKIPPED', `${s.skipped} test(s) skipped`);
+        if (s.todo > 0) add('NODE_TODO', `${s.todo} test(s) marked todo`);
+        if (s.cancelled > 0) add('NODE_CANCELLED', `${s.cancelled} test(s) cancelled`);
+        if (s.fail > 0) add('NODE_FAILED_TESTS', `${s.fail} node test(s) failed`);
+      }
+    }
   }
 
   // 2. Fixture status (REV-014).

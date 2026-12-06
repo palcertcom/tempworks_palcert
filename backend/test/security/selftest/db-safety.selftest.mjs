@@ -16,6 +16,11 @@ import { listeningSockets } from '../lib/server.mjs';
 import { BACKEND_DIR, SECURITY_DIR, WORK_DIR, readEnvFile } from '../lib/paths.mjs';
 
 const LIVE = process.env.SECFIX_LIVE === '1';
+// Phase 7A (E4): a skipped test is a failed self-test run, so the LIVE checks
+// are not declared at all in the pure set (they are not part of it); the live
+// set must run every one of them (run.mjs counts `liveTest('LIVE:` here and
+// requires at least that many passes).
+const liveTest = LIVE ? test : () => {};
 const refusedSync = (fn) => { try { fn(); return false; } catch (e) { return e instanceof SafetyError; } };
 const refused = async (fn) => { try { await fn(); return false; } catch (e) { return e instanceof SafetyError; } };
 
@@ -133,7 +138,7 @@ test('egress: outbound TCP, UDP and DNS are blocked; listen is forced to loopbac
 });
 
 // ── Live (dedicated disposable instance only) ───────────────────────────────
-test('LIVE: admin connection is refused on a port/identity that is not the recorded instance', { skip: !LIVE }, async () => {
+liveTest('LIVE: admin connection is refused on a port/identity that is not the recorded instance', async () => {
   const pw = readEnvFile().SECFIX_PG_ADMIN_PASSWORD;
   const saved = process.env.SECFIX_PG_PORT;
   process.env.SECFIX_PG_PORT = String(pgPort() + 1);
@@ -147,7 +152,7 @@ test('LIVE: admin connection is refused on a port/identity that is not the recor
   } finally { await c.end(); }
 });
 
-test('LIVE: unmarked databases are never dropped; invalid names are never created', { skip: !LIVE }, async () => {
+liveTest('LIVE: unmarked databases are never dropped; invalid names are never created', async () => {
   const pw = readEnvFile().SECFIX_PG_ADMIN_PASSWORD;
   const c = await adminConnect(pw);
   const UNMARKED = 'tw_secfix_selftest_unmarked'; const COMMENT_ONLY = 'tw_secfix_selftest_comment';
@@ -169,7 +174,7 @@ test('LIVE: unmarked databases are never dropped; invalid names are never create
   }
 });
 
-test('LIVE: an existing unmarked or superuser role is never modified', { skip: !LIVE }, async () => {
+liveTest('LIVE: an existing unmarked or superuser role is never modified', async () => {
   const pw = readEnvFile().SECFIX_PG_ADMIN_PASSWORD;
   const c = await adminConnect(pw);
   try {
@@ -182,7 +187,7 @@ test('LIVE: an existing unmarked or superuser role is never modified', { skip: !
   } finally { await c.query('DROP ROLE IF EXISTS tw_secfix_selftest_role'); await c.end(); }
 });
 
-test('LIVE: the fixture instance accepts loopback TCP only, with password', { skip: !LIVE }, async () => {
+liveTest('LIVE: the fixture instance accepts loopback TCP only, with password', async () => {
   const id = readIdentity();
   const hba = spawnSync('cat', [join(id.dataDir, 'pg_hba.conf')], { encoding: 'utf8' }).stdout || readFileSync(join(WORK_DIR, 'pg', 'data', 'pg_hba.conf'), 'utf8');
   const rules = hba.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#'));
@@ -198,7 +203,7 @@ test('LIVE: the fixture instance accepts loopback TCP only, with password', { sk
 // REV-015: a second runner/builder started while the first holds the lock
 // (this LIVE stage runs inside the first runner, with its instance up) must
 // be refused and must leave the first runner's lock, instance and data intact.
-test('LIVE: a concurrent second runner and builder are refused and leave the first run untouched', { skip: !LIVE }, async () => {
+liveTest('LIVE: a concurrent second runner and builder are refused and leave the first run untouched', async () => {
   const { LOCK_FILE, readLock } = await import('../lib/lock.mjs');
   const { instanceRunning } = await import('../lib/pg-instance.mjs');
   const before = readLock(LOCK_FILE);
