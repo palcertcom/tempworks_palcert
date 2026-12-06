@@ -31,11 +31,29 @@
  * tenant-wide lock — refused before SEC-35 by UNIQUE(tenantId, year, month)),
  * case 11 (lock checks are per employee). Each change is marked at the case.
  *
+ * Phase 7A-RBAC (legacy harness, R-02): payroll-lock management (lock /
+ * unlock) now needs a lock role (System Admin, Finance, HR Manager) AND the
+ * explicit-only `attendance:lock`, re-checked inside the lock transaction
+ * against a real ACTIVE user. Nobody holds `attendance:lock` by default, and
+ * the fixture agencies A / B have no user (callerA / callerB are the synthetic
+ * agency principals the attendance WRITES use, unchanged). Lock management
+ * therefore runs as lockerA / lockerB — real lock-role users of agencies A / B
+ * (a synthetic HR Manager is added to the disposable database where the
+ * agency has none) — after case 0 has shown that, WITHOUT the grant, such a user is refused
+ * (AUTH.CAPABILITY_REVOKED) and nothing is written. The grant is then made
+ * explicitly, as a FIXTURE grant on this harness's own disposable database
+ * only (tw_local_legacy, reset from its template before every harness, like
+ * the security suite's Profile A FIXTURE_EXPLICIT_GRANTS), and removed again
+ * before exit. Every isolation assertion is unchanged; cases 6 and 13 now also
+ * require the specific refusal (404 ATTENDANCE.LOCK_NOT_FOUND / 409
+ * ATTENDANCE.PERIOD_ALREADY_LOCKED) instead of any error.
+ *
  * Output: backend/reports/saas/phase2/attendance-lock-period-isolation.{json,md}
  */
 /* eslint-disable no-console */
 import { promises as fs } from 'fs';
 import path from 'path';
+import { randomUUID } from 'crypto';
 import { Client } from 'pg';
 import { autoLoadEnv, formatDatabaseUrlMissingMessage } from './../phase1/reconciliation/lib/env';
 import { classifyRuntimeEnv, isStagingClassification } from '../../../src/saas/tenancy/env-safety';
@@ -46,7 +64,7 @@ import { FeatureFlagsService } from '../../../src/saas/feature-flags/feature-fla
 import { AttendanceService } from '../../../src/attendance/attendance.service';
 import { TenantAuditLogService } from '../../../src/saas/audit/tenant-audit-log.service';
 import { TenantContext, withRequestContext, newRequestId } from '../../../src/saas/context/als';
-import { setupAttendanceFixture, tenantRequestPrincipal } from './lib/workflow-harness';
+import { setupAttendanceFixture, tenantRequestPrincipal, RequestPrincipal } from './lib/workflow-harness';
 
 autoLoadEnv(__filename);
 
@@ -81,6 +99,69 @@ function pgClient(url: string): Client {
 
 const PILOT = { TENANT_PRISMA_PILOT_ENABLED: 'true', TENANT_PRISMA_PILOT_MODULES: 'attendance' };
 
+// Phase 7A-RBAC (legacy harness, R-02): the lock roles, in the order a lock actor is chosen.
+const LOCK_ROLES = ['System Admin', 'HR Manager', 'Finance'];
+
+/**
+ * A real ACTIVE lock-role user of `agencyId` in `tenantId` (R-02 re-checks the
+ * actor in the lock transaction, so a synthetic principal — no user — cannot
+ * lock; an employee lock also needs the employee's own agency, SEC-10). The
+ * fixture agencies have no user, so when none exists a synthetic HR Manager
+ * of that agency is added to this disposable database (it cannot log in: its
+ * password hash is not a hash). It is left in place: the database is reset
+ * from its template before the next harness.
+ */
+async function lockActor(url: string, tenantId: string, agencyId: string): Promise<RequestPrincipal> {
+  for (const roleName of LOCK_ROLES) {
+    const p = await tenantRequestPrincipal(url, tenantId, { roleName, agencyId });
+    if (p.id && p.roleId) return p;
+  }
+  const c = pgClient(url); await c.connect();
+  let id = '';
+  try {
+    const role = await c.query<{ id: string }>(`SELECT id FROM roles WHERE name = 'HR Manager' AND "deletedAt" IS NULL ORDER BY id LIMIT 1`);
+    if (!role.rows[0]) throw new Error('canonical seed role "HR Manager" missing');
+    id = randomUUID();
+    await c.query(
+      `INSERT INTO users (id, email, "passwordHash", "firstName", "lastName", "roleId", "agencyId", status, "createdAt", "updatedAt")
+       VALUES ($1, $2, '!r02-fixture-user-cannot-log-in', 'R02', 'Lock Actor', $3, $4, 'ACTIVE', now(), now())`,
+      [id, `r02-lock-actor.${agencyId.slice(0, 8)}@harness.invalid`, role.rows[0].id, agencyId]);
+  } finally { await c.end(); }
+  const p = await tenantRequestPrincipal(url, tenantId, { roleName: 'HR Manager', agencyId });
+  if (p.id !== id) throw new Error(`R-02 fixture lock actor for agency ${agencyId} not resolved`);
+  return p;
+}
+
+/**
+ * The R-02 explicit fixture grant: `attendance:lock` for the lock actors'
+ * roles, on this disposable harness database only. Returns the rows it
+ * inserted (none pre-existing: case 0 proves the roles did not hold it) so
+ * exactly those are removed again.
+ */
+async function grantFixtureLock(url: string, roleIds: string[]): Promise<Array<{ roleId: string; permissionId: string }>> {
+  const c = pgClient(url); await c.connect();
+  try {
+    const r = await c.query<{ roleId: string; permissionId: string }>(
+      `INSERT INTO role_permissions ("roleId", "permissionId")
+       SELECT r.id, p.id FROM roles r, permissions p WHERE r.id = ANY($1::text[]) AND p.name = 'attendance:lock'
+       ON CONFLICT DO NOTHING RETURNING "roleId", "permissionId"`, [roleIds]);
+    return r.rows;
+  } finally { await c.end(); }
+}
+
+let fixtureGrants: Array<{ roleId: string; permissionId: string }> = [];
+let fixtureGrantUrl = '';
+async function revokeFixtureGrants(): Promise<void> {
+  if (!fixtureGrants.length) return;
+  const c = pgClient(fixtureGrantUrl); await c.connect();
+  try {
+    for (const g of fixtureGrants) {
+      await c.query(`DELETE FROM role_permissions WHERE "roleId" = $1 AND "permissionId" = $2`, [g.roleId, g.permissionId]);
+    }
+    fixtureGrants = [];
+  } finally { await c.end(); }
+}
+
 async function clearLocks(url: string): Promise<void> {
   const c = pgClient(url);
   await c.connect();
@@ -106,6 +187,9 @@ async function main(): Promise<void> {
   const callerB = await tenantRequestPrincipal(url, tB, { agencyId: fx.agencyB });
   const actorA = callerA.id ?? undefined, actorB = callerB.id ?? undefined;
   if (!tA || !tB || !empA || !empB) { console.error('need tenants + employees'); process.exit(3); }
+  // Phase 7A-RBAC (legacy harness, R-02): lock management runs as real lock-role users of tenants A / B (see header)
+  const lockerA = await lockActor(url, tA, fx.agencyA);
+  const lockerB = await lockActor(url, tB, fx.agencyB);
 
   const out: CaseResult[] = [];
   const Y = 2099, M = 11;        // unique test year/month nobody else uses
@@ -133,6 +217,35 @@ async function main(): Promise<void> {
     } finally { await prisma.$disconnect(); }
   });
 
+  // 0 — Phase 7A-RBAC (legacy harness, R-02): WITHOUT the explicit attendance:lock, a lock-role user's lock is refused and nothing is written
+  await withFlags(PILOT, async () => {
+    const prisma = new PrismaService(); const ff = new FeatureFlagsService();
+    const pilot = new PilotPrismaAccessor(prisma, new TenantPrismaService(prisma, ff), ff);
+    const svc = makeService(prisma, pilot, ff);
+    try {
+      let refusal = 'no-error';
+      try {
+        await withRequestContext({ requestId: newRequestId() }, async () => {
+          attach(tA, 'a');
+          return svc.lockPeriod({ year: Y, month: M, reason: 'no-grant' } as any, lockerA);
+        });
+      } catch (e: any) { refusal = `${e?.status ?? '?'}:${e?.response?.code ?? e?.message ?? ''}`; }
+      const c2 = pgClient(url); await c2.connect();
+      const row = await c2.query<{ n: string }>(`SELECT COUNT(*)::text AS n FROM attendance_locked_periods WHERE year = $1 AND month = $2`, [Y, M]);
+      await c2.end();
+      out.push({ name: '0. R-02: lock-role user without explicit attendance:lock is refused; nothing written',
+        ok: refusal === '403:AUTH.CAPABILITY_REVOKED' && row.rows[0]?.n === '0',
+        detail: `role=${lockerA.role} refusal=${refusal} rows=${row.rows[0]?.n}` });
+    } finally { await prisma.$disconnect(); }
+  });
+
+  // Phase 7A-RBAC (legacy harness, R-02): the explicit fixture grant, on this disposable database only; removed before exit
+  fixtureGrantUrl = url;
+  fixtureGrants = await grantFixtureLock(url, [...new Set([lockerA.roleId!, lockerB.roleId!])]);
+  if (fixtureGrants.length !== new Set([lockerA.roleId, lockerB.roleId]).size) {
+    throw new Error(`R-02 fixture grant: expected to insert attendance:lock for ${[lockerA.role, lockerB.role].join(', ')}, inserted ${fixtureGrants.length}`);
+  }
+
   // 2 — pilot A: lock stamps tenantId = A
   let lockAId = '';
   await withFlags(PILOT, async () => {
@@ -143,7 +256,8 @@ async function main(): Promise<void> {
       const r: any = await withRequestContext({ requestId: newRequestId() }, async () => {
         attach(tA, 'a');
         // Phase 3 Package A (legacy harness): was caller-less; now tenant A's principal (SEC-35)
-        return svc.lockPeriod({ year: Y, month: M, reason: 'A' } as any, callerA);
+        // Phase 7A-RBAC (legacy harness, R-02): was callerA (synthetic agency principal); now tenant A's lock actor
+        return svc.lockPeriod({ year: Y, month: M, reason: 'A' } as any, lockerA);
       });
       lockAId = r.id;
       const c2 = pgClient(url); await c2.connect();
@@ -165,7 +279,8 @@ async function main(): Promise<void> {
       const r: any = await withRequestContext({ requestId: newRequestId() }, async () => {
         attach(tB, 'b');
         // Phase 3 Package A (legacy harness): was caller-less; now tenant B's principal (SEC-35)
-        return svc.lockPeriod({ year: Y, month: M, reason: 'B' } as any, callerB);
+        // Phase 7A-RBAC (legacy harness, R-02): was callerB; now tenant B's lock actor
+        return svc.lockPeriod({ year: Y, month: M, reason: 'B' } as any, lockerB);
       });
       lockBId = r.id;
       out.push({ name: '3. tenant B lockPeriod for SAME (year, month) succeeds',
@@ -218,19 +333,20 @@ async function main(): Promise<void> {
     const pilot = new PilotPrismaAccessor(prisma, new TenantPrismaService(prisma, ff), ff);
     const svc = makeService(prisma, pilot, ff);
     try {
-      let threw = false;
+      let threw = false, refusal = 'no-error';
       try {
         await withRequestContext({ requestId: newRequestId() }, async () => {
           attach(tA, 'a');
           // Phase 3 Package A (legacy harness): was caller-less; now tenant A's principal (SEC-35)
-          await svc.unlockPeriod(lockBId, callerA);
+          // Phase 7A-RBAC (legacy harness, R-02): was callerA; now tenant A's lock actor, so the refusal is the tenant isolation (404), not a missing capability
+          await svc.unlockPeriod(lockBId, lockerA);
         });
-      } catch { threw = true; }
+      } catch (e: any) { threw = true; refusal = `${e?.status ?? '?'}:${e?.response?.code ?? e?.message ?? ''}`; }
       const c2 = pgClient(url); await c2.connect();
       const r = await c2.query<{ count: string }>(`SELECT COUNT(*)::text AS count FROM attendance_locked_periods WHERE id = $1`, [lockBId]);
       await c2.end();
       out.push({ name: '6. tenant A unlock on tenant B row rejected; B row intact',
-        ok: threw && r.rows[0]?.count === '1', detail: `threw=${threw} count=${r.rows[0]?.count}` });
+        ok: threw && refusal === '404:ATTENDANCE.LOCK_NOT_FOUND' && r.rows[0]?.count === '1', detail: `threw=${threw} refusal=${refusal} count=${r.rows[0]?.count}` });
     } finally { await prisma.$disconnect(); }
   });
 
@@ -244,7 +360,8 @@ async function main(): Promise<void> {
       await withRequestContext({ requestId: newRequestId() }, async () => {
         attach(tB, 'b');
         // Phase 3 Package A (legacy harness): was caller-less; now tenant B's principal (SEC-35)
-        return svc.lockPeriod({ year: Y, month: 9 } as any, callerB);
+        // Phase 7A-RBAC (legacy harness, R-02): was callerB; now tenant B's lock actor
+        return svc.lockPeriod({ year: Y, month: 9 } as any, lockerB);
       });
       const r: any = await withRequestContext({ requestId: newRequestId() }, async () => {
         attach(tA, 'a');
@@ -269,7 +386,8 @@ async function main(): Promise<void> {
       await withRequestContext({ requestId: newRequestId() }, async () => {
         attach(tA, 'a');
         // Phase 3 Package A (legacy harness): the second argument is now the caller principal, not the actor id (SEC-35)
-        return svc.lockPeriod({ year: Y, month: ME, reason: 'A-emp', employeeId: empA } as any, callerA);
+        // Phase 7A-RBAC (legacy harness, R-02): was callerA; now tenant A's lock actor (the WRITE below stays callerA)
+        return svc.lockPeriod({ year: Y, month: ME, reason: 'A-emp', employeeId: empA } as any, lockerA);
       });
       let refusal = 'no-error';
       try {
@@ -388,17 +506,19 @@ async function main(): Promise<void> {
       await withRequestContext({ requestId: newRequestId() }, async () => {
         attach(tA, 'a');
         // Phase 3 Package A (legacy harness): was caller-less; now tenant A's principal (SEC-35)
-        return svc.lockPeriod({ year: Y2, month: M2 } as any, callerA);
+        // Phase 7A-RBAC (legacy harness, R-02): was callerA; now tenant A's lock actor
+        return svc.lockPeriod({ year: Y2, month: M2 } as any, lockerA);
       });
-      let threw = false;
+      let threw = false, refusal = 'no-error';
       try {
         await withRequestContext({ requestId: newRequestId() }, async () => {
           attach(tA, 'a');
-          await svc.lockPeriod({ year: Y2, month: M2 } as any, callerA);
+          await svc.lockPeriod({ year: Y2, month: M2 } as any, lockerA);
         });
-      } catch { threw = true; }
+      } catch (e: any) { threw = true; refusal = `${e?.status ?? '?'}:${e?.response?.code ?? e?.message ?? ''}`; }
+      // Phase 7A-RBAC (legacy harness, R-02): the refusal must be the duplicate lock itself, not any error
       out.push({ name: '13. duplicate (tenantId, year, month) on same tenant rejected',
-        ok: threw, detail: threw ? 'refused (already locked)' : 'UNEXPECTED' });
+        ok: threw && refusal === '409:ATTENDANCE.PERIOD_ALREADY_LOCKED', detail: threw ? `refused (${refusal})` : 'UNEXPECTED' });
     } finally { await prisma.$disconnect(); }
   });
 
@@ -414,7 +534,13 @@ async function main(): Promise<void> {
   ].join('\n');
   await fs.writeFile(path.join(OUT_DIR, 'attendance-lock-period-isolation.md'), md);
   console.log(`[attendance-lock-period-isolation] ${passed}/${total} PASS`);
+  // Phase 7A-RBAC (legacy harness, R-02): the fixture grant is removed before exit
+  await revokeFixtureGrants();
   process.exit(passed === total ? 0 : 1);
 }
 
-main().catch((err) => { console.error(err); process.exit(2); });
+main().catch(async (err) => {
+  console.error(err);
+  try { await revokeFixtureGrants(); } catch (e) { console.error('R-02 fixture grant cleanup failed', e); }
+  process.exit(2);
+});
