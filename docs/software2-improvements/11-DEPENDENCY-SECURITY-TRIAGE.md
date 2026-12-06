@@ -178,3 +178,24 @@ No package was added, removed or upgraded in Phases 1.0 – 1.3; the lockfiles a
 | `cross-spawn` (critical) | dev / tooling | Windows command injection | Linux containers; tooling only | — | Not changed; not reachable |
 
 **Conclusion.** No minimal, in-range update addresses a reachable advisory: every request-exposed fix is either a framework major upgrade or an override of a framework-pinned version. Under BD-14 (open: a separate, approved maintenance PR) **no dependency change is made in Phase 1.3**. The recommended order of §5 stands, with item (a) refined: an `overrides` pin of the nested `multer` to the latest 2.x, regression-tested with the full security suite and every upload test, before the Nest 10 → 11 upgrade. `npm audit` totals are a release blocker in `36` §2 until that maintenance item is approved and done.
+
+## Phase 7A update (BD-14, approval 1.3; `71` §1)
+
+BD-14 was approved on 2026-12-05 (`77` 1.3): minimal compatible updates, manifests and lockfiles may change in that scope, and incompatible majors need separate approval. The full remediation record is in `71` §1. This section only summarizes it.
+
+| Tree | Before (total / critical / high) | After |
+|---|---|---|
+| Frontend, full | 12 / 1 / 8 | **0 / 0 / 0** |
+| Frontend, runtime | 3 / 0 / 2 | **0 / 0 / 0** |
+| Backend, full | 64 / 2 / 32 | **28 / 0 / 2** (adm-zip; tmp, dev only) |
+| Backend, runtime | 48 / 2 / 27 | **17 / 0 / 1** (adm-zip) |
+
+- **Commits:** `2e79900` (frontend same-major), `5d820d5` (backend `npm audit fix`, no `--force`), `8637c15` (same-major overrides: multer 2.5.0 under `@nestjs/platform-express`, body-parser, js-yaml, lodash, effect, glob, picomatch), `63e6bb6` (unused `nodemailer` removed).
+- **Gate:** step 15, `backend/scripts/ci/dependency-audit.mjs`. It fails on any frontend advisory, any backend advisory not listed in `backend/scripts/ci/dependency-residuals.json`, or a listed advisory that got more severe.
+- **Reachability:** no unresolved high or critical advisory is reachable from a request.
+  - The direct multer 1.x contributes only `memoryStorage()`; request parsing uses multer 2.5.0.
+  - adm-zip only builds archives the application creates itself.
+  - tmp is used in development only.
+- **Residuals stay open** and need separate approval of the major upgrades: adm-zip 0.6, direct multer 2.x, the coordinated @nestjs/* lift, uuid, and @nestjs/cli.
+
+The earlier status lines in this document describe the pre-Phase-7A tree. Where they differ, this section and `71` §1 apply.

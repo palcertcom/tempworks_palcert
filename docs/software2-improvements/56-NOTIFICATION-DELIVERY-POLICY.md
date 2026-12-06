@@ -120,3 +120,21 @@ Phase 6 changes several rules above. Where this section differs from §3, §6 or
 | Bulk finance (BD-42) | No notification per record in a batch | — |
 
 **Still not done:** public holidays and quiet hours; tenant-specific rules and intervals; recurring reminders; a back-off for non-digest retries; a re-check of the document type and interval configuration at digest delivery (`60` §10). BD-08 (platform recipients) pending.
+
+## 11. Phase 7A changes (`0f28b35`; approvals 1.1 P7A and 1.5 BD-08, `77`)
+
+Where this section differs from §10 or earlier sections, this section applies.
+
+| Topic | Rule after Phase 7A | Replaces |
+|---|---|---|
+| Company-data recipients (BD-08) | A notification that carries company data goes only to **current members of that company who hold the permission there**. The document digest (scheduled, Send Me, Send All) computes recipients per company from current memberships with a digest role **and** `documents:read`. Platform authority (PlatformAdmin at any level) gives **no** automatic blanket access: a platform administrator without a membership receives no company rows; an operator receives only the rows of companies it is a permitted member of | Platform administrators could receive company rows by platform authority |
+| Platform events (BD-08) | Platform-wide events are delivered to recipients whose **own effective permissions** contain the event's permission; the `System Admin` role name is no bypass (BD-07). The unused `audit:read` requirement of `SYSTEM_AUDIT_ALERT` is now the existing `logs:read` | Role-name shortcut |
+| Delegation | No cross-company delegation mechanism exists; none is created or implied. An explicit, specific delegation (the approval's alternative to membership) would need its own design and approval | — |
+| Expiry reminder at delivery (REV-076) | An `EXPIRING_SOON` reminder is revalidated at delivery against the **current** interval configuration (the document-type override, else the global default) and the document's current type. An interval that was removed (configuration changed, document re-typed) between scan and delivery is **cancelled as `CONFIG_CHANGED`**, not delivered | §10 "Still not done: a re-check of the document type and interval configuration at delivery" |
+| Legacy weekend deferral (C3) | The Phase 5 key `notifications.documentDigestDeferredUntil` is adopted **once** as a durable digest run (`SCHEDULED:<Bratislava date>` slot) in the same transaction that removes it (`DELETE … RETURNING`, one instance wins); the regular run of that day and the adopted run are the same run. An invalid value is left in place and reported, never guessed. Nothing is written at start-up | §10 weekend digest note on the legacy key |
+
+**Tests.** `61-phase7a-notifications`: `P7A-BD08-SEND-ALL-01`, `P7A-REV076-CONFIG-CHANGED-01`, `P7A-LEGACY-DEFERRAL-01`; `35` `P3-DIGEST-PLATFORM-01` rewritten as a behavioural BD-08 test; the pure recipient self-test models role permissions.
+
+**Operational.** Whether production holds a pending legacy deferral key is a Phase 7B read-only item (`74` item 18). Recipients after release depend on the production role grants (`74` item 11).
+
+**Still not done (unchanged by Phase 7A):** public holidays and quiet hours; tenant-specific notification rules and intervals; recurring reminders; back-off for non-digest retries; an operator reset for a `FAILED` digest run; ledger retention.

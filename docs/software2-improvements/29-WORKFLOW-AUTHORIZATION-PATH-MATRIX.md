@@ -159,3 +159,16 @@ The controller has no `@Roles` / `@RequirePermission` gate (JWT only). Phase 1.2
 | Workflow deadline reminders | internal (scheduler) | Deduplicated by `notification_subject_ledger` (R-3) instead of the notification-table probe | `P6-SUBJECT-WORKFLOW-01` |
 
 **Unchanged (pending):** backward transitions and reopening (BD-31 remainder); procurement transitions and notifications.
+
+## 11. Phase 7A changes (`71` §2, `72` §3, `77`)
+
+| Path or rule | Change | Approval | Tests |
+|---|---|---|---|
+| Every workflow route with `@Roles` and `@RequirePermission` | The role must be listed **and** the permission held. The `System Admin` name is no bypass | BD-07 | `P7A-BD07-*`, workflow suites 04, 17, 21, 45 |
+| Workflow update, copy, stage update, bulk assign, flag | Typed bodies are validated before any write: `"yes"` no longer clears other defaults, and `"false"` no longer flags | P7A E3 | `P7A-E3-WORKFLOW-01` |
+| Stage templates (create, update, reorder) | Platform operator only; typed bodies; reorder is all-or-nothing | P7A E3 | `P7A-E3-SETTINGS-PLATFORM-01` |
+| `updateWorkflow` order | The read-only scope lookup (`findMutableWorkflowOrFail`) runs before the type checks, so an out-of-scope id gets the scope refusal. Every check still precedes every write (`6fe3a5c`) | — | legacy harness `phase263-workflow-config-isolation` 22 / 22 |
+| Tenantless callers | 403 `TENANT.ASSOCIATION_REQUIRED` | BD-45 | `P7A-BD45-TENANTLESS-01` |
+| Global templates | Unchanged: readable by every tenant, modifiable only by a PlatformAdmin (BD-06) | — | `BD06-*`, `WF-GLOBAL-*` |
+
+**Default grants (PENDING).** By default the HR Manager role lacks `workflow:create` / `workflow:delete`, and the Recruiter role lacks `workflow:create` / `workflow:update` / `workflow:delete`. Under BD-07 the workflow routes that list these roles now refuse them (`evidence/phase7a/authz/default-role-grant-gaps.md`). The test fixture grants them explicitly. The product decision is pending (`08`).

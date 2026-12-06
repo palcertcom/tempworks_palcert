@@ -184,3 +184,17 @@ Unchanged by default (§3). `DOCUMENT_LIST_OVERRIDE_AUTHORITY=platform-admin` al
 | Every document response shape | Locators removed from nested data, arrays, free text, audit records, error payloads, exports; unknown hosts treated as confidential; logo fields validated (REV-040) | `REV040-*`, component self-test |
 | Document notifications (upload, verify, reject, expiry, renew) | Recipients from the document owner's tenant (SEC-06) | `NOTIF-FANOUT-*`, `NOTIF-ATTRIBUTION-01` |
 | Reports over documents (preview, run, export, joins) | Engine-level tenant predicate (SEC-08) | `REP-*` |
+
+## Phase 7A update (`71` §2, `70`, `77`)
+
+| Path or rule | Change | Approval | Tests |
+|---|---|---|---|
+| Document access policy (`documents/document-access.policy.ts`) | Uses `requirementSatisfied`: a role-gated action needs the listed role **and** the permission. The `System Admin` name no longer satisfies `documents:*` by itself | BD-07 | `P7A-BD07-*`, `DOCC-CAP-EMPREADER-01` |
+| Revert verification | Permission-only (`documents:revert-verification`), in line with BD-24 | BD-07 / BD-24 | `FN-REVERT-*`, `P3-REVERT-*` |
+| Dashboard document figures | Same rule as the list | BD-07 | `P3-DASH-*` |
+| Tenantless callers | 403 `TENANT.ASSOCIATION_REQUIRED` before any document path | BD-45 | `P7A-BD45-TENANTLESS-01` |
+| Document digest and expiry notifications | Recipients are current members holding `documents:read` in the document's company. An expiry reminder is revalidated at delivery against the current interval configuration (REV-076) | BD-08, P7A | `P7A-BD08-SEND-ALL-01`, `P7A-REV076-CONFIG-CHANGED-01` |
+| Contract termination document | The CHECK-constraint rejection is returned as 409 `CONTRACT.TERMINATION_DOCUMENT_CONFLICT`, not 500 | P7A (NC-07) | `P7A-NC07-DB-CHECK-01`, `P4-TERM-*` |
+| Restore of document files (DR) | Restored objects get the ACL of their storage class (confidential documents private), verified after each write. The restore never writes `public-read` by itself | P7A (RR-01) | drill C3, C6, C8 (`70`) |
+
+The rest of this matrix is unchanged.

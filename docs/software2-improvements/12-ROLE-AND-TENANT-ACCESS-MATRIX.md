@@ -326,3 +326,21 @@ Every row requires the tenant scope and the action permission of §9 / §10 **in
 | Send Me digest snapshot; read digest runs | PlatformAdmin OPERATOR (unchanged class gate) | 403 |
 | A platform operation inside a transaction that calls `revalidateActorInTx` (conversion, bulk finance, …) | The caller's `platform_admins` row is re-read `FOR SHARE` and must still meet the operation's level | 403 `AUTH.PLATFORM_AUTHORITY_REVOKED`. Attendance-lock, document and individual finance paths do not call it (`60` §10 item 7) |
 | Change a document type's name | Unchanged (BD-48: PlatformAdmin OPERATOR). Requirements referencing the type by id are unaffected | 403 |
+
+## 14. Phase 7A: role AND permission, tenantless principals, notification recipients (`71` §2, `77`)
+
+| Rule | After Phase 7A | Approval | Tests |
+|---|---|---|---|
+| Role + permission on one route | Both are required: the role must be listed **and** the permission held (`requirementSatisfied`, `auth/tenant-authority.ts`; used by `RolesGuard`, the document policy, dashboard figures and in-service checks) | BD-07 (1.4) | `P7A-BD07-*`, `BD07-PERMISSION-REVOKE` |
+| `System Admin` role name | Satisfies no permission by itself. Revoking a permission from the role takes effect for every holder at the next request | BD-07 | `P7A-BD07-SYSADMIN-NO-BYPASS-01` |
+| Unlisted role holding the permission | Refused | BD-07 | `P7A-BD07-PERMISSION-WITHOUT-ROLE-01`, `-UNLISTED-ROLE-01` |
+| Tenantless non-platform principal | 403 `TENANT.ASSOCIATION_REQUIRED` on company functions (`@Public` / `@TenantIndependent` routes excepted). A missing scope is never read as unrestricted | BD-45 (1.6) | `P7A-BD45-TENANTLESS-01` |
+| Legacy unlinked accounts and agencies | Read-only report (`scripts/security/legacy-unlinked-inventory.mjs`). Nothing is linked, moved or deleted | BD-45 | `P7A-BD45-INVENTORY-01` |
+| Company-data notifications | Current members holding the permission in that company only. No blanket platform access | BD-08 (1.5) | `P7A-BD08-SEND-ALL-01` |
+| `finance:bulk-create` | Explicit grant only, for every actor including System Admin. Never granted or removed by seed or sync | 1.7 | `P7A-REV074-SYSADMIN-BULK-01` |
+| Platform-wide settings (global transaction / work-history types, stage templates, vehicle lists, contract document types, announcements) | Tenant roles, tenant System Admin included, are refused. A platform operator is needed | P7A E3 | `P7A-E3-*` (62) |
+| Membership administration (`/tenants/:id/memberships`) | **Unchanged, PENDING (#42):** PlatformAdmin SUPER, or a session role named `System Admin` in that tenant. No permission is checked | — | `P7A-E3-TENANT-MEMBERS-01` (body only) |
+
+**Default grants.** The stricter rule exposes 252 (route × role) pairs where a route lists a role that the default sync does not grant the route's permission. Each fails closed. Among them are the self-service profile, preferences and photo routes for Compliance Officer, Recruiter, Finance, Read Only and Agency User. The full list is `evidence/phase7a/authz/default-role-grant-gaps.md`. The decision is PENDING (`08`). Nothing was granted.
+
+**Route inventory.** `backend/scripts/security/route-authorization-inventory.mjs` lists 449 routes with their roles, permission and platform requirement. It is read-only.

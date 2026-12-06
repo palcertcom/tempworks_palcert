@@ -395,3 +395,25 @@ These criteria apply to every release of Software 2 work, from the first Phase 1
 7. **New findings default to blocking.** A defect found during implementation is registered here and in the suite before release. It is classified by these rules, not by convenience.
 8. **Schema changes** (any phase) are released only after the migration has been applied to a production-shaped fixture (Mode B, `09` §2.2), and the suite has run on it. MIG-01 and MIG-02 (`10` §6) must not be made worse.
 
+
+### Phase 7A status (`68` – `77`)
+
+| Item | Status after Phase 7A | Change | Evidence |
+|---|---|---|---|
+| **RR-01** (DR restore wrote `public-read`) | **CLOSED_IN_CODE (VERIFIED_LOCALLY)**; real provider / CDN behaviour OPERATIONALLY_PENDING | The ACL comes from the storage policy and is verified after each write; backups are private; extraction is safe | `70`; drill C1 – C10; gate step 13 |
+| **L-1** (start-up DDL, `migrate deploy` in the entrypoint) | **CLOSED_IN_CODE (VERIFIED_LOCALLY)** | No DDL at start-up; a read-only readiness check refuses a mismatched schema; no bypass | `69` §2.5; container test 40 / 40 |
+| **L-2** (no production-capable migration tool) | **CLOSED_IN_CODE (VERIFIED_LOCALLY)**; production use needs its own authorization | `release-migrate` with advisory lock, manifest, checksums and evidence | `69` §2.4; 50 / 50 |
+| **MIG-01** | **CLOSED_IN_CODE (VERIFIED_LOCALLY)**; the actual production history is unknown → Phase 7B | Baseline B0 plus a consolidated release migration; applied migrations untouched | `69` |
+| REV-072 – REV-075, REV-077 (financial integrity) | **CLOSED_IN_CODE (VERIFIED_LOCALLY)** | `71` §3, `64` §15 | test 60 |
+| REV-076 (delivery revalidation) | **CLOSED_IN_CODE (VERIFIED_LOCALLY)** | `56` §11 | test 61 |
+| BD-07 (role AND permission) | **CLOSED_IN_CODE (VERIFIED_LOCALLY)** | `71` §2.1 | test 60, 08 |
+| BD-08 (notification recipients) | **CLOSED_IN_CODE (VERIFIED_LOCALLY)** | `71` §2.3 | test 61 |
+| BD-45 (tenantless principals) | **CLOSED_IN_CODE (VERIFIED_LOCALLY)**; production report → Phase 7B | `71` §2.2 | test 60 |
+| BD-14 (dependencies) | **PARTIALLY_REMEDIATED**: 0 critical. The 2 remaining high (adm-zip, tmp dev-only) are not reachable from a request; their majors need separate approval | `71` §1 | gate step 15 |
+| #42 (membership grants by role name) | **OPEN — PENDING decision** | Unchanged; recorded | `71` §2.4 |
+| Default-role grant gaps under BD-07 | **OPEN — PENDING decision** (fails closed; functional impact, including self-service routes for five roles) | Nothing granted | `evidence/phase7a/authz/default-role-grant-gaps.md` |
+| Unvalidated mutation bodies (E3) | **CLOSED_IN_CODE (VERIFIED_LOCALLY)**: 47 reviewed; three global settings now platform-only | `72` §3 | test 62, gate step 7 |
+| SEC-16 (historical public objects) | **OPERATIONALLY_PENDING**: conversion and provider / CDN verification | unchanged | `74` items 19 – 21 |
+| BD-02, BD-09, BD-44 | **PENDING decisions / operational** | unchanged | `74` items 8, 9, 14 |
+
+Zero XFAIL, a green build and a passing subset are not release readiness. The release blocker register and the go / no-go matrix are in `76`.

@@ -239,6 +239,35 @@ Only the rows whose status changed or was strengthened are listed. A requirement
 
 Totals after Phase 6: **24 VERIFIED** (TW-001 – TW-023 and TW-026; several for the approved scope only or with local-only migration validation, as stated) and **2 OPERATIONALLY_PENDING** (TW-024, TW-025). This is a development result, not production readiness: the production migrations, the release gates (`36` §11) and final operational validation remain.
 
+### Phase 7A status update (engineering release readiness; `68` – `77`)
+
+Phase 7A added no new features. It closed the engineering release blockers under the nine approvals of 2026-12-05 (`77`) and re-accepted every requirement against its original request. The authoritative final record is **`73`**. It gives, for every requirement:
+- the original request;
+- the approved scope;
+- the implemented behaviour;
+- source paths;
+- HTTP, security, browser and migration evidence;
+- limitations, pending decisions and operational prerequisites.
+
+Phase 7A uses its own status vocabulary: VERIFIED_LOCALLY, IMPLEMENTED, PARTIALLY_REMEDIATED, BLOCKED, OPERATIONALLY_PENDING.
+
+| Change in Phase 7A | Requirements affected |
+|---|---|
+| P7-FINANCE-PERMISSION / P7-FINANCE-SCOPE (1.7, 1.8): explicit `finance:bulk-create` for every actor; every employee transaction payroll-affecting; bonuses and lock-exempt types excluded | TW-026 (no bonus support is claimed) |
+| REV-072 – REV-075, REV-077: lock, decimal, token and actor-revalidation corrections | TW-026 |
+| REV-076: expiry reminders revalidated at delivery; legacy deferral adopted once | TW-021, TW-022, TW-023 |
+| BD-07, BD-08, BD-45 (1.4 – 1.6) | TW-024, TW-025 (isolation matrix `73` §3) |
+| NC-07 controlled 409 | TW-006 |
+| MIG-01 / L-1 / L-2 (1.2): every feature migration is installed by `release-migrate` and verified at start-up | TW-005, 006, 017, 019 – 023, 026 |
+| RR-01 secure restore | TW-025 (restored confidential files) |
+
+**Totals after Phase 7A (`73` §1):**
+- **26 / 26 VERIFIED_LOCALLY** for their approved scope.
+- Twelve of them have parts outside the approved scope. Two of those parts are BLOCKED on pending decisions: TW-008 retention, TW-016 reopening.
+- **26 / 26 OPERATIONALLY_PENDING** for release.
+
+TW-024 and TW-025 remain OPERATIONALLY_PENDING. The KLC report of TW-025 is not claimed to be operationally resolved. VERIFIED_LOCALLY is not production readiness.
+
 ## Part B — Detailed traceability records
 
 ### TW-001 — Fix Document Search

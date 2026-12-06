@@ -191,3 +191,21 @@ The former decision probe `BD42-ATT-BULK-UPSERT` (OBSERVED) is replaced by three
 
 - **Individual finance writes and actor revalidation.** The bulk batch re-validates the actor (active user, membership, tenant, `finance:bulk-create`) inside its transaction (`revalidateActorInTx`). The individual finance paths (create, update, delete, deductions) take the same payroll-lock advisory keys and re-check the locks inside their transaction (BD-41-C, §8), but they do **not** re-validate the caller's account and authority inside the transaction; they rely on the request-time guard. A permission or membership revoked in the instant between the guard and the commit is therefore not re-checked on those paths. This is the pre-existing behaviour of the individual paths; it is listed for Phase 7 review (`67`).
 - Bonus transactions remain a pending decision (§1, §12).
+
+## 15. Phase 7A changes (approvals 1.1, 1.7 P7-FINANCE-PERMISSION, 1.8 P7-FINANCE-SCOPE; `77`, `71` §3)
+
+Where this section differs from earlier sections, this section applies.
+
+| Topic | Rule after Phase 7A |
+|---|---|
+| Permission (REV-074, 1.7) | Preview, confirmation and replay require **`finance:bulk-create` explicitly from every actor, the company System Admin included**. The role name grants nothing. The seed and the permission sync (`prisma/sync-permissions.ts`, `EXPLICIT_ONLY_PERMISSIONS`) neither grant nor remove it: only an explicit grant (Roles UI) gives it. Production grants need their own approval and are not made by any tool |
+| Scope (1.8) | Bulk transactions for the transaction types the current financial model supports. **Every current employee transaction is payroll-affecting** and is checked against the payroll locks. Bonuses owed to the employee and any lock-exempt types are **not** supported: they are deferred to separate development. The dialog says so in all six languages |
+| Preview token (REV-075) | `p2.<exp>.<factsHash>.<HMAC>`, signed with `FINANCE_PREVIEW_SECRET` (required in production, distinct from the JWT secrets), bound to actor, tenant, session, membership, request hash and facts hash. A different request → 409 `FINANCE.BULK_PREVIEW_INVALID`; changed facts (employees, lifecycle, locks, type, currency) → `FINANCE.BULK_PREVIEW_STALE`; a non-p2 token → 400; replay only by the same actor |
+| Actor revalidation (REV-077) | Membership, role and permission of the confirming actor are re-read on the transaction's own connection before any write; a change since the preview → `AUTH.CAPABILITY_REVOKED`, nothing written |
+| Individual financial writes (REV-072) | One transaction and one lock order for create, update, status change, deletion, deductions and recycle-bin restore: record row `FOR UPDATE` → employee row `FOR SHARE` → tenant-month then employee-month advisory keys → data rows. The payroll locks of the **old and the new** month are checked; a missing or invalid date is refused (`FINANCE.DATE_REQUIRED` / `FINANCE.INVALID_DATE`), never read as "no lock" |
+| Deductions (REV-073) | Row lock, exact `numeric(10,2)` arithmetic (no floating point; more than two decimals refused); the audit entry in the same transaction; the notification after commit |
+| Disabled types | A disabled configured transaction type is refused and never returns through the built-in default list (`P7A-REV075-DISABLED-TYPE-01`) |
+
+**Tests.** `60-phase7a-authz-finance` (`P7A-REV072..077-*`, `P7A-REV074-SYSADMIN-BULK-01`); browser P6BR-10..14, P6BR-17 (explicit temporary grant), P7ABR-04, P7ABR-05.
+
+**Still pending (not approved):** bonus and payroll-exempt types (deferred by 1.8); CSV bulk import; historical global payroll locks (BD-41 remainder); an aggregate batch notification; the production migration `saas_twp6_5_financial_batches` and the production grants of `finance:bulk-create`.

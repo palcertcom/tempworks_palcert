@@ -1,0 +1,120 @@
+# 72 — Phase 7A: Acceptance and Regression Results
+
+
+> **DRAFT — final results pending.** The final security-suite, restore-drill, negative-control, browser (phases 3 – 5) and GitHub Actions runs were still executing when this version was committed. Empty result cells are filled in by the next commit; nothing here is a result yet.
+**Phase:** 7A — Authorized Engineering Release Readiness (engineering only; authorization date 2026-12-05).
+**Code under test:** branch `claude/tempworks-software2-improvements`. The application source is final at `6fe3a5c`; later commits change only tests, the gate driver and docs (`0610e4c`, `734dd6a`, `4b604b6`).
+**Evidence:** `evidence/phase7a/` (sanitized: local paths shown as `<repo>`, `<work>`, `<tmp>`); screenshots in `screenshots/phase7a/`.
+**Environment:**
+- local, disposable PostgreSQL clusters;
+- synthetic data;
+- egress guard;
+- no production system, database, bucket, credential or e-mail transport.
+
+Every number below comes from a run on the final code unless the row says otherwise. Failed runs are listed with the successful ones.
+
+## 1. Summary
+
+<!-- FINAL-SUMMARY -->
+
+## 2. E1 static checks and E2 type checks (P7-QUALITY-GATE, 1.9)
+
+| Check | Before Phase 7A | After | Evidence |
+|---|---|---|---|
+| Static check scripts (root `package.json`) | 8 failing | **27 / 27 PASS** (26 package scripts + the API error localization check) | gate step 6, `evidence/phase7a/gate/` |
+| Backend type check (`tsc --noEmit`, TypeScript 5.9.3) | 0 errors | **0 errors** | gate step 2 |
+| Frontend full type check (whole `src/`, no exclusions, no suppressions) | 155 errors (no full check existed) | **0 errors** on the pinned 5.9.3 | gate step 4 |
+| Frontend production build | OK | **OK** | gate step 5 |
+
+**E1 (`ee0fb36`).** The code was fixed wherever a check's invariant was really violated:
+- six notification events had no text in any language;
+- 32 `settings.directZip` keys were missing in four languages;
+- agency pickers offered other tenants' agencies to platform users;
+- the top bar had no permission-gated settings link.
+
+Assertions were retargeted only where the source had moved. In those cases the invariant was kept, and strengthened where possible (`68` E1).
+
+**E2 (`634ca11`).** The full type check exposed six behaviour bugs, which were fixed:
+- blank dates in the PDF exports;
+- the workflow flag toggle never worked from the stage details page;
+- destructive confirmations rendered as neutral;
+- a DOM `indeterminate` misuse;
+- the emergency contact review read non-existent fields;
+- a wrong mock document type id.
+
+**Gate driver defects found by the final run (`4b604b6`):**
+- frontend-tsc used `npx tsc`, which downloaded TypeScript 6.x and failed with TS5101;
+- the function steps could not run under `timeout` (exit 127).
+
+Both are fixed. The failed run is kept: `evidence/phase7a/gate/failed-run-1-light-steps.md`.
+
+## 3. E3 unvalidated mutation bodies
+
+- **Review.** All 47 inventoried bodies were reassessed: 9 UNSAFE, 28 weak validation, 7 safe without a test, 3 safe with evidence. Each is now type- and range-checked before any write or side effect (`bf773cd`, shared guards in `common/validation/body-guards.ts`; a 400 with a stable `VALIDATION.*` code and the field).
+- **Platform-only settings.** Three global configuration writes needed only a tenant permission: transaction types, work-history event types, and the contract document-type map. They now require a platform operator (`bb18911`).
+- **Guard.** The mutation-body guard requires a reviewed entry, with its finding, remediation and the security tests that show it, for every remaining unvalidated body. The tests must be in the manifest (`9e276f5`, gate step 7: **OK**).
+- **Tests.** `62-phase7a-mutation-bodies` has 19 tests. Each checks that malformed input gets a 400 naming the field, that an unauthorized principal is refused, that nothing is written (checked in the database) and that a positive control succeeds.
+- **Self-found defect S5.** Two new tests first used principals without the needed grant; they were corrected (`68` §2).
+
+## 4. E4 runner integrity
+
+A run is never reported as successful when it is incomplete (`b63ee81`). The runner fails on:
+- skipped, todo or cancelled tests;
+- failed subtests;
+- a missing `node --test` summary;
+- a self-test step with any skipped test;
+- a failed or unreported cleanup.
+
+The evidence of earlier runs is moved to `evidence/history/<start>-exit<code>` instead of being deleted. Self-tests cover each problem code with fake suites that exit 0 under node.
+
+## 5. E5 negative controls
+
+<!-- NC-FINAL -->
+
+**Earlier runs (kept, not counted).** `evidence/phase7a/negative-controls/earlier-runs/README.md`:
+- probe NC-03B / NC-04: CAUGHT;
+- the SIGTERM disposal test;
+- the first full run: **INVALID**. NC-08/09/10 were reported NOT_CAUGHT without executing the mutation. This was defect S1, fixed by `e2661b0`;
+- probe NC-08/09/10 after the fix: CAUGHT.
+
+**NC-07 (`e9f0a33`).** The database CHECK rejection is translated into 409 `CONTRACT.TERMINATION_DOCUMENT_CONFLICT`. The control requires that controlled response, so an HTTP 500 is never counted as a catch. The database invariant is tested on its own (`P7A-NC07-DB-CHECK-01`: INSERT and UPDATE refused with 23514 inside rolled-back transactions, plus positive controls).
+
+## 6. Legacy harnesses on the release-installed schema
+
+The 22 legacy harnesses run on a schema installed **only** by `release-migrate install`, then `seed` and `seed:dummy`, a template database, and each harness on a fresh copy. Each one must exit 0 and print a complete N/N PASS line.
+
+| Run | Result | Evidence |
+|---|---|---|
+| Failed run 1 | `seed:dummy` failed with `42P10`: the employee upsert by e-mail needs the global unique index that `saas_phase34` dropped (S2) | `evidence/phase7a/legacy-harnesses/failed-run-1-seed-42P10/` |
+| Failed run 2 | `phase263-workflow-config-isolation` case 19: the E3 body checks in `updateWorkflow` preceded the scope lookup (S3) | `…/failed-run-2-phase263/` |
+| **Final** (after `6fe3a5c`) | **22 / 22 harnesses PASS**, each with its own per-case report | `…/final-22of22/` (`summary.txt`, `reports/`) |
+
+## 7. Browser acceptance (Playwright, synthetic fixture, gate step 12)
+
+Each suite runs on its own fresh fixture (`test/browser/run-acceptance.mjs`).
+
+<!-- BROWSER-FINAL -->
+
+**Failed run 1 (kept).** Phase 7A: 4 / 5. P7ABR-04 queried a non-existent column (S6). Phase 6: 16 / 17. P6BR-17 found no bulk button, because the System Admin no longer holds `finance:bulk-create` implicitly (S4, approval 1.7). Both were fixed in `0610e4c`: the query was corrected, and P6BR-17 uses the same explicit temporary grant as P6BR-10..13. P6BR-14 still proves the action is absent without the grant. Evidence: `evidence/phase7a/browser/failed-run-1/`.
+
+**Observation (pre-existing, not fixed).** The Finance Transaction Types settings page is not translated: header, description, KPI labels and the types card. All five non-English locales hold the English text, and one description is hard-coded in `TransactionTypesSettings.tsx`. This is unchanged since the baseline `63527e88` (screenshot `p7a-05-ar-transaction-types.png`: RTL layout, English text). The i18n static checks compare keys, not translated values, so they do not detect it. It is recorded as a known limitation (`76`).
+
+## 8. Migrations, start-up safety and restore
+
+| Check | Result | Evidence |
+|---|---|---|
+| Migration paths (fresh install, upgrade from each supported base, refusals) | 50 / 50 | `migration-paths-validation.json` (`69`) |
+| Canonical schema tests | PASS | `check-canonical-tests.tap`; final run in gate step 11 |
+| Schema-only release install / verify / status / re-install refused | PASS | `migrations-schema-only/` |
+| Baseline B0 reproducibility | identical hashes | `baseline-repro.log`, `baseline-verify.log` |
+| Start-up safety in the container (no DDL, refusal on mismatch) | 40 / 40 | `startup-safety-container.json` |
+| Guarded executor self-test | 157 / 157 | `guarded-executor-selftest.json` |
+| Secure restore drill C1 – C10 | <!-- DRILL-FINAL --> | `secure-restore-drill.json` (`70`) |
+
+## 9. Dependencies (BD-14)
+
+Gate step 15: **OK, no undocumented advisory**. Frontend: 0. Backend runtime: 17 (0 critical, 1 high, not reachable). Before/after audit JSON: `evidence/phase7a/dependency-audit/` (`71` §1).
+
+## 10. CI (E6)
+
+<!-- CI-FINAL -->
