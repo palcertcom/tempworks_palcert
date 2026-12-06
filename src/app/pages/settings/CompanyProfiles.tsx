@@ -10,7 +10,8 @@ import { Label } from '../../components/ui/label';
 import { Textarea } from '../../components/ui/textarea';
 import { Badge } from '../../components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../../components/ui/dialog';
-import { companyProfilesApi, type CompanyExportProfile } from '../../services/api';
+import { companyProfilesApi, getCurrentUser, type CompanyExportProfile } from '../../services/api';
+import { usePermissions } from '../../hooks/usePermissions';
 import { SuperUserTenantField, isSuperUser } from '../../components/ui/super-user-tenant-field';
 import { TenantFilterSelect } from '../../components/ui/tenant-filter-select';
 import { useSuperUserTenantFilter } from '../../hooks/useSuperUserTenantFilter';
@@ -30,6 +31,14 @@ export function CompanyProfiles() {
   const [edit, setEdit] = useState<Partial<CompanyExportProfile> | null>(null);
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<CompanyExportProfile | null>(null);
+  // Phase 7A-RBAC (R-04): managing company profiles is the company
+  // administrator's, with company-profiles:create / update / delete; HR,
+  // Compliance and Finance read them. The server enforces the same.
+  const { can } = usePermissions();
+  const isCompanyAdmin = getCurrentUser()?.role === 'System Admin';
+  const canCreateProfile = isCompanyAdmin && can('company-profiles', 'create');
+  const canUpdateProfile = isCompanyAdmin && can('company-profiles', 'update');
+  const canDeleteProfile = isCompanyAdmin && can('company-profiles', 'delete');
 
   const refresh = async () => {
     setLoading(true);
@@ -99,10 +108,12 @@ export function CompanyProfiles() {
         {tenant.isPlatformSuper && (
           <TenantFilterSelect value={tenant.tenantFilter} onChange={tenant.setTenantFilter} options={tenant.tenantOptions} />
         )}
-        <Button onClick={() => setEdit({ ...EMPTY })}>
-          <Plus className="w-4 h-4 me-1" />
-          New Profile
-        </Button>
+        {canCreateProfile && (
+          <Button onClick={() => setEdit({ ...EMPTY })} data-testid="company-profile-new">
+            <Plus className="w-4 h-4 me-1" />
+            New Profile
+          </Button>
+        )}
       </div>
 
       <Card>
@@ -155,18 +166,22 @@ export function CompanyProfiles() {
                       </p>
                     )}
                   </div>
-                  <Button variant="ghost" size="sm" onClick={() => setEdit({ ...p })}>
-                    <Pencil className="w-3.5 h-3.5 me-1" />
-                    Edit
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setDeleteTarget(p)}
-                    className="text-red-500 hover:text-red-700 hover:bg-red-50"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </Button>
+                  {canUpdateProfile && (
+                    <Button variant="ghost" size="sm" onClick={() => setEdit({ ...p })}>
+                      <Pencil className="w-3.5 h-3.5 me-1" />
+                      Edit
+                    </Button>
+                  )}
+                  {canDeleteProfile && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setDeleteTarget(p)}
+                      className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  )}
                 </div>
               ))}
             </div>

@@ -113,7 +113,13 @@
     "SYSTEM_ADMIN_ONLY_DELETE": "Only System Admins can delete System Admin users.",
     "PROFILE_LOCKED_EDIT": "This user has been approved by Tempworks. Ask a System Administrator to enable edits for this user.",
     "PROFILE_LOCKED_DELETE": "This user has been approved by Tempworks. Ask a System Administrator to enable deletion for this user.",
-    "PERMISSION_OVERRIDE_NOT_FOUND": "Permission override not found."
+    "PERMISSION_OVERRIDE_NOT_FOUND": "Permission override not found.",
+    "AGENCY_REQUIRED": "Выберите агентство, к которому относится новый пользователь.",
+    "IMPORT_ROW_FAILED": "Не удалось импортировать эту строку.",
+    "ROLE_INVALID": "Требуется действительная роль.",
+    "TARGET_TENANT_REQUIRED": "Выберите агентство (а значит, и компанию) нового пользователя.",
+    "TARGET_TENANT_UNRESOLVED": "Не удалось определить компанию нового пользователя, или она неактивна.",
+    "TENANT_CONFLICT": "Компания не соответствует выбранному агентству."
   },
   "applicant": {
     "NOT_FOUND": "Applicant not found.",
@@ -151,7 +157,8 @@
     "OWNER_NOT_FOUND": "Кандидат не найден.",
     "PUBLIC_SUBMIT_AGENCY_NOT_FOUND": "Эта ссылка для подачи заявки больше не действительна.",
     "PUBLIC_SUBMIT_NO_TENANT": "Эта ссылка для подачи заявки настроена неверно. Свяжитесь с агентством.",
-    "PUBLIC_SUBMIT_TENANT_MISMATCH": "Эта ссылка для подачи заявки настроена неверно. Свяжитесь с агентством."
+    "PUBLIC_SUBMIT_TENANT_MISMATCH": "Эта ссылка для подачи заявки настроена неверно. Свяжитесь с агентством.",
+    "DELETE_REQUEST_SELF_REVIEW": "Вы не можете рассматривать запрос на удаление, который отправили сами."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -286,7 +293,11 @@
     "SLUG_IMMUTABLE_BELOW_SUPER": "Изменить адрес организации может только главный администратор платформы.",
     "SLUG_INVALID": "Адрес организации может содержать только строчные латинские буквы, цифры и дефисы.",
     "SLUG_TAKEN": "Этот адрес организации уже занят.",
-    "SUPER_REVOKE_REQUIRES_SUPER": "Отозвать права главного администратора может только главный администратор платформы."
+    "SUPER_REVOKE_REQUIRES_SUPER": "Отозвать права главного администратора может только главный администратор платформы.",
+    "LAST_ADMINISTRATOR": "В компании должен остаться хотя бы один активный системный администратор.",
+    "ROLE_ASSIGNMENT_FORBIDDEN": "Вам не разрешено назначать эту роль.",
+    "SELF_MODIFICATION_FORBIDDEN": "Вы не можете изменить собственное членство или роль.",
+    "SUPER_ROLE_CHANGE_REQUIRES_SUPER": "Изменить этого участника может только суперадминистратор платформы."
   },
   "image": {
     "NOT_FOUND": "Изображение недоступно."
@@ -452,5 +463,8 @@
     "RECORD_NOT_FOUND": "Финансовая запись не найдена.",
     "DEDUCTION_AMOUNT_INVALID": "Введите сумму удержания больше нуля, не более двух знаков после запятой.",
     "DEDUCTION_EXCEEDS_DISBURSED": "Удержания превысят выплаченную сумму ({{disbursed}}). Остаток: {{remaining}}."
+  },
+  "recycle_bin": {
+    "ORIGINAL_RECORD_FORBIDDEN": "У вас нет прав на восстановление записей этого типа."
   }
 }

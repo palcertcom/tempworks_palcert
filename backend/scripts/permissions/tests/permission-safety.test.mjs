@@ -131,7 +131,7 @@ test('A7-4/5/6/7 reconciliation is read-only: custom grants and revocations surv
   const db = copyOf(TPL_FI);
   // Recorded custom grant + recorded revocation through an approved change set (P5).
   const { a } = await draftAndApply(db, 'cs-custom-and-revoke', [
-    { operation: 'GRANT', role: { name: 'Recruiter' }, permission: { name: 'workflow:create' } },
+    { operation: 'GRANT', role: { name: 'Recruiter' }, permission: { name: 'finance:read' } },
     { operation: 'REVOKE', role: { name: 'HR Manager' }, permission: { name: 'logs:read' } },
   ]);
   assert.equal(a.outcome, 'OK', JSON.stringify(a.refusal));
@@ -142,7 +142,7 @@ test('A7-4/5/6/7 reconciliation is read-only: custom grants and revocations surv
   assert.equal(rep.outcome, 'OK', JSON.stringify(rep.refusal));
   assert.equal(await withDb(db, stateHash), before, 'A7-7: the report changed the database');
   const role = (name) => rep.result.roles.find((r) => r.name === name);
-  assert.deepEqual(role('Recruiter').extraGrants.recordedCustomGrant.map((x) => x.permission), ['workflow:create']);
+  assert.deepEqual(role('Recruiter').extraGrants.recordedCustomGrant.map((x) => x.permission), ['finance:read']);
   assert.deepEqual(role('HR Manager').missingDefaults.recordedRevocation.map((x) => x.permission), ['logs:read']);
   assert.deepEqual(role('Compliance Officer').missingDefaults.unknownHistory, ['reports:read']);
   assert.deepEqual(role('Finance').extraGrants.unknownOrigin, ['vehicles:read']);
@@ -156,7 +156,7 @@ test('A7-4/5/6/7 reconciliation is read-only: custom grants and revocations surv
   const seed = tsNode('prisma/seed.ts', db);
   assert.equal(seed.status, 0, seed.stderr.slice(-2000));
   await withDb(db, async (c) => {
-    assert.ok((await grantsOf(c, 'Recruiter')).includes('workflow:create'), 'A7-4: custom grant removed');
+    assert.ok((await grantsOf(c, 'Recruiter')).includes('finance:read'), 'A7-4: custom grant removed');
     assert.ok(!(await grantsOf(c, 'HR Manager')).includes('logs:read'), 'A7-5: recorded revocation restored');
     assert.ok(!(await grantsOf(c, 'Compliance Officer')).includes('reports:read'), 'A7-6: unknown absence restored');
     assert.ok((await grantsOf(c, 'Finance')).includes('vehicles:read'), 'unknown-origin extra grant removed');
@@ -167,7 +167,7 @@ test('A7-8 an apply without an approved, checksummed change set is refused', asy
   const db = copyOf(TPL_FI);
   const before = await withDb(db, stateHash);
   assert.equal((await admin(db, { command: 'apply' })).refusal?.code, 'CHANGE_SET_REQUIRED');
-  const d = await admin(db, { command: 'draft', id: 'cs-no-checksum', approvalRef: 'TEST', entries: [{ operation: 'GRANT', role: { name: 'Recruiter' }, permission: { name: 'workflow:create' } }] });
+  const d = await admin(db, { command: 'draft', id: 'cs-no-checksum', approvalRef: 'TEST', entries: [{ operation: 'GRANT', role: { name: 'Recruiter' }, permission: { name: 'finance:read' } }] });
   assert.equal((await admin(db, { command: 'apply', changeSet: d.result })).refusal?.code, 'CHANGE_SET_CHECKSUM_MISMATCH');
   const noRef = { ...d.result, approvalRef: '' };
   assert.equal((await admin(db, { command: 'apply', changeSet: noRef, checksum: core.changeSetChecksum(noRef) })).refusal?.code, 'CHANGE_SET_INVALID');
@@ -179,7 +179,7 @@ test('A7-8 an apply without an approved, checksummed change set is refused', asy
 
 test('A7-9 stale, repeated or foreign change sets are refused', async () => {
   const db = copyOf(TPL_FI);
-  const d = await admin(db, { command: 'draft', id: 'cs-stale', approvalRef: 'TEST', entries: [{ operation: 'GRANT', role: { name: 'Recruiter' }, permission: { name: 'workflow:create' } }] });
+  const d = await admin(db, { command: 'draft', id: 'cs-stale', approvalRef: 'TEST', entries: [{ operation: 'GRANT', role: { name: 'Recruiter' }, permission: { name: 'finance:read' } }] });
   // The affected role changes after review → the fingerprint differs.
   await withDb(db, (c) => rawGrant(c, 'Recruiter', 'vehicles:read', 'GRANT'));
   const before = await withDb(db, stateHash);
@@ -205,7 +205,7 @@ test('A7-9 stale, repeated or foreign change sets are refused', async () => {
 test('A7-10 an injected failure mid-apply rolls back the complete change set', async () => {
   const db = copyOf(TPL_FI);
   const d = await admin(db, { command: 'draft', id: 'cs-fault', approvalRef: 'TEST', entries: [
-    { operation: 'GRANT', role: { name: 'Recruiter' }, permission: { name: 'workflow:create' } },
+    { operation: 'GRANT', role: { name: 'Recruiter' }, permission: { name: 'finance:read' } },
     { operation: 'REVOKE', role: { name: 'HR Manager' }, permission: { name: 'logs:read' } },
     { operation: 'GRANT', role: { name: 'Finance' }, permission: { name: 'vehicles:read' } },
   ] });
@@ -291,7 +291,7 @@ test('A7-12 concurrent Roles UI edits (real RolesService) and change sets stay c
 
 test('A7-15 legacy unsafe commands cannot reset established grants', async () => {
   const db = copyOf(TPL_FI);
-  await draftAndApply(db, 'cs-legacy', [{ operation: 'REVOKE', role: { name: 'HR Manager' }, permission: { name: 'logs:read' } }, { operation: 'GRANT', role: { name: 'Recruiter' }, permission: { name: 'workflow:create' } }]);
+  await draftAndApply(db, 'cs-legacy', [{ operation: 'REVOKE', role: { name: 'HR Manager' }, permission: { name: 'logs:read' } }, { operation: 'GRANT', role: { name: 'Recruiter' }, permission: { name: 'finance:read' } }]);
   await withDb(db, (c) => rawGrant(c, 'Finance', 'logs:read', 'REVOKE'));
   const before = await withDb(db, stateHash);
   const results = {
@@ -375,7 +375,7 @@ test('A7-history the history table rejects inconsistent rows and is never a tena
 
 test('A7-NC negative control: the pre-D-07 sync (git 9779e19) DOES reset grants — the checks above would catch a regression', async () => {
   const db = copyOf(TPL_FI);
-  await draftAndApply(db, 'cs-nc', [{ operation: 'REVOKE', role: { name: 'HR Manager' }, permission: { name: 'logs:read' } }, { operation: 'GRANT', role: { name: 'Recruiter' }, permission: { name: 'workflow:create' } }]);
+  await draftAndApply(db, 'cs-nc', [{ operation: 'REVOKE', role: { name: 'HR Manager' }, permission: { name: 'logs:read' } }, { operation: 'GRANT', role: { name: 'Recruiter' }, permission: { name: 'finance:read' } }]);
   const old = spawnSync('git', ['-C', BACKEND, 'show', '9779e19:backend/prisma/sync-permissions.ts'], { encoding: 'utf8' });
   assert.equal(old.status, 0, old.stderr);
   const f = join(scratch, 'old-sync-permissions.ts');
@@ -386,8 +386,55 @@ test('A7-NC negative control: the pre-D-07 sync (git 9779e19) DOES reset grants 
   assert.equal(r.status, 0, r.stderr.slice(-1500));
   await withDb(db, async (c) => {
     assert.ok((await grantsOf(c, 'HR Manager')).includes('logs:read'), 'old sync did not restore the revocation (NC ineffective)');
-    assert.ok(!(await grantsOf(c, 'Recruiter')).includes('workflow:create'), 'old sync did not remove the custom grant (NC ineffective)');
+    assert.ok(!(await grantsOf(c, 'Recruiter')).includes('finance:read'), 'old sync did not remove the custom grant (NC ineffective)');
     // ...and it recorded neither change: the history still ends in the revocation.
     assert.equal(await count(c, `SELECT count(*)::int n FROM role_permission_changes`), histBefore);
   });
+});
+
+// ── Phase 7A-RBAC Package D — R-11 / D-02 catalog invariants ───────────────
+test('R-11 Read Only defaults are exactly the reviewed allowlist; excluded modules and non-read permissions are refused', () => {
+  const clone = () => JSON.parse(JSON.stringify(catalog));
+  const refusal = (c) => { try { core.validateCatalog(c); return null; } catch (e) { return e.code ?? e.message; } };
+  assert.equal(refusal(clone()), null, 'the shipped catalog must validate');
+  const ro = (c) => c.roles.find((r) => r.name === 'Read Only');
+  // A new :read permission does not reach Read Only by itself...
+  const added = clone();
+  added.permissions.push({ name: 'widgets:read', module: 'widgets', action: 'read', description: 'test' });
+  assert.equal(refusal(added), null);
+  assert.ok(!ro(added).permissions.includes('widgets:read'));
+  // ...and a role edit that adds it without the reviewed allowlist is refused.
+  const sneaked = clone(); sneaked.permissions.push({ name: 'widgets:read', module: 'widgets', action: 'read', description: 'test' });
+  ro(sneaked).permissions.push('widgets:read');
+  assert.equal(refusal(sneaked), 'CATALOG_INVALID');
+  // Excluded modules can never be in the allowlist (finance, audit logs, users, roles, settings, recycle bin).
+  for (const p of ['finance:read', 'logs:read', 'users:read', 'roles:read', 'settings:read', 'recycle-bin:read']) {
+    const bad = clone(); bad.readOnlyAllowlist.push(p); ro(bad).permissions.push(p);
+    assert.equal(refusal(bad), 'CATALOG_INVALID', `${p} accepted for Read Only`);
+  }
+  // Only :read permissions.
+  const write = clone(); write.readOnlyAllowlist.push('employees:create'); ro(write).permissions.push('employees:create');
+  assert.equal(refusal(write), 'CATALOG_INVALID');
+  // A missing allowlist is refused.
+  const none = clone(); delete none.readOnlyAllowlist;
+  assert.equal(refusal(none), 'CATALOG_INVALID');
+});
+
+const preRbac = JSON.parse(readFileSync(new URL('../../../prisma/permissions/permission-catalog.pre-rbac.json', import.meta.url), 'utf8'));
+test('D-02 final matrix: explicit-only permissions are in no default role; every non-legacy default grant carries an approval reference', () => {
+  for (const r of catalog.roles) {
+    for (const p of r.permissions) assert.ok(!(catalog.explicitOnly ?? []).includes(p), `${r.name} holds explicit-only ${p} by default`);
+  }
+  assert.ok(catalog.explicitOnly.includes('attendance:lock'));
+  assert.ok(catalog.explicitOnly.includes('finance:bulk-create'));
+  for (const [k, v] of Object.entries(catalog.approvals ?? {})) {
+    assert.match(k, /^[A-Za-z ]+\|[a-z-]+:[a-z-]+$/);
+    assert.ok(typeof v === 'string' && v.length > 0, `approval of ${k} is empty`);
+    // An approval names either an added grant (in the matrix now) or an
+    // approved removal (in the pre-RBAC defaults, no longer in the matrix).
+    const [role, perm] = k.split('|');
+    const now = catalog.roles.find((r) => r.name === role)?.permissions.includes(perm);
+    const before = preRbac.roles.find((r) => r.name === role)?.permissions.includes(perm);
+    assert.ok(now !== before, `approval ${k} names neither an addition nor a removal`);
+  }
 });

@@ -83,7 +83,26 @@ function validateCatalog(c) {
     }
     if (new Set(r.permissions).size !== r.permissions.length) throw new PermissionRefusal('CATALOG_INVALID', { role: r.name, duplicateGrant: true });
   }
+  // Phase 7A-RBAC (R-11, approved 2026-12-06): Read Only defaults are an
+  // explicit, reviewed allowlist of business-module :read permissions — never
+  // "every :read". A permission added to the catalog later reaches Read Only
+  // only by a reviewed edit of BOTH the allowlist and the role. Finance, audit
+  // logs, user / role administration, settings, the recycle bin and tenant
+  // administration are never in it.
+  const allow = c.readOnlyAllowlist;
+  const ro = c.roles.find((r) => r.name === 'Read Only');
+  if (ro) {
+    if (!Array.isArray(allow)) throw new PermissionRefusal('CATALOG_INVALID', { readOnlyAllowlist: 'missing' });
+    for (const n of allow) {
+      if (!names.has(n) || !n.endsWith(':read')) throw new PermissionRefusal('CATALOG_INVALID', { readOnlyAllowlist: n });
+      if (READ_ONLY_EXCLUDED_MODULES.includes(n.split(':')[0])) throw new PermissionRefusal('CATALOG_INVALID', { readOnlyAllowlistExcluded: n });
+    }
+    const a = [...allow].sort().join(','), g = [...ro.permissions].sort().join(',');
+    if (a !== g) throw new PermissionRefusal('CATALOG_INVALID', { role: 'Read Only', notAllowlist: true });
+  }
 }
+/** R-11: modules whose permissions never become Read Only defaults. */
+const READ_ONLY_EXCLUDED_MODULES = ['finance', 'logs', 'users', 'roles', 'settings', 'recycle-bin', 'tenants', 'company-profiles'];
 
 // ── transaction helpers ──────────────────────────────────────────────────────
 async function inTx(c, fn, { readOnly = false } = {}) {

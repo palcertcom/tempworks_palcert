@@ -25,10 +25,13 @@ import { canReachTenantRecord, hasPlatformAuthority, platformLevelAtLeast, requi
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../common/storage/storage.service';
 import { imageNotFound, sendPersonalImage } from '../common/storage/personal-image';
+import { ApplicantTenantInterceptor } from './applicant-tenant.interceptor';
 
 @ApiTags('Applicants')
 @ApiBearerAuth('access-token')
 @UseGuards(JwtAuthGuard, RolesGuard)
+// Phase 7A-RBAC (BD-05): every /applicants/:id route is gated by the session tenant.
+@UseInterceptors(ApplicantTenantInterceptor)
 @Controller('applicants')
 export class ApplicantsController {
   constructor(
@@ -393,19 +396,21 @@ export class ApplicantsController {
     @Body() dto: { status: 'APPROVED' | 'REJECTED'; reviewNotes?: string },
     @CurrentUser() user: any,
   ) {
-    return this.applicantsService.reviewDeleteRequest(requestId, dto.status, dto.reviewNotes, user?.id);
+    return this.applicantsService.reviewDeleteRequest(requestId, dto?.status, dto?.reviewNotes, user);
   }
 
+  // Phase 7A-RBAC (R-10): submitting is its own permission. It never implies
+  // applicants:delete (direct deletion) or deciding a request.
   @Post(':id/delete-request')
   @Roles('Agency Manager', 'Agency User')
-  @RequirePermission('applicants:delete')
-  @ApiOperation({ summary: 'Submit a delete request for a candidate (agency users only)' })
+  @RequirePermission('applicants:request-delete')
+  @ApiOperation({ summary: 'Submit a delete request for a candidate of the caller\'s own agency (agency users only)' })
   @ApiParam({ name: 'id', description: 'Applicant UUID' })
   requestDelete(
     @Param('id') id: string,
     @Body('reason') reason: string,
-    @CurrentUser('id') requestedById: string,
+    @CurrentUser() user: any,
   ) {
-    return this.applicantsService.requestDelete(id, reason, requestedById);
+    return this.applicantsService.requestDelete(id, reason, user);
   }
 }

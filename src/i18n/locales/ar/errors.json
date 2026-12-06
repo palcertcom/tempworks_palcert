@@ -113,7 +113,13 @@
     "SYSTEM_ADMIN_ONLY_DELETE": "Only System Admins can delete System Admin users.",
     "PROFILE_LOCKED_EDIT": "This user has been approved by Tempworks. Ask a System Administrator to enable edits for this user.",
     "PROFILE_LOCKED_DELETE": "This user has been approved by Tempworks. Ask a System Administrator to enable deletion for this user.",
-    "PERMISSION_OVERRIDE_NOT_FOUND": "Permission override not found."
+    "PERMISSION_OVERRIDE_NOT_FOUND": "Permission override not found.",
+    "AGENCY_REQUIRED": "اختر الوكالة التي ينتمي إليها المستخدم الجديد.",
+    "IMPORT_ROW_FAILED": "تعذّر استيراد هذا الصف.",
+    "ROLE_INVALID": "يلزم اختيار دور صالح.",
+    "TARGET_TENANT_REQUIRED": "اختر الوكالة (وبالتالي الشركة) التي ينتمي إليها المستخدم الجديد.",
+    "TARGET_TENANT_UNRESOLVED": "تعذّر تحديد شركة المستخدم الجديد أو أنها غير نشطة.",
+    "TENANT_CONFLICT": "الشركة لا تطابق الوكالة المختارة."
   },
   "applicant": {
     "NOT_FOUND": "Applicant not found.",
@@ -151,7 +157,8 @@
     "OWNER_NOT_FOUND": "لم يتم العثور على المرشح.",
     "PUBLIC_SUBMIT_AGENCY_NOT_FOUND": "رابط التقديم هذا لم يعد صالحًا.",
     "PUBLIC_SUBMIT_NO_TENANT": "رابط التقديم هذا غير مُعدّ بشكل صحيح. يرجى التواصل مع الوكالة.",
-    "PUBLIC_SUBMIT_TENANT_MISMATCH": "رابط التقديم هذا غير مُعدّ بشكل صحيح. يرجى التواصل مع الوكالة."
+    "PUBLIC_SUBMIT_TENANT_MISMATCH": "رابط التقديم هذا غير مُعدّ بشكل صحيح. يرجى التواصل مع الوكالة.",
+    "DELETE_REQUEST_SELF_REVIEW": "لا يمكنك مراجعة طلب حذف قمت بتقديمه بنفسك."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -286,7 +293,11 @@
     "SLUG_IMMUTABLE_BELOW_SUPER": "لا يمكن تغيير عنوان الجهة إلا من قبل المسؤول الأعلى للمنصة.",
     "SLUG_INVALID": "يمكن أن يحتوي عنوان الجهة على أحرف إنجليزية صغيرة وأرقام وشرطات فقط.",
     "SLUG_TAKEN": "عنوان الجهة هذا مستخدم بالفعل.",
-    "SUPER_REVOKE_REQUIRES_SUPER": "لا يمكن إلغاء صلاحيات المسؤول الأعلى إلا من قبل مسؤول أعلى للمنصة."
+    "SUPER_REVOKE_REQUIRES_SUPER": "لا يمكن إلغاء صلاحيات المسؤول الأعلى إلا من قبل مسؤول أعلى للمنصة.",
+    "LAST_ADMINISTRATOR": "يجب أن يبقى في الشركة مسؤول نظام نشط واحد على الأقل.",
+    "ROLE_ASSIGNMENT_FORBIDDEN": "غير مسموح لك بإسناد هذا الدور.",
+    "SELF_MODIFICATION_FORBIDDEN": "لا يمكنك تعديل عضويتك أو دورك بنفسك.",
+    "SUPER_ROLE_CHANGE_REQUIRES_SUPER": "لا يمكن تعديل هذا العضو إلا من قبل المسؤول الأعلى للمنصة."
   },
   "image": {
     "NOT_FOUND": "الصورة غير متاحة."
@@ -452,5 +463,8 @@
     "RECORD_NOT_FOUND": "السجل المالي غير موجود.",
     "DEDUCTION_AMOUNT_INVALID": "أدخل مبلغ خصم أكبر من صفر بخانتين عشريتين كحد أقصى.",
     "DEDUCTION_EXCEEDS_DISBURSED": "ستتجاوز الخصومات المبلغ المصروف ({{disbursed}}). المتبقي: {{remaining}}."
+  },
+  "recycle_bin": {
+    "ORIGINAL_RECORD_FORBIDDEN": "ليست لديك صلاحية استعادة هذا النوع من السجلات."
   }
 }

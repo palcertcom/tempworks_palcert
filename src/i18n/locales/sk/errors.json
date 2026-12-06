@@ -113,7 +113,13 @@
     "SYSTEM_ADMIN_ONLY_DELETE": "Only System Admins can delete System Admin users.",
     "PROFILE_LOCKED_EDIT": "This user has been approved by Tempworks. Ask a System Administrator to enable edits for this user.",
     "PROFILE_LOCKED_DELETE": "This user has been approved by Tempworks. Ask a System Administrator to enable deletion for this user.",
-    "PERMISSION_OVERRIDE_NOT_FOUND": "Permission override not found."
+    "PERMISSION_OVERRIDE_NOT_FOUND": "Permission override not found.",
+    "AGENCY_REQUIRED": "Vyberte agentúru, do ktorej nový používateľ patrí.",
+    "IMPORT_ROW_FAILED": "Tento riadok sa nepodarilo importovať.",
+    "ROLE_INVALID": "Vyžaduje sa platná rola.",
+    "TARGET_TENANT_REQUIRED": "Vyberte agentúru (a tým aj spoločnosť) nového používateľa.",
+    "TARGET_TENANT_UNRESOLVED": "Spoločnosť nového používateľa sa nepodarilo určiť alebo nie je aktívna.",
+    "TENANT_CONFLICT": "Spoločnosť nezodpovedá vybranej agentúre."
   },
   "applicant": {
     "NOT_FOUND": "Applicant not found.",
@@ -151,7 +157,8 @@
     "OWNER_NOT_FOUND": "Uchádzač sa nenašiel.",
     "PUBLIC_SUBMIT_AGENCY_NOT_FOUND": "Tento odkaz na prihlášku už nie je platný.",
     "PUBLIC_SUBMIT_NO_TENANT": "Tento odkaz na prihlášku nie je správne nastavený. Kontaktujte agentúru.",
-    "PUBLIC_SUBMIT_TENANT_MISMATCH": "Tento odkaz na prihlášku nie je správne nastavený. Kontaktujte agentúru."
+    "PUBLIC_SUBMIT_TENANT_MISMATCH": "Tento odkaz na prihlášku nie je správne nastavený. Kontaktujte agentúru.",
+    "DELETE_REQUEST_SELF_REVIEW": "Nemôžete posúdiť žiadosť o vymazanie, ktorú ste sami podali."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -286,7 +293,11 @@
     "SLUG_IMMUTABLE_BELOW_SUPER": "Adresu organizácie môže zmeniť iba hlavný správca platformy.",
     "SLUG_INVALID": "Adresa organizácie môže obsahovať iba malé písmená, číslice a pomlčky.",
     "SLUG_TAKEN": "Táto adresa organizácie je už obsadená.",
-    "SUPER_REVOKE_REQUIRES_SUPER": "Hlavnému správcovi môže oprávnenia odobrať iba hlavný správca platformy."
+    "SUPER_REVOKE_REQUIRES_SUPER": "Hlavnému správcovi môže oprávnenia odobrať iba hlavný správca platformy.",
+    "LAST_ADMINISTRATOR": "Spoločnosť musí mať aspoň jedného aktívneho správcu systému.",
+    "ROLE_ASSIGNMENT_FORBIDDEN": "Túto rolu nemôžete priradiť.",
+    "SELF_MODIFICATION_FORBIDDEN": "Nemôžete meniť vlastné členstvo ani rolu.",
+    "SUPER_ROLE_CHANGE_REQUIRES_SUPER": "Tohto člena môže zmeniť iba hlavný správca platformy."
   },
   "image": {
     "NOT_FOUND": "Obrázok nie je k dispozícii."
@@ -452,5 +463,8 @@
     "RECORD_NOT_FOUND": "Finančný záznam sa nenašiel.",
     "DEDUCTION_AMOUNT_INVALID": "Zadajte sumu zrážky väčšiu ako nula s najviac dvoma desatinnými miestami.",
     "DEDUCTION_EXCEEDS_DISBURSED": "Zrážky by prekročili vyplatenú sumu ({{disbursed}}). Zostáva: {{remaining}}."
+  },
+  "recycle_bin": {
+    "ORIGINAL_RECORD_FORBIDDEN": "Nemáte oprávnenie obnoviť tento typ záznamu."
   }
 }

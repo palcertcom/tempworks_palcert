@@ -134,7 +134,10 @@ export function VehiclesList() {
   // pure render helpers (statusBadge, ExpiryBadge) so they don't need
   // to thread the raw t() through long signatures.
   const tList: TFn = (key, opts) => t(`vehicles.list.${key}`, opts ?? {});
-  const { canCreate } = usePermissions();
+  const { canCreate, can } = usePermissions();
+  // Phase 7A-RBAC (R-06): fleet export needs vehicles:export (server: one
+  // action-specific requirement); vehicles:read alone no longer exports.
+  const canExportFleet = can('vehicles', 'export');
   const tenantVersion = useTenantSyncVersion();
   // SPIKE-010 Phase F2/F3 — SUPER USER per-list tenant override.
   const tenant = useSuperUserTenantFilter();
@@ -377,10 +380,12 @@ export function VehiclesList() {
             )}
           </div>
 
+          {canExportFleet && (
           <Button variant="outline" size="sm" onClick={handleExport} disabled={exporting} className={selectedIds.size > 0 ? 'border-blue-500 text-blue-600' : ''}>
             <Download className="w-4 h-4 me-2" />
             {exporting ? tList('exporting') : selectedIds.size > 0 ? tList('exportSelected', { count: selectedIds.size }) : tList('exportExcel')}
           </Button>
+          )}
           {canWrite && (
             <Button size="sm" onClick={() => navigate('/dashboard/vehicles/new')}>
               <Plus className="w-4 h-4 me-2" />{tList('addButton')}

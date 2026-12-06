@@ -119,7 +119,7 @@ secTest('P7A-E3-APPLICANT-OWNER-01', { area: 'applicants', sec: ['E3', 'BD-05'],
 
 secTest('P7A-E3-APPLICANT-DELREQ-01', { area: 'applicants', sec: ['E3'], title: 'delete-request review: only APPROVED / REJECTED, text notes; the request stays PENDING otherwise; a Recruiter is refused' }, async () => {
   await seed();
-  // The route needs applicants:delete (System Admin / HR Manager role); the seeded HR Manager lacks the permission.
+  // The route needs a System Admin / HR Manager role AND applicants:delete (Phase 7A-RBAC final matrix: both hold it); a Recruiter never may.
   const at = async (body, t) => api('PATCH', `/applicants/delete-requests/${P.DEL_REQ}`, { token: t ?? await SA_A(), body });
   refusedInput(await at({ status: 'PENDING' }), 'VALIDATION.ENUM_INVALID', 'status', 'status PENDING');
   refusedInput(await at({ status: 'FOO' }), 'VALIDATION.ENUM_INVALID', 'status', 'status FOO');

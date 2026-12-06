@@ -70,9 +70,13 @@ export class VehiclesController {
   }
 
   @Get('export/excel')
-  @RequirePermission('vehicles:export', 'vehicles:read')
+  // Phase 7A-RBAC (R-06, approved 2026-12-06): exporting fleet data is a
+  // sensitive operation with its own permission. The handler carried two
+  // @RequirePermission decorators (the outer one, 'vehicles:export' OR
+  // 'vehicles:read', won), so any vehicle reader — Read Only included —
+  // could export. One action-specific requirement now: vehicles:export.
   @Roles(...EXPORT_ROLES)
-  @RequirePermission('vehicles:read')
+  @RequirePermission('vehicles:export')
   @ApiOperation({ summary: 'Export vehicle list as Excel' })
   async exportExcel(
     @Query() dto: ExportVehiclesDto,
@@ -138,9 +142,13 @@ export class VehiclesController {
   }
 
   @Get('maintenance/records/export/excel')
-  @RequirePermission('vehicles:export', 'vehicles:read')
+  // Phase 7A-RBAC (R-06, approved 2026-12-06): exporting fleet data is a
+  // sensitive operation with its own permission. The handler carried two
+  // @RequirePermission decorators (the outer one, 'vehicles:export' OR
+  // 'vehicles:read', won), so any vehicle reader — Read Only included —
+  // could export. One action-specific requirement now: vehicles:export.
   @Roles(...EXPORT_ROLES)
-  @RequirePermission('vehicles:read')
+  @RequirePermission('vehicles:export')
   @ApiOperation({ summary: 'Export maintenance records as Excel' })
   async exportMaintenanceExcel(
     @Query() dto: FilterMaintenanceDto,
@@ -160,9 +168,13 @@ export class VehiclesController {
   }
 
   @Get('maintenance/records/export/pdf')
-  @RequirePermission('vehicles:export', 'vehicles:read')
+  // Phase 7A-RBAC (R-06, approved 2026-12-06): exporting fleet data is a
+  // sensitive operation with its own permission. The handler carried two
+  // @RequirePermission decorators (the outer one, 'vehicles:export' OR
+  // 'vehicles:read', won), so any vehicle reader — Read Only included —
+  // could export. One action-specific requirement now: vehicles:export.
   @Roles(...EXPORT_ROLES)
-  @RequirePermission('vehicles:read')
+  @RequirePermission('vehicles:export')
   @ApiOperation({ summary: 'Export maintenance records as PDF' })
   async exportMaintenancePdf(
     @Query() dto: FilterMaintenanceDto,

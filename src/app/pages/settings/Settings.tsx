@@ -37,7 +37,7 @@ export function Settings() {
   // hasn't populated yet — the Sidebar uses the same pattern so the
   // admin-only cards stay visible right after a hard reload instead of
   // briefly disappearing while /auth/me is in-flight.
-  const { canView, canEdit } = usePermissions();
+  const { can, canView, canEdit } = usePermissions();
   const { user: ctxUser } = useAuthContext();
   const cachedUser = ctxUser ?? getCurrentUser();
   const cachedRole = typeof cachedUser?.role === 'string'
@@ -251,8 +251,9 @@ export function Settings() {
           </Link>
         )}
 
-        {/* Company Export Profiles — header info shown on exported timesheets */}
-        {canEditSettings && (
+        {/* Company Export Profiles — header info shown on exported timesheets.
+            Phase 7A-RBAC (R-04): visible with company-profiles:read. */}
+        {can('company-profiles', 'read') && (
           <Link to="/dashboard/settings/company-profiles">
             <Card className="hover:shadow-lg transition-shadow cursor-pointer h-full border-emerald-200 hover:border-emerald-400">
               <CardHeader>

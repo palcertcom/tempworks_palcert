@@ -191,7 +191,10 @@ export class ReportsController {
   @PlatformAction('SUPPORT')
   @Post(':id/export')
   @Roles(...EDIT_ROLES, 'Compliance Officer')
-  @RequirePermission('reports:create')
+  // Phase 7A-RBAC (D-02 class 4): exporting is reports:export, not
+  // reports:create. Ownership, data-source authorization, tenant scope and
+  // field restrictions of the run are unchanged.
+  @RequirePermission('reports:export')
   @ApiOperation({ summary: 'Export a report as Excel, PDF, or Word' })
   @ApiParam({ name: 'id', description: 'Report UUID' })
   @ApiBody({ type: ExportReportDto })

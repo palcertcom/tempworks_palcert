@@ -48,7 +48,9 @@ export function MaintenanceRecordsList() {
   const { t: tEnums } = useTranslation('enums');
   const tMR = (key: string, opts?: Record<string, unknown>): string => t(`vehicles.maintenanceRecords.${key}`, opts ?? {});
   const navigate = useNavigate();
-  const { canCreate } = usePermissions();
+  const { canCreate, can } = usePermissions();
+  // Phase 7A-RBAC (R-06): maintenance exports need vehicles:export.
+  const canExportFleet = can('vehicles', 'export');
   // SPIKE-010 Phase F2/F3 — SUPER USER per-list tenant override.
   const tenantVersion = useTenantSyncVersion();
   const tenant = useSuperUserTenantFilter();
@@ -263,7 +265,7 @@ export function MaintenanceRecordsList() {
           </Button>
 
           {/* Export dropdown */}
-          <div className="relative" ref={exportRef}>
+          {canExportFleet && <div className="relative" ref={exportRef}>
             <Button
               variant="outline"
               onClick={() => setExportOpen((o) => !o)}
@@ -313,7 +315,7 @@ export function MaintenanceRecordsList() {
                 </button>
               </div>
             )}
-          </div>
+          </div>}
         </div>
       </div>
 

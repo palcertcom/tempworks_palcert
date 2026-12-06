@@ -141,7 +141,10 @@ export function ReportsDashboard() {
   const tenantVersion = useTenantSyncVersion();
   // SPIKE-010 Phase F2/F3 — SUPER USER per-list tenant override.
   const tenant = useSuperUserTenantFilter();
-  const { canEdit } = usePermissions();
+  const { canEdit, can } = usePermissions();
+  // Phase 7A-RBAC (D-02 class 4): export buttons follow reports:export (the
+  // server's permission for POST /reports/:id/export), not reports:update.
+  const canExportReports = can('reports', 'export');
 
   const [kpis, setKpis]           = useState<any>(null);
   const [kpiLoading, setKpiLoading] = useState(true);
@@ -679,7 +682,7 @@ export function ReportsDashboard() {
                   {saving ? <RefreshCw className="w-4 h-4 me-2 animate-spin" /> : null}
                   {saving ? 'Saving…' : editingId ? 'Update Report' : 'Save Report'}
                 </Button>
-                {editingId && (['excel', 'pdf', 'word'] as const).map(fmt => (
+                {editingId && canExportReports && (['excel', 'pdf', 'word'] as const).map(fmt => (
                   <Button key={fmt} variant="outline" size="sm" className="flex items-center gap-1.5" disabled={!!exporting[`${editingId}-${fmt}`]} onClick={() => handleExport(editingId!, fmt, builder.name)}>
                     {FORMAT_ICONS[fmt]}
                     {exporting[`${editingId}-${fmt}`] ? 'Exporting…' : fmt.toUpperCase()}
@@ -824,7 +827,7 @@ export function ReportsDashboard() {
                         <Edit3 className="w-3.5 h-3.5 me-1" />Edit
                       </Button>
                     )}
-                    {canRun && canEdit('reports') && (['excel', 'pdf', 'word'] as const).map(fmt => (
+                    {canRun && canExportReports && (['excel', 'pdf', 'word'] as const).map(fmt => (
                       <Button key={fmt} size="sm" variant="ghost" title={`Export as ${fmt}`} disabled={!!exporting[`${report.id}-${fmt}`]} onClick={() => handleExport(report.id, fmt, report.name)}>
                         {FORMAT_ICONS[fmt]}
                       </Button>

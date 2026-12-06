@@ -281,7 +281,8 @@ export function AgenciesList() {
               </Button>
             );
           })()}
-          {canCreate('agencies') && (
+          {/* Phase 7A-RBAC (R-01): System Admin + agencies:create only. */}
+          {getCurrentUser()?.role === 'System Admin' && canCreate('agencies') && (
             <Button asChild>
               <Link to="/dashboard/agencies/add">
                 <Plus className="w-4 h-4 me-2" />

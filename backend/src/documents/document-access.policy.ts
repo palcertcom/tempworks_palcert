@@ -64,9 +64,9 @@ import { TenantRoleSource, resolveEffectivePermissions } from '../auth/tenant-au
 
 export type DocumentAction =
   | 'read' | 'download' | 'upload' | 'update' | 'verify' | 'renew' | 'archive' | 'unarchive'
-  | 'delete' | 'restore' | 'hard-delete' | 'link' | 'revert-verification';
+  | 'delete' | 'restore' | 'hard-delete' | 'preview-deleted' | 'link' | 'revert-verification';
 
-const DELETED_ONLY: ReadonlySet<DocumentAction> = new Set(['restore', 'hard-delete']);
+const DELETED_ONLY: ReadonlySet<DocumentAction> = new Set(['restore', 'hard-delete', 'preview-deleted']);
 const READ_ACTIONS: ReadonlySet<DocumentAction> = new Set(['read', 'download']);
 
 // Phase 1.1-C (REV-027) — action capabilities. Each rule mirrors the
@@ -94,12 +94,25 @@ export const DOCUMENT_ACTION_RULES: Readonly<Record<DocumentAction, { roles: rea
   archive:       { roles: R_UPDATE, permissions: ['documents:update'] },
   unarchive:     { roles: R_UPDATE, permissions: ['documents:update'] },
   delete:        { roles: ['System Admin'], permissions: ['documents:delete'] },
-  restore:       { roles: R_UPDATE, permissions: ['recycle-bin:create'] },
+  // Phase 7A-RBAC (R-05): restoring (and previewing the permanent deletion
+  // of) a deleted document is the company administrator's, with the explicit
+  // recycle-bin:restore — never recycle-bin:create.
+  restore:       { roles: ['System Admin'], permissions: ['recycle-bin:restore'] },
   'hard-delete': { roles: ['System Admin'], permissions: ['recycle-bin:delete'] },
+  // The read-only recycle-bin preview of a deleted document's permanent
+  // deletion (and its related records): the roles and permission of the
+  // preview route itself (recycle-bin:read). Formerly evaluated as 'restore';
+  // separated when R-05 narrowed restore, so the narrowing does not turn a
+  // read-only preview into a restore-level operation. Grants no mutation.
+  'preview-deleted': { roles: ['System Admin', 'HR Manager', 'Compliance Officer'], permissions: ['recycle-bin:read'] },
   // Linking a document to a contract (contracts WRITE_ROLES + employees:update)
   // ALSO requires read access to that document (canPerform below).
   link:          { roles: ['System Admin', 'HR Manager', 'Recruiter'], permissions: ['employees:update'] },
 });
+
+/** Phase 7A-RBAC (R-07): the attendance write capability (attendance controller WRITE_ROLES). */
+const ATTENDANCE_WRITE_ROLES: readonly string[] = ['System Admin', 'HR Manager'];
+const ATTENDANCE_WRITE_PERMISSIONS: readonly string[] = ['attendance:create', 'attendance:update'];
 
 /** The caller's role and effective permissions (role grants + agency overrides), resolved server-side. */
 export interface CallerCapabilities {
@@ -112,6 +125,14 @@ export function canPerform(caps: CallerCapabilities, action: DocumentAction, ent
   const rule = DOCUMENT_ACTION_RULES[action];
   // BD-07: role listed AND permission held (requirementSatisfied, synchronous form).
   const granted = (rule.roles.length === 0 || rule.roles.includes(caps.role)) && rule.permissions.some((p) => caps.permissions.has(p));
+  // Phase 7A-RBAC (R-07): a supporting document of an attendance record is
+  // part of that record — changing it (upload, edit, archive, delete, ...)
+  // also needs the attendance write capability of the attendance routes
+  // (System Admin / HR Manager with attendance:create or attendance:update).
+  // A Recruiter keeps attendance READ only, whatever its document grants.
+  if (granted && entityType === 'ATTENDANCE' && !READ_ACTIONS.has(action)) {
+    return ATTENDANCE_WRITE_ROLES.includes(caps.role) && ATTENDANCE_WRITE_PERMISSIONS.some((p) => caps.permissions.has(p));
+  }
   if (granted) return action === 'link' ? canPerform(caps, 'read', entityType) : true;
   // Attendance proof files: `attendance:read` reads ATTENDANCE-linked files
   // only — still with a listed role (BD-07: the document routes list both

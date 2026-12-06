@@ -8,6 +8,11 @@ import { one, q, closeDb } from '../lib/db.mjs';
 
 after(closeDb);
 const A = () => tokenFor('U_A_HR');
+// Phase 7A-RBAC (R-05, approved 2026-12-06): restore is the company System
+// Admin's (recycle-bin:restore + the original record's permission). The
+// restore tests below act as that principal so they keep testing tenant
+// isolation; HR refusal is asserted in 69-phase7a-rbac-final-matrix.
+const RESTORER = () => tokenFor('U_A_SYSADMIN');
 
 // ── Attendance ─────────────────────────────────────────────────────────────
 secTest('ATT-CREATE-SAME-01', { area: 'attendance', sec: ['SEC-10'], title: 'attendance can be recorded for an own-tenant employee' }, async () => {
@@ -60,23 +65,25 @@ secTest('RB-LIST-CROSS-01', { area: 'recycle-bin', sec: ['SEC-07'], title: 'recy
 
 secTest('RB-RELATED-CROSS-01', { area: 'recycle-bin', sec: ['SEC-07'], title: 'related-records and hard-delete preview of a tenant-B item are not exposed' }, async () => {
   const leaks = [];
-  for (const sub of ['related', 'preview-hard-delete']) {
-    const r = await api('GET', `/recycle-bin/DOCUMENT/${ids.D_B_DELETED}/${sub}`, { token: await A() });
-    const body = JSON.stringify(r.body ?? '');
-    if (r.status < 300 && (body.includes('SECFIX D_B_DELETED') || body.includes(ids.D_B_DELETED))) leaks.push(sub);
+  for (const [who, tok] of [['HR', A], ['SA', RESTORER]]) {
+    for (const sub of ['related', 'preview-hard-delete']) {
+      const r = await api('GET', `/recycle-bin/DOCUMENT/${ids.D_B_DELETED}/${sub}`, { token: await tok() });
+      const body = JSON.stringify(r.body ?? '');
+      if (r.status < 300 && (body.includes('SECFIX D_B_DELETED') || body.includes(ids.D_B_DELETED))) leaks.push(`${who}:${sub}`);
+    }
   }
   violation('NO_FOREIGN_DATA', leaks.length === 0, `tenant-B recycle-bin item exposed via: ${leaks.join(', ')}`, { leaked: leaks });
 });
 
-secTest('RB-RESTORE-SAME-01', { area: 'recycle-bin', sec: ['SEC-07'], title: 'own-tenant deleted document can be restored' }, async () => {
-  assertOk(await api('POST', `/recycle-bin/DOCUMENT/${ids.D_A_RB_RESTORE}/restore`, { token: await A(), body: {} }), 'restore own');
+secTest('RB-RESTORE-SAME-01', { area: 'recycle-bin', sec: ['SEC-07', 'R-05'], title: 'own-tenant deleted document can be restored (by the company System Admin)' }, async () => {
+  assertOk(await api('POST', `/recycle-bin/DOCUMENT/${ids.D_A_RB_RESTORE}/restore`, { token: await RESTORER(), body: {} }), 'restore own');
   assert.equal((await one(`SELECT "deletedAt" FROM documents WHERE id = $1`, [ids.D_A_RB_RESTORE])).deletedAt, null);
 });
 
 secTest('RB-RESTORE-CROSS-01', { area: 'recycle-bin', sec: ['SEC-07'], title: 'tenant-B deleted document cannot be restored' }, async () => {
   const before = await one(`SELECT "deletedAt" FROM documents WHERE id = $1`, [ids.D_B_RB_RESTORE]);
   need(before && before.deletedAt !== null, 'D_B_RB_RESTORE missing or not soft-deleted');
-  const r = await api('POST', `/recycle-bin/DOCUMENT/${ids.D_B_RB_RESTORE}/restore`, { token: await A(), body: {} });
+  const r = await api('POST', `/recycle-bin/DOCUMENT/${ids.D_B_RB_RESTORE}/restore`, { token: await RESTORER(), body: {} });
   rowUnchanged(before, await one(`SELECT "deletedAt" FROM documents WHERE id = $1`, [ids.D_B_RB_RESTORE]), r.status, 'tenant-B soft-deleted document');
 });
 

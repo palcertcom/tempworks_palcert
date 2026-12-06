@@ -71,7 +71,13 @@
     "SYSTEM_ADMIN_ONLY_DELETE": "Only System Admins can delete System Admin users.",
     "PROFILE_LOCKED_EDIT": "This user has been approved by Tempworks. Ask a System Administrator to enable edits for this user.",
     "PROFILE_LOCKED_DELETE": "This user has been approved by Tempworks. Ask a System Administrator to enable deletion for this user.",
-    "PERMISSION_OVERRIDE_NOT_FOUND": "Permission override not found."
+    "PERMISSION_OVERRIDE_NOT_FOUND": "Permission override not found.",
+    "AGENCY_REQUIRED": "Choose the agency the new user belongs to.",
+    "IMPORT_ROW_FAILED": "This row could not be imported.",
+    "ROLE_INVALID": "A valid role is required.",
+    "TARGET_TENANT_REQUIRED": "Choose the agency (and so the company) the new user belongs to.",
+    "TARGET_TENANT_UNRESOLVED": "The company of the new user could not be determined or is not active.",
+    "TENANT_CONFLICT": "The company does not match the selected agency."
   },
   "applicant": {
     "NOT_FOUND": "Applicant not found.",
@@ -109,7 +115,8 @@
     "OWNER_NOT_FOUND": "The candidate was not found.",
     "PUBLIC_SUBMIT_AGENCY_NOT_FOUND": "This application link is no longer valid.",
     "PUBLIC_SUBMIT_NO_TENANT": "This application link is not set up correctly. Please contact the agency.",
-    "PUBLIC_SUBMIT_TENANT_MISMATCH": "This application link is not set up correctly. Please contact the agency."
+    "PUBLIC_SUBMIT_TENANT_MISMATCH": "This application link is not set up correctly. Please contact the agency.",
+    "DELETE_REQUEST_SELF_REVIEW": "You cannot review a deletion request you submitted."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -286,7 +293,11 @@
     "SLUG_IMMUTABLE_BELOW_SUPER": "Only a super platform administrator can change the organization address.",
     "SLUG_INVALID": "The organization address may contain only lowercase letters, digits and hyphens.",
     "SLUG_TAKEN": "This organization address is already taken.",
-    "SUPER_REVOKE_REQUIRES_SUPER": "Only a super platform administrator can revoke a super administrator."
+    "SUPER_REVOKE_REQUIRES_SUPER": "Only a super platform administrator can revoke a super administrator.",
+    "LAST_ADMINISTRATOR": "The company must keep at least one active System Admin.",
+    "ROLE_ASSIGNMENT_FORBIDDEN": "You are not allowed to assign this role.",
+    "SELF_MODIFICATION_FORBIDDEN": "You cannot change your own membership or role.",
+    "SUPER_ROLE_CHANGE_REQUIRES_SUPER": "Only a platform super administrator can change this member."
   },
   "image": {
     "NOT_FOUND": "The image is not available."
@@ -452,5 +463,8 @@
     "RECORD_NOT_FOUND": "Financial record not found.",
     "DEDUCTION_AMOUNT_INVALID": "Enter a deduction amount greater than zero with at most two decimals.",
     "DEDUCTION_EXCEEDS_DISBURSED": "Deductions would exceed the disbursed amount ({{disbursed}}). Remaining: {{remaining}}."
+  },
+  "recycle_bin": {
+    "ORIGINAL_RECORD_FORBIDDEN": "You do not have permission to restore this type of record."
   }
 }

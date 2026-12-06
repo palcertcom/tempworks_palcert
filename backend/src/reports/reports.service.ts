@@ -80,10 +80,38 @@ export const REPORT_SOURCE_PERMISSION: Record<string, string> = {
   workflows:                'workflow:read',
 };
 
+/**
+ * Phase 7A-RBAC (R-09 indirect path): a COMBINED source also reads the data
+ * of its joined module, so it needs that module's read permission as well
+ * (all of them). Without this, "Employees + Documents" exposed document names,
+ * numbers, statuses and dates to any holder of employees:read — Finance
+ * included, which R-09 keeps away from documents. Work permits and visas are
+ * document data (their own sources need documents:read); compliance alerts
+ * need compliance:read.
+ */
+export const REPORT_SOURCE_JOINED_PERMISSIONS: Record<string, readonly string[]> = {
+  employees_documents:      ['documents:read'],
+  employees_documents_type: ['documents:read'],
+  employees_work_permits:   ['documents:read'],
+  employees_visas:          ['documents:read'],
+  employees_compliance:     ['compliance:read'],
+  employees_agencies:       ['agencies:read'],
+  applicants_documents:     ['documents:read'],
+  applicants_visas:         ['documents:read'],
+  applicants_compliance:    ['compliance:read'],
+};
+
+/** Every permission a source needs (empty for catalog/global sources). */
+export function reportSourceRequirements(source: string): string[] {
+  const primary = REPORT_SOURCE_PERMISSION[source];
+  if (!primary) return [];
+  return [primary, ...(REPORT_SOURCE_JOINED_PERMISSIONS[source] ?? [])];
+}
+
 /** Sources the caller is entitled to build/run/preview/export. */
 export function permittedSourcesFor(callerPermissions: ReadonlySet<string>): string[] {
   const keys = Object.keys(REPORT_SOURCE_PERMISSION);
-  return keys.filter(k => callerPermissions.has(REPORT_SOURCE_PERMISSION[k]));
+  return keys.filter(k => reportSourceRequirements(k).every((p) => callerPermissions.has(p)));
 }
 
 // ─── Data-Source Registry ─────────────────────────────────────────────────────
@@ -841,14 +869,15 @@ export class ReportsService {
    * only the generic `reports:read` (the controller already enforces it).
    */
   private async assertSourcePermitted(source: string, caller?: PermissionCaller) {
-    const required = REPORT_SOURCE_PERMISSION[source];
-    if (!required) return; // catalog/global source
+    const requirements = reportSourceRequirements(source);
+    if (!requirements.length) return; // catalog/global source
     const perms = await this.resolveCallerPermissions(caller);
-    if (!perms.has(required)) {
+    const missing = requirements.filter((p) => !perms.has(p));
+    if (missing.length) {
       throw new ForbiddenException({
         code: 'REPORT.SOURCE_FORBIDDEN',
         message: `You do not have permission to build reports on "${source}".`,
-        params: { source, required },
+        params: { source, required: missing.join(', ') },
       });
     }
   }
@@ -881,10 +910,10 @@ export class ReportsService {
     const perms = caller?.id ? await this.resolveCallerPermissions(caller) : null;
     return Object.entries(SOURCE_DEFS)
       .filter(([key]) => {
-        const required = REPORT_SOURCE_PERMISSION[key];
-        if (!required) return true;             // global/catalog
+        const requirements = reportSourceRequirements(key);
+        if (!requirements.length) return true;  // global/catalog
         if (!perms) return false;               // anonymous: empty list
-        return perms.has(required);
+        return requirements.every((p) => perms.has(p));
       })
       .map(([key, def]) => ({
         key,

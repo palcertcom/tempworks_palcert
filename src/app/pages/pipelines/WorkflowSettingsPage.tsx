@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { workflowApi, settingsApi, usersApi } from '../../services/api';
+import { workflowApi, settingsApi, usersApi, getCurrentUser } from '../../services/api';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useTenantSyncVersion } from '../../contexts/TenantSyncContext';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
@@ -49,7 +49,15 @@ export function WorkflowSettingsPage() {
   const { t } = useTranslation('pages');
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { canEdit, canDelete, canCreate } = usePermissions();
+  const { can } = usePermissions();
+  // Phase 7A-RBAC (D-02 final matrix, D2): template administration mirrors the
+  // server — role System Admin or HR Manager AND the workflow permission of
+  // the action. Recruiter/Compliance workflow grants never reach templates.
+  const tplRole = getCurrentUser()?.role ?? '';
+  const tplAdmin = tplRole === 'System Admin' || tplRole === 'HR Manager';
+  const tplCreate = tplAdmin && can('workflow', 'create');
+  const tplEdit = tplAdmin && can('workflow', 'update');
+  const tplDelete = tplAdmin && can('workflow', 'delete');
   // Phase 3 (#1 R-3) — refetch on SUPER tenant switch.
   const tenantVersion = useTenantSyncVersion();
 
@@ -419,19 +427,19 @@ export function WorkflowSettingsPage() {
           </div>
         </div>
         <div className="flex items-center gap-3">
-          {canEdit('settings') && (
+          {tplCreate && (
             <Button variant="outline" onClick={handleCopy}>
               <Copy className="w-4 h-4 me-2" />
               {t('pipelines.settings.duplicate')}
             </Button>
           )}
-          {canEdit('settings') && (
+          {tplEdit && (
             <Button variant="outline" onClick={handleSaveOrder} disabled={saving}>
               <Save className="w-4 h-4 me-2" />
               {saving ? t('pipelines.settings.saving') : t('pipelines.settings.saveChanges')}
             </Button>
           )}
-          {canCreate('settings') && (
+          {tplCreate && (
             <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
               <DialogTrigger asChild>
                 <Button>
@@ -560,11 +568,11 @@ export function WorkflowSettingsPage() {
               <span>{t('pipelines.settings.publicVisibility')}</span>
             </label>
           </div>
-          <div className="flex justify-end">
+          {tplEdit && <div className="flex justify-end">
             <Button variant="outline" onClick={handleSaveMeta} disabled={savingMeta}>
               <Save className="w-4 h-4 me-2" />{savingMeta ? t('pipelines.settings.saving') : t('pipelines.settings.saveDetails')}
             </Button>
-          </div>
+          </div>}
         </CardContent>
       </Card>
 
@@ -640,19 +648,19 @@ export function WorkflowSettingsPage() {
                   </div>
 
                   <div className="flex items-center gap-2">
-                    {canEdit('settings') && (
+                    {tplEdit && (
                       <Button size="sm" variant="outline" onClick={() => openEditStage(stage)}>
                         <Edit className="w-4 h-4 me-1" />
                         {t('pipelines.settings.editStage')}
                       </Button>
                     )}
-                    {stage.isActive && canEdit('settings') && (
+                    {stage.isActive && tplEdit && (
                       <Button size="sm" variant="outline" onClick={() => openEditRequirements(stage)}>
                         <FileText className="w-4 h-4 me-1" />
                         {t('pipelines.settings.editRequirements')}
                       </Button>
                     )}
-                    {canEdit('settings') && (
+                    {tplEdit && (
                       <Button
                         size="sm"
                         variant="outline"
@@ -666,7 +674,7 @@ export function WorkflowSettingsPage() {
                           : <><Power className="w-4 h-4 me-1" />{t('pipelines.settings.activate')}</>}
                       </Button>
                     )}
-                    {canDelete('settings') && (
+                    {tplDelete && (
                       <Button size="sm" variant="ghost" onClick={() => handleDeleteStage(stage.id, stage.name)}>
                         <Trash2 className="w-4 h-4 text-[#EF4444]" />
                       </Button>
@@ -967,7 +975,7 @@ export function WorkflowSettingsPage() {
       </Dialog>
 
       {/* Danger Zone */}
-      <Card className="border-[#EF4444]/30">
+      {tplEdit && <Card className="border-[#EF4444]/30">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-[#EF4444]">
             <AlertCircle className="w-4 h-4" /> {t('pipelines.settings.dangerZone')}
@@ -984,7 +992,7 @@ export function WorkflowSettingsPage() {
             </Button>
           </div>
         </CardContent>
-      </Card>
+      </Card>}
     </div>
   );
 }

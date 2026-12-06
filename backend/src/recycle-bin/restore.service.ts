@@ -1,5 +1,5 @@
 import {
-  Injectable, NotFoundException, ConflictException, BadRequestException,
+  Injectable, NotFoundException, ConflictException, BadRequestException, ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditLogService } from '../logs/audit-log.service';
@@ -9,6 +9,27 @@ import { getPilotScope } from '../saas/prisma/tenant-pilot-scope';
 import { isTenantScopedEntity } from './tenant-scope-map';
 import { DocumentAccessPolicy, DocumentCaller, actorIdOf } from '../documents/document-access.policy';
 import { assertRecycleRecordReachable } from './recycle-tenant-scope';
+import { platformOnlyDenied, resolveEffectivePermissions } from '../auth/tenant-authority';
+
+/**
+ * Phase 7A-RBAC (R-05, approved 2026-12-06) — restoring is the company
+ * administrator's (route: System Admin + recycle-bin:restore) AND needs
+ * authority over the ORIGINAL record: the permission that governs removing
+ * that kind of record (a restore reverses it). Global catalogs edited only
+ * by platform operators (roles, document types, job types: their routes are
+ * @PlatformOnly('OPERATOR')) are restored by a platform caller only. The
+ * entity-specific gates below (tenant ownership, document policy, payroll
+ * locks, unique-conflict handling) are unchanged; nothing is destroyed.
+ */
+const RESTORE_ORIGINAL_PERMISSION: Readonly<Record<string, string>> = Object.freeze({
+  APPLICANT: 'applicants:delete', EMPLOYEE: 'employees:delete', USER: 'users:delete',
+  AGENCY: 'agencies:delete', DOCUMENT: 'documents:delete', FINANCIAL_RECORD: 'finance:delete',
+  JOB_AD: 'job-ads:delete', REPORT: 'reports:delete', NOTIFICATION: 'notifications:delete',
+  VEHICLE: 'vehicles:delete', VEHICLE_DOCUMENT: 'vehicles:delete', MAINTENANCE_RECORD: 'vehicles:delete',
+  MAINTENANCE_TYPE: 'vehicles:delete', WORKSHOP: 'vehicles:delete',
+  ROLE: 'roles:delete', DOCUMENT_TYPE: 'settings:delete', JOB_TYPE: 'settings:delete',
+});
+const RESTORE_PLATFORM_ONLY: ReadonlySet<string> = new Set(['ROLE', 'DOCUMENT_TYPE', 'JOB_TYPE']);
 import { guardEmployeeRecordRestore } from '../finance/finance-payroll-lock';
 
 export interface RestoreResult {
@@ -60,6 +81,20 @@ export class RestoreService {
   }
 
 
+  /** Phase 7A-RBAC (R-05): authority over the original record (see RESTORE_ORIGINAL_PERMISSION). */
+  private async assertOriginalRecordAuthority(entityType: string, caller: DocumentCaller): Promise<void> {
+    if (!caller || caller.kind !== 'user') return;
+    if (RESTORE_PLATFORM_ONLY.has(entityType) && caller.platform !== true) throw platformOnlyDenied('OPERATOR');
+    const needed = RESTORE_ORIGINAL_PERMISSION[entityType];
+    if (!needed) {
+      throw new ForbiddenException({ code: 'RECYCLE_BIN.ORIGINAL_RECORD_FORBIDDEN', message: 'You are not permitted to restore this kind of record', params: { entityType } });
+    }
+    const perms = await resolveEffectivePermissions(this.legacyPrisma as any, { roleId: caller.roleId ?? null, roleSource: caller.roleSource, agencyId: caller.agencyId ?? null } as any);
+    if (!perms.has(needed)) {
+      throw new ForbiddenException({ code: 'RECYCLE_BIN.ORIGINAL_RECORD_FORBIDDEN', message: 'You are not permitted to restore this kind of record', params: { entityType } });
+    }
+  }
+
   private modelOf(entityType: string): string {
     return ({
       APPLICANT: 'applicant', EMPLOYEE: 'employee', AGENCY: 'agency',
@@ -84,6 +119,8 @@ export class RestoreService {
     if (withRelated && !policy.canRestoreWithRelated) {
       throw new BadRequestException(`Restore-with-related is not permitted for entity type: ${entityType}`);
     }
+
+    await this.assertOriginalRecordAuthority(entityType, caller);
 
     // Phase 2.11 — tenant-ownership pre-check. No-op when the pilot is
     // off OR the entity is global. When the pilot is active and the

@@ -2175,23 +2175,41 @@ export class ApplicantsService {
 
   // ── Candidate Delete Requests ─────────────────────────────────────────────────
 
-  async requestDelete(candidateId: string, reason: string, requestedById: string) {
-    // Phase 2.29 — parent gate. Cross-tenant ids raise 404.
+  /**
+   * Phase 7A-RBAC (R-10, approved 2026-12-06) — SUBMIT a deletion request.
+   * Needs an agency role (Agency Manager / Agency User) AND the dedicated
+   * `applicants:request-delete`; it never implies `applicants:delete` and
+   * deletes nothing. The candidate must belong to the requester's OWN agency
+   * in its tenant (another agency's candidate is the same 404 as a missing
+   * one). Re-validation, the pending check, the request and its audit row run
+   * in ONE transaction, serialised per candidate.
+   */
+  async requestDelete(candidateId: string, reason: unknown, caller: any) {
+    guardString(reason, 'reason', { optional: true, nullable: true, max: 2000 });
+    // Phase 2.29 — parent gate (session tenant). Cross-tenant ids raise 404.
     await this.findApplicantOrFail(candidateId);
-
-    // Check no pending request already exists
-    const existing = await this.legacyPrisma.candidateDeleteRequest.findFirst({ // @tenant-reviewed: phase229-pilot-scope-precheck
-      where: { candidateId, status: 'PENDING' },
-    });
-    if (existing) throw new BadRequestException({ code: 'APPLICANT.DELETE_REQUEST_PENDING', message: 'A delete request for this candidate is already pending review.' });
-
-    const request = await this.legacyPrisma.candidateDeleteRequest.create({ // @tenant-reviewed: phase229-pilot-scope-precheck
-      data: { candidateId, requestedById, reason, status: 'PENDING' },
-    });
-
-    await this.auditLog(requestedById, 'DELETE_REQUEST_SUBMITTED', candidateId, { reason });
-
-    return request;
+    const requestedById: string = caller?.id;
+    const notFound = () => new NotFoundException({ code: 'APPLICANT.NOT_FOUND', message: `Applicant ${candidateId} not found`, params: { id: candidateId } });
+    return (this.legacyPrisma as any).$transaction(async (tx: any) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'tempworks:applicant-delete-request:' + candidateId}, 0))`; // @tenant-reviewed: phase7a-rbac R-10 per-candidate serialisation key
+      const rows: Array<{ id: string; tenantId: string | null; agencyId: string | null }> = await tx.$queryRaw`
+        SELECT "id", "tenantId", "agencyId" FROM "applicants" WHERE "id" = ${candidateId} AND "deletedAt" IS NULL FOR SHARE`; // @tenant-reviewed: phase7a-rbac R-10 candidate re-read (tenant + agency checked below)
+      const a = rows[0];
+      if (!a || !caller?.agencyId || a.agencyId !== caller.agencyId) throw notFound();
+      const tenantId = a.tenantId ?? caller.tenantId ?? null;
+      if (!tenantId || (caller.tenantId && tenantId !== caller.tenantId)) throw notFound();
+      await revalidateActorInTx(tx, caller, {
+        recordTenantId: tenantId,
+        requirement: { roles: ['Agency Manager', 'Agency User'], permissions: ['applicants:request-delete'] },
+      });
+      const existing = await tx.candidateDeleteRequest.findFirst({ where: { candidateId, status: 'PENDING' }, select: { id: true } }); // @tenant-reviewed: phase7a-rbac R-10 (candidate already tenant + agency checked)
+      if (existing) throw new BadRequestException({ code: 'APPLICANT.DELETE_REQUEST_PENDING', message: 'A delete request for this candidate is already pending review.' });
+      const request = await tx.candidateDeleteRequest.create({ // @tenant-reviewed: phase7a-rbac R-10 (candidate already tenant + agency checked)
+        data: { candidateId, requestedById, reason: (reason as string | null | undefined) ?? null, status: 'PENDING' },
+      });
+      await this.tenantAuditLog.writeInTx(tx, { userId: requestedById, action: 'DELETE_REQUEST_SUBMITTED', entity: 'Applicant', entityId: candidateId, tenantId, changes: { requestId: request.id, reason: reason ?? null } });
+      return request;
+    }, { maxWait: 10_000, timeout: 20_000 });
   }
 
   async getDeleteRequests(query: any) {
@@ -2220,11 +2238,21 @@ export class ApplicantsService {
     return { data, meta: { total, page: Number(page), limit: Number(limit), totalPages: Math.ceil(total / Number(limit)) } };
   }
 
-  async reviewDeleteRequest(requestId: string, status: 'APPROVED' | 'REJECTED', reviewNotes: string | undefined, reviewedById: string) {
+  /**
+   * Phase 7A-RBAC (R-10) — DECIDE a deletion request (existing approval:
+   * System Admin / HR Manager with `applicants:delete`). Approval executes the
+   * existing SOFT deletion; nothing is physically destroyed. The reviewer is
+   * re-validated on the transaction's connection, may not decide a request
+   * it submitted itself, and the PENDING → decided transition, the soft
+   * deletion and the audit row commit together (a concurrent second decision
+   * finds the request no longer PENDING).
+   */
+  async reviewDeleteRequest(requestId: string, status: 'APPROVED' | 'REJECTED', reviewNotes: string | undefined, caller: any) {
     // Phase 7A (E3): `status` is a String column — any value was stored (and
     // audited as REJECTED); reviewNotes of another type was a 500.
     guardEnum(status, 'status', ['APPROVED', 'REJECTED'] as const);
     guardString(reviewNotes, 'reviewNotes', { optional: true, nullable: true, max: 2000 });
+    const reviewedById: string = caller?.id;
     // Phase 2.29 — tenant-scoped pre-check. CandidateDeleteRequest
     // has no tenantId column; gate via the parent applicant relation
     // filter when pilot is active.
@@ -2235,27 +2263,41 @@ export class ApplicantsService {
       include: { applicant: true },
     });
     if (!request) throw new NotFoundException({ code: 'APPLICANT.DELETE_REQUEST_NOT_FOUND', message: 'Delete request not found' });
-    if (request.status !== 'PENDING') throw new BadRequestException({ code: 'APPLICANT.DELETE_REQUEST_REVIEWED', message: 'This request has already been reviewed.' });
-
-    await this.legacyPrisma.candidateDeleteRequest.update({ // @tenant-reviewed: phase229-pilot-scope-precheck
-      where: { id: requestId },
-      data: { status, reviewedById, reviewedAt: new Date(), reviewNotes },
-    });
-
-    if (status === 'APPROVED') {
-      // Perform soft delete of the candidate
-      await this.legacyPrisma.applicant.update({ // @tenant-reviewed: phase229-pilot-scope-precheck
-        where: { id: request.candidateId },
-        data: {
-          deletedAt: new Date(),
-          deletedBy: reviewedById,
-          deletionReason: reviewNotes || 'Approved delete request',
-        } as any,
-      });
-      await this.auditLog(reviewedById, 'DELETE_REQUEST_APPROVED', request.candidateId, { requestId });
-    } else {
-      await this.auditLog(reviewedById, 'DELETE_REQUEST_REJECTED', request.candidateId, { requestId, reviewNotes });
+    // Phase 7A-RBAC (R-10): a request about another tenant's candidate is
+    // "not found" for this session's tenant (as on submission), whether or
+    // not the pilot scope is active — never a decision, never a 403 that
+    // confirms it exists. The transaction below re-checks it as well.
+    const requestTenant: string | null = (request as any).applicant?.tenantId ?? null;
+    if (requestTenant && caller?.tenantId && requestTenant !== caller.tenantId) {
+      throw new NotFoundException({ code: 'APPLICANT.DELETE_REQUEST_NOT_FOUND', message: 'Delete request not found' });
     }
+    if (request.status !== 'PENDING') throw new BadRequestException({ code: 'APPLICANT.DELETE_REQUEST_REVIEWED', message: 'This request has already been reviewed.' });
+    if (request.requestedById && request.requestedById === reviewedById) {
+      throw new ForbiddenException({ code: 'APPLICANT.DELETE_REQUEST_SELF_REVIEW', message: 'You cannot decide a deletion request you submitted.' });
+    }
+    const tenantId: string | null = (request as any).applicant?.tenantId ?? null;
+
+    await (this.legacyPrisma as any).$transaction(async (tx: any) => {
+      await revalidateActorInTx(tx, caller, {
+        ...(tenantId ? { recordTenantId: tenantId } : {}),
+        requirement: { roles: ['System Admin', 'HR Manager'], permissions: ['applicants:delete'] },
+      });
+      const moved = await tx.candidateDeleteRequest.updateMany({ // @tenant-reviewed: phase7a-rbac R-10 (request tenant-checked above; conditional transition)
+        where: { id: requestId, status: 'PENDING' },
+        data: { status, reviewedById, reviewedAt: new Date(), reviewNotes },
+      });
+      if (moved.count !== 1) throw new BadRequestException({ code: 'APPLICANT.DELETE_REQUEST_REVIEWED', message: 'This request has already been reviewed.' });
+      if (status === 'APPROVED') {
+        // Soft delete of the candidate (unchanged behaviour); never physical.
+        await tx.applicant.updateMany({ // @tenant-reviewed: phase7a-rbac R-10 (candidate of the tenant-checked request)
+          where: { id: request.candidateId, deletedAt: null },
+          data: { deletedAt: new Date(), deletedBy: reviewedById, deletionReason: reviewNotes || 'Approved delete request' } as any,
+        });
+        await this.tenantAuditLog.writeInTx(tx, { userId: reviewedById, action: 'DELETE_REQUEST_APPROVED', entity: 'Applicant', entityId: request.candidateId, tenantId, changes: { requestId } });
+      } else {
+        await this.tenantAuditLog.writeInTx(tx, { userId: reviewedById, action: 'DELETE_REQUEST_REJECTED', entity: 'Applicant', entityId: request.candidateId, tenantId, changes: { requestId, reviewNotes } });
+      }
+    }, { maxWait: 10_000, timeout: 20_000 });
 
     return { success: true, status };
   }

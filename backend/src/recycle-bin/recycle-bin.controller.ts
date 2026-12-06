@@ -72,8 +72,11 @@ export class RecycleBinController {
   // Phase 1.3 (REV-039): a restore is an operational change.
   @PlatformAction('OPERATOR')
   @Post(':entityType/:id/restore')
-  @Roles('System Admin', 'HR Manager', 'Compliance Officer')
-  @RequirePermission('recycle-bin:create')
+  // Phase 7A-RBAC (R-05 / D-02 class 4): the company administrator with the
+  // explicit recycle-bin:restore permission (never recycle-bin:create), and
+  // authority over the original record (RestoreService). No physical deletion.
+  @Roles('System Admin')
+  @RequirePermission('recycle-bin:restore')
   @ApiOperation({ summary: 'Restore a soft-deleted record (optionally with related records)' })
   restoreRecord(
     @Param('entityType') entityType: string,

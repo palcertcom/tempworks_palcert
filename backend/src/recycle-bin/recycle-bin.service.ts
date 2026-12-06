@@ -475,7 +475,10 @@ export class RecycleBinService {
         // action: same tenant rule, same soft-deleted lifecycle), not the
         // System-Admin-only permanent-delete capability, which the delete
         // itself (HardDeleteService) still enforces.
-        await this.documentAccess.authorize(caller, id, 'restore');
+        // Phase 7A-RBAC (R-05): its own read-only rule ('preview-deleted',
+        // the preview route's recycle-bin:read), since 'restore' now needs
+        // System Admin + recycle-bin:restore.
+        await this.documentAccess.authorize(caller, id, 'preview-deleted');
         willDelete.complianceAlerts = await this.prisma.complianceAlert.count({ where: { documentId: id } }); // @tenant-reviewed: phase211-pilot-scope (or global; spread is tenantWhereFor)
         willDelete.document = 1;
         break;

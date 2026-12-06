@@ -154,7 +154,7 @@ secTest('DOCP-ARCHIVED-01', { area: 'documents', sec: ['SEC-05'], title: 'archiv
 });
 
 secTest('DOCP-RB-RESTORE-LIVE-01', { area: 'recycle-bin', sec: ['SEC-24'], title: 'recycle-bin restore of a live document is refused and changes nothing' }, async () => {
-  const r = await refusedUnchanged('D_P_A_LIVE_RESTORE', async () => api('POST', `/recycle-bin/DOCUMENT/${ids.D_P_A_LIVE_RESTORE}/restore`, { token: await A(), body: {} }), 'restore live', 'LIFECYCLE_ENFORCED');
+  const r = await refusedUnchanged('D_P_A_LIVE_RESTORE', async () => api('POST', `/recycle-bin/DOCUMENT/${ids.D_P_A_LIVE_RESTORE}/restore`, { token: await tokenFor('U_A_SYSADMIN'), body: {} }), 'restore live', 'LIFECYCLE_ENFORCED');
   violation('LIFECYCLE_ENFORCED', r.status >= 400 && r.status < 500, `restore of a live document answered HTTP ${r.status}`, { status: r.status });
 });
 

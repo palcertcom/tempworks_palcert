@@ -164,7 +164,11 @@ export class DocumentsController {
   @PlatformAction('SUPPORT')
   @Post('bulk-download')
   @Roles('System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Finance', 'Read Only')
-  @RequirePermission('documents:create')
+  // Phase 7A-RBAC (D-02 class 4): a read-only ZIP of documents the caller may
+  // read — documents:read, not documents:create. Every document is still
+  // authorised individually (tenant, private storage, BD-10, limits); Finance
+  // holds no default documents:read (R-09).
+  @RequirePermission('documents:read')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Download multiple documents as a structured ZIP archive' })
   async bulkDownload(@Body() dto: BulkDownloadDto, @Res() res: Response, @CurrentUser() user: any) {

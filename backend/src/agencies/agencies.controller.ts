@@ -77,7 +77,10 @@ export class AgenciesController {
   }
 
   @Post()
-  @Roles('System Admin', 'HR Manager')
+  // Phase 7A-RBAC (R-01): agency creation is the company administrator's,
+  // within its company (tenant attribution unchanged); HR Manager does not
+  // create agencies. Platform operations are unchanged.
+  @Roles('System Admin')
   @RequirePermission('agencies:create')
   @ApiOperation({ summary: 'Create a new agency' })
   create(@Body() dto: CreateAgencyDto, @CurrentUser() user: any) {

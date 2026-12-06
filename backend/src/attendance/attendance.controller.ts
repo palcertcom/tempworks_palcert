@@ -23,7 +23,10 @@ import { RequirePermission } from '../auth/decorators/require-permission.decorat
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
 const READ_ROLES   = ['System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter'];
-const WRITE_ROLES  = ['System Admin', 'HR Manager', 'Recruiter'];
+// Phase 7A-RBAC (R-07, approved 2026-12-06): Recruiter attendance access is
+// READ only — no create, update, delete, clear, month reset, bulk apply,
+// attachment change or payroll lock, whatever its grants.
+const WRITE_ROLES  = ['System Admin', 'HR Manager'];
 const EXPORT_ROLES = ['System Admin', 'HR Manager', 'Finance', 'Compliance Officer'];
 // Locking a payroll period is a finance/admin action — the data is
 // payroll-grade after this, so only Finance + System Admin can lock

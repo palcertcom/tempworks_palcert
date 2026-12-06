@@ -113,7 +113,13 @@
     "SYSTEM_ADMIN_ONLY_DELETE": "Only System Admins can delete System Admin users.",
     "PROFILE_LOCKED_EDIT": "This user has been approved by Tempworks. Ask a System Administrator to enable edits for this user.",
     "PROFILE_LOCKED_DELETE": "This user has been approved by Tempworks. Ask a System Administrator to enable deletion for this user.",
-    "PERMISSION_OVERRIDE_NOT_FOUND": "Permission override not found."
+    "PERMISSION_OVERRIDE_NOT_FOUND": "Permission override not found.",
+    "AGENCY_REQUIRED": "Yeni kullanıcının ait olduğu ajansı seçin.",
+    "IMPORT_ROW_FAILED": "Bu satır içe aktarılamadı.",
+    "ROLE_INVALID": "Geçerli bir rol gereklidir.",
+    "TARGET_TENANT_REQUIRED": "Yeni kullanıcının ajansını (ve dolayısıyla şirketini) seçin.",
+    "TARGET_TENANT_UNRESOLVED": "Yeni kullanıcının şirketi belirlenemedi veya etkin değil.",
+    "TENANT_CONFLICT": "Şirket, seçilen ajansla eşleşmiyor."
   },
   "applicant": {
     "NOT_FOUND": "Applicant not found.",
@@ -151,7 +157,8 @@
     "OWNER_NOT_FOUND": "Aday bulunamadı.",
     "PUBLIC_SUBMIT_AGENCY_NOT_FOUND": "Bu başvuru bağlantısı artık geçerli değil.",
     "PUBLIC_SUBMIT_NO_TENANT": "Bu başvuru bağlantısı doğru ayarlanmamış. Lütfen ajansla iletişime geçin.",
-    "PUBLIC_SUBMIT_TENANT_MISMATCH": "Bu başvuru bağlantısı doğru ayarlanmamış. Lütfen ajansla iletişime geçin."
+    "PUBLIC_SUBMIT_TENANT_MISMATCH": "Bu başvuru bağlantısı doğru ayarlanmamış. Lütfen ajansla iletişime geçin.",
+    "DELETE_REQUEST_SELF_REVIEW": "Kendi gönderdiğiniz bir silme talebini inceleyemezsiniz."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -286,7 +293,11 @@
     "SLUG_IMMUTABLE_BELOW_SUPER": "Kuruluş adresini yalnızca süper platform yöneticisi değiştirebilir.",
     "SLUG_INVALID": "Kuruluş adresi yalnızca küçük harf, rakam ve kısa çizgi içerebilir.",
     "SLUG_TAKEN": "Bu kuruluş adresi zaten alınmış.",
-    "SUPER_REVOKE_REQUIRES_SUPER": "Bir süper yöneticinin yetkisini yalnızca süper platform yöneticisi iptal edebilir."
+    "SUPER_REVOKE_REQUIRES_SUPER": "Bir süper yöneticinin yetkisini yalnızca süper platform yöneticisi iptal edebilir.",
+    "LAST_ADMINISTRATOR": "Şirkette en az bir etkin Sistem Yöneticisi kalmalıdır.",
+    "ROLE_ASSIGNMENT_FORBIDDEN": "Bu rolü atama yetkiniz yok.",
+    "SELF_MODIFICATION_FORBIDDEN": "Kendi üyeliğinizi veya rolünüzü değiştiremezsiniz.",
+    "SUPER_ROLE_CHANGE_REQUIRES_SUPER": "Bu üyeyi yalnızca platform süper yöneticisi değiştirebilir."
   },
   "image": {
     "NOT_FOUND": "Görsel kullanılamıyor."
@@ -452,5 +463,8 @@
     "RECORD_NOT_FOUND": "Finansal kayıt bulunamadı.",
     "DEDUCTION_AMOUNT_INVALID": "Sıfırdan büyük, en fazla iki ondalıklı bir kesinti tutarı girin.",
     "DEDUCTION_EXCEEDS_DISBURSED": "Kesintiler ödenen tutarı ({{disbursed}}) aşacak. Kalan: {{remaining}}."
+  },
+  "recycle_bin": {
+    "ORIGINAL_RECORD_FORBIDDEN": "Bu tür bir kaydı geri yükleme izniniz yok."
   }
 }

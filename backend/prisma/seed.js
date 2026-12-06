@@ -9,5 +9,5 @@
 //   * any existing role   → an approved change set, local-only:
 //       node scripts/permissions/permission-admin.mjs apply --change-set=<file> --checksum=<sha256> --release-sha=<HEAD> --local-only
 //   * report              → npm run db:sync-permissions (read-only)
-console.error('REFUSED: seed.js is retired (Phase 7A-RBAC, D-07). It would change role grants outside the supported, audited paths. See docs/software2-improvements/82-SAFE-PERMISSION-MANAGEMENT.md.');
+console.error('REFUSED: seed.js is retired (Phase 7A-RBAC, D-07). It would change role grants outside the supported, audited paths. See docs/software2-improvements/82-SAFE-PERMISSION-MANAGEMENT-AND-CHANGESETS.md.');
 process.exit(3);

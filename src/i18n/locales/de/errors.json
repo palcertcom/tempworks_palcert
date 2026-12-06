@@ -113,7 +113,13 @@
     "SYSTEM_ADMIN_ONLY_DELETE": "Only System Admins can delete System Admin users.",
     "PROFILE_LOCKED_EDIT": "This user has been approved by Tempworks. Ask a System Administrator to enable edits for this user.",
     "PROFILE_LOCKED_DELETE": "This user has been approved by Tempworks. Ask a System Administrator to enable deletion for this user.",
-    "PERMISSION_OVERRIDE_NOT_FOUND": "Permission override not found."
+    "PERMISSION_OVERRIDE_NOT_FOUND": "Permission override not found.",
+    "AGENCY_REQUIRED": "Wählen Sie die Agentur, zu der der neue Benutzer gehört.",
+    "IMPORT_ROW_FAILED": "Diese Zeile konnte nicht importiert werden.",
+    "ROLE_INVALID": "Eine gültige Rolle ist erforderlich.",
+    "TARGET_TENANT_REQUIRED": "Wählen Sie die Agentur (und damit das Unternehmen) des neuen Benutzers.",
+    "TARGET_TENANT_UNRESOLVED": "Das Unternehmen des neuen Benutzers konnte nicht ermittelt werden oder ist nicht aktiv.",
+    "TENANT_CONFLICT": "Das Unternehmen passt nicht zur ausgewählten Agentur."
   },
   "applicant": {
     "NOT_FOUND": "Applicant not found.",
@@ -151,7 +157,8 @@
     "OWNER_NOT_FOUND": "Der Kandidat wurde nicht gefunden.",
     "PUBLIC_SUBMIT_AGENCY_NOT_FOUND": "Dieser Bewerbungslink ist nicht mehr gültig.",
     "PUBLIC_SUBMIT_NO_TENANT": "Dieser Bewerbungslink ist nicht korrekt eingerichtet. Bitte wenden Sie sich an die Agentur.",
-    "PUBLIC_SUBMIT_TENANT_MISMATCH": "Dieser Bewerbungslink ist nicht korrekt eingerichtet. Bitte wenden Sie sich an die Agentur."
+    "PUBLIC_SUBMIT_TENANT_MISMATCH": "Dieser Bewerbungslink ist nicht korrekt eingerichtet. Bitte wenden Sie sich an die Agentur.",
+    "DELETE_REQUEST_SELF_REVIEW": "Sie können einen von Ihnen selbst gestellten Löschantrag nicht prüfen."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -286,7 +293,11 @@
     "SLUG_IMMUTABLE_BELOW_SUPER": "Nur ein Super-Plattform-Administrator kann die Organisationsadresse ändern.",
     "SLUG_INVALID": "Die Organisationsadresse darf nur Kleinbuchstaben, Ziffern und Bindestriche enthalten.",
     "SLUG_TAKEN": "Diese Organisationsadresse ist bereits vergeben.",
-    "SUPER_REVOKE_REQUIRES_SUPER": "Nur ein Super-Plattform-Administrator kann einem Super-Administrator Rechte entziehen."
+    "SUPER_REVOKE_REQUIRES_SUPER": "Nur ein Super-Plattform-Administrator kann einem Super-Administrator Rechte entziehen.",
+    "LAST_ADMINISTRATOR": "Das Unternehmen muss mindestens einen aktiven Systemadministrator behalten.",
+    "ROLE_ASSIGNMENT_FORBIDDEN": "Sie dürfen diese Rolle nicht zuweisen.",
+    "SELF_MODIFICATION_FORBIDDEN": "Sie können Ihre eigene Mitgliedschaft oder Rolle nicht ändern.",
+    "SUPER_ROLE_CHANGE_REQUIRES_SUPER": "Nur ein Plattform-Superadministrator kann dieses Mitglied ändern."
   },
   "image": {
     "NOT_FOUND": "Das Bild ist nicht verfügbar."
@@ -452,5 +463,8 @@
     "RECORD_NOT_FOUND": "Finanzbuchung nicht gefunden.",
     "DEDUCTION_AMOUNT_INVALID": "Geben Sie einen Abzugsbetrag größer als null mit höchstens zwei Nachkommastellen ein.",
     "DEDUCTION_EXCEEDS_DISBURSED": "Die Abzüge würden den ausgezahlten Betrag ({{disbursed}}) übersteigen. Verbleibend: {{remaining}}."
+  },
+  "recycle_bin": {
+    "ORIGINAL_RECORD_FORBIDDEN": "Sie haben keine Berechtigung, diese Art von Datensatz wiederherzustellen."
   }
 }
