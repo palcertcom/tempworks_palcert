@@ -1,0 +1,17 @@
+✓ super-user-tenant-filter: gates tenant override on agencyIsSystem (via hasPlatformAuthority)
+✓ applicants.service.ts: applies SUPER USER tenant filter
+✓ employees.service.ts: applies SUPER USER tenant filter
+✓ filter-applicants.dto.ts: accepts tenantId
+✓ employees.controller.ts: findAll accepts tenantId
+✓ useSuperUserTenantFilter: gates on platformAdmin.level === SUPER
+✓ ApplicantsList.tsx: wired to SUPER USER tenant filter
+✓ CandidatesList.tsx: wired to SUPER USER tenant filter
+✓ EmployeesList.tsx: wired to SUPER USER tenant filter
+✓ locale en: tenantFilter keys present
+✓ locale ar: tenantFilter keys present
+✓ locale de: tenantFilter keys present
+✓ locale ru: tenantFilter keys present
+✓ locale sk: tenantFilter keys present
+✓ locale tr: tenantFilter keys present
+
+All tenant-filter checks passed.

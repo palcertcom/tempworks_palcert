@@ -1,0 +1,17 @@
+01-install exit=0 seconds=36
+02-backend-tsc exit=0 seconds=14
+03-backend-build exit=0 seconds=20
+04-frontend-tsc exit=0 seconds=25
+05-frontend-build exit=0 seconds=14
+06-static-checks exit=0 seconds=3
+07-mutation-body exit=0 seconds=1
+08-selftests exit=0 seconds=9
+09-security-suite exit=0 seconds=385
+09b-security-suite-profile-b exit=0 seconds=59
+10-legacy-harnesses exit=0 seconds=181
+11-migrations exit=0 seconds=24
+12-browser exit=0 seconds=1709
+13-backup-restore exit=0 seconds=89
+14-private-storage exit=0 seconds=0
+15-dependency-audit exit=0 seconds=6
+16-evidence exit=0 seconds=0

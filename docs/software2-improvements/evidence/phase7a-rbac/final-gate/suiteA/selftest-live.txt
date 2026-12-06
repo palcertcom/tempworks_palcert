@@ -1,0 +1,23 @@
+✔ PG* variables are scrubbed and never accepted in a child environment (1.378494ms)
+✔ database URLs: only 127.0.0.1, the instance port, approved names, the fixture role (0.363737ms)
+✔ admin access has no command-prefix or connection override hooks (0.220793ms)
+✔ build.mjs and run.mjs take the lock before any destructive step (0.140252ms)
+✔ lock: a second holder is refused; a nested child inherits; a wrong inherited token is refused (39.199414ms)
+✔ lock: stale holders are taken over (dead pid, reused pid); recent unreadable or in-takeover locks are refused (12.449353ms)
+✔ lock: release never removes a lock that is no longer ours, and reports it (3.394754ms)
+✔ lock: many concurrent contenders → exactly one holder (1549.251966ms)
+✔ egress: outbound TCP, UDP and DNS are blocked; listen is forced to loopback (9.878243ms)
+✔ LIVE: admin connection is refused on a port/identity that is not the recorded instance (30.803003ms)
+✔ LIVE: unmarked databases are never dropped; invalid names are never created (118.818539ms)
+✔ LIVE: an existing unmarked or superuser role is never modified (19.021999ms)
+✔ LIVE: the fixture instance accepts loopback TCP only, with password (12.811854ms)
+✔ LIVE: a concurrent second runner and builder are refused and leave the first run untouched (153.554262ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2009.192692
+

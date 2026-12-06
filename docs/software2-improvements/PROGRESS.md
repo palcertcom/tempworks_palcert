@@ -33,6 +33,7 @@ Status columns:
 | 3 (authorized 2026-12-05) | Packages A – E: SEC-35 (`44`, `47`), Phase 2 acceptance completion (`45`), TW-006 / TW-008 (`42` §3), TW-013 (`42` §4), REV-053 / REV-054 / TW-005 (`42` §5 – §7); decisions in `46` | **Done on branch; stopped** (not deployed). 12 VERIFIED in total, TW-006 IMPLEMENTED (link blocked pending schema); SEC-35 fixed in code, production migration not authorized | `fdf2433` … `cbffb81` (§7) | Draft PR #1 (same branch) | Not reviewed | Five decisions approved 2026-12-05 (BD-41-A partial); release pending |
 | 4 (authorized 2026-12-05) | Packages A – E: TW-006 link + REV-058, BD-41-B + REV-055/056/057, TW-003 entry point (`48` §2); REV-054 conversion, BD-32 unified notes (`48` §3, `51`); BD-06, BD-20, TW-005 procurement (`48` §4, `50`); BD-31 transitions (`48` §5); BD-30, BD-33 (`48` §6); decisions in `53` | **Done on branch; stopped** (not deployed). 18 VERIFIED in total (some limited to the approved scope or local migration validation); three migrations validated locally only; production migrations and backfill not authorized | `ac02376` … docs commit (§7) | Draft PR #1 (same branch) | Not reviewed | Ten decisions approved 2026-12-05 (BD-41-B partial; TW-005 transition rules and notifications not approved); release pending |
 | 5 (authorized 2026-12-05) | Package A: REV-060 – REV-065, P4-DOB, P4-DOCUMENT-TYPE-ID, P4-ADVANCE-DIALOG (`54` §2); Packages B – E: notification engine REV-059, BD-48, TW-023 mute, TW-022 intervals, TW-021 weekend deferral (`54` §3 – §7, `56`); decisions in `58` | **Done on branch; stopped** (not deployed). TW-021 / 022 / 023 VERIFIED (migrations local only) | `161aab7` … `6990ccf`, `87b1bbe` … `7865936`, docs commit (§7) | Draft PR #1 (same branch) | Not reviewed | Eight decisions approved 2026-12-05; production not authorized |
+| 7A-RBAC (authorized 2026-12-06) | Final authorization compatibility and engineering closure: seventeen approved decisions (`80`): D-07 / REV-078, S-1, D-01, D-03, D-02, R-01 – R-11, REV-079 – REV-081; Packages A – E (`81` – `86`) | **Done on branch; stopped** (not deployed). Outcome ENGINEERING_READY_FOR_PHASE_7B (`86`) | `2f5d4a4` … `3afca7f`, docs commit (§7) | Draft PR #1 (same branch) | Not reviewed | Decisions approved 2026-12-06 (`80`); production steps need Phase 7B authorization |
 | 6 | New features and enhancements | Not started | — | — | — | Pending |
 | 7 | Final system validation | Not started | — | — | — | Pending |
 
@@ -399,9 +400,25 @@ No deployment or production operation is authorized. A locally successful migrat
 | Decisions | Nine approvals (Arabic verbatim) | `77`, `08` | Approved; new pending decisions #42, D-02 grant gaps, bulk-import memberships, residual majors |
 | Completion review (2026-12-06) | Proposed final RBAC matrix, self-service policy, D-01 / D-03 proposals; permission-sync safety review (REV-078) | `78`, `79`; `9f5b1ba` (S7) | Proposals only; D-01 – D-04, D-07, S-1, R-01 – R-11 pending |
 | Phase 7B / 7C | Read-only checklist; staging rehearsal | `74`, `75` | Proposals; not executed |
-| Outcome | Go / no-go | `76` | **ENGINEERING_NOT_READY** (material default-role regressions D-02 / S-1 and REV-078 unresolved, pending decision) |
+| Outcome | Go / no-go | `76` | **ENGINEERING_NOT_READY** (material default-role regressions D-02 / S-1 and REV-078 unresolved, pending decision); superseded by §6.13 |
 
 No deployment, production access, production migration, backfill, permission synchronization, storage or CDN change, real e-mail or financial transaction took place. A local PASS closes no operational gate.
+
+## 6.13 Phase 7A-RBAC (Authorized Final Authorization Compatibility and Engineering Closure, 2026-12-06; `80` – `86`)
+
+| Item | Requirement | Where addressed | Status |
+|---|---|---|---|
+| Decisions | Seventeen approvals recorded verbatim | `80` | Approved; implemented (`86` §2) |
+| Package A | D-07 / REV-078: P1 – P6, read-only `db:sync-permissions`, checksummed local-only change sets, history (release migration 14), legacy writers refused | `82`; `6fae546` | PASS_LOCALLY (A7 16/16; change-set examples; drill C11) |
+| Package B | REV-079 impact inventory (permission-only paths), REV-081 PlatformOnly by AND, B4 transaction-time authorization; REV-080 proposal only | `85`; `8fc053f` | PASS_LOCALLY (`P7AR-REV081-*`, `P7AR-B4-*`, `P7AR-B6-*`); REV-080 not activated |
+| Package C | S-1 own account; D-01 `tenants:manage-members`; D-03 atomic creation / import | `83`; `8fc053f` | PASS_LOCALLY (S-1; D-01 13/13; D-03 11/11) |
+| Package D | D-02 final matrix (103 permissions, 263 grants), R-01 – R-11, declarations, 252-gap reconciliation | `81`; `60bb89e` | PASS_LOCALLY; 1 pair PENDING_BLOCKED (HR document-type settings, fails closed) |
+| Package E | Profile A / B fixtures, default-role acceptance (HTTP, browser EN + AR/RTL), NC-31 – NC-45, restore drill C11 | `84`, `86`; `3b60e0a` – `3afca7f` | Profile A 811 + 3 OBSERVED of 814; Profile B 72/72; browser 122/122; NC 15/15 CAUGHT; drill 11/11 |
+| Final gate | `release-gate.sh all` on `3afca7f` | `86` §4; `evidence/phase7a-rbac/final-gate/` | Every step PASS (legacy 22/22 after the R-02 harness fix) |
+| Phase 7B | Read-only operational assessment | `86` §8, `74` | Proposal only; not executed |
+| Outcome | Go / no-go | `76` §0, `86` | **ENGINEERING_READY_FOR_PHASE_7B** |
+
+No deployment, production access, production migration, backfill, permission synchronization, role grant, storage or CDN change, real e-mail or financial transaction took place. A local PASS closes no operational gate.
 
 ## 7. Change log
 
@@ -507,3 +524,11 @@ No deployment, production access, production migration, backfill, permission syn
 | 2026-12-06 | `b705630`, `7a02c4e`, `1928862`, docs commits | Evidence `evidence/phase7a/`; docs `68` – `77`; updates to `02`, `04`, `08`, `11`, `12`, `22`, `26`, `29`, `36`, `37`, `56`, `64`, DR runbooks, PROGRESS |
 | 2026-12-06 | `500cd9b`, `d63e8d3`, `32b3240`, `f2ed0c5`, `342f234` | Phase 7A CI fixes (history depth, artifact names), drill lock / start, all browser phases in the gate, BD-08 probe → security test, final negative-control evidence |
 | 2026-12-06 | `9f5b1ba`, `0298c82`, docs commits | S7: the restore drill builds its own fresh fixture; docs `78` (proposed RBAC matrix, S-1, D-01, D-03) and `79` (REV-078); registers `08`, `76`; final evidence |
+| 2026-12-06 | `2f5d4a4` | Phase 7A-RBAC: the authorization and the seventeen approved decisions recorded verbatim (`80`) |
+| 2026-12-06 | `6fae546` | Phase 7A-RBAC Package A: D-07 / REV-078 safe permission management |
+| 2026-12-06 | `8fc053f` | Phase 7A-RBAC Packages B and C (REV-079 / 081, B4, S-1, D-01, D-03) and R-02 |
+| 2026-12-06 | `60bb89e` | Phase 7A-RBAC Package D: final matrix D-02, R-01 – R-11, declarations, gap reconciliation |
+| 2026-12-06 | `3b60e0a`, `c54cf0a`, `07c3e7c`, `a78825e`, `33092ba`, `33c4644` | Phase 7A-RBAC Package E: fixture profiles A / B, default-role acceptance, review-queue tenant scope, NC-30 – NC-45, browser 7a-rbac and Profile B CI step, restore drill C11 |
+| 2026-12-06 | `b42d6a2`, `7c7faef` | Phase 7A-RBAC evidence (browser, negative controls, change-set examples) and docs `81`, `84`, `86`; register updates |
+| 2026-12-06 | `3afca7f` | Phase 7A-RBAC: legacy lock-period harness uses an R-02 lock actor (harness only) |
+| 2026-12-06 | docs commit | Phase 7A-RBAC final gate evidence `evidence/phase7a-rbac/final-gate/`; docs `86`, `76`, `36`, `37`, `70`, `81`, `83`, `84`, PROGRESS |

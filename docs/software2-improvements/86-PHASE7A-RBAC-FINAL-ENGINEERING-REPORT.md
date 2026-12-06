@@ -2,7 +2,7 @@
 
 **Authorization:** "TempWorks: Phase 7A-RBAC — Authorized Final Authorization Compatibility and Engineering Closure", 2026-12-06. The seventeen approvals are recorded verbatim in `80`.
 **Branch:** `claude/tempworks-software2-improvements`. PR #1 is open, draft and unmerged.
-**Starting HEAD:** `9779e19`. **Final code HEAD:** `33c4644`. **Final HEAD (docs and evidence):** ⟪TBD⟫.
+**Starting HEAD:** `9779e19`. **Final code HEAD:** `3afca7f`. **Final HEAD (docs and evidence):** the commit that adds this text (documentation and evidence only; no code). A commit cannot record its own CI result: the check runs of that exact commit are recorded in the PR description and the final report.
 **Scope:**
 - Local, synthetic environments only.
 - Nothing was deployed, merged, migrated, synchronized or granted in production.
@@ -15,13 +15,13 @@ This report separates two things:
 
 ## 1. Outcome
 
-**⟪TBD: ENGINEERING_READY_FOR_PHASE_7B | ENGINEERING_NOT_READY⟫**. The evidence for each criterion is in §5. Neither outcome authorizes a production operation.
+**ENGINEERING_READY_FOR_PHASE_7B.** Every §11 criterion is met with local evidence on the final code (§5), and GitHub Actions succeeded on the final code HEAD (§4). This outcome authorizes nothing in production: Phase 7B needs its own authorization (§8), and every operational gate stays open (§7.2).
 
 ## 2. Status of the seventeen approved decisions
 
 | # | Decision | Status | Implementation | Evidence |
 |---|---|---|---|---|
-| 1.1 | D-07 / REV-078 safe permission management | IMPLEMENTED, VERIFIED_LOCALLY | P1 – P6 in `permission-core.cjs`; explicit catalog; read-only `db:sync-permissions`; local-only change-set tool; history table (release migration 14); every legacy writer refused | `82`; A7 14/14 plus P3, CHECK and control; restore drill C11 (`70` §6); NC-45, NC-31, NC-32, NC-42 |
+| 1.1 | D-07 / REV-078 safe permission management | IMPLEMENTED, VERIFIED_LOCALLY | P1 – P6 in `permission-core.cjs`; explicit catalog; read-only `db:sync-permissions`; local-only change-set tool; history table (release migration 14); every legacy writer refused | `82`; A7 16/16 (A7-1 – A7-16, P3, history table, pre-D-07 negative control) and canonical CHECK 6/6; restore drill C11 (`70` §6); NC-45, NC-31, NC-32, NC-42 |
 | 1.2 | S-1 own account | IMPLEMENTED, VERIFIED_LOCALLY | `OwnAccount` policy for `/users/me*`, profile, preferences and photo; field allowlist; one preference validator | `83` §1; `P7AR-S1-*`; browser P7ARBR-01/02 |
 | 1.3 | D-01 tenant membership management | IMPLEMENTED, VERIFIED_LOCALLY | `tenants:manage-members`; System Admin role + permission + tenant scope; platform level by method; advisory lock per tenant; no self-change; last active administrator protected; audit in the transaction | `83` §2; `P7AR-D01-*` (13); NC-35, NC-36 |
 | 1.4 | D-03 atomic user creation | IMPLEMENTED, VERIFIED_LOCALLY | One assignment policy; one transaction per user (user, membership, role, agency, audit); bulk rows independent; `USER.*` codes | `83` §3; `P7AR-D03-*` (11) |
@@ -53,56 +53,58 @@ This report separates two things:
 
 ## 4. Final gate (run of record)
 
-`backend/scripts/ci/release-gate.sh all` ran on `33c4644` with fresh fixtures. Sanitized evidence is in `evidence/phase7a-rbac/final-gate/`.
+`backend/scripts/ci/release-gate.sh all` ran on `3afca7f` with fresh fixtures (local disposable clusters, synthetic data). Sanitized evidence is in `evidence/phase7a-rbac/final-gate/`.
 
 | Step | Result |
 |---|---|
-| 01 install, 02 backend tsc, 03 backend build, 04 frontend tsc, 05 frontend build | ⟪TBD⟫ |
-| 06 static checks | ⟪TBD⟫ |
-| 07 mutation bodies | ⟪TBD⟫ |
-| 08 runner self-tests | ⟪TBD⟫ |
-| 09 security suite, Profile A (explicit-grant fixture) | ⟪TBD⟫ |
-| 09b security suite, Profile B (genuine defaults) | ⟪TBD⟫ |
-| 10 legacy harnesses | ⟪TBD⟫ |
-| 11 migrations (paths, A7 permission safety, canonical schema) | ⟪TBD⟫ |
-| 12 browser (phases 2, 3, 4, 5, 6, 7a, 7a-rbac) | ⟪TBD⟫ |
-| 13 backup / restore drill | ⟪TBD⟫ |
-| 14 private storage | ⟪TBD⟫ |
-| 15 dependency audit | ⟪TBD⟫ |
-| 16 evidence | ⟪TBD⟫ |
+| 01 install, 02 backend tsc, 03 backend build, 04 frontend tsc, 05 frontend build | PASS (0 type errors in backend and frontend) |
+| 06 static checks | PASS (all static checks) |
+| 07 mutation bodies | PASS |
+| 08 runner self-tests | PASS |
+| 09 security suite, Profile A (explicit-grant fixture) | PASS: 814 declared / 814 executed; **811 PASS, 3 OBSERVED** (BD-09 probes); 0 FAIL / XFAIL / XPASS / SETUP_ERROR / INFRA_ERROR / BLOCKED; live self-tests 14/14; 268 grants, sha256 `15d38b6f…` |
+| 09b security suite, Profile B (genuine defaults) | PASS: 72 declared / 72 executed; **72 PASS**; 263 grants, sha256 `1d19d7e5…`, equals the approved defaults |
+| 10 legacy harnesses | PASS: **22/22** (on the release schema). The R-02 lock-period harness was adapted first (§6) |
+| 11 migrations (A7 permission safety, canonical schema, release path) | PASS: canonical CHECK 6/6; **A7 16/16** (A7-1 – A7-16, P3, history table, pre-D-07 negative control); release install + verify + status, re-install refused |
+| 12 browser (phases 2, 3, 4, 5, 6, 7a, 7a-rbac) | PASS: **122/122** (14, 33, 19, 14, 17, 5, 20); 7a-rbac runs on Profile B, in English and Arabic / RTL |
+| 13 backup / restore drill | PASS: **11/11** (C1 – C11); the RR-01 control is detected |
+| 14 private storage | PASS: 5/5 (S1 – S5) |
+| 15 dependency audit | PASS: no undocumented advisory. Open advisories are the documented residuals (D-04 / BD-14, `71` §1), unchanged by this package |
+| 16 evidence | PASS |
 
 **Negative controls** (separate run on the final code, before docs): NC-31 – NC-45 **15/15 CAUGHT** by assertion.
 - Unmutated baselines are green: dist 74 tests, source 16, source copy 16.
 - The authoritative `dist` is unchanged and the copies were disposed.
 - Evidence: `evidence/phase7a-rbac/negative-controls/`. The per-control table is in `84` §5.
 
-**GitHub Actions on the final HEAD:** ⟪TBD⟫.
+**GitHub Actions on the final code HEAD `3afca7f`:** release-gate workflow, all steps (01 – 16 and 9b) **success** on both events: push (run 47707410747, check run 146265032577) and pull_request (run 47707418904, check run 146265056628). The CI logs show the same results as the local run (Profile A 811 PASS, Profile B 72/72, legacy 22/22, browser 122/122). The earlier head `7c7faef` failed at step 10 (the legacy harness of §6); it is not counted. The final HEAD (this documentation commit) is checked separately; see the header.
 
-**Release artifact hashes:** ⟪TBD⟫.
+**Release artifact hashes** (local build on `3afca7f`; nothing published): `backend/dist` tree `9ff087a5…` (1566 files), `backend/dist/src/main.js` `6ac6be3b…`, frontend `dist` tree `aad54dee…` (54 files). Full values: `evidence/phase7a-rbac/final-gate/artifact-hashes.txt`.
+
+The first final-gate run (on `33c4644`) stopped at step 10: one legacy harness failed (§6). After the harness fix, the run above passed every step. No product code changed between the two runs.
 
 ## 5. Acceptance criteria (§11 of the authorization)
 
 | # | Criterion | Met? | Evidence |
 |---|---|---|---|
-| 1 | D-07 implemented and tested | ⟪TBD⟫ | A7 14/14 (gate step 11); `82` |
-| 2 | Customized grants and revocations preserved | ⟪TBD⟫ | A7-4/5/6/12; drill C11 |
-| 3 | S-1 for all intended standard roles | ⟪TBD⟫ | `P7AR-S1-*` on both profiles; P7ARBR-01/02 |
-| 4 | D-01 authorized and atomic | ⟪TBD⟫ | `P7AR-D01-*` (13), NC-35/36 |
-| 5 | D-03 preserves membership integrity | ⟪TBD⟫ | `P7AR-D03-*` (11) |
-| 6 | Every original D-02 gap reconciled | ⟪TBD⟫ | 252 rows, 0 problems; 1 PENDING_BLOCKED (§7.1) |
-| 7 | Intentional denials effective | ⟪TBD⟫ | 121 INTENTIONAL_DENIAL pairs unreachable by default (reconciliation check); Profile B suite |
-| 8 | R-01 – R-11 within approved scope | ⟪TBD⟫ | `81` §3 |
-| 9 | REV-079 includes permission-only paths | ⟪TBD⟫ | `85` §1 |
-| 10 | REV-080 proposal only | ⟪TBD⟫ | `85` §5 non-activation proof; C11: 0 override rows |
-| 11 | REV-081 enforces combined platform requirements | ⟪TBD⟫ | `P7AR-REV081-*`; composition report |
-| 12 | No unresolved material default-role regression | ⟪TBD⟫ | Profile B suite; browser 7a-rbac |
-| 13 | No unauthorized permission expansion | ⟪TBD⟫ | Every APPROVED_GRANT carries its approval; explicit-only never default; nothing granted to existing installations |
-| 14 | Both fixtures pass | ⟪TBD⟫ | gate steps 09, 09b; browser 7a-rbac |
-| 15 | Previous gates still pass | ⟪TBD⟫ | §4 |
-| 16 | New migration tests pass | ⟪TBD⟫ | gate step 11 |
-| 17 | Backup / restore preserve authorization state | ⟪TBD⟫ | drill C11 (`70` §6) |
-| 18 | Final HEAD CI succeeds | ⟪TBD⟫ | §4 |
-| 19 | Blockers documented | ⟪TBD⟫ | §7, `76` |
+| 1 | D-07 implemented and tested | MET | A7 16/16 (gate step 11); `82` |
+| 2 | Customized grants and revocations preserved | MET | A7-4/5/6/12; drill C11 |
+| 3 | S-1 for all intended standard roles | MET | `P7AR-S1-*` on both profiles; P7ARBR-01/02 |
+| 4 | D-01 authorized and atomic | MET | `P7AR-D01-*` (13), NC-35/36 |
+| 5 | D-03 preserves membership integrity | MET | `P7AR-D03-*` (11), including `P7AR-D03-BULK-01` after the `USER.AGENCY_REQUIRED` fix |
+| 6 | Every original D-02 gap reconciled | MET (1 pair PENDING_BLOCKED, fails closed; §7.1) | 252 rows, 0 problems; 1 PENDING_BLOCKED (§7.1) |
+| 7 | Intentional denials effective | MET | 121 INTENTIONAL_DENIAL pairs unreachable by default (reconciliation check); Profile B suite |
+| 8 | R-01 – R-11 within approved scope | MET | `81` §3 |
+| 9 | REV-079 includes permission-only paths | MET | `85` §1 |
+| 10 | REV-080 proposal only | MET | `85` §5 non-activation proof; C11: 0 override rows |
+| 11 | REV-081 enforces combined platform requirements | MET | `P7AR-REV081-*`; composition report |
+| 12 | No unresolved material default-role regression | MET | Profile B suite; browser 7a-rbac |
+| 13 | No unauthorized permission expansion | MET | Every APPROVED_GRANT carries its approval; explicit-only never default; nothing granted to existing installations |
+| 14 | Both fixtures pass | MET | Profile A 811 PASS + 3 OBSERVED of 814; Profile B 72/72; browser 7a-rbac 20/20 |
+| 15 | Previous gates still pass | MET | §4: every step; legacy 22/22; browser 122/122 |
+| 16 | New migration tests pass | MET | gate step 11: A7 16/16, canonical 6/6 |
+| 17 | Backup / restore preserve authorization state | MET | drill 11/11, C11 (`70` §6) |
+| 18 | Final HEAD CI succeeds | MET on the final code HEAD `3afca7f` (push and pull_request); the documentation-only final HEAD is checked separately (header) | §4 |
+| 19 | Blockers documented | MET | §7, `76` |
 
 ## 6. Findings of this package that changed the product
 
@@ -123,7 +125,8 @@ Harness and gate corrections (no product change, no test weakened):
 - the source copies include the test fixture directory;
 - the NC-30 → NC-45 identifier collision;
 - the restore drill builds a customized source (C11);
-- the report static-check windows were widened, with the same assertions, each re-proved to fail on mutation.
+- the report static-check windows were widened, with the same assertions, each re-proved to fail on mutation;
+- the legacy lock-period harness (`saas:phase249-attendance-lock-period-isolation`) failed in the first final-gate run and on CI for `7c7faef` (`AUTH.TENANT_ACCESS_REVOKED`). Cause: R-02 re-checks the lock actor inside the transaction, and the harness locked as a synthetic principal with no user, which no longer holds (correct, fail-closed product behaviour). Fix (`3afca7f`, harness only): lock management runs as a real lock-role user of the fixture agency (a synthetic HR Manager on the disposable harness database). A new case 0 proves that without the explicit `attendance:lock` the lock is refused (`AUTH.CAPABILITY_REVOKED`) and nothing is written; the explicit grant is then made as a documented fixture grant on that disposable database only and removed before exit. Cases 6 and 13 now require the specific refusal (404 `ATTENDANCE.LOCK_NOT_FOUND`, 409 `ATTENDANCE.PERIOD_ALREADY_LOCKED`) instead of any error. Result 14/14; every isolation assertion unchanged.
 
 Details: `84` §6 and the commit messages.
 
@@ -138,7 +141,7 @@ Details: `84` §6 and the commit messages.
 | Procurement declarations: permission-only at the route, role-gated in the policy | Recorded; the narrower rule is effective; no exposure. |
 | D-01 residual: `/users/:id` deactivation and role change do not take the membership lock | Recorded for 7B. |
 | D-04 residual major dependency upgrades | Pending; no reachable high or critical advisory. |
-| ⟪TBD: anything the final gate or CI finds⟫ | |
+| Legacy lock-period harness locked as a synthetic principal | Fixed in the harness (`3afca7f`, §6); 14/14. Not a product defect. |
 
 ### 7.2 Operational (unchanged by this package; `76` §3)
 
@@ -163,6 +166,7 @@ Process:
 - BD-02, BD-09, BD-44.
 - D-04.
 - Membership override precedence and activation (proposal `85` §5).
+- Whether the D-01 last-administrator rule extends to user administration (`/users/:id` deactivation and role change; `83` §2.6).
 - Tenant-specific role grants.
 - New authorization exceptions.
 - Historical global payroll locks.
@@ -196,4 +200,12 @@ The three BD-09 probes remain OBSERVED.
 
 ## 9. Engineering decision
 
-⟪TBD⟫
+**ENGINEERING_READY_FOR_PHASE_7B.**
+
+- All seventeen approved decisions are implemented and verified locally (§2). REV-080 is, as approved, a proposal only and is not activated.
+- All nineteen §11 criteria are met (§5). The final gate passed every step on `3afca7f`, and GitHub Actions succeeded on that commit for push and pull_request.
+- The open engineering items (§7.1) are recorded with their exact blockers. Each fails closed or is a documented residual; none needs a change to the seventeen approvals:
+  - the HR document-type settings read is PENDING_BLOCKED on BD-48 (global platform configuration);
+  - the deletion-request status read for the submitter is new functionality;
+  - the `/users/:id` deactivation and role-change path does not take the membership lock. Whether the last-administrator rule of D-01 should extend to user administration is a decision for the reviewer (§7.3).
+- This is not a production GO. No production system was accessed. Phase 7B (§8) is a proposal and was not started.

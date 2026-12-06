@@ -184,8 +184,8 @@ This is an existing, approved rule (BD-05: a record of another tenant is indisti
 
 | Run | Result |
 |---|---|
-| Security suite, Profile A (explicit-grant fixture) | 810 PASS, 3 OBSERVED (BD-09 probes), 0 FAIL / SETUP / INFRA; 813 of 813 tests |
-| Security suite, Profile B (default roles, hash `1d19d7e5…`) | 71 PASS of 71 |
+| Security suite, Profile A (explicit-grant fixture) | 811 PASS, 3 OBSERVED (BD-09 probes), 0 FAIL / XFAIL / XPASS / SETUP / INFRA / BLOCKED; 814 of 814 tests (final gate, `3afca7f`) |
+| Security suite, Profile B (default roles, hash `1d19d7e5…`) | 72 PASS of 72 (final gate, `3afca7f`) |
 | Gap reconciliation | 252 rows, 0 problems |
 
-Final-gate evidence: `evidence/phase7a-rbac/` (see doc 84 and doc 86).
+Final-gate evidence: `evidence/phase7a-rbac/final-gate/` (see doc 84 and doc 86 §4).

@@ -66,7 +66,7 @@ The backup's own recoverability report was `COMPLETE`: 79 referenced files, 0 mi
 
 ## 6. Phase 7A-RBAC: authorization state across backup and restore (C11)
 
-**Requirement:** §11 criterion 17 of the 2026-12-06 authorization ("secure backup and restore preserve authorization state"). **Commit:** `33c4644`. **Evidence:** `evidence/phase7a-rbac/backup-restore/secure-restore-drill.json`.
+**Requirement:** §11 criterion 17 of the 2026-12-06 authorization ("secure backup and restore preserve authorization state"). **Commit:** `33c4644` (first run, 11/11); confirmed by the final gate on `3afca7f` (step 13, 11/11). **Evidence:** `evidence/phase7a-rbac/backup-restore/secure-restore-drill.json`.
 
 C1 already compared every public table (count and content digest). C11 makes the authorization part explicit and adds the two things C1 cannot see: a **customized** installation, and the **start-up** of the restored application.
 

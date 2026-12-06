@@ -206,4 +206,4 @@ Functional status of the 26 TW requirements:
 - accepted on the **genuine default grants** (Profile B, `84`) as well as on the explicit-grant fixture;
 - all still OPERATIONALLY_PENDING.
 
-**Existing installations.** An upgrade changes no grant. Functions that need a new permission stay closed until an approved change set grants it (`74` §1A). Phase 7A-RBAC outcome: **⟪OUTCOME⟫** (`86`). Nothing here is PRODUCTION_READY.
+**Existing installations.** An upgrade changes no grant. Functions that need a new permission stay closed until an approved change set grants it (`74` §1A). Phase 7A-RBAC outcome: **ENGINEERING_READY_FOR_PHASE_7B** (`86`). Nothing here is PRODUCTION_READY.

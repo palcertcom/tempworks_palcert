@@ -1,0 +1,8 @@
+✓ platform-admin.service.ts grant() requires System Admin target
+✓ users.service.ts setPlatformAdminLevel requires System Admin target for non-NONE
+✓ users.service.ts update() blocks role change away from System Admin while platform-admin row exists
+✓ backend/src/users/dto/create-user.dto.ts: no platform-admin field exposed
+✓ backend/src/users/dto/update-user.dto.ts: no platform-admin field exposed
+✓ EditUser.tsx gates platform-admin grant on target System Admin
+
+All SUPER USER guard checks passed.

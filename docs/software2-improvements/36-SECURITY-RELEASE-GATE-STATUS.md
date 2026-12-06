@@ -303,4 +303,4 @@ Each has a regression test, and the last two also have negative controls (NC-44,
 
 **Release blockers:** the operational gates of `76` §3. They now include the reviewed production change sets (`74` §1A) and release migration 14.
 
-Phase 7A-RBAC outcome: **⟪OUTCOME⟫** (`86` §1). This is not a production GO. Production access, even read-only, requires a separate Phase 7B authorization (`74`).
+Phase 7A-RBAC outcome: **ENGINEERING_READY_FOR_PHASE_7B** (`86` §1). This is not a production GO. Production access, even read-only, requires a separate Phase 7B authorization (`74`).

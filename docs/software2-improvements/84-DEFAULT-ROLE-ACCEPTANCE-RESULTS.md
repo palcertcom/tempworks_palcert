@@ -140,11 +140,13 @@ Recorded so that the browser results can be audited:
 
 ## 7. Results
 
-See `86` §2 for the final-gate run of record. In summary:
+Final-gate run of record: `86` §4 (`release-gate.sh all` on `3afca7f`). In summary:
 
 | Run | Result |
 |---|---|
-| Security suite, Profile A | see `86` |
-| Security suite, Profile B | see `86` |
-| Browser 7a-rbac (Profile B, EN + AR/RTL) | see `86` |
-| Negative controls NC-31 – NC-45 | see `86` |
+| Security suite, Profile A (explicit-grant fixture, 268 grants) | 814 / 814 executed; **811 PASS, 3 OBSERVED** (BD-09 probes); 0 FAIL / XFAIL / XPASS / SETUP_ERROR / INFRA_ERROR / BLOCKED |
+| Security suite, Profile B (genuine defaults, 263 grants, sha256 `1d19d7e5…`, equals the approved defaults) | **72 / 72 PASS** |
+| Browser 7a-rbac (Profile B, EN + AR/RTL) | **20 / 20 PASS** (all browser phases: 122 / 122) |
+| Negative controls NC-31 – NC-45 (separate run on the final product code) | **15 / 15 CAUGHT** |
+
+Evidence: `evidence/phase7a-rbac/final-gate/` (`suiteA/`, `suiteB/` with `rbac-profile.json`, `browser/`).
