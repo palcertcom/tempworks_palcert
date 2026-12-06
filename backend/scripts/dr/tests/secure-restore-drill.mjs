@@ -235,9 +235,25 @@ async function main() {
   const fx = JSON.parse(readFileSync(join(SEC, '.work', 'pg', 'instance.json'), 'utf8'));
   const { APPROVED_DATABASES } = await import(join(SEC, 'lib', 'safety.mjs'));
   const dump = join(WORK, 'fixture.dump');
-  const r = spawnSync(join(BIN, 'pg_dump'), ['-h', '127.0.0.1', '-p', String(fx.port), '-U', 'secfix_admin', '-d', APPROVED_DATABASES.main, '-Fc', '--no-owner', '--no-acl', '-f', dump],
-    { env: { PATH: '/usr/bin:/bin', PGPASSWORD: creds.SECFIX_PG_ADMIN_PASSWORD }, encoding: 'utf8' });
-  if (r.status !== 0) throw new Error(`fixture dump failed (is the fixture instance running?): ${r.stderr}`);
+  // The fixture instance is shared with the security suite, the browser runs
+  // and the negative controls: read it only under the exclusive fixture lock
+  // (refused while another fixture process holds it). The suite stops the
+  // instance when it finishes, so start it if needed, and stop it again only
+  // if this drill started it. The copy is read-only on the fixture (pg_dump).
+  const { acquireLock } = await import(join(SEC, 'lib', 'lock.mjs'));
+  const { startInstance, stopInstance } = await import(join(SEC, 'lib', 'pg-instance.mjs'));
+  const lock = acquireLock('secure restore drill: read-only copy of the fixture database');
+  let r; let startedHere = false;
+  try {
+    startedHere = startInstance().started === true;
+    if (startedHere) step('fixture instance was stopped: started for the copy (stopped again afterwards)');
+    r = spawnSync(join(BIN, 'pg_dump'), ['-h', '127.0.0.1', '-p', String(fx.port), '-U', 'secfix_admin', '-d', APPROVED_DATABASES.main, '-Fc', '--no-owner', '--no-acl', '-f', dump],
+      { env: { PATH: '/usr/bin:/bin', PGPASSWORD: creds.SECFIX_PG_ADMIN_PASSWORD }, encoding: 'utf8' });
+  } finally {
+    if (startedHere) { const st = stopInstance(); if (!st.stopped) report.notes.push(`fixture instance stop after the copy: ${JSON.stringify(st)}`); }
+    const rel = lock.release(); if (!rel.released) report.notes.push(`fixture lock release: ${JSON.stringify(rel)}`);
+  }
+  if (r.status !== 0) throw new Error(`fixture dump failed: ${r.stderr}`);
   psql('postgres', 'CREATE DATABASE drill_src');
   const rr = spawnSync(join(BIN, 'pg_restore'), ['-h', '127.0.0.1', '-p', String(PG_PORT), '-U', 'postgres', '-d', 'drill_src', '--no-owner', '--no-acl', '--exit-on-error', dump], { env: pgEnv(), encoding: 'utf8' });
   if (rr.status !== 0) throw new Error(`source restore failed: ${rr.stderr}`);
