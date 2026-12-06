@@ -306,3 +306,10 @@ Ids are the capture order (`capture-startup-ddl.mjs` on the pre-Phase-7A source)
 | S209 | KEEP | prisma.service.ts healAdditiveDrift |
 | S210 | KEEP | prisma.service.ts healAdditiveDrift |
 | S211 | KEEP | prisma.service.ts healAdditiveDrift |
+
+## Phase 7A-RBAC: permissions at start-up, restore and initialization
+
+- Start-up never synchronizes permissions: no command run by the container entrypoint grants or revokes a role permission (`82` §2; the legacy `db:sync-permissions` is the read-only report P4).
+- The only additive schema change is `role_permission_changes` (D-07 history), installed through the release migration path; no previously applied migration was rewritten (MIG-01 unchanged).
+- **A restored installation is not a fresh one.** P1 fresh installation refuses a database that has any role, grant or history row (`FRESH_INSTALL_REFUSED`, A7-14), so a restored database keeps its custom grants, recorded revocations and history; P2 registration on it creates definitions only and grants nobody (A7-1/2/3). Verified by the permission-safety tests and by the secure restore drill's C11 (`70` §6): a customized grant and a revoked default grant, with their history, survive backup, restore and the restored application's start-up unchanged; the ten authorization tables are identical.
+- Seed (`prisma/seed.ts`) on an existing installation runs P3 only (absent catalog roles); it never changes an existing role's grants (A7-4/5/6/7, A7-P3).

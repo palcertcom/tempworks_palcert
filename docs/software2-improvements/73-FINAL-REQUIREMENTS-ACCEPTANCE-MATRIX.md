@@ -461,3 +461,37 @@ Operationally pending for both requirements (not engineering):
 - the actual production data reconciliation (BD-09);
 - the historical storage conversion (SEC-16);
 - verification against the real provider and the CDN.
+
+## 4. Phase 7A-RBAC update (2026-12-06; `80` – `86`)
+
+**What changed for the requirements.** Phase 7A-RBAC added no TW feature. It resolved the default-role gaps that BD-07 had opened, with the final matrix (D-02, R-01 – R-11, S-1; `81`). With the **genuine default grants** (Profile B, `84`), the TW functions are reachable again by the roles that own them:
+- recruiters on the pipeline board (TW-015 / TW-016);
+- HR attendance, pipelines and reports (TW-003, TW-016, TW-026 reads);
+- Compliance work permits and visas;
+- every role's own profile, preferences and photo.
+
+Before the final matrix, a functional regression with the default grants (`37` §8) was the reason TW items could not be accepted beyond the explicit-grant fixture. It is resolved locally (`84` §2, §4).
+
+| Requirement | Effect of Phase 7A-RBAC | Evidence |
+|---|---|---|
+| TW-003, TW-016, TW-026 (attendance, workflow, bulk finance) | HR records attendance (R-07 keeps Recruiter read-only). Recruiter and HR work the pipeline (D2 scopes). Payroll locks need the explicit-only `attendance:lock` (R-02). Bulk finance needs the explicit-only `finance:bulk-create`. | `P7AR-E2-*`, `P7AR-E1-EXPLICIT-*`, `68-*`; browser P7ARBR-03/04/05/06 |
+| TW-005, TW-006, TW-008, TW-009 (documents) | Finance no longer reaches document data on any surface, report sources included (R-09). Restore needs System Admin + `recycle-bin:restore` + the original record's permission (R-05). The hard-delete preview remains for System Admin / HR / Compliance. | `P7AR-R09-*`, `P7AR-R05-*`, `DOCP-RB-PREVIEW-01` |
+| TW-019, TW-020 (notes, appointments) | No change. The roles that hold the module permissions keep them in the final matrix. | Profile A suite (files 50, 51) |
+| TW-021 – TW-023 (notifications) | No delivery rule changed. Recipients follow the final matrix (`56` §12). | Profile A suite (files 47, 48, 61) |
+| TW-024 (workflow tenant scope) | Recruiter and Compliance workflow grants open only their routes. No global-template edit. Approver rules are unchanged. | `81` §3 D2; `P7AR-R08-*` |
+| TW-025 (document tenant visibility) | Two BD-05 gaps found and closed. Applicant by-id routes (`P7AR-APPLICANT-TENANT-01`, NC-44) and the deletion-request review queue (`P7AR-R10-QUEUE-TENANT-01`, NC-43) leaked across tenants while the TenantPrisma pilot was off. Neither involves documents directly; both are tenant visibility of candidate data. | `81` §10 |
+
+Additional isolation tests, added to §3:
+
+| Dimension | Tests |
+|---|---|
+| Revoked permissions and memberships | `P7AR-B4-*` (transaction-time revocation), `P7AR-D01-*` (membership removal and last administrator), `P7AR-B6-FRONTEND-CONSISTENCY-01` |
+| Restricted platform authority | `P7AR-REV081-*`, `P7AR-E3-PLATFORM-*` |
+| Direct-id access | `P7AR-APPLICANT-TENANT-01`, `P7AR-R10-QUEUE-TENANT-01`, `P7AR-B6-FOREIGN-TENANT-ID-01` |
+| Restored authorization state | DR drill C11 (`70` §6) |
+
+**Status after Phase 7A-RBAC.**
+- The engineering statuses of §1 are unchanged: 26 VERIFIED_LOCALLY for the approved scope, with the out-of-scope parts named.
+- They now hold on the **genuine default grants** as well as on the explicit-grant fixture.
+- Every requirement stays **OPERATIONALLY_PENDING**.
+- After an upgrade, existing installations keep their current grants. Functions that depend on a new permission (`attendance:lock`, `recycle-bin:restore` use, `tenants:manage-members`, `company-profiles:*`, `applicants:request-delete`) fail closed until an approved change set grants it (`81` §9, `74` items 29 – 33, 36).

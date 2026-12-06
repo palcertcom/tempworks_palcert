@@ -82,3 +82,7 @@ Approve (or amend):
 4. the transactional, audited, local-only-by-default execution.
 
 Until D-07 is approved, `db:sync-permissions` and `prisma db seed` must not be run against any existing installation.
+
+## Closure (Phase 7A-RBAC, 2026-12-06)
+
+D-07 / REV-078 was approved and implemented: the operational runbook (P1 – P6, change sets, history, refusals) is `82`. The unsafe behaviours reviewed above are closed in code and guarded by the permission-safety tests (A7 1 – 16) and negative controls NC-45, NC-31, NC-32 and NC-42 (`84`).

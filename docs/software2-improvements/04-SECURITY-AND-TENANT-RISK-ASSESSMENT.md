@@ -417,3 +417,21 @@ These criteria apply to every release of Software 2 work, from the first Phase 1
 | BD-02, BD-09, BD-44 | **PENDING decisions / operational** | unchanged | `74` items 8, 9, 14 |
 
 Zero XFAIL, a green build and a passing subset are not release readiness. The release blocker register and the go / no-go matrix are in `76`.
+
+### Phase 7A-RBAC status (`80` – `86`)
+
+| Item | Status after Phase 7A-RBAC | Change | Evidence |
+|---|---|---|---|
+| REV-078 / D-07 (permission sync resets grants; seed and legacy scripts change grants) | **CLOSED_IN_CODE (VERIFIED_LOCALLY)** | Separate operations P1 – P6; registration grants nobody; reconciliation read-only; approved checksummed change sets; history table; legacy commands refuse | `82`; permission-safety A7 1 – 16; NC-45, NC-31, NC-32, NC-42 |
+| #42 / D-01 (membership administration by role name) | **CLOSED_IN_CODE (VERIFIED_LOCALLY)** | `tenants:manage-members` with System Admin and session-tenant match; last-administrator guard under an advisory lock | `83`; test 66; NC-35, NC-36 |
+| Default-role grant gaps under BD-07 (252 pairs) / D-02 | **CLOSED_IN_CODE (VERIFIED_LOCALLY)** for a fresh installation; an existing installation receives nothing automatically (Phase 7B change set) | Final matrix; every pair reconciled; 1 PENDING_BLOCKED pair recorded | `81`; gap reconciliation; tests 69, 70 (Profile B) |
+| S-1 (own-account routes refused for five roles) | **CLOSED_IN_CODE (VERIFIED_LOCALLY)** | `@OwnAccount()` identity-bound routes with a field allowlist | `83`; test 65; NC-33, NC-34 |
+| D-03 (bulk import without membership) | **CLOSED_IN_CODE (VERIFIED_LOCALLY)** | One transaction per user with its membership; no backfill | `83`; test 67; NC-37 |
+| REV-081 (PlatformOnly replaced role and permission) | **CLOSED_IN_CODE (VERIFIED_LOCALLY)** | Platform level AND role AND permission | `85`; test 64; NC-38 |
+| REV-080 (membership permission overrides) | **NOT ACTIVATED (by decision)**: stored rows unchanged and unused; proposal only | none | `85` §5 |
+| **New (E3):** `/applicants/:id` routes without a session-tenant predicate (pilot off) — cross-tenant read / update / soft-delete by id | **CLOSED_IN_CODE (VERIFIED_LOCALLY)** | `ApplicantTenantInterceptor` (BD-05 rule of the employee detail) | `81` §10; `P7AR-APPLICANT-TENANT-01`; NC-44 |
+| **New (E4):** deletion-request review queue (`POST /applicants/delete-requests`) without a session-tenant predicate (pilot off) — a tenant's System Admin / HR Manager listed every tenant's requests (candidate names, requester e-mails, reasons) | **CLOSED_IN_CODE (VERIFIED_LOCALLY)** | Session-tenant predicate on the candidate (own stamp, else its agency's tenant); platform authority unchanged | `81` §10; `P7AR-R10-QUEUE-TENANT-01`; NC-43 |
+| **New (E4, functional):** the SPA read the review queue with `GET /applicants/delete-requests`, which `GET /applicants/:id` answers 404 — the queue was always empty for its reviewers | **CLOSED_IN_CODE (VERIFIED_LOCALLY)** | The SPA uses the existing `POST` contract; no new route | `84`; browser `P7ARBR-10-AGENCY-DELETE-REQUEST` |
+| **New (E2):** report sources joining documents / compliance / agencies reachable with `reports:*` only (R-09 indirect path) | **CLOSED_IN_CODE (VERIFIED_LOCALLY)** | Every joined module's permission required | `81` §3; `P7AR-R09-REPORT-SOURCES-01` |
+| BD-09 probes | **OBSERVED** (unchanged, allowed by the authorization) | none | suite Profile A: 3 OBSERVED |
+| D-04 residual dependency majors | **PENDING decision** | none | `71` §1 |

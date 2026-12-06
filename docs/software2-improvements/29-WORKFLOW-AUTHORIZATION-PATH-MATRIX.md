@@ -172,3 +172,10 @@ The controller has no `@Roles` / `@RequirePermission` gate (JWT only). Phase 1.2
 | Global templates | Unchanged: readable by every tenant, modifiable only by a PlatformAdmin (BD-06) | — | `BD06-*`, `WF-GLOBAL-*` |
 
 **Default grants (PENDING).** By default the HR Manager role lacks `workflow:create` / `workflow:delete`, and the Recruiter role lacks `workflow:create` / `workflow:update` / `workflow:delete`. Under BD-07 the workflow routes that list these roles now refuse them (`evidence/phase7a/authz/default-role-grant-gaps.md`). The test fixture grants them explicitly. The product decision is pending (`08`).
+
+## Phase 7A-RBAC changes (`81` §3, D2)
+
+- Recruiter holds `workflow:create / update / delete` by default; those open only routes that list the Recruiter role (assignments, transitions, notes, approvals), which keep their per-stage approver rules (REV-041 / REV-042). No template route lists the Recruiter.
+- Compliance Officer holds `workflow:create` for work-permit and visa cases (R-08); template administration stays System Admin / HR (`ADMIN_ROLES`), template deletion System Admin only.
+- The frontend template controls (`WorkflowsPage`, `WorkflowSettingsPage`) are gated on role AND the workflow permission (no longer `settings:*`).
+- Verified with the actual default roles (Profile B): `P7AR-E2-RECRUITER-01`, `P7AR-E2-COMPLIANCE-01`, browser `P7ARBR-04`, `P7ARBR-09`.

@@ -344,3 +344,20 @@ Every row requires the tenant scope and the action permission of §9 / §10 **in
 **Default grants.** The stricter rule exposes 252 (route × role) pairs where a route lists a role that the default sync does not grant the route's permission. Each fails closed. Among them are the self-service profile, preferences and photo routes for Compliance Officer, Recruiter, Finance, Read Only and Agency User. The full list is `evidence/phase7a/authz/default-role-grant-gaps.md`. The decision is PENDING (`08`). Nothing was granted.
 
 **Route inventory.** `backend/scripts/security/route-authorization-inventory.mjs` lists 449 routes with their roles, permission and platform requirement. It is read-only.
+
+## Phase 7A-RBAC — final default-role matrix (D-02, approved 2026-12-06)
+
+The authoritative role × permission grid is the catalog (`backend/prisma/permissions/permission-catalog.json`, matrix `D02_FINAL_2026_12_06`), rendered in `evidence/phase7a-rbac/package-d/final-matrix.md`; the decisions are in `81`.
+
+| Role | Default grants | Notes |
+|---|---|---|
+| System Admin | 100 | not `attendance:lock`, `finance:bulk-create` (explicit-only) nor `applicants:request-delete`; holds `tenants:manage-members`, `company-profiles:*`, `recycle-bin:restore` |
+| HR Manager | 59 | finance read-only (R-03); fleet create / update (R-06); no agency creation (R-01), no restore (R-05) |
+| Compliance Officer | 24 | `workflow:create` for work permits / visas only (R-08) |
+| Recruiter | 26 | workflow assignments / transitions (D2); attendance read-only (R-07) |
+| Finance | 20 | no document or fleet access (R-09, R-06) |
+| Agency Manager | 14 | `applicants:request-delete` (R-10) |
+| Agency User | 7 | `applicants:request-delete` (R-10) |
+| Read Only | 13 | exactly the reviewed business-module allowlist (R-11) |
+
+Rules that did not change: a listed role AND a listed permission (BD-07); platform level AND role AND permission on PlatformOnly routes (REV-081); own-account routes need only the authenticated identity (S-1); membership administration is System Admin + `tenants:manage-members` in the session tenant (D-01). Tenant scope: every `/applicants/:id` route now applies the BD-05 session-tenant rule (`81` §10). Verified on a fixture holding exactly these defaults (RBAC Profile B, `84`).

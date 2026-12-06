@@ -209,3 +209,20 @@ Where this section differs from earlier sections, this section applies.
 **Tests.** `60-phase7a-authz-finance` (`P7A-REV072..077-*`, `P7A-REV074-SYSADMIN-BULK-01`); browser P6BR-10..14, P6BR-17 (explicit temporary grant), P7ABR-04, P7ABR-05.
 
 **Still pending (not approved):** bonus and payroll-exempt types (deferred by 1.8); CSV bulk import; historical global payroll locks (BD-41 remainder); an aggregate batch notification; the production migration `saas_twp6_5_financial_batches` and the production grants of `finance:bulk-create`.
+
+## 16. Phase 7A-RBAC (2026-12-06 authorization; `80`, `81`, `82`)
+
+Where this section differs from §15 or earlier sections, this section applies.
+
+| Topic | Rule after Phase 7A-RBAC |
+|---|---|
+| `finance:bulk-create` (explicit-only) | Unchanged meaning: required from every actor of preview, confirmation and replay. It is now listed as **explicit-only** in the machine-readable catalog (`prisma/permissions/permission-catalog.json`); `validateCatalog` refuses a role default that contains it, P1 fresh install grants it to nobody, P2 registration grants it to nobody. `db:sync-permissions` is the read-only P4 report (§15's reference to its `EXPLICIT_ONLY_PERMISSIONS` list is superseded). A grant is made only through the Roles UI (audited, with a D-07 history row) or an approved change set |
+| HR Manager (R-03) | HR receives **`finance:read` only**: no create, update, delete, export, status change or bulk. Finance and System Admin keep their pre-RBAC finance grants (`81` §2) |
+| Payroll locks (R-02) | Locking and unlocking a payroll period require the explicit-only **`attendance:lock`** (with a lock role: System Admin, Finance, HR Manager), re-checked inside the lock transaction; `attendance:create` / `attendance:delete` no longer suffice. Nobody holds it by default |
+| Restore of a financial record (R-05) | `POST /recycle-bin/FINANCIAL_RECORD/:id/restore` needs System Admin + `recycle-bin:restore`, **and** the original record's permission `finance:delete` (`RECYCLE_BIN.ORIGINAL_RECORD_FORBIDDEN` otherwise); the payroll-lock guard of REV-072 still applies |
+| Finance and documents (R-09) | Finance holds no `documents:*` and no `compliance:read`. Financial attachments stay on `finance:read` routes; report sources joining documents/compliance/agencies need those permissions too |
+| Existing installations | `attendance:lock` is a new definition: after the upgrade nobody can lock or unlock a payroll period until an approved change set grants it (fails closed). The same holds for any role that should run bulk finance. Both lists are Phase 7B items (`74` items 30 – 31) |
+
+**Tests.** `68-*` (R-02, 7 tests), `P7AR-R09-*`, `P7AR-R05-*`, the finance groups of `60-phase7a-authz-finance`; on Profile B (genuine defaults, `84`): `P7AR-E1-EXPLICIT-ONLY-REFUSED-01` (payroll lock and bulk preview refused to System Admin, HR and Finance on the defaults) and `P7AR-E1-EXPLICIT-GRANT-01` (a deliberate explicit grant opens exactly that operation; its revocation closes it). No real financial transaction was executed.
+
+**Still pending:** as in §15, plus the production grants of `attendance:lock`.

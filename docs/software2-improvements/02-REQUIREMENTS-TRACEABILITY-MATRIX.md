@@ -268,6 +268,31 @@ Phase 7A uses its own status vocabulary: VERIFIED_LOCALLY, IMPLEMENTED, PARTIALL
 
 TW-024 and TW-025 remain OPERATIONALLY_PENDING. The KLC report of TW-025 is not claimed to be operationally resolved. VERIFIED_LOCALLY is not production readiness.
 
+### Phase 7A-RBAC status update (authorization compatibility; `80` – `86`)
+
+Phase 7A-RBAC added no business feature. It implemented the seventeen authorization decisions of 2026-12-06 (`80`):
+- D-07 / REV-078;
+- S-1, D-01, D-02, D-03;
+- R-01 – R-11;
+- REV-079 – REV-081.
+
+It then re-accepted the roles **with the actual default grants** (Profile B fixture, `84`). No requirement changed status. The changes below affect who may use a requirement's behaviour, not the behaviour itself.
+
+| Change in Phase 7A-RBAC | Requirements affected |
+|---|---|
+| D-02 final default matrix: a fresh installation grants every role exactly the catalog (`81`); no wildcard for System Admin or Read Only | all (role access); TW-024 |
+| R-01 – R-11: agency creation, payroll lock (explicit), HR finance read-only, company profiles, restore, fleet, workflow templates, Finance without documents, agency deletion requests, Read Only allowlist | TW-005, TW-006, TW-008, TW-026; TW-024 |
+| S-1 own-account routes (profile, preferences, password, own photo) for every role | TW-024 |
+| D-01 membership administration (`tenants:manage-members`, last-administrator guard) and D-03 user + membership atomic | TW-024, TW-025 |
+| D-07 / REV-078 safe permission management (P1 – P6, change sets, history); no automatic grant to an existing installation | operational prerequisite for every requirement (Phase 7B change set) |
+| BD-05 corrections found by the default-role acceptance: applicant by-id routes; deletion-request queue (`84` §6) | TW-024, TW-025 |
+
+**Totals after Phase 7A-RBAC:**
+- Unchanged from `73`: 26 / 26 VERIFIED_LOCALLY for their approved scope.
+- 26 / 26 OPERATIONALLY_PENDING.
+
+An existing installation receives none of the new default grants automatically. Applying them is a reviewed Phase 7B change set (`82`, `81` §9).
+
 ## Part B — Detailed traceability records
 
 ### TW-001 — Fix Document Search

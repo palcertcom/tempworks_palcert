@@ -188,3 +188,22 @@ The full matrix is `73`.
 **Functional regression (pending decision D-02).** With the default role grants, BD-07 refuses some self-service routes for five roles: the `/users/me` profile, preferences and photo. The refusal fails closed. The product owner decides which grants to add (`71` §2.1, `08`). Nothing is granted automatically. The completion review classified all 252 affected pairs and proposed a final matrix and an own-account policy S-1 (`78`). The gaps also affect daily functions beyond self-service: recruiters on the pipeline board, HR attendance and pipelines, and Finance payroll locks. These functional regressions are unresolved, so Phase 7A is ENGINEERING_NOT_READY (`76` §1).
 
 Nothing here is PRODUCTION_READY. Phase 7B (`74`) and Phase 7C (`75`) are proposals that need separate authorization.
+
+## 9. Phase 7A-RBAC update (`80` – `86`)
+
+Phase 7A-RBAC added no TW feature. It resolved the functional regression of §8 by implementing the approved final default matrix (D-02, R-01 – R-11) and the own-account policy S-1 (`81`, `83`). It made permission changes on existing installations safe (D-07, `82`), and made membership administration and user creation atomic (D-01, D-03, `83`).
+
+| Item of §8 | State after Phase 7A-RBAC |
+|---|---|
+| Self-service profile, preferences and photo for five roles | **Resolved.** `OwnAccount` serves every standard role (`P7AR-S1-*`; browser P7ARBR-01/02 as Read Only). |
+| Recruiters on the pipeline board | **Resolved.** Recruiter holds `workflow:create/update/delete`, scoped to the assignment, transition, note and approval routes (D2). |
+| HR attendance and pipelines | **Resolved.** HR records attendance and works the pipeline. Recruiter attendance is read-only (R-07). |
+| Finance payroll locks | **Changed by decision R-02.** Locking needs the explicit-only `attendance:lock`, which no role holds by default. Fails closed until granted; proven by `P7AR-E1-EXPLICIT-*` and P7ARBR-05/06. |
+| The other 252 gap pairs | Reconciled. 1 pair remains PENDING_BLOCKED (`81` §8). |
+
+Functional status of the 26 TW requirements:
+- unchanged in scope (`73` §4);
+- accepted on the **genuine default grants** (Profile B, `84`) as well as on the explicit-grant fixture;
+- all still OPERATIONALLY_PENDING.
+
+**Existing installations.** An upgrade changes no grant. Functions that need a new permission stay closed until an approved change set grants it (`74` §1A). Phase 7A-RBAC outcome: **⟪OUTCOME⟫** (`86`). Nothing here is PRODUCTION_READY.

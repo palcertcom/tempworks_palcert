@@ -268,3 +268,39 @@ Phase 7A (Authorized Engineering Release Readiness, CONDITIONAL GO, engineering 
 - **TW-024 and TW-025** stay **OPERATIONALLY_PENDING**.
 
 Phase 7A ends at **ENGINEERING_NOT_READY** (`76` §1). The material default-role regressions (D-02, S-1) and REV-078 (D-07) are unresolved and pending decision; nothing is exposed (all fail closed). Even ENGINEERING_READY_FOR_PHASE_7B would not be a production GO. That is not a production GO. Production access, even read-only, requires a separate Phase 7B authorization (`74`).
+
+## 13. Phase 7A-RBAC update (`80` – `86`)
+
+Phase 7A-RBAC (2026-12-06) implemented the seventeen approved decisions of `80`. The status of each is in `86` §2, and the gate matrix is in `76`.
+
+**Closed in code and verified locally:**
+- **G-E-23, REV-078 / D-07:** no destructive synchronization remains; P1 – P6; change sets; history (release migration 14) (`82`).
+- **G-E-22, D-02 / S-1 / R-01 – R-11:** the final matrix; 252 gaps reconciled; 1 pair PENDING_BLOCKED (`81`).
+- **D-01:** membership administration, atomic (`83`).
+- **D-03:** atomic creation and import (`83`).
+- **REV-079 / REV-081 / B4:** impact inventory, PlatformOnly composed by AND, transaction-time authorization (`85`).
+- **REV-080:** proposal only; not activated.
+
+**Security findings of this package, fixed:**
+- PlatformOnly OR composition;
+- reports source gate on the home role;
+- R-09 indirect document path through report sources;
+- duplicate fleet-export decorators;
+- applicant by-id tenant gap (BD-05);
+- deletion-request review-queue tenant leak (BD-05).
+
+Each has a regression test, and the last two also have negative controls (NC-44, NC-43).
+
+**Final local results:** `86` §4. These cover:
+- Profile A and Profile B suites;
+- negative controls NC-31 – NC-45, 15/15 caught;
+- the browser suites, including 7a-rbac on genuine defaults;
+- the legacy harnesses;
+- migrations, including A7 permission safety;
+- the restore drill, 11/11 including C11 authorization state.
+
+**Pending decisions:** `86` §7.3 (§12 of the authorization).
+
+**Release blockers:** the operational gates of `76` §3. They now include the reviewed production change sets (`74` §1A) and release migration 14.
+
+Phase 7A-RBAC outcome: **⟪OUTCOME⟫** (`86` §1). This is not a production GO. Production access, even read-only, requires a separate Phase 7B authorization (`74`).

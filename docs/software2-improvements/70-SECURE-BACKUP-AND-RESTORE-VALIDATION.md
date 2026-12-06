@@ -20,7 +20,7 @@ The drill has a built-in control. It runs the pre-Phase-7A `spaces-sync.mjs` (fr
 | Target | The recovery bucket must be named explicitly; the tool never defaults to a target. In local mode, a non-loopback endpoint is refused. |
 | Backups | Backup archives and snapshot objects are written private. `backup.sh` creates owner-only files (archive mode 600, directory 700). |
 | Extraction | `restore.sh` refuses unsafe archive members: absolute paths, `..`, links leaving the target. |
-| Drill | `scripts/dr/drill/acl-s3-sim.mjs` is a local S3 simulator that enforces ACLs on anonymous GET. `scripts/dr/tests/secure-restore-drill.mjs` is the 10-check drill. |
+| Drill | `scripts/dr/drill/acl-s3-sim.mjs` is a local S3 simulator that enforces ACLs on anonymous GET. `scripts/dr/tests/secure-restore-drill.mjs` is the drill (10 checks in Phase 7A; 11 since Phase 7A-RBAC, §6). |
 
 Phase 7A gate step 14 also checks the structural private-storage invariants on every run (`scripts/ci/private-storage-check.mjs`, 5 checks):
 - classes;
@@ -63,3 +63,33 @@ The backup's own recoverability report was `COMPLETE`: 79 referenced files, 0 mi
 - `docs/DISASTER_RECOVERY_RUNBOOK.md` and `scripts/dr/README.md`: the restore upload never sets `public-read` by itself; the ACL comes from the storage policy. Never pass an ACL override, and never restore into a bucket that has not been named explicitly. A restore that reports FAILED is not usable: re-run it, never "fix" ACLs by hand.
 - `26-PRIVATE-STORAGE-DEPLOYMENT-AND-ROLLBACK-RUNBOOK.md`: a rollback must not restore public ACLs. Rolling the application back never requires making confidential objects public.
 - The database restore is followed by the start-up readiness check (`69` §2.5). An image whose schema expectations do not match the restored database refuses to start, instead of migrating it.
+
+## 6. Phase 7A-RBAC: authorization state across backup and restore (C11)
+
+**Requirement:** §11 criterion 17 of the 2026-12-06 authorization ("secure backup and restore preserve authorization state"). **Commit:** `33c4644`. **Evidence:** `evidence/phase7a-rbac/backup-restore/secure-restore-drill.json`.
+
+C1 already compared every public table (count and content digest). C11 makes the authorization part explicit and adds the two things C1 cannot see: a **customized** installation, and the **start-up** of the restored application.
+
+| Step | What the drill does |
+|---|---|
+| Customize the source | On the source copy, **before** the source application first boots, the role of `U_A_READONLY` (Read Only) loses one default grant and gains one explicit-only grant. Both changes have a D-07 history row (`source = ROLES_UI`). In the recorded run, `agencies:read` was revoked and `attendance:lock` granted. |
+| Source boot | The source application starts on the customized copy and writes the drill objects. Its start-up must not re-grant the revoked permission or remove the custom grant. |
+| Backup → restore | `backup.sh` → `restore.sh` into a fresh database (as C1). |
+| Restored boot | The restored application starts. This runs the readiness check and permission-definition registration (P2). |
+| Check | Ten authorization tables are compared before and after: `permissions`, `roles`, `role_permissions`, `role_permission_changes`, `tenant_memberships`, `membership_roles`, `agency_memberships`, `membership_permission_overrides`, `agency_permission_overrides`, `agency_user_permissions`. The custom grant must be present and the revoked grant absent, in the source after boot and in the restored database after boot. The history rows must be preserved. `GET /auth/me` of `U_A_READONLY` on the restored application must include the custom grant and exclude the revoked one. |
+
+**Result (local, synthetic):** C11 PASS, 11/11 checks.
+- 10 tables compared, none differing.
+- Row counts include 270 `role_permissions`, 265 `role_permission_changes`, 34 memberships and 0 rows in each override table.
+- The custom grant was present and the revoked grant absent at every point, including the API.
+- The recoverability report was COMPLETE.
+- The RR-01 control still detects the defect.
+
+What C11 shows:
+- Neither restore nor start-up synchronizes, resets or re-grants permissions.
+- A restored installation is treated as an existing one: P1 fresh install refuses it (`82` §2, A7-14).
+
+What C11 does not show:
+- The behaviour of a production backup (Phase 7B item 22) or of the real provider (Phase 7C R11, R16).
+
+Runbook addition: after a restore, run the read-only P4 report (`npm run db:sync-permissions -- --out=…`) and compare each role's grant fingerprint with the pre-incident report, if one exists. Never "repair" differences by hand or by a reset. A difference needs a reviewed change set (`82` §3).

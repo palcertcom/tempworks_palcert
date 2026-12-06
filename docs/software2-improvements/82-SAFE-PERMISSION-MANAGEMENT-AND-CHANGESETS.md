@@ -29,6 +29,8 @@ Effective-permission resolution (`src/auth/tenant-authority.ts`) is unchanged. I
 
 ## 2. The supported operations (A2)
 
+**Prohibition.** Destructive synchronization against an existing installation is prohibited. That covers deleting a role's grants and re-inserting defaults, re-granting a revoked permission, removing a custom grant, or "resetting" roles to the catalog. No command for it exists on this branch. Every former writer refuses (A7-15), and none may be added. An existing installation changes only through a reviewed, checksummed, separately authorized change set (§3). Releasing new code changes only permission **definitions** (P2), never grants.
+
 All operations live in **`backend/prisma/permissions/permission-core.cjs`**. Each takes one PostgreSQL connection, so the transaction and the lock share one session.
 
 The approved defaults live in **`backend/prisma/permissions/permission-catalog.json`**. This is a machine-readable catalog of permission definitions, explicit-only permissions, and an **explicit list** per role. It has no wildcard: "System Admin" and "Read Only" hold exactly the permissions their lists name.
@@ -91,6 +93,15 @@ Any failure rolls back everything, an audit-write failure included. The checksum
 - the host must be loopback;
 - the database name must be disposable: `p<N>_val_*` or `tw_local_*`, or exactly `--allow-db=<name>` without "prod";
 - the connected server itself must be loopback.
+
+**Worked example (evidence, synthetic):** `evidence/phase7a-rbac/package-a/change-set-examples/`, produced by `change-set-examples.mjs` in the same directory on a throwaway cluster. It contains:
+- a P1 fresh install;
+- a recorded customization (`02` – `03`: a custom grant to Recruiter and a revocation from HR, via a change set);
+- two changes made outside every supported path (unknown history);
+- the read-only P4 report showing all four classes (`04`);
+- a drafted and applied proposal (`05` – `06`);
+- the report afterwards (`07`);
+- a replay refused `CHANGE_SET_ALREADY_APPLIED` and a set made stale by a concurrent change refused `STALE_CHANGE_SET` (`08`).
 
 **There is no production mode and no override flag.** An approval reference is recorded, never trusted as authorization. Applying anything to production needs a separate authorization (Phase 7B/7C).
 

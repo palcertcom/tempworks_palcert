@@ -295,22 +295,22 @@ The review of 2026-12-06 asked for proposals, not changes. **Nothing below is ap
 
 | Id | Topic | Proposal | Where | Status |
 |---|---|---|---|---|
-| D-01 | Membership administration authority (#42) | `tenants:manage-members` required **with** the System Admin role and the session-tenant match; SUPER keeps cross-tenant management; guardrails: no self-change, last admin protected, audit entry | `78` §5 | **Pending** |
-| D-02 | Default-role grants under BD-07 (252 route × role pairs, 81 role-permission groups, 42 permissions) | Final matrix `78` §2. Class 1: 21 grants (68 pairs). Class 4: 5 declaration corrections (11 pairs). Class 3: 18 confirmed denials (71 pairs). Class 5: decisions R-01 – R-11 (78 pairs) | `78` §1 – §3 | **Pending** |
-| S-1 | Own-account self-service (class 2: 24 pairs, five roles) | An `@OwnAccount()` policy: authenticated, identity-bound, BD-45 tenant rule, field allowlist, validated preferences, private photo; no `users:*` grant | `78` §4 | **Pending** |
-| D-03 | Memberships for bulk-imported users | Same rules as single creation, one transaction per user; **no backfill** of historical accounts | `78` §6 | **Pending** |
+| D-01 | Membership administration authority (#42) | `tenants:manage-members` required **with** the System Admin role and the session-tenant match; SUPER keeps cross-tenant management; guardrails: no self-change, last admin protected, audit entry | `78` §5 | **Approved 2026-12-06; implemented `83`** |
+| D-02 | Default-role grants under BD-07 (252 route × role pairs, 81 role-permission groups, 42 permissions) | Final matrix `78` §2. Class 1: 21 grants (68 pairs). Class 4: 5 declaration corrections (11 pairs). Class 3: 18 confirmed denials (71 pairs). Class 5: decisions R-01 – R-11 (78 pairs) | `78` §1 – §3 | **Approved 2026-12-06; implemented `81`** |
+| S-1 | Own-account self-service (class 2: 24 pairs, five roles) | An `@OwnAccount()` policy: authenticated, identity-bound, BD-45 tenant rule, field allowlist, validated preferences, private photo; no `users:*` grant | `78` §4 | **Approved 2026-12-06; implemented `83`** |
+| D-03 | Memberships for bulk-imported users | Same rules as single creation, one transaction per user; **no backfill** of historical accounts | `78` §6 | **Approved 2026-12-06; implemented `83`** |
 | D-04 | Residual dependency majors | Separate major-upgrade approval | `71` §1 | **Pending** |
-| D-07 | Permission-synchronization design (REV-078) | Separate operations P1 – P6; new permissions granted to nobody automatically; reconciliation dry-run by default; transactional, audited, local-only by default. Until approved: never run `db:sync-permissions` or `prisma db seed` against an existing installation | `79` | **Pending** |
-| R-01 | Who creates partner agencies | Recommendation: tenant System Admin only | `78` §3.5 | **Pending** |
-| R-02 | Separate payroll-lock permission (`attendance:lock`) | Optional; today locks share `attendance:create` / `:delete` | `78` §3.1 | **Pending** |
-| R-03 | HR access to employee / applicant finance | Recommendation: read only | `78` §3.5 | **Pending** |
-| R-04 | Who maintains company (employer) profiles; contract-mapping read; dedicated `company-profiles:*` permission | Decision needed | `78` §3.5 | **Pending** |
-| R-05 | Who restores from the recycle bin (after the declaration correction to `recycle-bin:restore`) | Recommendation: System Admin only | `78` §3.4 | **Pending** |
-| R-06 | Fleet management (HR) and vehicle data for Finance | Decision needed; Finance: no until decided | `78` §3.5 | **Pending** |
-| R-07 | Recruiter attendance writes | Recommendation: no | `78` §3.5 | **Pending** |
-| R-08 | Compliance Officer opens legacy work-permit / visa cases | Recommendation: yes | `78` §3.5 | **Pending** |
-| R-09 | Finance access to the document module | Recommendation: no | `78` §3.5 | **Pending** |
-| R-10 | Agency User may request an applicant deletion | Recommendation: yes (request only) | `78` §3.5 | **Pending** |
-| R-11 | Read Only receives every `:read` (users, roles, logs, finance, settings) | Recommendation: limit to business modules | `78` §3.5, `79` §2 | **Pending** |
+| D-07 | Permission-synchronization design (REV-078) | Separate operations P1 – P6; new permissions granted to nobody automatically; reconciliation dry-run by default; transactional, audited, local-only by default. Until approved: never run `db:sync-permissions` or `prisma db seed` against an existing installation | `79` | **Approved 2026-12-06 (REV-078); implemented `82`** |
+| R-01 | Who creates partner agencies | Recommendation: tenant System Admin only | `78` §3.5 | **Approved 2026-12-06; implemented `81` §3** |
+| R-02 | Separate payroll-lock permission (`attendance:lock`) | Optional; today locks share `attendance:create` / `:delete` | `78` §3.1 | **Approved 2026-12-06; implemented `81` §3 (explicit-only `attendance:lock`)** |
+| R-03 | HR access to employee / applicant finance | Recommendation: read only | `78` §3.5 | **Approved 2026-12-06; implemented `81` §3** |
+| R-04 | Who maintains company (employer) profiles; contract-mapping read; dedicated `company-profiles:*` permission | Decision needed | `78` §3.5 | **Approved 2026-12-06; implemented `81` §3** |
+| R-05 | Who restores from the recycle bin (after the declaration correction to `recycle-bin:restore`) | Recommendation: System Admin only | `78` §3.4 | **Approved 2026-12-06; implemented `81` §3** |
+| R-06 | Fleet management (HR) and vehicle data for Finance | Decision needed; Finance: no until decided | `78` §3.5 | **Approved 2026-12-06; implemented `81` §3** |
+| R-07 | Recruiter attendance writes | Recommendation: no | `78` §3.5 | **Approved 2026-12-06; implemented `81` §3** |
+| R-08 | Compliance Officer opens legacy work-permit / visa cases | Recommendation: yes | `78` §3.5 | **Approved 2026-12-06; implemented `81` §3** |
+| R-09 | Finance access to the document module | Recommendation: no | `78` §3.5 | **Approved 2026-12-06; implemented `81` §3 (incl. report sources)** |
+| R-10 | Agency User may request an applicant deletion | Recommendation: yes (request only) | `78` §3.5 | **Approved 2026-12-06; implemented `81` §3** |
+| R-11 | Read Only receives every `:read` (users, roles, logs, finance, settings) | Recommendation: limit to business modules | `78` §3.5, `79` §2 | **Approved 2026-12-06; implemented `81` §3** |
 
-These items are recorded as release blockers in `76` §4.3. The material default-role regressions (D-02, S-1) are unresolved. For that reason Phase 7A reports **ENGINEERING_NOT_READY** (`76` §1).
+These items were recorded as release blockers in `76` §4.3. **Phase 7A-RBAC (2026-12-06):** the seventeen decisions D-07/REV-078, S-1, D-01, D-03, D-02, R-01 – R-11 and REV-079 – REV-081 were approved (verbatim in `80`) and implemented (`81` – `85`); results and the engineering outcome are in `84` and `86`. D-04 (residual dependency majors) remains pending. Still pending and not decided by Phase 7A-RBAC: membership permission overrides activation (REV-080, proposal in `85`), the R-02 historical global-lock semantics, the HR contract document-type setting (one PENDING_BLOCKED pair, `81` §8), and an agency-facing deletion-request status read.

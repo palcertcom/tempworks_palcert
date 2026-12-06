@@ -55,7 +55,7 @@ Also:
 
 ### 1.2 Results
 
-The inventory of the Package D matrix (`81`) against the pre-RBAC baseline is in `evidence/phase7a-rbac/package-b/impact-inventory.{json,md}`. Its summary is in `81` §5.
+The inventory of the Package D matrix (`81`) against the pre-RBAC baseline is in `evidence/phase7a-rbac/package-d/permission-impact-inventory.{json,md}`. Its summary is in `81` §5.
 
 ## 2. B2 — Roles are global
 

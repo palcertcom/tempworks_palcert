@@ -1,9 +1,36 @@
-# 76 — Release Go / No-Go Matrix and Release-Blocker Register (Phase 7A)
+# 76 — Release Go / No-Go Matrix and Release-Blocker Register (Phase 7A, updated by Phase 7A-RBAC)
 
 **Date:** 2026-12-06. **Branch:** `claude/tempworks-software2-improvements` (PR #1: open, draft, unmerged).
 **Status vocabulary:** PASS_LOCALLY, FAIL, BLOCKED, NOT_EXECUTED, OPERATIONALLY_PENDING.
 
 A local test never closes an operational gate. Nothing below is a production GO decision. The highest outcome Phase 7A can report is **ENGINEERING_READY_FOR_PHASE_7B**.
+
+## 0. Phase 7A-RBAC update (2026-12-06; `80` – `86`) — supersedes §1 and the rows named below
+
+**Phase 7A-RBAC outcome: ⟪OUTCOME⟫** (`86` §1, §5).
+
+The three engineering items that held Phase 7A at ENGINEERING_NOT_READY were implemented under the seventeen approvals of `80`:
+1. default-role compatibility (D-02, S-1, R-01 – R-11);
+2. permission-synchronization safety (D-07 / REV-078);
+3. membership authority and import memberships (D-01, D-03).
+
+| Gate | Status after Phase 7A-RBAC | Evidence |
+|---|---|---|
+| G-E-22 Default-role compatibility | ⟪G22⟫. Final matrix: 263 default grants. 252 gaps reconciled: 87 approved grants, 121 intentional denials, 24 own-account, 11 corrected declarations, 8 narrower, **1 PENDING_BLOCKED**, HR `GET /contracts/settings/document-types`, which fails closed. Accepted on the genuine default fixture (Profile B) and in the browser. | `81`, `84`, `86` §4 |
+| G-E-23 Permission-synchronization safety | ⟪G23⟫. P1 – P6; local-only change sets; history (release migration 14); every legacy writer refused. | `82`; A7 14/14; drill C11 |
+| G-E-24 Membership administration (D-01) and atomic creation / import (D-03) — new | ⟪G24⟫ | `83`; `P7AR-D01-*`, `P7AR-D03-*`; NC-35/36 |
+| G-E-25 Authorization engine (REV-079 / 081, B4; REV-080 not activated) — new | ⟪G25⟫ | `85` |
+| G-E-26 Authorization state across backup / restore — new | ⟪G26⟫ | `70` §6 (C11) |
+| G-E-15 / 16 / 19 / 21 | Re-run on the final code. Suite on both profiles, NC-31 – NC-45, browser including 7a-rbac, CI on the final HEAD. | `86` §4 |
+| G-O-09 Permissions | OPERATIONALLY_PENDING. Now: the read-only P4 analysis and reviewed, checksummed change sets (`74` §1A items 23 – 36). No reset tool exists. Release migration 14 joins G-O-04. | `74`, `82` |
+| G-O-15 Staging rehearsal | NOT_EXECUTED. Now R1 – R17, including the customized-grant upgrade, R16. | `75` |
+
+**Decisions of §4.3:**
+- D-01, D-02, D-03, D-07, S-1 and R-01 – R-11 are **approved** (`80`) and implemented.
+- D-04 and D-05 (BD-02, BD-09, BD-44) remain pending.
+- D-06 remains pending, as do the new items of the authorization's §12: membership override precedence, tenant-specific role grants and new authorization exceptions.
+
+**Release blockers:** unchanged in kind (§3, §4.2). The register additionally contains the production change sets that grant the new permissions. Until those change sets are applied, upgraded installations fail closed on restore, payroll lock, membership administration, company profiles and deletion requests (`81` §9).
 
 ## 1. Phase 7A outcome
 

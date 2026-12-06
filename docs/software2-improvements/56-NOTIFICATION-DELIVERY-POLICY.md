@@ -138,3 +138,20 @@ Where this section differs from §10 or earlier sections, this section applies.
 **Operational.** Whether production holds a pending legacy deferral key is a Phase 7B read-only item (`74` item 18). Recipients after release depend on the production role grants (`74` item 11).
 
 **Still not done (unchanged by Phase 7A):** public holidays and quiet hours; tenant-specific notification rules and intervals; recurring reminders; back-off for non-digest retries; an operator reset for a `FAILED` digest run; ledger retention.
+
+## 12. Phase 7A-RBAC (2026-12-06 authorization; `80`, `81`, `83`, `85`)
+
+No delivery rule of §1 – §11 changed. What changed is **who holds the permissions** the recipient rules read, and the safety of changing them.
+
+| Topic | Rule after Phase 7A-RBAC |
+|---|---|
+| Recipient permissions follow the final matrix | Recipients are still computed from each user's **effective** permissions in the company (BD-07 / BD-08). Those now come from the final matrix (`81` §2). Document digests still need a digest role (System Admin, HR Manager, Compliance Officer) **and** `documents:read` in that company; R-09 keeps Finance away from document data, and Finance is not a digest role. Read Only keeps `notifications:read` (R-11 allowlist), so it still reads its own in-app notifications; it receives no audit or system-log alerts (`logs:read` is outside the Read Only allowlist) |
+| Existing installations | Notification audiences change only when grants change, and grants change only through a reviewed change set (D-07, `82` §3). Start-up, seeding and definition registration grant nobody, so an upgrade alone does not add or remove a recipient. The audience after release depends on the production grants (`74` items 23 – 27) |
+| Own preferences (S-1) | Every standard role may change its **own** notification preferences through `PATCH /users/preferences` (`OwnAccount`, `83` §1). The value must be an object of known keys with boolean values (`VALIDATION.*` otherwise; `P7AR-S1-PREFS-VALIDATION-01`) |
+| Membership changes (D-01) | A removed or demoted member stops being a recipient at the next audience computation: audiences are computed from current memberships and the role held there, and the membership change is atomic and audited (`83` §2). Already queued notifications are revalidated at delivery as before (Phase 5/6) |
+| Import notification (D-03) | The bulk user-import result notification is sent after the rows have committed, never for a rolled-back row (`83` §3.4) |
+| `membership_permission_overrides` | Not read by any recipient computation (REV-080; proposal only, `85` §5) |
+
+**Tests.** The Phase 5–7A notification groups (including `61-phase7a-notifications`) are unchanged and pass under Profile A (explicit-grant fixture). They are not part of the Profile B run (`84` §1); the default-role notification surface is covered there by the R-11 Read Only and R-09 Finance checks and by the browser default-role acceptance (`84` §4).
+
+**Still not done:** as in §11.

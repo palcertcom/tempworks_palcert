@@ -198,3 +198,14 @@ Unchanged by default (§3). `DOCUMENT_LIST_OVERRIDE_AUTHORITY=platform-admin` al
 | Restore of document files (DR) | Restored objects get the ACL of their storage class (confidential documents private), verified after each write. The restore never writes `public-read` by itself | P7A (RR-01) | drill C3, C6, C8 (`70`) |
 
 The rest of this matrix is unchanged.
+
+## Phase 7A-RBAC changes (`81`)
+
+| Path | Change |
+|---|---|
+| All document surfaces for Finance | Finance holds no `documents:*` / `compliance:read` (R-09). The only document rule Finance can satisfy is the attendance-proof read (`attendance:read`, ATTENDANCE-linked documents only). |
+| Reports joining documents / compliance / agencies | The joined module's permission is required in addition to `reports:*` (R-09 indirect path). |
+| `restore` of a deleted document | System Admin + `recycle-bin:restore` + the original record's permission (R-05). |
+| `preview-deleted` (hard-delete preview) | New action: System Admin / HR / Compliance with `recycle-bin:read` (listing and preview unchanged by R-05). |
+| Non-read actions on ATTENDANCE-linked documents | Require the attendance write capability (R-07: Recruiter reads only). |
+| `POST /documents/bulk-download` | Declared `documents:read` (was `documents:create`); each document still authorized individually. |
