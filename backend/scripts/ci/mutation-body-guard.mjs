@@ -20,6 +20,13 @@
  * on a NEW unsafe body (not in the inventory) and on a STALE inventory entry
  * (no longer present), so the inventory can only shrink deliberately.
  *
+ * Phase 7A (E3): an entry may remain only with a `phase7a` review whose
+ * status is VALIDATED_AND_AUTHORIZED and which names the HTTP tests that show
+ * the validation and the authorization of that body. With `--require-review`
+ * (the default for the CLI and CI) the guard also fails on a missing or
+ * non-passing review and on a test id that is not in the security suite's
+ * manifest (test/security/manifest.mjs).
+ *
  *   node scripts/ci/mutation-body-guard.mjs            check (exit 1 on failure)
  *   node scripts/ci/mutation-body-guard.mjs --json     machine-readable report
  *   node scripts/ci/mutation-body-guard.mjs --list     print the unsafe inventory
@@ -28,7 +35,7 @@
  */
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 
 const BACKEND = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -127,12 +134,29 @@ export function scanSources(sources, classNames) {
 
 export const keyOf = (e) => `${e.file}#${e.controller}.${e.method}(${e.param})`;
 
-/** Compare findings with the inventory. */
-export function evaluate(findings, inventory) {
+export const REVIEW_PASSED = 'VALIDATED_AND_AUTHORIZED';
+
+/** Phase 7A (E3): problems of an entry's review, [] when it passes. */
+export function reviewProblems(entry, testIds) {
+  const r = entry.phase7a;
+  if (!r || typeof r !== 'object') return ['no phase7a review'];
+  const out = [];
+  if (r.status !== REVIEW_PASSED) out.push(`status ${JSON.stringify(r.status)} (must be ${REVIEW_PASSED})`);
+  for (const k of ['validation', 'authorization']) if (typeof r[k] !== 'string' || r[k].trim().length < 8) out.push(`no ${k} evidence`);
+  if (!Array.isArray(r.tests) || r.tests.length === 0) out.push('no tests');
+  else if (testIds) for (const t of r.tests) if (!testIds.has(t)) out.push(`test ${t} is not in the suite manifest`);
+  return out;
+}
+
+/** Compare findings with the inventory. `opts.requireReview` adds the Phase 7A review rule. */
+export function evaluate(findings, inventory, opts = {}) {
   const unsafe = findings.filter((f) => f.kind === 'UNSAFE');
   const listed = new Map(inventory.map((e) => [keyOf(e), e]));
   const found = new Set(unsafe.map(keyOf));
   const missingReason = inventory.filter((e) => !e.reason || String(e.reason).trim().length < 8).map(keyOf);
+  const reviewFailures = opts.requireReview
+    ? inventory.map((e) => ({ key: keyOf(e), problems: reviewProblems(e, opts.testIds) })).filter((x) => x.problems.length)
+    : [];
   return {
     total: findings.length,
     safe: findings.filter((f) => f.kind === 'SAFE').length,
@@ -141,7 +165,14 @@ export function evaluate(findings, inventory) {
     newUnsafe: unsafe.filter((f) => !listed.has(keyOf(f))),
     stale: inventory.filter((e) => !found.has(keyOf(e))).map(keyOf),
     missingReason,
+    reviewFailures,
   };
+}
+
+/** Ids of every test declared in the security suite manifest. */
+export async function loadManifestTestIds() {
+  const { MANIFEST } = await import(pathToFileURL(join(BACKEND, 'test', 'security', 'manifest.mjs')).href);
+  return new Set(MANIFEST.map((m) => m.id));
 }
 
 export function loadRepo() {
@@ -161,18 +192,19 @@ const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(imp
 if (isMain) {
   const { findings, controllers } = loadRepo();
   const inventory = loadInventory();
-  const r = evaluate(findings, inventory);
+  const r = evaluate(findings, inventory, { requireReview: true, testIds: await loadManifestTestIds() });
   if (process.argv.includes('--json')) {
     console.log(JSON.stringify({ controllers, ...r, findings }, null, 2));
   } else if (process.argv.includes('--list')) {
     for (const f of findings.filter((x) => x.kind === 'UNSAFE')) console.log(`${keyOf(f)}  ${f.http}  ${f.why}`);
   } else {
-    console.log(`mutation-body guard: ${controllers} controllers, ${r.total} @Body parameters on mutation routes — ${r.safe} class DTO, ${r.field} single primitive field, ${r.unsafe} unvalidated (${inventory.length} inventoried)`);
+    console.log(`mutation-body guard: ${controllers} controllers, ${r.total} @Body parameters on mutation routes — ${r.safe} class DTO, ${r.field} single primitive field, ${r.unsafe} unvalidated (${inventory.length} inventoried, ${inventory.length - r.reviewFailures.length} with a passing Phase 7A review)`);
     for (const f of r.newUnsafe) console.log(`✗ NEW unvalidated body: ${keyOf(f)} [${f.http}] — ${f.why}. Use a class DTO, or inventory it with a reason in scripts/ci/mutation-body-exceptions.json.`);
     for (const k of r.stale) console.log(`✗ STALE inventory entry (no longer an unvalidated body): ${k} — remove it from the inventory.`);
     for (const k of r.missingReason) console.log(`✗ inventory entry without a reason: ${k}`);
+    for (const x of r.reviewFailures) console.log(`✗ inventory entry without a passing Phase 7A review: ${x.key} — ${x.problems.join('; ')}`);
   }
-  const failed = r.newUnsafe.length || r.stale.length || r.missingReason.length;
+  const failed = r.newUnsafe.length || r.stale.length || r.missingReason.length || r.reviewFailures.length;
   if (!process.argv.includes('--json') && !process.argv.includes('--list')) console.log(failed ? 'FAIL' : 'OK');
   process.exit(failed ? 1 : 0);
 }
