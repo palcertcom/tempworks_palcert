@@ -205,8 +205,12 @@ function multipart(fields, file) {
 }
 
 // ── Fixture identities (synthetic) ───────────────────────────────────────────
-const ids = JSON.parse(readFileSync(join(SEC, '.work', 'fixture-ids.json'), 'utf8'));
-const creds = Object.fromEntries(readFileSync(join(SEC, '.work', 'secfix.env'), 'utf8').split('\n').filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+// Read after the drill has built its fresh fixture (main(), under the lock).
+let ids; let creds;
+function loadFixtureIdentities() {
+  ids = JSON.parse(readFileSync(join(SEC, '.work', 'fixture-ids.json'), 'utf8'));
+  creds = Object.fromEntries(readFileSync(join(SEC, '.work', 'secfix.env'), 'utf8').split('\n').filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+}
 async function login(port, label) {
   const r = await apiCall(port, 'POST', '/auth/login', { body: { email: ids.EMAIL[label], password: label === 'U_PLATFORM' ? creds.SECFIX_ADMIN_PASSWORD : creds.SECFIX_USER_PASSWORD } });
   const d = r.json?.data ?? r.json ?? {};
@@ -231,26 +235,32 @@ async function main() {
   await startCluster();
   step(`throwaway PostgreSQL on 127.0.0.1:${PG_PORT}`);
 
-  // Source database = copy of the security fixture's synthetic database.
-  const fx = JSON.parse(readFileSync(join(SEC, '.work', 'pg', 'instance.json'), 'utf8'));
-  const { APPROVED_DATABASES } = await import(join(SEC, 'lib', 'safety.mjs'));
-  const dump = join(WORK, 'fixture.dump');
-  // The fixture instance is shared with the security suite, the browser runs
-  // and the negative controls: read it only under the exclusive fixture lock
-  // (refused while another fixture process holds it). The suite stops the
-  // instance when it finishes, so start it if needed, and stop it again only
-  // if this drill started it. The copy is read-only on the fixture (pg_dump).
+  // Source database = copy of a FRESHLY BUILT security fixture. The fixture
+  // instance is shared with the security suite, the browser runs and the
+  // negative controls, and a suite run leaves test-created rows behind (some
+  // reference files the tests removed). The drill therefore builds its own
+  // fresh fixture under the exclusive fixture lock (refused while another
+  // fixture process holds it), copies it read-only (pg_dump) and stops the
+  // instance again, so its result does not depend on which step ran before.
   const { acquireLock } = await import(join(SEC, 'lib', 'lock.mjs'));
-  const { startInstance, stopInstance } = await import(join(SEC, 'lib', 'pg-instance.mjs'));
-  const lock = acquireLock('secure restore drill: read-only copy of the fixture database');
-  let r; let startedHere = false;
+  const { stopInstance } = await import(join(SEC, 'lib', 'pg-instance.mjs'));
+  const { assertSafeChildEnv } = await import(join(SEC, 'lib', 'safety.mjs'));
+  const { CHILD_HOME } = await import(join(SEC, 'lib', 'server.mjs'));
+  const lock = acquireLock('secure restore drill: fresh fixture build and read-only copy');
+  const dump = join(WORK, 'fixture.dump');
+  let r; let fx;
   try {
-    startedHere = startInstance().started === true;
-    if (startedHere) step('fixture instance was stopped: started for the copy (stopped again afterwards)');
+    const b = spawnSync(process.execPath, [join(SEC, 'fixture', 'build.mjs')], { cwd: BACKEND, stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
+      env: assertSafeChildEnv({ PATH: process.env.PATH, HOME: process.env.HOME || CHILD_HOME, SECFIX_LOCK_TOKEN: lock.token }) });
+    if (b.status !== 0) throw new Error(`fixture build failed (exit ${b.status}): ${(b.stderr || '').slice(-2000)}`);
+    step('fresh synthetic security fixture built for the drill (under the fixture lock)');
+    loadFixtureIdentities();
+    fx = JSON.parse(readFileSync(join(SEC, '.work', 'pg', 'instance.json'), 'utf8'));
+    const { APPROVED_DATABASES } = await import(join(SEC, 'lib', 'safety.mjs'));
     r = spawnSync(join(BIN, 'pg_dump'), ['-h', '127.0.0.1', '-p', String(fx.port), '-U', 'secfix_admin', '-d', APPROVED_DATABASES.main, '-Fc', '--no-owner', '--no-acl', '-f', dump],
       { env: { PATH: '/usr/bin:/bin', PGPASSWORD: creds.SECFIX_PG_ADMIN_PASSWORD }, encoding: 'utf8' });
   } finally {
-    if (startedHere) { const st = stopInstance(); if (!st.stopped) report.notes.push(`fixture instance stop after the copy: ${JSON.stringify(st)}`); }
+    const st = stopInstance(); if (st && st.stopped === false && st.exit !== undefined) report.notes.push(`fixture instance stop after the copy: ${JSON.stringify(st)}`);
     const rel = lock.release(); if (!rel.released) report.notes.push(`fixture lock release: ${JSON.stringify(rel)}`);
   }
   if (r.status !== 0) throw new Error(`fixture dump failed: ${r.stderr}`);
@@ -316,10 +326,11 @@ async function main() {
   // (regular files only are copied; the fixture's symlink canaries are not).
   const LEGACY = join(WORK, 'legacy-src');
   cpSync(join(SEC, '.work', 'server', 'uploads'), LEGACY, { recursive: true, filter: (p) => !lstatSync(p).isSymbolicLink() });
-  // backup.sh exits 6 (DEGRADED) when referenced files are missing: the
-  // synthetic fixture deliberately keeps dangling references (missing-file and
-  // path-escape tests). That is recorded, and the drill's own objects must be
-  // captured in full (checked below).
+  // backup.sh exits 6 (DEGRADED) when referenced files are missing. The
+  // fixture's three deliberately dangling references (missing-file and
+  // path-escape tests) were removed from the copy above, so any other exit
+  // than 0 fails the drill; the drill's own objects must also be captured in
+  // full (checked below).
   const bk = run('bash', [join(DR, 'backup.sh'), '--kind', 'full', '--out', BK, '--label', 'secure-drill'], drEnv({ DATABASE_URL: dbUrl('drill_src'), LEGACY_UPLOADS_DIR: LEGACY, ...common }), { allowFail: true });
   if (bk.status !== 0) throw new Error(`backup failed (exit ${bk.status}): ${(bk.stderr || '').slice(-2000)}`);
   const pkgDirName = readdirSync(BK).find((f) => f.startsWith('tempworks-dr_') && !f.endsWith('.gz') && !f.endsWith('.sha256'));
