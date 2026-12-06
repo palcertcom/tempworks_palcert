@@ -910,8 +910,12 @@ export const applicantsApi = {
   requestDelete: (id: string, reason: string) =>
     apiFetch<any>(`/applicants/${id}/delete-request`, { method: 'POST', body: JSON.stringify({ reason }) }),
 
+  // Phase 7A-RBAC (R-10): the review queue is served by POST
+  // /applicants/delete-requests (filters in the query string). A GET to that
+  // path is captured by GET /applicants/:id and answered 404, so the queue
+  // was always empty for its reviewers.
   getDeleteRequests: (params?: any) =>
-    apiFetch<any>(`/applicants/delete-requests?${new URLSearchParams(params || {})}`),
+    apiFetch<any>(`/applicants/delete-requests?${new URLSearchParams(params || {})}`, { method: 'POST' }),
 
   reviewDeleteRequest: (requestId: string, status: 'APPROVED' | 'REJECTED', reviewNotes?: string) =>
     apiFetch<any>(`/applicants/delete-requests/${requestId}`, { method: 'PATCH', body: JSON.stringify({ status, reviewNotes }) }),

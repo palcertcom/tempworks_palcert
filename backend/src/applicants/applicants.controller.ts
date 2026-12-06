@@ -382,8 +382,8 @@ export class ApplicantsController {
   @Roles('System Admin', 'HR Manager')
   @RequirePermission('applicants:delete')
   @ApiOperation({ summary: 'List all candidate delete requests' })
-  getDeleteRequests(@Query() query: any) {
-    return this.applicantsService.getDeleteRequests(query);
+  getDeleteRequests(@Query() query: any, @CurrentUser() user: any) {
+    return this.applicantsService.getDeleteRequests(query, { agencyIsSystem: user?.agencyIsSystem, tenantId: user?.tenantId });
   }
 
   @Patch('delete-requests/:requestId')

@@ -160,7 +160,24 @@ secTest('P7AR-R10-REVIEW-01', { area: 'applicants', sec: ['R-10'], title: 'Syste
   violation('ONE_DECISION', again.status === 400 && codeOf(again) === 'APPLICANT.DELETE_REQUEST_REVIEWED', `second decision → HTTP ${again.status} ${codeOf(again) ?? ''}`);
 });
 
-secTest('P7AR-R10-SELF-REVIEW-01', { area: 'applicants', sec: ['R-10'], title: 'nobody decides a deletion request they submitted' }, async () => {
+secTest('P7AR-R10-QUEUE-TENANT-01', { area: 'applicants', sec: ['R-10', 'BD-05'], title: 'the deletion-request review queue holds only the session tenant\'s requests (stamped or agency-derived tenant): another tenant\'s candidate names and requesters are never listed' }, async () => {
+  const mine = await candidate('QUEUE_A', 'AG_A2');
+  const theirs = await candidate('QUEUE_B', 'AG_B1', 'B');
+  const theirsUnstamped = await candidate('QUEUE_B_UNSTAMPED', 'AG_B1', 'B', { tenantId: null });
+  const reqMine = await pendingRequest(mine, 'U_A_AGENCY');
+  const reqTheirs = await pendingRequest(theirs, 'U_B_SYSADMIN');
+  const reqUnstamped = await pendingRequest(theirsUnstamped, 'U_B_SYSADMIN');
+  const listed = async (token) => { const r = await api('POST', '/applicants/delete-requests?limit=500', { token }); assertOk(r, 'list'); return listOf(r).map((x) => x.id); };
+  for (const [label, tok] of [['tenant-A System Admin', await SA()], ['tenant-A HR Manager', await HR()]]) {
+    const a = await listed(tok);
+    violation('OWN_TENANT_LISTED', a.includes(reqMine), `${label}: its own tenant's request is missing`);
+    violation('NO_FOREIGN_REQUEST', !a.includes(reqTheirs) && !a.includes(reqUnstamped), `${label} lists a tenant-B request: ${JSON.stringify(a.filter((x) => x === reqTheirs || x === reqUnstamped))}`);
+  }
+  const b = await listed(await T('U_B_SYSADMIN'));
+  violation('TENANT_B_SEES_ITS_OWN', b.includes(reqTheirs) && b.includes(reqUnstamped) && !b.includes(reqMine), `tenant-B System Admin list: ${JSON.stringify({ theirs: b.includes(reqTheirs), unstamped: b.includes(reqUnstamped), mine: b.includes(reqMine) })}`);
+});
+
+secTest('P7AR-R10-SELF-REVIEW-01',{ area: 'applicants', sec: ['R-10'], title: 'nobody decides a deletion request they submitted' }, async () => {
   const id = await candidate('SELF', 'AG_A1');
   const reqId = await pendingRequest(id, 'U_A_HR');
   const r = await review(await HR(), reqId, 'APPROVED');

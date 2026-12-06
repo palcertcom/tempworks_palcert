@@ -1,7 +1,7 @@
 import { personSearchWhere, APPLICANT_NAME_FIELDS, APPLICANT_IDENTIFIER_FIELDS } from '../common/search/name-search';
 import { normalizePhoneE164 } from '../common/phone/normalize-phone';
 import { redactConfidentialLocatorsInText } from '../common/storage/confidential-locators';
-import { canReachTenantRecord, sessionTenantRecordWhere } from '../auth/tenant-authority';
+import { canReachTenantRecord, hasPlatformAuthority, sessionTenantRecordWhere } from '../auth/tenant-authority';
 import {
   Injectable, NotFoundException, ConflictException, ForbiddenException, BadRequestException, Logger, Optional,
 } from '@nestjs/common';
@@ -2212,12 +2212,20 @@ export class ApplicantsService {
     }, { maxWait: 10_000, timeout: 20_000 });
   }
 
-  async getDeleteRequests(query: any) {
+  async getDeleteRequests(query: any, caller?: { agencyIsSystem?: boolean; tenantId?: string | null }) {
     const { page = 1, limit = 20, status } = query;
     // CandidateDeleteRequest has no tenantId column; narrow via the
     // applicant relation filter when pilot is active.
     const s = this.scope();
     const where: any = s.active ? { applicant: { tenantId: s.tenantId } } : {};
+    // Phase 7A-RBAC (R-10 / BD-05): the review queue of a tenant caller holds
+    // only requests whose candidate belongs to the caller's session tenant
+    // (own stamp, else its agency's tenant) — with the pilot scope off the
+    // list was every tenant's queue (candidate names, requester e-mails).
+    // Platform authority keeps the cross-tenant view.
+    const sessionPredicate = sessionTenantRecordWhere(caller);
+    if (sessionPredicate) where.AND = [...(where.AND ?? []), { applicant: sessionPredicate }];
+    else if (!hasPlatformAuthority(caller)) where.AND = [...(where.AND ?? []), { id: { in: [] } }];
     if (status) where.status = status;
 
     const [data, total] = await Promise.all([

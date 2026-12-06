@@ -790,6 +790,7 @@ export const MANIFEST = Object.freeze([
   { id: 'P7AR-R10-ROLE-AND-PERMISSION-01', file: '69-phase7a-rbac-final-matrix.test.mjs', kind: 'security' },
   { id: 'P7AR-R10-REVOCATION-01', file: '69-phase7a-rbac-final-matrix.test.mjs', kind: 'security' },
   { id: 'P7AR-R10-REVIEW-01', file: '69-phase7a-rbac-final-matrix.test.mjs', kind: 'security' },
+  { id: 'P7AR-R10-QUEUE-TENANT-01', file: '69-phase7a-rbac-final-matrix.test.mjs', kind: 'security' },
   { id: 'P7AR-R10-SELF-REVIEW-01', file: '69-phase7a-rbac-final-matrix.test.mjs', kind: 'security' },
   { id: 'P7AR-R10-CONCURRENT-REVIEW-01', file: '69-phase7a-rbac-final-matrix.test.mjs', kind: 'security' },
   { id: 'P7AR-R04-COMPANY-PROFILES-01', file: '69-phase7a-rbac-final-matrix.test.mjs', kind: 'security' },
