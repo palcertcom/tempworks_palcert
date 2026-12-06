@@ -162,4 +162,24 @@ Gate step 15: **OK, no undocumented advisory**. Frontend: 0. Backend runtime: 17
 
 ## 10. CI (E6)
 
-<!-- CI-FINAL -->
+Workflow `.github/workflows/release-gate.yml`. One job runs `release-gate.sh` steps 1 – 16 on a GitHub-hosted runner, with no secrets, disposable local databases and the egress guard. Results are taken from the GitHub Check Runs API and job logs only.
+
+| Commit | Run (event) | Check run | Result | Notes |
+|---|---|---|---|---|
+| `4b604b6` | push 47623207687 / pull_request 47623208940 | — | cancelled | superseded by a newer push (`concurrency: cancel-in-progress`); no result |
+| `1928862` | push 47623411563 / pull_request 47623415916 | — | **failure** (step 9 and the evidence upload) | `git archive 63527e88` failed in the shallow clone, and an artifact file name contained `:`. Both were fixed in `500cd9b` (`fetch-depth: 0`, renamed logs) |
+| `500cd9b` | push 47624152064 / pull_request 47624157341 | — | cancelled | superseded by a newer push; no result |
+| `d63e8d3` | push 47625042624 / pull_request 47625046496 | 146004564427 / 146004569452 | **success** / **success** | all 16 steps; the browser step then ran phases 6 and 7a only (fixed in `32b3240`) |
+| `32b3240` | push 47626909752 / pull_request 47626918085 | — | cancelled | superseded by the push of `342f234`; **no result is claimed for this commit** |
+| **`342f234`** | **push 47627895052 / pull_request 47627901031** | **146013526453 / 146013553466** | **success / success** | all 16 steps, 08:26:51 – 09:07:45 UTC; details below |
+
+**`342f234` (push run, job log).**
+- Suite: 737 PASS, 0 XFAIL, 0 FAIL, 0 XPASS, 3 OBSERVED.
+- Legacy harnesses: 22 / 22 PASS.
+- Migrations: PASS.
+- Browser: phase 2 14 / 14, phase 3 33 / 33, phase 4 19 / 19, phase 5 14 / 14, phase 6 17 / 17, phase 7a 5 / 5 = **102 / 102**.
+- Drill: 10 / 10, `controlDetectsRR01` true.
+- Private storage and dependency audit: OK.
+- Evidence artifact: `release-gate-evidence-47627895052-1` (id 15980265545).
+
+**Later commits.** The commits after `342f234` change only the restore drill (S7, `9f5b1ba`) and docs and evidence. A green result on `342f234` is **not** claimed for them. The run on the final head is recorded in the PR description and in the final Phase 7A report, from its own Check Runs.

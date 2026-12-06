@@ -393,7 +393,7 @@ No deployment or production operation is authorized. A locally successful migrat
 | BD-14 | Minimal compatible dependency fixes | `71` §1, `11`; `2e79900` – `63e6bb6` | PASS_LOCALLY (no reachable high / critical; residual majors pending D-04) |
 | E1 – E4 | Static checks, full type checks, mutation bodies, runner integrity | `72` §2 – §4 | 27 / 27; 0 tsc errors; guard OK, test 62 (19); runner self-tests |
 | E5 | Negative controls on disposable copies; NC-07 controlled 409 | `72` §5 | 33 / 33 CAUGHT; unmutated 131 / 131; artifact unchanged |
-| E6 | Re-executable gate and CI workflow | `release-gate.sh`, `.github/workflows/release-gate.yml`; `72` §10 | <!-- P7A-PR-CI --> |
+| E6 | Re-executable gate and CI workflow | `release-gate.sh`, `.github/workflows/release-gate.yml`; `72` §10 | GitHub check runs success on `342f234` (push and pull_request, 16 steps; `72` §10) |
 | E7 | Full regression | `72` §1 | 740 declared, 737 PASS, 3 OBSERVED (BD-09), 0 FAIL / XFAIL / XPASS; browser 102 / 102; harnesses 22 / 22 |
 | Requirements | TW-001 … TW-026 | `73` | 26 VERIFIED_LOCALLY (approved scope); TW-008 retention and TW-016 reopen BLOCKED; 26 OPERATIONALLY_PENDING |
 | Decisions | Nine approvals (Arabic verbatim) | `77`, `08` | Approved; new pending decisions #42, D-02 grant gaps, bulk-import memberships, residual majors |

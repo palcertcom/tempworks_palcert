@@ -1,7 +1,5 @@
 # 76 — Release Go / No-Go Matrix and Release-Blocker Register (Phase 7A)
 
-
-> **DRAFT — final results pending.** The final security-suite, restore-drill, negative-control, browser (phases 3 – 5) and GitHub Actions runs were still executing when this version was committed. Empty result cells are filled in by the next commit; nothing here is a result yet.
 **Date:** 2026-12-06. **Branch:** `claude/tempworks-software2-improvements` (PR #1: open, draft, unmerged).
 **Status vocabulary:** PASS_LOCALLY, FAIL, BLOCKED, NOT_EXECUTED, OPERATIONALLY_PENDING.
 
@@ -58,7 +56,7 @@ None of these is a data exposure: every gap fails closed. When the decisions are
 | G-E-18 Migration validation | Canonical schema tests; schema-only install / verify; refusals | PASS_LOCALLY | gate step 11; `72` §8 | — | — | Engineering |
 | G-E-19 Browser acceptance | Every suite exits 0, ≥ 1 PASS, no FAIL | PASS_LOCALLY (102 / 102 in six suites) | gate step 12; `72` §7 | — | — | Engineering |
 | G-E-20 Private storage | Structural invariants (5) and locator self-test | PASS_LOCALLY | gate step 14 | Real provider → G-O-11 | Phase 7B / 7C | Engineering |
-| G-E-21 CI | A re-executable gate; check runs on GitHub | <!-- G-E-21 --> | `.github/workflows/release-gate.yml`; `72` §10 | <!-- G-E-21-B --> | — | Engineering / repository owner |
+| G-E-21 CI | A re-executable gate; check runs on GitHub | PASS (GitHub: `342f234` push and pull_request check runs 146013526453 / 146013553466 success, all 16 steps; the final head: PR description and final report) | `.github/workflows/release-gate.yml`; `72` §10 | Branch protection / required checks are a repository-owner setting (not changed) | — | Engineering / repository owner |
 | G-E-22 Default-role compatibility | The default role grants let every role perform its intended functions under BD-07, with no material regression | **BLOCKED** (material regressions unresolved) | `78`; `71` §2.1; `evidence/phase7a/authz/gap-classes.json` | 252 pairs: class 1 (68), 2 (24), 4 (11) and 5 (78) need decisions D-02, S-1, R-01 – R-11 | Business decision | Product owner |
 | G-E-23 Permission-synchronization safety (REV-078) | Grants can be applied to an existing installation without restoring revocations, removing customizations or leaving partial state | **BLOCKED** (design proposed, not approved) | `79` | Decision D-07, then implementation and tests | Business decision | Product owner / engineering |
 
