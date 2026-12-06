@@ -33,6 +33,11 @@ export function EditApplicant() {
   const [existingPhotoUrl, setExistingPhotoUrl] = useState<string | undefined>();
   const [agencies, setAgencies] = useState<any[]>([]);
   const [agencyId, setAgencyId] = useState<string>('');
+  // The agency the record carried when it was loaded. It stays selectable
+  // even when it falls outside the strict SUPER filter below (e.g. a legacy
+  // agency without a company, BD-45), so opening and saving the form never
+  // silently drops an existing assignment — it never offers a NEW one.
+  const [loadedAgencyId, setLoadedAgencyId] = useState<string>('');
   const [tenantId, setTenantId] = useState<string>('');
   const [fieldErrs, setFieldErrs] = useState<Record<string, string>>({});
 
@@ -62,6 +67,7 @@ export function EditApplicant() {
       const appData = applicant.applicationData || EMPTY_FORM;
       setFormData(appData);
       setAgencyId(applicant.agencyId || '');
+      setLoadedAgencyId(applicant.agencyId || '');
       setTenantId(applicant.tenantId || '');
       // Phase 1.2 (BD-46): the photo is private — fetched with the session.
       if ((applicant as any).hasPhoto ?? applicant.photoUrl) {
@@ -266,7 +272,7 @@ export function EditApplicant() {
               <SelectContent>
                 <SelectItem value="none">{t('applicants.addPage.noAgency')}</SelectItem>
                 {agencies
-                  .filter((a) => !isSuperUser() || !tenantId || a.tenantId === tenantId || !a.tenantId)
+                  .filter((a) => (isSuperUser() ? (!!tenantId && a.tenantId === tenantId) : true) || (!!loadedAgencyId && a.id === loadedAgencyId))
                   .map((a) => (
                     <SelectItem key={a.id} value={a.id}>
                       {a.name}{!a.tenantId ? ' — (no tenant)' : ''}

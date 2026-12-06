@@ -27,6 +27,7 @@ import { useAuthContext } from '../../contexts/AuthContext';
 import { toast } from 'sonner';
 import { LanguageSwitcher } from '../../../i18n/LanguageSwitcher';
 import { useProtectedImage } from '../../services/protectedImages';
+import { usePermissions } from '../../hooks/usePermissions';
 
 // ── Notification bell dropdown ────────────────────────────────────────────────
 
@@ -400,6 +401,7 @@ export function Topbar() {
   const { isDark, toggleDark } = useTheme();
   const { user: ctxUser, updateUser } = useAuthContext();
   const { t } = useTranslation('nav');
+  const { canView } = usePermissions();
   const [unreadCount, setUnreadCount] = useState(0);
   const [liveUser, setLiveUser] = useState<AuthUser | null>(ctxUser ?? getCurrentUser());
   const [showChangePassword, setShowChangePassword] = useState(false);
@@ -479,6 +481,14 @@ export function Topbar() {
 
       <div className="flex items-center gap-3">
         <NotificationBell unreadCount={unreadCount} onCountChange={setUnreadCount} />
+
+        {/* Phase 1 #6 — Settings gear; shown under the same permission as
+            the Sidebar's Settings entry (settings:read). */}
+        {canView('settings') && (
+          <Link to="/dashboard/settings" className="p-2 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground transition-colors" aria-label={t('settings')} title={t('settings')}>
+            <Settings className="w-5 h-5" />
+          </Link>
+        )}
 
         <LanguageSwitcher />
 

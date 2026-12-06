@@ -83,6 +83,30 @@
     "appointmentReminderDue": {
       "title": "تذكير بموعد",
       "body": "لديك موعد في {{dueLocal}} ({{timeZone}}). افتح الملف الشخصي لعرض الموعد."
+    },
+    "documentApproved": {
+      "title": "تمت الموافقة على المستند: {{documentName}}",
+      "body": "تمت الموافقة على المستند \"{{documentName}}\"."
+    },
+    "documentRenewed": {
+      "title": "تم تجديد المستند: {{documentName}}",
+      "body": "تم تجديد المستند \"{{documentName}}\" (المستند الجديد {{newDocId}})."
+    },
+    "financeDeductionProcessed": {
+      "title": "تمت معالجة الخصم",
+      "body": "تمت معالجة خصم بقيمة {{currency}} {{amount}} لـ {{entityName}} (مرجع الرواتب {{payrollReference}})."
+    },
+    "pipelineDeadlineNear": {
+      "title": "اقتراب الموعد النهائي في مسار التوظيف: {{stageName}}",
+      "body": "تبقّى لـ {{candidateName}} في مرحلة \"{{stageName}}\" {{hoursLeft}} ساعة حتى الموعد النهائي لاتفاقية مستوى الخدمة."
+    },
+    "employeeContractEnded": {
+      "title": "انتهى العقد",
+      "body": "{{fullName}} ({{employeeNumber}}) — انقضى تاريخ انتهاء العقد ({{contractEndDate}})."
+    },
+    "employeeContractExpiring": {
+      "title": "العقد على وشك الانتهاء",
+      "body": "{{fullName}} ({{employeeNumber}}) — ينتهي العقد خلال {{daysUntilEnd}} يوم ({{contractEndDate}})."
     }
   }
 }

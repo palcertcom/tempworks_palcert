@@ -26,10 +26,19 @@ const ok = (m) => console.log(`✓ ${m}`);
 {
   const f = 'backend/src/saas/prisma/super-user-tenant-filter.ts';
   const src = read(f);
-  if (!/agencyIsSystem !== true/.test(src) || !/buildSuperUserTenantWhere/.test(src)) {
+  // The gate is either inline (`agencyIsSystem !== true`) or delegated to the
+  // central hasPlatformAuthority() of auth/tenant-authority.ts (BD-01: the
+  // role name is never consulted), whose body must itself be the strict
+  // `agencyIsSystem === true` test.
+  const authority = read('backend/src/auth/tenant-authority.ts');
+  const inline = /agencyIsSystem !== true/.test(src);
+  const delegated = /import\s*\{[^}]*\bhasPlatformAuthority\b[^}]*\}\s*from\s*'\.\.\/\.\.\/auth\/tenant-authority'/.test(src)
+    && /return\s+hasPlatformAuthority\(caller\)/.test(src)
+    && /export function hasPlatformAuthority\([^)]*\)[^{]*\{\s*return\s+caller\?\.agencyIsSystem\s*===\s*true;\s*\}/.test(authority);
+  if (!(inline || delegated) || !/buildSuperUserTenantWhere/.test(src)) {
     fail(`${f}: helper missing or not gated on agencyIsSystem`);
   } else {
-    ok('super-user-tenant-filter: gates tenant override on agencyIsSystem');
+    ok(`super-user-tenant-filter: gates tenant override on agencyIsSystem (${inline ? 'inline' : 'via hasPlatformAuthority'})`);
   }
 }
 

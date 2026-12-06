@@ -7,19 +7,26 @@
  *    2. Report model carries `visibility ReportVisibility @default(PRIVATE)`.
  *    3. ReportShare model exists with composite PK (reportId, userId).
  *    4. ReportVisibility / ReportSharePermission enums declared.
- *    5. Declarative `name @unique` is GONE — partial index is created by
- *       healAdditiveDrift instead.
+ *    5. Declarative `name @unique` is GONE.
  *
- *   healAdditiveDrift:
+ *   Schema DDL (Phase 7A L-1: formerly applied by the start-up
+ *   healAdditiveDrift, now in the controlled migration
+ *   saas_p7a_1_startup_schema_consolidation; the server no longer changes
+ *   the schema at start-up):
  *    6. Adds reports.tenantId column + index.
- *    7. Drops the legacy global `name @unique` and creates the partial
- *       unique index `(tenantId, createdById, name) WHERE deletedAt IS NULL`.
+ *    7. Drops the legacy global `name @unique` AND the per-owner partial
+ *       unique index — report names are deliberately NOT unique (design
+ *       decision already in the baseline healer: "users may freely reuse
+ *       names"). The earlier assertions that a partial unique index exists
+ *       and that create()/update() run a name-conflict lookup were stale
+ *       against that design and were replaced in Phase 7A (E1) by the
+ *       inverse assertions; no uniqueness was added or removed.
  *    8. Creates the `report_shares` table.
  *
  *   Service:
  *    9. resolveReportAccess / assertReportAccessOrThrow / accessibleReportsWhere helpers exist.
  *   10. create() sets tenantId from caller AND defaults visibility=PRIVATE.
- *   11. create() name-uniqueness check is scoped by tenantId + createdById.
+ *   11. create() / update() perform NO name-uniqueness lookup (names may repeat).
  *   12. findAll() routes through accessibleReportsWhere.
  *   13. findOne() asserts VIEW access.
  *   14. update() asserts EDIT access.
@@ -57,7 +64,10 @@ const must = (src, re, label) => (re.test(src) ? ok(label) : fail(label));
 const mustNot = (src, re, label) => (re.test(src) ? fail(label) : ok(label));
 
 const schema = read('backend/prisma/schema.prisma');
-const heal   = read('backend/src/prisma/prisma.service.ts');
+// L-1: the additive DDL lives in the consolidation migration, not in
+// prisma.service.ts (which must no longer contain any of it — checked below).
+const heal   = read('backend/prisma/migrations/saas_p7a_1_startup_schema_consolidation/migration.sql');
+const prismaSvc = read('backend/src/prisma/prisma.service.ts');
 const svc    = read('backend/src/reports/reports.service.ts');
 const ctrl   = read('backend/src/reports/reports.controller.ts');
 
@@ -80,21 +90,25 @@ if (/name\s+String\s+@unique/.test(reportBlock)) {
   ok('schema: legacy global Report.name @unique is removed');
 }
 
-// ── healAdditiveDrift ─────────────────────────────────────────────────────
-must(heal, /reports\.tenantId[\s\S]{0,200}ADD COLUMN IF NOT EXISTS "tenantId"/,
-  'heal: reports.tenantId column added if missing');
-must(heal, /reports\.tenantId idx[\s\S]{0,200}CREATE INDEX IF NOT EXISTS "reports_tenantId_idx"/,
-  'heal: reports.tenantId index added');
+// ── Schema DDL (consolidation migration) ──────────────────────────────────
+must(heal, /ALTER TABLE "reports" ADD COLUMN IF NOT EXISTS "tenantId"/,
+  'migration: reports.tenantId column added if missing');
+must(heal, /CREATE INDEX IF NOT EXISTS "reports_tenantId_idx"/,
+  'migration: reports.tenantId index added');
 must(heal, /ALTER TABLE "reports" DROP CONSTRAINT IF EXISTS "reports_name_key"/,
-  'heal: legacy unique constraint dropped if present');
-must(heal, /CREATE UNIQUE INDEX IF NOT EXISTS "reports_name_owner_unique"[\s\S]{0,300}WHERE "deletedAt" IS NULL/,
-  'heal: partial unique index (tenantId,createdById,name) WHERE deletedAt IS NULL');
+  'migration: legacy global unique constraint dropped if present');
+must(heal, /DROP INDEX IF EXISTS "reports_name_owner_unique"/,
+  'migration: per-owner partial unique index dropped (report names are not unique)');
+mustNot(heal, /CREATE UNIQUE INDEX[^;]*"reports_name/,
+  'migration: no unique index on report names is (re)created');
 must(heal, /CREATE TABLE IF NOT EXISTS "report_shares"/,
-  'heal: report_shares table created');
+  'migration: report_shares table created');
 must(heal, /CREATE TYPE "ReportVisibility"/,
-  'heal: ReportVisibility enum type created');
+  'migration: ReportVisibility enum type created');
 must(heal, /CREATE TYPE "ReportSharePermission"/,
-  'heal: ReportSharePermission enum type created');
+  'migration: ReportSharePermission enum type created');
+mustNot(prismaSvc, /ADD COLUMN IF NOT EXISTS "tenantId"|CREATE TABLE IF NOT EXISTS "report_shares"/,
+  'start-up: prisma.service.ts applies no reports DDL (L-1)');
 
 // ── Service helpers ───────────────────────────────────────────────────────
 must(svc, /private async resolveReportAccess\(/,
@@ -111,8 +125,10 @@ must(svc, /async create\([\s\S]{0,800}tenantId:\s*caller\?\.tenantId/,
   'service: create() writes tenantId from caller');
 must(svc, /visibility:\s*'PRIVATE'/,
   'service: create() defaults visibility=PRIVATE');
-must(svc, /async create\([\s\S]{0,1200}findFirst\(\{\s*where:\s*\{[\s\S]{0,200}createdById:\s*userId[\s\S]{0,100}tenantId:\s*caller\?\.tenantId/,
-  'service: create() name conflict check is scoped by tenantId + createdById');
+const createBody = (svc.match(/async create\(dto:[\s\S]*?\n  \}\n/) ?? [''])[0];
+if (!createBody) fail('service: create() body located');
+mustNot(createBody, /where:\s*\{[^}]*\bname\s*:/,
+  'service: create() performs no name-uniqueness lookup (names may repeat)');
 
 // ── Service: read / update / delete / run / export ───────────────────────
 // SPIKE-010 Phase F2 layered a SUPER `?tenantId=` override on top of the
@@ -125,8 +141,10 @@ must(svc, /async findOne\([\s\S]{0,200}assertReportAccessOrThrow\(report,\s*call
   'service: findOne() asserts VIEW access');
 must(svc, /async update\([\s\S]{0,300}assertReportAccessOrThrow\(report,\s*caller,\s*'EDIT'\)/,
   'service: update() asserts EDIT access');
-must(svc, /async update\([\s\S]{0,1500}findFirst\(\{\s*where:\s*\{[\s\S]{0,300}createdById:\s*report\.createdById[\s\S]{0,100}tenantId:\s*report\.tenantId/,
-  'service: update() name conflict check is scoped by report owner + tenant');
+const updateBody = (svc.match(/async update\([\s\S]*?\n  \}\n/) ?? [''])[0];
+if (!updateBody) fail('service: update() body located');
+mustNot(updateBody, /where:\s*\{[^}]*\bname\s*:/,
+  'service: update() performs no name-uniqueness lookup (names may repeat)');
 must(svc, /async remove\([\s\S]{0,500}resolveReportAccess\(report,\s*caller\)[\s\S]{0,200}level !== 'OWNER'/,
   'service: remove() is owner-only (no SHARE-level delete)');
 must(svc, /async run\([\s\S]{0,400}assertReportAccessOrThrow\(report,\s*caller,\s*'RUN'\)/,

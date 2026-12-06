@@ -55,11 +55,32 @@ function loadNs(locale, file) {
   return JSON.parse(raw);
 }
 
-const targets = readdirSync(ROOT).filter((d) => d !== SOURCE);
+// The locales to compare are the SUPPORTED_LOCALES of src/i18n/config.ts
+// (the six shipped languages). The development-only `pseudo` locale is NOT a
+// translation: src/i18n/index.ts materializes it at runtime by pseudoizing
+// the English tree, so it has parity with English by construction — any
+// JSON left under locales/pseudo/ is never read for that locale. Instead of
+// comparing it, assert the generation path is still in place (Phase 7A E1).
+const CONFIG = readFileSync(join(HERE, '..', 'src', 'i18n', 'config.ts'), 'utf8');
+const supported = JSON.parse(
+  (CONFIG.match(/export const SUPPORTED_LOCALES\s*=\s*(\[[^\]]*\])/) ?? [])[1]?.replace(/'/g, '"') ?? 'null',
+);
+const preflight = [];
+if (!Array.isArray(supported) || !supported.includes(SOURCE)) {
+  preflight.push('✗ src/i18n/config.ts: SUPPORTED_LOCALES not found or does not include en');
+}
+const INDEX = readFileSync(join(HERE, '..', 'src', 'i18n', 'index.ts'), 'utf8');
+if (!/language === 'pseudo'[\s\S]{0,200}pseudoizeTree\(ns\)/.test(INDEX) || !/const ns = ENGLISH_RESOURCES\[namespace as Namespace\];\s*callback\(null, ns \? \(pseudoizeTree\(ns\)/.test(INDEX)) {
+  preflight.push('✗ src/i18n/index.ts: the pseudo locale is no longer generated from the English tree — it would need its own catalog');
+}
+for (const lc of supported ?? []) {
+  if (!readdirSync(ROOT).includes(lc)) preflight.push(`✗ ${lc}: supported locale has no directory under src/i18n/locales`);
+}
+const targets = (supported ?? []).filter((d) => d !== SOURCE);
 const namespaces = readdirSync(join(ROOT, SOURCE)).filter((f) => f.endsWith('.json'));
 
-let errors = 0;
-const report = [];
+let errors = preflight.length;
+const report = [...preflight];
 
 for (const ns of namespaces) {
   const sourceKeys = normalizeKeys(flatten(loadNs(SOURCE, ns)));
