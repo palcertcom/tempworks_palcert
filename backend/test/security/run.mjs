@@ -139,6 +139,9 @@ async function main() {
   // 3. Pure self-tests.
   const sel = (n) => join(SECURITY_DIR, 'selftest', n);
   if (!await selftests('pure', [sel('contract-constraints.selftest.mjs'), sel('classify.selftest.mjs'), sel('runner.selftest.mjs'), sel('db-safety.selftest.mjs'), sel('documents-bulk.selftest.mjs'), sel('name-search.selftest.mjs'), sel('document-expiry.selftest.mjs'), sel('navigation-context.selftest.mjs'), sel('notification-subject.selftest.mjs'), sel('mutation-body-guard.selftest.mjs'), sel('confidential-locators.selftest.mjs'), sel('attendance-lock.selftest.mjs'), sel('mutation-evidence.selftest.mjs'), sel('disposable-dist.selftest.mjs')])) return 1;
+  // Phase 7A (E6, gate step 8): the pure self-tests on their own; the live
+  // ones need the fixture instance and run in the full suite (step 9).
+  if (args.has('--selftests-only')) { console.log('self-tests only: the pure set passed'); return 0; }
 
   // 4. Fixture build (child process; inherits the lock).
   const b = spawnSync(process.execPath, [join(SECURITY_DIR, 'fixture', 'build.mjs')], {
