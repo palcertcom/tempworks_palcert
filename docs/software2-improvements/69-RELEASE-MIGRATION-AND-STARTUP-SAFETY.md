@@ -119,6 +119,7 @@ The 28 hand-written SQL files under `prisma/migrations/*.sql` are part of the or
 - **The application refuses to start**: the log names the readiness code. Run `release-migrate status` (read-only). Never add a bypass; never run `prisma migrate deploy` or `db push` against the database.
 - **Rollback**: forward-only for R1; for a failed release roll back by restoring the pre-release backup (`70`), which the readiness check of the older image accepts.
 - **Concurrent operators**: the advisory lock refuses the second run (`RELEASE_LOCKED`); wait, do not kill the running one.
+- **Permissions are not part of the release migration.** Never run `npm run db:sync-permissions` or `prisma db seed` against an existing installation. Both delete a system role's grants and re-insert the code defaults, without a transaction: revocations are restored and custom grants are removed (REV-078, `79`). Grants change only through an approved change set once D-07 is decided.
 
 ## Appendix A — start-up statement traceability (211 captured statements → `saas_p7a_1_startup_schema_consolidation`)
 

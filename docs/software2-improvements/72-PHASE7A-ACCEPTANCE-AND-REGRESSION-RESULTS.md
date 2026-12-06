@@ -1,9 +1,7 @@
 # 72 — Phase 7A: Acceptance and Regression Results
 
-
-> **DRAFT — final results pending.** The final security-suite, restore-drill, negative-control, browser (phases 3 – 5) and GitHub Actions runs were still executing when this version was committed. Empty result cells are filled in by the next commit; nothing here is a result yet.
 **Phase:** 7A — Authorized Engineering Release Readiness (engineering only; authorization date 2026-12-05).
-**Code under test:** branch `claude/tempworks-software2-improvements`. The application source is final at `6fe3a5c`; later commits change only tests, the gate driver and docs (`0610e4c`, `734dd6a`, `4b604b6`).
+**Code under test:** branch `claude/tempworks-software2-improvements`. The application source is final at `6fe3a5c`. Later commits change only tests, the gate driver, the CI workflow, the restore drill and docs: `0610e4c`, `734dd6a`, `4b604b6`, `500cd9b`, `d63e8d3`, `32b3240`, `f2ed0c5` (BD-08 probe → test) and `9f5b1ba` (S7).
 **Evidence:** `evidence/phase7a/` (sanitized: local paths shown as `<repo>`, `<work>`, `<tmp>`); screenshots in `screenshots/phase7a/`.
 **Environment:**
 - local, disposable PostgreSQL clusters;
@@ -15,7 +13,31 @@ Every number below comes from a run on the final code unless the row says otherw
 
 ## 1. Summary
 
-<!-- FINAL-SUMMARY -->
+All results below come from the final code (application source `6fe3a5c`).
+
+| Gate step | Result (local) |
+|---|---|
+| 1 install | OK |
+| 2 – 5 backend / frontend type checks and builds | 0 / 0 errors; both builds OK |
+| 6 static checks | 27 / 27 |
+| 7 mutation-body guard | OK |
+| 8 runner self-tests | OK (pure and live, 0 skipped) |
+| 9 full HTTP security suite | **740 declared, 737 PASS, 3 OBSERVED, 0 FAIL / XFAIL / XPASS / SETUP / INFRA**; egress guard: 8 blocked attempts, none allowed |
+| 10 legacy harnesses | 22 / 22 |
+| 11 migration validation | canonical tests 6 / 6; release install / verify / status / re-install refused |
+| 12 browser acceptance | 102 / 102 in six suites |
+| 13 secure restore drill | 10 / 10, `controlDetectsRR01` true |
+| 14 private storage | OK |
+| 15 dependency audit | OK, no undocumented advisory |
+| Negative controls (separate) | 33 / 33 CAUGHT; unmutated run 131 / 131 |
+
+**The 3 OBSERVED results** are the BD-09 decision probes. BD-09 is pending and is not converted into an approval.
+
+**BD-08 conversion.** The former decision probe `BD08-PLATFORM-NOTIFICATIONS` is a security test since `f2ed0c5` (approval 1.5). The run before the conversion had 736 PASS and 4 OBSERVED. It is kept in `evidence/phase7a/security-suite-final/before-bd08-conversion/`. The final run is in `evidence/phase7a/security-suite-final/`.
+
+**Defect S7 (found by the final local run, fixed in `9f5b1ba`).** Run directly after the suite, the restore drill copied the post-suite fixture. That copy holds suite-created rows whose files the tests had removed. `backup.sh` correctly reported the package DEGRADED (exit 6) and the drill stopped before any check. CI was not affected, because its browser step rebuilds the fixture before the drill. The drill now builds its own fresh fixture under the fixture lock. No check was relaxed: any backup exit other than 0 still fails the drill. The failed run is kept in `evidence/phase7a/secure-restore-drill-failed-run-after-suite/`. The run after the fix, again directly after a suite run, passed 10 / 10 (`secure-restore-drill-final/`, `secure-restore-drill.json`).
+
+**What these results do not show.** They do not show default-role compatibility. The suite tests the approved BD-07 rule with explicit fixture grants (`FIXTURE_EXPLICIT_GRANTS`), and the 252 default-grant gaps are a pending decision (`78`, `76` G-E-22). Green results here do not make Phase 7A ready (`76` §1).
 
 ## 2. E1 static checks and E2 type checks (P7-QUALITY-GATE, 1.9)
 
@@ -69,7 +91,13 @@ The evidence of earlier runs is moved to `evidence/history/<start>-exit<code>` i
 
 ## 5. E5 negative controls
 
-<!-- NC-FINAL -->
+**Final run:** `evidence/phase7a/negative-controls/final/` (`nc-final.json`), on the final code, run from 07:50:50 to 08:25:46 UTC.
+
+- **33 / 33 CAUGHT.** Every control executed its mutation on a disposable copy of the build and was caught by the named assertion, with evidence of the assertion layer.
+- **NC-07** was caught through 409 `CONTRACT.TERMINATION_DOCUMENT_CONFLICT`, with evidence layer `DATABASE_CONSTRAINT_TRANSLATED_BY_APPLICATION`.
+- **Unmutated run:** GREEN, 131 / 131.
+- **Artifact unchanged.** The source tree hash (`dd68d80f…`) and `dist/src/main.js` (`6ac6be3b…`) are identical before and after (`dist-main-before-final-nc.sha`, `dist-main-after-final-nc.sha`).
+- Every disposable copy was removed. `testsDist` was recorded for all 33 controls.
 
 **Earlier runs (kept, not counted).** `evidence/phase7a/negative-controls/earlier-runs/README.md`:
 - probe NC-03B / NC-04: CAUGHT;
@@ -126,7 +154,7 @@ This run's screenshots of phases 2 – 6 are not committed; the screenshots of e
 | Baseline B0 reproducibility | identical hashes | `baseline-repro.log`, `baseline-verify.log` |
 | Start-up safety in the container (no DDL, refusal on mismatch) | 40 / 40 | `startup-safety-container.json` |
 | Guarded executor self-test | 157 / 157 | `guarded-executor-selftest.json` |
-| Secure restore drill C1 – C10 | <!-- DRILL-FINAL --> | `secure-restore-drill.json` (`70`) |
+| Secure restore drill C1 – C10 | **10 / 10 PASS**, `controlDetectsRR01` true. This is the final local run after S7, directly after a suite run. CI on `d63e8d3` also gave 10 / 10. The failed run before S7 is kept | `secure-restore-drill.json` (`70`) |
 
 ## 9. Dependencies (BD-14)
 

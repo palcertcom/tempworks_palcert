@@ -288,3 +288,29 @@ New questions raised by Phase 7A (not decided; `77` §10, `71` §2):
 | Default-role grant gaps | With role AND permission enforced, 252 (route × role) pairs list a role that does not hold the route's permission by default (HR Manager 99, Recruiter 61, Finance 55, Compliance Officer 24, others 13); those routes now refuse the role (fail closed). They include the self-service profile, preferences and photo routes for five roles | `71` §2.1; `evidence/phase7a/authz/default-role-grant-gaps.md` | Decide the intended grants per role (or approve self-service route exceptions) **before release**; production synchronization only with approval |
 | Bulk user import membership | `users` bulk import does not create the tenant membership that single create does, so imported users are refused with `TENANT.ASSOCIATION_REQUIRED` (fails closed) | `71` §2.2 | Decide whether bulk import should create memberships under the same rules as single create |
 | Residual dependency majors | Remaining advisories need incompatible major upgrades (none reachable as high / critical at runtime, `71` §1) | `71` §1 | Approve the major upgrades separately |
+
+### Phase 7A completion and authorization compatibility review (2026-12-06; `78`, `79`)
+
+The review of 2026-12-06 asked for proposals, not changes. **Nothing below is approved.** Each item stays pending until the product owner approves it explicitly. No grant, decorator, membership or synchronization was changed to obtain a result.
+
+| Id | Topic | Proposal | Where | Status |
+|---|---|---|---|---|
+| D-01 | Membership administration authority (#42) | `tenants:manage-members` required **with** the System Admin role and the session-tenant match; SUPER keeps cross-tenant management; guardrails: no self-change, last admin protected, audit entry | `78` §5 | **Pending** |
+| D-02 | Default-role grants under BD-07 (252 route × role pairs, 81 role-permission groups, 42 permissions) | Final matrix `78` §2. Class 1: 21 grants (68 pairs). Class 4: 5 declaration corrections (11 pairs). Class 3: 18 confirmed denials (71 pairs). Class 5: decisions R-01 – R-11 (78 pairs) | `78` §1 – §3 | **Pending** |
+| S-1 | Own-account self-service (class 2: 24 pairs, five roles) | An `@OwnAccount()` policy: authenticated, identity-bound, BD-45 tenant rule, field allowlist, validated preferences, private photo; no `users:*` grant | `78` §4 | **Pending** |
+| D-03 | Memberships for bulk-imported users | Same rules as single creation, one transaction per user; **no backfill** of historical accounts | `78` §6 | **Pending** |
+| D-04 | Residual dependency majors | Separate major-upgrade approval | `71` §1 | **Pending** |
+| D-07 | Permission-synchronization design (REV-078) | Separate operations P1 – P6; new permissions granted to nobody automatically; reconciliation dry-run by default; transactional, audited, local-only by default. Until approved: never run `db:sync-permissions` or `prisma db seed` against an existing installation | `79` | **Pending** |
+| R-01 | Who creates partner agencies | Recommendation: tenant System Admin only | `78` §3.5 | **Pending** |
+| R-02 | Separate payroll-lock permission (`attendance:lock`) | Optional; today locks share `attendance:create` / `:delete` | `78` §3.1 | **Pending** |
+| R-03 | HR access to employee / applicant finance | Recommendation: read only | `78` §3.5 | **Pending** |
+| R-04 | Who maintains company (employer) profiles; contract-mapping read; dedicated `company-profiles:*` permission | Decision needed | `78` §3.5 | **Pending** |
+| R-05 | Who restores from the recycle bin (after the declaration correction to `recycle-bin:restore`) | Recommendation: System Admin only | `78` §3.4 | **Pending** |
+| R-06 | Fleet management (HR) and vehicle data for Finance | Decision needed; Finance: no until decided | `78` §3.5 | **Pending** |
+| R-07 | Recruiter attendance writes | Recommendation: no | `78` §3.5 | **Pending** |
+| R-08 | Compliance Officer opens legacy work-permit / visa cases | Recommendation: yes | `78` §3.5 | **Pending** |
+| R-09 | Finance access to the document module | Recommendation: no | `78` §3.5 | **Pending** |
+| R-10 | Agency User may request an applicant deletion | Recommendation: yes (request only) | `78` §3.5 | **Pending** |
+| R-11 | Read Only receives every `:read` (users, roles, logs, finance, settings) | Recommendation: limit to business modules | `78` §3.5, `79` §2 | **Pending** |
+
+These items are recorded as release blockers in `76` §4.3. The material default-role regressions (D-02, S-1) are unresolved. For that reason Phase 7A reports **ENGINEERING_NOT_READY** (`76` §1).

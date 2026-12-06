@@ -260,9 +260,13 @@ Frontend after the fixes: 0 advisories. Backend after: 28 in the full tree, 17 i
 | Appointment catalog and agency access | catalogue and partner-agency visibility | `08`, `63` |
 | Procurement | TW-005 procurement workflow decisions | `08`, `50` |
 | Workflow reopen | reopening completed workflows | `08`, `50` |
-| #42 | whether a tenant System Admin role name alone may grant memberships | `71` §2.4, `08` |
-| Default-role grant gaps | permissions the stricter BD-07 rule withholds from default roles | `71` §2.1, `08` |
+| #42 (D-01) | whether a tenant System Admin role name alone may grant memberships; proposal: an explicit `tenants:manage-members` permission | `71` §2.4, `78` §5, `08` |
+| Default-role grant gaps (D-02) | permissions the stricter BD-07 rule withholds from default roles; proposed final matrix and classification | `71` §2.1, `78`, `08` |
 | Other authorization exceptions | anything BD-07 does not name | `71`, `08` |
 | Residual dependency majors | the major upgrades that would clear the BD-14 residuals | `71` §1.4 |
+| S-1 | own-account self-service policy instead of `users:*` grants | `78` §4, `08` |
+| D-03 | memberships for bulk-imported users (no backfill of historical accounts) | `78` §6, `08` |
+| D-07 (REV-078) | permission-synchronization design; until approved, no `db:sync-permissions` or `prisma db seed` against an existing installation | `79`, `08` |
+| R-01 – R-11 | business decisions of the D-02 classification | `78` §3.5, `08` |
 
 None of these was converted into an approval to obtain a green result.

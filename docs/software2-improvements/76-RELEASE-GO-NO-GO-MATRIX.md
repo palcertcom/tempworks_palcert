@@ -9,13 +9,36 @@ A local test never closes an operational gate. Nothing below is a production GO 
 
 ## 1. Phase 7A outcome
 
-<!-- OUTCOME -->
+**ENGINEERING_NOT_READY.**
+
+The engineering work authorized by approvals 1.1 – 1.9 is implemented and verified locally:
+- RR-01, L-1, L-2 and MIG-01;
+- REV-072 – REV-077;
+- BD-07, BD-08 and BD-45;
+- the finance permission and scope;
+- the quality gate.
+
+The final local evidence for these items is green (§2).
+
+Phase 7A nevertheless does **not** reach ENGINEERING_READY_FOR_PHASE_7B, because material engineering items remain unresolved and each needs a decision that has not been taken:
+
+1. **Default-role compatibility (G-E-22, decisions D-02 and S-1).** BD-07 makes 252 (route × role) pairs fail closed with the default grants. Classes 1, 2 and 5 are material functional regressions in daily work:
+   - recruiters cannot work the pipeline board;
+   - HR cannot record attendance or run pipelines;
+   - Finance cannot lock payroll periods;
+   - five roles cannot open or edit their own profile.
+
+   The review instructed: "Do not declare ENGINEERING_READY_FOR_PHASE_7B if material default-role compatibility regressions remain unresolved." The proposal is `78`; nothing has been granted.
+2. **Permission-synchronization safety (G-E-23, REV-078, decision D-07).** The only tool that applies role grants restores revocations, removes custom grants and is not transactional (`79`). No approved grant can be applied safely to an existing installation until it is redesigned.
+3. **Membership authority and bulk-import memberships (D-01, D-03).** These are proposed in `78` §5 – §6 and pending.
+
+None of these is a data exposure: every gap fails closed. When the decisions are approved and implemented, the gate run in `72` must be repeated on the new head before ENGINEERING_READY_FOR_PHASE_7B can be considered.
 
 ## 2. Engineering gates (targeted by Phase 7A)
 
 | Gate | Required condition | Status | Evidence | Remaining blocker | Required authorization | Responsible role |
 |---|---|---|---|---|---|---|
-| G-E-01 RR-01 | A restore never exposes confidential objects; ACL from the storage policy, verified per object; private backups; safe extraction | <!-- G-E-01 --> | `70`; drill C1 – C10 (gate step 13) | Real provider / CDN behaviour → G-O-11, G-O-12 | — | Engineering |
+| G-E-01 RR-01 | A restore never exposes confidential objects; ACL from the storage policy, verified per object; private backups; safe extraction | PASS_LOCALLY (drill 10 / 10, `controlDetectsRR01` true; after the S7 fix also directly after a suite run) | `70`; drill C1 – C10 (gate step 13) | Real provider / CDN behaviour → G-O-11, G-O-12 | — | Engineering |
 | G-E-02 L-1 | No DDL at start-up; a mismatched schema refuses to start; no bypass | PASS_LOCALLY | `69` §2.5; container test 40 / 40 | — | — | Engineering |
 | G-E-03 L-2 | Controlled release migration tool (lock, manifest, checksums, refusals, evidence) | PASS_LOCALLY | `69` §2.4; migration paths 50 / 50 | Production use → G-O-04 | Phase 7C / release | Engineering |
 | G-E-04 MIG-01 | Supported fresh install and upgrade path; applied migrations untouched; history not falsified | PASS_LOCALLY | `69`; schema-only install; legacy harnesses 22 / 22 on the release-installed schema | Production history unknown → G-O-03 | Phase 7B | Engineering |
@@ -26,16 +49,18 @@ A local test never closes an operational gate. Nothing below is a production GO 
 | G-E-09 P7-FINANCE-PERMISSION | `finance:bulk-create` explicit for every actor; never granted automatically | PASS_LOCALLY | REV-074; test 60; P6BR-14, P7ABR-04 | Production grants → G-O-09 | Separate approval | Product owner |
 | G-E-10 Dependencies | No reachable unresolved high / critical advisory | PASS_LOCALLY | `71` §1; gate step 15 | Residual majors (D-04): open, not reachable | Major-upgrade approval | Product owner |
 | G-E-11 Static checks | All check scripts pass, none weakened | PASS_LOCALLY (27 / 27) | gate step 6 | — | — | Engineering |
-| G-E-12 Type checks and builds | Backend and full frontend tsc 0 errors; builds OK | <!-- G-E-12 --> | gate steps 2 – 5 | — | — | Engineering |
+| G-E-12 Type checks and builds | Backend and full frontend tsc 0 errors; builds OK | PASS_LOCALLY (backend 0, frontend 0 errors; both builds OK) | gate steps 2 – 5 | — | — | Engineering |
 | G-E-13 Mutation bodies | Every unvalidated body reviewed and tested | PASS_LOCALLY | gate step 7; test 62 | — | — | Engineering |
-| G-E-14 Runner integrity | Incomplete executions fail; self-tests pass | <!-- G-E-14 --> | gate step 8 | — | — | Engineering |
-| G-E-15 Full security suite | Every declared test executed; zero unexpected failures; zero silent skips; only approved OBSERVED results | <!-- G-E-15 --> | gate step 9; `72` §1 | — | — | Engineering |
-| G-E-16 Negative controls | Every control caught with assertion evidence on a disposable copy; artifact unchanged; final unmutated run green | <!-- G-E-16 --> | `72` §5 | — | — | Engineering |
+| G-E-14 Runner integrity | Incomplete executions fail; self-tests pass | PASS_LOCALLY (pure and live self-tests, 0 skipped) | gate step 8 | — | — | Engineering |
+| G-E-15 Full security suite | Every declared test executed; zero unexpected failures; zero silent skips; only approved OBSERVED results | PASS_LOCALLY (740 declared, 737 PASS, 3 OBSERVED [BD-09 probes, pending decision], 0 FAIL / XFAIL / XPASS / SETUP / INFRA) | gate step 9; `72` §1 | — | — | Engineering |
+| G-E-16 Negative controls | Every control caught with assertion evidence on a disposable copy; artifact unchanged; final unmutated run green | PASS_LOCALLY (33 / 33 CAUGHT; unmutated run 131 / 131; artifact unchanged) | `72` §5 | — | — | Engineering |
 | G-E-17 Legacy harnesses | 22 / 22 on the release-installed schema | PASS_LOCALLY | `72` §6 | — | — | Engineering |
 | G-E-18 Migration validation | Canonical schema tests; schema-only install / verify; refusals | PASS_LOCALLY | gate step 11; `72` §8 | — | — | Engineering |
-| G-E-19 Browser acceptance | Every suite exits 0, ≥ 1 PASS, no FAIL | <!-- G-E-19 --> | gate step 12; `72` §7 | — | — | Engineering |
+| G-E-19 Browser acceptance | Every suite exits 0, ≥ 1 PASS, no FAIL | PASS_LOCALLY (102 / 102 in six suites) | gate step 12; `72` §7 | — | — | Engineering |
 | G-E-20 Private storage | Structural invariants (5) and locator self-test | PASS_LOCALLY | gate step 14 | Real provider → G-O-11 | Phase 7B / 7C | Engineering |
 | G-E-21 CI | A re-executable gate; check runs on GitHub | <!-- G-E-21 --> | `.github/workflows/release-gate.yml`; `72` §10 | <!-- G-E-21-B --> | — | Engineering / repository owner |
+| G-E-22 Default-role compatibility | The default role grants let every role perform its intended functions under BD-07, with no material regression | **BLOCKED** (material regressions unresolved) | `78`; `71` §2.1; `evidence/phase7a/authz/gap-classes.json` | 252 pairs: class 1 (68), 2 (24), 4 (11) and 5 (78) need decisions D-02, S-1, R-01 – R-11 | Business decision | Product owner |
+| G-E-23 Permission-synchronization safety (REV-078) | Grants can be applied to an existing installation without restoring revocations, removing customizations or leaving partial state | **BLOCKED** (design proposed, not approved) | `79` | Decision D-07, then implementation and tests | Business decision | Product owner / engineering |
 
 ## 3. Operational gates (outside Phase 7A)
 
@@ -51,7 +76,7 @@ None of these can be passed by a local test.
 | G-O-06 BD-45 report | Legacy unlinked accounts and agencies reported; case-by-case decisions | OPERATIONALLY_PENDING | `74` item 10 | — | Phase 7B | Operations / product owner |
 | G-O-07 Note backfill | Historical workflow notes in the unified store | OPERATIONALLY_PENDING | `74` item 16 | — | Separate authorization | Database operator |
 | G-O-08 Reconciliations | Document-type references and contract links | OPERATIONALLY_PENDING | `74` items 15, 17 | — | Separate authorization | Database operator |
-| G-O-09 Permissions | Production permission sync; authorized grants (`finance:bulk-create`; default-role gaps D-02) | OPERATIONALLY_PENDING | `74` items 11, 12 | D-02 | Separate approval | Product owner / operations |
+| G-O-09 Permissions | Production grants compared read-only with the approved matrix; authorized grants applied as an approved change set (`finance:bulk-create`; D-02) — never by the current sync tool | OPERATIONALLY_PENDING | `74` items 11, 12; `79` | D-02, D-07 | Separate approval | Product owner / operations |
 | G-O-10 SEC-16 | Historical confidential objects converted to private | OPERATIONALLY_PENDING | `74` item 19 | — | Separate authorization | Operations |
 | G-O-11 Provider | The real bucket policy and object ACLs have been verified | OPERATIONALLY_PENDING | `74` item 20, `75` R8 | — | Phase 7B / 7C | Operations |
 | G-O-12 CDN | CDN invalidation of formerly public objects | OPERATIONALLY_PENDING | `74` item 21 | — | Separate authorization | Operations |
@@ -77,8 +102,8 @@ None of these can be passed by a local test.
 | BD-07, BD-08, BD-45 implementation | Closed in code, verified locally | G-E-06 – 08 |
 | P7-FINANCE-PERMISSION | Closed in code, verified locally | G-E-09 |
 | Reachable high / critical dependency vulnerabilities | None reachable; residuals open (D-04) | G-E-10 |
-| Static, type-check and CI gates | <!-- R-GATES --> | G-E-11 – 14, 21 |
-| Local acceptance evidence | <!-- R-EVIDENCE --> | G-E-15 – 19 |
+| Static, type-check and CI gates | Static checks, type checks and runner integrity: closed and verified locally. CI: see G-E-21 | G-E-11 – 14, 21 |
+| Local acceptance evidence | Suite, negative controls, legacy harnesses, migrations, browser, drill: green locally on the final code (`72`) | G-E-15 – 19 |
 
 ### 4.2 Operational blockers outside Phase 7A
 
@@ -90,10 +115,13 @@ An engineering-side correction is **not** operational closure.
 
 | Id | Decision | Effect while pending |
 |---|---|---|
-| D-01 | #42: membership administration authority (System Admin role name, no permission) | Behaviour unchanged |
-| D-02 | Default-role grants under BD-07: 252 (route × role) gaps, including the self-service profile, preferences and photo routes of five roles | Those routes refuse those roles (fail closed); a functional regression with the default grants |
-| D-03 | Bulk user import does not create memberships | Imported users are refused (fail closed) |
+| D-01 | #42: membership administration authority (System Admin role name, no permission); proposal `78` §5 | Behaviour unchanged |
+| D-02 | Default-role grants under BD-07: 252 (route × role) gaps, including the self-service profile, preferences and photo routes of five roles; matrix proposal `78` | Those routes refuse those roles (fail closed); a functional regression with the default grants |
+| D-03 | Bulk user import does not create memberships; proposal `78` §6 (no backfill) | Imported users are refused (fail closed) |
 | D-04 | Residual dependency majors | Open, not reachable |
+| D-07 | REV-078: permission-synchronization design (`79`) | `db:sync-permissions` and `prisma db seed` must not be run against an existing installation |
+| S-1 | Own-account self-service policy (`78` §4) | Five roles cannot open or edit their own profile with the default grants |
+| R-01 – R-11 | Business decisions of the D-02 classification (`78` §3.5) | The affected routes refuse the role (fail closed) |
 | D-05 | BD-02, BD-09, BD-44 | G-O-02, G-O-05, G-O-13 |
 | D-06 | Historical global payroll locks; retention / destruction; holidays; tenant notification rules; recurring reminders; calendar; CSV bulk finance; bonus / payroll-exempt types; appointment catalogue and agency access; procurement; workflow reopen | Features absent (scoped out) |
 

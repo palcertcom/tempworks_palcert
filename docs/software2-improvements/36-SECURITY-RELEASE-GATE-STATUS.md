@@ -247,12 +247,14 @@ Phase 7A (Authorized Engineering Release Readiness, CONDITIONAL GO, engineering 
   - incomplete runs fail;
   - negative controls run on disposable copies;
   - one re-executable gate (`backend/scripts/ci/release-gate.sh`) and its GitHub Actions workflow.
-- **Final local results:** <!-- P7A-36-RESULTS -->
+- **Final local results:** full HTTP suite 740 declared, 737 PASS, 3 OBSERVED (BD-09), 0 FAIL / XFAIL / XPASS; negative controls 33 / 33 caught; legacy harnesses 22 / 22; browser 102 / 102; restore drill 10 / 10; migrations PASS (`72` §1). CI: `72` §10
 - **New pending decisions** (not converted into approvals, `08`):
   - #42;
   - the default-role grant gaps under BD-07 (252 route × role pairs fail closed, `71` §2.1);
   - bulk-import memberships;
-  - residual dependency majors.
+  - residual dependency majors;
+  - from the completion review of 2026-12-06: the proposed final RBAC matrix and the own-account policy S-1 (`78`), the D-01 and D-03 proposals (`78` §5 – §6), decisions R-01 – R-11, and the permission-synchronization design D-07 (REV-078, `79`).
+- **Engineering items blocking readiness:** `76` G-E-22 (material default-role regressions) and G-E-23 (REV-078).
 - **Release blockers:** the operational gates G-O-01 – G-O-17 of `76` §3, among them:
   - BD-02, BD-09, BD-44;
   - production migration history and the release migration;
@@ -265,4 +267,4 @@ Phase 7A (Authorized Engineering Release Readiness, CONDITIONAL GO, engineering 
   - the release authorization.
 - **TW-024 and TW-025** stay **OPERATIONALLY_PENDING**.
 
-Phase 7A ends at **<!-- P7A-OUTCOME -->** at the most. That is not a production GO. Production access, even read-only, requires a separate Phase 7B authorization (`74`).
+Phase 7A ends at **ENGINEERING_NOT_READY** (`76` §1). The material default-role regressions (D-02, S-1) and REV-078 (D-07) are unresolved and pending decision; nothing is exposed (all fail closed). Even ENGINEERING_READY_FOR_PHASE_7B would not be a production GO. That is not a production GO. Production access, even read-only, requires a separate Phase 7B authorization (`74`).

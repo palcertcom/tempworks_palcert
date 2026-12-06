@@ -386,19 +386,20 @@ No deployment or production operation is authorized. A locally successful migrat
 | Item | Requirement | Where addressed | Status |
 |---|---|---|---|
 | Review corrections | Independent review of Phase 6 and self-found defects S1 – S6 | `68` | Corrected, disclosed |
-| RR-01 | Secure DR restore: ACL from the storage policy, per-object verification, private backups, safe extraction | `70`; `6302202` | PASS_LOCALLY (drill: <!-- P7A-PR-DRILL -->) |
+| RR-01 | Secure DR restore: ACL from the storage policy, per-object verification, private backups, safe extraction | `70`; `6302202` | PASS_LOCALLY (drill: 10 / 10 locally after S7 and on CI `d63e8d3`) |
 | L-1, L-2, MIG-01 | No DDL at start-up; release migration tool; baseline path; history untouched | `69`; `b2c1c73`, `a7fbe3e`, `84bbc26`, `e12ee6f` | PASS_LOCALLY (paths 50 / 50; container 40 / 40; executor 157 / 157; harnesses 22 / 22 on the release-installed schema) |
 | Package B | BD-07, BD-45, REV-072 – REV-075, REV-077, finance scope (1.7, 1.8) | `71` §2 – §3; `0173cc5` – `cd61747` | PASS_LOCALLY (tests 60, 61) |
 | Package C | BD-08, REV-076, legacy deferral | `71` §2.3, `56` §11; `0f28b35` | PASS_LOCALLY (test 61) |
 | BD-14 | Minimal compatible dependency fixes | `71` §1, `11`; `2e79900` – `63e6bb6` | PASS_LOCALLY (no reachable high / critical; residual majors pending D-04) |
 | E1 – E4 | Static checks, full type checks, mutation bodies, runner integrity | `72` §2 – §4 | 27 / 27; 0 tsc errors; guard OK, test 62 (19); runner self-tests |
-| E5 | Negative controls on disposable copies; NC-07 controlled 409 | `72` §5 | <!-- P7A-PR-NC --> |
+| E5 | Negative controls on disposable copies; NC-07 controlled 409 | `72` §5 | 33 / 33 CAUGHT; unmutated 131 / 131; artifact unchanged |
 | E6 | Re-executable gate and CI workflow | `release-gate.sh`, `.github/workflows/release-gate.yml`; `72` §10 | <!-- P7A-PR-CI --> |
-| E7 | Full regression | `72` §1 | <!-- P7A-PR-SUITE --> |
+| E7 | Full regression | `72` §1 | 740 declared, 737 PASS, 3 OBSERVED (BD-09), 0 FAIL / XFAIL / XPASS; browser 102 / 102; harnesses 22 / 22 |
 | Requirements | TW-001 … TW-026 | `73` | 26 VERIFIED_LOCALLY (approved scope); TW-008 retention and TW-016 reopen BLOCKED; 26 OPERATIONALLY_PENDING |
 | Decisions | Nine approvals (Arabic verbatim) | `77`, `08` | Approved; new pending decisions #42, D-02 grant gaps, bulk-import memberships, residual majors |
+| Completion review (2026-12-06) | Proposed final RBAC matrix, self-service policy, D-01 / D-03 proposals; permission-sync safety review (REV-078) | `78`, `79`; `9f5b1ba` (S7) | Proposals only; D-01 – D-04, D-07, S-1, R-01 – R-11 pending |
 | Phase 7B / 7C | Read-only checklist; staging rehearsal | `74`, `75` | Proposals; not executed |
-| Outcome | Go / no-go | `76` | **<!-- P7A-PR-OUTCOME -->** |
+| Outcome | Go / no-go | `76` | **ENGINEERING_NOT_READY** (material default-role regressions D-02 / S-1 and REV-078 unresolved, pending decision) |
 
 No deployment, production access, production migration, backfill, permission synchronization, storage or CDN change, real e-mail or financial transaction took place. A local PASS closes no operational gate.
 
@@ -504,3 +505,5 @@ No deployment, production access, production migration, backfill, permission syn
 | 2026-12-06 | `e9f0a33`, `619f0d2`, `e2661b0` | Phase 7A E5: NC-07 controlled 409; negative controls on disposable copies |
 | 2026-12-06 | `1f70fe5`, `6fe3a5c`, `734dd6a`, `0610e4c`, `4b604b6` | Phase 7A E6: release gate driver, legacy harnesses on the release schema, CI workflow, browser step, driver fixes |
 | 2026-12-06 | `b705630`, `7a02c4e`, `1928862`, docs commits | Evidence `evidence/phase7a/`; docs `68` – `77`; updates to `02`, `04`, `08`, `11`, `12`, `22`, `26`, `29`, `36`, `37`, `56`, `64`, DR runbooks, PROGRESS |
+| 2026-12-06 | `500cd9b`, `d63e8d3`, `32b3240`, `f2ed0c5`, `342f234` | Phase 7A CI fixes (history depth, artifact names), drill lock / start, all browser phases in the gate, BD-08 probe → security test, final negative-control evidence |
+| 2026-12-06 | `9f5b1ba`, `0298c82`, docs commits | S7: the restore drill builds its own fresh fixture; docs `78` (proposed RBAC matrix, S-1, D-01, D-03) and `79` (REV-078); registers `08`, `76`; final evidence |

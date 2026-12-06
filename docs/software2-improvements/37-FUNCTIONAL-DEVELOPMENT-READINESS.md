@@ -185,6 +185,6 @@ The full matrix is `73`.
 | BLOCKED parts (pending decisions) | TW-008 retention / destruction; TW-016 reopen |
 | OPERATIONALLY_PENDING | 26: no requirement is production ready until the operational gates of `76` §3 pass |
 
-**Functional regression (pending decision D-02).** With the default role grants, BD-07 refuses some self-service routes for five roles: the `/users/me` profile, preferences and photo. The refusal fails closed. The product owner decides which grants to add (`71` §2.1, `08`). Nothing is granted automatically.
+**Functional regression (pending decision D-02).** With the default role grants, BD-07 refuses some self-service routes for five roles: the `/users/me` profile, preferences and photo. The refusal fails closed. The product owner decides which grants to add (`71` §2.1, `08`). Nothing is granted automatically. The completion review classified all 252 affected pairs and proposed a final matrix and an own-account policy S-1 (`78`). The gaps also affect daily functions beyond self-service: recruiters on the pipeline board, HR attendance and pipelines, and Finance payroll locks. These functional regressions are unresolved, so Phase 7A is ENGINEERING_NOT_READY (`76` §1).
 
 Nothing here is PRODUCTION_READY. Phase 7B (`74`) and Phase 7C (`75`) are proposals that need separate authorization.

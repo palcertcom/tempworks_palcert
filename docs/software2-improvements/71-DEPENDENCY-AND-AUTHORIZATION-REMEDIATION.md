@@ -125,6 +125,24 @@ The security fixture documents its explicit test grants (`FIXTURE_EXPLICIT_GRANT
   - Fixing this is either a grant decision or a route-declaration exception, and approval 1.4 reserves both for a separate decision.
 - Every authorization exception that BD-07 does not name (`77` §10).
 
+**Classification and proposals (2026-12-06, `78`).** All 252 pairs were classified (read-only classifier; `evidence/phase7a/authz/gap-classes.json`):
+
+| Class | Meaning | Pairs | Groups |
+|---|---|---|---|
+| 1 | legitimate, grant needed | 68 | 21 |
+| 2 | own-account self-service | 24 | 14 |
+| 3 | intentional denial | 71 | 18 |
+| 4 | incorrect route declaration | 11 | 11 |
+| 5 | unresolved business decision | 78 | 25 |
+
+`78` proposes:
+- the final matrix;
+- the own-account policy S-1, instead of a `users:*` grant;
+- five declaration corrections, none of which removes a check;
+- decisions R-01 – R-11.
+
+Membership authority (D-01) and bulk-import memberships (D-03) are proposed in `78` §5 – §6. The default-grant tool itself would undo approved grants and restore revocations (REV-078, `79`, decision D-07). **All of this is pending; nothing was granted or changed.**
+
 ### 2.2 BD-45 — tenantless principals (`0173cc5`)
 
 `RolesGuard` refuses a principal that has neither platform authority nor an authorized tenant association, with 403 `TENANT.ASSOCIATION_REQUIRED` (localized in six languages). The exceptions are `@Public` and `@TenantIndependent` routes. A missing tenant scope is never read as unrestricted access. The fail-closed behaviour is tested with the tenant pilot flag off (the default configuration).
@@ -140,10 +158,11 @@ A notification that carries company data goes only to current members of that co
 - Platform events check the event permission on the recipient's own effective permissions, with no System Admin bypass.
 - No cross-tenant delegation model was created.
 - The BD-08 observation (`35` P3-DIGEST-PLATFORM-01) was rewritten as a behavioral test.
+- The former decision probe `BD08-PLATFORM-NOTIFICATIONS` is now a security test (`f2ed0c5`). A tenant-A document upload must not notify the platform administrator, who has no tenant-A membership. The positive side is `NOTIF-FANOUT-SAME-01`. The suite now reports 737 PASS and 3 OBSERVED (the BD-09 probes), against 736 / 4 before.
 
 Details: `56` (Phase 7A section).
 
-### 2.4 #42 — membership grants by role name (PENDING decision)
+### 2.4 #42 — membership grants by role name (PENDING decision D-01; proposal `78` §5)
 
 `POST/GET /tenants/:id/memberships` (`tenant-members.controller.ts`, `assertCanManage`) accepts a PlatformAdmin SUPER, or a caller whose session role in the target tenant is named `System Admin`. No permission is checked on that second path.
 
