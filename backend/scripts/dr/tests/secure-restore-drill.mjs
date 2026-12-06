@@ -34,6 +34,10 @@
 //       injected; missing / mismatched target refused; unsafe archive refused)
 //   C10 the backup archive is not publicly exposed (local file mode, off-site
 //       object ACL)
+//   C11 (Phase 7A-RBAC) authorization state preserved: a customized grant, a
+//       revoked default grant, their D-07 history rows and every role /
+//       permission / membership table survive backup, restore and the
+//       restored application's start-up (no re-grant, no reset)
 // plus a CONTROL: the pre-Phase-7A upload code (from git) restores the same
 // confidential object anonymously readable, which shows C3 detects RR-01.
 //
@@ -269,6 +273,36 @@ async function main() {
   if (rr.status !== 0) throw new Error(`source restore failed: ${rr.stderr}`);
   step('source database = copy of the synthetic security fixture');
 
+  // ── C11 setup: a CUSTOMIZED installation (Phase 7A-RBAC, D-07 / REV-078) ──
+  // A real installation can carry operator-made grants and revocations that
+  // differ from the release defaults. Before the source application first
+  // boots, this COPY gets one revocation of a default grant and one custom
+  // grant of an explicit-only permission on the role of U_A_READONLY, each
+  // with its D-07 history row (source ROLES_UI). C11 then requires that the
+  // source boot, the backup, the restore and the restored application's boot
+  // all leave them exactly as they were (no re-grant, no reset).
+  const AUTHZ_TABLES = ['permissions', 'roles', 'role_permissions', 'role_permission_changes', 'tenant_memberships', 'membership_roles',
+    'agency_memberships', 'membership_permission_overrides', 'agency_permission_overrides', 'agency_user_permissions'];
+  const authzState = (db) => Object.fromEntries(AUTHZ_TABLES.map((t) => [t, psql(db, `SELECT count(*)||':'||coalesce(md5(string_agg(x::text, '|' ORDER BY x::text)),'-') FROM "${t}" x`)]));
+  // The tenant-A role of U_A_READONLY: its membership role if one is set,
+  // otherwise its home role (users.roleId), as /auth/me resolves it.
+  const roRole = psql('drill_src', `SELECT coalesce((SELECT "roleId" FROM membership_roles WHERE "membershipId"='${ids.TM_U_A_READONLY_A}' ORDER BY "roleId" LIMIT 1), (SELECT "roleId" FROM users WHERE id='${ids.U_A_READONLY}'))`);
+  if (!/^[0-9a-f-]{36}$/.test(roRole)) throw new Error(`C11 setup: role of U_A_READONLY not found (${roRole})`);
+  const roName = psql('drill_src', `SELECT name FROM roles WHERE id='${roRole}'`);
+  const roGrants = (db) => psql(db, `SELECT coalesce(string_agg(p.name, ',' ORDER BY p.name),'') FROM role_permissions rp JOIN permissions p ON p.id=rp."permissionId" WHERE rp."roleId"='${roRole}'`).split(',');
+  const REVOKED = psql('drill_src', `SELECT p.name FROM role_permissions rp JOIN permissions p ON p.id=rp."permissionId" WHERE rp."roleId"='${roRole}' AND p.name <> 'dashboard:read' ORDER BY p.name LIMIT 1`);
+  const CUSTOM = psql('drill_src', `SELECT p.name FROM permissions p WHERE NOT EXISTS (SELECT 1 FROM role_permissions rp WHERE rp."roleId"='${roRole}' AND rp."permissionId"=p.id) ORDER BY (p.name <> 'attendance:lock'), p.name LIMIT 1`);
+  if (!/^[a-z-]+:[a-z-]+$/.test(REVOKED) || !/^[a-z-]+:[a-z-]+$/.test(CUSTOM) || !/^[A-Za-z ]+$/.test(roName)) throw new Error(`C11 setup: unexpected names ${roName} / ${REVOKED} / ${CUSTOM}`);
+  const hist = (op, prev, next, perm) => `INSERT INTO role_permission_changes (id, "roleId", "roleName", "permissionId", "permissionName", operation, "previousState", "newState", source, "actorId") SELECT gen_random_uuid()::text, '${roRole}', '${roName}', id, name, '${op}', '${prev}', '${next}', 'ROLES_UI', '${ids.U_A_SYSADMIN}' FROM permissions WHERE name='${perm}';`;
+  psql('drill_src', `BEGIN;
+DELETE FROM role_permissions WHERE "roleId"='${roRole}' AND "permissionId"=(SELECT id FROM permissions WHERE name='${REVOKED}');
+INSERT INTO role_permissions ("roleId", "permissionId") SELECT '${roRole}', id FROM permissions WHERE name='${CUSTOM}';
+${hist('REVOKE', 'GRANTED', 'ABSENT', REVOKED)}
+${hist('GRANT', 'ABSENT', 'GRANTED', CUSTOM)}
+COMMIT;`);
+  report.authorizationCustomization = { role: roName, revokedDefaultGrant: REVOKED, customGrant: CUSTOM, historyRows: 2 };
+  step(`C11 setup: ${roName} — revoked ${REVOKED}, custom grant ${CUSTOM} (with D-07 history rows)`);
+
   const sim = await startSim(['src-uploads', 'rec-uploads', 'rec-control', 'dr-offsite']);
   const S3 = s3(sim.endpoint);
   step(`ACL-enforcing S3 simulator on ${sim.endpoint}`);
@@ -318,6 +352,10 @@ async function main() {
   const fkCount = (db) => psql(db, "SELECT count(*) FILTER (WHERE contype='f')||'/'||count(*) FILTER (WHERE contype='f' AND NOT convalidated) FROM pg_constraint c JOIN pg_namespace n ON n.oid=c.connamespace WHERE n.nspname='public'");
   const srcFk = fkCount('drill_src');
   const srcObj = {}; for (const k of srcKeys) srcObj[k] = sha(await getBytes(S3, 'src-uploads', k));
+  // C11 reference: taken after the source application booted on the
+  // customized copy and was stopped.
+  const srcAuthz = authzState('drill_src'); const srcRo = roGrants('drill_src');
+  const srcHist = psql('drill_src', `SELECT count(*) FROM role_permission_changes WHERE "roleId"='${roRole}' AND source='ROLES_UI'`);
 
   // ── Backup (full, spaces) ──
   const BK = join(WORK, 'backups'); // created by backup.sh itself (umask 077)
@@ -409,6 +447,22 @@ async function main() {
   const leaks = [fb, ab, fa].some((x) => x.buffer.includes(docBytes.subarray(0, 40)) || x.buffer.toString('latin1').includes('rec-uploads'));
   check('C6', 'cross-tenant retrieval denied', [403, 404].includes(fb.status) && [403, 404].includes(ab.status) && fa.status === 401 && !leaks,
     { tenantBDocument: fb.status, tenantBAvatar: ab.status, anonymousApi: fa.status, bytesOrLocatorInDenials: leaks });
+  // C11 — after the restored application booted (its start-up must not
+  // re-grant, reset or synchronize role permissions).
+  const tRo = await login(rec.port, 'U_A_READONLY');
+  const me = await apiCall(rec.port, 'GET', '/auth/me', { token: tRo });
+  const mePerms = ((me.json?.data ?? me.json)?.permissions ?? []).map((p) => (typeof p === 'string' ? p : p?.name));
+  const recAuthz = authzState('drill_rec'); const recRo = roGrants('drill_rec');
+  const recHist = psql('drill_rec', `SELECT count(*) FROM role_permission_changes WHERE "roleId"='${roRole}' AND source='ROLES_UI'`);
+  const authzDiff = AUTHZ_TABLES.filter((t) => srcAuthz[t] !== recAuthz[t]);
+  check('C11', 'authorization state preserved: customized grants, revocations, D-07 history and memberships survive backup, restore and restored-application start-up',
+    authzDiff.length === 0 && srcRo.includes(CUSTOM) && !srcRo.includes(REVOKED) && recRo.includes(CUSTOM) && !recRo.includes(REVOKED)
+    && Number(srcHist) >= 2 && recHist === srcHist && me.status === 200 && mePerms.includes(CUSTOM) && !mePerms.includes(REVOKED),
+    { role: roName, revokedDefaultGrant: REVOKED, customGrant: CUSTOM, tablesCompared: AUTHZ_TABLES, tablesDiffering: authzDiff,
+      rowCounts: Object.fromEntries(AUTHZ_TABLES.map((t) => [t, Number(recAuthz[t].split(':')[0])])),
+      sourceAfterBoot: { customPresent: srcRo.includes(CUSTOM), revokedAbsent: !srcRo.includes(REVOKED) },
+      restoredAfterBoot: { customPresent: recRo.includes(CUSTOM), revokedAbsent: !recRo.includes(REVOKED), historyRows: Number(recHist) },
+      effectivePermissionsApi: { status: me.status, customPresent: mePerms.includes(CUSTOM), revokedAbsent: !mePerms.includes(REVOKED) } });
   rec.child.kill('SIGTERM');
 
   // ── C9: restore failure (object store fault) ──
@@ -455,4 +509,4 @@ report.summary = { checks: report.checks.length, pass: report.checks.length - fa
 const txt = JSON.stringify(report, null, 2).split(WORK).join('<work>').split(tmpdir()).join('<tmp>');
 if (OUT) writeFileSync(OUT, txt + '\n');
 console.log(JSON.stringify(report.summary));
-process.exit(failed || fails || report.checks.length !== 10 ? 1 : 0);
+process.exit(failed || fails || report.checks.length !== 11 ? 1 : 0);

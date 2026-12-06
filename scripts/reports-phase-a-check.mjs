@@ -67,11 +67,18 @@ must(svc, /async run\([\s\S]{0,800}clampRunLimit\(opts\.limit\)/,
   'backend: run() clamps the page limit');
 must(svc, /async create\([\s\S]{0,400}assertColumnsNotEmpty\(dto\.columns\)/,
   'backend: create() rejects zero columns');
-must(svc, /async update\([\s\S]{0,400}assertColumnsNotEmpty\(dto\.columns\)/,
+// Phase 7A-RBAC: the caller type of update() gained roleId/roleSource and a
+// source-permission check precedes the column check; window widened, same assertion.
+must(svc, /async update\([\s\S]{0,700}assertColumnsNotEmpty\(dto\.columns\)/,
   'backend: update() rejects zero columns');
 must(svc, /const limit\s*=\s*this\.clampRunLimit\(opts\.limit\)/,
   'backend: executeReport() clamps the limit defensively');
-must(svc, /async getDataSources\(caller\?:[\s\S]{0,400}REPORT_SOURCE_PERMISSION\[key\]/,
+// Phase 7A-RBAC (R-09): a source's requirements are its primary permission
+// (REPORT_SOURCE_PERMISSION) plus, for a combined source, the joined modules'
+// permissions; getDataSources requires ALL of them.
+must(svc, /export function reportSourceRequirements\([\s\S]{0,200}REPORT_SOURCE_PERMISSION\[source\]/,
+  'backend: reportSourceRequirements starts from REPORT_SOURCE_PERMISSION');
+must(svc, /async getDataSources\(caller\?:[\s\S]{0,400}reportSourceRequirements\(key\)[\s\S]{0,200}requirements\.every\(\(p\) => perms\.has\(p\)\)/,
   'backend: getDataSources filters by caller permissions');
 
 // ── Backend controller ──────────────────────────────────────────────────

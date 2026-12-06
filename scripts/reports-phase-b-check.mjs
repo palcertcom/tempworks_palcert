@@ -137,7 +137,8 @@ mustNot(createBody, /where:\s*\{[^}]*\bname\s*:/,
 // access helper. We accept either signature for back-compat.
 must(svc, /async findAll\([\s\S]{0,800}accessibleReportsWhere\((effectiveCaller|caller)\)/,
   'service: findAll() routes through accessibleReportsWhere');
-must(svc, /async findOne\([\s\S]{0,200}assertReportAccessOrThrow\(report,\s*caller,\s*'VIEW'\)/,
+// Phase 7A-RBAC: the caller type gained roleId/roleSource; window widened, same assertion.
+must(svc, /async findOne\([\s\S]{0,400}assertReportAccessOrThrow\(report,\s*caller,\s*'VIEW'\)/,
   'service: findOne() asserts VIEW access');
 must(svc, /async update\([\s\S]{0,300}assertReportAccessOrThrow\(report,\s*caller,\s*'EDIT'\)/,
   'service: update() asserts EDIT access');
