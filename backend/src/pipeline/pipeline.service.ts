@@ -720,16 +720,17 @@ export class WorkflowService {
   }
 
   async updateWorkflow(id: string, dto: Partial<CreateWorkflowDto>, updatedById?: string) {
+    const current = await this.findMutableWorkflowOrFail(id); // @tenant-reviewed: phase263-workflow-tenant-scope (refuses global templates + cross-tenant)
     // Phase 7A (E3): Partial<CreateWorkflowDto> is not validated by the pipe.
-    // Types are checked BEFORE any write: `isDefault: "yes"` used to clear the
-    // other workflows' default flag and only then fail the update with a 500.
+    // Types are checked BEFORE any write (the scope lookup above is read-only):
+    // `isDefault: "yes"` used to clear the other workflows' default flag and
+    // only then fail the update with a 500.
     guardObject(dto ?? {}, '(body)');
     guardString(dto?.name, 'name', { optional: true, max: 120, nonEmpty: true });
     guardString(dto?.description, 'description', { optional: true, nullable: true, max: 2000 });
     guardBoolean(dto?.isDefault, 'isDefault', { optional: true });
     guardBoolean(dto?.isPublic, 'isPublic', { optional: true });
     guardString(dto?.color, 'color', { optional: true, nullable: true, max: 32 });
-    const current = await this.findMutableWorkflowOrFail(id); // @tenant-reviewed: phase263-workflow-tenant-scope (refuses global templates + cross-tenant)
     if (dto.isDefault) {
       // @tenant-reviewed: phase263-workflow-tenant-scope (per-tenant default flag only within the workflow's own tenant)
       await this.prisma.workflow.updateMany({

@@ -120,6 +120,12 @@ for h in "${HARNESSES[@]}"; do
   verdict=PASS
   if [ $rc -ne 0 ] || [ $complete -ne 1 ]; then verdict=FAIL; FAIL=$((FAIL + 1)); fi
   echo "$verdict | $h | exit=$rc | ${line:-<no pass line>}" | tee -a "$SUMMARY"
+  # Keep the harness's own per-case report (reports/ is restored below).
+  mkdir -p "$EVIDENCE/reports/${h//:/_}"
+  git -C "$BACKEND" status --porcelain -uall -- reports | sed 's/^...//' | while read -r f; do
+    [ -f "$BACKEND/../$f" ] && cp "$BACKEND/../$f" "$EVIDENCE/reports/${h//:/_}/" 2>/dev/null
+    [ -f "$BACKEND/$f" ] && cp "$BACKEND/$f" "$EVIDENCE/reports/${h//:/_}/" 2>/dev/null
+  done
   git -C "$BACKEND" checkout -- reports >/dev/null 2>&1 || true
   git -C "$BACKEND" clean -fdq -- reports >/dev/null 2>&1 || true
 done
