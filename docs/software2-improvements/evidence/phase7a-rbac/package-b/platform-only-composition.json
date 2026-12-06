@@ -1,0 +1,1529 @@
+{
+  "tool": "platform-only-composition",
+  "rule": "platform level AND listed role AND declared permission (REV-081)",
+  "summary": {
+    "catalog": {
+      "path": "prisma/permissions/permission-catalog.json",
+      "matrix": "PRE_RBAC_DEFAULTS"
+    },
+    "platformOnlyRoutes": 62,
+    "byComposition": {
+      "platform(SUPER)+role+permission": 6,
+      "platform(SUPER)+role": 18,
+      "platform(OPERATOR)+role+permission": 27,
+      "platform(OPERATOR)+role": 11
+    },
+    "declaringRoleOrPermission": 62,
+    "levelAloneSuffices": 0,
+    "unusable": [],
+    "notSatisfiedBySystemAdmin": []
+  },
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/agencies/bulk-assign-unassigned-tenant",
+      "handler": "AgenciesController.bulkAssignUnassignedTenant",
+      "level": "SUPER",
+      "composition": "platform(SUPER)+role+permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "agencies:update"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "POST",
+      "path": "/backup",
+      "handler": "BackupController.createBackup",
+      "level": "SUPER",
+      "composition": "platform(SUPER)+role",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": true,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "POST",
+      "path": "/backup/direct-download",
+      "handler": "BackupController.directDownload",
+      "level": "SUPER",
+      "composition": "platform(SUPER)+role",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": true,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "GET",
+      "path": "/backup/direct-history",
+      "handler": "BackupController.directHistory",
+      "level": "SUPER",
+      "composition": "platform(SUPER)+role",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": true,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "GET",
+      "path": "/backup",
+      "handler": "BackupController.findAll",
+      "level": "SUPER",
+      "composition": "platform(SUPER)+role",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": true,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "GET",
+      "path": "/backup/status",
+      "handler": "BackupController.getStatus",
+      "level": "SUPER",
+      "composition": "platform(SUPER)+role",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": true,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "GET",
+      "path": "/backup/schedule",
+      "handler": "BackupController.scheduleStatus",
+      "level": "SUPER",
+      "composition": "platform(SUPER)+role",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": true,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "POST",
+      "path": "/backup/storage-purge",
+      "handler": "BackupController.runStoragePurge",
+      "level": "SUPER",
+      "composition": "platform(SUPER)+role",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": true,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "GET",
+      "path": "/backup/preflight",
+      "handler": "BackupController.preflight",
+      "level": "SUPER",
+      "composition": "platform(SUPER)+role",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": true,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "GET",
+      "path": "/backup/legacy-inventory",
+      "handler": "BackupController.listLegacyInventories",
+      "level": "SUPER",
+      "composition": "platform(SUPER)+role",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": true,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "POST",
+      "path": "/backup/legacy-inventory",
+      "handler": "BackupController.legacyInventory",
+      "level": "SUPER",
+      "composition": "platform(SUPER)+role",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": true,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "POST",
+      "path": "/backup/reconcile",
+      "handler": "BackupController.reconcile",
+      "level": "SUPER",
+      "composition": "platform(SUPER)+role",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": true,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "GET",
+      "path": "/backup/:id",
+      "handler": "BackupController.findOne",
+      "level": "SUPER",
+      "composition": "platform(SUPER)+role",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": true,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "GET",
+      "path": "/backup/:id/preview",
+      "handler": "BackupController.previewRestore",
+      "level": "SUPER",
+      "composition": "platform(SUPER)+role",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": true,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "POST",
+      "path": "/backup/:id/verify",
+      "handler": "BackupController.verify",
+      "level": "SUPER",
+      "composition": "platform(SUPER)+role",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": true,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "GET",
+      "path": "/backup/:id/download",
+      "handler": "BackupController.download",
+      "level": "SUPER",
+      "composition": "platform(SUPER)+role",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": true,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "POST",
+      "path": "/backup/:id/restore",
+      "handler": "BackupController.restore",
+      "level": "SUPER",
+      "composition": "platform(SUPER)+role",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": true,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/backup/:id",
+      "handler": "BackupController.deleteBackup",
+      "level": "SUPER",
+      "composition": "platform(SUPER)+role",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": true,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "PUT",
+      "path": "/contracts/settings/document-types",
+      "handler": "ContractsAdminController.setDocumentTypes",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role+permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "settings:update"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "POST",
+      "path": "/contracts/settings/run-status-sweep",
+      "handler": "ContractsAdminController.runStatusSweep",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role+permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "employees:update"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/logs",
+      "handler": "LogsController.clearLogs",
+      "level": "SUPER",
+      "composition": "platform(SUPER)+role+permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "logs:delete"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "POST",
+      "path": "/notifications/admin/document-digest/send-me",
+      "handler": "NotificationsAdminController.digestSendMe",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": true,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "POST",
+      "path": "/notifications/admin/document-digest/send-all",
+      "handler": "NotificationsAdminController.digestSendAll",
+      "level": "SUPER",
+      "composition": "platform(SUPER)+role",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": true,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "GET",
+      "path": "/notifications/admin/document-digest/runs",
+      "handler": "NotificationsAdminController.digestRuns",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": true,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "GET",
+      "path": "/notifications/admin/document-digest/schedule",
+      "handler": "NotificationsAdminController.getDigestSchedule",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": true,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "PUT",
+      "path": "/notifications/admin/document-digest/schedule",
+      "handler": "NotificationsAdminController.setDigestSchedule",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": true,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "GET",
+      "path": "/notifications/admin/role-defaults",
+      "handler": "NotificationsAdminController.listRoleDefaults",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": true,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "GET",
+      "path": "/notifications/admin/role-defaults/:roleId",
+      "handler": "NotificationsAdminController.getRoleDefaults",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": true,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "PUT",
+      "path": "/notifications/admin/role-defaults/:roleId",
+      "handler": "NotificationsAdminController.setRoleDefaults",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": true,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "POST",
+      "path": "/notifications/admin/maintenance",
+      "handler": "NotificationsAdminController.announceMaintenance",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": true,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "POST",
+      "path": "/notifications/admin/audit-alert",
+      "handler": "NotificationsAdminController.announceAuditAlert",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": true,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "POST",
+      "path": "/notifications/admin/bulk-job-result",
+      "handler": "NotificationsAdminController.announceBulkJobResult",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": true,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "POST",
+      "path": "/notifications/admin/version-updated",
+      "handler": "NotificationsAdminController.announceVersionUpdate",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": true,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "GET",
+      "path": "/recycle-bin/cleanup/preview",
+      "handler": "RecycleBinController.cleanupPreview",
+      "level": "SUPER",
+      "composition": "platform(SUPER)+role+permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "recycle-bin:read"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "POST",
+      "path": "/recycle-bin/cleanup/execute",
+      "handler": "RecycleBinController.cleanupExecute",
+      "level": "SUPER",
+      "composition": "platform(SUPER)+role+permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "recycle-bin:create"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "POST",
+      "path": "/roles",
+      "handler": "RolesController.create",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role+permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "roles:create"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "PATCH",
+      "path": "/roles/:id",
+      "handler": "RolesController.update",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role+permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "roles:update"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/roles/:id",
+      "handler": "RolesController.remove",
+      "level": "SUPER",
+      "composition": "platform(SUPER)+role+permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "roles:delete"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "PATCH",
+      "path": "/settings",
+      "handler": "SettingsController.batchUpdate",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role+permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "settings:update"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "PATCH",
+      "path": "/settings/vehicle/:key",
+      "handler": "SettingsController.updateVehicleSetting",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role+permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "settings:update"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "POST",
+      "path": "/settings/job-types",
+      "handler": "SettingsController.createJobType",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role+permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "settings:create"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "PATCH",
+      "path": "/settings/job-types/:id",
+      "handler": "SettingsController.updateJobType",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role+permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "settings:update"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/settings/job-types/:id",
+      "handler": "SettingsController.deleteJobType",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role+permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "settings:delete"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "POST",
+      "path": "/settings/transaction-types",
+      "handler": "SettingsController.createTransactionType",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role+permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance"
+      ],
+      "permissions": [
+        "settings:create"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "PATCH",
+      "path": "/settings/transaction-types/:id",
+      "handler": "SettingsController.updateTransactionType",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role+permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance"
+      ],
+      "permissions": [
+        "settings:update"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "POST",
+      "path": "/settings/work-history-event-types",
+      "handler": "SettingsController.createWorkHistoryEventType",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role+permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "settings:create"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "PATCH",
+      "path": "/settings/work-history-event-types/:id",
+      "handler": "SettingsController.updateWorkHistoryEventType",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role+permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "settings:update"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/settings/work-history-event-types/:id",
+      "handler": "SettingsController.deleteWorkHistoryEventType",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role+permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "settings:delete"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/settings/transaction-types/:id",
+      "handler": "SettingsController.deleteTransactionType",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role+permission",
+      "roles": [
+        "System Admin",
+        "Finance"
+      ],
+      "permissions": [
+        "settings:delete"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "POST",
+      "path": "/settings/document-types",
+      "handler": "SettingsController.createDocumentType",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role+permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "settings:create"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "PATCH",
+      "path": "/settings/document-types/:id",
+      "handler": "SettingsController.updateDocumentType",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role+permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "settings:update"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/settings/document-types/:id",
+      "handler": "SettingsController.deleteDocumentType",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role+permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "settings:delete"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "POST",
+      "path": "/settings/workflow-stages",
+      "handler": "SettingsController.createWorkflowStage",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role+permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "settings:create"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "PATCH",
+      "path": "/settings/workflow-stages/reorder",
+      "handler": "SettingsController.reorderWorkflowStages",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role+permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "settings:update"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "PATCH",
+      "path": "/settings/workflow-stages/:id",
+      "handler": "SettingsController.updateWorkflowStage",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role+permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "settings:update"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/settings/workflow-stages/:id",
+      "handler": "SettingsController.deleteWorkflowStage",
+      "level": "SUPER",
+      "composition": "platform(SUPER)+role+permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "settings:delete"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "POST",
+      "path": "/settings/branding/logo",
+      "handler": "SettingsController.uploadLogo",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role+permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "settings:create"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "PATCH",
+      "path": "/settings/system-info",
+      "handler": "SettingsController.updateSystemInfo",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role+permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "settings:update"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "PUT",
+      "path": "/settings/notifications/expiry-reminder-days",
+      "handler": "SettingsController.setExpiryReminderDays",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role+permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "settings:update"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "POST",
+      "path": "/settings/notification-rules",
+      "handler": "SettingsController.createNotificationRule",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role+permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "settings:create"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "PATCH",
+      "path": "/settings/notification-rules/:id",
+      "handler": "SettingsController.updateNotificationRule",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role+permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "settings:update"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/settings/notification-rules/:id",
+      "handler": "SettingsController.deleteNotificationRule",
+      "level": "OPERATOR",
+      "composition": "platform(OPERATOR)+role+permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "settings:delete"
+      ],
+      "truth": {
+        "platformAlone": false,
+        "platformPlusRole": false,
+        "platformPlusPermission": false,
+        "platformPlusRolePlusPermission": true
+      },
+      "satisfiedByCatalogRoles": [
+        "System Admin"
+      ],
+      "systemAdminSatisfies": true,
+      "unusable": false,
+      "previouslyLevelOnly": true
+    }
+  ]
+}

@@ -70,7 +70,7 @@ export class ReportsController {
   @RequirePermission('reports:read')
   @ApiOperation({ summary: 'List data sources the caller is entitled to build reports on' })
   getDataSources(@CurrentUser() user: any) {
-    return this.reportsService.getDataSources({ id: user?.id, agencyId: user?.agencyId });
+    return this.reportsService.getDataSources({ id: user?.id, agencyId: user?.agencyId, roleId: user?.roleId, roleSource: user?.roleSource });
   }
 
   // ── Saved report CRUD ────────────────────────────────────────────────────
@@ -84,7 +84,7 @@ export class ReportsController {
     @CurrentUser() user: any,
   ) {
     return this.reportsService.findAll(
-      { id: user?.id, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem, tenantId: user?.tenantId },
+      { id: user?.id, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem, tenantId: user?.tenantId, roleId: user?.roleId, roleSource: user?.roleSource },
       tenantIdQuery,
     );
   }
@@ -94,7 +94,7 @@ export class ReportsController {
   @RequirePermission('reports:create')
   @ApiOperation({ summary: 'Save a new report configuration (visibility defaults to PRIVATE)' })
   create(@Body() dto: CreateReportDto, @CurrentUser() user: any) {
-    return this.reportsService.create(dto, user?.id, { agencyId: user?.agencyId, tenantId: user?.tenantId });
+    return this.reportsService.create(dto, user?.id, { agencyId: user?.agencyId, tenantId: user?.tenantId, roleId: user?.roleId, roleSource: user?.roleSource });
   }
 
   // ── Preview (Phase 3 hardening: does NOT save) ───────────────────────────
@@ -106,7 +106,7 @@ export class ReportsController {
   @RequirePermission('reports:read')
   @ApiOperation({ summary: 'Preview an UNSAVED report definition (returns up to 50 rows; does not persist)' })
   preview(@Body() dto: PreviewReportDto, @CurrentUser() user: any) {
-    return this.reportsService.previewInline(dto, { id: user?.id, agencyId: user?.agencyId, tenantId: user?.tenantId, agencyIsSystem: user?.agencyIsSystem });
+    return this.reportsService.previewInline(dto, { id: user?.id, agencyId: user?.agencyId, tenantId: user?.tenantId, roleId: user?.roleId, roleSource: user?.roleSource, agencyIsSystem: user?.agencyIsSystem });
   }
 
   @Get(':id')
@@ -115,7 +115,7 @@ export class ReportsController {
   @ApiOperation({ summary: 'Get a saved report by ID (access-gated)' })
   @ApiParam({ name: 'id', description: 'Report UUID' })
   findOne(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.reportsService.findOne(id, { id: user?.id, agencyId: user?.agencyId, tenantId: user?.tenantId });
+    return this.reportsService.findOne(id, { id: user?.id, agencyId: user?.agencyId, tenantId: user?.tenantId, roleId: user?.roleId, roleSource: user?.roleSource });
   }
 
   @Put(':id')
@@ -124,7 +124,7 @@ export class ReportsController {
   @ApiOperation({ summary: 'Update a saved report (owner or EDIT/SHARE grantee only)' })
   @ApiParam({ name: 'id', description: 'Report UUID' })
   update(@Param('id') id: string, @Body() dto: UpdateReportDto, @CurrentUser() user: any) {
-    return this.reportsService.update(id, dto, { id: user?.id, agencyId: user?.agencyId, tenantId: user?.tenantId });
+    return this.reportsService.update(id, dto, { id: user?.id, agencyId: user?.agencyId, tenantId: user?.tenantId, roleId: user?.roleId, roleSource: user?.roleSource });
   }
 
   @Delete(':id')
@@ -134,7 +134,7 @@ export class ReportsController {
   @ApiOperation({ summary: 'Soft-delete a saved report (owner only)' })
   @ApiParam({ name: 'id', description: 'Report UUID' })
   remove(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.reportsService.remove(id, { id: user?.id, agencyId: user?.agencyId, tenantId: user?.tenantId });
+    return this.reportsService.remove(id, { id: user?.id, agencyId: user?.agencyId, tenantId: user?.tenantId, roleId: user?.roleId, roleSource: user?.roleSource });
   }
 
   // ── Sharing & visibility (Phase B, backend-only) ─────────────────────────
@@ -145,7 +145,7 @@ export class ReportsController {
   @ApiOperation({ summary: 'Change report visibility (owner only)' })
   @ApiParam({ name: 'id', description: 'Report UUID' })
   setVisibility(@Param('id') id: string, @Body() dto: SetReportVisibilityDto, @CurrentUser() user: any) {
-    return this.reportsService.setVisibility(id, dto.visibility, { id: user?.id, agencyId: user?.agencyId, tenantId: user?.tenantId });
+    return this.reportsService.setVisibility(id, dto.visibility, { id: user?.id, agencyId: user?.agencyId, tenantId: user?.tenantId, roleId: user?.roleId, roleSource: user?.roleSource });
   }
 
   @Post(':id/share')
@@ -154,7 +154,7 @@ export class ReportsController {
   @ApiOperation({ summary: 'Grant a user access to this report (owner or SHARE grantee only)' })
   @ApiParam({ name: 'id', description: 'Report UUID' })
   share(@Param('id') id: string, @Body() dto: ShareReportDto, @CurrentUser() user: any) {
-    return this.reportsService.shareWithUser(id, dto, { id: user?.id, agencyId: user?.agencyId, tenantId: user?.tenantId });
+    return this.reportsService.shareWithUser(id, dto, { id: user?.id, agencyId: user?.agencyId, tenantId: user?.tenantId, roleId: user?.roleId, roleSource: user?.roleSource });
   }
 
   @Delete(':id/share/:userId')
@@ -165,7 +165,7 @@ export class ReportsController {
   @ApiParam({ name: 'id', description: 'Report UUID' })
   @ApiParam({ name: 'userId', description: 'Grantee user UUID' })
   revoke(@Param('id') id: string, @Param('userId') userId: string, @CurrentUser() user: any) {
-    return this.reportsService.revokeShare(id, userId, { id: user?.id, agencyId: user?.agencyId, tenantId: user?.tenantId });
+    return this.reportsService.revokeShare(id, userId, { id: user?.id, agencyId: user?.agencyId, tenantId: user?.tenantId, roleId: user?.roleId, roleSource: user?.roleSource });
   }
 
   // ── Run ──────────────────────────────────────────────────────────────────
@@ -182,7 +182,7 @@ export class ReportsController {
     // 'same tenant' fence on explicit shares and PUBLIC_IN_TENANT
     // visibility. Without it a sharee on the same tenant gets 404'd —
     // every other report endpoint in this controller passes it through.
-    return this.reportsService.run(id, dto, { id: user?.id, agencyId: user?.agencyId, tenantId: user?.tenantId, agencyIsSystem: user?.agencyIsSystem });
+    return this.reportsService.run(id, dto, { id: user?.id, agencyId: user?.agencyId, tenantId: user?.tenantId, roleId: user?.roleId, roleSource: user?.roleSource, agencyIsSystem: user?.agencyIsSystem });
   }
 
   // ── Export ────────────────────────────────────────────────────────────────
@@ -203,7 +203,7 @@ export class ReportsController {
   ) {
     const { buffer, mimeType, filename } = await this.reportsService.export(
       id, dto.format, resolveAcceptLanguage(acceptLanguage),
-      { id: (res.req as any)?.user?.id, agencyId: (res.req as any)?.user?.agencyId, tenantId: (res.req as any)?.user?.tenantId, agencyIsSystem: (res.req as any)?.user?.agencyIsSystem },
+      { id: (res.req as any)?.user?.id, agencyId: (res.req as any)?.user?.agencyId, tenantId: (res.req as any)?.user?.tenantId, agencyIsSystem: (res.req as any)?.user?.agencyIsSystem, roleId: (res.req as any)?.user?.roleId, roleSource: (res.req as any)?.user?.roleSource },
     );
     res.setHeader('Content-Type', mimeType);
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);

@@ -49,6 +49,11 @@ const ID = {
   agencyC: `${SEED}AC`,
   userMulti: `${SEED}U1`,
   userSolo:  `${SEED}U2`,
+  // Phase 7A-RBAC (D-01): membership changes are made by a tenant
+  // administrator of tenant C (System Admin, home tenant C) — never by the
+  // member itself. Needs a baseline where System Admin holds
+  // tenants:manage-members (fresh-install default); the harness never grants it.
+  userAdmin: `${SEED}U3`,
 };
 const PASSWORD = 'p3-17-test-password';
 
@@ -65,8 +70,8 @@ function pgClient(url: string): Client {
 
 async function seed(c: Client) {
   // Clean previous runs.
-  await c.query(`DELETE FROM tenant_memberships WHERE "userId" IN ($1,$2)`, [ID.userMulti, ID.userSolo]).catch(() => undefined);
-  await c.query(`DELETE FROM users WHERE id IN ($1,$2)`, [ID.userMulti, ID.userSolo]);
+  await c.query(`DELETE FROM tenant_memberships WHERE "userId" IN ($1,$2,$3)`, [ID.userMulti, ID.userSolo, ID.userAdmin]).catch(() => undefined);
+  await c.query(`DELETE FROM users WHERE id IN ($1,$2,$3)`, [ID.userMulti, ID.userSolo, ID.userAdmin]);
   await c.query(`DELETE FROM agencies WHERE id IN ($1,$2,$3)`, [ID.agencyA, ID.agencyB, ID.agencyC]);
   await c.query(`DELETE FROM tenants WHERE id IN ($1,$2,$3)`, [ID.tenantA, ID.tenantB, ID.tenantC]);
 
@@ -91,6 +96,11 @@ async function seed(c: Client) {
     ($1, 'p317-multi@e.com', $3, 'Multi','User', $4, $5, 'ACTIVE', now(), now()),
     ($2, 'p317-solo@e.com',  $3, 'Solo','User',  $4, $6, 'ACTIVE', now(), now())`,
     [ID.userMulti, ID.userSolo, passwordHash, roleId, ID.agencyA, ID.agencyC]);
+  const sa = await c.query<{ id: string }>(`SELECT id FROM roles WHERE name = 'System Admin' AND "deletedAt" IS NULL`);
+  if (!sa.rows[0]) throw new Error('no System Admin role — phase 3.17 harness needs a baseline DB');
+  await c.query(`INSERT INTO users (id, email, "passwordHash", "firstName","lastName","roleId","agencyId",status,"createdAt","updatedAt") VALUES
+    ($1, 'p317-admin@e.com', $2, 'Admin','User', $3, $4, 'ACTIVE', now(), now())`,
+    [ID.userAdmin, passwordHash, sa.rows[0].id, ID.agencyC]);
 
   // Multi user gets explicit memberships in A and B. Solo user has no
   // membership row — case 12 exercises the legacy auto-backfill path.
@@ -101,8 +111,9 @@ async function seed(c: Client) {
 }
 
 async function cleanup(c: Client) {
-  await c.query(`DELETE FROM tenant_memberships WHERE "userId" IN ($1,$2)`, [ID.userMulti, ID.userSolo]).catch(() => undefined);
-  await c.query(`DELETE FROM users    WHERE id IN ($1,$2)`,         [ID.userMulti, ID.userSolo]).catch(() => undefined);
+  await c.query(`DELETE FROM platform_audit_logs WHERE "tenantId" IN ($1,$2,$3)`, [ID.tenantA, ID.tenantB, ID.tenantC]).catch(() => undefined);
+  await c.query(`DELETE FROM tenant_memberships WHERE "userId" IN ($1,$2,$3)`, [ID.userMulti, ID.userSolo, ID.userAdmin]).catch(() => undefined);
+  await c.query(`DELETE FROM users    WHERE id IN ($1,$2,$3)`,      [ID.userMulti, ID.userSolo, ID.userAdmin]).catch(() => undefined);
   await c.query(`DELETE FROM agencies WHERE id IN ($1,$2,$3)`,      [ID.agencyA, ID.agencyB, ID.agencyC]).catch(() => undefined);
   await c.query(`DELETE FROM tenants  WHERE id IN ($1,$2,$3)`,      [ID.tenantA, ID.tenantB, ID.tenantC]).catch(() => undefined);
 }
@@ -201,10 +212,15 @@ async function main(): Promise<void> {
     }
     out.push({ name: '9. switchTenant rejects without membership', ok: switchRejectOk, detail: switchRejectOk ? 'AUTH.TENANT_MEMBERSHIP_REQUIRED' : 'no error' });
 
-    // 10 — grantMembership creates ACTIVE row
+    // 10 — grantMembership creates ACTIVE row (by tenant C's administrator)
+    const saRole = await (prisma as any).role.findFirst({ where: { name: 'System Admin', deletedAt: null }, select: { id: true } });
+    const adminCaller = {
+      id: ID.userAdmin, tenantId: ID.tenantC, membershipId: null, agencyId: ID.agencyC,
+      agencyIsSystem: false, roleId: saRole?.id ?? null, roleSource: 'home' as const,
+    };
     let granted: any;
     try {
-      granted = await tenants.grantMembership(ID.tenantC, ID.userMulti, ID.userMulti);
+      granted = await tenants.grantMembership(ID.tenantC, ID.userMulti, adminCaller);
     } catch (err: any) { granted = { error: err?.response?.code ?? err?.message ?? String(err) }; }
     const grantOk = granted?.status === 'ACTIVE';
     out.push({ name: '10. grantMembership creates ACTIVE row', ok: grantOk, detail: grantOk ? granted.id : (granted?.error ?? 'fail') });
@@ -212,7 +228,7 @@ async function main(): Promise<void> {
     // 11 — revokeMembership flips to REMOVED and blocks login
     let revokeOk = false;
     try {
-      await tenants.revokeMembership(ID.tenantC, ID.userMulti, /* actor */ ID.userSolo);
+      await tenants.revokeMembership(ID.tenantC, ID.userMulti, adminCaller);
       const row = await c.query<{ status: string }>(
         `SELECT status FROM tenant_memberships WHERE "userId"=$1 AND "tenantId"=$2`,
         [ID.userMulti, ID.tenantC],

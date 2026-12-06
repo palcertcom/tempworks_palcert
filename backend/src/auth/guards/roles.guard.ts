@@ -5,6 +5,7 @@ import { PERMISSIONS_KEY } from '../../common/decorators/require-permission.deco
 import { PrismaService } from '../../prisma/prisma.service';
 import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator';
 import { TENANT_INDEPENDENT_KEY } from '../decorators/tenant-independent.decorator';
+import { OWN_ACCOUNT_KEY } from '../decorators/own-account.decorator';
 import {
   PLATFORM_ONLY_KEY, PlatformLevel, TENANT_AGGREGATE_KEY, aggregateNotSupported, authorizedTenantRoles,
   hasPlatformAuthority, hasPlatformLevel, platformOnlyDenied, requirementSatisfied, resolveEffectivePermissions, tenantRoleSatisfies,
@@ -30,6 +31,10 @@ import {
  * Phase 1.2 (BD-01): an endpoint marked @PlatformOnly(level) has a
  * platform-wide effect. It requires a PlatformAdmin of at least that level;
  * no role name (including "System Admin") and no permission satisfies it.
+ * Phase 7A-RBAC (REV-081, approved 2026-12-06): the level is composed with
+ * the route's other declarations by AND — PlatformOnly + @Roles +
+ * @RequirePermission requires the level AND a listed role AND a declared
+ * permission. The level never bypasses a declared role or permission.
  *
  * Phase 1.3 (REV-038, BD-05): after access is granted, a READ view marked
  * @TenantAggregateRead resolves the principal's aggregate read scope
@@ -76,17 +81,31 @@ export class RolesGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
-    if (platformOnly) {
-      const { user } = context.switchToHttp().getRequest();
-      if (!user || !hasPlatformLevel(user, platformOnly)) throw platformOnlyDenied(platformOnly);
-      return true;
-    }
-
     const { user } = context.switchToHttp().getRequest();
-    if (user && !hasPlatformAuthority(user) && !String(user.tenantId ?? '').trim()) {
+    if (platformOnly) {
+      // Phase 7A-RBAC (REV-081): the platform level is NECESSARY, never
+      // sufficient. A PlatformOnly route that also declares @Roles and/or
+      // @RequirePermission requires all of them (AND): the level here, then
+      // the declared role and permission below, resolved for the role the
+      // principal holds in this request (resolveTenantRole: the membership
+      // role of a selected tenant, else its own role). No route is opened by
+      // the level alone.
+      if (!user || !hasPlatformLevel(user, platformOnly)) throw platformOnlyDenied(platformOnly);
+    } else if (user && !hasPlatformAuthority(user) && !String(user.tenantId ?? '').trim()) {
       const exempt = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [context.getHandler(), context.getClass()]) === true
         || this.reflector.getAllAndOverride<boolean>(TENANT_INDEPENDENT_KEY, [context.getHandler(), context.getClass()]) === true;
       if (!exempt) throw tenantAssociationRequired();
+    }
+
+    // Phase 7A-RBAC (S-1): the OwnAccount policy. The principal is
+    // authenticated (JwtStrategy) and passed BD-45 above; the target is its
+    // own account (handler + service). A route mixing OwnAccount with any
+    // other requirement is a misconfiguration and is refused.
+    if (this.reflector.getAllAndOverride<boolean>(OWN_ACCOUNT_KEY, [context.getHandler(), context.getClass()]) === true) {
+      if (platformOnly || requiredRoles?.length || requiredPermissions?.length) {
+        throw new ForbiddenException({ code: 'AUTH.POLICY_MISCONFIGURED', message: 'This operation is not available' });
+      }
+      return !!user?.id;
     }
 
     if (

@@ -23,17 +23,17 @@ export function TenantDetails() {
   const level = me?.platformAdmin?.level ?? 'NONE';
   const isSuper = level === 'SUPER';
   const canWrite = level === 'SUPER' || level === 'OPERATOR';
-  // Phase 3.17 — a tenant's own System Admin can also manage that tenant's
-  // memberships. Backend re-checks this on every membership endpoint; the
-  // UI predicate just decides whether to render the grant/revoke controls.
-  // Phase 1.2 (BD-01/BD-05): the role on `me` is the role held in the
-  // SELECTED tenant, so a tenant System Admin manages members only while
-  // that tenant is selected.
+  // Phase 7A-RBAC (D-01): membership administration needs the System Admin
+  // role AND the tenants:manage-members permission (as listed by /auth/me for
+  // the selected tenant), and either this tenant selected with an ACTIVE
+  // membership, or platform level SUPER. The server re-checks all of it.
+  const holdsMembersCapability =
+    me?.role === 'System Admin' && (me?.permissions ?? []).includes('tenants:manage-members');
   const isSystemAdminOfThis =
-    me?.role === 'System Admin' &&
+    holdsMembersCapability &&
     (me as any)?.activeTenantId === id &&
     !!me?.memberships?.some((m) => m.tenantId === id && m.status === 'ACTIVE');
-  const canManageMembers = isSuper || isSystemAdminOfThis;
+  const canManageMembers = (isSuper && holdsMembersCapability) || isSystemAdminOfThis;
 
   const [tenant, setTenant] = useState<TenantRecord | null>(null);
   const [stats, setStats] = useState<Record<string, any> | null>(null);
@@ -215,6 +215,8 @@ export function MembersTab({ tenantId, canManage }: { tenantId: string; canManag
   // target's membership. Backend re-checks this; the UI just hides the
   // X to keep the contract obvious.
   const viewerIsSuper = (getCurrentUser()?.platformAdmin?.level ?? 'NONE') === 'SUPER';
+  // Phase 7A-RBAC (D-01): nobody changes their own membership or role.
+  const viewerId = getCurrentUser()?.id;
   const [rows, setRows] = useState<MembershipRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -364,7 +366,8 @@ export function MembersTab({ tenantId, canManage }: { tenantId: string; canManag
             )}
             {!loading && rows.map((r) => {
               const targetIsSuper = r.platformAdminLevel === 'SUPER';
-              const canRevokeRow  = canManage && r.status === 'ACTIVE' && (!targetIsSuper || viewerIsSuper);
+              const isSelf = r.userId === viewerId;
+              const canRevokeRow  = canManage && !isSelf && r.status === 'ACTIVE' && (!targetIsSuper || viewerIsSuper);
               return (
                 <TableRow key={r.id} className={r.status === 'REMOVED' ? 'opacity-60' : ''}>
                   <TableCell className="font-medium">
@@ -377,7 +380,7 @@ export function MembersTab({ tenantId, canManage }: { tenantId: string; canManag
                   </TableCell>
                   <TableCell className="text-sm">{r.user?.email ?? '—'}</TableCell>
                   <TableCell className="text-sm">
-                    {canManage && r.status === 'ACTIVE' && roles.length > 0 ? (
+                    {canManage && !isSelf && r.status === 'ACTIVE' && roles.length > 0 ? (
                       <select
                         className="border rounded-md px-2 py-1 text-sm bg-white"
                         value={r.tenantRole?.id ?? ''}

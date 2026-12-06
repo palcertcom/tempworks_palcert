@@ -78,6 +78,9 @@ export interface ReportCaller {
   agencyId?: string | null;
   tenantId?: string | null;
   agencyIsSystem?: boolean;
+  /** Phase 7A-RBAC (B6): the role held in the selected tenant (JwtStrategy). */
+  roleId?: string | null;
+  roleSource?: string;
 }
 
 /** The tenant a report runs for: null = platform (unscoped); throws when a tenant caller has none. */

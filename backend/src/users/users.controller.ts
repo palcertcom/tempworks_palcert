@@ -7,6 +7,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryUpload, IMAGE_MIME } from '../common/storage/multer.config';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery, ApiConsumes } from '@nestjs/swagger';
 import { UsersService } from './users.service';
+import { NewUserCaller } from './new-user-assignment';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
@@ -17,6 +18,16 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
+import { OwnAccount } from '../auth/decorators/own-account.decorator';
+
+/** Phase 7A-RBAC (D-03): the request principal a user creation re-validates in its transaction. */
+function newUserCaller(u: any): NewUserCaller {
+  return {
+    id: u?.id ?? null, role: u?.role ?? null, tenantId: u?.tenantId ?? null, membershipId: u?.membershipId ?? null,
+    agencyId: u?.agencyId ?? null, agencyIsSystem: u?.agencyIsSystem === true,
+    requiredPlatformLevel: u?.requiredPlatformLevel ?? null, roleId: u?.roleId ?? null, roleSource: u?.roleSource,
+  };
+}
 
 @ApiTags('Users')
 @ApiBearerAuth()
@@ -35,9 +46,7 @@ export class UsersController {
   @RequirePermission('users:create')
   @ApiOperation({ summary: 'Bulk import users from CSV records' })
   bulkImport(@Body() dto: { records?: unknown }, @CurrentUser() caller: any) {
-    return this.usersService.bulkImport(dto?.records, caller?.id, {
-      role: caller?.role, agencyIsSystem: caller?.agencyIsSystem === true, tenantId: caller?.tenantId ?? null,
-    });
+    return this.usersService.bulkImport(dto?.records, newUserCaller(caller));
   }
 
   @Get('bulk-export')
@@ -51,8 +60,7 @@ export class UsersController {
   // ── Self-update routes (must be before :id) ──────────────────────────────────
 
   @Get('me')
-  @Roles('System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Agency Manager', 'Agency User', 'Finance', 'Read Only')
-  @RequirePermission('users:read')
+  @OwnAccount()
   @ApiOperation({ summary: 'Get current user profile' })
   getMe(@CurrentUser() caller: any) {
     // Pass the caller's own role + agency so the agency-scoping and
@@ -62,25 +70,24 @@ export class UsersController {
   }
 
   @Patch('profile')
-  @Roles('System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Agency Manager', 'Agency User', 'Finance', 'Read Only')
-  @RequirePermission('users:update')
+  @OwnAccount()
   @ApiOperation({ summary: 'Update own profile (restricted fields only)' })
   updateProfile(@CurrentUser('id') userId: string, @Body() dto: UpdateProfileDto) {
     return this.usersService.updateProfile(userId, dto, userId);
   }
 
   @Patch('preferences')
-  @Roles('System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Agency Manager', 'Agency User', 'Finance', 'Read Only')
-  @RequirePermission('users:update')
+  @OwnAccount()
   @ApiOperation({ summary: 'Update own preferences (language, timezone, notifications)' })
   updatePreferences(@CurrentUser('id') userId: string, @Body() dto: UpdatePreferencesDto) {
     return this.usersService.updatePreferences(userId, dto, userId);
   }
 
-  // Legacy self-profile update route (kept for backward compatibility)
+  // Legacy self-profile update route, kept as a compatible ALIAS of
+  // PATCH /users/profile: the same OwnAccount policy and the same field
+  // allowlist (Phase 7A-RBAC S-1).
   @Patch('me/profile')
-  @Roles('System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Agency Manager', 'Agency User', 'Finance', 'Read Only')
-  @RequirePermission('users:update')
+  @OwnAccount()
   @ApiOperation({ summary: 'Update current user profile (legacy route)' })
   updateMeProfile(@CurrentUser('id') userId: string, @Body() dto: UpdateProfileDto) {
     return this.usersService.updateProfile(userId, dto, userId);
@@ -117,7 +124,7 @@ export class UsersController {
   @ApiOperation({ summary: 'Create new user (Agency Manager scoped to own agency with max-users limit)' })
   @ApiResponse({ status: 201, description: 'User created successfully' })
   create(@Body() dto: CreateUserDto, @CurrentUser() caller: any) {
-    return this.usersService.create(dto, caller?.role, caller?.agencyId, caller?.id, caller?.tenantId, caller?.agencyIsSystem === true);
+    return this.usersService.create(dto, newUserCaller(caller));
   }
 
   @Patch(':id')
@@ -169,10 +176,10 @@ export class UsersController {
     await sendPersonalImage(res, this.storage, locator, 'user avatar');
   }
 
-  // Any logged-in user can upload their own photo
+  // Phase 7A-RBAC (S-1): own photo — OwnAccount; image types only, 5 MB,
+  // content checked by magic bytes, private storage (BD-46).
   @Post('me/photo')
-  @Roles('System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Agency Manager', 'Agency User', 'Finance', 'Read Only')
-  @RequirePermission('users:create')
+  @OwnAccount()
   @ApiOperation({ summary: 'Upload own profile photo' })
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(FileInterceptor('photo', memoryUpload({

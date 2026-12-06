@@ -7,7 +7,7 @@ import { PlatformTenantGuard } from './platform-tenant.guard';
 
 // Phase 3.15 — Tenant Management Module
 // Phase 3.17 — TenantMembersController carries the membership endpoints
-// with a relaxed PlatformAdmin-OR-tenant-System-Admin RBAC.
+// (Phase 7A-RBAC D-01: System Admin AND tenants:manage-members, tenant scope).
 // @tenant-reviewed: phase317-multi-tenant-login
 @Module({
   imports: [PrismaModule],

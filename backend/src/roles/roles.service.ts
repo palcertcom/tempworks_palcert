@@ -4,6 +4,8 @@ import { AuditLogService } from '../logs/audit-log.service';
 import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
 import { CreateRoleDto } from './dto/create-role.dto';
 import { guardString, guardStringArray, guardObject } from '../common/validation/body-guards';
+import { RevalidationCaller, revalidateActorInTx } from '../auth/actor-revalidation';
+import { PlatformLevel } from '../auth/tenant-authority';
 
 /** Shared with prisma/permissions/permission-core.cjs (ROLE_PERMISSION_LOCK_KEY). */
 export const ROLE_PERMISSION_LOCK_KEY = 'tempworks:role-permissions';
@@ -78,6 +80,19 @@ export class RolesService {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${ROLE_PERMISSION_LOCK_KEY}, 0))`; // @tenant-reviewed: phase7a-rbac global role-permission lock (no tenant data)
   }
 
+  /**
+   * Phase 7A-RBAC (B4): the request's authorization (PlatformOnly level AND
+   * System Admin role AND the roles:* permission, REV-081) re-checked inside
+   * the transaction, after the role-permission lock, on the transaction's own
+   * connection. A caller downgraded or revoked meanwhile is refused (403) and
+   * nothing is written. Programmatic callers without a request principal
+   * (tests driving the service directly) pass no caller.
+   */
+  private async revalidate(tx: any, caller: RevalidationCaller | undefined, permission: string, level: PlatformLevel): Promise<void> {
+    if (!caller) return;
+    await revalidateActorInTx(tx, caller, { requirement: { roles: ['System Admin'], permissions: [permission] }, platformLevel: level });
+  }
+
   private async assertKnownPermissions(ids: string[] | undefined) {
     if (!ids?.length) return;
     const known = await this.prisma.permission.count({ where: { id: { in: ids } } }); // @tenant-reviewed: phase26-pilot-accessor
@@ -86,7 +101,7 @@ export class RolesService {
     }
   }
 
-  async create(dto: CreateRoleDto, actorId?: string) {
+  async create(dto: CreateRoleDto, actorId?: string, caller?: RevalidationCaller) {
     const permissionIds = guardStringArray((dto as any)?.permissionIds, 'permissionIds', { optional: true, maxItems: 1000, maxLength: 64 });
     const uniquePermissionIds = permissionIds ? Array.from(new Set(permissionIds)) : [];
     await this.assertKnownPermissions(uniquePermissionIds);
@@ -95,6 +110,7 @@ export class RolesService {
 
     return this.prisma.$transaction(async (tx) => {
       await this.lockRolePermissions(tx);
+      await this.revalidate(tx, caller, 'roles:create', 'OPERATOR');
       const role = await tx.role.create({ // @tenant-reviewed: phase26-pilot-accessor
         data: { name: dto.name, description: dto.description },
       });
@@ -116,7 +132,7 @@ export class RolesService {
     }, { maxWait: 10_000, timeout: 30_000 });
   }
 
-  async update(id: string, dto: Partial<CreateRoleDto>, actorId?: string) {
+  async update(id: string, dto: Partial<CreateRoleDto>, actorId?: string, caller?: RevalidationCaller) {
     // Phase 7A (E3): Partial<CreateRoleDto> is not validated by the pipe:
     // types and ids are checked first. Phase 7A-RBAC (D-07): the permission
     // list is applied as a DIFFERENCE (grant what is new, revoke what was
@@ -133,6 +149,7 @@ export class RolesService {
 
     return this.prisma.$transaction(async (tx) => {
       await this.lockRolePermissions(tx);
+      await this.revalidate(tx, caller, 'roles:update', 'OPERATOR');
       const locked = await tx.$queryRaw<{ id: string; name: string; deletedAt: Date | null }[]>`SELECT id, name, "deletedAt" FROM roles WHERE id = ${id} FOR UPDATE`; // @tenant-reviewed: phase7a-rbac global role row lock
       if (!locked.length || locked[0].deletedAt) throw new NotFoundException('Role not found');
       const roleName = dto.name ?? locked[0].name;
@@ -182,18 +199,25 @@ export class RolesService {
     }, { maxWait: 10_000, timeout: 30_000 });
   }
 
-  async remove(id: string, actorId?: string) {
+  async remove(id: string, actorId?: string, caller?: RevalidationCaller) {
     const role = await this.findOne(id);
     if (role.isSystem) throw new BadRequestException('Cannot delete system roles');
-    await this.prisma.role.update({ where: { id }, data: { deletedAt: new Date(), deletedBy: actorId ?? null } }); // @tenant-reviewed: phase26-pilot-accessor
-
-    await this.auditLog.log({
-      userId: actorId,
-      action: 'DELETE',
-      entity: 'Role',
-      entityId: id,
-      changes: { name: role.name },
-    });
+    // Phase 7A-RBAC (B4): the soft delete, the caller's revalidation and the
+    // audit row share one transaction under the role-permission lock.
+    await this.prisma.$transaction(async (tx) => {
+      await this.lockRolePermissions(tx);
+      await this.revalidate(tx, caller, 'roles:delete', 'SUPER');
+      const locked = await tx.$queryRaw<{ id: string; deletedAt: Date | null }[]>`SELECT id, "deletedAt" FROM roles WHERE id = ${id} FOR UPDATE`; // @tenant-reviewed: phase7a-rbac global role row lock
+      if (!locked.length || locked[0].deletedAt) throw new NotFoundException('Role not found');
+      await tx.role.update({ where: { id }, data: { deletedAt: new Date(), deletedBy: actorId ?? null } }); // @tenant-reviewed: phase26-pilot-accessor
+      await this.auditLog.logInTx(tx, {
+        userId: actorId,
+        action: 'DELETE',
+        entity: 'Role',
+        entityId: id,
+        changes: { name: role.name },
+      });
+    }, { maxWait: 10_000, timeout: 30_000 });
 
     return { message: 'Role deleted successfully' };
   }

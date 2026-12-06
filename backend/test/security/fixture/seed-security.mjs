@@ -159,9 +159,14 @@ export async function seedSecurityFixture(url, creds) {
     // System Admin included) is covered by BD07-PERMISSION-REVOKE and
     // P7A-BD07-*, which add and remove grants around themselves.
     const FIXTURE_EXPLICIT_GRANTS = {
-      'HR Manager': ['workflow:create', 'workflow:delete', 'attendance:create', 'recycle-bin:create', 'compliance:update', 'reports:create'],
+      'HR Manager': ['workflow:create', 'workflow:delete', 'attendance:create', 'recycle-bin:create', 'compliance:update', 'reports:create', 'attendance:lock'],
       'Recruiter': ['workflow:create'],
-      'Finance': ['attendance:create', 'attendance:delete'],
+      'Finance': ['attendance:create', 'attendance:delete', 'attendance:lock'],
+      // Phase 7A-RBAC (R-02): attendance:lock is explicit-only — no role holds
+      // it by default (System Admin included). The payroll-lock tests of this
+      // fixture lock as these three roles, so the fixture grants it to them
+      // explicitly; P7AR-R02-* remove and restore it around themselves.
+      'System Admin': ['attendance:lock'],
     };
     for (const [roleName, perms] of Object.entries(FIXTURE_EXPLICIT_GRANTS)) {
       for (const pn of perms) {

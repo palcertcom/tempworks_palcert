@@ -1,0 +1,294 @@
+# 83 — Phase 7A-RBAC Package C: Own Account (S-1), Membership Administration (D-01), Atomic User Creation (D-03)
+
+**Decisions:** S-1, D-01 and D-03, approved on 2026-12-06 (`80` §1.1, §1.3, §1.4).
+**Scope limits:**
+- Local and synthetic only.
+- No schema change.
+- No historical account is linked, reassigned or backfilled.
+- No production permission is granted: `tenants:manage-members` is a fresh-install default for System Admin only (§2.2).
+
+## 1. S-1 — Own-account policy
+
+### 1.1 Before
+
+The five self-service routes carried a list of eight roles plus a `users:*` permission. That rule is wrong for a person's own account in two ways:
+- a role missing from the list could not edit its own profile;
+- a permission meant for administering **other** users was needed to edit one's **own** data.
+
+### 1.2 Policy
+
+`@OwnAccount()` (`src/auth/decorators/own-account.decorator.ts`) replaces both decorators on:
+- `GET /users/me`
+- `PATCH /users/profile` (legacy alias, same policy)
+- `PATCH /users/preferences`
+- `PATCH /users/me/profile`
+- `POST /users/me/photo`
+
+What `RolesGuard` does for these routes:
+- It admits an authenticated principal after JwtStrategy has run (active account, live session, tenant / membership checks) and after BD-45.
+- A route that combines `@OwnAccount()` with any role, permission or PlatformOnly requirement is refused as `AUTH.POLICY_MISCONFIGURED`.
+- The route inventory reports such a combination as a problem.
+
+What the target is:
+- always the principal's own id;
+- the handlers take no target id.
+
+### 1.3 Field allowlist
+
+Writable fields:
+- `UpdateProfileDto`: phone, citizenship, address, city, country, postal code, each with a length bound;
+- `UpdatePreferencesDto`: language, time zone, notification preferences.
+
+Unknown body keys are stripped by the global `whitelist` pipe.
+
+Never writable on these routes:
+- role, status, tenant, agency, email;
+- platform level, permissions, memberships;
+- password hash, authentication or session state.
+
+### 1.4 Preferences
+
+All preference writes go through one canonical validator, `src/users/own-account-preferences.ts`:
+
+| Preference | Rule |
+|---|---|
+| Language | One of the six supported languages: en, ar, de, sk, ru, tr. The English names used by the existing frontend map to the same codes. |
+| Time zone | A valid IANA zone (pattern plus `Intl.DateTimeFormat`). |
+| Notification preferences | An object of known keys with boolean values only. |
+
+Errors are 400 `VALIDATION.*`.
+
+No weaker path remains. The frontend language list now offers all six languages, with Slovak, Russian and Turkish labels added in every locale.
+
+### 1.5 Photo
+
+The photo route checks:
+- the declared MIME type (image types only);
+- the size;
+- that the content matches the declared type (`contentMatchesDeclared`), otherwise 400 `GENERIC.FILE_CONTENT_MISMATCH`.
+
+The photo goes to private storage (BD-46).
+
+### 1.6 Tests
+
+`test/security/tests/65-phase7a-rbac-own-account.test.mjs`:
+
+| Test | Checks |
+|---|---|
+| P7AR-S1-ROLES-01 | Every standard role (8) reads and edits its own profile. |
+| P7AR-S1-IDENTITY-01 | Another user's id in the body or query never changes the target. |
+| P7AR-S1-RESTRICTED-FIELDS-01 | Role, status, tenant, agency, email and platform level stay unchanged. |
+| P7AR-S1-PREFS-VALIDATION-01 | Language, time zone and notification structure are validated; no weaker path exists. |
+| P7AR-S1-PHOTO-VALIDATION-01 | MIME type, size and content mismatch. |
+| P7AR-S1-ELIGIBILITY-01 | Inactive account and revoked session are refused. |
+| P7AR-S1-NO-ADMIN-01 | The own-account policy grants no administration of other users. |
+
+## 2. D-01 — Tenant membership administration
+
+### 2.1 Before
+
+`TenantMembersController.assertCanManage` admitted:
+- a PlatformAdmin SUPER, or
+- any principal whose **role name** was "System Admin" in the session tenant.
+
+No permission was checked. In addition:
+- grant had no transaction;
+- the audit was written outside the transaction, and its errors were swallowed;
+- there was no last-administrator or self-change guard on role changes.
+
+### 2.2 Permission
+
+`tenants:manage-members` is registered in the catalog.
+
+| Installation | Effect |
+|---|---|
+| Fresh installation (P1) | Its **only** default holder is System Admin. |
+| Existing installation (P2) | Receives the definition only. Nothing grants it to an existing role (Package A). An operator grants it explicitly through the Roles UI, which records the change in the grant history. |
+
+### 2.3 Authorization
+
+All four routes (`GET/POST /tenants/:id/memberships`, `DELETE /:userId`, `PUT /:userId/role`) carry:
+
+```
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('System Admin') @RequirePermission('tenants:manage-members') @PlatformAction('SUPER')
+```
+
+| Caller | Requirement |
+|---|---|
+| Tenant caller | System Admin role AND the permission in the selected tenant (BD-07), current ACTIVE membership or home tenant (JwtStrategy), AND the path tenant equals the session tenant (`TENANT.NOT_A_MEMBER`). |
+| Platform caller | PlatformAdmin level SUPER AND the same role and permission (REV-081). The PlatformAdmin identity alone is not sufficient. OPERATOR and SUPPORT do not have platform authority for these routes, so they are treated as tenant callers. |
+
+### 2.4 Transaction
+
+Each mutation runs `TenantsService.inMembershipTx`, in one transaction:
+
+1. `pg_advisory_xact_lock('tempworks:tenant-members:<tenantId>')` serializes all membership changes of the tenant.
+2. `revalidateActorInTx` runs with the requirement and level SUPER on the same connection:
+   - active account;
+   - membership and session tenant, or the PlatformAdmin row locked FOR SHARE;
+   - same role, with the role row locked FOR SHARE;
+   - the requirement is checked against the **current** grants.
+
+   A revocation or downgrade that commits first refuses the change with `AUTH.CAPABILITY_REVOKED`.
+3. Guardrails, in this order:
+
+   | Guardrail | Refusal |
+   |---|---|
+   | Self-modification. Nobody changes their own membership or role. | `TENANT.SELF_REVOKE_FORBIDDEN` / `TENANT.SELF_MODIFICATION_FORBIDDEN` |
+   | SUPER hierarchy (Phase 3.17, extended to role changes). Only a SUPER may revoke or re-role a SUPER member. | `TENANT.SUPER_REVOKE_REQUIRES_SUPER`, `TENANT.SUPER_ROLE_CHANGE_REQUIRES_SUPER` |
+   | Role validity. The role exists and is not deleted. | `ROLE.NOT_FOUND` |
+   | No escalation. The role the target ends up with grants no permission the caller does not hold. This covers an assigned role, a reactivated membership's role and a home role exposed by clearing a tenant role. Assigning System Admin therefore needs a System Admin caller, and a role holding an explicit-only permission the caller lacks cannot be handed out. | `TENANT.ROLE_ASSIGNMENT_FORBIDDEN` |
+   | Last active administrator, evaluated after the change in the same transaction. | 409 `TENANT.LAST_ADMINISTRATOR` |
+4. The audit row is written with `tx.platformAuditLog.create`. A failure rolls the change back. The row records:
+   - actor and timestamp;
+   - tenant and target user;
+   - previous and new state: membership status, tenant role ids and effective role with its source;
+   - authority (`TENANT_ADMIN` / `PLATFORM`);
+   - reason (the existing default `tenant-mgmt-ui`).
+
+### 2.5 Active administrator (reviewed definition)
+
+An active administrator of tenant T is a user who meets all of these:
+- the account is ACTIVE and not deleted;
+- the user is authorized for T by the same rules as a session there (`authorizedTenantRoles`): an ACTIVE membership in an ACTIVE tenant, or the home tenant;
+- the effective role in T is System Admin AND the user holds `tenants:manage-members` there, so they can still perform membership administration.
+
+There is no platform recovery exception. A platform caller is bound by the same invariant. No existing recovery path requires an exception, so no pending decision is opened.
+
+### 2.6 Residual (recorded, not changed)
+
+| Path | Why it is outside this lock | Status |
+|---|---|---|
+| Deactivating a user or changing a user's own role through `/users/:id` | It can also remove a tenant's last administrator. It does not take the tenant-membership lock. Making it do so would change the users-administration flow beyond D-01. | Recorded for the 7B checklist. |
+| Removing `tenants:manage-members` from the System Admin role | Removes every tenant's administrators at once. That is a deliberate global grant change, audited in the Package A history. | Not prevented. |
+
+### 2.7 Frontend
+
+`TenantDetails.tsx` shows membership controls only when:
+- `/auth/me` lists the System Admin role AND `tenants:manage-members`, and
+- the tenant is selected with an ACTIVE membership, or the viewer is SUPER.
+
+The viewer's own row has no revoke or role control. The server remains the authority.
+
+### 2.8 Legacy harness
+
+`scripts/saas/phase3/multi-tenant-login.ts` now makes its membership changes through a synthetic tenant-C administrator. Before, the member changed its own membership, which is now refused. The harness never grants the permission, so it needs a baseline where System Admin holds it (the fresh-install default).
+
+### 2.9 Tests
+
+`test/security/tests/66-phase7a-rbac-members.test.mjs`. The tests use synthetic tenants X, Y and Z with synthetic users. The shared fixture tenants are never left without an administrator.
+
+| Test | Acceptance item |
+|---|---|
+| P7AR-D01-AUTHORIZED-01 | Authorized company administrator: list, grant, role, revoke; audit content |
+| P7AR-D01-NO-PERMISSION-01 | Company administrator without the permission; other role; platform SUPER without the permission |
+| P7AR-D01-PLATFORM-01 | Platform level plus permission; insufficient level (OPERATOR, SUPPORT) |
+| P7AR-D01-FOREIGN-TENANT-01 | Foreign tenant |
+| P7AR-D01-SELF-01 | Self-modification (tenant admin and SUPER) |
+| P7AR-D01-LAST-ADMIN-01 | Last active administrator (removal and demotion, also by SUPER) |
+| P7AR-D01-ADMIN-DEFINITION-01 | An inactive co-administrator does not count |
+| P7AR-D01-CONCURRENT-01 | Concurrent administrator removal: platform double removal, and mutual removal |
+| P7AR-D01-AUDIT-ROLLBACK-01 | Audit failure rollback |
+| P7AR-D01-REVOCATION-EFFECT-01 | Membership revocation takes effect; re-grant audited |
+| P7AR-D01-ROLE-ASSIGNMENT-01 | Unauthorized role assignment (escalation, deleted role) |
+| P7AR-D01-STALE-PERMISSION-01 | Stale permission (revoked while parked behind the lock) |
+| P7AR-D01-HIERARCHY-01 | Existing SUPER hierarchy |
+
+The existing tests `BD01-TENANT-MEMBERS-FOREIGN-01`, `BD01-TENANT-ADMIN-OWN-01` and `BD05-MEMBERSHIP-ROLE-SET-01` pass unchanged on the fresh-install default.
+
+## 3. D-03 — Atomic single and bulk user creation
+
+### 3.1 Before
+
+There are two creation paths: `POST /users` and `POST /users/bulk-import`. No other path calls `user.create`.
+
+| Path | Problem |
+|---|---|
+| `POST /users` | Wrote the user, then upserted a membership as a "best effort" outside any transaction, swallowing its error. A platform caller without an agency was attached to whatever tenant it had selected. |
+| `POST /users/bulk-import` | Created **no membership at all**. Raw database errors went into the row errors. |
+
+### 3.2 One assignment policy
+
+`src/users/new-user-assignment.ts` (`resolveNewUserAssignment`) is used by both paths, inside the transaction:
+
+| Item | Rule | Refusal |
+|---|---|---|
+| Role | Exists and is not deleted. | `USER.ROLE_INVALID` |
+| System Admin role | Assigned by a System Admin only. | `USER.SYSTEM_ADMIN_ONLY_CREATE` |
+| Agency | Exists and is not deleted (read FOR SHARE). | `AGENCY.NOT_FOUND` |
+| Agency's tenant | The agency must belong to a tenant. | `USER.TARGET_TENANT_UNRESOLVED` |
+| Agency of another tenant | Refused for a non-platform caller. | `AGENCY.CROSS_TENANT` |
+| Agency (required) | `users.agencyId` is `NOT NULL`: every new user names its agency. A platform caller without one is told to name the target. Any other caller is refused before any write. | `USER.TARGET_TENANT_REQUIRED` (platform) / `USER.AGENCY_REQUIRED` |
+| Target tenant | The agency's tenant. The tenant must be ACTIVE. | `USER.TARGET_TENANT_UNRESOLVED` |
+| Import row with its own `tenantId` | Refused if it differs from the agency's tenant (conflicting attribution). | `USER.TENANT_CONFLICT` |
+
+Exactly one membership is created, in that tenant. There is no implicit membership in another tenant.
+
+The Agency Manager rules are kept: own agency and the "Agency User" role are forced, and the per-agency user limit is now counted inside the transaction.
+
+### 3.3 Transaction per user
+
+`UsersService.createUserInTx` runs these steps, then commits:
+
+1. `revalidateActorInTx` with the route requirement:
+   - create: System Admin or Agency Manager, AND `users:create`;
+   - import: System Admin or HR Manager, AND `users:create`.
+2. The assignment policy (§3.2).
+3. E-mail uniqueness check.
+4. Create the user.
+5. Create the membership.
+6. `auditLog.logInTx` (CREATE User, with `tenantId`, `agencyId` and `membershipId`).
+
+Any failure rolls the user back, including:
+- a membership or audit failure;
+- a concurrent duplicate e-mail (`P2002` → 409 `USER.EMAIL_EXISTS`).
+
+The user number comes from the existing sequence. A rolled-back creation leaves a gap in the number sequence, which is harmless.
+
+### 3.4 Bulk import
+
+| Aspect | Behaviour |
+|---|---|
+| Atomicity | Per row. Each row is its own transaction; the import is not all-or-nothing. |
+| Response | Keeps `{ success, failed, errors }` and adds `rows: [{ row, ok, userId? , code? }]`. |
+| Rejected rows | Report a controlled code and message. Unexpected errors report `USER.IMPORT_ROW_FAILED` without technical detail. |
+| Activation | Unchanged. Imported users are PENDING with no password and cannot sign in until activated. No activation e-mail is sent by the import (as before). |
+| After the import | The summary audit (`BULK_IMPORT`) and the result notification run after the rows have committed. |
+
+Single creation keeps its activation e-mail. It is now sent **after** commit, and only for a committed user.
+
+### 3.5 Historical accounts
+
+Unchanged:
+- No tenantless user is linked, reassigned or backfilled.
+- The read-only BD-45 inventory (`scripts/security/legacy-unlinked-inventory.mjs`) keeps reporting them.
+- A test checks the inventory is unchanged across creations.
+
+### 3.6 Tests
+
+`test/security/tests/67-phase7a-rbac-user-creation.test.mjs`:
+
+| Test | Acceptance item |
+|---|---|
+| P7AR-D03-SINGLE-01 | Valid single creation; authorized membership; audit |
+| P7AR-D03-AGENCY-MANAGER-01 | Agency Manager forced assignment |
+| P7AR-D03-BULK-01 | Valid bulk creation (own and partner agency); per-row results; foreign agency, invalid role, System Admin from HR, duplicate, tenant conflict and a row without an agency rejected and absent |
+| P7AR-D03-FOREIGN-AGENCY-01 | Foreign agency refused |
+| P7AR-D03-INVALID-ROLE-01 | Unknown and deleted role refused |
+| P7AR-D03-PLATFORM-TARGET-01 | Platform caller needs an explicit target; membership in that tenant only |
+| P7AR-D03-MEMBERSHIP-ROLLBACK-01 | Membership failure rolls the user back (single and bulk row) |
+| P7AR-D03-AUDIT-ROLLBACK-01 | Audit failure rolls the user back |
+| P7AR-D03-DUPLICATE-01 | Duplicate submission (concurrent and repeated) |
+| P7AR-D03-ACTIVATED-SCOPE-01 | PENDING cannot sign in; the activated imported user sees only its tenant |
+| P7AR-D03-HISTORICAL-UNCHANGED-01 | Historical unlinked-account inventory unchanged |
+
+## 4. Results
+
+**Suite B4** (`npm run build`, then the full security suite; tree: Packages B and C plus R-02): 791 declared / 791 executed; **787 PASS**; 1 FAIL; 3 OBSERVED (BD-09); 0 XFAIL / XPASS / SETUP_ERROR / INFRA_ERROR / BLOCKED; live self-tests 14/14. Evidence: `evidence/phase7a-rbac/suite-B4/`.
+
+- **S-1:** every `P7AR-S1-*` test PASS (they had already passed in B2 and B3).
+- **D-01:** all 13 `P7AR-D01-*` tests PASS (already in B3). That covers the concurrent last-administrator race, the audit-failure rollback and the stale-permission revocation behind the lock.
+- **D-03:** 10 of 11 PASS. `P7AR-D03-BULK-01` FAILED. The row without an agency was expected to succeed in the caller's tenant, but it returned `USER.IMPORT_ROW_FAILED`, a generic code. **Cause:** `users.agencyId` is `NOT NULL`, so a user without an agency can never be written, and the insert failed inside the row transaction. The row was rolled back (no user, no membership), but its reason was not controlled. **Fix:** the assignment policy refuses a missing agency before any write. A platform caller still gets `USER.TARGET_TENANT_REQUIRED`; any other caller gets **`USER.AGENCY_REQUIRED`** (400, field `agencyId`). The test now has two rows instead: a valid row in the tenant's partner agency, which must commit with its membership, and a row without an agency, which must be refused with `USER.AGENCY_REQUIRED` and leave nothing behind. The fix is verified by the next full run (Package D / E gate, doc 86).
+
+**D-01 residual (recorded for the Phase 7B checklist, unchanged):** `/users/:id` deactivation and role change do not take the tenant-membership lock (§2).

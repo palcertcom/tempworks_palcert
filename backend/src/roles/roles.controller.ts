@@ -47,7 +47,7 @@ export class RolesController {
   @RequirePermission('roles:create')
   @ApiOperation({ summary: 'Create new role' })
   create(@Body() dto: CreateRoleDto, @CurrentUser() caller: any) {
-    return this.rolesService.create(dto, caller?.id);
+    return this.rolesService.create(dto, caller?.id, caller);
   }
 
   @Patch(':id')
@@ -57,7 +57,7 @@ export class RolesController {
   @RequirePermission('roles:update')
   @ApiOperation({ summary: 'Update role' })
   update(@Param('id') id: string, @Body() dto: Partial<CreateRoleDto>, @CurrentUser() caller: any) {
-    return this.rolesService.update(id, dto, caller?.id);
+    return this.rolesService.update(id, dto, caller?.id, caller);
   }
 
   @Delete(':id')
@@ -67,6 +67,6 @@ export class RolesController {
   @RequirePermission('roles:delete')
   @ApiOperation({ summary: 'Delete role' })
   remove(@Param('id') id: string, @CurrentUser() caller: any) {
-    return this.rolesService.remove(id, caller?.id);
+    return this.rolesService.remove(id, caller?.id, caller);
   }
 }

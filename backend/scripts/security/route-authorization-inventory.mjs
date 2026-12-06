@@ -121,7 +121,8 @@ for (const file of walk(join(BACKEND, 'src')).sort()) {
       const ctrl = cd.find((d) => d.name === 'Controller');
       if (!ctrl) return;
       const base = ctrl.args[0] ?? '';
-      const cls = { roles: cd.find((d) => d.name === 'Roles'), perms: cd.find((d) => d.name === 'RequirePermission'), platform: cd.find((d) => d.name === 'PlatformOnly'), pub: cd.find((d) => d.name === 'Public') };
+      const cls = { roles: cd.find((d) => d.name === 'Roles'), perms: cd.find((d) => d.name === 'RequirePermission'), platform: cd.find((d) => d.name === 'PlatformOnly'), pub: cd.find((d) => d.name === 'Public'),
+        aggregate: cd.find((d) => d.name === 'TenantAggregateRead'), independent: cd.find((d) => d.name === 'TenantIndependent'), action: cd.find((d) => d.name === 'PlatformAction'), own: cd.find((d) => d.name === 'OwnAccount') };
       for (const m of node.members) {
         if (!ts.isMethodDeclaration(m)) continue;
         const md = decorators(m, file);
@@ -132,15 +133,25 @@ for (const file of walk(join(BACKEND, 'src')).sort()) {
         const perms = pick('RequirePermission', cls.perms);
         const platform = pick('PlatformOnly', cls.platform);
         const pub = pick('Public', cls.pub);
+        // Phase 7A-RBAC (S-1): the OwnAccount policy must stand alone.
+        const own = pick('OwnAccount', cls.own);
+        if (own && (roles || perms || platform)) problems.push(`${rel} ${m.name.getText()}: OwnAccount combined with another requirement`);
         for (const d of [roles, perms, platform]) if (d && !d.literal) problems.push(`${rel} ${m.name.getText()}: unresolvable ${d.name}(${d.args.join(', ')})`);
         const r = roles?.args ?? [];
         const p = perms?.args ?? [];
-        const category = platform ? 'platform'
+        const category = own ? 'own-account' : platform ? 'platform'
           : r.length && p.length ? 'role-and-permission'
             : r.length ? 'roles-only'
               : p.length ? 'permission-only' : 'public-auth';
         const path = ['', base, http.args[0] ?? ''].join('/').replace(/\/+/g, '/').replace(/\/$/, '') || '/';
-        routes.push({ method: http.name.toUpperCase(), path, handler: `${node.name?.getText()}.${m.name.getText()}`, file: rel, category, roles: r, permissions: p, platformOnly: platform?.args[0] ?? null, public: !!pub });
+        // Phase 7A-RBAC (REV-079 / REV-081): where each effective condition
+        // comes from (handler overrides class, as Reflector.getAllAndOverride),
+        // the full composition the guard enforces, and the scope markers.
+        const src = (n, c) => (md.find((d) => d.name === n) ? 'handler' : c ? 'class' : null);
+        const composition = own ? 'own-account' : [platform ? `platform(${platform.args[0]})` : null, r.length ? 'role' : null, p.length ? 'permission' : null].filter(Boolean).join('+') || 'authenticated';
+        routes.push({ method: http.name.toUpperCase(), path, handler: `${node.name?.getText()}.${m.name.getText()}`, file: rel, category, composition, roles: r, permissions: p, platformOnly: platform?.args[0] ?? null, public: !!pub,
+          inherited: { roles: src('Roles', cls.roles), permissions: src('RequirePermission', cls.perms), platformOnly: src('PlatformOnly', cls.platform) },
+          aggregateRead: !!pick('TenantAggregateRead', cls.aggregate), tenantIndependent: !!pick('TenantIndependent', cls.independent), platformAction: pick('PlatformAction', cls.action)?.args[0] ?? null, ownAccount: !!own });
       }
     }
     ts.forEachChild(node, visit);
@@ -148,7 +159,11 @@ for (const file of walk(join(BACKEND, 'src')).sort()) {
 }
 
 const count = (c) => routes.filter((x) => x.category === c).length;
-const summary = { total: routes.length, publicAuth: count('public-auth'), rolesOnly: count('roles-only'), permissionOnly: count('permission-only'), roleAndPermission: count('role-and-permission'), platform: count('platform'), systemAdminListedInRoles: routes.filter((x) => x.roles.includes('System Admin')).length, problems };
+const byComposition = {};
+for (const x of routes) byComposition[x.composition] = (byComposition[x.composition] ?? 0) + 1;
+const summary = { total: routes.length, publicAuth: count('public-auth'), rolesOnly: count('roles-only'), permissionOnly: count('permission-only'), roleAndPermission: count('role-and-permission'), platform: count('platform'), ownAccount: count('own-account'), systemAdminListedInRoles: routes.filter((x) => x.roles.includes('System Admin')).length,
+  byComposition, aggregateRead: routes.filter((x) => x.aggregateRead).length, tenantIndependent: routes.filter((x) => x.tenantIndependent).length,
+  inheritedFromClass: routes.filter((x) => Object.values(x.inherited).includes('class')).length, problems };
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v ?? true]; }));
 if (args.json) writeFileSync(args.json, JSON.stringify({ generatedFrom: 'src/**/*.controller.ts (static)', summary, routes }, null, 2) + '\n');
 if (args.md) {

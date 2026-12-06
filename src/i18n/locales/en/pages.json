@@ -5410,7 +5410,10 @@
         "Spanish": "Spanish (Español)",
         "Italian": "Italian (Italiano)",
         "Romanian": "Romanian (Română)",
-        "Ukrainian": "Ukrainian (Українська)"
+        "Ukrainian": "Ukrainian (Українська)",
+        "Slovak": "Slovak (Slovenčina)",
+        "Russian": "Russian (Русский)",
+        "Turkish": "Turkish (Türkçe)"
       },
       "timezones": {
         "UTC": "UTC (Coordinated Universal Time)",

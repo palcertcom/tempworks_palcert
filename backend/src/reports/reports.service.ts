@@ -27,6 +27,9 @@ import {
 } from './dto/report.dto';
 import { sessionTenantRecordWhere, resolveEffectivePermissions, requirementSatisfied } from '../auth/tenant-authority';
 
+/** The parts of a request principal the report permission gates need. */
+type PermissionCaller = { id?: string; agencyId?: string | null; roleId?: string | null; roleSource?: string };
+
 // ─── Phase 3 Reports Hardening — Phase A ──────────────────────────────────────
 // Limits enforced server-side regardless of what the client sends.
 
@@ -817,26 +820,18 @@ export class ReportsService {
    * gate so a user with `reports:read` can't build, run, or export a
    * Finance/Attendance/Document source they have no module access to.
    */
-  private async resolveCallerPermissions(userId?: string, agencyId?: string): Promise<Set<string>> {
+  private async resolveCallerPermissions(caller?: PermissionCaller): Promise<Set<string>> {
+    const userId = caller?.id;
     if (!userId) return new Set();
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: {
-        role: { select: { permissions: { select: { permission: { select: { name: true } } } } } },
-      },
-    });
-    const set = new Set<string>((user?.role?.permissions ?? []).map(rp => rp.permission.name));
-    if (agencyId) {
-      const overrides = await this.prisma.agencyPermissionOverride.findMany({
-        where: { agencyId },
-        select: { permission: true, allow: true },
-      });
-      for (const o of overrides) {
-        if (o.allow) set.add(o.permission);
-        else set.delete(o.permission);
-      }
+    // Phase 7A-RBAC (B6): a request principal carries the role it holds in
+    // the SELECTED tenant (JwtStrategy). Its permissions are resolved exactly
+    // as RolesGuard and /auth/me resolve them — never from the home role of
+    // another tenant.
+    if (caller?.roleSource) {
+      return resolveEffectivePermissions(this.prisma, { id: userId, roleId: caller.roleId ?? null, roleSource: caller.roleSource as any, agencyId: caller.agencyId ?? null });
     }
-    return set;
+    // Internal callers without a request principal: the home role.
+    return resolveEffectivePermissions(this.prisma, { id: userId, roleId: (await this.prisma.user.findUnique({ where: { id: userId }, select: { roleId: true } }))?.roleId ?? null, roleSource: 'home', agencyId: caller?.agencyId ?? null });
   }
 
   /**
@@ -845,10 +840,10 @@ export class ReportsService {
    * in REPORT_SOURCE_PERMISSION are treated as catalog/global and need
    * only the generic `reports:read` (the controller already enforces it).
    */
-  private async assertSourcePermitted(source: string, caller?: { id?: string; agencyId?: string }) {
+  private async assertSourcePermitted(source: string, caller?: PermissionCaller) {
     const required = REPORT_SOURCE_PERMISSION[source];
     if (!required) return; // catalog/global source
-    const perms = await this.resolveCallerPermissions(caller?.id, caller?.agencyId);
+    const perms = await this.resolveCallerPermissions(caller);
     if (!perms.has(required)) {
       throw new ForbiddenException({
         code: 'REPORT.SOURCE_FORBIDDEN',
@@ -882,8 +877,8 @@ export class ReportsService {
    * their parent-module permissions. Sources with no entry in the
    * permission map (catalog/global) are always returned.
    */
-  async getDataSources(caller?: { id?: string; agencyId?: string }) {
-    const perms = caller?.id ? await this.resolveCallerPermissions(caller.id, caller.agencyId) : null;
+  async getDataSources(caller?: PermissionCaller) {
+    const perms = caller?.id ? await this.resolveCallerPermissions(caller) : null;
     return Object.entries(SOURCE_DEFS)
       .filter(([key]) => {
         const required = REPORT_SOURCE_PERMISSION[key];
@@ -935,7 +930,7 @@ export class ReportsService {
    */
   private async resolveReportAccess(
     report: { id: string; createdById: string | null; tenantId: string | null; visibility: any },
-    caller?: { id?: string; agencyId?: string; tenantId?: string | null },
+    caller?: { id?: string; agencyId?: string; tenantId?: string | null; roleId?: string | null; roleSource?: string },
   ): Promise<{ level: 'OWNER' | 'SHARE' | 'EDIT' | 'RUN' | 'VIEW' | null }> {
     if (!caller?.id) return { level: null };
     if (report.createdById && report.createdById === caller.id) return { level: 'OWNER' };
@@ -954,7 +949,7 @@ export class ReportsService {
     }
 
     if (report.visibility === 'PUBLIC_IN_TENANT' && sameTenant) {
-      const perms = await this.resolveCallerPermissions(caller.id, caller.agencyId);
+      const perms = await this.resolveCallerPermissions(caller);
       if (perms.has('reports:read')) return { level: 'RUN' };
     }
     return { level: null };
@@ -977,9 +972,9 @@ export class ReportsService {
   }
 
   /** WHERE clause that limits a list query to reports the actor can see. */
-  private async accessibleReportsWhere(caller?: { id?: string; tenantId?: string | null; agencyId?: string }) {
+  private async accessibleReportsWhere(caller?: PermissionCaller & { tenantId?: string | null }) {
     if (!caller?.id) return { id: '__none__' }; // anonymous: empty
-    const perms = await this.resolveCallerPermissions(caller.id, caller.agencyId);
+    const perms = await this.resolveCallerPermissions(caller);
     const reportsRead = perms.has('reports:read');
     const ors: any[] = [
       { createdById: caller.id },                                  // owner
@@ -993,8 +988,8 @@ export class ReportsService {
 
   // ── CRUD ─────────────────────────────────────────────────────────────────
 
-  async create(dto: CreateReportDto, userId?: string, caller?: { agencyId?: string; tenantId?: string | null }) {
-    await this.assertSourcePermitted(dto.dataSource, { id: userId, agencyId: caller?.agencyId });
+  async create(dto: CreateReportDto, userId?: string, caller?: PermissionCaller & { tenantId?: string | null }) {
+    await this.assertSourcePermitted(dto.dataSource, { ...caller, id: userId });
     this.assertColumnsNotEmpty(dto.columns);
 
     return this.prisma.report.create({
@@ -1016,7 +1011,7 @@ export class ReportsService {
   }
 
   async findAll(
-    caller?: { id?: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null },
+    caller?: { id?: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null; roleId?: string | null; roleSource?: string },
     tenantIdQuery?: string,
   ) {
     // Phase 3 Reports Hardening — list only reports the actor can see.
@@ -1045,13 +1040,13 @@ export class ReportsService {
     return report;
   }
 
-  async findOne(id: string, caller?: { id?: string; agencyId?: string; tenantId?: string | null }) {
+  async findOne(id: string, caller?: { id?: string; agencyId?: string; tenantId?: string | null; roleId?: string | null; roleSource?: string }) {
     const report = await this.loadReportRaw(id);
     if (caller) await this.assertReportAccessOrThrow(report, caller, 'VIEW');
     return report;
   }
 
-  async update(id: string, dto: UpdateReportDto, caller?: { id?: string; agencyId?: string; tenantId?: string | null }) {
+  async update(id: string, dto: UpdateReportDto, caller?: { id?: string; agencyId?: string; tenantId?: string | null; roleId?: string | null; roleSource?: string }) {
     const report = await this.loadReportRaw(id);
     // Editing requires EDIT level (owner counts automatically).
     if (caller) await this.assertReportAccessOrThrow(report, caller, 'EDIT');
@@ -1074,7 +1069,7 @@ export class ReportsService {
     return this.loadReportRaw(id);
   }
 
-  async remove(id: string, caller?: { id?: string; agencyId?: string; tenantId?: string | null }) {
+  async remove(id: string, caller?: { id?: string; agencyId?: string; tenantId?: string | null; roleId?: string | null; roleSource?: string }) {
     const report = await this.loadReportRaw(id);
     // Delete is owner-only by design (Phase B). A SHARE-level grant
     // does NOT permit delete; the share model can't grant destructive
@@ -1115,7 +1110,7 @@ export class ReportsService {
   async setVisibility(
     id: string,
     visibility: 'PRIVATE' | 'SHARED' | 'PUBLIC_IN_TENANT',
-    caller?: { id?: string; agencyId?: string; tenantId?: string | null },
+    caller?: { id?: string; agencyId?: string; tenantId?: string | null; roleId?: string | null; roleSource?: string },
   ) {
     const report = await this.loadReportRaw(id);
     if (caller) {
@@ -1133,7 +1128,7 @@ export class ReportsService {
   async shareWithUser(
     id: string,
     body: { userId: string; permission?: 'VIEW' | 'RUN' | 'EDIT' | 'SHARE' },
-    caller?: { id?: string; agencyId?: string; tenantId?: string | null },
+    caller?: { id?: string; agencyId?: string; tenantId?: string | null; roleId?: string | null; roleSource?: string },
   ) {
     const report = await this.loadReportRaw(id);
     if (caller) await this.assertReportAccessOrThrow(report, caller, 'SHARE');
@@ -1173,7 +1168,7 @@ export class ReportsService {
   async revokeShare(
     id: string,
     userId: string,
-    caller?: { id?: string; agencyId?: string; tenantId?: string | null },
+    caller?: { id?: string; agencyId?: string; tenantId?: string | null; roleId?: string | null; roleSource?: string },
   ) {
     const report = await this.loadReportRaw(id);
     if (caller) await this.assertReportAccessOrThrow(report, caller, 'SHARE');

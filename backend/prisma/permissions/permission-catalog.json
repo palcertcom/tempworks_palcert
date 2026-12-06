@@ -2,7 +2,7 @@
   "kind": "tempworks-permission-catalog",
   "version": 1,
   "matrix": "PRE_RBAC_DEFAULTS",
-  "note": "Phase 7A-RBAC Package A: the defaults the fixture produced before D-07 (prisma/sync-permissions.ts), written out as explicit lists. Package D replaces the role sets with the approved final matrix (doc 81). No wildcard: a permission is in a role set only if it is listed.",
+  "note": "Phase 7A-RBAC Package A: the defaults the fixture produced before D-07 (prisma/sync-permissions.ts), written out as explicit lists. Package D replaces the role sets with the approved final matrix (doc 81). No wildcard: a permission is in a role set only if it is listed. Phase 7A-RBAC D-01 (approved 2026-12-06) registers tenants:manage-members; its only fresh-install default holder is System Admin. An existing installation gets the definition only (P2), never a grant.",
   "permissions": [
     {
       "name": "dashboard:read",
@@ -430,6 +430,11 @@
       "action": "export"
     },
     {
+      "name": "attendance:lock",
+      "module": "attendance",
+      "action": "lock"
+    },
+    {
       "name": "applicants:approve",
       "module": "applicants",
       "action": "approve"
@@ -483,10 +488,16 @@
       "name": "job-ads:publish",
       "module": "job-ads",
       "action": "publish"
+    },
+    {
+      "name": "tenants:manage-members",
+      "module": "tenants",
+      "action": "manage-members"
     }
   ],
   "explicitOnly": [
-    "finance:bulk-create"
+    "finance:bulk-create",
+    "attendance:lock"
   ],
   "roles": [
     {
@@ -588,7 +599,8 @@
         "workflow:create",
         "workflow:delete",
         "workflow:read",
-        "workflow:update"
+        "workflow:update",
+        "tenants:manage-members"
       ]
     },
     {

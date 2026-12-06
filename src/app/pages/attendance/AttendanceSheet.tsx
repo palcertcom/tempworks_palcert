@@ -42,7 +42,7 @@ import {
   DialogFooter,
 } from '../../components/ui/dialog';
 import { Textarea } from '../../components/ui/textarea';
-import { attendanceApi, companyProfilesApi, documentsApi, settingsApi } from '../../services/api';
+import { attendanceApi, companyProfilesApi, documentsApi, getCurrentUser, settingsApi } from '../../services/api';
 import { downloadProtectedDocument } from '../../services/protectedFiles';
 import { usePermissions } from '../../hooks/usePermissions';
 import { confirm } from '../../components/ui/ConfirmDialog';
@@ -780,6 +780,11 @@ export function AttendanceSheet({ employeeId: propEmployeeId, hideBackButton = f
   const canEditAtt   = canEdit('attendance');
   const canDelAtt    = canDelete('attendance');
   const canWriteAtt  = canCreateAtt || canEditAtt;
+  // Phase 7A-RBAC (R-02): locking / unlocking a payroll period needs the
+  // explicit-only attendance:lock permission held by a lock role (System
+  // Admin, Finance, HR Manager). attendance:create / delete never imply it;
+  // the server re-checks both inside the lock transaction.
+  const canLockAtt   = can('attendance', 'lock') && ['System Admin', 'Finance', 'HR Manager'].includes(getCurrentUser()?.role ?? '');
 
   const [employee, setEmployee] = useState<any>(null);
   const [resettingMonth, setResettingMonth] = useState(false);
@@ -1201,10 +1206,11 @@ export function AttendanceSheet({ employeeId: propEmployeeId, hideBackButton = f
                   <ClipboardList className="w-4 h-4 me-1" />Fill Month
                 </Button>
               )}
-              {canDelAtt && (
+              {canLockAtt && (
                 <Button
                   variant="outline"
                   size="sm"
+                  data-testid="attendance-lock-button"
                   onClick={() => setShowLockModal(true)}
                   className={isLocked ? 'text-amber-700 hover:text-amber-800' : ''}
                 >

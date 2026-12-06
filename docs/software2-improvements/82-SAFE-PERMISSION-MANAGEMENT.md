@@ -144,7 +144,9 @@ File: `backend/scripts/permissions/tests/permission-safety.test.mjs`. It runs on
 
 Result: **14/14**. Evidence: `evidence/phase7a-rbac/package-a/a7-permission-safety.log.txt`.
 
-**Package A regression gate (full security suite, before Package D):** fresh fixture, qualified. B6 now runs the P1 fresh install (`Permission definitions: 95 registered, 1 already present`; `Fresh installation (P1, PRE_RBAC_DEFAULTS)`). B7 is the read-only P4 report. Result: 740 declared / 740 executed; **737 PASS**; 0 FAIL / XFAIL / XPASS / SETUP_ERROR / INFRA_ERROR / BLOCKED; 3 OBSERVED (the BD-09 probes, permitted to remain OBSERVED). Live self-tests 14/14. Runner exit 0. Evidence: `evidence/phase7a-rbac/package-a/security-suite/` and `fixture/`.
+**Correction (Package B review):** the "Package A regression gate" run below used a `dist` built **before** the Package A source changes (the runner does not rebuild). It is kept as history but does not verify Package A. Package A is verified by the later runs on a rebuilt `dist`: B3 (773 tests, 769 PASS) and B4 (791 tests, 787 PASS). In both, every Package A–dependent test passes (fixture P1 fresh install, P4 read-only report, the A7 permission-safety tests 14/14). The one failure in each run is unrelated to Package A (doc 85 §8, doc 83 §4). The final gate on the final head is in Package E (doc 86).
+
+**Package A regression gate (stale `dist`; history only):** fresh fixture, qualified. B6 now runs the P1 fresh install (`Permission definitions: 95 registered, 1 already present`; `Fresh installation (P1, PRE_RBAC_DEFAULTS)`). B7 is the read-only P4 report. Result: 740 declared / 740 executed; **737 PASS**; 0 FAIL / XFAIL / XPASS / SETUP_ERROR / INFRA_ERROR / BLOCKED; 3 OBSERVED (the BD-09 probes, permitted to remain OBSERVED). Live self-tests 14/14. Runner exit 0. Evidence: `evidence/phase7a-rbac/package-a/security-suite/` and `fixture/`.
 
 ## 6. Observations recorded, not changed
 

@@ -1,3 +1,4 @@
+import { revalidateActorInTx } from '../auth/actor-revalidation';
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException, ConflictException, ServiceUnavailableException, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
@@ -375,6 +376,16 @@ export class AttendanceService {
     if (owner !== (ownerTenantId ?? null)) {
       throw new ConflictException({ code: 'ATTENDANCE.EMPLOYEE_CHANGED', message: 'The employee was changed by another request; reload and try again' });
     }
+  }
+
+  /**
+   * Phase 7A-RBAC (R-02): payroll-lock authority is the explicit-only
+   * `attendance:lock` (with a lock role), re-checked on the lock change's own
+   * connection so a revocation that commits first refuses the change.
+   * Attendance create / update / delete never imply it.
+   */
+  private async recheckLockCapability(tx: any, caller: any): Promise<void> {
+    await revalidateActorInTx(tx, caller, { requirement: { roles: ['System Admin', 'Finance', 'HR Manager'], permissions: ['attendance:lock'] } });
   }
 
   private async recheckMembership(tx: any, caller: any): Promise<void> {
@@ -2064,6 +2075,7 @@ export class AttendanceService {
       const row: any = await (this.legacyPrisma as any).$transaction(async (tx: any) => {
         await takeTenantLockKey(tx, callerTenant, dto.year, dto.month);
         await this.recheckMembership(tx, caller);
+        await this.recheckLockCapability(tx, caller);
         const existing = await tx.attendanceLockedPeriod.findFirst({ where: { tenantId: callerTenant, employeeId: null, year: dto.year, month: dto.month }, select: { id: true } }); // @tenant-reviewed: sec35-lock-create (own tenant)
         if (existing) throw alreadyLocked();
         let created: any;
@@ -2093,6 +2105,7 @@ export class AttendanceService {
     }
     const owner = o.owner;
     const row = await this.guardedEmployeeWrite(employeeId, owner, [{ year: dto.year, month: dto.month }], caller, 'exclusive', async (tx) => {
+      await this.recheckLockCapability(tx, caller);
       const existing = await this.employeeMonthLocks(tx, employeeId, dto.year, dto.month);
       if (existing.length > 0) throw alreadyLocked();
       let created: any;
@@ -2163,6 +2176,7 @@ export class AttendanceService {
 
     // Phase 4 (REV-056): removal and its audit row in one transaction.
     const remove = async (tx: any) => {
+      await this.recheckLockCapability(tx, caller);
       const n = await tx.attendanceLockedPeriod.deleteMany({ where: { id: row.id } }); // @tenant-reviewed: sec35-lock-unlock (authorized above)
       if (n.count !== 1) throw notFound();
       await this.lockAudit(actorId, 'ATTENDANCE_PERIOD_UNLOCKED', id, auditTenant, {

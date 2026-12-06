@@ -28,7 +28,7 @@ const EXPORT_ROLES = ['System Admin', 'HR Manager', 'Finance', 'Compliance Offic
 // Locking a payroll period is a finance/admin action — the data is
 // payroll-grade after this, so only Finance + System Admin can lock
 // or unlock.
-const LOCK_ROLES   = ['System Admin', 'Finance', 'HR Manager'];
+export const LOCK_ROLES = ['System Admin', 'Finance', 'HR Manager'];
 
 @ApiTags('Attendance')
 @ApiBearerAuth('access-token')
@@ -125,7 +125,7 @@ export class AttendanceController {
 
   @Post('locked-periods')
   @Roles(...LOCK_ROLES)
-  @RequirePermission('attendance:create')
+  @RequirePermission('attendance:lock') // Phase 7A-RBAC (R-02): explicit-only, independent of attendance:create
   @ApiOperation({ summary: 'Lock a (year, month) so attendance records in it cannot be edited' })
   lockPeriod(@Body() dto: LockPeriodDto, @CurrentUser() user: any) {
     // Phase 3 (SEC-35): the lock's tenant is resolved server-side from the
@@ -135,7 +135,7 @@ export class AttendanceController {
 
   @Delete('locked-periods/:id')
   @Roles(...LOCK_ROLES)
-  @RequirePermission('attendance:delete')
+  @RequirePermission('attendance:lock') // Phase 7A-RBAC (R-02): explicit-only, independent of attendance:delete
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Unlock a previously-locked payroll period' })
   unlockPeriod(@Param('id') id: string, @CurrentUser() user: any) {
