@@ -1,12 +1,12 @@
 import {
   Injectable, BadRequestException, ConflictException, ForbiddenException, NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { RevalidationCaller, revalidateActorInTx } from '../auth/actor-revalidation';
+import { TenantRoleSource, hasPlatformAuthority, resolveEffectivePermissions } from '../auth/tenant-authority';
 import {
-  TenantRoleSource, authorizedTenantRoles, hasPlatformAuthority, resolveEffectivePermissions, tenantRoleSatisfies,
-} from '../auth/tenant-authority';
+  TENANT_ADMIN_REQUIREMENT, assertTenantsKeepAdministrator, isActiveTenantAdmin, lockTenantMembers, tenantRoleOf,
+} from './tenant-admin-invariant';
 import { CreateTenantDto } from './dto/create-tenant.dto';
 import { UpdateTenantDto } from './dto/update-tenant.dto';
 
@@ -459,7 +459,10 @@ export class TenantsService {
   // perform membership administration. There is no platform recovery
   // exception: a platform caller is bound by the same invariant.
 
-  private static readonly MEMBERS_REQUIREMENT = { roles: ['System Admin'], permissions: ['tenants:manage-members'] } as const;
+  // REV-082: the lock, the administrator definition and the invariant are
+  // the canonical ones in tenant-admin-invariant.ts (shared with the
+  // /users/:id account changes). A membership change affects only its tenant.
+  private static readonly MEMBERS_REQUIREMENT = TENANT_ADMIN_REQUIREMENT;
 
   private async inMembershipTx<T>(
     tenantId: string,
@@ -471,8 +474,7 @@ export class TenantsService {
       throw new ForbiddenException({ code: 'TENANT.NOT_A_MEMBER' });
     }
     return (this.prisma as any).$transaction(async (tx: any) => {
-      const lockKey = `tempworks:tenant-members:${tenantId}`;
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`; // @tenant-reviewed: phase7a-rbac D-01 per-tenant membership lock
+      await lockTenantMembers(tx, [tenantId]);
       await revalidateActorInTx(tx, caller, {
         requirement: TenantsService.MEMBERS_REQUIREMENT,
         platformLevel: 'SUPER',
@@ -487,50 +489,9 @@ export class TenantsService {
     }, { timeout: 20000 });
   }
 
-  /** The role a user holds in `tenantId` right now (same rules as a session there), or null. */
-  private async tenantRoleOf(tx: any, userId: string, tenantId: string) {
-    const roles = await authorizedTenantRoles(tx, userId);
-    return roles.find((r) => r.tenantId === tenantId) ?? null;
-  }
-
-  private async isActiveTenantAdmin(tx: any, userId: string, tenantId: string): Promise<boolean> {
-    const role = await this.tenantRoleOf(tx, userId, tenantId);
-    if (!role) return false;
-    const u = await tx.user.findFirst({ where: { id: userId, deletedAt: null, status: 'ACTIVE' }, select: { agencyId: true } });
-    if (!u) return false;
-    return tenantRoleSatisfies(tx, role, u.agencyId ?? null, TenantsService.MEMBERS_REQUIREMENT);
-  }
-
-  /** Number of active tenant administrators of `tenantId` as this transaction sees it. */
-  private async countActiveTenantAdmins(tx: any, tenantId: string): Promise<number> {
-    // Candidates: active users of the tenant (ACTIVE membership, or the home
-    // tenant without a membership row) whose tenant or own role is named
-    // System Admin; each is then confirmed with the authoritative resolver.
-    const rows: Array<{ id: string }> = await tx.$queryRaw(Prisma.sql`
-      SELECT DISTINCT u."id" AS "id"
-        FROM "users" u
-        LEFT JOIN "agencies" g ON g."id" = u."agencyId"
-        LEFT JOIN "tenant_memberships" m ON m."userId" = u."id" AND m."tenantId" = ${tenantId}
-       WHERE u."deletedAt" IS NULL AND u."status"::text = 'ACTIVE'
-         AND (m."status"::text = 'ACTIVE' OR (m."id" IS NULL AND g."tenantId" = ${tenantId}))
-         AND EXISTS (
-           SELECT 1 FROM "roles" r
-            WHERE r."deletedAt" IS NULL AND r."name" = 'System Admin'
-              AND (r."id" = u."roleId" OR r."id" IN (SELECT mr."roleId" FROM "membership_roles" mr WHERE mr."membershipId" = m."id"))
-         )`); // @tenant-reviewed: phase7a-rbac D-01 last-administrator count (one tenant)
-    let n = 0;
-    for (const r of rows) if (await this.isActiveTenantAdmin(tx, r.id, tenantId)) n++;
-    return n;
-  }
-
   private async assertNotLastAdmin(tx: any, tenantId: string, wasAdmin: boolean): Promise<void> {
     if (!wasAdmin) return;
-    if ((await this.countActiveTenantAdmins(tx, tenantId)) === 0) {
-      throw new ConflictException({
-        code: 'TENANT.LAST_ADMINISTRATOR',
-        message: 'The last active administrator of this company cannot be removed or demoted',
-      });
-    }
+    await assertTenantsKeepAdministrator(tx, [tenantId]);
   }
 
   /** No escalation: a caller never hands out a permission it does not hold itself. */
@@ -564,7 +525,7 @@ export class TenantsService {
     const roleRows: Array<{ roleId: string }> = m
       ? await tx.membershipRole.findMany({ where: { membershipId: m.id }, select: { roleId: true } })
       : [];
-    const effective = await this.tenantRoleOf(tx, userId, tenantId);
+    const effective = await tenantRoleOf(tx, userId, tenantId);
     return {
       membership: m,
       state: {
@@ -617,7 +578,7 @@ export class TenantsService {
         if (!role) throw new NotFoundException({ code: 'ROLE.NOT_FOUND', message: 'Role not found' });
         await this.assertNoEscalation(tx, role.id, callerPerms);
       }
-      const wasAdmin = await this.isActiveTenantAdmin(tx, userId, tenantId);
+      const wasAdmin = await isActiveTenantAdmin(tx, userId, tenantId);
       await tx.membershipRole.deleteMany({ where: { membershipId: before.membership.id } });
       if (role) await tx.membershipRole.create({ data: { membershipId: before.membership.id, roleId: role.id } });
       const after = await this.membershipState(tx, userId, tenantId);
@@ -685,7 +646,7 @@ export class TenantsService {
       // Phase 3.17 — protect SUPER PlatformAdmins. Only another SUPER can
       // revoke a SUPER user's tenant membership.
       await this.assertHierarchy(tx, userId, actorId, 'TENANT.SUPER_REVOKE_REQUIRES_SUPER');
-      const wasAdmin = await this.isActiveTenantAdmin(tx, userId, tenantId);
+      const wasAdmin = await isActiveTenantAdmin(tx, userId, tenantId);
       const updated = await tx.tenantMembership.update({ where: { id: before.membership.id }, data: { status: 'REMOVED' } });
       await this.assertNotLastAdmin(tx, tenantId, wasAdmin);
       const after = await this.membershipState(tx, userId, tenantId);

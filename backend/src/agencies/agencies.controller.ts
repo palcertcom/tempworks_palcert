@@ -139,7 +139,7 @@ export class AgenciesController {
     @CurrentUser() user: any,
   ) {
     await this.agenciesService.assertAgencyReachable(user, id);
-    return this.agenciesService.setPermissionOverride(id, dto?.permission, dto?.allow, user?.id);
+    return this.agenciesService.setPermissionOverride(id, dto?.permission, dto?.allow, user?.id, user);
   }
 
   @Delete(':id/permission-overrides/:permission')
@@ -152,7 +152,7 @@ export class AgenciesController {
     @CurrentUser() user: any,
   ) {
     await this.agenciesService.assertAgencyReachable(user, id);
-    return this.agenciesService.removePermissionOverride(id, permission, user?.id);
+    return this.agenciesService.removePermissionOverride(id, permission, user?.id, user);
   }
 
   @Patch(':id/logo')

@@ -3,6 +3,7 @@ import { assertIanaTimeZone, normalizeOwnLanguage, validateProfileNotificationPr
 import { contentMatchesDeclared } from '../common/storage/content-sniff';
 import { guardString, guardBoolean, guardEnum, guardInt, guardStringArray } from '../common/validation/body-guards';
 import * as bcrypt from 'bcryptjs';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../common/storage/storage.service';
 import { AuditLogService } from '../logs/audit-log.service';
@@ -18,6 +19,7 @@ import { PaginationDto } from '../common/dto/pagination.dto';
 import { PaginatedResponse } from '../common/dto/pagination-response.dto';
 import { canReachTenantRecord } from '../auth/tenant-authority';
 import { revalidateActorInTx } from '../auth/actor-revalidation';
+import { adminTenantsOf, assertAdministrationKept, lockTenantMembers, relatedTenantsOf } from '../tenants/tenant-admin-invariant';
 import { NewUserAssignment, NewUserAssignmentInput, NewUserCaller, resolveNewUserAssignment } from './new-user-assignment';
 import { imageNotFound } from '../common/storage/personal-image';
 
@@ -507,14 +509,107 @@ export class UsersService {
   // ---------------------------------------------------------------------------
   // Update
   // ---------------------------------------------------------------------------
-  async update(
-    id: string,
-    dto: UpdateUserDto,
-    callerRole?: string,
-    actorId?: string,
-    callerAgencyIsSystem?: boolean,
-  ) {
+  /** Phase 7A-RBAC (REV-082): the route requirements re-checked inside the account-change transaction. */
+  private static readonly UPDATE_REQUIREMENT = { roles: ['System Admin', 'HR Manager'], permissions: ['users:update'] } as const;
+  private static readonly DELETE_REQUIREMENT = { roles: ['System Admin'], permissions: ['users:delete'] } as const;
+  /** Account fields whose change can take tenant administration away from the user. */
+  private static readonly AUTHORITY_FIELDS = ['status', 'roleId', 'agencyId'] as const;
+
+  private static userNotFound(): NotFoundException {
+    return new NotFoundException({ code: 'USER.NOT_FOUND', message: 'User not found' });
+  }
+
+  /**
+   * Phase 7A-RBAC (REV-082) — one /users/:id account change (update or soft
+   * deletion) in ONE transaction, completing the approved D-01 protection:
+   *
+   *   1. when the change can affect tenant administration (deletion, or a
+   *      change of status, role or agency): the D-01 membership lock of every
+   *      tenant related to the target (home tenant + every membership
+   *      tenant), in ascending tenant-id order, BEFORE any row lock;
+   *   2. the actor and target user rows locked in ascending id order (actor
+   *      FOR SHARE, target FOR UPDATE), so two account changes cannot wait
+   *      on each other in a cycle;
+   *   3. the actor re-validated (active account, session tenant / platform
+   *      authority, same role, the route requirement against CURRENT grants);
+   *   4. the target re-read and kept within the caller's tenant (a target of
+   *      another company is not found); the tenants it administers read
+   *      under the locks (if its related tenants changed since the lock set
+   *      was computed, the transaction restarts with the new set);
+   *   5. the mutation;
+   *   6. the last-administrator invariant re-evaluated for every tenant the
+   *      target no longer administers (TENANT.LAST_ADMINISTRATOR, rollback);
+   *   7. the audit rows written with tx (an audit failure rolls back);
+   *   8. commit.
+   */
+  private async inUserAccountTx<T>(
+    targetId: string,
+    caller: NewUserCaller,
+    requirement: { roles: readonly string[]; permissions: readonly string[] },
+    guardAdministration: boolean,
+    fn: (tx: any, target: any, verifyAdministration: () => Promise<void>) => Promise<T>,
+  ): Promise<T> {
+    if (!caller?.id) throw new ForbiddenException({ code: 'AUTH.TENANT_ACCESS_REVOKED', message: 'Tenant access is no longer valid' });
+    const actorId = String(caller.id);
+    for (let attempt = 0; ; attempt++) {
+      const lockHint = guardAdministration ? await relatedTenantsOf(this.prisma, targetId) : [];
+      try {
+        return await (this.prisma as any).$transaction(async (tx: any) => {
+          const locked = guardAdministration ? await lockTenantMembers(tx, lockHint) : [];
+          for (const [rowId, mode] of UsersService.rowLockOrder(actorId, targetId)) {
+            if (mode === 'UPDATE') {
+              await tx.$queryRaw(Prisma.sql`SELECT u."id" FROM "users" u WHERE u."id" = ${rowId} FOR UPDATE`); // @tenant-reviewed: phase7a-rbac REV-082 target account row lock
+            } else {
+              await tx.$queryRaw(Prisma.sql`SELECT u."id" FROM "users" u WHERE u."id" = ${rowId} FOR SHARE`); // @tenant-reviewed: phase7a-rbac REV-082 actor account row lock
+            }
+          }
+          await revalidateActorInTx(tx, caller, { requirement });
+          const target = await tx.user.findFirst({
+            where: { id: targetId, deletedAt: null },
+            include: { role: { select: { id: true, name: true } }, agency: { select: { id: true, tenantId: true } } },
+          });
+          if (!target || !canReachTenantRecord(caller, target.agency?.tenantId ?? null)) throw UsersService.userNotFound();
+          let adminBefore: string[] = [];
+          if (guardAdministration) {
+            const related = await relatedTenantsOf(tx, targetId);
+            if (related.some((t) => !locked.includes(t))) throw new UsersService.LockSetChanged();
+            adminBefore = await adminTenantsOf(tx, targetId);
+          }
+          return fn(tx, target, async () => {
+            if (guardAdministration) await assertAdministrationKept(tx, targetId, adminBefore);
+          });
+        }, { timeout: 20000 });
+      } catch (err) {
+        if (err instanceof UsersService.LockSetChanged && attempt < 2) continue;
+        if (err instanceof UsersService.LockSetChanged) {
+          throw new ConflictException({ code: 'USER.CONCURRENT_CHANGE', message: 'The user was changed at the same time; please retry' });
+        }
+        throw err;
+      }
+    }
+  }
+
+  private static LockSetChanged = class extends Error {};
+
+  /** Actor (FOR SHARE) and target (FOR UPDATE) rows in ascending id order; one FOR UPDATE when they are the same. */
+  private static rowLockOrder(actorId: string, targetId: string): Array<[string, 'SHARE' | 'UPDATE']> {
+    if (actorId === targetId) return [[targetId, 'UPDATE']];
+    const rows: Array<[string, 'SHARE' | 'UPDATE']> = [[actorId, 'SHARE'], [targetId, 'UPDATE']];
+    return rows.sort((x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0));
+  }
+
+  /** A target outside the caller's tenant is not found (the same rule as the /users/:id sub-resources). */
+  private static assertReachable(caller: NewUserCaller, target: any): void {
+    if (!canReachTenantRecord(caller, target?.agency?.tenantId ?? null)) throw UsersService.userNotFound();
+  }
+
+  async update(id: string, dto: UpdateUserDto, caller: NewUserCaller) {
+    const callerRole = caller?.role ?? undefined;
+    const callerAgencyIsSystem = caller?.agencyIsSystem;
+    const actorId = caller?.id ?? undefined;
     const existing = await this.findOne(id, callerRole);
+    const reach = await this.prisma.user.findFirst({ where: { id, deletedAt: null }, select: { agency: { select: { tenantId: true } } } });
+    UsersService.assertReachable(caller, reach);
 
     if (callerRole !== 'System Admin' && existing.role?.name === 'System Admin') {
       throw new ForbiddenException({ code: 'USER.SYSTEM_ADMIN_ONLY_EDIT', message: 'Only System Admins can edit System Admin users' });
@@ -578,44 +673,66 @@ export class UsersService {
     if (updateData.dateOfBirth) updateData.dateOfBirth = new Date(updateData.dateOfBirth);
     if (updateData.startDate) updateData.startDate = new Date(updateData.startDate);
 
-    // If admin is moving the user out of ACTIVE, terminate every live session:
-    // null the refresh token so it can never be exchanged again. The JWT
-    // strategy already re-checks user.status on every request, so any
-    // outstanding access tokens are rejected on the next API call.
-    const statusChangedToNonActive =
-      updateData.status !== undefined
-      && updateData.status !== 'ACTIVE'
-      && existing.status !== updateData.status;
-    if (statusChangedToNonActive) {
-      updateData.refreshToken = null;
-    }
+    // Phase 7A-RBAC (REV-082): a change of status, role or agency can take
+    // tenant administration away from the user → the D-01 invariant applies.
+    const guardAdministration = UsersService.AUTHORITY_FIELDS.some((f) => updateData[f] !== undefined);
 
-    const user = await this.prisma.user.update({
-      where: { id },
-      data: updateData,
-      include: { role: { select: { id: true, name: true } }, agency: { select: { id: true, name: true } } },
-    });
+    return this.inUserAccountTx(id, caller, UsersService.UPDATE_REQUIREMENT, guardAdministration, async (tx, current, verifyAdministration) => {
+      if (callerRole !== 'System Admin' && current.role?.name === 'System Admin') {
+        throw new ForbiddenException({ code: 'USER.SYSTEM_ADMIN_ONLY_EDIT', message: 'Only System Admins can edit System Admin users' });
+      }
+      // Agency reassignment stays inside the caller's company (platform callers: any company).
+      if (updateData.agencyId !== undefined && updateData.agencyId !== null && updateData.agencyId !== current.agencyId) {
+        const agencies: Array<{ id: string; tenantId: string | null }> = await tx.$queryRaw(Prisma.sql`
+          SELECT g."id" AS "id", g."tenantId" AS "tenantId" FROM "agencies" g
+           WHERE g."id" = ${String(updateData.agencyId)} AND g."deletedAt" IS NULL FOR SHARE`); // @tenant-reviewed: phase7a-rbac REV-082 agency reassignment scope
+        if (!agencies[0]) throw new NotFoundException({ code: 'AGENCY.NOT_FOUND', message: 'Agency not found' });
+        if (!canReachTenantRecord(caller, agencies[0].tenantId)) {
+          throw new ForbiddenException({ code: 'AGENCY.CROSS_TENANT', message: 'The agency belongs to another tenant' });
+        }
+      }
 
-    await this.auditLog.log({
-      userId: actorId,
-      action: 'UPDATE',
-      entity: 'User',
-      entityId: id,
-      changes: updateData,
-    });
+      // If admin is moving the user out of ACTIVE, terminate every live session:
+      // null the refresh token so it can never be exchanged again. The JWT
+      // strategy already re-checks user.status on every request, so any
+      // outstanding access tokens are rejected on the next API call.
+      const statusChangedToNonActive =
+        updateData.status !== undefined
+        && updateData.status !== 'ACTIVE'
+        && current.status !== updateData.status;
+      if (statusChangedToNonActive) {
+        updateData.refreshToken = null;
+      }
 
-    if (statusChangedToNonActive) {
-      await this.auditLog.log({
+      const user = await tx.user.update({
+        where: { id },
+        data: updateData,
+        include: { role: { select: { id: true, name: true } }, agency: { select: { id: true, name: true } } },
+      });
+
+      await verifyAdministration();
+
+      await this.auditLog.logInTx(tx, {
         userId: actorId,
-        action: 'SESSIONS_TERMINATED',
+        action: 'UPDATE',
         entity: 'User',
         entityId: id,
-        changes: { reason: `Status changed to ${updateData.status}`, previousStatus: existing.status },
+        changes: updateData,
       });
-    }
 
-    const { passwordHash, refreshToken, ...result } = user as any;
-    return result;
+      if (statusChangedToNonActive) {
+        await this.auditLog.logInTx(tx, {
+          userId: actorId,
+          action: 'SESSIONS_TERMINATED',
+          entity: 'User',
+          entityId: id,
+          changes: { reason: `Status changed to ${updateData.status}`, previousStatus: current.status },
+        });
+      }
+
+      const { passwordHash, refreshToken, ...result } = user as any;
+      return result;
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -916,8 +1033,13 @@ export class UsersService {
   // ---------------------------------------------------------------------------
   // Remove (soft delete)
   // ---------------------------------------------------------------------------
-  async remove(id: string, callerRole?: string, actorId?: string, callerAgencyIsSystem?: boolean) {
+  async remove(id: string, caller: NewUserCaller) {
+    const callerRole = caller?.role ?? undefined;
+    const callerAgencyIsSystem = caller?.agencyIsSystem;
+    const actorId = caller?.id ?? undefined;
     const existing = await this.findOne(id, callerRole);
+    const reach = await this.prisma.user.findFirst({ where: { id, deletedAt: null }, select: { agency: { select: { tenantId: true } } } });
+    UsersService.assertReachable(caller, reach);
 
     if (callerRole !== 'System Admin' && existing.role?.name === 'System Admin') {
       throw new ForbiddenException({ code: 'USER.SYSTEM_ADMIN_ONLY_DELETE', message: 'Only System Admins can delete System Admin users' });
@@ -937,17 +1059,20 @@ export class UsersService {
       }
     }
 
-    await this.prisma.user.update({ where: { id }, data: { deletedAt: new Date(), deletedBy: actorId ?? null } });
-
-    await this.auditLog.log({
-      userId: actorId,
-      action: 'DELETE',
-      entity: 'User',
-      entityId: id,
-      changes: { email: existing.email },
+    // Phase 7A-RBAC (REV-082): a soft deletion takes administration away in
+    // every tenant the user administers → the D-01 invariant applies.
+    return this.inUserAccountTx(id, caller, UsersService.DELETE_REQUIREMENT, true, async (tx, current, verifyAdministration) => {
+      await tx.user.update({ where: { id }, data: { deletedAt: new Date(), deletedBy: actorId ?? null } });
+      await verifyAdministration();
+      await this.auditLog.logInTx(tx, {
+        userId: actorId,
+        action: 'DELETE',
+        entity: 'User',
+        entityId: id,
+        changes: { email: current.email },
+      });
+      return { message: 'User deleted successfully' };
     });
-
-    return { message: 'User deleted successfully' };
   }
 
   // ---------------------------------------------------------------------------

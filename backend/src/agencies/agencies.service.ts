@@ -12,6 +12,8 @@ import { UpdateAgencyDto } from './dto/update-agency.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { PaginatedResponse } from '../common/dto/pagination-response.dto';
 import { canReachTenantRecord } from '../auth/tenant-authority';
+import { RevalidationCaller, revalidateActorInTx } from '../auth/actor-revalidation';
+import { TENANT_ADMIN_CAPABILITY, keepTenantAdministrators, lockTenantMembers } from '../tenants/tenant-admin-invariant';
 
 /**
  * Phase 2.35 — Agencies reads-first TenantPrisma pilot.
@@ -531,11 +533,40 @@ export class AgenciesService {
     });
   }
 
+  /**
+   * Phase 7A-RBAC (REV-082): an agency override of `tenants:manage-members`
+   * changes the administration of every home-role user of the agency, so it
+   * is a D-01 change of the agency's tenant: one transaction holding that
+   * tenant's membership lock, the actor re-validated (System Admin AND
+   * agencies:manage-permissions, current grants), the override written, the
+   * last-administrator invariant re-evaluated, the audit row written with tx.
+   * Overrides of any other permission keep their existing path.
+   */
+  private static readonly OVERRIDE_REQUIREMENT = { roles: ['System Admin'], permissions: ['agencies:manage-permissions'] } as const;
+
+  private async inAdministrationOverrideTx<T>(
+    agencyId: string,
+    caller: RevalidationCaller | undefined,
+    fn: (tx: any) => Promise<T>,
+  ): Promise<T> {
+    const agency = await this.legacyPrisma.agency.findFirst({ where: { id: agencyId, deletedAt: null }, select: { tenantId: true } }); // @tenant-reviewed: phase7a-rbac REV-082 override lock set (parent agency gated above)
+    if (!agency) throw new NotFoundException(`Agency ${agencyId} not found`);
+    const tenantIds = agency.tenantId ? [agency.tenantId] : [];
+    return (this.legacyPrisma as any).$transaction(async (tx: any) => {
+      await lockTenantMembers(tx, tenantIds);
+      await revalidateActorInTx(tx, caller, { requirement: AgenciesService.OVERRIDE_REQUIREMENT });
+      const locked = await tx.agency.findFirst({ where: { id: agencyId, deletedAt: null }, select: { tenantId: true } }); // @tenant-reviewed: phase7a-rbac REV-082 override re-read under lock
+      if (!locked || (locked.tenantId ?? null) !== (agency.tenantId ?? null)) throw new NotFoundException(`Agency ${agencyId} not found`);
+      return keepTenantAdministrators(tx, tenantIds, () => fn(tx));
+    }, { timeout: 20000 });
+  }
+
   async setPermissionOverride(
     agencyId: string,
     permission: unknown,
     allow: unknown,
     actorId?: string,
+    caller?: RevalidationCaller,
   ) {
     // Phase 7A (E3): `allow` must be a boolean (missing => the row was created
     // with the DB default `true` while the audit said REVOKE) and the
@@ -546,21 +577,47 @@ export class AgenciesService {
       throw new BadRequestException({ code: 'VALIDATION.ENUM_INVALID', message: 'Unknown permission', params: { field: 'permission' } });
     }
     await this.findOne(agencyId);
+    const audit = {
+      userId: actorId, action: allow ? 'AGENCY_PERMISSION_GRANT' : 'AGENCY_PERMISSION_REVOKE',
+      entity: 'Agency', entityId: agencyId, changes: { permission, allow },
+    };
+    if (permission === TENANT_ADMIN_CAPABILITY) {
+      return this.inAdministrationOverrideTx(agencyId, caller, async (tx) => {
+        const record = await tx.agencyPermissionOverride.upsert({ // @tenant-reviewed: phase236-permission-gate (parent agency gated above)
+          where:  { agencyId_permission: { agencyId, permission: permission as string } },
+          create: { agencyId, permission: permission as string, allow: allow as boolean },
+          update: { allow: allow as boolean },
+        });
+        // @tenant-reviewed: phase236-audit-log-pilot
+        await this.tenantAuditLog.writeInTx(tx, audit);
+        return record;
+      });
+    }
     const record = await this.legacyPrisma.agencyPermissionOverride.upsert({ // @tenant-reviewed: phase236-permission-gate (parent agency gated above)
       where:  { agencyId_permission: { agencyId, permission: permission as string } },
       create: { agencyId, permission: permission as string, allow: allow as boolean },
       update: { allow: allow as boolean },
     });
     // @tenant-reviewed: phase236-audit-log-pilot
-    await this.tenantAuditLog.write({
-      userId: actorId, action: allow ? 'AGENCY_PERMISSION_GRANT' : 'AGENCY_PERMISSION_REVOKE',
-      entity: 'Agency', entityId: agencyId, changes: { permission, allow },
-    });
+    await this.tenantAuditLog.write(audit);
     return record;
   }
 
-  async removePermissionOverride(agencyId: string, permission: string, actorId?: string) {
+  async removePermissionOverride(agencyId: string, permission: string, actorId?: string, caller?: RevalidationCaller) {
     await this.findOne(agencyId);
+    const audit = {
+      userId: actorId, action: 'AGENCY_PERMISSION_OVERRIDE_REMOVED',
+      entity: 'Agency', entityId: agencyId, changes: { permission },
+    };
+    if (permission === TENANT_ADMIN_CAPABILITY) {
+      await this.inAdministrationOverrideTx(agencyId, caller, async (tx) => {
+        const n = await tx.agencyPermissionOverride.deleteMany({ where: { agencyId, permission } }); // @tenant-reviewed: phase236-permission-gate
+        if (!n.count) throw new NotFoundException('Permission override not found');
+        // @tenant-reviewed: phase236-audit-log-pilot
+        await this.tenantAuditLog.writeInTx(tx, audit);
+      });
+      return { message: 'Permission override removed' };
+    }
     try {
       await this.legacyPrisma.agencyPermissionOverride.delete({ // @tenant-reviewed: phase236-permission-gate
         where: { agencyId_permission: { agencyId, permission } },
@@ -569,10 +626,7 @@ export class AgenciesService {
       throw new NotFoundException('Permission override not found');
     }
     // @tenant-reviewed: phase236-audit-log-pilot
-    await this.tenantAuditLog.write({
-      userId: actorId, action: 'AGENCY_PERMISSION_OVERRIDE_REMOVED',
-      entity: 'Agency', entityId: agencyId, changes: { permission },
-    });
+    await this.tenantAuditLog.write(audit);
     return { message: 'Permission override removed' };
   }
 

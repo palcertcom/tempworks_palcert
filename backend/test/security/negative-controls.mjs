@@ -397,7 +397,8 @@ export const CONTROLS = [
     mutation: 'the membership routes and their in-transaction requirement use users:read',
     edits: [
       { file: 'tenants/tenant-members.controller.js', find: '(0, require_permission_decorator_1.RequirePermission)(\'tenants:manage-members\'),', replace: '(0, require_permission_decorator_1.RequirePermission)(\'users:read\'),' },
-      { file: 'tenants/tenants.service.js', find: 'TenantsService.MEMBERS_REQUIREMENT = { roles: [\'System Admin\'], permissions: [\'tenants:manage-members\'] };', replace: 'TenantsService.MEMBERS_REQUIREMENT = { roles: [\'System Admin\'], permissions: [\'users:read\'] };' },
+      // REV-082: the requirement is the canonical TENANT_ADMIN_REQUIREMENT (tenant-admin-invariant.ts); the mutation replaces it in the membership service only.
+      { file: 'tenants/tenants.service.js', find: 'TenantsService.MEMBERS_REQUIREMENT = tenant_admin_invariant_1.TENANT_ADMIN_REQUIREMENT;', replace: 'TenantsService.MEMBERS_REQUIREMENT = { roles: [\'System Admin\'], permissions: [\'users:read\'] };' },
     ],
     files: ['66-phase7a-rbac-members.test.mjs'],
     expect: ['P7AR-D01-NO-PERMISSION-01'],
@@ -406,7 +407,8 @@ export const CONTROLS = [
     id: 'NC-36', priority: 'last administrator under concurrency',
     gate: 'two concurrent removals cannot leave a tenant without an active administrator: the tenant-membership advisory lock serializes them (D-01)',
     mutation: 'the exclusive tenant-membership lock is a shared lock (no serialization)',
-    edits: [{ file: 'tenants/tenants.service.js', find: 'SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))', replace: 'SELECT pg_advisory_xact_lock_shared(hashtextextended(${lockKey}, 0))' }],
+    // REV-082: the lock lives in the canonical module (tenant-admin-invariant.ts), shared by membership and user-account changes.
+    edits: [{ file: 'tenants/tenant-admin-invariant.js', find: 'SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))', replace: 'SELECT pg_advisory_xact_lock_shared(hashtextextended(${lockKey}, 0))' }],
     files: ['66-phase7a-rbac-members.test.mjs'],
     expect: ['P7AR-D01-CONCURRENT-01'],
   },
@@ -476,6 +478,23 @@ export const CONTROLS = [
     edits: [{ file: 'applicants/applicant-tenant.interceptor.js', find: 'if (rec && !allowed.includes(', replace: 'if (false && rec && !allowed.includes(' }],
     files: ['69-phase7a-rbac-final-matrix.test.mjs'],
     expect: ['P7AR-APPLICANT-TENANT-01'],
+  },
+  // ── Phase 7A-RBAC REV-082: last administrator through /users/:id ─────────
+  {
+    id: 'NC-46', priority: 'last administrator via user administration',
+    gate: 'deactivating, soft-deleting or changing the role / agency of a user can never remove the last active administrator of any tenant it administers (D-01 completed by REV-082)',
+    mutation: 'the user-account transaction skips the last-administrator re-evaluation (update and soft delete)',
+    edits: [{ file: 'users/users.service.js', find: 'await verifyAdministration();', replace: 'void verifyAdministration;', count: 2 }],
+    files: ['71-phase7a-rbac-rev082-last-admin.test.mjs'],
+    expect: ['P7AR-REV082-DEACTIVATE-LAST-01', 'P7AR-REV082-DELETE-LAST-01', 'P7AR-REV082-ROLE-LAST-01', 'P7AR-REV082-MULTI-TENANT-01'],
+  },
+  {
+    id: 'NC-47', priority: 'last administrator via user administration under concurrency',
+    gate: 'a user-account change that can remove an administrator takes the D-01 membership lock of every related tenant, so it serializes with membership changes and other account changes (REV-082)',
+    mutation: 'the user-account transaction takes no tenant-membership lock',
+    edits: [{ file: 'users/users.service.js', find: 'const locked = guardAdministration ? await (0, tenant_admin_invariant_1.lockTenantMembers)(tx, lockHint) : [];', replace: 'const locked = guardAdministration ? lockHint : [];' }],
+    files: ['71-phase7a-rbac-rev082-last-admin.test.mjs'],
+    expect: ['P7AR-REV082-CONCURRENT-MEMBERSHIP-01', 'P7AR-REV082-CONCURRENT-USERS-01'],
   },
 ];
 

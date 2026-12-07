@@ -6,6 +6,7 @@ import { CreateRoleDto } from './dto/create-role.dto';
 import { guardString, guardStringArray, guardObject } from '../common/validation/body-guards';
 import { RevalidationCaller, revalidateActorInTx } from '../auth/actor-revalidation';
 import { PlatformLevel } from '../auth/tenant-authority';
+import { TENANT_ADMIN_CAPABILITY, activeTenantsWithoutAdministrator } from '../tenants/tenant-admin-invariant';
 
 /** Shared with prisma/permissions/permission-core.cjs (ROLE_PERMISSION_LOCK_KEY). */
 export const ROLE_PERMISSION_LOCK_KEY = 'tempworks:role-permissions';
@@ -155,12 +156,21 @@ export class RolesService {
       const roleName = dto.name ?? locked[0].name;
       let granted: { id: string; name: string }[] = [];
       let revoked: { id: string; name: string }[] = [];
+      let withoutAdminBefore: string[] | null = null;
       if (uniquePermissionIds !== undefined) {
         const current = await tx.rolePermission.findMany({ where: { roleId: id }, select: { permissionId: true, permission: { select: { name: true } } } }); // @tenant-reviewed: phase26-pilot-accessor
         const held = new Set(current.map((c) => c.permissionId));
         const target = new Set(uniquePermissionIds);
         revoked = current.filter((c) => !target.has(c.permissionId)).map((c) => ({ id: c.permissionId, name: c.permission.name }));
         const toGrant = uniquePermissionIds.filter((pid) => !held.has(pid));
+        // Phase 7A-RBAC (REV-082 §4): a revocation of tenants:manage-members
+        // is global (every tenant whose administrators hold it through this
+        // role). It is NOT refused or reverted here — whether a deliberate
+        // global revocation may leave a company without an administrator is
+        // a pending product-owner decision — but its impact is computed with
+        // the canonical D-01 definition in this transaction and recorded in
+        // the audit row (tenants left without an administrator).
+        if (revoked.some((r) => r.name === TENANT_ADMIN_CAPABILITY)) withoutAdminBefore = await activeTenantsWithoutAdministrator(tx);
         if (revoked.length) {
           await tx.rolePermission.deleteMany({ where: { roleId: id, permissionId: { in: revoked.map((r) => r.id) } } }); // @tenant-reviewed: phase26-pilot-accessor
         }
@@ -178,6 +188,9 @@ export class RolesService {
           });
         }
       }
+      const administrationImpact = withoutAdminBefore
+        ? { tenantsLeftWithoutAdministrator: (await activeTenantsWithoutAdministrator(tx)).filter((t) => !withoutAdminBefore!.includes(t)) }
+        : undefined;
       const updated = await tx.role.update({ // @tenant-reviewed: phase26-pilot-accessor
         where: { id },
         data: { name: dto.name, description: dto.description },
@@ -193,6 +206,7 @@ export class RolesService {
           permissionsUpdated: uniquePermissionIds !== undefined,
           granted: granted.map((p) => p.name).sort(),
           revoked: revoked.map((p) => p.name).sort(),
+          ...(administrationImpact ? { administrationImpact } : {}),
         },
       });
       return updated;

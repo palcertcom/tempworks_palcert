@@ -25,6 +25,7 @@ export const PROFILE_B_SHARED = Object.freeze([
   '66-phase7a-rbac-members.test.mjs',
   '67-phase7a-rbac-user-creation.test.mjs',
   '69-phase7a-rbac-final-matrix.test.mjs',
+  '71-phase7a-rbac-rev082-last-admin.test.mjs',
 ]);
 
 export function parseProfile(argv) {

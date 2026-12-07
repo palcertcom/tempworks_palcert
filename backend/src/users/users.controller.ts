@@ -136,7 +136,7 @@ export class UsersController {
       '— the service enforces the approval + allowManagerEdit override gate.',
   })
   update(@Param('id') id: string, @Body() dto: UpdateUserDto, @CurrentUser() caller: any) {
-    return this.usersService.update(id, dto, caller?.role, caller?.id, caller?.agencyIsSystem);
+    return this.usersService.update(id, dto, newUserCaller(caller));
   }
 
   // Phase 3.11/3.14 bootstrap — System Admin / existing PlatformAdmin can set
@@ -162,7 +162,7 @@ export class UsersController {
       '— the service enforces the approval + allowManagerDelete override gate.',
   })
   remove(@Param('id') id: string, @CurrentUser() caller: any) {
-    return this.usersService.remove(id, caller?.role, caller?.id, caller?.agencyIsSystem);
+    return this.usersService.remove(id, newUserCaller(caller));
   }
 
   // ── Photo upload ──────────────────────────────────────────────────────────────
