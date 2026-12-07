@@ -14,7 +14,7 @@ The consolidated production runbook is `95`. It populates the Phase 7B items fro
 - operator host access;
 - permission compatibility on the real grants.
 
-All five are resolved through `95` Gates A and B.
+All five are resolved through `95` Gates A and B. The cutover is Gate C (`95` §4, §15).
 
 ## 0A. PD-REV082-01 and Phase 7B update (2026-12-07; `87` – `94`) — supersedes the rows named below
 

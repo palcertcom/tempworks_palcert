@@ -442,7 +442,8 @@ No production connection was opened. No deployment, migration, backfill, permiss
 | Runbook | One consolidated, executable deployment runbook reusing `69`, `70`, `74`, `75`, `76`, `82`, `89` – `94` | `95` | PREPARED (nothing executed) |
 | Production evidence | Product-owner panel and log evidence (2026-12-07) applied to the 36 Phase 7B items | `95` §2, §6.1 | Items 1, 2, 4, 5, 8, 9, 22, 34 PARTIALLY_VERIFIED or VERIFIED; findings F-95-01 – F-95-10 |
 | Strategy | Parallel-database cutover (B): migrations on a local copy of the frozen T0 dump with the unchanged local-only tools; `defaultdb` kept untouched | `95` §3 | Recommended; PD-95-1 pending |
-| Gates | A (phone checks M-01 – M-10), B (isolated rehearsal and DB trusted sources), C (cutover), D (follow-ups) | `95` §4 | Pending |
+| Gates | A (read-only phone checks M-01 – M-10), B (isolated production-derived rehearsal only), C (cutover, items C-1 – C-10, including the live Trusted Sources change) | `95` §4 | Pending |
+| Revision 2 | Ten review corrections: `defaultdb` preserved; storage backup required; strict TLS rehearsed and enabled before GO; GO before the backend starts; no lossless-rollback claim; explicit administrator decisions; logical vs target-specific change-set approval; Trusted Sources separated from Gate B; local-only safeguards kept; mobile-console host procedure; short execution checklist (§15) | `95` | PREPARED (documentation only) |
 | Next action | Product owner: M-01 – M-10 and a yes/no on Gate B | `95` §14 item 15 | Pending |
 
 No production setting, credential, grant, migration, backup, restore, storage ACL or CDN was touched. PR #1 stays open, draft and unmerged.
@@ -566,3 +567,4 @@ No production setting, credential, grant, migration, backup, restore, storage AC
 | 2026-12-07 | `5157fbd` | Phase 7B operator-side read-only assessment toolkit (`scripts/operations/phase7b-readonly/`); synthetic verification in the release gate |
 | 2026-12-07 | docs commit | Toolkit evidence `evidence/phase7b-toolkit/` (synthetic); docs `89` §4 / §5 / §7, `74`, `94`, PROGRESS |
 | 2026-12-07 | docs commit | Final production deployment runbook `95` (preparation only); pointers in `76`, `75`; PROGRESS |
+| 2026-12-07 | docs commit | `95` revision 2: ten review corrections and the short execution checklist |

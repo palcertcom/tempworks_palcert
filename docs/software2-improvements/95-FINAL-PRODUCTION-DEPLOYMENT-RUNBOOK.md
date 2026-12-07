@@ -25,6 +25,23 @@ This is the **single consolidated runbook** for the production release. It reuse
 
 ---
 
+**Revision 2 (2026-12-07): independent review of the runbook.** Strategy B (parallel database, `tempworks_r1`) is provisionally accepted, subject to the rehearsal and explicit operational authorization. Ten targeted corrections were made, documentation only. CI on `d928ec6` was green and is reused; no engineering work was repeated.
+
+| # | Correction | Where |
+|---|---|---|
+| 1 | `defaultdb` is preserved without modification and is never deleted automatically | §3, §5 PD-95-7, §12 |
+| 2 | A recoverable backup of documents and uploads (or a verified equivalent) is required before cutover | §7, §12 S-04 / S-10, §13 |
+| 3 | Strict TLS and the CA configuration are rehearsed and enabled before users are admitted. Any insecure exception needs explicit approval. | §8 R-T, §11 rows 2 – 3, 16, §12 |
+| 4 | No user write, background job, notification or storage mutation can happen before the final GO. GO is decided **before** the production backend starts. | §12 |
+| 5 | No claim of lossless rollback after GO. Roll-forward is preferred. | §12.3 |
+| 6 | Companies without authorized administrators are reported and need an explicit decision before cutover | §5 PD-95-4, §10 |
+| 7 | Approval of the logical entries is separated from the target-specific checksum of the change set drafted on the frozen state | §10 |
+| 8 | Rehearsal authorization (Gate B) does not include the live database's Trusted Sources. That change is a separate line of Gate C. | §4, §11 row 22 |
+| 9 | Every local-only safeguard is preserved; no tool production mode is proposed | §3, §9.6 |
+| 10 | The rehearsal host is operable from a mobile browser console, with no credential in chat | §8.1 |
+
+---
+
 ## 1. Release identity
 
 | Fact | Value | Marker |
@@ -48,9 +65,9 @@ Both are explained by the verified backend identity above. The reviewer records 
 
 | Id | Finding | Consequence for this runbook |
 |---|---|---|
-| F-95-01 | The database accepts connections from **all sources**: no trusted sources are configured | Restrict it to the backend app and the operator host (§11 row 22). The change must not interrupt the app, administration or backups. |
+| F-95-01 | The database accepts connections from **all sources**: no trusted sources are configured | Restrict it to the backend app and the operator host (§11 row 22), as its own Gate C item (C-2), never as part of the rehearsal. The change must not interrupt the app, administration or backups. |
 | F-95-02 | `NODE_ENV=development` | Set `production` in the cutover (§11 row 1) |
-| F-95-03 | `NODE_TLS_REJECT_UNAUTHORIZED=0`. The deploy log shows Node's warning. | A staged TLS transition (§11 rows 2 – 3). It is not combined with the cutover. |
+| F-95-03 | `NODE_TLS_REJECT_UNAUTHORIZED=0`. The deploy log shows Node's warning. | Strict TLS (`verify-full` with the cluster CA, no global exception) is rehearsed (R-T), pre-checked on the live cluster (S-04) and **enabled before GO and before users are admitted** (S-19, §11 rows 2 – 3, 16). Any temporary insecure exception needs explicit approval (PD-95-10). |
 | F-95-04 | The deployed start sequence runs `prisma migrate deploy` (13 local migrations, "No pending migrations"). The deployed code also runs 211 startup SQL statements on every boot (`69` §1, L-1). | **The old image must never start against an upgraded database** (§12.2). Its history and catalogue still need reconciliation (§9). |
 | F-95-05 | The only database user shown is `doadmin`. No read-only account exists. The application's database role is not shown: `DATABASE_URL` is encrypted. | The read-only assessment runs on a **restored copy** (§8), so no new production credential is needed for it. Narrowing the app role (P-90-2) is a follow-up. |
 | F-95-06 | Two backend instances. The throttler is in memory, and the release code sets no `trust proxy`. | BD-44 FINDING (`93` §3). This is unchanged by the release and pending a decision. |
@@ -75,50 +92,53 @@ Both are explained by the verified backend identity above. The reviewer records 
 7. **Connection budget.** The release creates one pool per instance (`PG_POOL_MAX` default 5) plus one short-lived readiness connection at start. Two instances use about 12 connections, plus at most 3 operator sessions, which is within the limit of 22. No change is needed.
 8. **No health endpoint exists.** Health is shown by the App Platform deployment state together with the readiness log line `Schema ready: <n> migrations verified, <m> tables checked (read-only).`
 
-## 3. The chosen cutover strategy: parallel-database cutover
+## 3. The chosen cutover strategy: parallel-database cutover (provisionally accepted)
 
-Two strategies were compared:
+| | **B. Parallel-database cutover (accepted, subject to rehearsal)** |
+|---|---|
+| Where migrations and permission changes run | on a **local loopback copy** of the frozen production dump on the operator host, with `release-migrate.mjs` and `permission-admin.mjs` exactly as they are |
+| Tool changes | **none.** Every local-only safeguard stays in force: `--local-only`; refusal of `NODE_ENV=production`; loopback host and loopback server; disposable database names; release SHA equal to HEAD with unmodified files; advisory locks; checksums; the preflight re-check. |
+| Production database `defaultdb` | **preserved unmodified from T0.** It is never migrated, never written by the cutover, and **never deleted automatically**. Deleting it at any time needs a separate, explicit decision (PD-95-7). It is written again only if the product owner decides to resume the old service on it (§12.3). |
+| New database | `tempworks_r1` on the same cluster, loaded from the upgraded copy |
+| Abort before GO | the old app on the untouched `defaultdb`. No restore and no data loss. |
+| Downtime | dump + local restore + migrate + dump + load, measured in the rehearsal. Data is under 1 GiB (disk 7 – 8 % of 10 GiB). |
+| Rehearsal equals cutover | yes: the cutover repeats the rehearsal on a fresh frozen dump |
 
-| | **A. In-place upgrade** (`69` §6 default) | **B. Parallel-database cutover (recommended)** |
-|---|---|---|
-| Where migrations run | on the production database `defaultdb` | on a **local loopback copy** of the frozen production dump, on the operator host |
-| Tool changes needed | **yes**: a production execution mode for `release-migrate` and `permission-admin` (design OPS-EXEC-01, §9.6). Implementation, review and tests are needed under a separate authorization. | **none**. The existing local-only guards are used exactly as designed and are not weakened or bypassed. |
-| Production database during the window | modified in place | `defaultdb` is **left untouched**. The upgraded copy is loaded into a **new database** (`tempworks_r1`) on the same cluster. |
-| Abort before go-live | restore the T0 backup (DB recovery) | point back to the untouched `defaultdb` and restart the old app. **No restore and no data loss.** |
-| Downtime | shorter (migrations only) | longer: dump + local restore + migrate + dump + load. The size is measured in the rehearsal. The data is under 1 GiB (disk 7 – 8 % of 10 GiB). |
-| Rehearsal equals cutover | partly | **yes**: the cutover repeats the rehearsal on a fresh frozen dump |
+**Strategy A (in place)** is **not** part of this plan. It would require a production execution mode in the release tools, which would be a separately authorized tool change, and no such change is proposed.
 
-**Recommendation: B.** It needs no new code, keeps the original database intact as the safest rollback target, and makes the rehearsal an exact dress run.
-- **Choose A only if** the rehearsal shows the B timings exceed the agreed downtime. A also requires OPS-EXEC-01 to be authorized and implemented first.
-- **Forbidden in both:**
-  - an SSH tunnel or port-forward that makes the production database look like loopback;
-  - `--allow-db` misuse;
-  - any local edit of the tool guards.
+**Forbidden:**
+- an SSH tunnel or port-forward that makes the production database look like loopback;
+- `--allow-db` with a production name;
+- running any tool with a production URL;
+- any local edit of the tools or their guards;
+- `prisma db push` / `migrate deploy` / `migrate resolve`;
+- `db:sync-permissions` (except the read-only report);
+- `prisma db seed`.
 
-## 4. Approval gates (four)
+## 4. Approval gates (three)
 
 | Gate | What the product owner approves | Executes | Changes production? |
 |---|---|---|---|
-| **A — Panel facts and decisions** | Nothing new. Ten read-only phone checks (M-01 – M-10, §6.3), under P7B-READ-ONLY, plus the decisions in §5 | Product owner, on a phone, about 15 minutes | no |
-| **B — Isolated rehearsal and network restriction** | (1) a temporary **rehearsal host** (a DigitalOcean droplet, FRA1, operated from the browser console) with read-only access to the repository; (2) a **copy** of the production database made from the provider's backup into a temporary cluster, then dumped to the host's local PostgreSQL; (3) §8 run on that copy; (4) the DB **trusted-sources** restriction (F-95-01). Everything temporary is destroyed afterwards. | Operator (the product owner from the phone's browser console, or a delegate with a computer) | only the trusted-sources rule; everything else is isolated |
-| **C — Cutover** | the window; the freeze; the T0 backup; the upgrade; the change sets (by checksum); the configuration of §11; deploying backend and frontend; making the RC the deployed source; the go / no-go criteria; who may decide rollback | Operator plus product owner | yes |
-| **D — Follow-ups** (later, each small) | TLS stage 2, scheduled backups, SEC-16 conversion, CDN, BD-44, retiring `defaultdb` | — | yes, separately |
+| **A — Read-only panel checks** | Nothing new: ten read-only phone checks (M-01 – M-10, §6.3) under P7B-READ-ONLY. Answers are recorded as names and yes/no only. | Product owner, on a phone, about 15 minutes | no |
+| **B — Isolated production-derived rehearsal** | Each of these is created only for the rehearsal and **destroyed afterwards**: (1) a temporary **rehearsal host** (a DigitalOcean droplet, FRA1, operated from the browser console, §8.1); (2) a read-only **deploy key** on the repository; (3) a temporary **copy cluster** made from the provider's newest backup of tempworks-db, whose trusted sources are limited to the rehearsal host; (4) §8 run on that copy. **Not included:** any change to the live database, its Trusted Sources, the app, the bucket or any production credential. | Operator: the product owner through the phone's browser console, or a delegate with a computer | **no** |
+| **C — Production cutover** | Separately itemized:<br>C-1 the window;<br>C-2 the live DB **Trusted Sources** change (§11 row 22);<br>C-3 the storage-backup key and the private backup bucket;<br>C-4 the pre-window secrets and the spec backup;<br>C-5 the freeze, the T0 full backup, the upgrade and the load into `tempworks_r1`;<br>C-6 the approved logical change-set entries and the administrator decisions;<br>C-7 the configuration of §11;<br>C-8 the GO criteria and who decides GO;<br>C-9 making the RC the deployed source, and the backend and frontend deploy;<br>C-10 who may decide recovery after GO. | Operator plus product owner | yes |
 
-Merging PR #1, changing `main`, and any production change happen only under **Gate C** (and D).
+Merging PR #1, changing `main`, and every production change happen only under **Gate C**. Later items (§13 POST_DEPLOYMENT_FOLLOW_UP) are each authorized separately afterwards and are not part of these gates.
 
 ## 5. Decisions needed (pending, not converted into approvals)
 
-| Id | Decision | Recommendation | Blocks |
+| Id | Decision | Recommendation | Needed by |
 |---|---|---|---|
-| PD-95-1 | Strategy B (parallel database) or A (in-place, requires OPS-EXEC-01) | B | Gate C |
-| PD-95-2 | Holders of `finance:bulk-create` and `attendance:lock` (CS-T5, `91` §4) | name the roles or the users. "None" is valid: the functions then stay refused. | CS-T5 only; not the release |
-| PD-95-3 | Which CS-T1 – CS-T4 templates apply at cutover | all four, as reviewed on the rehearsal copy. CS-T3 removes six Read Only permissions: review the holders first. | the functions they unlock |
-| PD-95-4 | Companies without an administrator after CS-T1 (`88`, PD-REV082-01 recovery) | accept as a recorded existing deficiency at cutover, then fix by a named-holder change set | no |
-| PD-95-5 | BD-02 values: `TENANT_LOGIN_REQUIRED`, `TENANT_SAFE_REPORTS_ENABLED`, `TENANT_PRISMA_PILOT_*`, `PLATFORM_ADMIN_HTTP_ENABLED`, `AUDIT_LOG_GLOBAL_READ_ENABLED` | **keep the current effective values** (M-03). The decision itself stays BD-02. | no |
-| PD-95-6 | Emergency return to the pre-release production state after go-live. This means the old build on the old database, which loses post-go-live writes unless they are re-entered, and the old build is the vulnerable path of `18` §5. | approve it in advance as **emergency-only**, by the product owner with a named security sign-off. The default stays roll-forward. | the rollback text of Gate C |
-| PD-95-7 | Retention of `defaultdb` after go-live, kept unused as the frozen pre-release copy | keep 14 days, then drop under Gate D | no |
-| PD-95-8 | Rotate `JWT_SECRET` and `JWT_REFRESH_SECRET` at cutover. Every session ends anyway (`18` §2), so rotation costs nothing and removes the unknown about whether the current values pass the new validation. | rotate | no |
-| PD-95-9 | Off-host location and encryption of the T0 package (§7) | a new **private** bucket used only for backups. The archive is encrypted with `age` before upload, and the passphrase is held offline by the product owner. | Gate C |
+| PD-95-1 | Confirm strategy B after the rehearsal timings | B | Gate C |
+| PD-95-2 | Holders of `finance:bulk-create` and `attendance:lock` (CS-T5, `91` §4) | name the roles or users. "None" is valid: the functions then stay refused. | Gate C (C-6) |
+| PD-95-3 | Which CS-T1 – CS-T4 templates apply at cutover | all four, as reviewed on the rehearsal copy. CS-T3 removes six Read Only permissions: review the holders first. | Gate C (C-6) |
+| PD-95-4 | **Each active company without an authorized administrator**, after the CS-T1 projection on the rehearsal copy (R-6) and again on the frozen copy (S-15). The companies are reported by id and name, with no personal data. | an explicit per-company decision before cutover: (a) a named holder added by an approved change-set entry; (b) a membership assignment by the platform operator after GO; or (c) explicitly accepted as administrator-less for a stated reason. **Silent acceptance is not allowed.** | Gate C. **Cutover does not proceed while any such company is undecided.** |
+| PD-95-5 | BD-02 values: `TENANT_LOGIN_REQUIRED`, `TENANT_SAFE_REPORTS_ENABLED`, `TENANT_PRISMA_PILOT_*`, `PLATFORM_ADMIN_HTTP_ENABLED`, `AUDIT_LOG_GLOBAL_READ_ENABLED` | **keep the current effective values** (M-03). The decision itself stays BD-02. | Gate C (C-7) |
+| PD-95-6 | Emergency return to the pre-release state after GO (§12.3) | emergency-only, by the product owner with a named security sign-off (the old build is the vulnerable path of `18` §5), and only after the loss assessment of §12.3. The default is roll-forward. | Gate C (C-10) |
+| PD-95-7 | `defaultdb` after GO | **keep it, unmodified and unused, with no automatic deletion.** Any later deletion is a separate, explicit decision. | — |
+| PD-95-8 | Rotate `JWT_SECRET` and `JWT_REFRESH_SECRET` at cutover. Every session ends anyway (`18` §2). | rotate | Gate C (C-7) |
+| PD-95-9 | Location and encryption of the T0 package (§7) | a new **private** bucket used only for backups; the archive is `age`-encrypted before upload; the passphrase is held offline by the product owner | Gate C (C-3) |
+| PD-95-10 | A temporary insecure TLS exception, if strict verification of an external service fails (§11 row 2) | none. If one is needed, it is approved explicitly, time-limited and recorded. | at the time, before GO |
 | BD-02, BD-09, BD-44, D-04, D-06 | unchanged (`76` §4.3) | — | not the release |
 
 ## 6. The 36-item Phase 7B checklist, populated
@@ -189,6 +209,8 @@ Status values:
 | Tenant memberships and administrator availability | **yes** | toolkit Q-29 on the copy | terminal |
 | Historical data conflicts (items 13 – 18) | inform only. They are recorded, and no remediation is part of the release (G-O-05/07/08 stay separate). | toolkit on the copy | terminal |
 | Distinct document URL bases (to decide `STORAGE_LEGACY_PUBLIC_URLS`, `18` §9.2) | **yes** | one read-only SQL on the copy (§8 step R-7) | terminal |
+| Strict TLS against the provider's database certificates | **yes** | R-T on the copy cluster, then the S-04 pre-check on the live cluster | terminal |
+| Recoverable copy of documents and uploads | **yes** (before cutover) | the pre-window and T0 full packages (§7), with storage keys created in C-3 | terminal (Gate C) |
 | Storage ACL classification and CDN | no (needed for SEC-16 later) | toolkit `storage` step with a read-only Spaces key | terminal, later |
 
 **Why a terminal is indispensable.** `pg_dump`, `pg_restore`, `release-migrate`, `permission-admin` and the toolkit are command-line programs, and the panel has no equivalent for any of them. The minimum is **one Linux shell with network access to the database**. A DigitalOcean droplet opened through the panel's browser console provides that from a phone. A delegate's computer is equally acceptable.
@@ -212,10 +234,15 @@ This engineering session will **not** receive any credential, and CI stays synth
 
 ### 6.4 Indispensable actions (the consolidated list)
 
-1. Gate A: M-01 – M-10, and decisions PD-95-1, PD-95-3, PD-95-6, PD-95-8 and PD-95-9.
-2. Gate B: the rehearsal of §8. Its output gives items 3 – 7, 10 – 18 and 23 – 36, the timings, and the drafted change sets.
-3. Gate B: the trusted-sources restriction (F-95-01).
-4. Gate C: secrets in place (§11 rows 4 – 6); the cutover of §12.
+1. Gate A: M-01 – M-10.
+2. Gate B: the isolated rehearsal of §8. Its output gives:
+   - items 3 – 7, 10 – 18 and 23 – 36;
+   - the strict-TLS result;
+   - the timings;
+   - the logical change-set entries;
+   - the companies without an administrator.
+3. Decisions: PD-95-1 – PD-95-10, including every PD-95-4 company.
+4. Gate C: the items C-1 – C-10, including the live Trusted Sources change (C-2) and the storage backup (C-3); then the cutover of §12.
 
 Everything else in §13 is either a follow-up or optional.
 
@@ -225,67 +252,137 @@ Everything else in §13 is either a follow-up or optional.
 
 | Component | How it is captured | Integrity | Location | Restore procedure |
 |---|---|---|---|---|
-| Database at T0 (frozen) | `scripts/dr/backup.sh --kind database` on the operator host, against `defaultdb`, **after** the freeze (S-09) | `MANIFEST.json` plus `CHECKSUMS.sha256` (SHA-256 per file); `verify.sh` (checksums and `pg_restore --list`) | operator host (0600 / 0700), then an `age`-encrypted copy in the private backup bucket (PD-95-9) | `restore.sh <pkg> --target-url <url> --create-db --no-owner` into an **empty** database, then repoint `DATABASE_URL` |
-| Database, provider side | the provider's point-in-time restore at time **T0**: restore to a new cluster (if M-06 confirms it) | provider-managed | DigitalOcean | panel → Restore from backup → time T0 → new cluster → repoint |
-| The untouched `defaultdb` itself (strategy B) | not modified by the cutover | write counters W0 = W1 (S-09, S-18) | production cluster | point `DATABASE_URL` back to it |
-| Documents and uploads (Spaces) | **object manifest** at T0: count, total size and per-object size and ETag. Keys are stored only as SHA-256 hashes. A full mirror (`backup.sh --kind full`, `spaces-sync.mjs`) is **optional** before cutover, because the release does not modify or delete existing objects (purge acts only on queued deletes after a 24 h grace). It is **required before SEC-16**. | manifest checksum | operator host and backup bucket | not needed for the release. If a full mirror exists: `restore.sh … --storage-target-bucket` (RR-01 ACLs) |
-| App spec and configuration | App Spec download (M-10). Secrets appear only as `EV[…]` ciphertexts, which restore only within the same app. Plus a **variable-name list** with non-secret values. | file SHA-256 | product owner's phone storage and the backup bucket | re-apply the spec in the panel, then re-enter any changed secret |
-| Backend revision | `1a0280f` (deployed); RC `1ea5ed1` | Git | repository and deploy source | deploy the commit from source. The Dockerfile at `1a0280f` pins the Node base image by digest and installs from the lockfile. |
+| Database at T0 (frozen) | part of the **T0 full package**: `scripts/dr/backup.sh --kind full` on the operator host, against `defaultdb`, **after** the freeze (S-10) | `MANIFEST.json` + `CHECKSUMS.sha256` (SHA-256 per file); `verify.sh` (checksums, `pg_restore --list`, per-file upload hashes) | operator host (0600 / 0700), then an `age`-encrypted copy in the private backup bucket (PD-95-9) | `restore.sh <pkg> --target-url <url> --create-db --no-owner` into an **empty** database, then repoint `DATABASE_URL` |
+| Database, provider side | the provider's point-in-time restore at time **T0**, to a new cluster (if M-06 confirms it) | provider-managed | DigitalOcean | panel → Restore from backup → time T0 → new cluster → repoint |
+| `defaultdb` itself | preserved unmodified (§3) | write counters W0 = W1 = W2 (S-09, S-11, S-18) | production cluster | point `DATABASE_URL` back to it |
+| **Documents and uploads (Spaces `tempworks-uploads`)** | **REQUIRED before cutover.** A full object mirror inside the T0 full package (`backup.sh --kind full` with `UPLOAD_STORAGE_DRIVER=spaces`, via `spaces-sync.mjs`). It has a per-object `uploads.manifest.json` (key, size, SHA-256, DB cross-reference). A **pre-window full package** at T − 1 measures throughput and proves the keys work. **Alternative only if independently verified:** bucket versioning enabled with no expiry of non-current versions, evidenced before T0. Unverified protection does not count. | `verify.sh` per-file SHA-256; object count and total size equal the bucket listing at T0 | operator host, then the encrypted copy in the backup bucket. **Never the upload bucket itself.** | `restore.sh <pkg> … --storage-target-bucket <recovery bucket>`: RR-01 ACLs by storage class, each object verified (size, checksum, ACL) (`70`, drill C1 – C11 green on the RC) |
+| App spec and configuration | App Spec download (M-10). Secrets appear only as `EV[…]` ciphertexts, which restore only within the same app. Plus a variable-name list with the non-secret values. | file SHA-256 | product owner's phone storage and the backup bucket | re-apply the spec in the panel; re-enter any changed secret |
+| Backend revision | `1a0280f` (deployed); RC `1ea5ed1` | Git | repository and deploy source | deploy the commit from source. The Dockerfile at `1a0280f` pins the Node base image by digest; installs come from the lockfile. |
 | Frontend revision | from M-02 | Git | repository | redeploy that commit |
-| Migration history | inside the database dump (`_prisma_migrations`), plus the `release-migrate status` evidence JSON from the copy | evidence SHA-256 | operator host | comes back with the database |
-| Role grants and memberships | inside the dump. The P4 report before and after, plus the grant fingerprint. | fingerprint | operator host | comes back with the database. **Never** run `db:sync-permissions` (except as the read-only report) or `prisma db seed` after a restore (`69` §6, REV-078). |
-| Notification state | inside the dump (outbox, digest runs, dedup ledger, mutes). The email outbox is not replayed by the old app. | — | — | comes back with the database. After a restore to T0, some notifications may be sent twice (at-least-once, `56` §7). That is accepted. |
+| Migration history | inside the dump (`_prisma_migrations`), plus the `release-migrate status` evidence of the copy | evidence SHA-256 | operator host | comes back with the database |
+| Role grants and memberships | inside the dump; P4 before and after; the `role_permissions` digest (S-15 / S-18) | fingerprint, digest | operator host | comes back with the database. **Never** run `db:sync-permissions` (except as the read-only report) or `prisma db seed` after a restore. `restore.sh --no-owner` concerns PostgreSQL object ownership only: the "role sync" in the script's help text must not be run (REV-078). |
+| Notification state | inside the dump (outbox, digest runs, dedup ledger, mutes) | — | — | comes back with the database |
+
+**Storage credentials (C-3).** The product owner creates them in the panel:
+- a Spaces key limited to **read** on `tempworks-uploads`;
+- a key limited to **write** on the new private backup bucket.
+
+The application's own keys are never used. The keys are typed only at the host's hidden prompt (§8.1) and are revoked after the window.
 
 ### 7.2 Dependencies and downtime
 
 - **Dependencies:**
-  - the operator host, with PostgreSQL 18 client and server, Node 22, and a checkout of `1ea5ed1`;
-  - trusted-sources access from that host;
+  - the operator host (§8.1), with a checkout of `1ea5ed1`;
+  - PostgreSQL 18;
+  - Node 22;
   - `age`;
-  - the private backup bucket and a write-only key for it (PD-95-9).
-- **Estimated downtime:** **unknown until the rehearsal measures it.** Planning envelope: freeze and verification 10 min, T0 dump, local restore, upgrade and change sets, dump and load, backend build and rollout 10 – 20 min, frontend 5 min, acceptance 30 min. **Book a four-hour window.** The rehearsal (R-12) replaces this with measured times.
+  - the storage keys and bucket of C-3;
+  - network access from the host to the live database (it is open today; after C-2, through the trusted-sources rule).
+- **Estimated downtime:** **unknown until measured.**
+  - The database part is measured in the rehearsal (R-12).
+  - The storage mirror is measured by the pre-window package (S-04).
+  - Planning envelope:
+    - freeze and verification: 10 min;
+    - T0 full package;
+    - local restore, upgrade, change sets and isolated acceptance;
+    - dump and load;
+    - backend build and rollout: 10 – 20 min;
+    - frontend: 5 min;
+    - post-GO checks: 30 min.
 
-## 8. Isolated upgrade rehearsal (Gate B; replaces `75` §5)
+  **Book a four-hour window**, and confirm it against the measurements.
+
+## 8. Isolated production-derived rehearsal (Gate B; replaces `75` §5)
 
 **Full staging is not indispensable.** A smaller isolated environment is enough:
 - one temporary droplet with a **local** PostgreSQL 18;
-- the release run on loopback;
-- outbound network blocked while the app runs.
+- the release run on loopback, with its outbound network blocked;
+- a temporary **copy cluster** restored from the provider's backup, used only to produce the dump.
 
-The provider-side copy (a temporary cluster restored from the managed backup) is used only to make the dump, so production is never read for the rehearsal.
+The live database, the live bucket and every production credential are **never** used in Gate B.
 
 **Isolation rules:**
-- no connection to the production database or the production bucket;
-- `RESEND_API_KEY` and `SMTP_*` are unset;
+- `RESEND_API_KEY` and `SMTP_*` are unset, so no notification can be delivered;
 - `UPLOAD_STORAGE_DRIVER=local`;
-- the host firewall denies outgoing traffic except loopback while the app runs;
-- locally generated throw-away secrets;
-- no production credential in CI or in this repository;
-- raw output stays on the host. Only a sanitized summary leaves it: counts, statuses, checksums and timings, with no personal data.
-- The host and the temporary cluster are **destroyed** at the end.
+- the app runs as a separate Linux user whose outbound traffic, other than loopback, is rejected by the firewall;
+- throw-away secrets are generated on the host;
+- no production credential enters CI or this repository;
+- raw output stays on the host. Only a **sanitized summary** leaves it: statuses, counts, checksums, timings, role and permission names, and the ids and names of companies without an administrator. No personal data.
+- The host, the copy cluster and the deploy key are **destroyed or removed** at the end.
+
+### 8.1 Operating the host from a phone (no credential in chat)
+
+- **Access.** Panel → Droplets → the rehearsal droplet → **Access → Launch Droplet Console**. It opens in the phone's browser. Each command block below is copied from this document (GitHub, in the phone's browser) and pasted into the console.
+- **Sessions.** Work inside `tmux`, so a dropped connection or a phone without power does not stop a running step. Reconnect with `tmux attach -t tw`.
+- **Logs.** Each step writes its log to `/srv/tw/log/` and prints one result line. If the console stops responding, reconnect and run `tail -n 5 /srv/tw/log/<step>.log`.
+- **Secrets are typed only at hidden prompts** (`read -rs`), which never echo, so they are never visible in the console or its history.
+  - **Database URLs:** copied from the panel's *Connection details* of the **copy cluster**, never from the live cluster in Gate B.
+  - **Repository access:** the host generates its own deploy key. Only the **public** key is shown, and the product owner adds it as a read-only deploy key in the repository settings, in the phone's browser.
+  - **Nothing is ever pasted into chat.** Clear the phone's clipboard after pasting a connection string.
+- **Prepared blocks.** Every block is **[PREPARED — NOT AUTHORIZED]** until Gate B is approved.
+
+```bash
+# B-1  base tools (Ubuntu LTS droplet, FRA1, >= 2 vCPU / 4 GB)
+apt-get update && apt-get install -y tmux git curl ca-certificates postgresql-common age jq
+/usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y && apt-get install -y postgresql-18
+curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && apt-get install -y nodejs
+tmux new -s tw
+```
+
+```bash
+# B-2  read-only repository access: show the PUBLIC key only, add it as a read-only deploy key
+ssh-keygen -t ed25519 -N "" -f ~/.ssh/tw_deploy -C tw-rehearsal && cat ~/.ssh/tw_deploy.pub
+```
+
+```bash
+# B-3  checkout of the release candidate (exact SHA, detached)
+mkdir -p /srv/tw/log /srv/tw/ev /srv/tw/backups && cd /srv/tw
+GIT_SSH_COMMAND="ssh -i ~/.ssh/tw_deploy -o StrictHostKeyChecking=accept-new" git clone git@github.com:palcertcom/tempworks_palcert.git src
+cd src && git checkout --detach 1ea5ed18c36c9c74b25498e0e597a69f5799cfe4 && git rev-parse HEAD
+cd backend && npm ci --no-audit --no-fund > /srv/tw/log/npm-ci.log 2>&1; echo "npm ci exit=$?"
+```
+
+```bash
+# B-4  local PostgreSQL role (throw-away password kept only in ~/.pgpass) and the app user
+LPW=$(openssl rand -hex 24); sudo -u postgres psql -qc "CREATE ROLE operator LOGIN SUPERUSER PASSWORD '$LPW'"
+echo "127.0.0.1:5432:*:operator:$LPW" > ~/.pgpass && chmod 600 ~/.pgpass && unset LPW
+useradd --system --no-create-home twapp
+iptables -A OUTPUT -m owner --uid-owner twapp ! -o lo -j REJECT
+export LOCAL=postgresql://operator@127.0.0.1:5432
+```
+
+```bash
+# B-5  copy-cluster URL and CA: hidden prompt; download the copy cluster's CA from its panel page into /srv/tw/copy-ca.crt
+read -rs -p "copy cluster URL: " COPY_URL; echo
+export COPY_VF="${COPY_URL/sslmode=require/sslmode=verify-full}"; unset COPY_URL   # strict TLS form of the same URL
+```
+
+### 8.2 Rehearsal steps
 
 | Step | Action **[PREPARED — NOT AUTHORIZED]** | Pass criterion |
 |---|---|---|
-| R-0 | Panel: create the droplet (FRA1, Ubuntu LTS, ≥ 2 vCPU / 4 GB); give it **read-only** repository access (a deploy key); create a temporary cluster from tempworks-db via **Restore from backup** (the newest backup); trusted source = the droplet only | the copy cluster is online |
-| R-1 | Host: install Node 22 and PostgreSQL 18 (PGDG; see `deploy/provision-postgres-client-18.sh` for the client); `git clone` and then `git checkout --detach 1ea5ed18c36c9c74b25498e0e597a69f5799cfe4`; `cd backend && npm ci` | `git rev-parse HEAD` equals the RC; `pg_dump --version` is 18 |
-| R-2 | Dump the copy cluster: `read -rs DATABASE_URL; export DATABASE_URL` (typed at a hidden prompt), then `bash scripts/dr/backup.sh --kind database --label rehearsal --no-tar`, then `bash scripts/dr/verify.sh <pkg>` | verify OK; **time recorded** |
-| R-3 | Local restore: `bash scripts/dr/restore.sh <pkg> --target-url postgresql://<local-user>@127.0.0.1:5432/tw_local_rehearsal --create-db --no-owner`. Then **delete the temporary cluster**. | restore OK; time recorded |
-| R-4 | Read-only assessment on the copy: the toolkit `db` step (`phase7b-readonly/README.md`) with a local read-only role created on the copy; then `node scripts/release/release-migrate.mjs status --db=postgresql://…@127.0.0.1:5432/tw_local_rehearsal --local-only --release-sha=1ea5ed18c36c9c74b25498e0e597a69f5799cfe4 --evidence=ev/status.json` | items 3 – 7, 10 – 18, 23 – 35 produced. **Doc `90` decision table:** H1 – H13 OK and R absent → continue. Anything else → stop and write a repair proposal (no history rewrite). |
-| R-5 | `release-migrate.mjs upgrade …` (same arguments), then `release-migrate.mjs verify …` | 14 migrations applied, each in its own transaction; verify OK; time recorded per migration |
-| R-6 | Permissions on the copy: `permission-admin.mjs register` (P2), then `report --out=ev/p4-before.json`, then `draft` CS-T1 – CS-T5 per PD-95-2/3 (`--approval-ref=GATE-C-pending`), then `apply` each with its checksum, then `report --out=ev/p4-after.json`; then toolkit Q-29 | P2 grants nobody; custom grants and revocations unchanged (P4 before = after outside the change-set entries); **every active tenant has ≥ 1 administrator** after CS-T1, or is listed under PD-95-4 |
-| R-7 | `SELECT DISTINCT` of the base URL of `documents."fileUrl"` (and the other URL columns of `18` §9.2), on the copy | the list of bases. Any base other than `DO_SPACES_PUBLIC_URL` → `STORAGE_LEGACY_PUBLIC_URLS` (§11 row 13) |
-| R-8 | Firewall: `ufw default deny outgoing` plus allow `lo`. Start the release: `npm run build`, then `env -i PATH="$PATH" NODE_ENV=production DATABASE_URL=<loopback> JWT_SECRET=$(openssl rand -base64 48) …(four distinct generated secrets) UPLOAD_STORAGE_DRIVER=local PORT=8080 node dist/src/main.js` | log `Schema ready: <n> migrations verified …` (expected 27 history rows); no AuthConfig error; it listens |
-| R-9 | Smoke on the copy, with `curl` or a browser over an SSH tunnel to the droplet. Use test logins set on the copy only (copy-local password resets; the copy is destroyed). Run acceptance tests A-1 – A-12 of §12.4 that need no mail or files. | as §12.4 |
-| R-10 | Notification first-run volume: after one scheduler tick, count the outbox rows created (no mail is sent) | the count is recorded, and the product owner accepts it, or plans the window so that the first digest (08:00 Europe/Bratislava) is expected |
-| R-11 | Integrity: exact row counts per table before R-5 and after R-6, compared | only the deltas the migrations document (`65`, `69`) |
-| R-12 | Timings summary: R-2, R-3, R-5, R-6, plus a dump and load of the upgraded copy into a second local database (the stand-in for S-17 / S-18) | the measured downtime replaces §7.2 |
-| R-13 | Destroy: stop PostgreSQL, **destroy the droplet** (disk included), remove the deploy key, confirm the temporary cluster is deleted | nothing is left |
+| R-0 | Panel: create the droplet; open the console; B-1 – B-4. Panel: create the copy cluster from tempworks-db with **Restore from backup** (the newest backup), with trusted sources = the droplet only. B-5. | the copy cluster is online; `git rev-parse HEAD` equals the RC |
+| R-T | **Strict TLS rehearsal** against the copy cluster (same provider and certificate scheme as the live cluster):<br>• `psql "$COPY_VF&sslrootcert=/srv/tw/copy-ca.crt" -XAtc 'select 1'`;<br>• `DATABASE_URL="$COPY_VF" DATABASE_CA_CERT="$(cat /srv/tw/copy-ca.crt)" DO_SPACES_ENDPOINT=https://fra1.digitaloceanspaces.com node scripts/ops/tls-check.mjs`. This sends **TLS handshakes only**: no request, no credential, no bucket access. | `verify-full` connects; tls-check exit 0: the database chain plus host name verified against the CA, and Spaces, Resend and reCAPTCHA chains trusted by Node's default store. Record the exact `sslmode` that passes (`verify-full` preferred). |
+| R-2 | Dump the copy: `DATABASE_URL="$COPY_VF" PGSSLROOTCERT=/srv/tw/copy-ca.crt BACKUP_DIR=/srv/tw/backups bash scripts/dr/backup.sh --kind database --label rehearsal --no-tar`, then `bash scripts/dr/verify.sh <pkg>` | verify OK; time recorded |
+| R-3 | Local restore: `bash scripts/dr/restore.sh <pkg> --target-url $LOCAL/tw_local_rehearsal --create-db --no-owner`; then **delete the copy cluster** in the panel; `unset COPY_VF` | restore OK; time recorded |
+| R-4 | Read-only assessment on the copy: the toolkit `db` step (`phase7b-readonly/README.md`) with a read-only role created **on the copy**; then `node scripts/release/release-migrate.mjs status --db=$LOCAL/tw_local_rehearsal --local-only --release-sha=1ea5ed18c36c9c74b25498e0e597a69f5799cfe4 --evidence=/srv/tw/ev/status.json` | items 3 – 7, 10 – 18, 23 – 35 produced. **Doc `90` decision table:** H1 – H13 OK and R absent → continue. Anything else → stop and write a repair proposal, without rewriting history. |
+| R-5 | `release-migrate.mjs upgrade …` (same arguments), then `release-migrate.mjs verify …` | 14 applied, each in its own transaction; verify OK; time per migration |
+| R-6 | Permissions on the copy:<br>1. `permission-admin.mjs register` (P2);<br>2. `report --out=/srv/tw/ev/p4-before.json`;<br>3. `draft` CS-T1 – CS-T5 per PD-95-2/3 with `--approval-ref=GATE-B-REHEARSAL`;<br>4. `apply` each with its checksum;<br>5. `report --out=/srv/tw/ev/p4-after.json`;<br>6. toolkit Q-29 (administrators per active company). | P2 grants nobody. Custom grants and revocations are unchanged outside the entries. **The list of active companies without an authorized administrator is reported for PD-95-4.** The logical entry list (§10.2) is produced for approval. |
+| R-7 | Distinct base URLs of `documents."fileUrl"` and the other URL columns of `18` §9.2, on the copy | the list of bases → §11 row 13 |
+| R-8 | Isolated release start, as user `twapp` (outbound blocked): `npm run build`, then `sudo -u twapp env -i PATH="$PATH" NODE_ENV=production DATABASE_URL=$LOCAL/tw_local_rehearsal JWT_SECRET=$(openssl rand -base64 48) JWT_REFRESH_SECRET=$(openssl rand -base64 48) JWT_REFRESH_DIGEST_SECRET=$(openssl rand -base64 48) FINANCE_PREVIEW_SECRET=$(openssl rand -base64 48) UPLOAD_STORAGE_DRIVER=local PORT=8080 node dist/src/main.js > /srv/tw/log/app.log 2>&1 &` | `Schema ready: <n> migrations verified …` (expected 27); no AuthConfig error; it listens on loopback |
+| R-9 | Isolated acceptance on the copy, with `curl` on the host against `127.0.0.1:8080` and test logins set on the copy only: the isolated checks I-1 – I-8 of §12.4 (no mail, no files) | as §12.4 |
+| R-10 | First-run notification volume: after one scheduler tick, count the outbox rows created (nothing is sent: no transport, outbound blocked) | count recorded for the product owner |
+| R-11 | Integrity: exact per-table row counts before R-5 and after R-6 | only the documented deltas (`65`, `69`) |
+| R-12 | Timings: R-2, R-3, R-5, R-6, plus a dump and load of the upgraded copy into a second local database (the stand-in for S-16 / S-18) | the measured downtime replaces the §7.2 envelope |
+| R-13 | Destroy: stop the app and PostgreSQL; **destroy the droplet** (disk included); remove the deploy key; confirm the copy cluster is deleted | nothing is left |
 
 **Evidence brought back** (sanitized, via the product owner):
 - item statuses;
-- the `release-migrate` status, upgrade and verify JSON, which hold names and checksums only;
+- the `release-migrate` status, upgrade and verify JSON (names and checksums);
 - P4 counts and fingerprints;
-- the drafted change sets: entries plus checksum. They contain role and permission names, no personal data.
+- the logical entry list and the rehearsal change-set checksums;
+- the companies without an administrator;
+- the R-T TLS result;
 - timings and the first-run notification count.
 
 These are recorded in a later doc. Nothing raw is committed.
@@ -347,14 +444,14 @@ After the upgrade, history holds these 27 rows, and the catalogue equals `expect
 - **Order:** strictly R1 → R14, the manifest order. `upgrade` refuses until H1 – H13 are recorded with the approved checksums.
 - **R1** replays the startup DDL consolidation (162 KEEP, 16 REPLACE, 1 EXCLUDED: the destructive phantom-photo DELETE S081 is **not** run). It is forward-only.
 - **Transactions:** each migration runs in its own verified transaction, under the session advisory lock `tempworks.release-migrate` (`RELEASE_LOCKED` if it is already held). The preflight is re-checked under the lock (`PREFLIGHT_CHANGED`).
-- **Locks:** DDL takes table locks. In strategy B this happens on the operator host's copy, so there is no contention. In strategy A the app is stopped, so there is no contention either.
+- **Locks:** DDL takes table locks. They are taken on the operator host's loopback copy, where nothing else is connected, so there is no contention.
 - **Old app on the new schema: never.** The old start sequence would run `prisma migrate deploy` and the 211 statements, including the 16 replaced forms and S081, against the upgraded catalogue. Mixed versions are unsupported (`69` §4.4).
 
 ### 9.4 Failure, retry and roll-forward
 
 - **A failed migration rolls back its own transaction.** The earlier migrations stay recorded.
 - Fix the cause, re-run `upgrade`, and it continues from the first unrecorded migration.
-- **In strategy B**, a failure anywhere before S-18 needs no recovery: production `defaultdb` was never touched. Abort (§12.3 row 1), or fix the copy and re-run from S-12 within the window.
+- **In strategy B**, a failure anywhere before GO (S-20) needs no recovery: `defaultdb` was never touched, and no application has used `tempworks_r1`. Abort (§12.3 row 1), or fix the copy and re-run from S-12 within the window. Nothing reaches production until GO (S-20).
 - **Reconciliation prerequisites:** the doc `90` decision table must give "H1 – H13 OK, R absent" on the T0 copy. The rehearsal result must equal the window result: the same history rows and the same catalogue comparison result. Otherwise stop.
 
 ### 9.5 Backup checkpoints
@@ -362,48 +459,57 @@ After the upgrade, history holds these 27 rows, and the catalogue equals `expect
 | Checkpoint | When | What |
 |---|---|---|
 | CP-0 | M-06 | the newest provider backup exists |
-| CP-1 | S-10 | the T0 package (verified), its encrypted off-host copy, and the provider point-in-time timestamp T0 |
-| CP-2 | S-17 | the upgraded-copy package U1 (verified), which is exactly what is loaded |
-| CP-3 | after go-live, plus 24 h | the first scheduled backup or a manual package of `tempworks_r1` (Gate D) |
+| CP-0b | S-04 (T − 1) | the pre-window **full** package (database plus objects), verified |
+| CP-1 | S-10 | the T0 **full** package (database plus every object, verified), its encrypted off-host copy, and the provider point-in-time timestamp T0 |
+| CP-2 | S-16 | the upgraded-copy package U1 (verified), which is exactly what is loaded |
+| CP-3 | after GO, plus 24 h | a package of `tempworks_r1` (a separate authorization) |
 
-### 9.6 OPS-EXEC-01: production execution mode (design only; needed only for strategy A)
+### 9.6 Local-only safeguards are preserved
 
-**Not implemented. It needs a separate authorization** for development, review and tests. Its design:
-
-1. A new flag, `--production-target`. It is mutually exclusive with `--local-only` and is never the default. `install` is refused in this mode, so only `status`, `upgrade` and `verify` run.
-2. The URL is read from a hidden prompt or a file descriptor, never from argv. The flag requires `sslmode=verify-full` together with the CA (`PGSSLROOTCERT`).
-3. Required arguments:
-   - `--approval-ref`;
-   - `--expect-database=<name>`;
-   - `--expect-preflight-sha256=<status hash from the rehearsed T0 copy>`, refused if the live preflight differs;
-   - `--release-sha` equal to the checked-out HEAD (existing).
-4. **Freeze guard:** it refuses while any client backend other than itself (and the provider's own monitoring sessions) is connected to the database.
-5. `permission-admin apply --production-target`:
-   - re-drafts read-only against production;
-   - requires **identical entries and grant fingerprint** to the approved, rehearsed change set (the database OID legitimately differs);
-   - then applies under the existing advisory lock.
-6. Evidence JSON (names, checksums, timings) and its own negative controls.
+No production execution mode is proposed. `release-migrate.mjs` and `permission-admin.mjs` run only against loopback copies (`tw_local_rehearsal`, `tw_local_cutover`), with every guard of `69` §2.4 and `82` §3 in force. The live database is only:
+- **read** by `pg_dump`, as part of `backup.sh`;
+- **written** by `restore.sh`, into the **new, empty** database `tempworks_r1`. `restore.sh` refuses a non-empty target unless forced, and `--drop-existing` / `--yes` are never used.
 
 ## 10. Permission cutover
 
+### 10.1 Rules
+
 1. **No automatic defaults and no reset.** Releasing changes only permission **definitions** (P2, which grants nobody). Every grant or revocation goes through a reviewed, checksummed change set (`82` §3).
-   - `db:sync-permissions` (except as the read-only report), `prisma db seed` and the retired writers are never run.
-   - `restore.sh --no-owner` affects only PostgreSQL object ownership, not application grants: the "role sync" mentioned in the script's help text must **not** be run (REV-078).
-2. **Preserved by construction:** custom grants, recorded and unrecorded revocations, custom roles, agency overrides and memberships. P4 before and after the cutover shows them unchanged except for the approved entries (R-6, S-15).
-3. **Changes that need approval before deployment** (by checksum, in Gate C), drafted on the rehearsal copy (R-6) and re-drafted identically on the T0 copy (S-15):
+   - `db:sync-permissions` (except the read-only report), `prisma db seed` and the retired writers are never run.
+   - `restore.sh --no-owner` affects only PostgreSQL ownership: the "role sync" in its help text must not be run (REV-078).
+2. **Preserved by construction:** custom grants, recorded and unrecorded revocations, custom roles, agency overrides and memberships. P4 before and after shows them unchanged except for the approved entries.
+3. **Every active company keeps an authorized administrator, or carries an explicit decision.**
+   - The R-6 and S-15 reports list each active company with 0 authorized administrators after CS-T1, by id and name.
+   - **Each needs a decision under PD-95-4 before cutover.** None is accepted silently, and the cutover stops (S-15) while any is undecided or a new one appears.
+   - After CS-T1, the code refuses global revocations that would leave a company without an administrator.
+4. The permission tool stays **local-only** (§9.6).
 
-   | Change set | Entries | Effect if not applied |
-   |---|---|---|
-   | CS-T1 | GRANT System Admin `tenants:manage-members` | membership administration refused; **no company has an administrator** under the release rules (PD-REV082-01) |
-   | CS-T2 | company-profiles to System Admin (CRUD) and read to HR Manager, Compliance Officer, Finance | company profiles refused |
-   | CS-T3 | REVOKE six Read Only permissions | Read Only keeps its pre-release access |
-   | CS-T4 | role completions (`91` §2) | the D-02 functions stay refused for those roles |
-   | CS-T5 | named holders of `finance:bulk-create` / `attendance:lock` | bulk finance and payroll lock refused |
+### 10.2 Two kinds of approval
 
-   Entries whose `expectedPrevious` differs on the observed state are removed or re-classified. None is applied automatically.
-4. **Every active tenant keeps an administrator.** This is checked after CS-T1, on the copy, before loading (S-15), and again after go-live (A-6). After CS-T1, global revocations that would leave a company without an administrator are refused by the code. A company with 0 administrators **before** CS-T1 is an existing deficiency (PD-95-4). It is reported and never auto-remediated.
-5. **Verified against actual production grants:** the drafts bind to the P4 grant fingerprint of the T0 copy. That copy is the production state at freeze time.
-6. The permission tools stay **local-only** in strategy B. Strategy A needs OPS-EXEC-01 (§9.6) and its separate authorization.
+| | **Logical approval** (Gate C, C-6) | **Target-specific checksum** (in the window) |
+|---|---|---|
+| What | the **entry list**: for every entry, role name, permission, operation (GRANT / REVOKE) and `expectedPrevious`. Its digest: `jq -cS '[.entries[] \| {role: .role.name, permission, operation, expectedPrevious}] \| sort' cs.json \| sha256sum`. | the `checksum` of the change set **newly drafted** on `tw_local_cutover`. That copy is the restored **frozen T0 state** of production, so the checksum binds the set to that copy's `databaseOid` and its `grantFingerprint`. |
+| Produced | from the rehearsal drafts (R-6), reviewed by the product owner | at S-15 |
+| Approves | which changes are wanted | nothing on its own. It is accepted only if its logical digest equals the approved one. |
+
+**S-15 procedure.**
+1. `draft` each set on `tw_local_cutover`, with `--approval-ref=<Gate C ref>`.
+2. Compute the logical digest. If it differs from the approved one, or if any entry's `expectedPrevious` no longer matches the frozen state, **stop**. That entry needs re-review; production changed after the rehearsal backup.
+3. Record the new checksum and the `grantFingerprint` in the cutover log.
+4. `apply` with that checksum.
+5. P4 after, and the administrator check (§10.1 point 3).
+
+**Bound to what is loaded.** After the load (S-18), the read-only **table digest** of §12.5 (count plus MD5 of every row, for every table, the method of drill C11) is computed on `tw_local_cutover` and on `tempworks_r1`. The two must be identical, which covers `role_permissions`, `role_permission_changes`, memberships and every other table. The tool is not run against production.
+
+### 10.3 Change-set templates (`91` §5)
+
+| Change set | Entries | Effect if not applied |
+|---|---|---|
+| CS-T1 | GRANT System Admin `tenants:manage-members` | membership administration refused; no company has an administrator under the release rules |
+| CS-T2 | company-profiles to System Admin (CRUD) and read to HR Manager, Compliance Officer, Finance | company profiles refused |
+| CS-T3 | REVOKE six Read Only permissions | Read Only keeps its pre-release access |
+| CS-T4 | role completions (`91` §2) | those D-02 functions stay refused |
+| CS-T5 | named holders of `finance:bulk-create` / `attendance:lock` (PD-95-2) | bulk finance and payroll lock refused |
 
 ## 11. Configuration transition table
 
@@ -411,155 +517,228 @@ Secret values are **never** written here, requested in chat, or copied anywhere 
 
 | # | Key | Current | Target | Reason | Dependencies | When | Validation | Rollback | Approval |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | `NODE_ENV` | `development` (PO-EVIDENCE) | `production` | BD-02 C-01; the destructive-tool safety gate (`env-safety.ts`) | rehearsed with `production` (R-8) | S-19 | app starts; A-1 – A-12 pass | set back to `development` (config rollback) | C |
-| 2 | `NODE_TLS_REJECT_UNAUTHORIZED` | `0` | removed | F-95-03 | row 3 done; `scripts/ops/tls-check.mjs` exits 0 **in the running release container** (database, Spaces, Resend, reCAPTCHA) | **follow-up, stage 2**, after acceptance and never in the cutover window | tls-check 0; app starts; one test mail; one upload / preview | re-add `0` | D |
-| 3 | `DATABASE_CA_CERT` | not visible | the cluster CA (public PEM, downloaded from the database panel) | verified database TLS. With `sslmode=require` plus a CA, the pool verifies the chain (`prisma/pg-ssl.*`), and the explicit option overrides the global `0` for that connection. | M-03 | **follow-up, stage 1** (T + 1 day), before row 2 | app starts; tls-check database lines ✓ | remove the variable | D |
+| 1 | `NODE_ENV` | `development` (PO-EVIDENCE) | `production` | BD-02 C-01; the destructive-tool safety gate (`env-safety.ts`) | rehearsed with `production` (R-8) | S-19 | app starts; I-1 – I-8 and A-1 – A-8 pass | set back to `development` (config rollback) | C |
+| 2 | `NODE_TLS_REJECT_UNAUTHORIZED` | `0` | **removed** (no global exception) | F-95-03 | rows 3 and 16; R-T passed on the copy cluster; the S-04 live pre-check (`tls-check.mjs` exit 0: database, Spaces, Resend, reCAPTCHA) | **S-19, before GO** | S-21: both instances start, no TLS error; A-4 (upload), A-7 (mail) | a temporary `0` only with an explicit, time-limited, recorded approval (PD-95-10) | C (C-7) |
+| 3 | `DATABASE_CA_CERT` | not visible | the live cluster's CA (public PEM from the database panel; paste the PEM, or the single-line `\n`-escaped form, which `prisma/pg-ssl.*` converts) | verified database TLS for the pool and the readiness check | R-T; S-04 pre-check | **S-19, before GO** | `Schema ready` on both instances over verified TLS | remove the variable together with a PD-95-10 exception | C (C-7) |
 | 4 | `JWT_REFRESH_DIGEST_SECRET` | not visible at component level | present, encrypted, ≥ 32 characters, distinct | required by the release (AuthConfig) | M-03 | pre-window (S-04). The old app ignores it. | release start shows no `AuthConfig` error | none needed (harmless to the old app) | C |
 | 5 | `FINANCE_PREVIEW_SECRET` | not visible | as row 4 | REV-075 | M-03 | S-04 | as row 4 | as row 4 | C |
 | 6 | `JWT_SECRET`, `JWT_REFRESH_SECRET` | present, encrypted; the length and distinctness rules are unverified | **rotated** to new values (PD-95-8) | the new validation rules; every session ends anyway (`18` §2) | — | S-19 | as row 4; users sign in again | the old app works with any values: users sign in again | C |
-| 7 | `TENANT_LOGIN_REQUIRED` | not visible at component level (app level: M-03) | the current effective value (absent = legacy login route) | BD-02 is pending; do not change behaviour in the release | M-03 | unchanged | login works (A-1) | — | — |
-| 8 | `TENANT_SAFE_REPORTS_ENABLED`, `TENANT_PRISMA_PILOT_ENABLED`, `TENANT_PRISMA_PILOT_MODULES`, `PLATFORM_ADMIN_HTTP_ENABLED`, `AUDIT_LOG_GLOBAL_READ_ENABLED` | not visible (code default `false`; the log shows the legacy PrismaService path) | current effective values | as row 7 | M-03 | unchanged | A-7 – A-9 | — | — |
+| 7 | `TENANT_LOGIN_REQUIRED` | not visible at component level (app level: M-03) | the current effective value (absent = legacy login route) | BD-02 is pending; do not change behaviour in the release | M-03 | unchanged | login works (I-1, A-1) | — | — |
+| 8 | `TENANT_SAFE_REPORTS_ENABLED`, `TENANT_PRISMA_PILOT_ENABLED`, `TENANT_PRISMA_PILOT_MODULES`, `PLATFORM_ADMIN_HTTP_ENABLED`, `AUDIT_LOG_GLOBAL_READ_ENABLED` | not visible (code default `false`; the log shows the legacy PrismaService path) | current effective values | as row 7 | M-03 | unchanged | I-4 – I-6 | — | — |
 | 9 | Rate limiting and `trust proxy` | in-memory throttler 100 / 60 s per instance; no `trust proxy` (code) | unchanged at cutover. After the BD-44 decision: P-93-2 (a code and configuration change). | F-95-06 | BD-44 | follow-up | — | — | BD-44 decision, then D |
-| 10 | `BACKUP_SCHEDULE_CRON` / `BACKUP_SPACES_*` / `BACKUP_ENGINE` / `BACKUP_RETENTION_COUNT` | schedule unset | daily schedule to a **separate private** backup bucket (never `tempworks-uploads`); retention 14; `BACKUP_SCHEDULE_TZ=Europe/Bratislava` | F-95-07 | bucket and write-only key (PD-95-9); `apply-spec-patch.py --phase 1` parameters (`--component` set to the real name; region choice) | follow-up, T + 1 – 7 days | first run `SUCCEEDED` in `system_backups`; `verify.sh` | unset the cron | D |
-| 11 | `UPLOAD_STORAGE_DRIVER`, `DO_SPACES_*`, `MAX_FILE_SIZE` | `spaces`, present, `10485760` | unchanged | — | — | — | A-10 | — | — |
-| 12 | `DO_SPACES_PUBLIC_URL` | M-03 | unchanged | historical files are read by key only under an approved base | — | — | A-10 | — | — |
-| 13 | `STORAGE_LEGACY_PUBLIC_URLS` | M-03 | set **only** if R-7 finds other bases | otherwise those historical files answer 404 `DOCUMENT.FILE_UNAVAILABLE` (`18` §9.2) | R-7 | S-19 | a historical document from each base opens (A-10) | remove | C |
+| 10 | `BACKUP_SCHEDULE_CRON` / `BACKUP_SPACES_*` / `BACKUP_ENGINE` / `BACKUP_RETENTION_COUNT` | schedule unset | daily schedule to a **separate private** backup bucket (never `tempworks-uploads`); retention 14; `BACKUP_SCHEDULE_TZ=Europe/Bratislava` | F-95-07 | bucket and write-only key (PD-95-9); `apply-spec-patch.py --phase 1` parameters (`--component` set to the real name; region choice) | follow-up, T + 1 – 7 days | first run `SUCCEEDED` in `system_backups`; `verify.sh` | unset the cron | separate authorization |
+| 11 | `UPLOAD_STORAGE_DRIVER`, `DO_SPACES_*`, `MAX_FILE_SIZE` | `spaces`, present, `10485760` | unchanged | — | — | — | A-6 | — | — |
+| 12 | `DO_SPACES_PUBLIC_URL` | M-03 | unchanged | historical files are read by key only under an approved base | — | — | A-6 | — | — |
+| 13 | `STORAGE_LEGACY_PUBLIC_URLS` | M-03 | set **only** if R-7 finds other bases | otherwise those historical files answer 404 `DOCUMENT.FILE_UNAVAILABLE` (`18` §9.2) | R-7 | S-19 | a historical document from each base opens (A-6) | remove | C |
 | 14 | Start-up behaviour (`run_command`, `SKIP_MIGRATIONS`, `DATABASE_TLS_STRICT_MIGRATIONS`) | old entrypoint migrates at boot | the release entrypoint: read-only readiness, no migration. **The component's Run command must be empty** (M-01); otherwise it replaces the server start. | L-1 | M-01 | S-19 | the readiness line in the log | — (never re-enable migrations at start-up) | C |
 | 15 | `PG_POOL_MAX` / `PG_POOL_IDLE_MS` / `PG_POOL_CONNECT_MS` | not shown (defaults 5 / 10000 / 5000) | unchanged | the budget fits (§2.2 item 7) | — | — | DB connections ≤ 15 in the panel | — | — |
-| 16 | `DATABASE_URL` | encrypted (`defaultdb`) | the same cluster and user, database **`tempworks_r1`** (strategy B) | §3 | S-18 | S-19 | readiness OK | re-enter the `defaultdb` URL (rebuilt from the panel's connection details) | C |
-| 17 | `FRONTEND_URL` | M-03 | the frontend origin | CORS and e-mail links | M-03 | unchanged unless absent | A-1, A-11 | — | C if changed |
-| 18 | `VITE_API_URL`, `VITE_RECAPTCHA_SITE_KEY` (frontend, build-time) | M-04 | unchanged | the frontend API configuration | — | frontend build S-21 | login page loads; API calls succeed | redeploy the previous frontend commit | C |
+| 16 | `DATABASE_URL` | encrypted (`defaultdb`, `sslmode=require`) | the same cluster and user, database **`tempworks_r1`**, with **`sslmode=verify-full`** (or the strict mode proven in S-04) | §3; correction 3 | S-18; row 3 | S-19 | readiness OK | re-enter the `defaultdb` URL (rebuilt from the panel's connection details) | C (C-7) |
+| 17 | `FRONTEND_URL` | M-03 | the frontend origin | CORS and e-mail links | M-03 | unchanged unless absent | A-1, A-7 | — | C if changed |
+| 18 | `VITE_API_URL`, `VITE_RECAPTCHA_SITE_KEY` (frontend, build-time) | M-04 | unchanged | the frontend API configuration | — | frontend build S-22 | login page loads; API calls succeed | redeploy the previous frontend commit | C |
 | 19 | `JWT_ACCESS_EXPIRES_IN=8h`, `JWT_REFRESH_EXPIRES_IN=7d`, `MAX_LOGIN_ATTEMPTS=3`, `SMTP_PORT`, `PORT=8080` | as observed | unchanged. `8h` is a valid duration; shortening it is optional. The release reads `MAX_LOGIN_ATTEMPTS` from the database system setting (default 3), not from the environment. | — | — | — | — | — | — |
-| 20 | Seed administrator password secret | present, encrypted | remove after go-live (the release seeds nothing at start-up) | hygiene | — | follow-up | — | re-add | D |
+| 20 | Seed administrator password secret | present, encrypted | remove after go-live (the release seeds nothing at start-up) | hygiene | — | follow-up | — | re-add | separate authorization |
 | 21 | Autodeploy (deploy source) | M-01 | **off** before S-19, then on or off by choice | no accidental deploy while the window is open | M-01 | S-04 | — | toggle back | C |
-| 22 | DB trusted sources | none (open to all) | the backend app (App Platform resource) plus the operator / rehearsal host | F-95-01 | M-08: app resources can be added | Gate B, a quiet hour | the app stays healthy; logins work; the operator host connects; another network is refused | remove the rules (back to open) within a minute | B |
+| 22 | Live DB **Trusted Sources** | none (open to all) | the backend app (App Platform resource) plus the operator host | F-95-01 | M-08: app resources can be added | **its own Gate C item (C-2)**, at S-04, a quiet hour. **Not part of Gate B.** | the app stays healthy; logins work; the operator host connects; another network is refused | remove the rules (back to open) within a minute | C (C-2) |
 
-## 12. Deployment and rollback sequence (strategy B)
+## 12. Deployment and recovery sequence (strategy B)
 
-### 12.1 Numbered sequence, in dependency order
+**Principle (correction 4).** Before the final GO (S-20), the only things that happen are the operator's controlled steps. Specifically, before GO there are:
+- no user requests;
+- no application process connected to `tempworks_r1`;
+- no scheduler, email worker, digest, reminder or storage-purge run;
+- no notification delivery;
+- no storage mutation.
+
+The production backend is **started only after GO**.
+- **Maintenance mode alone is not relied on:** a maintenance page leaves instances, and their background jobs, running. The application is **archived**, which stops every instance.
+- Acceptance before GO runs on an **isolated disposable copy** of the exact database that will be loaded.
+
+### 12.1 Numbered sequence
 
 | # | Step **[PREPARED — NOT AUTHORIZED]** | Check before moving on |
 |---|---|---|
-| S-01 | **SHA freeze:** RC `1ea5ed1`. Any later commit must pass `git diff --quiet 1ea5ed1 <sha> -- . ':(exclude)docs'`. | CI green on the RC (done) |
-| S-02 | **Approvals:** Gates A, B and C signed; change-set checksums listed in the Gate C record | — |
-| S-03 | **Rehearsal** (§8) passed; timings accepted | R-4 … R-12 pass |
-| S-04 | **Pre-window**, T − 1 day: add rows 4 – 5 secrets; autodeploy off (row 21); download the App Spec (M-10); confirm the window does not overlap the database maintenance (M-07); announce the window and the one-time sign-in | the old app is redeployed healthy (status quo start) |
-| S-05 | Operator host ready (R-1 state, fresh checkout of the RC); the CA saved for `verify-full`; `age` installed | `git rev-parse HEAD` = RC |
-| S-06 | **Window start.** Maintenance page on (if M-05 offers it), then **Archive** the backend app. This stops every instance: HTTP, schedulers, email worker, digest, purge. | panel: components stopped |
-| S-07 | **Write control:** the frontend shows maintenance or fails to reach the API. No other writer exists: there is no second app, and the database is now reachable only from the trusted sources. | — |
-| S-08 | Connect from the operator host (`verify-full`) | — |
-| S-09 | **Freeze verification and T0:**<br>• `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND backend_type = 'client backend' AND pid <> pg_backend_pid();` must be 0, apart from the provider's own monitoring sessions identified in the rehearsal, for 5 minutes;<br>• record **W0** = `SELECT sum(n_tup_ins + n_tup_upd + n_tup_del) FROM pg_stat_user_tables;`;<br>• record T0 (UTC). | 0 app sessions |
-| S-10 | **Verified backup (CP-1):** `backup.sh --kind database --label pre-release-T0` against `defaultdb`, then `verify.sh`; `age`-encrypt and upload to the backup bucket; note the point-in-time timestamp T0 | verify OK; upload OK |
-| S-11 | Re-read W: **W1 = W0** | otherwise a writer exists: STOP, then abort (§12.3 row 1) |
-| S-12 | Restore the T0 package locally (`tw_local_cutover`) | restore OK; per-table counts equal the T0 package |
-| S-13 | **Preflight:** `release-migrate status` on `tw_local_cutover` | identical to R-4: the same history rows and the same catalogue result. Otherwise STOP. |
-| S-14 | **Migrations:** `release-migrate upgrade`, then `verify` | 14 applied; verify OK |
-| S-15 | **Permission changes:** `register`, then P4, then `draft` the approved change sets; their entries and grant fingerprint must equal the Gate C record; then `apply`; then P4 and Q-29 | administrators ≥ 1 per active tenant, or PD-95-4 list; customizations unchanged |
-| S-16 | Integrity: per-table counts before and after (only the documented deltas); release readiness check against the copy (start the app locally on loopback with outbound traffic blocked, as R-8, then stop it) | `Schema ready` |
-| S-17 | **CP-2:** `backup.sh --kind database --label release-U1` on the copy, then `verify.sh` | verify OK |
-| S-18 | **Load:** `restore.sh <U1> --target-url "<cluster>/tempworks_r1?sslmode=verify-full" --create-db --no-owner`; compare per-table counts with the copy; re-read **W2 = W0** on `defaultdb` (untouched) | counts equal; W2 = W0 |
-| S-19 | **Configuration:** with the app archived, edit the spec:<br>• source = the RC commit on the deploy branch;<br>• row 16 (`DATABASE_URL` → `tempworks_r1`);<br>• row 1;<br>• row 6 (rotation);<br>• row 13 if needed;<br>• confirm row 14 (empty run command).<br>If M-05 shows the spec cannot be edited while archived, see §12.2 point 3. | spec saved |
-| S-20 | **Backend:** restore the app / deploy | deployment Active; **both** instances log `Schema ready: <n> migrations verified …` (expected 27); no `AuthConfig` error |
-| S-21 | **Frontend:** deploy the RC commit, keeping the build variables unchanged (row 18). `26` §2: backend and frontend in the same window. | deployment Active |
-| S-22 | **Health / readiness:** no restart loop for 10 min; database connections ≤ 15 | — |
-| S-23 | **Smoke:** A-1 – A-5 (§12.4) | pass |
-| S-24 | **Integrity and authorization:** A-6 – A-11 | pass |
-| S-25 | **Background jobs:** A-12 (logs show the scheduler and outbox ticks on both instances, without duplicate sends) | pass |
-| S-26 | **Acceptance and GO:** lift maintenance. From this moment, writes exist only in `tempworks_r1`. | the product owner declares GO |
-| S-27 | Post-GO, T + 24 h: CP-3; watch DB memory and CPU; start Gate D follow-ups | — |
+| S-01 | **SHA freeze:** RC `1ea5ed1`. Any later commit must pass `git diff --quiet 1ea5ed1 <sha> -- . ':(exclude)docs'`. | CI green on the RC (done; also on `d928ec6`) |
+| S-02 | **Approvals:**<br>• Gates A and B complete;<br>• Gate C items C-1 – C-10 signed;<br>• every PD-95-4 company decided;<br>• the logical entry digests recorded (§10.2). | — |
+| S-03 | **Rehearsal** (§8) passed, including R-T (strict TLS); timings accepted | R-T, R-4 … R-12 pass |
+| S-04 | **Pre-window, T − 1 day:**<br>• (C-2) live DB **Trusted Sources**: add the backend app and the operator host. The app stays healthy; the operator host connects. Rollback: remove the rules.<br>• (C-3) storage read key, backup bucket and write key.<br>• **Pre-window full package:** `backup.sh --kind full` against the live DB and bucket, then `verify.sh`. This measures throughput and proves the keys work.<br>• (C-4) add §11 rows 4 – 5; autodeploy off; download the App Spec; confirm no overlap with the database maintenance (M-07); announce the window and the one-time sign-in.<br>• **Production TLS pre-check:** download the live cluster's CA (public) from its panel page; `psql` with `sslmode=verify-full`; `tls-check.mjs` with the live URL (`SELECT 1` and handshakes only). | old app redeployed healthy (status-quo start); package verified; TLS pre-check exit 0, or PD-95-10 decided |
+| S-05 | Operator host ready (§8.1 B-1 – B-4, fresh RC checkout); the live URL entered at a hidden prompt; storage keys at hidden prompts | `git rev-parse HEAD` = RC |
+| S-06 | **Window start.** Maintenance page on, if M-05 offers it (cosmetic only). **Archive** the backend app: this stops every instance, including HTTP, schedulers, the email worker, digest, reminders and purge. | panel: no running backend instance |
+| S-07 | **Write, job and storage control.** The archived app was the only writer of the database and the bucket (its keys). The frontend shows maintenance or cannot reach the API. | — |
+| S-08 | Connect from the operator host with `sslmode=verify-full` | — |
+| S-09 | **Freeze verification and T0** on `defaultdb`:<br>• `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND backend_type = 'client backend' AND pid <> pg_backend_pid();` is 0 (apart from the provider monitoring sessions identified in R-0) for 5 minutes;<br>• **W0** = `SELECT sum(n_tup_ins + n_tup_upd + n_tup_del) FROM pg_stat_user_tables;`;<br>• **O0** = bucket object count;<br>• record T0 (UTC). | 0 app sessions |
+| S-10 | **T0 full package (CP-1):** `backup.sh --kind full --label pre-release-T0` (database plus every object, with the per-object manifest), then `verify.sh`, `age`-encrypt, upload to the backup bucket; note the provider point-in-time timestamp T0 | verify OK; manifest object count = O0 |
+| S-11 | Re-read **W1 = W0** and **O1 = O0** | otherwise a writer exists: STOP, then abort (§12.3) |
+| S-12 | Restore the T0 package's database locally (`tw_local_cutover`). Table digest (§12.5) of `defaultdb` (read-only) = table digest of `tw_local_cutover`. | identical |
+| S-13 | **Preflight:** `release-migrate status` on `tw_local_cutover` | the same history rows and catalogue result as R-4. Otherwise STOP. |
+| S-14 | **Migrations:** `release-migrate upgrade`, then `verify` (local-only) | 14 applied; verify OK |
+| S-15 | **Permission changes** per §10.2: draft on the frozen copy; check the logical digest; apply with the new checksum; P4; administrator check | digests equal; customizations unchanged; every active company has an authorized administrator or a recorded PD-95-4 decision |
+| S-16 | **CP-2:** `backup.sh --kind database --label release-U1` on `tw_local_cutover`, then `verify.sh`. This **pristine** package is what is loaded. | verify OK |
+| S-17 | **Isolated acceptance** on a **disposable** restore of U1 (`tw_local_accept`): the release runs as `twapp`, outbound blocked, local storage, no mail transport; I-1 – I-8 (§12.4); then stop it and drop `tw_local_accept`. Nothing from this run is loaded. | `Schema ready` (expected 27); I-1 – I-8 pass |
+| S-18 | **Load:** `restore.sh <U1> --target-url "<cluster>/tempworks_r1?sslmode=verify-full" --create-db --no-owner`. Then:<br>• table digest of `tempworks_r1` = table digest of `tw_local_cutover`;<br>• record **Wr** (write counters of `tempworks_r1`);<br>• re-read **W2 = W0** on `defaultdb`, which is untouched. | digests equal; W2 = W0 |
+| S-19 | **Configuration** (app still archived):<br>• source = the RC commit on the deploy branch;<br>• §11 row 16 (`DATABASE_URL` → `tempworks_r1` with the `sslmode` proven in S-04);<br>• row 3 (`DATABASE_CA_CERT`);<br>• row 2 (remove `NODE_TLS_REJECT_UNAUTHORIZED`);<br>• row 1 (`NODE_ENV=production`);<br>• row 6 (rotation);<br>• row 13 if needed;<br>• confirm row 14 (empty run command).<br>If the spec cannot be edited while archived (M-05), see §12.2 point 3. | spec saved, **not yet deployed** |
+| S-20 | **FINAL GO / NO-GO** (product owner, C-8). Criteria:<br>• S-09 – S-19 passed;<br>• W and O counters unchanged;<br>• digests equal;<br>• isolated acceptance passed;<br>• strict TLS pre-check passed (or a PD-95-10 exception explicitly approved);<br>• every PD-95-4 company decided;<br>• T0 package verified.<br>**NO-GO = abort with no loss** (§12.3). | written decision with time |
+| S-21 | **After GO only:** deploy / un-archive the backend | Active; **both** instances log `Schema ready: <n> migrations verified …`; no `AuthConfig`, `SchemaReadiness` or TLS error |
+| S-22 | **Frontend:** deploy the RC commit in the same window (`26` §2), with the build variables unchanged | Active |
+| S-23 | Read-only checks, creating no test data: no restart loop for 10 min; DB connections ≤ 15; the login page loads | — |
+| S-24 | Lift maintenance: users are admitted | — |
+| S-25 | **Post-GO acceptance** A-1 – A-8 (§12.4) with real accounts. Test records are clearly labelled and removed. | pass |
+| S-26 | T + 24 h: a CP-3 package of `tempworks_r1`; watch DB memory and CPU; start the §13 follow-ups as separate authorizations | — |
 
 ### 12.2 Old application and new schema
 
-1. **The old image never connects to `tempworks_r1`.** The old start sequence migrates and runs 211 statements (F-95-04). In strategy B the old image only ever sees `defaultdb`, which is never upgraded, so its status-quo start is safe there.
-2. **Old instances must stop all writes before T0** (S-06). The application must be stopped, not merely hidden behind a maintenance page: its schedulers and email worker write too. The test is S-09 / S-11: zero sessions and unchanged write counters.
-3. **If Archive is not available** (M-05), or the spec cannot be changed while archived, the freeze mechanism is **unresolved**, and that is a RELEASE_BLOCKER (§13). Options, to be decided after the rehearsal: (a) temporarily remove the backend component from the spec, which the downloaded spec restores; (b) deploy the release to a **new** app and move the domain. A maintenance page alone does **not** satisfy point 2.
-4. **"Rollback unavailable" (F-95-08):** recovery never uses the provider's rollback button. The application rollback is a redeploy of commit `1a0280f` from source (its Dockerfile pins the base image by digest) with the saved spec.
+1. **The old image never connects to `tempworks_r1`.** Its start sequence migrates and runs 211 statements (F-95-04). It only ever sees `defaultdb`, which is never upgraded.
+2. **All old instances, and with them their writes, jobs and notifications, stop before T0** (S-06). This is proven by S-09 / S-11: zero sessions, plus unchanged database write counters and bucket object count.
+3. **If Archive is not available** (M-05), or the spec cannot be edited while archived, the freeze mechanism is **unresolved**, and that is a RELEASE_BLOCKER. Options, decided after the rehearsal:
+   - (a) temporarily remove the backend component from the spec; the downloaded spec restores it;
+   - (b) deploy the release to a **new** app, with the domain moved at GO.
 
-### 12.3 Rollback and recovery matrix
+   A maintenance page alone does **not** satisfy point 2.
+4. **"Rollback unavailable" (F-95-08):** recovery never relies on the provider's rollback button. The old application is redeployed from commit `1a0280f` with the saved spec. Its Dockerfile pins the base image by digest.
+
+### 12.3 Recovery matrix
 
 | Situation | Kind | Action | Data |
 |---|---|---|---|
-| Failure in S-06 – S-19 | **abort** | un-archive with the saved spec: old source, `DATABASE_URL` still or again on `defaultdb` (row 16 rollback), NODE_ENV and JWT values as before (or the rotated JWT values: users simply sign in again) | **no loss**: `defaultdb` untouched (W0 = W2) |
-| Failure in S-20 – S-25 (before GO; only smoke-test writes exist) | **application + config rollback** | archive; restore the saved spec (old commit, `defaultdb`); deploy | smoke-test writes in `tempworks_r1` are discarded. Notifications sent during the test may repeat later (accepted). |
-| After GO: functional defect | **roll-forward** (default, `18` §5) | a fix on top of the RC; or maintenance mode until it is deployed | none |
-| After GO: configuration error | **config rollback** | revert the specific row of §11 | none |
-| After GO: database corruption or operator error | **DB recovery** | provider point-in-time restore of the cluster to just before the incident, into a new cluster; repoint `DATABASE_URL` | loses writes after the chosen point: **stated explicitly to the product owner**, with an export of affected rows from the damaged database where it is readable |
-| After GO: return to the pre-release state | **emergency only** (PD-95-6) | old build plus `defaultdb`, with a named security sign-off | **all post-GO transactions are absent from `defaultdb`**. Before switching, export every row with `createdAt` / `updatedAt` > GO from `tempworks_r1`, and re-enter or reconcile it under the product owner's direction. **Never silent.** |
-| Storage problem | **storage recovery** | the release does not modify existing objects; new uploads are private. Restore from the full mirror if one exists (RR-01 ACLs, `restore.sh --storage-target-bucket`). | objects uploaded after T0 stay in the bucket |
-| Schema needs a correction after GO | **roll-forward** | a new reviewed migration through the release tool (never by editing an applied one) | none |
+| NO-GO at S-20, or any failure in S-06 – S-19 | **abort** | Restore the saved spec: old source, `DATABASE_URL` on `defaultdb`, previous NODE_ENV. Un-archive. Resuming service on `defaultdb` is the product owner's abort decision. | **no loss:** `defaultdb` untouched (W0 = W2); `tempworks_r1` was never used by an application |
+| S-21 fails to start (readiness, AuthConfig or TLS) and **Wr is unchanged** | **abort** (as above) | archive; saved spec | no loss: no instance ever ran |
+| After GO: functional defect | **roll-forward (preferred)** | a fix on top of the RC (`18` §5), or maintenance mode until it is deployed | none |
+| After GO: configuration error | **config rollback** | revert the specific §11 row. Re-enabling insecure TLS is a PD-95-10 decision. | none |
+| After GO: database corruption or operator error | **DB recovery** | provider point-in-time restore of the cluster to a moment before the incident, into a new cluster; repoint `DATABASE_URL` | **every change after that moment is lost.** Reconstruction from the damaged database is best-effort only (see the next row). |
+| After GO: return to the pre-release state | **emergency only** (PD-95-6) | the old build on `defaultdb`, with a named security sign-off (`18` §5: the old build is the vulnerable path) | **Not lossless, and not made lossless by any export.** Everything after T0 is absent from `defaultdb`:<br>• inserts, updates and **deletions**;<br>• **relationship changes** (memberships, assignments, contract and document links, workflow moves);<br>• **financial changes** (transactions, bulk batches, payroll locks);<br>• permission change sets;<br>• **storage mutations**: objects uploaded after GO are orphaned in the bucket, and objects deleted after GO are purged after the 24 h grace, so they are recoverable only if they existed at T0 (from the T0 package);<br>• **external side effects** that cannot be undone: e-mails and notifications sent, documents downloaded, applicants contacted.<br>`createdAt` / `updatedAt` exports miss deletions and many relationship changes, so they are **not** a reconciliation method. Any re-entry is a manual, business-led process with no completeness guarantee. **Roll-forward remains the preferred post-GO strategy.** |
+| Storage problem | **storage recovery** | objects as of T0: restore from the T0 package into a recovery bucket (`restore.sh --storage-target-bucket`, RR-01 ACLs, per-object verification). Objects after T0 exist only in the live bucket. | as stated |
+| Schema needs a correction after GO | **roll-forward** | a new reviewed migration through the release tool, on a copy first; never an edit of an applied migration | none |
 
-### 12.4 Post-deployment acceptance tests
+### 12.4 Acceptance tests
 
-| # | Test (product owner, phone browser) | Expected |
+**Isolated, before GO** (R-9, S-17; copy-local test logins; no mail, no files):
+
+| # | Test | Expected |
 |---|---|---|
-| A-1 | Sign in as a System Admin of a company (2FA if enabled) | works; the earlier session was ended once (`18` §2) |
-| A-2 | Open employees, applicants, the workflow board and contracts lists | data present; counts plausible against the pre-release state |
-| A-3 | Open one document preview and download it | works; `Cache-Control: private, no-store` (`26` §3) |
-| A-4 | Upload a small **test** document to a test record, then delete it | stored; object private (public URL → 403) |
-| A-5 | Public apply page (a test applicant, then delete it) | application stored, documents accepted |
-| A-6 | Company → members: the administrator can manage members (CS-T1) | allowed; every active company has ≥ 1 administrator (S-15 list) |
-| A-7 | Sign in as a user of a second company: no data of the first company is visible | isolated |
-| A-8 | A Read Only user (if CS-T3 was applied): logs, users and settings are refused | refused |
-| A-9 | Bulk finance or payroll lock by a non-holder | refused; holders (CS-T5) allowed |
-| A-10 | A historical document from each base found by R-7 | opens |
-| A-11 | Password-reset or notification e-mail to the product owner's own test account | received; links point at the frontend |
-| A-12 | Logs, 15 min: scheduler and outbox ticks; no repeated identical sends; no `AuthConfig`, `SchemaReadiness` or TLS errors | clean |
+| I-1 | Sign in as a company System Admin | works |
+| I-2 | Employees, applicants, workflow board, contracts: lists and counts | equal to the pre-upgrade counts |
+| I-3 | Company → members as that administrator (CS-T1) | allowed |
+| I-4 | A user of another company sees no data of the first | isolated |
+| I-5 | A Read Only user, if CS-T3 was applied | logs, users and settings refused |
+| I-6 | Bulk finance or payroll lock by a non-holder; by a CS-T5 holder | refused; allowed |
+| I-7 | One scheduler tick | outbox rows created, nothing delivered (no transport, outbound blocked) |
+| I-8 | Logs | no `AuthConfig` or `SchemaReadiness` error |
+
+**After GO** (product owner, phone browser, real accounts):
+
+| # | Test | Expected |
+|---|---|---|
+| A-1 | Sign in (2FA if enabled) | works; the earlier session was ended once (`18` §2) |
+| A-2 | Main lists | data present |
+| A-3 | Preview and download one document | works; `Cache-Control: private, no-store` |
+| A-4 | Upload a labelled test document, then delete it | stored; object private (its public URL → 403) |
+| A-5 | Public apply page, with a labelled test applicant that is then deleted | stored; documents accepted |
+| A-6 | One historical document from each base found by R-7 | opens |
+| A-7 | Password-reset e-mail to the product owner's own account | received over verified TLS; links point at the frontend |
+| A-8 | Logs, 15 min: scheduler and outbox ticks; no repeated sends; no TLS warning | clean |
+
+### 12.5 Table digest (read-only; the drill C11 method)
+
+```bash
+digest() { psql "$1" -XAtc "SELECT format('SELECT %L||'':''||count(*)||'':''||coalesce(md5(string_agg(x::text,''|'' ORDER BY x::text)),''-'') FROM public.%I x;', relname, relname) FROM pg_stat_user_tables WHERE schemaname='public' ORDER BY relname" | psql "$1" -XAt; }
+digest "$A" > a.txt; digest "$B" > b.txt; diff a.txt b.txt && echo IDENTICAL
+```
 
 ## 13. Issue classification
 
-| Issue | Class | Note |
+| Issue | Class | Resolved by |
 |---|---|---|
-| Unknown production migration history, catalogue and checksums (items 3 – 6, 35) | **RELEASE_BLOCKER** | resolved by R-4 (Gate B) |
-| Restorable pre-release backup not demonstrated | **RELEASE_BLOCKER** | resolved by R-2 / R-3, then CP-1 |
-| Freeze mechanism (Archive, and spec editing while archived) unconfirmed | **RELEASE_BLOCKER** | M-05, then verified in the window by S-09 / S-11. Fallback per §12.2 point 3. |
-| Operator host / terminal access | **RELEASE_BLOCKER** | Gate B |
-| Permission compatibility on real grants; administrator availability (items 11, 23 – 33, 36) | **RELEASE_BLOCKER** | R-6 |
+| Unknown production migration history, catalogue and checksums (items 3 – 6, 35) | **RELEASE_BLOCKER** | R-4 (Gate B) |
+| Restorable pre-release database backup not demonstrated | **RELEASE_BLOCKER** | R-2 / R-3, then CP-1 |
+| Freeze mechanism (Archive, and editing the spec while archived) unconfirmed | **RELEASE_BLOCKER** | M-05; proven in the window by S-09 / S-11. Fallback: §12.2 point 3. |
+| Operator host / terminal | **RELEASE_BLOCKER** | Gate B (§8.1) |
+| Permission compatibility on real grants; companies without an administrator (items 11, 23 – 33, 36) | **RELEASE_BLOCKER** | R-6, then PD-95-4 decisions |
+| Recoverable backup of documents and uploads (or a verified equivalent) | REQUIRED_BEFORE_CUTOVER | S-04 pre-window package, S-10 T0 package |
+| Strict TLS rehearsed (R-T) and pre-checked on the live cluster (S-04) | REQUIRED_BEFORE_CUTOVER | Gate B, then Gate C |
 | `JWT_REFRESH_DIGEST_SECRET`, `FINANCE_PREVIEW_SECRET` present | REQUIRED_BEFORE_CUTOVER | S-04 |
-| Component run command empty; autodeploy off | REQUIRED_BEFORE_CUTOVER | M-01, S-04 |
-| DB trusted sources (F-95-01) | REQUIRED_BEFORE_CUTOVER | Gate B |
+| Component run command empty; autodeploy off; spec backup | REQUIRED_BEFORE_CUTOVER | M-01, S-04 |
+| Live DB Trusted Sources (F-95-01) | REQUIRED_BEFORE_CUTOVER | its own Gate C item (C-2), S-04; **not** part of Gate B |
 | Window not overlapping the database patch (F-95-09) | REQUIRED_BEFORE_CUTOVER | M-07 |
-| Spec backup; `STORAGE_LEGACY_PUBLIC_URLS` decision (R-7) | REQUIRED_BEFORE_CUTOVER | S-04, R-7 |
-| Freeze, T0 backup, upgrade, change sets, load, `NODE_ENV=production`, JWT rotation, backend and frontend in one window | REQUIRED_DURING_CUTOVER | §12 |
-| TLS stages 1 and 2 (F-95-03) | POST_DEPLOYMENT_FOLLOW_UP (high) | Gate D; within 7 days |
-| Scheduled app backups (F-95-07) | POST_DEPLOYMENT_FOLLOW_UP (high) | Gate D |
-| SEC-16 conversion of historical objects; CDN invalidation (G-O-10/12) | POST_DEPLOYMENT_FOLLOW_UP | separate authorization. The release does not worsen today's exposure, and new uploads are private. |
+| `STORAGE_LEGACY_PUBLIC_URLS` decision | REQUIRED_BEFORE_CUTOVER | R-7 |
+| Freeze; T0 full package; upgrade; change sets; load; verified TLS (`DATABASE_CA_CERT`, removal of `NODE_TLS_REJECT_UNAUTHORIZED`); `NODE_ENV=production`; JWT rotation; GO before the backend starts; backend and frontend in one window | REQUIRED_DURING_CUTOVER | §12 |
+| Scheduled app backups (F-95-07) | POST_DEPLOYMENT_FOLLOW_UP (high) | a separate authorization |
+| SEC-16 conversion of historical objects; CDN invalidation (G-O-10/12) | POST_DEPLOYMENT_FOLLOW_UP | a separate authorization. The release does not worsen today's exposure, and new uploads are private. |
 | Storage classification and bucket policy (items 19 – 21) | POST_DEPLOYMENT_FOLLOW_UP | needed for SEC-16 |
 | Narrow the application database role; read-only role (F-95-05, P-90-2) | POST_DEPLOYMENT_FOLLOW_UP | — |
-| Retire `defaultdb` after retention | POST_DEPLOYMENT_FOLLOW_UP | PD-95-7 |
 | Historical data remediation (G-O-05/07/08) | POST_DEPLOYMENT_FOLLOW_UP | reported in R-4 |
+| `defaultdb` | **preserved**: no modification and no automatic deletion (PD-95-7) | — |
 | Remove the seed admin password secret | OPTIONAL_IMPROVEMENT | — |
 | Toolkit equivalent-revisions list (§1) | OPTIONAL_IMPROVEMENT | — |
 | Pool tuning, resize, PgBouncer, replicas (F-95-10) | OPTIONAL_IMPROVEMENT | only with evidence |
-| Investigating the 52,222 zero-row `system_backups` UPDATEs and the hot COUNT(*) | OPTIONAL_IMPROVEMENT | the collection period is unknown; it is not a correctness issue |
-| OPS-EXEC-01 (§9.6) | OPTIONAL_IMPROVEMENT under strategy B; **RELEASE_BLOCKER only if strategy A is chosen** | — |
-| PD-95-1 – PD-95-9; BD-02; BD-09; BD-44 (trust proxy, shared store) | PENDING_BUSINESS_DECISION | BD items do not block the release when the current values are kept |
+| The 52,222 zero-row `system_backups` UPDATEs and the hot COUNT(*) | OPTIONAL_IMPROVEMENT | collection period unknown; not a correctness issue |
+| PD-95-1 – PD-95-10; BD-02; BD-09; BD-44 (trust proxy, shared store) | PENDING_BUSINESS_DECISION | BD items do not block the release when the current values are kept |
 
-## 14. Final preparation report
+## 14. Final preparation report (revision 2)
 
-1. **Release candidate SHA:** `1ea5ed18c36c9c74b25498e0e597a69f5799cfe4` (code; CI green). The deployed backend is `1a0280f`, with an identical backend to the baseline, 255 commits behind, and no divergence.
-2. **Confirmed production facts:** §2.1 (F-95-01 – F-95-10) and the PO-EVIDENCE rows of §6.1 (items 1, 2, 4, 5, 8, 9, 22, 34 partly).
+1. **Release candidate SHA:** `1ea5ed18c36c9c74b25498e0e597a69f5799cfe4`. The documentation heads `d928ec6` and this revision have identical non-docs trees. CI was green on `d928ec6`.
+2. **Confirmed production facts:** §2.1 (F-95-01 – F-95-10); the PO-EVIDENCE rows of §6.1.
 3. **Remaining mandatory evidence:**
-   - M-01 – M-10 (phone);
-   - R-4 / R-6 / R-7 on the restored copy: catalogue, history and checksums, grants, administrators, URL bases;
-   - backup restorability (R-2 / R-3).
-4. **Minimum blockers:** the five RELEASE_BLOCKER rows of §13:
-   - migration history;
-   - restorable backup;
-   - freeze mechanism;
-   - operator host;
-   - permission compatibility.
+   - M-01 – M-10;
+   - R-T, R-4, R-6, R-7 on the restored copy;
+   - backup restorability (R-2 / R-3);
+   - the storage package (S-04 / S-10).
+4. **Minimum blockers:** the five RELEASE_BLOCKER rows of §13, resolved through Gates A and B.
+5. **Product-owner approvals needed:**
+   - Gate A (read-only);
+   - Gate B (isolated rehearsal only);
+   - Gate C items C-1 – C-10;
+   - decisions PD-95-1 – PD-95-10.
+6. **Backup procedure:** §7. A T0 **full** package (database plus every object, per-object SHA-256, verified, `age`-encrypted off-host) and the provider point-in-time timestamp. `defaultdb` is preserved.
+7. **Rehearsal procedure:** §8. Operable from a phone browser console; strict TLS rehearsed; no live resource touched; destroyed after.
+8. **Migration sequence:** §9. H1 – H13 verified, then R1 – R14 in order, each in its own transaction, with the unchanged local-only tool on the frozen copy.
+9. **Permission cutover:** §10. Logical entries approved in Gate C; a target-specific checksum drafted on the frozen state; administrator decisions explicit.
+10. **Configuration table:** §11. Verified TLS before users are admitted.
+11. **Backend / frontend order:** database loaded and verified, then configuration, then **GO**, then backend, then frontend, all in one window.
+12. **Rollback and DR:** §12.3. Before GO, abort with no loss. After GO, roll-forward. Returning to the pre-release state is explicitly lossy and emergency-only.
+13. **Acceptance tests:** I-1 – I-8 (isolated, before GO); A-1 – A-8 (after GO).
+14. **Shortest safe path:** §15.
+15. **Next practical action for the product owner:** perform the ten read-only phone checks M-01 – M-10 (§6.3) and send back only the names and yes/no answers they ask for.
 
-   All are resolved through Gate A plus Gate B.
-5. **Product-owner approvals needed:** Gates A, B and C (§4); decisions PD-95-1 – PD-95-9 (§5). Gate D comes later.
-6. **Backup procedure:** §7. A frozen T0 logical package (checksummed, verified, `age`-encrypted off-host) plus the provider point-in-time timestamp. The original `defaultdb` stays untouched.
-7. **Rehearsal procedure:** §8 (R-0 – R-13). A temporary droplet with a local PostgreSQL 18 and a copy made from the provider backup; no mail, no production storage; destroyed after.
-8. **Migration sequence:** §9. H1 – H13 verified, then R1 – R14 in order, each in its own transaction, by the unchanged local-only tool on the copy.
-9. **Permission cutover:** §10. P2, then P4, then the approved CS-T1 – CS-T5 by checksum, then P4 and the administrator check. No defaults, no reset.
-10. **Configuration table:** §11 (22 rows).
-11. **Backend / frontend order:** database ready and loaded (S-18), then configuration (S-19), then backend (S-20), then frontend (S-21) in the same window.
-12. **Rollback and DR:** §12.3. Abort or application rollback with no data loss before GO; after GO, roll-forward by default. DB recovery uses point-in-time restore. Returning to the pre-release state is emergency-only, never silent.
-13. **Post-deployment acceptance tests:** §12.4 (A-1 – A-12).
-14. **Shortest safe path:** Gate A (phone, about 15 min), then Gate B (rehearsal; one session of a few hours on the droplet console), then Gate C (one window of about 4 h, after the database patch). TLS, backups and SEC-16 follow under Gate D.
-15. **The single next practical action for the product owner:** on the phone, perform the ten read-only checks **M-01 – M-10** (§6.3). Send back only the names and yes/no answers they ask for, together with a yes/no on Gate B.
+## 15. Short execution checklist
 
-**Stop.** This document authorizes nothing. The next step needs an explicit operational authorization.
+**Gate A — read-only phone checks** (product owner, about 15 minutes; no change)
+- [ ] M-01 Source, branch, autodeploy, **run command empty**
+- [ ] M-02 Active commits (backend, frontend); frontend placement
+- [ ] M-03 Environment variable names and presence; non-secret flag values
+- [ ] M-04 Frontend variable names
+- [ ] M-05 **Archive** and maintenance availability
+- [ ] M-06 Backups and point-in-time restore
+- [ ] M-07 Database patch date
+- [ ] M-08 Databases list; "Apps" as a trusted source (change nothing)
+- [ ] M-09 Bucket settings: file listing, CDN, CORS
+- [ ] M-10 App Spec downloadable
+
+**Gate B — isolated rehearsal** (separate authorization; nothing live is changed)
+- [ ] Droplet and console; B-1 – B-4; read-only deploy key
+- [ ] Copy cluster from the provider backup (trusted source = droplet); B-5
+- [ ] R-T strict TLS
+- [ ] R-2 / R-3 dump, verify, local restore; delete the copy cluster
+- [ ] R-4 assessment and preflight (`90` table)
+- [ ] R-5 upgrade and verify
+- [ ] R-6 change sets, logical entries, companies without an administrator
+- [ ] R-7 URL bases
+- [ ] R-8 / R-9 / R-10 isolated start, acceptance, notification volume
+- [ ] R-11 / R-12 integrity and timings
+- [ ] R-13 destroy everything; bring back the sanitized summary
+
+**Between Gate B and C** (product owner)
+- [ ] PD-95-1 – PD-95-10 decided; every PD-95-4 company decided; logical entry digests approved
+
+**Gate C — production cutover** (separate authorization, items C-1 – C-10)
+- [ ] T − 1: Trusted Sources (C-2); storage keys and bucket (C-3); pre-window full package; secrets, autodeploy off, spec backup (C-4); live TLS pre-check
+- [ ] S-06 Archive (not only maintenance)
+- [ ] S-09 / S-11 zero sessions; W and O counters unchanged
+- [ ] S-10 T0 full package verified and stored
+- [ ] S-12 – S-15 local restore (digest equal); preflight; upgrade; change sets (logical digest equal); administrators
+- [ ] S-16 / S-17 U1 package; isolated acceptance on a disposable copy
+- [ ] S-18 load into `tempworks_r1`; digest equal; `defaultdb` untouched
+- [ ] S-19 configuration with verified TLS (not deployed)
+- [ ] **S-20 GO / NO-GO.** NO-GO = abort with no loss.
+- [ ] S-21 – S-25 backend, frontend, read-only checks, admit users, A-1 – A-8
+- [ ] S-26 T + 24 h package; follow-ups each separately authorized
+
+**Stop.** This document authorizes nothing. Each gate needs its own explicit operational authorization.
