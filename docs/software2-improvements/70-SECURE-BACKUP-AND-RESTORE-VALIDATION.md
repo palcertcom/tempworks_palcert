@@ -93,3 +93,8 @@ What C11 does not show:
 - The behaviour of a production backup (Phase 7B item 22) or of the real provider (Phase 7C R11, R16).
 
 Runbook addition: after a restore, run the read-only P4 report (`npm run db:sync-permissions -- --out=…`) and compare each role's grant fingerprint with the pre-incident report, if one exists. Never "repair" differences by hand or by a reset. A difference needs a reviewed change set (`82` §3).
+
+## 7. PD-REV082-01 and Phase 7B (2026-12-07)
+
+- The local synthetic drill was re-run in the PD-REV082-01 engineering gate (`94` §2).
+- Production backup metadata (Phase 7B item 22, metadata only) was **not** observed: no read-only access to the backup storage was provided (`89`, `92` §5). Restoring a production backup, downloading or copying it and validating on a restored copy are **excluded** by the authorization (DEFERRED_BY_AUTHORIZATION); the separate proposal is `75` §5. Backup availability, once observed, will not by itself prove recoverability.

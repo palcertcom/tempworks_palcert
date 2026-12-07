@@ -313,3 +313,8 @@ Ids are the capture order (`capture-startup-ddl.mjs` on the pre-Phase-7A source)
 - The only additive schema change is `role_permission_changes` (D-07 history), installed through the release migration path; no previously applied migration was rewritten (MIG-01 unchanged).
 - **A restored installation is not a fresh one.** P1 fresh installation refuses a database that has any role, grant or history row (`FRESH_INSTALL_REFUSED`, A7-14), so a restored database keeps its custom grants, recorded revocations and history; P2 registration on it creates definitions only and grants nobody (A7-1/2/3). Verified by the permission-safety tests and by the secure restore drill's C11 (`70` §6): a customized grant and a revoked default grant, with their history, survive backup, restore and the restored application's start-up unchanged; the ten authorization tables are identical.
 - Seed (`prisma/seed.ts`) on an existing installation runs P3 only (absent catalog roles); it never changes an existing role's grants (A7-4/5/6/7, A7-P3).
+
+## PD-REV082-01 and Phase 7B (2026-12-07)
+
+- PD-REV082-01 adds **no** migration and changes no applied migration; the release manifest still has 13 historical and 14 release entries (`90` §2).
+- The production migration history, checksums and catalog were **not** observed: Phase 7B is BLOCKED by missing read-only access (`89`). The expected baseline and the decision procedure per observation are in `90`. `release-migrate` stays local-only and was not run against any operational target.

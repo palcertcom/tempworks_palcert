@@ -46,3 +46,18 @@ Phase 7C passes only if every step R1–R16 meets its condition (R17 only where 
 ## 4. What this proposal does not authorize
 
 It does not authorize provisioning, deployment, production data, production access, grants, backfills, ACL or CDN changes on production, or a release. Each of these needs its own explicit authorization.
+
+## 5. Separate proposal: isolated backup restore and migration rehearsal (2026-12-07)
+
+The P7B-READ-ONLY approval (`87` §2) excludes backup restoration and migration testing on a restored copy. They are proposed here for a **separate** authorization; nothing below is authorized or executed.
+
+| Step | Content | Pass condition |
+|---|---|---|
+| RB-1 | Restore the newest production backup into an isolated database (own project / namespace, no route to production, access limited to the named operator), through the RR-01 secure restore (`70`) | restore completes; storage ACLs not touched; no outbound e-mail; the copy is named and its location recorded |
+| RB-2 | `74` items 3 – 7, 23 – 35 against the copy (read-only first) | sanitized results; the P4 report fingerprint per role |
+| RB-3 | `release-migrate verify`, then `upgrade` on the copy (the 14 release migrations, `90` §2) | READY before; every migration applied with the manifest checksum; post-upgrade catalog = `expected-schema.json` |
+| RB-4 | Start the release against the copy with outbound mail and storage writes disabled; P4 report and impact inventory again (`74` item 36) | grant fingerprints unchanged by the upgrade; every fail-closed pair listed (`91` §2) |
+| RB-5 | Draft (not apply) the template change sets of `91` §5 against the copy | drafts bound to the copy's fingerprints, for review |
+| RB-6 | Destroy the copy and its credentials; evidence sanitized | destruction recorded |
+
+Production-derived data handling, retention of the copy and who may see it need the separate data-handling approval named in this document's header.

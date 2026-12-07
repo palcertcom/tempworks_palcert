@@ -495,3 +495,8 @@ Additional isolation tests, added to §3:
 - They now hold on the **genuine default grants** as well as on the explicit-grant fixture.
 - Every requirement stays **OPERATIONALLY_PENDING**.
 - After an upgrade, existing installations keep their current grants. Functions that depend on a new permission (`attendance:lock`, `recycle-bin:restore` use, `tenants:manage-members`, `company-profiles:*`, `applicants:request-delete`) fail closed until an approved change set grants it (`81` §9, `74` items 29 – 33, 36).
+
+## 5. PD-REV082-01 and Phase 7B update (2026-12-07; `87` – `94`)
+
+- **No TW requirement changed status.** PD-REV082-01 concerns company administration (D-01), not a TW function. Its tests (`P7AR-PD082-*`, A7-17 – A7-21) run on both profiles; the TW tests of Profiles A and B stay green on `5864a0a` (`94` §2.1).
+- **Phase 7B was BLOCKED** (`89`). No production data was observed, so none of the historical-data items that inform TW-006, TW-008, TW-019 – TW-023 and TW-025 (`74` items 13 – 21) has an observed result. Every requirement stays **OPERATIONALLY_PENDING**.

@@ -1,0 +1,12 @@
+✓ backend: extractApplicantAddressForConversion helper exported
+✓ backend: missingAddressFields helper exported
+✓ backend: bulk converter uses shared address helper
+✓ backend: individual converter raises APPLICANT.CONVERT_MISSING_ADDRESS
+✓ backend: misleading "convert individually" hint is gone
+✓ backend: convertToEmployee merges DTO with extracted address (DTO wins)
+✓ backend: employee.create uses merged address fields
+✓ frontend: convert dialog prefills from applicationData on open
+✓ frontend: validation summary banner renders missing fields
+✓ frontend: prefill respects homeAddress→currentAddress preference
+
+All candidate-conversion checks passed.

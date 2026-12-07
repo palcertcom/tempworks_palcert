@@ -1,0 +1,48 @@
+✔ CHECK-CANON-01 flattened nested AND (dump/restore form) is the same constraint (1.078436ms)
+✔ CHECK-CANON-02 a changed literal is still a different constraint (0.394764ms)
+✔ CHECK-CANON-03 AND vs OR, operand order and mixed grouping still differ (0.227327ms)
+✔ CHECK-CANON-04 AND inside a quoted literal is not an operator (0.087658ms)
+✔ CHECK-CANON-05 NOT VALID is preserved (0.073664ms)
+✔ CHECK-CANON-06 canonical form is idempotent for every expected CHECK (4.553538ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 292.558275
+✔ A7-13 fresh installation creates exactly the approved defaults, with history and one audit entry (4078.68789ms)
+✔ A7-14 fresh initialization refuses an existing installation (and a database with only roles) (270.315648ms)
+✔ A7-1/2/3 registering a new permission grants it to nobody — System Admin and Read Only included (131.492054ms)
+✔ A7-4/5/6/7 reconciliation is read-only: custom grants and revocations survive; unknown absences are reported, never restored (1279.089833ms)
+✔ A7-8 an apply without an approved, checksummed change set is refused (121.358119ms)
+✔ A7-9 stale, repeated or foreign change sets are refused (325.868278ms)
+✔ A7-10 an injected failure mid-apply rolls back the complete change set (309.480193ms)
+✔ A7-11 an audit-write failure rolls back the permission changes (102.435818ms)
+✔ A7-12 concurrent Roles UI edits (real RolesService) and change sets stay consistent; no request sees an empty role (580.254376ms)
+✔ A7-15 legacy unsafe commands cannot reset established grants (2093.085604ms)
+✔ A7-16 non-local targets and unsafe environments are refused before connecting (181.835766ms)
+✔ A7-P3 new-role initialization creates absent catalog roles only and never touches existing ones (94.215897ms)
+✔ A7-history the history table rejects inconsistent rows and is never a tenant grant model (7.651218ms)
+✔ A7-NC negative control: the pre-D-07 sync (git 9779e19) DOES reset grants — the checks above would catch a regression (453.198452ms)
+✔ A7-17 PD-REV082-01 a change set that would leave an administered company without an administrator is refused on its FINAL state and rolled back completely (no grant, history, audit or applied mark); a pre-existing deficiency is reported, never remediated; the same change set stays eligible and applies once safe (1217.675077ms)
+✔ A7-18 PD-REV082-01 a change set that does not revoke the administrator capability is not refused; one that revokes it from a non-administrator role is evaluated and allowed (230.969768ms)
+✔ A7-19 PD-REV082-01 a change set waits for a concurrent tenant-local removal (shared administration lock) and is then judged on the committed state; a tenant-local change waits for a running change set (247.491048ms)
+✔ A7-20 PD-REV082-01 concurrent change sets are serialized by the exclusive administration lock; history replays to the final state (203.768221ms)
+✔ A7-21 PD-REV082-01 apply without the administration guard is refused (fail closed) and changes nothing (99.011665ms)
+✔ R-11 Read Only defaults are exactly the reviewed allowlist; excluded modules and non-read permissions are refused (1.821281ms)
+✔ D-02 final matrix: explicit-only permissions are in no default role; every non-legacy default grant carries an approval reference (0.473534ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 21
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 17431.260371
+== disposable cluster on 127.0.0.1:44353
+== schema: release-migrate install (supported path)
+== release-migrate verify / status (read-only)
+== a second install on the installed database must be refused
+PASS | migrations | install + verify + status; re-install refused

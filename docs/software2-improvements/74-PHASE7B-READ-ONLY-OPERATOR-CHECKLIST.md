@@ -3,6 +3,17 @@
 **Status:** PREPARED, NOT EXECUTED. Phase 7A did not inspect production. Production access needs a separate Phase 7B authorization, and that applies even to read-only access.
 **Purpose:** establish, without changing anything, the facts that the release decisions depend on and that the implementer cannot know (`76`, operational blockers).
 
+## 0A. Execution constraints of the 2026-12-07 authorization (P7B-READ-ONLY, `87` §2) — take precedence over this checklist
+
+- **Read-only only, through already authorized restricted access.** No credential is created, guessed or substituted by a write-capable one. Without such access the item is BLOCKED (`89` records the execution: BLOCKED).
+- **Item 3:** the catalog is compared with reviewed read-only catalog queries only; the local-only `release-migrate` tool is **never** run against production, and a restore is **not** a workaround.
+- **Item 22:** restricted to **backup metadata and existing evidence** (date, schedule, size, type, integrity metadata, retention, confidentiality, completion status). Starting a backup, downloading, copying, extracting or restoring one, creating a restored database or validating on a restored copy is excluded (DEFERRED_BY_AUTHORIZATION).
+- **Item 33:** draft change sets are **review documents only**; `permission-admin.mjs` (draft / apply / register) is local-only and is not run against production.
+- **Item 36:** **DEFERRED_BY_AUTHORIZATION** in full (restored copy, migrations on it, starting the application on it).
+- **Local-only tools are never executed against production:** `release-migrate` (all commands), `permission-admin.mjs` (all commands), `administration-impact.ts` (it simulates writes inside a rolled-back transaction: not a SELECT-only tool), seeds, backfills.
+- **Production permission comparison stays read-only:** the P4 report in its READ ONLY transaction, or the reviewed SELECT queries of `89` §5. Where the rows below say "restored copy", that path needs a separate authorization.
+- No application start, Prisma initialization, stress, exploit or penetration test against production. Bounded queries; no raised statement timeouts.
+
 ## 0. Rules for the operator
 
 1. **Read only.**

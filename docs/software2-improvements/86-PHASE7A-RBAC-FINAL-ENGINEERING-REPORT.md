@@ -258,3 +258,13 @@ The reviewer provisionally accepted Phase 7A-RBAC subject to REV-082. REV-082 co
 
 **ENGINEERING_READY_FOR_PHASE_7B** (unchanged; the REV-082 condition is met). The D-01 residual of §7.1 is closed in code and verified on both profiles, under concurrency and with negative controls. PD-REV082-01 and the other decisions of §10.2 remain pending; none blocks Phase 7B (a read-only assessment), and none was decided by engineering. This is not a production GO. Phase 7B was not started; nothing was merged, deployed, migrated, synchronized, backfilled or applied.
 
+
+## 11. PD-REV082-01 closure and Phase 7B (2026-12-07)
+
+The product owner approved PD-REV082-01 and P7B-READ-ONLY (`87`, verbatim).
+
+- **PD-REV082-01** (the residual of §10.2) is implemented on `5864a0a`: global revocations that would remove a company's last authorized administrator are refused on the Roles UI and on change sets, in-transaction and coordinated (`88`). The "impact recorded" behaviour of §10.1 (fifth bullet) is **superseded**; its evidence stays as a historical record. Recovery of companies without an administrator remains pending.
+- **Gate of record on `5864a0a`:** every step PASS; Profile A 837 + 3 OBSERVED of 840; Profile B 98/98; A7 21/21; browser 122/122; drill 11/11; NC-31 – NC-50 (`94` §2).
+- **Phase 7B:** BLOCKED by access (`89`); nothing observed, nothing changed.
+
+Determination: **ENGINEERING_READY_FOR_PHASE_7B** (unchanged) and **PHASE_7B_BLOCKED**. Final report: `94`.

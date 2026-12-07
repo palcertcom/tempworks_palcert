@@ -437,3 +437,13 @@ Zero XFAIL, a green build and a passing subset are not release readiness. The re
 | **New (E2):** report sources joining documents / compliance / agencies reachable with `reports:*` only (R-09 indirect path) | **CLOSED_IN_CODE (VERIFIED_LOCALLY)** | Every joined module's permission required | `81` §3; `P7AR-R09-REPORT-SOURCES-01` |
 | BD-09 probes | **OBSERVED** (unchanged, allowed by the authorization) | none | suite Profile A: 3 OBSERVED |
 | D-04 residual dependency majors | **PENDING decision** | none | `71` §1 |
+
+
+## 8. PD-REV082-01 and Phase 7B update (2026-12-07; `87` – `94`)
+
+| Finding | Status | Change | Evidence |
+|---|---|---|---|
+| Global revocation of `tenants:manage-members` (Roles UI or change set) could leave active companies without an administrator (REV-082 residual; interim behaviour: applied with impact recorded) | **CLOSED_IN_CODE (VERIFIED_LOCALLY)** — PD-REV082-01 approved | Refused in the mutation transaction under the exclusive administration lock, on the final state, with the canonical D-01 definition; full rollback; platform-level refusal diagnostic; change sets require the guard (fail closed) | `88`; `P7AR-PD082-*`, A7-17 – A7-21; NC-48 – NC-50 |
+| A global change and a tenant-local administrator removal could interleave (each checking a different administrator) | **CLOSED_IN_CODE (VERIFIED_LOCALLY)** | One protocol: administration lock (exclusive global / shared tenant-local) before company and row locks | `88` §2; `P7AR-PD082-CONCURRENT-*`, A7-19; NC-50 |
+| SUPER agency → company reassignment could end the home-company administration of a company's last administrator | **CLOSED_IN_CODE (VERIFIED_LOCALLY)** | Same D-01 protection as other removals | `88` §5; `P7AR-PD082-AGENCY-REASSIGN-01` |
+| Production configuration unknowns (§5), production data, storage and backups | **UNVERIFIED — Phase 7B BLOCKED** (no authorized read-only access) | none; nothing inspected | `89` – `93` |

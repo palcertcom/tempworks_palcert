@@ -5,6 +5,20 @@
 
 A local test never closes an operational gate. Nothing below is a production GO decision. The highest outcome Phase 7A can report is **ENGINEERING_READY_FOR_PHASE_7B**.
 
+## 0A. PD-REV082-01 and Phase 7B update (2026-12-07; `87` – `94`) — supersedes the rows named below
+
+**Package A (PD-REV082-01): ENGINEERING_READY_FOR_PHASE_7B** on code `5864a0a` (`88`, `94` §2). **Package B (Phase 7B): PHASE_7B_BLOCKED** (`89`, `94` §4). No operational fact was observed, so no operational gate advanced.
+
+| Gate | Status | Evidence |
+|---|---|---|
+| G-E-24 Membership administration | **PASS_LOCALLY, including global revocations.** PD-REV082-01 is approved (`87`) and implemented: the Roles UI and change sets refuse a global change that leaves an active company without its last administrator, in-transaction and coordinated with the tenant-local paths. Existing deficiencies are reported, not remediated. The "impact recorded" behaviour of §0 is **superseded** (its evidence is kept as historical). Recovery of companies with no administrator remains pending. | `88`; `P7AR-PD082-*` (12 tests, Profiles A and B); A7-17 – A7-21; NC-48 – NC-50 |
+| G-E-15 / 16 / 19 / 21 / 22 / 23 / 25 / 26 | PASS_LOCALLY. Re-run on `5864a0a`: every gate step; Profile A 837 + 3 OBSERVED of 840; Profile B 98/98; A7 21/21; legacy 22/22; browser 122/122; drill 11/11; NC-31 – NC-50 (`94` §2.2). GitHub Actions: `94` §2.3. | `94` §2 |
+| G-O-01, 02, 03, 05, 06, 09, 10, 11, 13, 14 | OPERATIONALLY_PENDING — **BLOCKED (Phase 7B access)**. The read-only mechanism of `89` §4 was not provided. G-O-14 restore part and item 36: DEFERRED_BY_AUTHORIZATION | `89` – `93` |
+| G-O-04, 07, 08, 12 | OPERATIONALLY_PENDING (separate authorizations; not part of 7B) | — |
+| G-O-15 – 17 | NOT_EXECUTED | `75` §5 (restore rehearsal proposal) |
+
+**Decisions:** PD-REV082-01 is **approved and implemented** (the last bullet of §0 is superseded), except the recovery of companies without an administrator, which remains pending. P7B-READ-ONLY is approved; its execution is blocked by access. Every other decision of §0 and §4.3 is unchanged.
+
 ## 0. Phase 7A-RBAC update (2026-12-06; `80` – `86`) — supersedes §1 and the rows named below
 
 **Phase 7A-RBAC outcome: ENGINEERING_READY_FOR_PHASE_7B** (`86` §1, §5), confirmed after the REV-082 final bounded correction (2026-12-07, `86` §10, `83` §5).

@@ -207,3 +207,14 @@ Functional status of the 26 TW requirements:
 - all still OPERATIONALLY_PENDING.
 
 **Existing installations.** An upgrade changes no grant. Functions that need a new permission stay closed until an approved change set grants it (`74` §1A). Phase 7A-RBAC outcome: **ENGINEERING_READY_FOR_PHASE_7B** (`86`). Nothing here is PRODUCTION_READY.
+
+## 10. PD-REV082-01 and Phase 7B update (2026-12-07; `87` – `94`)
+
+No TW feature changed. One administration behaviour changed:
+- Removing `tenants:manage-members` from a role, or revoking it by change set, is **refused** when it would leave an active company without its last authorized administrator (`88`). Administrators see a 409 with a localized message; nothing is applied.
+- A safe revocation (every company keeps another administrator) is applied as before and is not restored by any report or seed.
+- Companies that already have no administrator are reported, not repaired. Their recovery is a pending decision.
+
+**Existing installations.** After an upgrade, every company is in that "no administrator" state until the D-01 change set (CS-T1, addition-only) grants System Admin `tenants:manage-members` (`91` §3). Membership administration fails closed until then.
+
+Phase 7B (read-only) was blocked by access (`89`), so the functional status of the 26 TW requirements is unchanged: VERIFIED_LOCALLY for the approved scope, all **OPERATIONALLY_PENDING**.

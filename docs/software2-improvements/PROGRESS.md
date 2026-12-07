@@ -421,6 +421,19 @@ No deployment, production access, production migration, backfill, permission syn
 
 No deployment, production access, production migration, backfill, permission synchronization, role grant, storage or CDN change, real e-mail or financial transaction took place. A local PASS closes no operational gate.
 
+## 6.14 PD-REV082-01 closure and Phase 7B read-only assessment (authorized 2026-12-07; `87` – `94`)
+
+| Item | Requirement | Where addressed | Status |
+|---|---|---|---|
+| Approvals | PD-REV082-01 and P7B-READ-ONLY recorded verbatim | `87` | Approved |
+| Package A | Refuse global permission changes (Roles UI, change sets) that remove a company's last authorized administrator; in-transaction; coordinated; deficiency reported, not remediated; no automatic re-grant | `88`; `5864a0a` | PASS_LOCALLY: 18 acceptance items (`P7AR-PD082-*` on Profiles A and B, A7-17 – A7-21); NC-48 – NC-50 new, NC-31 – NC-50 run (`94` §2.2); gate every step PASS |
+| `P7AR-REV082-GLOBAL-IMPACT-01` | Updated to the refusal | `88` §8 | Old evidence kept as historical |
+| Package B | Phase 7B read-only assessment, `74` items 1 – 36 | `89` – `93` | **BLOCKED** (no read-only mechanism provided); items 1 – 35 BLOCKED; item 22 restore and item 36 DEFERRED_BY_AUTHORIZATION |
+| Readiness | Gate matrix | `76` §0A | G-E-24 PASS_LOCALLY incl. global revocations; operational gates unchanged |
+| Outcome | — | `94` | **ENGINEERING_READY_FOR_PHASE_7B**; **PHASE_7B_BLOCKED** |
+
+No production connection was opened. No deployment, migration, backfill, permission synchronization, change-set application, grant, storage or CDN change, backup restore or download, real e-mail or financial transaction took place. Phases 7C, 7D and 7E were not begun.
+
 ## 7. Change log
 
 | Date | Commit | Description |
@@ -535,3 +548,5 @@ No deployment, production access, production migration, backfill, permission syn
 | 2026-12-06 | `aced603` | Phase 7A-RBAC final gate evidence `evidence/phase7a-rbac/final-gate/`; docs `86`, `76`, `36`, `37`, `70`, `81`, `83`, `84`, PROGRESS |
 | 2026-12-07 | `2de4c0b` | Phase 7A-RBAC REV-082: canonical last-administrator policy (`tenant-admin-invariant.ts`); `/users/:id` update / delete in one locked, re-validated transaction; agency override of `tenants:manage-members`; Roles UI impact in the audit; local-only impact tool; tests `P7AR-REV082-*`; NC-46 / NC-47 |
 | 2026-12-07 | docs commit | REV-082 gate evidence `evidence/phase7a-rbac/rev-082/`; docs `83`, `86`, `76`, `04`, `08`, PROGRESS |
+| 2026-12-07 | `5864a0a` | PD-REV082-01: global permission changes refused when they remove a company's last administrator (Roles UI, change sets); administration lock; change-set guard on the change set's own connection; SUPER agency reassignment locked; tests `P7AR-PD082-*`, A7-17 – A7-21; NC-48 – NC-50 |
+| 2026-12-07 | docs commit | PD-REV082-01 gate evidence `evidence/phase7a-rbac/pd-rev082-01/`; Phase 7B record (BLOCKED); docs `87` – `94`; updates to `04`, `08`, `36`, `37`, `69`, `70`, `73`, `74`, `75`, `76`, `83`, `86`, PROGRESS |

@@ -304,3 +304,25 @@ Each has a regression test, and the last two also have negative controls (NC-44,
 **Release blockers:** the operational gates of `76` §3. They now include the reviewed production change sets (`74` §1A) and release migration 14.
 
 Phase 7A-RBAC outcome: **ENGINEERING_READY_FOR_PHASE_7B** (`86` §1). This is not a production GO. Production access, even read-only, requires a separate Phase 7B authorization (`74`).
+
+## 14. PD-REV082-01 and Phase 7B update (2026-12-07; `87` – `94`)
+
+**PD-REV082-01 (approved, `87`), closed in code and verified locally (`88`):**
+- A global permission change that would leave an active company without its last authorized administrator is refused, on the Roles UI (409 `TENANT.LAST_ADMINISTRATOR`, platform-level diagnostic audit) and on change sets (`TENANT_LAST_ADMINISTRATOR`, full rollback, still eligible).
+- The decision runs on the final state inside the change's own transaction, under one administration lock shared with every tenant-local path.
+- Existing deficiencies are reported, never remediated; no revoked permission is re-granted.
+- An additional removal path found in the review, SUPER agency reassignment between companies, is now locked and checked.
+
+**Security properties verified:**
+- an unauthorized caller learns nothing about other companies (`P7AR-PD082-UNAUTHORIZED-01`; the refusal carries no company identifier);
+- an actor revoked before the mutation boundary is refused (`P7AR-PD082-REVOKED-ACTOR-01`);
+- an audit failure rolls the change back (`P7AR-PD082-AUDIT-ROLLBACK-01`, A7-17);
+- membership overrides stay inactive (REV-080).
+
+**Negative controls:** NC-48 (Roles UI invariant), NC-49 (change-set invariant), NC-50 (coordination) are new; NC-31 – NC-47 are preserved (`94` §2.2).
+
+**Gate of record:** `5864a0a`, every step PASS (`94` §2.1).
+
+**Phase 7B:** BLOCKED. No read-only access mechanism was provided, so no production security configuration (BD-02, BD-44, storage ACLs, bucket policy, CDN, database role capabilities) was observed (`89`, `93`). The operational security gates are unchanged.
+
+Outcome: **ENGINEERING_READY_FOR_PHASE_7B** (Package A) and **PHASE_7B_BLOCKED** (Package B). Not a production GO.

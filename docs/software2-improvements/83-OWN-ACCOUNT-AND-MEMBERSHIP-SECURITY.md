@@ -384,3 +384,7 @@ Full release gate on `2de4c0b` (`86` §10.3), every step PASS:
 - GitHub Actions success on `2de4c0b` (push and pull_request).
 
 Evidence: `evidence/phase7a-rbac/rev-082/`.
+
+## 6. PD-REV082-01 — global last-administrator protection (approved 2026-12-07)
+
+The interim behaviour of §5.5 (a deliberate global revocation of `tenants:manage-members` applied, not restored, impact recorded) is **superseded**. A Roles UI change or a permission change set that would leave a previously administered active company without an active authorized administrator is refused in its transaction (409 `TENANT.LAST_ADMINISTRATOR` / `TENANT_LAST_ADMINISTRATOR`), with full rollback and no automatic restore; companies that already had no administrator are reported, never remediated. Tenant-local changes now take the administration lock shared before the D-01 company locks (one protocol, `88` §2); the SUPER agency → company reassignment is protected like the other removals. Implementation and evidence: `88`. The §5 results remain the historical REV-082 record; `P7AR-REV082-GLOBAL-IMPACT-01` now verifies the refusal.
