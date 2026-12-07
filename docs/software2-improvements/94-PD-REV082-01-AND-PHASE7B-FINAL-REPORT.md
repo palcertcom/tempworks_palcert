@@ -115,7 +115,8 @@ CI uses only synthetic, isolated fixtures. No production credential or operation
 | Generic cloud credentials present in the engineering container | **not used.** They were not designated for this assessment, and their values were not read. Using them would breach the access rule ("Do not use write-capable production credentials as a substitute…") |
 | Unrelated connected hosts | **not used** (out of scope) |
 
-Target, identity and read-only privileges could not be verified, so **no query ran**. Q-00 (`89` §5) is the mandatory first step once access exists.
+Target, identity and read-only privileges could not be verified, so **no query ran**. Once access exists, the mandatory first step
+is the toolkit's identify and effective-privilege preflight (`89` §7). The preliminary Q-00 of `89` §5 is superseded.
 
 ### 4.2 Status of items 1 – 36
 
@@ -132,10 +133,11 @@ Per-item detail: `89` §3.
 
 ### 4.3 Operator request (the only way to unblock 7B)
 
-The operator is asked to provide one of these (`89` §4). No credential was created by engineering.
-1. A **read-only** database role: `default_transaction_read_only = on`; `SELECT` only on the application schema; no `CREATE`, `CREATEROLE`, `CREATEDB` or superuser. Reachable from the session in which the assessment runs, **or**
-2. an **operator-run session** executing the query pack of `89` §5 and returning the sanitized outputs; **and**
-3. **viewer** access to the application platform, the storage bucket listing and policy, the CDN, and the backup metadata.
+*Superseded on 2026-12-07 by the operator-side toolkit (`89` §4 and §7).*
+
+- The product owner runs `backend/scripts/operations/phase7b-readonly/` from their own authorized computer. It needs a dedicated read-only database role, a read-only provider token and a read-only storage key, all provided by the account owner. Engineering creates no credential.
+- Credentials are never pasted into a conversation, the repository, the PR or CI.
+- The toolkit has been tested on synthetic data only. Preparing it **does not** complete Phase 7B; the status stays **PHASE_7B_BLOCKED**.
 
 ## 5. Revised release-readiness matrix (summary; full matrix `76` §0A)
 

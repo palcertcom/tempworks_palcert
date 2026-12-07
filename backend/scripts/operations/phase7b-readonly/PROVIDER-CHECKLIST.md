@@ -41,7 +41,7 @@ doctl account get                                    # shows the account e-mail 
 ## P-01 — deployment revision (item 1)
 
 ```powershell
-doctl apps list --format ID,Spec.Name,ActiveDeployment.ID,UpdatedAt         # find <app-id>; note it only on your computer
+doctl apps list                                      # find <app-id>; note it only on your computer
 doctl apps get <app-id> -o json > "$Out\raw\provider\app.json"
 doctl apps list-deployments <app-id> -o json > "$Out\raw\provider\deployments.json"
 ```
@@ -78,8 +78,8 @@ doctl databases list --format ID,Name,Engine,Version,NumNodes,Region,Status,Size
 doctl databases backups <database-id> -o json > "$Out\raw\provider\db-backups.json"
 ```
 
-- **Never** run `doctl databases list -o json`, `doctl databases get … -o json` or `doctl databases connection …`. Their output contains the **connection credentials**.
-- The `--format` list above leaves them out. `assess-provider.mjs` drops the ID and Name columns.
+- **Never** run `doctl databases list` without `--format`, `doctl databases list -o json`, `doctl databases get …` or `doctl databases connection …`. Their output contains the **connection URI with credentials**.
+- The `--format` list above leaves them out. If doctl rejects a column name, stop: do not fall back to the default output. `assess-provider.mjs` drops the ID and Name columns.
 - `databases backups` lists the date and size of each managed backup. Nothing is downloaded or restored.
 - **Expected:** the engine is `pg`, version 13 – 18 (it must agree with item 2); a managed backup no older than 48 h.
 - **Integrity:** the managed service does not expose a checksum for its backups.

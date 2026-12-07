@@ -1,0 +1,69 @@
+{
+  "evidenceClass": "SYNTHETIC_LOCAL",
+  "toolkitRevision": "5157fbdd2c94adbadbf6e44b78ff23c9ee6862f1",
+  "item": 29,
+  "id": "7b-29",
+  "title": "Active administrators per tenant",
+  "method": "Q-29 (current semantics + projections)",
+  "manualInputRequired": [],
+  "facts": {
+    "activeTenants": 3,
+    "systemAdminRoleHoldsCapability": false,
+    "systemAdminRoles": 1,
+    "agencyOverridesOfCapability": {
+      "allow": 1,
+      "deny": 0
+    },
+    "activeSuperPlatformAdmins": 1,
+    "semantics": {
+      "current": {
+        "basis": "OBSERVED_DATA_BASELINE_RULE",
+        "rule": "baseline 63527e88 TenantMembersController.assertCanManage (global role name System Admin + ACTIVE membership or home tenant); SUPER platform admins counted separately",
+        "tenantsWithZero": 0,
+        "tenantsWithOne": 2
+      },
+      "atCutover": {
+        "basis": "PROJECTION",
+        "rule": "release D-01 (System Admin in the tenant AND tenants:manage-members effective there) with the grants observed now",
+        "tenantsWithZero": 2,
+        "tenantsWithOne": 1
+      },
+      "afterCsT1": {
+        "basis": "PROJECTION_WITH_ASSUMPTION",
+        "assumption": "template change set CS-T1 (GRANT System Admin tenants:manage-members) applied, nothing else changed",
+        "tenantsWithZero": 1,
+        "tenantsWithOne": 1
+      }
+    },
+    "membershipPermissionOverrides": "NOT_READ (REV-080 inactive)",
+    "perTenant": [
+      {
+        "tenant": "tenant-28bbe95df2",
+        "current": 2,
+        "atCutover": 1,
+        "afterCsT1": 1
+      },
+      {
+        "tenant": "tenant-face359255",
+        "current": 1,
+        "atCutover": 0,
+        "afterCsT1": 2
+      },
+      {
+        "tenant": "tenant-dc5714d734",
+        "current": 1,
+        "atCutover": 0,
+        "afterCsT1": 0
+      }
+    ]
+  },
+  "reasons": [
+    "current semantics (deployed baseline rule): 0 active tenant(s) without an administrator, 2 with exactly one",
+    "projection at cutover: 2 without (expected for every tenant whose administrators lack tenants:manage-members until CS-T1); after CS-T1: 1 without (PROJECTION, not a verification)"
+  ],
+  "status": "VERIFIED",
+  "basis": [
+    "OBSERVED",
+    "PROJECTION"
+  ]
+}

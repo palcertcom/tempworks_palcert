@@ -8,6 +8,11 @@
 - Nothing was changed.
 - No credential was created, guessed or substituted.
 
+**Update 2026-12-07 — operator toolkit prepared (§7).** An operator-side read-only assessment toolkit is now in
+`backend/scripts/operations/phase7b-readonly/`. The product owner reviews it and runs it from their own authorized computer.
+It is tested on synthetic local PostgreSQL only. **Preparing the toolkit does not complete Phase 7B:** no operational evidence
+exists yet, and the outcome stays **PHASE_7B_BLOCKED**.
+
 ## 1. Scope and rules applied
 
 The rules are `74` §0, `87` §2 and the exclusions of `87` §3:
@@ -40,6 +45,9 @@ Because the access precondition is not met, the target identity, the role identi
 
 Statuses used: VERIFIED, FINDING, BLOCKED, NOT_APPLICABLE, DEFERRED_BY_AUTHORIZATION, NOT_EXECUTED.
 
+The statuses below are unchanged by the toolkit. Each item's collection method is now defined in the toolkit's `ITEM-MAP.md` (§7.3).
+The "ready" notes refer to the preliminary pack of §5, which the toolkit supersedes.
+
 | # | Item (`74`) | Status | Reason / what is ready |
 |---|---|---|---|
 | 1 | Deployed application revision | BLOCKED | no provider / health access. The expected comparison is the release SHA (`94` §5). |
@@ -70,7 +78,7 @@ Statuses used: VERIFIED, FINDING, BLOCKED, NOT_APPLICABLE, DEFERRED_BY_AUTHORIZA
 | 26 | Unknown historical grant intent | BLOCKED | needs items 24 / 25 and business-owner input |
 | 27 | Membership and agency overrides | BLOCKED | Q-27 ready |
 | 28 | Tenantless accounts | BLOCKED | = item 10 |
-| 29 | Active administrators per tenant | BLOCKED | Q-29 ready (an approximation; the canonical resolver is authoritative). Expected on an existing installation: **0 for every company** until the D-01 change set (`91` §3). |
+| 29 | Active administrators per tenant | BLOCKED | toolkit Q-29 reports two separate results. (a) The **current deployed** semantics (the baseline `assertCanManage` rule): OBSERVED only when item 1 confirms the baseline revision, otherwise an APPROXIMATION and the item stays BLOCKED. (b) The **projected release** D-01 semantics at cutover and after CS-T1: PROJECTION, never a verification. Expected for (b) at cutover: 0 for every company whose administrators lack `tenants:manage-members` (`91` §3). |
 | 30 | Explicit `finance:bulk-create` grants | BLOCKED | `91` §4 |
 | 31 | Explicit `attendance:lock` grants | BLOCKED | `91` §4 |
 | 32 | Restore / membership-management grants | BLOCKED | `91` §4 |
@@ -89,86 +97,135 @@ Statuses used: VERIFIED, FINDING, BLOCKED, NOT_APPLICABLE, DEFERRED_BY_AUTHORIZA
 
 ## 4. Request to the operator (access blocker)
 
-To execute items 1 – 35 within the approved scope, the operator must provide **one** of the following. It must be documented and named in a message to the implementer.
+The access blocker is unchanged: no authorized read-only mechanism has been used. The way to resolve it is now the toolkit (§7).
+**Credentials are never pasted into a conversation, the repository, the PR or CI.**
 
-1. **A read-only PostgreSQL role** for the production database:
+The product owner runs the toolkit on their own computer. Before that, the account owner and database administrator provide:
+
+1. **A dedicated read-only PostgreSQL role** (template in the toolkit's `README.md` §1.2):
    - `NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`;
-   - `CONNECT` plus `USAGE` on the schema;
-   - `SELECT` only, and optionally `default_transaction_read_only = on`.
-   It is reachable from an operator-controlled host or an attached machine. The connection must never be placed in the repository, the PR, CI or chat.
-2. **Or** an operator who runs the read-only query pack (§5) and the two read-only tools named below, and returns the **sanitized** outputs:
-   - `scripts/security/legacy-unlinked-inventory.mjs --json`;
-   - `npm run db:sync-permissions -- --out=…` (the P4 report).
-3. **And** for items 1, 8, 9 and 19 – 22: read-only (viewer) access to:
-   - the App Platform app (spec / deployment / env-var **names and presence**, never values);
-   - the Spaces bucket (listing for item 19 classification, bucket policy / CORS / ACL summary);
-   - the CDN settings;
-   - the backup bucket metadata (newest backup: date, size, checksum, privacy).
+   - `CONNECT`, `USAGE`, `SELECT` only;
+   - `default_transaction_read_only = on`;
+   - no membership in any role that can write.
 
-When access is provided, steps 9 – 17 of the authorization's execution order resume with the target, identity and privilege verification (Q-00).
+   The toolkit verifies all of this with effective-privilege checks and refuses otherwise. **Application or administrator
+   credentials are not a substitute.** If no such role can be provided, Phase 7B stays BLOCKED.
+2. **A read-only provider token** (DigitalOcean `*:read`) or viewer console access, for items 1, 8, 9, 21 and 22 (`PROVIDER-CHECKLIST.md`).
+3. **A read-only object-storage key**, limited to the application and backup buckets, for items 19, 20 and 22.
+4. **Product-owner answers** for the manual items (`ITEM-MAP.md`): C-02, C-04 – C-06, T-01 – T-04, the explicit-grant plan for
+   items 12 and 30 – 32, the grant-intent decisions for item 26, and the CDN cache question for item 21.
 
-## 5. Read-only query pack (prepared, not executed)
+## 5. Read-only query pack — superseded by the toolkit
 
-Every statement runs in:
+The preliminary pack previously listed here is **superseded and must not be run**. Use the toolkit's schema-aware pack, documented
+query by query in `backend/scripts/operations/phase7b-readonly/QUERIES.md` (generated from the code). Changes compared with the
+preliminary pack:
 
-```sql
-BEGIN READ ONLY;
-SET LOCAL statement_timeout = '30s';
--- statement
-ROLLBACK;
-```
-
-The output is counts, catalog facts and identifiers only.
-
-```sql
--- Q-00 target, identity and privilege verification (must pass before any other query)
-SELECT current_database(), current_user, inet_server_addr() IS NOT NULL AS remote, current_setting('transaction_read_only') AS ro;
-SELECT rolsuper, rolcreaterole, rolcreatedb, rolreplication, rolbypassrls FROM pg_roles WHERE rolname = current_user;   -- all must be false
-SELECT count(*) AS write_privileges FROM information_schema.role_table_grants
- WHERE grantee = current_user AND privilege_type IN ('INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER');    -- must be 0
-SELECT has_database_privilege(current_user, current_database(), 'CREATE') AS can_create_schema;                        -- must be false
--- Q-02
-SHOW server_version;
--- Q-04 / Q-05 / Q-06 / Q-35
-SELECT migration_name, checksum, finished_at IS NOT NULL AS ok, rolled_back_at IS NOT NULL AS rb, applied_steps_count
-  FROM "_prisma_migrations" ORDER BY started_at;
--- Q-07
-SELECT rolname, rolsuper, rolcreaterole, rolcreatedb, rolbypassrls FROM pg_roles WHERE rolname = current_user;
--- Q-11 / Q-23
-SELECT r.name AS role, p.name AS permission FROM role_permissions rp JOIN roles r ON r.id = rp."roleId" JOIN permissions p ON p.id = rp."permissionId" ORDER BY 1, 2;
--- Q-13
-SELECT count(*) FILTER (WHERE "tenantId" IS NULL) AS global_locks, count(*) AS all_locks FROM attendance_locked_periods;
--- Q-15
-SELECT count(*) FILTER (WHERE "terminationDocumentId" IS NOT NULL AND "terminationDocumentId" = "documentId") AS same_doc,
-       count(*) FILTER (WHERE "terminationDocumentId" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM documents d WHERE d.id = "terminationDocumentId")) AS missing_doc
-  FROM employment_contracts;
--- Q-18
-SELECT count(*) FROM system_settings WHERE key = 'notifications.documentDigestDeferredUntil';
--- Q-27
-SELECT permission, allow, count(*) FROM agency_permission_overrides GROUP BY 1, 2 ORDER BY 1, 2;
-SELECT permission, granted, count(*) FROM agency_user_permissions GROUP BY 1, 2 ORDER BY 1, 2;
-SELECT count(*) FROM membership_permission_overrides;   -- REV-080 inactive: expected 0 (the table exists only after the upgrade)
--- Q-29 (approximation of the D-01 definition: home System Admin users and System Admin membership roles;
---        agency overrides and the resolver's precedence are applied by the canonical resolver, which is authoritative)
-SELECT EXISTS (SELECT 1 FROM role_permissions rp JOIN roles r ON r.id = rp."roleId" JOIN permissions p ON p.id = rp."permissionId"
-                WHERE r.name = 'System Admin' AND p.name = 'tenants:manage-members') AS system_admin_holds_capability;
-SELECT t.id AS tenant_id, count(DISTINCT u.id) AS active_system_admin_candidates
-  FROM tenants t
-  LEFT JOIN agencies g ON g."tenantId" = t.id
-  LEFT JOIN users u ON u."agencyId" = g.id AND u.status = 'ACTIVE' AND u."deletedAt" IS NULL
-                   AND u."roleId" = (SELECT id FROM roles WHERE name = 'System Admin' AND "deletedAt" IS NULL)
- WHERE t.status = 'ACTIVE' GROUP BY t.id ORDER BY t.id;
--- Q-34
-SELECT to_regclass('public.role_permission_changes') IS NOT NULL AS d07_table_present;
-```
+| Preliminary pack | Toolkit |
+|---|---|
+| Q-00 counted write grants in `information_schema.role_table_grants` filtered by `current_user`. That misses privileges inherited through role membership, reachable with `SET ROLE`, or granted to `PUBLIC`. | The effective-privilege preflight checks **every reachable role**: session, inherited and `SET ROLE` memberships, plus `PUBLIC`. It uses `has_*_privilege` / `pg_has_role` on tables, columns, sequences, schemas, the database and SECURITY DEFINER functions, together with ownership, role attributes, predefined roles and declared application roles. It refuses before any operational query. |
+| Fixed statements referenced columns that an older schema may lack (e.g. `employment_contracts."terminationDocumentId"`, `membership_permission_overrides`). | Every query checks the catalog first and returns `ABSENT_OBJECT`. Nothing is created. |
+| Q-29 was one approximation without a basis label. | Current deployed semantics and projected release semantics are reported separately, labelled OBSERVED / APPROXIMATION / PROJECTION. |
+| Role grants and identifiers were listed raw. | Only counts, catalog names and pseudonyms (HMAC, per-assessment key kept by the operator). |
+| Only the target and timeout were enforced. | Typed fingerprint confirmation, a read-only session, `REPEATABLE READ READ ONLY` transactions with statement and lock timeouts, a statement guard, and per-query statuses including TIMEOUT. |
 
 ## 6. Evidence handling
 
 - No production evidence exists, because nothing was inspected.
-- When the assessment resumes, restricted raw outputs stay **outside the repository** at the approved Phase 7B evidence location.
+- When the assessment resumes, restricted raw outputs stay **outside the repository** in the operator's evidence folder (`raw\`, `parts\`, the pseudonym key and map).
+- Only the validated `sanitized\` bundle is handed to the reviewer.
 - Only sanitized summaries are committed:
   - counts;
   - catalog facts;
   - identifiers without personal data;
   - fingerprints instead of secrets.
 - No production credential or operational data is passed to GitHub Actions. CI remains synthetic.
+
+## 7. Operator toolkit (prepared 2026-12-07; not executed against production)
+
+### 7.1 Location and contents
+
+The toolkit lives in `backend/scripts/operations/phase7b-readonly/` (code commit `5157fbd`):
+
+| File | Purpose |
+|---|---|
+| `assess-db.mjs`, `lib/preflight.mjs`, `lib/schema.mjs`, `lib/pack.mjs`, `lib/admin.mjs` | reviewed database assessment: identify → typed confirmation → effective-privilege preflight → schema-aware query pack (16 groups) → administrator availability |
+| `CONFIG-ASSERTIONS.md` | configuration assertion checklist (C-01 – C-09, FE-01, T-01 – T-04) |
+| `PROVIDER-CHECKLIST.md`, `assess-provider.mjs`, `assess-storage.mjs` | provider and storage metadata guide; reduction of the exports; storage metadata through a client limited to five read commands |
+| `build-bundle.mjs`, `lib/items.mjs`, `lib/core.mjs` (pseudonyms) | sanitized evidence generation |
+| `validate-bundle.mjs` | result validation: manifest, rules, leak scan, probe values |
+| `phase7b.ps1` | Windows PowerShell launcher |
+| `phase7b.sh` | portable shell launcher |
+| `README.md` | operator guide: prerequisites, Windows step by step, statuses, resume information |
+| `QUERIES.md`, `ITEM-MAP.md` | per-query and per-item documentation, generated from the code by `gen-docs.mjs` and checked by the tests |
+| `test/phase7b-toolkit.test.mjs` | synthetic verification; it runs in the release gate's `migrations` stage |
+
+**Reused read-only code:**
+
+- `catalog.mjs`;
+- the application's `schema-readiness.ts` check;
+- the `legacy-unlinked-inventory.mjs` queries and classification;
+- the F-1 `reconcile.mjs` classification;
+- the P4 `reconcile` of `permission-core.cjs`;
+- `storage-asset-policy.ts`.
+
+**Not loaded or called:**
+
+- the application (Nest, Prisma client, startup code);
+- `release-migrate`;
+- `permission-admin`;
+- `administration-impact.ts`.
+
+Their local-only restrictions are unchanged.
+
+### 7.2 Synthetic verification (authorization §10)
+
+Throwaway local PostgreSQL 16, synthetic data only, no provider or production contact.
+Log: `evidence/phase7b-toolkit/phase7b-toolkit-tests.log.txt`. **14 / 14 pass.**
+
+| Requirement | Test | Result |
+|---|---|---|
+| Refuses a write-capable account | T01 | **Refused:** superuser; direct INSERT; column UPDATE; schema CREATE; BYPASSRLS; CREATEROLE; CREATEDB; `pg_write_all_data`; table owner; sequence USAGE; the declared application role (also an owner). No operational query ran (`queries: {}`). |
+| Refuses inherited write privileges | T01 | **Refused:** UPDATE inherited from a group (INHERIT); DELETE reachable through `SET ROLE` (NOINHERIT); INSERT granted to `PUBLIC`. Each is attributed to a pseudonymous role. **Accepted:** the SELECT-only role. |
+| Refuses an unexpected target | T02 | Wrong database, wrong user, pinned fingerprint mismatch, missing or wrong typed fingerprint. Also refused: credential arguments, credential fields and connection strings in target files, production without TLS, production on loopback, synthetic off loopback, timeout out of range. |
+| Handles absent tables and columns | T04 | Older schema: `ABSENT_OBJECT` per group, with the missing objects named. Exit 2. Items BLOCKED. Database state identical; nothing created. |
+| Correct sanitized outputs | T03, T07 | Every expected count observed on the seeded baseline. The bundle holds no raw id, e-mail, database or role name, object key, or secret value. The validator passes, also with the passwords and a plaintext secret as probe values. |
+| Preserves database state | T01, T03, T04 | sha256 over the catalog, all table contents, roles, role settings and ACLs: identical before and after. |
+| Does not print credentials | T06 (after-hook), T07 | No password appears in any CLI output or in any file of the evidence folder, raw area included. |
+| Reports timeouts and incomplete runs accurately | T05 | ACCESS EXCLUSIVE lock held: `TIMEOUT` (cause `lock_timeout`). 500 ms limit: `TIMEOUT` (cause `statement_timeout`). In both cases the run is incomplete, exit 2, item 13 is BLOCKED with the TIMEOUT reason, and skipped groups are BLOCKED. |
+| Distinguishes verified results from projections | T07, T08, T09 | Item 29 is VERIFIED only on the observed current semantics, with basis `OBSERVED, PROJECTION`. Without the deployed revision it is BLOCKED (`APPROXIMATION, PROJECTION`). Thirteen administrator-resolution cases are tested. The validator rejects a projection-only VERIFIED and a non-BLOCKED synthetic determination. |
+| Other checks | T09 – T15 | Tampering and leaks are detected (checksum, e-mail, connection string, UUID, cuid, credential key/value, JWT, provider-encrypted value, IP, probe value, item 22 / 33 / 36 rules). Only five storage metadata commands can be sent. Provider exports keep no secret value (frontend: names only). Evidence folder inside the repository is refused. Statement guard: 21 rejected forms. No application or local-only tool module is imported. Generated docs are in sync. |
+
+**Launchers:** `phase7b.ps1` parses with PowerShell 7.4 and was driven end to end through a pseudo-terminal: check; in-repo folder refused;
+identify; wrong typed fingerprint refused; assess with the read-only role; write-capable role refused (`TABLE_WRITE_PRIVILEGE`); bundle;
+`validate -ProbePassword` VALID. `phase7b.sh` was driven the same way, with the same fingerprint, and refuses credential arguments.
+Hidden prompts echo `*` or nothing. Log: `evidence/phase7b-toolkit/launchers-e2e.log.txt`. PowerShell was run on Linux, not on
+Windows; Windows-specific behaviour (paths, execution policy) is covered by the README but **not executed here**.
+
+### 7.3 Sample sanitized bundle and item map
+
+`evidence/phase7b-toolkit/sample-sanitized-bundle/` is the bundle from test T07. It combines:
+
+- the seeded baseline database;
+- synthetic provider exports;
+- a fake bucket;
+- synthetic operator answers.
+
+It is **SYNTHETIC_LOCAL**, and its determination is **PHASE_7B_BLOCKED** by rule. Its findings are properties of the synthetic
+seed, not of production. Its totals (19 VERIFIED, 12 FINDING, 3 BLOCKED, 1 DEFERRED, 1 NOT_EXECUTED) only demonstrate the
+evaluation. The item → method mapping and the manual-input list are in `ITEM-MAP.md`.
+
+### 7.4 Information needed to resume
+
+The toolkit's `README.md` §7 lists what the operator returns:
+
+- the validated `sanitized\` bundle;
+- the `identify` and `assess` summary lines;
+- refusal codes or timeout details, if any;
+- the provider confirmation.
+
+It also lists what is never returned: credentials, raw evidence, the pseudonym key or map, screenshots and exports.
+
+With that, the reviewer re-evaluates items 1 – 35 and proposes the Phase 7B determination. The bundle's determination value is only
+a proposal. Items 22 (restore part) and 36 stay DEFERRED_BY_AUTHORIZATION. Item 33 stays a reviewer document.
+

@@ -1,6 +1,7 @@
 # 74 — Phase 7B: Read-Only Operational Assessment — Operator Checklist
 
 **Status:** PREPARED, NOT EXECUTED. Phase 7A did not inspect production. Production access needs a separate Phase 7B authorization, and that applies even to read-only access.
+**Toolkit (2026-12-07):** the items are collected with the operator-side read-only toolkit `backend/scripts/operations/phase7b-readonly/` (`README.md`, `ITEM-MAP.md`; `89` §7), run from the product owner's own authorized computer. It was prepared and tested on synthetic data only; Phase 7B remains BLOCKED until it is run with authorized read-only access.
 **Purpose:** establish, without changing anything, the facts that the release decisions depend on and that the implementer cannot know (`76`, operational blockers).
 
 ## 0A. Execution constraints of the 2026-12-07 authorization (P7B-READ-ONLY, `87` §2) — take precedence over this checklist

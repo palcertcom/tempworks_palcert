@@ -1,0 +1,17 @@
+{
+  "evidenceClass": "SYNTHETIC_LOCAL",
+  "toolkitRevision": "5157fbdd2c94adbadbf6e44b78ff23c9ee6862f1",
+  "item": 36,
+  "id": "7b-36",
+  "title": "Authorization compatibility before / after cutover (restored copy)",
+  "method": "not executed",
+  "manualInputRequired": [],
+  "facts": {},
+  "reasons": [
+    "requires a restored copy, migrations on it and starting the application on it: excluded (doc 87 §2)"
+  ],
+  "status": "DEFERRED_BY_AUTHORIZATION",
+  "basis": [
+    "NOT_OBSERVED"
+  ]
+}

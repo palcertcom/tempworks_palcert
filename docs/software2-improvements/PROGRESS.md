@@ -431,6 +431,7 @@ No deployment, production access, production migration, backfill, permission syn
 | Package B | Phase 7B read-only assessment, `74` items 1 – 36 | `89` – `93` | **BLOCKED** (no read-only mechanism provided); items 1 – 35 BLOCKED; item 22 restore and item 36 DEFERRED_BY_AUTHORIZATION |
 | Readiness | Gate matrix | `76` §0A | G-E-24 PASS_LOCALLY incl. global revocations; operational gates unchanged |
 | Outcome | — | `94` | **ENGINEERING_READY_FOR_PHASE_7B**; **PHASE_7B_BLOCKED** |
+| 7B toolkit | Operator-side read-only assessment toolkit (reviewed DB assessment, configuration checklist, provider / storage guide, sanitized evidence, validation, PowerShell and shell launchers, README) | `89` §7; `backend/scripts/operations/phase7b-readonly/`; `5157fbd` | PREPARED; synthetic verification 14 / 14 pass; **not run against production**; Phase 7B remains **BLOCKED** |
 
 No production connection was opened. No deployment, migration, backfill, permission synchronization, change-set application, grant, storage or CDN change, backup restore or download, real e-mail or financial transaction took place. Phases 7C, 7D and 7E were not begun.
 
@@ -550,3 +551,5 @@ No production connection was opened. No deployment, migration, backfill, permiss
 | 2026-12-07 | docs commit | REV-082 gate evidence `evidence/phase7a-rbac/rev-082/`; docs `83`, `86`, `76`, `04`, `08`, PROGRESS |
 | 2026-12-07 | `5864a0a` | PD-REV082-01: global permission changes refused when they remove a company's last administrator (Roles UI, change sets); administration lock; change-set guard on the change set's own connection; SUPER agency reassignment locked; tests `P7AR-PD082-*`, A7-17 – A7-21; NC-48 – NC-50 |
 | 2026-12-07 | docs commit | PD-REV082-01 gate evidence `evidence/phase7a-rbac/pd-rev082-01/`; Phase 7B record (BLOCKED); docs `87` – `94`; updates to `04`, `08`, `36`, `37`, `69`, `70`, `73`, `74`, `75`, `76`, `83`, `86`, PROGRESS |
+| 2026-12-07 | `5157fbd` | Phase 7B operator-side read-only assessment toolkit (`scripts/operations/phase7b-readonly/`); synthetic verification in the release gate |
+| 2026-12-07 | docs commit | Toolkit evidence `evidence/phase7b-toolkit/` (synthetic); docs `89` §4 / §5 / §7, `74`, `94`, PROGRESS |
