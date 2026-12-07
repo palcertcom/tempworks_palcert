@@ -4,6 +4,8 @@
 **Authority:** deployment **preparation only**. The P7B-READ-ONLY authorization stays valid within its original boundaries. Every other pending decision stays pending.
 **Nothing in this document has been executed against production.** No setting, credential, grant, migration, backup, restore, storage ACL or CDN was touched. No production credential reached this repository, this session or CI.
 
+> **2026-12-07 update:** the product owner chose to proceed without a droplet, a copy cluster, a separate restore rehearsal or an extra documents backup. The executable phone procedure is **`96`**. It keeps strategy B and every safeguard here, and replaces only the Gate B infrastructure of §8.
+
 This is the **single consolidated runbook** for the production release. It reuses, and does not compete with:
 
 | Doc | Used for | Status after this doc |

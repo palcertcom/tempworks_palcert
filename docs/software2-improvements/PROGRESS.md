@@ -568,3 +568,4 @@ No production setting, credential, grant, migration, backup, restore, storage AC
 | 2026-12-07 | docs commit | Toolkit evidence `evidence/phase7b-toolkit/` (synthetic); docs `89` §4 / §5 / §7, `74`, `94`, PROGRESS |
 | 2026-12-07 | docs commit | Final production deployment runbook `95` (preparation only); pointers in `76`, `75`; PROGRESS |
 | 2026-12-07 | docs commit | `95` revision 2: ten review corrections and the short execution checklist |
+| 2026-12-07 | docs commit | `96`: executable mobile procedure. No droplet; a temporary App Platform worker runs the unchanged local-only tools. 14-migration sequence, permission sets K/R, configuration, window, rollback R-A / R-B / R-C |
