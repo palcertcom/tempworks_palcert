@@ -2,7 +2,7 @@
 
 **Authorization:** "TempWorks: Phase 7A-RBAC — Authorized Final Authorization Compatibility and Engineering Closure", 2026-12-06. The seventeen approvals are recorded verbatim in `80`.
 **Branch:** `claude/tempworks-software2-improvements`. PR #1 is open, draft and unmerged.
-**Starting HEAD:** `9779e19`. **Final code HEAD:** `3afca7f`. **Final HEAD (docs and evidence):** the commit that adds this text (documentation and evidence only; no code). A commit cannot record its own CI result: the check runs of that exact commit are recorded in the PR description and the final report.
+**Starting HEAD:** `9779e19`. **Final code HEAD:** `3afca7f`; after the REV-082 final bounded correction (2026-12-07, §10): **`2de4c0b`**. **Final HEAD (docs and evidence):** the commit that adds this text (documentation and evidence only; no code). A commit cannot record its own CI result: the check runs of that exact commit are recorded in the PR description and the final report.
 **Scope:**
 - Local, synthetic environments only.
 - Nothing was deployed, merged, migrated, synchronized or granted in production.
@@ -15,7 +15,7 @@ This report separates two things:
 
 ## 1. Outcome
 
-**ENGINEERING_READY_FOR_PHASE_7B.** Every §11 criterion is met with local evidence on the final code (§5), and GitHub Actions succeeded on the final code HEAD (§4). This outcome authorizes nothing in production: Phase 7B needs its own authorization (§8), and every operational gate stays open (§7.2).
+**ENGINEERING_READY_FOR_PHASE_7B** — confirmed after REV-082 (§10). Every §11 criterion is met with local evidence on the final code (§5), and GitHub Actions succeeded on the final code HEAD (§4). This outcome authorizes nothing in production: Phase 7B needs its own authorization (§8), and every operational gate stays open (§7.2).
 
 ## 2. Status of the seventeen approved decisions
 
@@ -139,7 +139,8 @@ Details: `84` §6 and the commit messages.
 | HR `GET /contracts/settings/document-types` (`settings:read`) | PENDING_BLOCKED: global platform configuration (BD-48); no approved decision names it. Fails closed. |
 | Deletion-request status read for the submitter | BLOCKED: no read exists, and adding one is new functionality. |
 | Procurement declarations: permission-only at the route, role-gated in the policy | Recorded; the narrower rule is effective; no exposure. |
-| D-01 residual: `/users/:id` deactivation and role change do not take the membership lock | Recorded for 7B. |
+| ~~D-01 residual: `/users/:id` deactivation and role change do not take the membership lock~~ | **Corrected by REV-082** (§10, `83` §5): deactivation, soft deletion, role change and agency reassignment run under the D-01 lock with the canonical invariant. |
+| Deliberate global revocation of `tenants:manage-members` from System Admin (Roles UI or change set) can leave companies without an administrator | Not refused, not restored; impact computed and audited; local-only impact report. **PD-REV082-01 pending** (`83` §5.5). |
 | D-04 residual major dependency upgrades | Pending; no reachable high or critical advisory. |
 | Legacy lock-period harness locked as a synthetic principal | Fixed in the harness (`3afca7f`, §6); 14/14. Not a product defect. |
 
@@ -166,7 +167,7 @@ Process:
 - BD-02, BD-09, BD-44.
 - D-04.
 - Membership override precedence and activation (proposal `85` §5).
-- Whether the D-01 last-administrator rule extends to user administration (`/users/:id` deactivation and role change; `83` §2.6).
+- PD-REV082-01: whether a deliberate global revocation of `tenants:manage-members` that would leave a company without an administrator must be refused, or allowed with its impact recorded (current behaviour); recovery of a company without an administrator (`83` §5.5). The extension of D-01 to user administration is no longer pending: REV-082 applied it.
 - Tenant-specific role grants.
 - New authorization exceptions.
 - Historical global payroll locks.
@@ -204,8 +205,56 @@ The three BD-09 probes remain OBSERVED.
 
 - All seventeen approved decisions are implemented and verified locally (§2). REV-080 is, as approved, a proposal only and is not activated.
 - All nineteen §11 criteria are met (§5). The final gate passed every step on `3afca7f`, and GitHub Actions succeeded on that commit for push and pull_request.
+- REV-082 (§10): the final gate passed every step on the corrected code `2de4c0b` (Profile A 825 + 3 OBSERVED of 828, Profile B 86/86, NC-31 – NC-47 17/17 CAUGHT), and GitHub Actions succeeded on that commit for push and pull_request.
 - The open engineering items (§7.1) are recorded with their exact blockers. Each fails closed or is a documented residual; none needs a change to the seventeen approvals:
   - the HR document-type settings read is PENDING_BLOCKED on BD-48 (global platform configuration);
   - the deletion-request status read for the submitter is new functionality;
-  - the `/users/:id` deactivation and role-change path does not take the membership lock. Whether the last-administrator rule of D-01 should extend to user administration is a decision for the reviewer (§7.3).
+  - the `/users/:id` residual is **closed by REV-082** (§10); what remains is PD-REV082-01, a product-owner decision about deliberate global revocations, which engineering did not decide (§7.3).
 - This is not a production GO. No production system was accessed. Phase 7B (§8) is a proposal and was not started.
+
+## 10. REV-082 — final bounded correction (2026-12-07)
+
+The reviewer provisionally accepted Phase 7A-RBAC subject to REV-082. REV-082 completes the already approved D-01 protection; it authorizes no new business policy, and none was added. Design, transaction order, deadlock review and the bounded review of indirect paths: `83` §5.
+
+### 10.1 Completed corrections (code `2de4c0b`)
+
+- **One canonical policy:** `backend/src/tenants/tenant-admin-invariant.ts` (D-01 lock, unchanged administrator definition, invariant, impact report). `TenantsService` uses it; its behaviour is unchanged.
+- **User administration:** `PATCH /users/:id` (status suspension / deactivation, role change, agency reassignment) and `DELETE /users/:id` (soft delete) run in one transaction: D-01 locks of every related tenant in ascending order → user row locks in id order → actor re-validated → target re-read → mutation → invariant for every tenant the target stops administering → audit with `tx` → commit. Session revocation (`refreshToken = null`) and the `SESSIONS_TERMINATED` audit are preserved. A multi-tenant administrator is protected in each company.
+- **Foreign company:** a target of another company is 404 `USER.NOT_FOUND`; a reassignment into another company's agency is 403 `AGENCY.CROSS_TENANT` (the rule of the `/users/:id` sub-resources).
+- **Agency override of `tenants:manage-members`** (set / remove): one transaction with the company's lock, actor re-validation and the invariant.
+- **Global revocation (Roles UI):** not refused and not restored; the companies it leaves without an administrator are computed in the same transaction and written to the role audit row. Change sets: a local-only, always-rolled-back impact report (`scripts/permissions/administration-impact.ts`). No change set was applied.
+- Not added: automatic replacement administrators, recovery accounts, platform bypasses, schema, activation of `membership_permission_overrides`.
+
+### 10.2 Residual policy decisions (not decided by engineering)
+
+- **PD-REV082-01** (new): refuse, or allow with recorded impact (current), a deliberate global revocation of `tenants:manage-members` that leaves companies without an administrator; recovery of such a company (`83` §5.5, `08`).
+- Still pending and unchanged: HR access to the global contract document-type mapping (BD-48); the deletion-request status read for the submitter; membership override activation and precedence (`85` §5); D-04 residual major dependency upgrades; every other decision of §7.3.
+
+### 10.3 Gate of record on `2de4c0b`
+
+`backend/scripts/ci/release-gate.sh all` ran on `2de4c0b` with fresh fixtures (local disposable clusters, synthetic data). Sanitized evidence: `evidence/phase7a-rbac/rev-082/final-gate/`. The REV-082 negative controls: `evidence/phase7a-rbac/rev-082/negative-controls/`.
+
+| Check | Baseline (`3afca7f`, §4) | REV-082 (`2de4c0b`) |
+|---|---|---|
+| 01 – 05 install, type checks, builds | PASS | PASS (0 type errors) |
+| 06 static checks | 27/27 | **27/27** |
+| 07 mutation bodies, 08 runner self-tests | PASS | PASS (pure 181/181, live 14/14) |
+| 09 Profile A (explicit-grant fixture, 268 grants, `15d38b6f…`) | 814 executed: 811 PASS, 3 OBSERVED | **828 executed: 825 PASS, 3 OBSERVED** (BD-09 probes); 0 FAIL / XFAIL / XPASS / SETUP_ERROR / INFRA_ERROR / BLOCKED. +14 `P7AR-REV082-*`, all PASS |
+| 09b Profile B (genuine defaults, 263 grants, `1d19d7e5…` = approved defaults) | 72/72 | **86/86** (+14 `P7AR-REV082-*`) |
+| 10 legacy harnesses | 22/22 | **22/22** |
+| 11 migrations: canonical CHECK, A7 permission safety, release path | 6/6, A7 16/16 | **6/6, A7 16/16**; release install + verify + status; re-install refused |
+| 12 browser (2, 3, 4, 5, 6, 7a, 7a-rbac) | 122/122 | **122/122** (14, 33, 19, 14, 17, 5, 20) |
+| 13 backup / restore drill | 11/11 | **11/11** (C1 – C11; RR-01 control detected) |
+| 14 private storage | 5/5 | **5/5** |
+| 15 dependency audit | no undocumented advisory | **no undocumented advisory** (D-04 / BD-14 residuals unchanged) |
+| 16 evidence | PASS | PASS |
+| Negative controls (disposable build copies) | NC-31 – NC-45 15/15 | **NC-31 – NC-47 17/17 CAUGHT** (new NC-46, NC-47; NC-35 / NC-36 re-pointed); unmutated baselines green (dist 88, source 16, source copy 16); authoritative `dist` unchanged |
+
+**GitHub Actions on the code HEAD `2de4c0b`:** release-gate workflow **success** on push (run 47746579984) and pull_request (run 47746588893). The final HEAD (the documentation commit that adds this text; no code) is checked separately: PR description and final report.
+
+**Release artifact hashes** (local build on `2de4c0b`; nothing published): `backend/dist` tree `042aa35d…` (1572 files), `backend/dist/src/main.js` `6ac6be3b…` (unchanged), frontend `dist` tree `aad54dee…` (54 files, unchanged). Full values: `evidence/phase7a-rbac/rev-082/final-gate/artifact-hashes.txt`.
+
+### 10.4 Revised engineering determination
+
+**ENGINEERING_READY_FOR_PHASE_7B** (unchanged; the REV-082 condition is met). The D-01 residual of §7.1 is closed in code and verified on both profiles, under concurrency and with negative controls. PD-REV082-01 and the other decisions of §10.2 remain pending; none blocks Phase 7B (a read-only assessment), and none was decided by engineering. This is not a production GO. Phase 7B was not started; nothing was merged, deployed, migrated, synchronized, backfilled or applied.
+

@@ -1,0 +1,7 @@
+CAUGHT     NC-35 (membership management permission) caughtBy=[P7AR-D01-NO-PERMISSION-01:FAIL:ASSERTION] counts={"PASS":9,"FAIL":4}
+CAUGHT     NC-36 (last administrator under concurrency) caughtBy=[P7AR-D01-CONCURRENT-01:FAIL:ASSERTION] counts={"PASS":12,"FAIL":1}
+CAUGHT     NC-46 (last administrator via user administration) caughtBy=[P7AR-REV082-DEACTIVATE-LAST-01:FAIL:ASSERTION, P7AR-REV082-DELETE-LAST-01:FAIL:ASSERTION, P7AR-REV082-ROLE-LAST-01:FAIL:ASSERTION, P7AR-REV082-MULTI-TENANT-01:FAIL:ASSERTION] counts={"FAIL":13,"SETUP_ERROR":1}
+CAUGHT     NC-47 (last administrator via user administration under concurrency) caughtBy=[P7AR-REV082-CONCURRENT-MEMBERSHIP-01:FAIL:ASSERTION, P7AR-REV082-CONCURRENT-USERS-01:FAIL:ASSERTION] counts={"PASS":11,"FAIL":2,"SETUP_ERROR":1}
+UNMUTATED  GREEN {"PASS":27}
+authoritative dist unchanged (ca5b60c6ecfe4370… → ca5b60c6ecfe4370…); copies disposed: true
+exit=0

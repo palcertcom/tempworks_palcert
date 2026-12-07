@@ -1,0 +1,13 @@
+Starting database seed...
+Permission definitions: 102 registered, 1 already present (no grant changed)
+Fresh installation (P1, D02_FINAL_2026_12_06): System Admin=100, HR Manager=59, Compliance Officer=24, Recruiter=26, Agency Manager=14, Agency User=7, Finance=20, Read Only=13
+Owner agency: TempWorks (Slovakia) — 571e97d6-cf25-4952-9cc9-5ab68e98f47e
+Admin user: admin@tempworks.com → TempWorks (Slovakia), platform level SUPER
+Upserted 4 agencies (including TempWorks Slovakia)
+Upserted 15 document types
+Upserted 10 job types
+Upserted 11 system settings
+Created notification rules
+Created 3 sample employees
+Created 2 sample applicants
+Seed completed successfully!

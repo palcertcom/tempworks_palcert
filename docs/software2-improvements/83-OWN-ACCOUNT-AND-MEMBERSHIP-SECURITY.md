@@ -156,12 +156,13 @@ An active administrator of tenant T is a user who meets all of these:
 
 There is no platform recovery exception. A platform caller is bound by the same invariant. No existing recovery path requires an exception, so no pending decision is opened.
 
-### 2.6 Residual (recorded, not changed)
+### 2.6 Residual — superseded by REV-082 (§5)
 
-| Path | Why it is outside this lock | Status |
-|---|---|---|
-| Deactivating a user or changing a user's own role through `/users/:id` | It can also remove a tenant's last administrator. It does not take the tenant-membership lock. Making it do so would change the users-administration flow beyond D-01. | Recorded for the 7B checklist. |
-| Removing `tenants:manage-members` from the System Admin role | Removes every tenant's administrators at once. That is a deliberate global grant change, audited in the Package A history. | Not prevented. |
+| Path | Status after REV-082 |
+|---|---|
+| Deactivating, soft-deleting, changing the role or the agency of a user through `/users/:id` | **Corrected (REV-082, §5).** The same D-01 lock and the same last-administrator invariant now apply, in every tenant the user administers. |
+| An agency override of `tenants:manage-members` | **Corrected (REV-082, §5.4).** Tenant-local; the invariant applies under the agency tenant's lock. |
+| Removing `tenants:manage-members` from the System Admin role (Roles UI, change set) | **Not prevented — pending product-owner decision PD-REV082-01 (§5.5).** Its impact (the companies left without an administrator) is now computed with the canonical definition and recorded. |
 
 ### 2.7 Frontend
 
@@ -291,4 +292,95 @@ Unchanged:
 - **D-01:** all 13 `P7AR-D01-*` tests PASS (already in B3). That covers the concurrent last-administrator race, the audit-failure rollback and the stale-permission revocation behind the lock.
 - **D-03:** 10 of 11 PASS. `P7AR-D03-BULK-01` FAILED. The row without an agency was expected to succeed in the caller's tenant, but it returned `USER.IMPORT_ROW_FAILED`, a generic code. **Cause:** `users.agencyId` is `NOT NULL`, so a user without an agency can never be written, and the insert failed inside the row transaction. The row was rolled back (no user, no membership), but its reason was not controlled. **Fix:** the assignment policy refuses a missing agency before any write. A platform caller still gets `USER.TARGET_TENANT_REQUIRED`; any other caller gets **`USER.AGENCY_REQUIRED`** (400, field `agencyId`). The test now has two rows instead: a valid row in the tenant's partner agency, which must commit with its membership, and a row without an agency, which must be refused with `USER.AGENCY_REQUIRED` and leave nothing behind. The fix is verified by the final gate (`86` §4, `3afca7f`): all 11 `P7AR-D03-*` tests PASS on Profile A and on Profile B, `P7AR-D03-BULK-01` included.
 
-**D-01 residual (recorded for the Phase 7B checklist, unchanged):** `/users/:id` deactivation and role change do not take the tenant-membership lock (§2).
+**D-01 residual:** superseded by REV-082 (§5). The `/users/:id` paths now take the D-01 lock and keep the invariant; the global role-permission revocation remains a pending product-owner decision (§5.5).
+
+## 5. REV-082 — Last active administrator through user administration (final bounded correction, 2026-12-07)
+
+REV-082 completes the already approved D-01 protection. It authorizes no new business policy and no schema change; none was added.
+
+### 5.1 Problem
+
+`PATCH /users/:id` (status, role, agency) and `DELETE /users/:id` (soft delete) ran outside any transaction, without the D-01 tenant-membership lock and without the last-administrator invariant. A company's last active administrator could be suspended, deleted or demoted there, and a multi-tenant administrator's deactivation was never evaluated for its other companies. The routes also did not check the target's company: a tenant System Admin could change a user of another company.
+
+### 5.2 One canonical policy
+
+`backend/src/tenants/tenant-admin-invariant.ts` is the only implementation. It holds:
+
+- the D-01 lock key `tempworks:tenant-members:<tenantId>` and `lockTenantMembers` (distinct ids, ascending order);
+- the unchanged administrator definition (§2.5): `isActiveTenantAdmin`, `adminTenantsOf`, `countActiveTenantAdmins`. It uses `authorizedTenantRoles` and the existing effective-permission resolver; membership permission overrides are not read (not activated);
+- the invariant: `assertTenantsKeepAdministrator`, `assertAdministrationKept` (every tenant the user administered before and no longer administers must keep one), `keepTenantAdministrators` (a tenant-scoped change);
+- `relatedTenantsOf` (home tenant and every membership tenant, any status — the lock set of an account change) and `activeTenantsWithoutAdministrator` (impact report).
+
+`TenantsService` (membership grant / role / revocation) now uses it; its behaviour is unchanged.
+
+### 5.3 Operations covered and their transaction
+
+| Operation | Affected tenants | Guard |
+|---|---|---|
+| `PATCH /users/:id` with `status` (any non-ACTIVE value), `roleId` or `agencyId` | every tenant the target administers (home role, membership roles) | invariant, 409 `TENANT.LAST_ADMINISTRATOR` |
+| `DELETE /users/:id` (soft delete) | same | same |
+| Membership role change / revocation | the membership's tenant | same (unchanged) |
+| Agency override of `tenants:manage-members` (set or remove) | the agency's tenant | same (§5.4) |
+| Other `PATCH /users/:id` fields | none | same transaction, no tenant lock |
+
+`UsersService.inUserAccountTx`, in this order:
+
+1. the D-01 lock of every tenant related to the target, ascending, **before any row lock** (the same order as the membership transaction);
+2. the actor (FOR SHARE) and target (FOR UPDATE) user rows, in ascending id order;
+3. the actor re-validated (`revalidateActorInTx`): active account, session tenant or platform authority, same role, the route requirement against the current grants (`users:update` with System Admin / HR Manager; `users:delete` with System Admin);
+4. the target re-read; a target of another company is **404 `USER.NOT_FOUND`** (the rule of the `/users/:id` sub-resources); an agency reassignment into another company is **403 `AGENCY.CROSS_TENANT`** (platform callers excepted); the related tenants re-read — if one appeared since the lock set was computed, the transaction restarts with the new set (bounded, then 409 `USER.CONCURRENT_CHANGE`);
+5. the mutation (a non-ACTIVE status still nulls the refresh token);
+6. the invariant for every tenant the target no longer administers;
+7. the `UPDATE` / `SESSIONS_TERMINATED` / `DELETE` audit rows written with `tx` (an audit failure rolls everything back);
+8. commit.
+
+Deadlock review: the advisory locks are always taken first and in one order; row locks follow in id order; `RolesService` takes its global role-permission lock and the role row FOR UPDATE without any tenant lock or user row lock, and the actor re-validation only takes FOR SHARE locks on the role row, so no wait cycle is possible between the three families. No automatic replacement administrator, recovery account or platform bypass was added: a platform SUPER is refused like anyone else.
+
+### 5.4 Agency permission override (tenant-local)
+
+An agency override applies to the home role of every user of that agency, so `allow=false` for `tenants:manage-members` (or removing an `allow=true`) can remove every administrator of the agency's company. It is a change of one company and D-01 applies directly: the override of **this permission only** now runs in one transaction with the company's lock, the actor re-validated (System Admin + `agencies:manage-permissions`), the invariant, and the audit row written with `tx`. A company that already had no administrator is not made worse and is not "recovered". Overrides of other permissions keep their existing path.
+
+### 5.5 Bounded review of indirect paths (§4 of the instruction)
+
+| Path | Can it leave a company without an administrator? | Result |
+|---|---|---|
+| Revoking `tenants:manage-members` from a shared role in the Roles UI | Yes, globally: every company whose administrators hold it only through the System Admin role (all, except home-role administrators of an agency with an `allow=true` override). Only the role named System Admin matters (definition §2.5). | **Not refused, not restored** — a deliberate, audited D-07 revocation. Its impact is computed in the same transaction with the canonical definition and recorded in the role audit row (`changes.administrationImpact.tenantsLeftWithoutAdministrator`). **PD-REV082-01 pending.** |
+| Applying a permission change set (`permission-admin.mjs apply`) | Same as above (same effect, offline tool). | Not changed. A reviewer runs the local-only, always-rolled-back impact report `scripts/permissions/administration-impact.ts --change-set=<file>` (or `--entry=REVOKE:<role>:<permission>`) before approval; it names the companies the change would leave without an administrator and writes nothing. **PD-REV082-01 pending.** No change set was applied. |
+| Editing an agency permission override | Yes, for one company. | **Corrected** (§5.4). |
+| Roles UI grant changes other than that permission | No: the definition depends only on the System Admin role and `tenants:manage-members`. | No change. |
+| Role lifecycle (create, rename, delete) | No: System Admin is a system role (cannot be renamed or deleted); deleting or renaming a custom role cannot remove a System Admin. Renaming a custom role to System Admin only adds. | No change. |
+
+**PD-REV082-01 (pending, product owner).** D-01 protects the last active administrator of each company; D-07 makes a deliberate, reviewed global revocation of a role permission possible and forbids silently restoring it. Revoking `tenants:manage-members` from System Admin satisfies D-07 and breaks D-01 in every company that depends on that grant. Engineering does not choose: such a revocation is neither refused nor reverted, and no permanent exception was added. The product owner decides whether it must be refused while it would leave a company without an administrator, or allowed with the impact recorded (current behaviour). Recovery of a company that already has no administrator is not defined and was not invented.
+
+### 5.6 Tests and negative controls
+
+`test/security/tests/71-phase7a-rbac-rev082-last-admin.test.mjs`, 14 tests, on **Profile A and Profile B**:
+
+| Test | Shows |
+|---|---|
+| `P7AR-REV082-DEACTIVATE-LAST-01` | SUSPENDED / INACTIVE / TERMINATED of the last administrator refused (platform SUPER and self); no session terminated, nothing audited |
+| `P7AR-REV082-DELETE-LAST-01` | soft deletion refused |
+| `P7AR-REV082-ROLE-LAST-01` | role change and agency reassignment refused |
+| `P7AR-REV082-NON-LAST-01` | a non-last administrator is suspended (session terminated, UPDATE + SESSIONS_TERMINATED audited), demoted and restored; the now-last one is protected |
+| `P7AR-REV082-LEGIT-USER-MGMT-01` | existing user management unchanged (HR edit / suspend / reactivate, System Admin delete, HR cannot delete) |
+| `P7AR-REV082-MULTI-TENANT-01` | a two-company administrator is protected in each company; a home-role change affecting the other company only is allowed |
+| `P7AR-REV082-CONCURRENT-MEMBERSHIP-01` | deactivation + membership removal of the last two administrators wait on the same lock; one wins |
+| `P7AR-REV082-CONCURRENT-USERS-01` | two concurrent account changes (platform; mutual) wait on the lock; one wins |
+| `P7AR-REV082-FOREIGN-TENANT-01` | foreign-company edit / suspend / delete 404; reassignment into a foreign agency 403 |
+| `P7AR-REV082-REVOKED-ACTOR-01` | an actor suspended while its request waits is refused in the transaction |
+| `P7AR-REV082-AUDIT-ROLLBACK-01` | a failing UPDATE / SESSIONS_TERMINATED / DELETE audit rolls the change back |
+| `P7AR-REV082-MEMBERSHIP-01` | membership administration unchanged on the canonical policy |
+| `P7AR-REV082-AGENCY-OVERRIDE-01` | override protection (§5.4) |
+| `P7AR-REV082-GLOBAL-IMPACT-01` | global revocation applied, not restored, impact audited; impact tool reports and writes nothing |
+
+Negative controls on disposable build copies: **NC-46** (the account transaction skips the invariant → caught by the deactivate / delete / role / multi-tenant tests) and **NC-47** (the account transaction takes no tenant lock → caught by both concurrency tests). NC-35 and NC-36 were re-pointed to the code's new location (the mutation is the same).
+
+### 5.7 Results
+
+Full release gate on `2de4c0b` (`86` §10.3), every step PASS:
+- `P7AR-REV082-*`: **14/14 PASS on Profile A** (828 executed: 825 PASS, 3 OBSERVED BD-09 probes) and **14/14 PASS on Profile B** (86/86, genuine defaults `1d19d7e5…`).
+- D-01 13/13 and D-03 11/11 still PASS on both profiles (membership administration unchanged).
+- Negative controls NC-31 – NC-47: **17/17 CAUGHT**; NC-46 caught by DEACTIVATE-LAST, DELETE-LAST, ROLE-LAST and MULTI-TENANT; NC-47 by CONCURRENT-MEMBERSHIP and CONCURRENT-USERS.
+- GitHub Actions success on `2de4c0b` (push and pull_request).
+
+Evidence: `evidence/phase7a-rbac/rev-082/`.

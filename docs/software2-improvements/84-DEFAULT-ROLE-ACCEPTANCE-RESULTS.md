@@ -103,6 +103,8 @@ Each control must be **CAUGHT** by the named tests failing with an assertion (`E
 | NC-42 | Read Only allowlist (R-11, A7-3) | P2 auto-grants every new `:read` to Read Only (invariant off) | A7-1/2/3 |
 | NC-43 | Deletion-request queue tenant scope (BD-05; §6.2) | Session-tenant predicate dropped | P7AR-R10-QUEUE-TENANT-01 |
 | NC-44 | Applicant by-id tenant gate (BD-05; §6.1) | Interceptor never refuses | P7AR-APPLICANT-TENANT-01 |
+| NC-46 | Last administrator through user administration (REV-082) | The account transaction skips the invariant | P7AR-REV082-DEACTIVATE-LAST-01, -DELETE-LAST-01, -ROLE-LAST-01, -MULTI-TENANT-01 |
+| NC-47 | Last administrator through user administration under concurrency (REV-082) | The account transaction takes no tenant lock | P7AR-REV082-CONCURRENT-MEMBERSHIP-01, -CONCURRENT-USERS-01 |
 
 Result: see §7.
 
@@ -148,5 +150,6 @@ Final-gate run of record: `86` §4 (`release-gate.sh all` on `3afca7f`). In summ
 | Security suite, Profile B (genuine defaults, 263 grants, sha256 `1d19d7e5…`, equals the approved defaults) | **72 / 72 PASS** |
 | Browser 7a-rbac (Profile B, EN + AR/RTL) | **20 / 20 PASS** (all browser phases: 122 / 122) |
 | Negative controls NC-31 – NC-45 (separate run on the final product code) | **15 / 15 CAUGHT** |
+| REV-082 (2026-12-07): negative controls NC-31 – NC-47 on `2de4c0b` (NC-35 / NC-36 re-pointed to the canonical module) | **17 / 17 CAUGHT** (`83` §5.7) |
 
 Evidence: `evidence/phase7a-rbac/final-gate/` (`suiteA/`, `suiteB/` with `rbac-profile.json`, `browser/`).

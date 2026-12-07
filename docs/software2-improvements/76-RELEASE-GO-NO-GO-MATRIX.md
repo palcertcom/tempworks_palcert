@@ -7,7 +7,7 @@ A local test never closes an operational gate. Nothing below is a production GO 
 
 ## 0. Phase 7A-RBAC update (2026-12-06; `80` – `86`) — supersedes §1 and the rows named below
 
-**Phase 7A-RBAC outcome: ENGINEERING_READY_FOR_PHASE_7B** (`86` §1, §5).
+**Phase 7A-RBAC outcome: ENGINEERING_READY_FOR_PHASE_7B** (`86` §1, §5), confirmed after the REV-082 final bounded correction (2026-12-07, `86` §10, `83` §5).
 
 The three engineering items that held Phase 7A at ENGINEERING_NOT_READY were implemented under the seventeen approvals of `80`:
 1. default-role compatibility (D-02, S-1, R-01 – R-11);
@@ -16,12 +16,12 @@ The three engineering items that held Phase 7A at ENGINEERING_NOT_READY were imp
 
 | Gate | Status after Phase 7A-RBAC | Evidence |
 |---|---|---|
-| G-E-22 Default-role compatibility | PASS_LOCALLY (Profile B 72/72; browser 7a-rbac 20/20). Final matrix: 263 default grants. 252 gaps reconciled: 87 approved grants, 121 intentional denials, 24 own-account, 11 corrected declarations, 8 narrower, **1 PENDING_BLOCKED**, HR `GET /contracts/settings/document-types`, which fails closed. Accepted on the genuine default fixture (Profile B) and in the browser. | `81`, `84`, `86` §4 |
+| G-E-22 Default-role compatibility | PASS_LOCALLY (Profile B 72/72; 86/86 with REV-082; browser 7a-rbac 20/20). Final matrix: 263 default grants. 252 gaps reconciled: 87 approved grants, 121 intentional denials, 24 own-account, 11 corrected declarations, 8 narrower, **1 PENDING_BLOCKED**, HR `GET /contracts/settings/document-types`, which fails closed. Accepted on the genuine default fixture (Profile B) and in the browser. | `81`, `84`, `86` §4 |
 | G-E-23 Permission-synchronization safety | PASS_LOCALLY. P1 – P6; local-only change sets; history (release migration 14); every legacy writer refused. | `82`; A7 16/16 (final gate); drill C11 |
-| G-E-24 Membership administration (D-01) and atomic creation / import (D-03) — new | PASS_LOCALLY (D-01 13/13, D-03 11/11 on both profiles) | `83`; `P7AR-D01-*`, `P7AR-D03-*`; NC-35/36 |
+| G-E-24 Membership administration (D-01) and atomic creation / import (D-03) — new | PASS_LOCALLY (D-01 13/13, D-03 11/11 on both profiles). **REV-082:** the last-administrator invariant now also covers `/users/:id` deactivation, soft deletion, role change and agency reassignment, and the agency override of `tenants:manage-members`, with one canonical policy and the D-01 lock (`P7AR-REV082-*` 14/14 on both profiles). Global revocations: impact recorded, PD-REV082-01 pending | `83` §5; `P7AR-D01-*`, `P7AR-D03-*`, `P7AR-REV082-*`; NC-35/36/46/47 |
 | G-E-25 Authorization engine (REV-079 / 081, B4; REV-080 not activated) — new | PASS_LOCALLY (REV-080 remains a proposal, not activated) | `85` |
 | G-E-26 Authorization state across backup / restore — new | PASS_LOCALLY (drill 11/11 on `3afca7f`) | `70` §6 (C11) |
-| G-E-15 / 16 / 19 / 21 | PASS_LOCALLY. Re-run on the final code (`3afca7f`): every gate step; Profile A 811 + 3 OBSERVED of 814; Profile B 72/72; legacy 22/22; browser 122/122; NC-31 – NC-45 15/15 CAUGHT. CI on the final HEAD: `86` §4 and the PR description. | `86` §4 |
+| G-E-15 / 16 / 19 / 21 | PASS_LOCALLY. Re-run on the REV-082 code (`2de4c0b`): every gate step; Profile A 825 + 3 OBSERVED of 828; Profile B 86/86; static checks 27/27; legacy 22/22; browser 122/122; A7 16/16; drill 11/11; NC-31 – NC-47 17/17 CAUGHT. GitHub Actions success on `2de4c0b` (push, pull_request). Earlier run of record on `3afca7f`: `86` §4. | `86` §4, §10.3 |
 | G-O-09 Permissions | OPERATIONALLY_PENDING. Now: the read-only P4 analysis and reviewed, checksummed change sets (`74` §1A items 23 – 36). No reset tool exists. Release migration 14 joins G-O-04. | `74`, `82` |
 | G-O-15 Staging rehearsal | NOT_EXECUTED. Now R1 – R17, including the customized-grant upgrade, R16. | `75` |
 
@@ -29,6 +29,7 @@ The three engineering items that held Phase 7A at ENGINEERING_NOT_READY were imp
 - D-01, D-02, D-03, D-07, S-1 and R-01 – R-11 are **approved** (`80`) and implemented.
 - D-04 and D-05 (BD-02, BD-09, BD-44) remain pending.
 - D-06 remains pending, as do the new items of the authorization's §12: membership override precedence, tenant-specific role grants and new authorization exceptions.
+- PD-REV082-01 (REV-082, new) is pending: whether a deliberate global revocation of `tenants:manage-members` that leaves companies without an administrator must be refused, or allowed with its impact recorded (current behaviour) (`83` §5.5, `08`).
 
 **Release blockers:** unchanged in kind (§3, §4.2). The register additionally contains the production change sets that grant the new permissions. Until those change sets are applied, upgraded installations fail closed on restore, payroll lock, membership administration, company profiles and deletion requests (`81` §9).
 
