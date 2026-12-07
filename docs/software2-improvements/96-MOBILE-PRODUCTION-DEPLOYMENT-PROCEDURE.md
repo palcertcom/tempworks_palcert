@@ -7,6 +7,8 @@
 | Replaces | the Gate B infrastructure of `95` §8 (droplet and copy cluster), by the product owner's decision of 2026-12-07. Everything else in `95` stays valid: strategy B, `defaultdb` preserved, strict TLS, no lossless-rollback claim after GO. |
 | Risks accepted by the product owner | no droplet; no rehearsal cluster; no separate restore rehearsal; no extra documents backup. The 2026-12-07 SQL backup review (ZIP and SQL checksums PASS; PostgreSQL 18.6; 13/13 historical checksums; 0 failed; 14 pending) agrees with the expected pre-upgrade state. Its restore remains untested. |
 
+> **Superseded in part by `97`** (zero additional cost): the separate worker app of §1 is replaced by temporarily repurposing the existing backend component. The command blocks here are reused.
+
 ## 1. Executable mechanism (requirement 2): the gap, and the minimum that closes it
 
 **The gap.** The release has, by design, **no production migration path**:
