@@ -76,6 +76,9 @@ migrations() {
   # Phase 7A-RBAC (D-07 / REV-078): safe permission management, A7 tests 1–16
   # + negative control, on a throwaway local cluster.
   node --test --test-concurrency=1 --test-reporter=spec scripts/permissions/tests/permission-safety.test.mjs || return 1
+  # Phase 7B operator toolkit: synthetic verification only (throwaway local
+  # cluster, synthetic data; never a provider or production credential).
+  node --test --test-concurrency=1 --test-reporter=spec scripts/operations/phase7b-readonly/test/phase7b-toolkit.test.mjs || return 1
   bash scripts/ci/legacy-harnesses.sh --evidence="$EVID/migrations" --schema-only
 }
 # `timeout` executes programs, not shell functions: the function steps run as
