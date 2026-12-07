@@ -38,7 +38,27 @@ export const core = require(join(BACKEND, 'prisma', 'permissions', 'permission-c
 
 const WRITE_COMMANDS = new Set(['register', 'fresh-install', 'init-roles', 'apply']);
 const COMMANDS = new Set(['report', 'register', 'fresh-install', 'init-roles', 'draft', 'apply']);
-const GUARDED_FILES = ['prisma/permissions/permission-core.cjs', 'prisma/permissions/permission-catalog.json'];
+const GUARDED_FILES = ['prisma/permissions/permission-core.cjs', 'prisma/permissions/permission-catalog.json', 'src/tenants/tenant-admin-invariant.ts', 'src/tenants/tenant-admin-pg-guard.ts'];
+
+/**
+ * PD-REV082-01: the change-set administration guard — the canonical
+ * last-administrator invariant (src/tenants/tenant-admin-invariant.ts),
+ * evaluated on the change set's own connection and transaction. Loaded from
+ * the checked-out source (ts-node, transpile only); else from the build.
+ * Without it `apply` is refused (ADMINISTRATION_GUARD_REQUIRED, fail closed).
+ */
+let guardModule;
+function administrationGuard() {
+  if (guardModule !== undefined) return guardModule;
+  guardModule = null;
+  try {
+    if (!require.extensions['.ts']) require('ts-node').register({ transpileOnly: true, project: join(BACKEND, 'tsconfig.json') });
+    guardModule = require(join(BACKEND, 'src', 'tenants', 'tenant-admin-pg-guard.ts'));
+  } catch {
+    try { guardModule = require(join(BACKEND, 'dist', 'src', 'tenants', 'tenant-admin-pg-guard.js')); } catch { guardModule = null; }
+  }
+  return guardModule;
+}
 
 function checkReleaseSha(releaseSha, { skipGit = false } = {}) {
   if (!/^[0-9a-f]{40}$/.test(releaseSha ?? '')) throw new Refusal('RELEASE_SHA_REQUIRED', { note: 'pass --release-sha=<full 40-hex commit>' });
@@ -90,7 +110,8 @@ export async function run(o) {
       case 'apply': {
         const cs = o.changeSet ?? (o.changeSetFile ? JSON.parse(readFileSync(o.changeSetFile, 'utf8')) : null);
         if (!cs) throw new Refusal('CHANGE_SET_REQUIRED', { note: 'apply needs --change-set=<reviewed file> and --checksum=<sha256>' });
-        r = await core.applyChangeSet(c, { changeSet: cs, checksum: o.checksum, releaseSha: o.releaseSha, testHooks: o.testHooks ?? null });
+        const g = administrationGuard();
+        r = await core.applyChangeSet(c, { changeSet: cs, checksum: o.checksum, releaseSha: o.releaseSha, testHooks: o.testHooks ?? null, administrationGuard: g ? g.guardChangeSetAdministration : null });
         break;
       }
       default: break;

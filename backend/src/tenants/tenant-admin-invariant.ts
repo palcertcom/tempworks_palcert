@@ -21,19 +21,36 @@ import { authorizedTenantRoles, tenantRoleSatisfies } from '../auth/tenant-autho
  * (not activated). There is no platform recovery exception: a platform
  * caller is bound by the same invariant.
  *
- * Concurrency: every change that can remove an administrator from T runs in
- * one transaction holding the per-tenant advisory lock
- * 'tempworks:tenant-members:<T>' (the D-01 lock). An operation that affects
- * several tenants takes their locks in ascending tenant-id order, and always
- * BEFORE any row lock (the actor re-validation's FOR SHARE locks), the same
- * order as the membership transaction — so lock waits cannot form a cycle.
- * The invariant is evaluated after the mutation, inside that transaction;
- * a pre-transaction count is never trusted.
+ * Concurrency (one protocol, doc 88 §4): every change that can remove an
+ * administrator from a tenant runs in one transaction that takes, in this
+ * order and before any row lock:
+ *   1. the ADMINISTRATION lock — the global role-permission advisory lock
+ *      'tempworks:role-permissions': SHARED for a tenant-local change
+ *      (lockTenantMembers), EXCLUSIVE for a global role-permission change
+ *      (RolesService, permission change sets, role hard delete);
+ *   2. the per-tenant D-01 lock 'tempworks:tenant-members:<T>' of every
+ *      affected tenant, ascending (tenant-local changes only);
+ *   3. row locks (user rows in id order, the actor re-validation's FOR
+ *      SHARE locks, a role row FOR UPDATE).
+ * Tenant-local changes therefore run concurrently with each other (shared
+ * mode; the tenant locks order them per tenant) but never interleave with a
+ * global grant change, which sees and changes a stable administrator
+ * population (PD-REV082-01). Changes that can only ADD an administrator
+ * need no lock: run concurrently with a guarded change they are equivalent
+ * to running after it. The invariant is evaluated after the mutation,
+ * inside that transaction; a pre-transaction count is never trusted.
  */
 
 export const TENANT_ADMIN_REQUIREMENT = { roles: ['System Admin'], permissions: ['tenants:manage-members'] } as const;
 
 export const tenantMembersLockKey = (tenantId: string): string => `tempworks:tenant-members:${tenantId}`;
+
+/**
+ * The administration lock: the global role-permission advisory lock, shared
+ * with RolesService and prisma/permissions/permission-core.cjs
+ * (ROLE_PERMISSION_LOCK_KEY). Exclusive for global grant changes.
+ */
+export const ADMINISTRATION_LOCK_KEY = 'tempworks:role-permissions';
 
 export function lastAdministrator(): ConflictException {
   return new ConflictException({
@@ -47,8 +64,13 @@ export function lockOrder(tenantIds: Iterable<string | null | undefined>): strin
   return [...new Set([...tenantIds].filter((t): t is string => typeof t === 'string' && t.length > 0))].sort();
 }
 
-/** Take the D-01 membership lock of every tenant, in ascending id order. Returns the locked ids. */
+/**
+ * Take the administration lock in SHARED mode, then the D-01 membership lock
+ * of every tenant, in ascending id order. Returns the locked tenant ids.
+ * Must be the first lock of the transaction (protocol above).
+ */
 export async function lockTenantMembers(tx: any, tenantIds: Iterable<string | null | undefined>): Promise<string[]> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${ADMINISTRATION_LOCK_KEY}, 0))`; // @tenant-reviewed: phase7a-rbac PD-REV082-01 administration lock, shared (no tenant data)
   const ordered = lockOrder(tenantIds);
   for (const tenantId of ordered) {
     const lockKey = tenantMembersLockKey(tenantId);
@@ -170,3 +192,65 @@ export async function activeTenantsWithoutAdministrator(tx: any): Promise<string
   for (const t of tenants) if ((await countActiveTenantAdmins(tx, t.id)) === 0) out.push(t.id);
   return out;
 }
+
+/** Every ACTIVE tenant split by whether it has an active administrator now (ascending ids). */
+export async function administrationOfActiveTenants(tx: any): Promise<{ administered: string[]; withoutAdministrator: string[] }> {
+  const tenants: Array<{ id: string }> = await tx.$queryRaw(Prisma.sql`
+    SELECT t."id" AS "id" FROM "tenants" t WHERE t."status"::text = 'ACTIVE' ORDER BY t."id"`); // @tenant-reviewed: phase7a-rbac PD-REV082-01 administration of every active tenant (read only)
+  const administered: string[] = [];
+  const withoutAdministrator: string[] = [];
+  for (const t of tenants) ((await countActiveTenantAdmins(tx, t.id)) > 0 ? administered : withoutAdministrator).push(t.id);
+  return { administered, withoutAdministrator };
+}
+
+/** The evaluated administrative impact of a global grant change (recorded with it). */
+export interface GlobalAdministrationImpact {
+  evaluated: true;
+  /** Active tenants with an administrator before the change. */
+  administeredBefore: number;
+  /** PRE-EXISTING deficiency: active tenants that already had none (reported, never remediated). */
+  existingDeficiency: string[];
+  /** New deficiency the change would cause — always empty for a committed change. */
+  tenantsLeftWithoutAdministrator: string[];
+}
+
+/** Does a set of global role-permission changes touch the administrator definition? */
+export function revokesTenantAdministration(changes: Iterable<{ operation: string; permission: string }>): boolean {
+  for (const c of changes) if (c.operation === 'REVOKE' && c.permission === TENANT_ADMIN_CAPABILITY) return true;
+  return false;
+}
+
+/** A global grant change refused by PD-REV082-01 (carries the impact for the caller's diagnostic). */
+export class GlobalAdministrationRefused extends Error {
+  readonly code = 'TENANT.LAST_ADMINISTRATOR';
+  constructor(readonly impact: GlobalAdministrationImpact) { super('TENANT.LAST_ADMINISTRATOR'); }
+}
+
+/**
+ * PD-REV082-01 (approved 2026-12-07): a global role-permission change (the
+ * Roles UI, a permission change set) must not leave a previously
+ * administered ACTIVE tenant without an active administrator. The caller
+ * holds the administration lock EXCLUSIVELY (no tenant-local change can
+ * interleave). Evaluated in the caller's transaction: the administered
+ * tenants before `mutate`, then — after the COMPLETE change, so an atomic
+ * change set is judged by its final state — each must still have one;
+ * otherwise GlobalAdministrationRefused is thrown and the caller's
+ * transaction rolls everything back. Nothing is restored or remediated: a
+ * tenant that already had no administrator is reported as an existing
+ * deficiency and is not "recovered" (recovery is pending).
+ */
+export async function guardGlobalAdministration<T>(tx: any, mutate: () => Promise<T>): Promise<{ result: T; impact: GlobalAdministrationImpact }> {
+  const before = await administrationOfActiveTenants(tx);
+  const result = await mutate();
+  const lost: string[] = [];
+  for (const tenantId of before.administered) if ((await countActiveTenantAdmins(tx, tenantId)) === 0) lost.push(tenantId);
+  const impact: GlobalAdministrationImpact = {
+    evaluated: true,
+    administeredBefore: before.administered.length,
+    existingDeficiency: before.withoutAdministrator,
+    tenantsLeftWithoutAdministrator: lost,
+  };
+  if (lost.length) throw new GlobalAdministrationRefused(impact);
+  return { result, impact };
+}
+

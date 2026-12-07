@@ -12,9 +12,13 @@
 // invariant.ts — the same code the API enforces) if these grants changed.
 // The entries are applied inside ONE transaction that is ALWAYS rolled back:
 // nothing is written, no history, no audit. It never applies a change set
-// and is not an approval: whether a deliberate global revocation may leave a
-// company without an administrator is a pending product-owner decision
-// (doc 83 §2.6, PD-REV082-01).
+// and is not an approval. It is a PREVIEW only: since PD-REV082-01 (approved
+// 2026-12-07, doc 88) the Roles UI and permission-core.applyChangeSet refuse,
+// in their own transaction, any change that would leave a previously
+// administered active company without an administrator — this report is
+// never a substitute for that enforcement. Local-only: it simulates writes
+// (rolled back) and is NOT a read-only operational-assessment tool; it must
+// not be run against production (doc 74, Phase 7B).
 //
 // Guards: the permission-admin guards (--local-only, NODE_ENV != production,
 // loopback host, disposable database name, loopback server).

@@ -12,8 +12,9 @@
 // per-tenant lock 'tempworks:tenant-members:<tenantId>' of EVERY tenant the
 // target is related to (ascending order), actor re-validation, the mutation,
 // the invariant for every tenant the target no longer administers, the audit
-// in the same transaction. A global role-permission revocation is NOT refused
-// (pending product-owner decision, doc 83 §2.6) but its impact is reported.
+// in the same transaction. A global role-permission revocation that would
+// leave a company without an administrator is REFUSED (PD-REV082-01, approved
+// 2026-12-07, superseding the interim impact-only behaviour; file 72).
 //
 // Runs on Profile A and Profile B. Synthetic tenants and users only; the
 // grants this file changes are restored in `finally`.
@@ -394,12 +395,17 @@ secTest('P7AR-REV082-AGENCY-OVERRIDE-01', { area: 'agencies', sec: ['D-01', 'REV
   assertOk(await api('DELETE', `${url}/employees:read`, { token: await tok('P_ADMIN1') }), 'remove the unrelated override');
 });
 
-secTest('P7AR-REV082-GLOBAL-IMPACT-01', { area: 'roles', sec: ['D-01', 'D-07', 'REV-082'], title: 'a deliberate global revocation of tenants:manage-members from System Admin (Roles UI) is NOT silently refused or restored (pending product-owner decision) but its audit row names the companies it leaves without an administrator; the read-only impact tool reports the same for a change set and writes nothing' }, async () => {
+// PD-REV082-01 (approved 2026-12-07) SUPERSEDES the interim REV-082 behaviour
+// this test first verified (a deliberate global revocation was applied with
+// its impact recorded — historical evidence: docs/software2-improvements/
+// evidence/phase7a-rbac/rev-082/). The global revocation is now REFUSED in
+// its transaction; the read-only impact tool remains a local preview only.
+secTest('P7AR-REV082-GLOBAL-IMPACT-01', { area: 'roles', sec: ['D-01', 'D-07', 'REV-082', 'PD-REV082-01'], title: 'a global revocation of tenants:manage-members from System Admin (Roles UI) that would leave companies without an administrator is REFUSED (PD-REV082-01: 409, nothing changed, platform-level refusal diagnostic naming the companies); the local impact preview reports the same for a change set and writes nothing' }, async () => {
   const saId = await roleId('System Admin');
   const current = (await q(`SELECT "permissionId" FROM role_permissions WHERE "roleId" = $1`, [saId])).map((r) => r.permissionId);
   const pid = (await one(`SELECT id FROM permissions WHERE name = $1`, [ADMIN_PERM])).id;
   const sha = async () => (await one(`SELECT md5(string_agg("roleId" || ':' || "permissionId", ',' ORDER BY "roleId", "permissionId")) h FROM role_permissions`)).h;
-  // 1) Impact tool (always rolled back).
+  // 1) Impact preview (always rolled back; local only, never an operational tool).
   const before0 = await sha();
   const tool = spawnSync(join(BACKEND_DIR, 'node_modules', '.bin', 'ts-node'), ['--transpile-only', join(BACKEND_DIR, 'scripts', 'permissions', 'administration-impact.ts'),
     `--url=${dbUrl(creds, APPROVED_DATABASES.main)}`, '--local-only', `--allow-db=${APPROVED_DATABASES.main}`, `--entry=REVOKE:System Admin:${ADMIN_PERM}`],
@@ -410,19 +416,24 @@ secTest('P7AR-REV082-GLOBAL-IMPACT-01', { area: 'roles', sec: ['D-01', 'D-07', '
   violation('IMPACT_REPORTED', report.outcome === 'OK' && report.rolledBack === true && [T.P.id, T.Q.id, T.R1.id, T.R2.id].every((t) => report.tenantsLeftWithoutAdministrator.includes(t)),
     'the impact tool did not name the synthetic companies', { outcome: report.outcome, n: report.tenantsLeftWithoutAdministrator?.length });
   violation('TOOL_WRITES_NOTHING', (await sha()) === before0, 'the impact tool changed the grants');
-  // 2) Roles UI revocation: applied (not refused, not restored), impact audited; restored by the test.
+  // 2) Roles UI revocation: refused, nothing changed, refusal diagnostic names the companies.
+  const updates0 = (await one(`SELECT count(*)::int n FROM audit_logs WHERE entity = 'Role' AND action = 'UPDATE' AND "entityId" = $1`, [saId])).n;
+  const hist0 = (await one(`SELECT count(*)::int n FROM role_permission_changes WHERE "roleId" = $1`, [saId])).n;
   let r;
   try {
     r = await api('PATCH', `/roles/${saId}`, { token: await tok('U_PLATFORM'), body: { permissionIds: current.filter((p) => p !== pid) } });
-    assertOk(r, 'Roles UI revocation');
-    const a = await one(`SELECT changes FROM audit_logs WHERE entity = 'Role' AND action = 'UPDATE' AND "entityId" = $1 ORDER BY "createdAt" DESC LIMIT 1`, [saId]);
-    const left = a?.changes?.administrationImpact?.tenantsLeftWithoutAdministrator ?? [];
-    violation('IMPACT_AUDITED', [T.P.id, T.Q.id, T.R1.id, T.R2.id].every((t) => left.includes(t)), 'the revocation audit does not name the companies left without an administrator', { n: left.length });
-    violation('NOT_RESTORED', !(await one(`SELECT 1 FROM role_permissions WHERE "roleId" = $1 AND "permissionId" = $2`, [saId, pid])), 'the deliberate revocation was silently restored');
   } finally {
-    // Restore through the Roles UI (D-07 history records the GRANT); direct insert only as a fallback.
-    const back = await api('PATCH', `/roles/${saId}`, { token: await tok('U_PLATFORM'), body: { permissionIds: current } });
-    if (!ok(back)) await q(`INSERT INTO role_permissions ("roleId", "permissionId") VALUES ($1, $2) ON CONFLICT DO NOTHING`, [saId, pid]);
+    // Safety net only: a refused request changes nothing; restore if it did not refuse.
+    if (!(await one(`SELECT 1 FROM role_permissions WHERE "roleId" = $1 AND "permissionId" = $2`, [saId, pid]))) {
+      const back = await api('PATCH', `/roles/${saId}`, { token: await tok('U_PLATFORM'), body: { permissionIds: current } });
+      if (!ok(back)) await q(`INSERT INTO role_permissions ("roleId", "permissionId") VALUES ($1, $2) ON CONFLICT DO NOTHING`, [saId, pid]);
+    }
   }
-  violation('GRANTS_RESTORED', (await sha()) === before0, 'the grant set was not restored by the test');
+  violation('GLOBAL_REVOCATION_REFUSED', lastAdmin(r), `Roles UI revocation of the administrator capability: ${st(r)}`);
+  violation('NOTHING_CHANGED', (await sha()) === before0
+    && (await one(`SELECT count(*)::int n FROM audit_logs WHERE entity = 'Role' AND action = 'UPDATE' AND "entityId" = $1`, [saId])).n === updates0
+    && (await one(`SELECT count(*)::int n FROM role_permission_changes WHERE "roleId" = $1`, [saId])).n === hist0, 'the refused revocation changed grants, history or the UPDATE audit');
+  const a = await one(`SELECT "tenantId", changes FROM audit_logs WHERE entity = 'Role' AND action = 'ROLE_PERMISSIONS_REFUSED' AND "entityId" = $1 ORDER BY "createdAt" DESC LIMIT 1`, [saId]);
+  const left = a?.changes?.administrationImpact?.tenantsLeftWithoutAdministrator ?? [];
+  violation('IMPACT_IN_DIAGNOSTIC', a?.tenantId === null && [T.P.id, T.Q.id, T.R1.id, T.R2.id].every((t) => left.includes(t)), 'the refusal diagnostic does not name the companies (or is tenant-visible)', { n: left.length });
 });

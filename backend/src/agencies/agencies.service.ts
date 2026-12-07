@@ -295,6 +295,31 @@ export class AgenciesService {
     // is a no-op here — we just pin the new tenantId.
     await applySuperTenantReassignment(this.legacyPrisma, updatedById, data);
 
+    // PD-REV082-01 review (doc 88 §4): moving an agency to another company
+    // moves the home tenant of every user of that agency — their home-role
+    // administration of the old company ends. Like every other change that
+    // can remove a company's administrator it runs under the administration
+    // lock (shared) and the D-01 locks of both companies, and the old
+    // company must keep an active administrator (D-01, REV-082).
+    if (data.tenantId !== undefined && data.tenantId !== ((existing as any).tenantId ?? null)) {
+      const from: string | null = (existing as any).tenantId ?? null;
+      return (this.legacyPrisma as any).$transaction(async (tx: any) => {
+        await lockTenantMembers(tx, [from, data.tenantId]);
+        const locked = await tx.agency.findFirst({ where: { id, deletedAt: null }, select: { tenantId: true } }); // @tenant-reviewed: phase7a-rbac PD-REV082-01 agency re-read under the tenant locks
+        if (!locked || (locked.tenantId ?? null) !== from) throw new NotFoundException(`Agency ${id} not found`);
+        const agency = await keepTenantAdministrators(tx, from ? [from] : [], () => tx.agency.update({ // @tenant-reviewed: phase236-pilot-scope-precheck (findOne above is tenant-scoped)
+          where: { id },
+          data,
+          include: this.include,
+        }));
+        if (updatedById) {
+          // @tenant-reviewed: phase236-audit-log-pilot
+          await this.tenantAuditLog.writeInTx(tx, { userId: updatedById, action: 'UPDATE', entity: 'Agency', entityId: id });
+        }
+        return agency;
+      }, { timeout: 20000 });
+    }
+
     const agency = await this.legacyPrisma.agency.update({ // @tenant-reviewed: phase236-pilot-scope-precheck (findOne above is tenant-scoped)
       where: { id },
       data,

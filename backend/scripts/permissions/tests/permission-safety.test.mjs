@@ -392,6 +392,180 @@ test('A7-NC negative control: the pre-D-07 sync (git 9779e19) DOES reset grants 
   });
 });
 
+// ── PD-REV082-01 (approved 2026-12-07) — the last-administrator invariant on
+// permission change sets (P5): evaluated in the change set's own transaction,
+// on its final state, with the ONE canonical definition
+// (src/tenants/tenant-admin-invariant.ts via tenant-admin-pg-guard.ts),
+// under the exclusive administration lock. Synthetic tenants only.
+const ADMIN_PERM = 'tenants:manage-members';
+const REVOKE_SA = { operation: 'REVOKE', role: { name: 'System Admin' }, permission: { name: ADMIN_PERM } };
+let seq = 0;
+/** A synthetic ACTIVE company with `admins` System Admin users homed in it (ACTIVE membership); `override` = an agency allow of manage-members. */
+async function company(c, { admins = 1, override = false, status = 'ACTIVE' } = {}) {
+  const k = `pd${++seq}`;
+  const t = `t-${k}`; const a = `a-${k}`;
+  await c.query(`INSERT INTO tenants (id, slug, name, status, region, "createdAt", "updatedAt") VALUES ($1, $2, $3, $4::"TenantStatus", 'eu', now(), now())`, [t, `pd-rev082-${k}`, `PD Tenant ${k}`, status]);
+  await c.query(`INSERT INTO agencies (id, name, country, "contactPerson", email, phone, "tenantId", "createdAt", "updatedAt") VALUES ($1, $2, 'XX', 'C', $3, '0', $4, now(), now())`, [a, `PD Agency ${k}`, `${k}@example.invalid`, t]);
+  const sa = await roleId(c, 'System Admin');
+  const ro = await roleId(c, 'Read Only');
+  const users = [];
+  for (let i = 0; i < Math.max(admins, 1); i++) {
+    const u = `u-${k}-${i}`;
+    await c.query(`INSERT INTO users (id, email, "passwordHash", "firstName", "lastName", "roleId", "agencyId", status, "createdAt", "updatedAt") VALUES ($1, $2, 'x', 'Synthetic', 'User', $3, $4, 'ACTIVE', now(), now())`,
+      [u, `${u}@example.invalid`, i < admins ? sa : ro, a]);
+    await c.query(`INSERT INTO tenant_memberships (id, "userId", "tenantId", status, "joinedAt", "createdAt", "updatedAt") VALUES ($1, $2, $3, 'ACTIVE', now(), now(), now())`, [`m-${u}`, u, t]);
+    users.push(u);
+  }
+  if (override) await c.query(`INSERT INTO agency_permission_overrides (id, "agencyId", permission, allow, "updatedAt") VALUES ($1, $2, $3, true, now())`, [`o-${k}`, a, ADMIN_PERM]);
+  return { id: t, agency: a, users };
+}
+const membershipState = (c) => c.query(`SELECT md5(string_agg(id || status::text, ',' ORDER BY id)) h FROM tenant_memberships`).then((r) => r.rows[0].h);
+const lockWaiters = (c) => count(c, `SELECT count(*)::int n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND pid <> pg_backend_pid()`);
+async function untilWaiters(c, n, ms = 10_000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if ((await lockWaiters(c)) >= n) return true; await new Promise((r) => setTimeout(r, 50)); } return false; }
+function gate() { let open; const p = new Promise((r) => { open = r; }); return { p, open }; }
+
+test('A7-17 PD-REV082-01 a change set that would leave an administered company without an administrator is refused on its FINAL state and rolled back completely (no grant, history, audit or applied mark); a pre-existing deficiency is reported, never remediated; the same change set stays eligible and applies once safe', async () => {
+  const db = copyOf(TPL_FI);
+  const w = await withDb(db, async (c) => ({ exposed: await company(c), safe: await company(c, { override: true }), deficient: await company(c, { admins: 0 }) }));
+  const d = await admin(db, { command: 'draft', id: 'cs-pd-last-admin', approvalRef: 'TEST-PD-REV082-01', entries: [
+    { operation: 'GRANT', role: { name: 'Recruiter' }, permission: { name: 'finance:read' } }, REVOKE_SA,
+    { operation: 'GRANT', role: { name: 'Finance' }, permission: { name: 'vehicles:read' } },
+  ] });
+  assert.equal(d.outcome, 'OK', JSON.stringify(d.refusal));
+  const before = await withDb(db, stateHash);
+  const memBefore = await withDb(db, membershipState);
+  const seen = [];
+  const r = await admin(db, { command: 'apply', changeSet: d.result, checksum: d.result.checksum, testHooks: { afterEntry: async (i) => { seen.push(i); } } });
+  assert.equal(r.refusal?.code, 'TENANT_LAST_ADMINISTRATOR', JSON.stringify(r.refusal ?? r.result));
+  assert.equal(r.refusal.detail.decision, 'PD-REV082-01');
+  assert.deepEqual(seen, [0, 1, 2], 'the invariant must be evaluated after the LAST entry (final state), not per entry');
+  assert.deepEqual(r.refusal.detail.tenantsLeftWithoutAdministrator, [w.exposed.id]);
+  assert.ok(r.refusal.detail.existingDeficiency.includes(w.deficient.id), 'pre-existing deficiency not reported');
+  assert.equal(await withDb(db, stateHash), before, 'a refused change set left a grant, history or audit row behind');
+  await withDb(db, async (c) => {
+    assert.equal(await count(c, `SELECT count(*)::int n FROM role_permission_changes WHERE "changeSetId" = $1`, [d.result.id]), 0, 'refused change set marked applied');
+    assert.ok((await grantsOf(c, 'System Admin')).includes(ADMIN_PERM));
+    assert.equal(await membershipState(c), memBefore);
+  });
+  // An audit failure on a SAFE application of the guarded change set rolls back too.
+  await withDb(db, (c) => c.query(`INSERT INTO agency_permission_overrides (id, "agencyId", permission, allow, "updatedAt") VALUES ('o-exposed', $1, $2, true, now())`, [w.exposed.agency, ADMIN_PERM]));
+  const before2 = await withDb(db, stateHash);
+  const af = await admin(db, { command: 'apply', changeSet: d.result, checksum: d.result.checksum, testHooks: { auditRow: (row) => ({ ...row, id: null }) } });
+  assert.equal(af.refusal?.code, 'FAILED_ROLLED_BACK');
+  assert.equal(await withDb(db, stateHash), before2);
+  // Retry eligibility: unchanged change set, now safe → applied, impact recorded, nothing restored or remediated.
+  const ok = await admin(db, { command: 'apply', changeSet: d.result, checksum: d.result.checksum });
+  assert.equal(ok.outcome, 'OK', JSON.stringify(ok.refusal));
+  assert.equal(ok.result.applied, 3);
+  assert.deepEqual(ok.result.administrationImpact.tenantsLeftWithoutAdministrator, []);
+  assert.ok(ok.result.administrationImpact.existingDeficiency.includes(w.deficient.id));
+  await withDb(db, async (c) => {
+    const audit = (await c.query(`SELECT changes FROM audit_logs WHERE action = 'PERMISSIONS_CHANGE_SET_APPLIED' AND "entityId" = $1`, [d.result.id])).rows[0];
+    assert.ok(audit?.changes?.administrationImpact?.evaluated, 'administration impact missing from the change-set audit');
+    assert.ok(!(await grantsOf(c, 'System Admin')).includes(ADMIN_PERM), 'the approved revocation was restored');
+    // The deficient company was not "recovered": still no administrator, no new grant, member or override.
+    assert.equal(await count(c, `SELECT count(*)::int n FROM agency_permission_overrides WHERE "agencyId" = $1`, [w.deficient.agency]), 0);
+    assert.equal(await count(c, `SELECT count(*)::int n FROM tenant_memberships WHERE "tenantId" = $1`, [w.deficient.id]), 1);
+    assert.equal(await count(c, `SELECT count(*)::int n FROM users u JOIN roles r ON r.id = u."roleId" WHERE u."agencyId" = $1 AND r.name = 'System Admin'`, [w.deficient.agency]), 0);
+  });
+  // Reconciliation and the canonical seed do not restore it either.
+  assert.equal((await admin(db, { command: 'report' })).outcome, 'OK');
+  const seed = tsNode('prisma/seed.ts', db);
+  assert.equal(seed.status, 0, seed.stderr.slice(-2000));
+  assert.ok(!(await withDb(db, (c) => grantsOf(c, 'System Admin'))).includes(ADMIN_PERM), 'seed/report restored the revocation');
+  // Membership permission overrides stay inactive (REV-080).
+  assert.equal(await withDb(db, (c) => count(c, `SELECT count(*)::int n FROM membership_permission_overrides`)), 0);
+});
+
+test('A7-18 PD-REV082-01 a change set that does not revoke the administrator capability is not refused; one that revokes it from a non-administrator role is evaluated and allowed', async () => {
+  const db = copyOf(TPL_FI);
+  await withDb(db, async (c) => { await company(c); await company(c, { admins: 2 }); });
+  const { a } = await draftAndApply(db, 'cs-pd-unrelated', [{ operation: 'REVOKE', role: { name: 'HR Manager' }, permission: { name: 'logs:read' } }]);
+  assert.equal(a.outcome, 'OK', JSON.stringify(a.refusal));
+  assert.equal(a.result.administrationImpact ?? null, null);
+  const g = await draftAndApply(db, 'cs-pd-grant-ro', [{ operation: 'GRANT', role: { name: 'Recruiter' }, permission: { name: ADMIN_PERM } }]);
+  assert.equal(g.a.outcome, 'OK', JSON.stringify(g.a.refusal));
+  const rv = await draftAndApply(db, 'cs-pd-revoke-ro', [{ operation: 'REVOKE', role: { name: 'Recruiter' }, permission: { name: ADMIN_PERM } }]);
+  assert.equal(rv.a.outcome, 'OK', JSON.stringify(rv.a.refusal));
+  assert.equal(rv.a.result.administrationImpact.evaluated, true);
+  assert.deepEqual(rv.a.result.administrationImpact.tenantsLeftWithoutAdministrator, []);
+  assert.ok(!(await withDb(db, (c) => grantsOf(c, 'Recruiter'))).includes(ADMIN_PERM), 'safe revocation not effective');
+});
+
+test('A7-19 PD-REV082-01 a change set waits for a concurrent tenant-local removal (shared administration lock) and is then judged on the committed state; a tenant-local change waits for a running change set', async () => {
+  const db = copyOf(TPL_FI);
+  const w = await withDb(db, (c) => company(c, { override: true }));
+  // (a) tenant-local first: the override removal holds the SHARED lock (as lockTenantMembers does), not yet committed.
+  const d = await admin(db, { command: 'draft', id: 'cs-pd-race-a', approvalRef: 'TEST', entries: [REVOKE_SA] });
+  const local = new Client({ connectionString: cluster.url(db) }); await local.connect();
+  const obs = new Client({ connectionString: cluster.url(db) }); await obs.connect();
+  try {
+    await local.query('BEGIN');
+    await local.query(`SELECT pg_advisory_xact_lock_shared(hashtextextended('tempworks:role-permissions', 0))`);
+    await local.query(`DELETE FROM agency_permission_overrides WHERE "agencyId" = $1 AND permission = $2`, [w.agency, ADMIN_PERM]);
+    const pending = admin(db, { command: 'apply', changeSet: d.result, checksum: d.result.checksum });
+    assert.ok(await untilWaiters(obs, 1), 'the change set did not wait for the tenant-local transaction');
+    await local.query('COMMIT');
+    const r = await pending;
+    assert.equal(r.refusal?.code, 'TENANT_LAST_ADMINISTRATOR', 'the change set did not see the committed tenant-local removal');
+    assert.deepEqual(r.refusal.detail.tenantsLeftWithoutAdministrator, [w.id]);
+    assert.ok((await withDb(db, (c) => grantsOf(c, 'System Admin'))).includes(ADMIN_PERM));
+    // (b) change set first: paused after its entries, holding the EXCLUSIVE lock; a tenant-local transaction waits.
+    await obs.query(`INSERT INTO agency_permission_overrides (id, "agencyId", permission, allow, "updatedAt") VALUES ('o-back', $1, $2, true, now())`, [w.agency, ADMIN_PERM]);
+    const d2 = await admin(db, { command: 'draft', id: 'cs-pd-race-b', approvalRef: 'TEST', entries: [REVOKE_SA] });
+    const hold = gate(); const reached = gate();
+    const cs = admin(db, { command: 'apply', changeSet: d2.result, checksum: d2.result.checksum, testHooks: { afterEntry: async () => { reached.open(); await hold.p; } } });
+    await reached.p;
+    await local.query('BEGIN');
+    const localLock = local.query(`SELECT pg_advisory_xact_lock_shared(hashtextextended('tempworks:role-permissions', 0))`);
+    assert.ok(await untilWaiters(obs, 1), 'a tenant-local transaction did not wait for the running change set');
+    hold.open();
+    const r2 = await cs;
+    assert.equal(r2.outcome, 'OK', JSON.stringify(r2.refusal));
+    await localLock;
+    // After the change set committed, the tenant-local transaction sees the revocation: the override is now the
+    // company's only source of administration (the application refuses its removal: HTTP suite, file 72).
+    assert.equal(await count(local, `SELECT count(*)::int n FROM role_permissions rp JOIN roles r ON r.id = rp."roleId" JOIN permissions p ON p.id = rp."permissionId" WHERE r.name = 'System Admin' AND p.name = $1`, [ADMIN_PERM]), 0);
+    await local.query('ROLLBACK');
+  } finally { await local.end().catch(() => {}); await obs.end().catch(() => {}); }
+});
+
+test('A7-20 PD-REV082-01 concurrent change sets are serialized by the exclusive administration lock; history replays to the final state', async () => {
+  const db = copyOf(TPL_FI);
+  await withDb(db, (c) => company(c, { override: true }));
+  const dA = await admin(db, { command: 'draft', id: 'cs-pd-cc-a', approvalRef: 'TEST', entries: [REVOKE_SA] });
+  const dB = await admin(db, { command: 'draft', id: 'cs-pd-cc-b', approvalRef: 'TEST', entries: [{ operation: 'GRANT', role: { name: 'Recruiter' }, permission: { name: 'finance:read' } }] });
+  const dC = await admin(db, { command: 'draft', id: 'cs-pd-cc-c', approvalRef: 'TEST', entries: [REVOKE_SA] });
+  const obs = new Client({ connectionString: cluster.url(db) }); await obs.connect();
+  try {
+    const hold = gate(); const reached = gate();
+    const a = admin(db, { command: 'apply', changeSet: dA.result, checksum: dA.result.checksum, testHooks: { afterEntry: async () => { reached.open(); await hold.p; } } });
+    await reached.p;
+    const b = admin(db, { command: 'apply', changeSet: dB.result, checksum: dB.result.checksum });
+    const cc = admin(db, { command: 'apply', changeSet: dC.result, checksum: dC.result.checksum });
+    assert.ok(await untilWaiters(obs, 2), 'concurrent change sets did not wait for the running one');
+    hold.open();
+    const [ra, rb, rc] = await Promise.all([a, b, cc]);
+    assert.equal(ra.outcome, 'OK', JSON.stringify(ra.refusal));
+    assert.equal(rb.outcome, 'OK', JSON.stringify(rb.refusal));
+    assert.equal(rc.refusal?.code, 'STALE_CHANGE_SET', 'an identical revocation applied twice');
+    const hist = (await obs.query(`SELECT "roleName", "permissionName", operation FROM role_permission_changes WHERE "changeSetId" IS NOT NULL ORDER BY "createdAt", id`)).rows;
+    assert.equal(hist.length, 2);
+    assert.ok(!(await grantsOf(obs, 'System Admin')).includes(ADMIN_PERM));
+    assert.ok((await grantsOf(obs, 'Recruiter')).includes('finance:read'));
+  } finally { await obs.end().catch(() => {}); }
+});
+
+test('A7-21 PD-REV082-01 apply without the administration guard is refused (fail closed) and changes nothing', async () => {
+  const db = copyOf(TPL_FI);
+  const d = await admin(db, { command: 'draft', id: 'cs-pd-noguard', approvalRef: 'TEST', entries: [{ operation: 'REVOKE', role: { name: 'HR Manager' }, permission: { name: 'logs:read' } }] });
+  const before = await withDb(db, stateHash);
+  await withDb(db, async (c) => {
+    await assert.rejects(core.applyChangeSet(c, { changeSet: d.result, checksum: d.result.checksum, releaseSha: HEAD }), (e) => e.code === 'ADMINISTRATION_GUARD_REQUIRED');
+  });
+  assert.equal(await withDb(db, stateHash), before);
+});
+
 // ── Phase 7A-RBAC Package D — R-11 / D-02 catalog invariants ───────────────
 test('R-11 Read Only defaults are exactly the reviewed allowlist; excluded modules and non-read permissions are refused', () => {
   const clone = () => JSON.parse(JSON.stringify(catalog));

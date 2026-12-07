@@ -6,10 +6,17 @@ import { CreateRoleDto } from './dto/create-role.dto';
 import { guardString, guardStringArray, guardObject } from '../common/validation/body-guards';
 import { RevalidationCaller, revalidateActorInTx } from '../auth/actor-revalidation';
 import { PlatformLevel } from '../auth/tenant-authority';
-import { TENANT_ADMIN_CAPABILITY, activeTenantsWithoutAdministrator } from '../tenants/tenant-admin-invariant';
+import {
+  ADMINISTRATION_LOCK_KEY, GlobalAdministrationImpact, GlobalAdministrationRefused, guardGlobalAdministration, lastAdministrator,
+  revokesTenantAdministration,
+} from '../tenants/tenant-admin-invariant';
 
-/** Shared with prisma/permissions/permission-core.cjs (ROLE_PERMISSION_LOCK_KEY). */
-export const ROLE_PERMISSION_LOCK_KEY = 'tempworks:role-permissions';
+/**
+ * Shared with prisma/permissions/permission-core.cjs (ROLE_PERMISSION_LOCK_KEY)
+ * and the tenant-local administration changes, which take it SHARED
+ * (tenant-admin-invariant.ts, PD-REV082-01). Taken here EXCLUSIVELY.
+ */
+export const ROLE_PERMISSION_LOCK_KEY = ADMINISTRATION_LOCK_KEY;
 
 /**
  * Phase 2.6 — first TenantPrisma pilot module.
@@ -148,69 +155,87 @@ export class RolesService {
     const uniquePermissionIds = permissionIds ? Array.from(new Set(permissionIds)) : undefined;
     await this.assertKnownPermissions(uniquePermissionIds);
 
-    return this.prisma.$transaction(async (tx) => {
-      await this.lockRolePermissions(tx);
-      await this.revalidate(tx, caller, 'roles:update', 'OPERATOR');
-      const locked = await tx.$queryRaw<{ id: string; name: string; deletedAt: Date | null }[]>`SELECT id, name, "deletedAt" FROM roles WHERE id = ${id} FOR UPDATE`; // @tenant-reviewed: phase7a-rbac global role row lock
-      if (!locked.length || locked[0].deletedAt) throw new NotFoundException('Role not found');
-      const roleName = dto.name ?? locked[0].name;
-      let granted: { id: string; name: string }[] = [];
-      let revoked: { id: string; name: string }[] = [];
-      let withoutAdminBefore: string[] | null = null;
-      if (uniquePermissionIds !== undefined) {
-        const current = await tx.rolePermission.findMany({ where: { roleId: id }, select: { permissionId: true, permission: { select: { name: true } } } }); // @tenant-reviewed: phase26-pilot-accessor
-        const held = new Set(current.map((c) => c.permissionId));
-        const target = new Set(uniquePermissionIds);
-        revoked = current.filter((c) => !target.has(c.permissionId)).map((c) => ({ id: c.permissionId, name: c.permission.name }));
-        const toGrant = uniquePermissionIds.filter((pid) => !held.has(pid));
-        // Phase 7A-RBAC (REV-082 §4): a revocation of tenants:manage-members
-        // is global (every tenant whose administrators hold it through this
-        // role). It is NOT refused or reverted here — whether a deliberate
-        // global revocation may leave a company without an administrator is
-        // a pending product-owner decision — but its impact is computed with
-        // the canonical D-01 definition in this transaction and recorded in
-        // the audit row (tenants left without an administrator).
-        if (revoked.some((r) => r.name === TENANT_ADMIN_CAPABILITY)) withoutAdminBefore = await activeTenantsWithoutAdministrator(tx);
-        if (revoked.length) {
-          await tx.rolePermission.deleteMany({ where: { roleId: id, permissionId: { in: revoked.map((r) => r.id) } } }); // @tenant-reviewed: phase26-pilot-accessor
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        await this.lockRolePermissions(tx);
+        await this.revalidate(tx, caller, 'roles:update', 'OPERATOR');
+        const locked = await tx.$queryRaw<{ id: string; name: string; deletedAt: Date | null }[]>`SELECT id, name, "deletedAt" FROM roles WHERE id = ${id} FOR UPDATE`; // @tenant-reviewed: phase7a-rbac global role row lock
+        if (!locked.length || locked[0].deletedAt) throw new NotFoundException('Role not found');
+        const roleName = dto.name ?? locked[0].name;
+        let granted: { id: string; name: string }[] = [];
+        let revoked: { id: string; name: string }[] = [];
+        let administrationImpact: GlobalAdministrationImpact | undefined;
+        if (uniquePermissionIds !== undefined) {
+          const current = await tx.rolePermission.findMany({ where: { roleId: id }, select: { permissionId: true, permission: { select: { name: true } } } }); // @tenant-reviewed: phase26-pilot-accessor
+          const held = new Set(current.map((c) => c.permissionId));
+          const target = new Set(uniquePermissionIds);
+          revoked = current.filter((c) => !target.has(c.permissionId)).map((c) => ({ id: c.permissionId, name: c.permission.name }));
+          const toGrant = uniquePermissionIds.filter((pid) => !held.has(pid));
+          const applyGrants = async () => {
+            if (revoked.length) {
+              await tx.rolePermission.deleteMany({ where: { roleId: id, permissionId: { in: revoked.map((r) => r.id) } } }); // @tenant-reviewed: phase26-pilot-accessor
+            }
+            if (toGrant.length) {
+              await tx.rolePermission.createMany({ data: toGrant.map((pid) => ({ roleId: id, permissionId: pid })) }); // @tenant-reviewed: phase26-pilot-accessor
+              granted = await tx.permission.findMany({ where: { id: { in: toGrant } }, select: { id: true, name: true } }); // @tenant-reviewed: phase26-pilot-accessor
+            }
+          };
+          // PD-REV082-01 (approved 2026-12-07): a global revocation that would
+          // leave a previously administered active company without an active
+          // administrator is REFUSED in this transaction, under the exclusive
+          // administration lock, against the state after the complete change
+          // (tenant-admin-invariant.ts). Nothing is restored or remediated.
+          if (revokesTenantAdministration(revoked.map((r) => ({ operation: 'REVOKE', permission: r.name })))) {
+            administrationImpact = (await guardGlobalAdministration(tx, applyGrants)).impact;
+          } else {
+            await applyGrants();
+          }
+          const history = [
+            ...granted.map((p) => ({ permissionId: p.id, permissionName: p.name, operation: 'GRANT', previousState: 'ABSENT', newState: 'GRANTED' })),
+            ...revoked.map((p) => ({ permissionId: p.id, permissionName: p.name, operation: 'REVOKE', previousState: 'GRANTED', newState: 'ABSENT' })),
+          ];
+          if (history.length) {
+            await tx.rolePermissionChange.createMany({ // @tenant-reviewed: phase7a-rbac global role-permission history
+              data: history.map((h) => ({ ...h, roleId: id, roleName, source: 'ROLES_UI', actorId: actorId ?? null })),
+            });
+          }
         }
-        if (toGrant.length) {
-          await tx.rolePermission.createMany({ data: toGrant.map((pid) => ({ roleId: id, permissionId: pid })) }); // @tenant-reviewed: phase26-pilot-accessor
-          granted = await tx.permission.findMany({ where: { id: { in: toGrant } }, select: { id: true, name: true } }); // @tenant-reviewed: phase26-pilot-accessor
-        }
-        const history = [
-          ...granted.map((p) => ({ permissionId: p.id, permissionName: p.name, operation: 'GRANT', previousState: 'ABSENT', newState: 'GRANTED' })),
-          ...revoked.map((p) => ({ permissionId: p.id, permissionName: p.name, operation: 'REVOKE', previousState: 'GRANTED', newState: 'ABSENT' })),
-        ];
-        if (history.length) {
-          await tx.rolePermissionChange.createMany({ // @tenant-reviewed: phase7a-rbac global role-permission history
-            data: history.map((h) => ({ ...h, roleId: id, roleName, source: 'ROLES_UI', actorId: actorId ?? null })),
-          });
-        }
-      }
-      const administrationImpact = withoutAdminBefore
-        ? { tenantsLeftWithoutAdministrator: (await activeTenantsWithoutAdministrator(tx)).filter((t) => !withoutAdminBefore!.includes(t)) }
-        : undefined;
-      const updated = await tx.role.update({ // @tenant-reviewed: phase26-pilot-accessor
-        where: { id },
-        data: { name: dto.name, description: dto.description },
-        include: { permissions: { include: { permission: true } } },
-      });
-      await this.auditLog.logInTx(tx, {
+        const updated = await tx.role.update({ // @tenant-reviewed: phase26-pilot-accessor
+          where: { id },
+          data: { name: dto.name, description: dto.description },
+          include: { permissions: { include: { permission: true } } },
+        });
+        await this.auditLog.logInTx(tx, {
+          userId: actorId,
+          action: 'UPDATE',
+          entity: 'Role',
+          entityId: id,
+          changes: {
+            name: dto.name,
+            permissionsUpdated: uniquePermissionIds !== undefined,
+            granted: granted.map((p) => p.name).sort(),
+            revoked: revoked.map((p) => p.name).sort(),
+            ...(administrationImpact ? { administrationImpact } : {}),
+          },
+        });
+        return updated;
+      }, { maxWait: 10_000, timeout: 30_000 });
+    } catch (err) {
+      if (!(err instanceof GlobalAdministrationRefused)) throw err;
+      // Everything above rolled back: no grant change, no history, no UPDATE
+      // audit. The refusal is recorded separately as a platform-level row
+      // (tenantId null: never in a company's audit view) — the companies'
+      // identifiers stay out of the HTTP response.
+      await this.auditLog.log({
         userId: actorId,
-        action: 'UPDATE',
+        tenantId: null,
+        action: 'ROLE_PERMISSIONS_REFUSED',
         entity: 'Role',
         entityId: id,
-        changes: {
-          name: dto.name,
-          permissionsUpdated: uniquePermissionIds !== undefined,
-          granted: granted.map((p) => p.name).sort(),
-          revoked: revoked.map((p) => p.name).sort(),
-          ...(administrationImpact ? { administrationImpact } : {}),
-        },
+        changes: { reason: 'TENANT.LAST_ADMINISTRATOR', decision: 'PD-REV082-01', administrationImpact: err.impact },
       });
-      return updated;
-    }, { maxWait: 10_000, timeout: 30_000 });
+      throw lastAdministrator();
+    }
   }
 
   async remove(id: string, actorId?: string, caller?: RevalidationCaller) {

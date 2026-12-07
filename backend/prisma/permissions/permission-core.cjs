@@ -26,7 +26,14 @@
 //                        role-permission advisory lock, with history rows and
 //                        one audit_logs row; stale or conflicting state, a
 //                        repeated change set or an audit failure roll back
-//                        everything.
+//                        everything. PD-REV082-01 (approved 2026-12-07): the
+//                        complete change set is refused and rolled back if
+//                        its FINAL state would leave a previously
+//                        administered active company without an active
+//                        administrator — evaluated in the same transaction,
+//                        on the same connection, by the canonical invariant
+//                        (src/tenants/tenant-admin-pg-guard.ts), which the
+//                        caller must supply (administrationGuard).
 //   P6                   history (role_permission_changes) written by every
 //                        supported path, so a revocation or a custom grant is
 //                        known and preserved; absence alone is never read as
@@ -363,8 +370,12 @@ async function draftChangeSet(c, { id, approvalRef, releaseSha, entries, descrip
  * P5: apply ONE reviewed change set atomically. `checksum` must be the
  * reviewer-confirmed checksum; `releaseSha` the checked-out release.
  */
-async function applyChangeSet(c, { changeSet, checksum, releaseSha, actorId = null, testHooks = null }) {
+async function applyChangeSet(c, { changeSet, checksum, releaseSha, actorId = null, testHooks = null, administrationGuard = null }) {
   if (!changeSet) throw new PermissionRefusal('CHANGE_SET_REQUIRED');
+  // PD-REV082-01: no change set is applied without the last-administrator
+  // guard (fail closed; a valid checksum, approval reference, release SHA or
+  // fingerprint does not replace it).
+  if (typeof administrationGuard !== 'function') throw new PermissionRefusal('ADMINISTRATION_GUARD_REQUIRED', { decision: 'PD-REV082-01' });
   validateChangeSet(changeSet);
   const sum = changeSetChecksum(changeSet);
   if (!checksum || checksum !== sum || (changeSet.checksum && changeSet.checksum !== sum)) throw new PermissionRefusal('CHANGE_SET_CHECKSUM_MISMATCH', { expected: checksum ?? null, computed: sum });
@@ -390,23 +401,39 @@ async function applyChangeSet(c, { changeSet, checksum, releaseSha, actorId = nu
     if (fp !== changeSet.target.grantFingerprint) throw new PermissionRefusal('STALE_CHANGE_SET', { reason: 'the affected roles changed since the change set was reviewed', expected: changeSet.target.grantFingerprint, found: fp });
     const pIds = await permissionIds(c);
     const hist = [];
-    for (const [i, e] of changeSet.entries.entries()) {
-      const pid = pIds.get(e.permission.name);
-      if (!pid) throw new PermissionRefusal('PERMISSION_NOT_REGISTERED', { entry: i, permission: e.permission.name });
-      const held = before.get(e.role.id).has(e.permission.name);
-      if ((held ? 'GRANTED' : 'ABSENT') !== e.expectedPrevious) throw new PermissionRefusal('STALE_CHANGE_SET', { reason: 'expected previous state differs', entry: i });
-      if (e.operation === 'GRANT') await c.query(`INSERT INTO "role_permissions" ("roleId","permissionId") VALUES ($1,$2)`, [e.role.id, pid]);
-      else {
-        const d = await c.query(`DELETE FROM "role_permissions" WHERE "roleId" = $1 AND "permissionId" = $2`, [e.role.id, pid]);
-        if (d.rowCount !== 1) throw new PermissionRefusal('STALE_CHANGE_SET', { reason: 'grant vanished', entry: i });
+    const applyEntries = async () => {
+      for (const [i, e] of changeSet.entries.entries()) {
+        const pid = pIds.get(e.permission.name);
+        if (!pid) throw new PermissionRefusal('PERMISSION_NOT_REGISTERED', { entry: i, permission: e.permission.name });
+        const held = before.get(e.role.id).has(e.permission.name);
+        if ((held ? 'GRANTED' : 'ABSENT') !== e.expectedPrevious) throw new PermissionRefusal('STALE_CHANGE_SET', { reason: 'expected previous state differs', entry: i });
+        if (e.operation === 'GRANT') await c.query(`INSERT INTO "role_permissions" ("roleId","permissionId") VALUES ($1,$2)`, [e.role.id, pid]);
+        else {
+          const d = await c.query(`DELETE FROM "role_permissions" WHERE "roleId" = $1 AND "permissionId" = $2`, [e.role.id, pid]);
+          if (d.rowCount !== 1) throw new PermissionRefusal('STALE_CHANGE_SET', { reason: 'grant vanished', entry: i });
+        }
+        hist.push({ roleId: e.role.id, roleName: e.role.name, permissionId: pid, permissionName: e.permission.name, operation: e.operation, source: 'CHANGE_SET', actorId, approvalRef: changeSet.approvalRef, changeSetId: changeSet.id, changeSetChecksum: sum, releaseSha });
+        if (testHooks?.afterEntry) await testHooks.afterEntry(i, c); // test-only fault injection (A7 test 10)
       }
-      hist.push({ roleId: e.role.id, roleName: e.role.name, permissionId: pid, permissionName: e.permission.name, operation: e.operation, source: 'CHANGE_SET', actorId, approvalRef: changeSet.approvalRef, changeSetId: changeSet.id, changeSetChecksum: sum, releaseSha });
-      if (testHooks?.afterEntry) await testHooks.afterEntry(i, c); // test-only fault injection (A7 test 10)
+    };
+    // PD-REV082-01: the complete change set runs inside the guard; the
+    // invariant is judged on its final state, before history, audit and
+    // commit. A refusal rolls back every entry and writes no history (so the
+    // change set is not recorded as applied and stays eligible after an
+    // approved correction).
+    let administrationImpact = null;
+    try {
+      administrationImpact = (await administrationGuard(c, changeSet.entries, applyEntries)).impact;
+    } catch (e) {
+      if (e?.code === 'TENANT.LAST_ADMINISTRATOR' && e.impact) {
+        throw new PermissionRefusal('TENANT_LAST_ADMINISTRATOR', { decision: 'PD-REV082-01', changeSetId: changeSet.id, tenantsLeftWithoutAdministrator: e.impact.tenantsLeftWithoutAdministrator, existingDeficiency: e.impact.existingDeficiency });
+      }
+      throw e;
     }
     await insertHistory(c, hist);
-    await insertAudit(c, { action: 'PERMISSIONS_CHANGE_SET_APPLIED', entity: 'RolePermission', entityId: changeSet.id, changes: { changeSetId: changeSet.id, checksum: sum, approvalRef: changeSet.approvalRef, releaseSha, entries: changeSet.entries.map((e) => ({ role: e.role.name, permission: e.permission.name, operation: e.operation })) } }, testHooks);
+    await insertAudit(c, { action: 'PERMISSIONS_CHANGE_SET_APPLIED', entity: 'RolePermission', entityId: changeSet.id, changes: { changeSetId: changeSet.id, checksum: sum, approvalRef: changeSet.approvalRef, releaseSha, entries: changeSet.entries.map((e) => ({ role: e.role.name, permission: e.permission.name, operation: e.operation })), ...(administrationImpact ? { administrationImpact } : {}) } }, testHooks);
     const after = await grantsOf(c, roleIds);
-    return { operation: 'P5_APPLY_CHANGE_SET', id: changeSet.id, checksum: sum, applied: hist.length, before: Object.fromEntries([...before].map(([k, v]) => [k, [...v].sort()])), after: Object.fromEntries([...after].map(([k, v]) => [k, [...v].sort()])), grantSetSha256: await grantSetHash(c) };
+    return { operation: 'P5_APPLY_CHANGE_SET', id: changeSet.id, checksum: sum, applied: hist.length, administrationImpact, before: Object.fromEntries([...before].map(([k, v]) => [k, [...v].sort()])), after: Object.fromEntries([...after].map(([k, v]) => [k, [...v].sort()])), grantSetSha256: await grantSetHash(c) };
   });
 }
 

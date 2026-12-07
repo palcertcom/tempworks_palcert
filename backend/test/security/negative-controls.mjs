@@ -496,6 +496,31 @@ export const CONTROLS = [
     files: ['71-phase7a-rbac-rev082-last-admin.test.mjs'],
     expect: ['P7AR-REV082-CONCURRENT-MEMBERSHIP-01', 'P7AR-REV082-CONCURRENT-USERS-01'],
   },
+  // PD-REV082-01 (approved 2026-12-07, doc 88 §9).
+  {
+    id: 'NC-48', priority: 'global revocation removes the last administrator (Roles UI)',
+    gate: 'a Roles UI revocation of tenants:manage-members that would leave a previously administered active company without an administrator is refused in its transaction (PD-REV082-01)',
+    mutation: 'the Roles UI applies the requested grant difference without the last-administrator evaluation',
+    edits: [{ file: 'roles/roles.service.js', find: 'administrationImpact = (await (0, tenant_admin_invariant_1.guardGlobalAdministration)(tx, applyGrants)).impact;', replace: 'await applyGrants();' }],
+    files: ['72-pd-rev082-01-global-admin.test.mjs'],
+    expect: ['P7AR-PD082-ROLES-UI-REFUSED-01'],
+  },
+  {
+    id: 'NC-49', priority: 'global revocation removes the last administrator (change set)', mode: 'source',
+    gate: 'a permission change set that would leave a previously administered active company without an administrator is refused on its final state and rolled back completely (PD-REV082-01, A7-17)',
+    mutation: 'permission-core applies the change-set entries without the administration guard',
+    edits: [{ file: 'prisma/permissions/permission-core.cjs', find: 'administrationImpact = (await administrationGuard(c, changeSet.entries, applyEntries)).impact;', replace: 'await applyEntries();' }],
+    files: ['scripts/permissions/tests/permission-safety.test.mjs'], testNamePattern: '^A7-17 ',
+    expect: ['A7-17'],
+  },
+  {
+    id: 'NC-50', priority: 'global and tenant-local administration changes interleave',
+    gate: 'tenant-local administration changes take the administration lock SHARED before their company locks, so a global grant change (EXCLUSIVE) waits for them and is evaluated on the committed state (PD-REV082-01 coordination)',
+    mutation: 'lockTenantMembers no longer takes the shared administration lock',
+    edits: [{ file: 'tenants/tenant-admin-invariant.js', find: 'await tx.$executeRaw `SELECT pg_advisory_xact_lock_shared(hashtextextended(${exports.ADMINISTRATION_LOCK_KEY}, 0))`;', replace: 'void exports.ADMINISTRATION_LOCK_KEY;' }],
+    files: ['72-pd-rev082-01-global-admin.test.mjs'],
+    expect: ['P7AR-PD082-CONCURRENT-DEACTIVATION-01', 'P7AR-PD082-CONCURRENT-MEMBERSHIP-01', 'P7AR-PD082-CONCURRENT-OVERRIDE-01'],
+  },
 ];
 
 const summarize = (res) => {
