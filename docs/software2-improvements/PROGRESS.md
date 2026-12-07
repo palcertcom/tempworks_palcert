@@ -5,7 +5,7 @@
 | Baseline | `63527e88f8b4b93c02cddeb78912b69be2028526` |
 | Branch | `claude/tempworks-software2-improvements` |
 | Current phase | **Phase 6 (authorized 2026-12-05, review decision CONDITIONAL GO): "Authorized Final Functional Development and Notification Reliability Completion" — eleven decisions (BD-34, BD-35, BD-39, BD-40, BD-41-C, BD-42, P6-SCHEMA, P6-DOCUMENT-TYPE-SCHEMA, P6-LOCALIZED-ERRORS, P6-DIGEST-POLICY, P6-NOTIFICATION-SCHEMA) and corrections REV-066 – REV-071, R-3, R-4, F-1. Implemented on the branch; stopped. Phase 7 not started (proposal `67` only).** No deployment, no merge, no production migration, backfill or operation |
-| Last updated | 2026-12-05 |
+| Last updated | 2026-12-07 |
 
 Status columns:
 - **Phase 0 status:** the classification from `02`.
@@ -435,6 +435,18 @@ No deployment, production access, production migration, backfill, permission syn
 
 No production connection was opened. No deployment, migration, backfill, permission synchronization, change-set application, grant, storage or CDN change, backup restore or download, real e-mail or financial transaction took place. Phases 7C, 7D and 7E were not begun.
 
+## 6.15 Final production deployment preparation (authorized 2026-12-07, preparation only; `95`)
+
+| Item | Requirement | Where addressed | Status |
+|---|---|---|---|
+| Runbook | One consolidated, executable deployment runbook reusing `69`, `70`, `74`, `75`, `76`, `82`, `89` – `94` | `95` | PREPARED (nothing executed) |
+| Production evidence | Product-owner panel and log evidence (2026-12-07) applied to the 36 Phase 7B items | `95` §2, §6.1 | Items 1, 2, 4, 5, 8, 9, 22, 34 PARTIALLY_VERIFIED or VERIFIED; findings F-95-01 – F-95-10 |
+| Strategy | Parallel-database cutover (B): migrations on a local copy of the frozen T0 dump with the unchanged local-only tools; `defaultdb` kept untouched | `95` §3 | Recommended; PD-95-1 pending |
+| Gates | A (phone checks M-01 – M-10), B (isolated rehearsal and DB trusted sources), C (cutover), D (follow-ups) | `95` §4 | Pending |
+| Next action | Product owner: M-01 – M-10 and a yes/no on Gate B | `95` §14 item 15 | Pending |
+
+No production setting, credential, grant, migration, backup, restore, storage ACL or CDN was touched. PR #1 stays open, draft and unmerged.
+
 ## 7. Change log
 
 | Date | Commit | Description |
@@ -553,3 +565,4 @@ No production connection was opened. No deployment, migration, backfill, permiss
 | 2026-12-07 | docs commit | PD-REV082-01 gate evidence `evidence/phase7a-rbac/pd-rev082-01/`; Phase 7B record (BLOCKED); docs `87` – `94`; updates to `04`, `08`, `36`, `37`, `69`, `70`, `73`, `74`, `75`, `76`, `83`, `86`, PROGRESS |
 | 2026-12-07 | `5157fbd` | Phase 7B operator-side read-only assessment toolkit (`scripts/operations/phase7b-readonly/`); synthetic verification in the release gate |
 | 2026-12-07 | docs commit | Toolkit evidence `evidence/phase7b-toolkit/` (synthetic); docs `89` §4 / §5 / §7, `74`, `94`, PROGRESS |
+| 2026-12-07 | docs commit | Final production deployment runbook `95` (preparation only); pointers in `76`, `75`; PROGRESS |

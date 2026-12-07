@@ -5,6 +5,17 @@
 
 A local test never closes an operational gate. Nothing below is a production GO decision. The highest outcome Phase 7A can report is **ENGINEERING_READY_FOR_PHASE_7B**.
 
+## 0B. Deployment preparation (2026-12-07; `95`)
+
+The consolidated production runbook is `95`. It populates the Phase 7B items from the product owner's panel evidence and classifies every open issue (`95` §13). The gate statuses below are unchanged: nothing was executed. The remaining release blockers are:
+- the production migration history and catalogue;
+- a restorable pre-release backup;
+- the write-freeze mechanism;
+- operator host access;
+- permission compatibility on the real grants.
+
+All five are resolved through `95` Gates A and B.
+
 ## 0A. PD-REV082-01 and Phase 7B update (2026-12-07; `87` – `94`) — supersedes the rows named below
 
 **Package A (PD-REV082-01): ENGINEERING_READY_FOR_PHASE_7B** on code `5864a0a` (`88`, `94` §2). **Package B (Phase 7B): PHASE_7B_BLOCKED** (`89`, `94` §4). No operational fact was observed, so no operational gate advanced.

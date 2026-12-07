@@ -1,5 +1,7 @@
 # 75 — Phase 7C: Isolated Staging Rehearsal Proposal
 
+> **2026-12-07:** the restore and migration rehearsal of §5 (RB-1 – RB-6) is superseded by `95` §8: an isolated droplet with a local copy. Full staging (R1 – R17) is not required for the release (`95` §8).
+
 **Status:** PROPOSAL ONLY. Nothing was provisioned, deployed or connected. Phase 7C needs its own authorization, and it runs only after the Phase 7B read-only assessment (`74`) has reported.
 **Using production-derived data** in any form (copies, dumps, sanitized extracts) needs a separate authorization and an approved handling process. Without that authorization, staging uses synthetic data only.
 
