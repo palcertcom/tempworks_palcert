@@ -73,6 +73,9 @@ static_checks() {
 migrations() {
   cd "$BACKEND" || return 2
   node --test --test-reporter=spec scripts/release/tests/check-canonical.test.mjs || return 1
+  # doc 99: production schema reconciliation (synthetic drift fixture →
+  # reconcile → the 14 release migrations → readiness; negative controls).
+  R1_EVIDENCE="$EVID/reconciliation-r1.json" node --test --test-reporter=spec scripts/release/tests/reconciliation.test.mjs || return 1
   # Phase 7A-RBAC (D-07 / REV-078): safe permission management, A7 tests 1–16
   # + negative control, on a throwaway local cluster.
   node --test --test-concurrency=1 --test-reporter=spec scripts/permissions/tests/permission-safety.test.mjs || return 1

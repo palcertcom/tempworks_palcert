@@ -26,8 +26,9 @@ export async function readCatalog(c, { exclude = ['_prisma_migrations'] } = {}) 
     const cols = await q(`SELECT a.attname, format_type(a.atttypid, a.atttypmod) AS type, a.attnotnull, pg_get_expr(d.adbin, d.adrelid) AS def, a.attidentity
                             FROM pg_attribute a LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
                            WHERE a.attrelid = ('public.' || quote_ident($1))::regclass AND a.attnum > 0 AND NOT a.attisdropped ORDER BY a.attname`, [t.relname]);
+    // contype 'n' (PostgreSQL 18 NOT NULL rows) excluded: nullability is part of each column definition.
     const cons = await q(`SELECT conname, contype::text, pg_get_constraintdef(oid) AS def, convalidated FROM pg_constraint
-                           WHERE conrelid = ('public.' || quote_ident($1))::regclass ORDER BY 1`, [t.relname]);
+                           WHERE conrelid = ('public.' || quote_ident($1))::regclass AND contype <> 'n' ORDER BY 1`, [t.relname]);
     const idx = await q(`SELECT i.relname AS name, pg_get_indexdef(x.indexrelid) AS def, x.indisvalid FROM pg_index x JOIN pg_class i ON i.oid = x.indexrelid
                           WHERE x.indrelid = ('public.' || quote_ident($1))::regclass ORDER BY 1`, [t.relname]);
     const trg = await q(`SELECT tgname, pg_get_triggerdef(oid) AS def FROM pg_trigger WHERE tgrelid = ('public.' || quote_ident($1))::regclass AND NOT tgisinternal ORDER BY 1`, [t.relname]);

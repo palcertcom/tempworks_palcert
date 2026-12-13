@@ -68,7 +68,7 @@ const HISTORY_DDL = `CREATE TABLE "_prisma_migrations" (
   "applied_steps_count" INTEGER NOT NULL DEFAULT 0
 )`;
 
-function checkRelease(releaseSha) {
+export function checkRelease(releaseSha) {
   if (!/^[0-9a-f]{40}$/.test(releaseSha ?? '')) throw new Refusal('RELEASE_SHA_REQUIRED', { note: 'pass --release-sha=<full 40-hex commit of the release>' });
   const head = spawnSync('git', ['-C', REPO, 'rev-parse', 'HEAD'], { encoding: 'utf8' });
   if (head.status !== 0) throw new Refusal('RELEASE_SHA_UNVERIFIABLE', { note: 'not a git checkout' });
@@ -92,7 +92,7 @@ async function takeLock(c) {
   const ok = (await c.query(`SELECT pg_try_advisory_lock(hashtextextended($1, 0)) AS ok`, [RELEASE_LOCK])).rows[0].ok;
   if (!ok) throw new Refusal('RELEASE_LOCKED', { note: 'another release-migrate run holds the database lock' });
 }
-async function historyState(c) {
+export async function historyState(c) {
   const has = (await c.query(`SELECT to_regclass('public._prisma_migrations') IS NOT NULL AS h`)).rows[0].h;
   if (!has) return { table: false, rows: [] };
   const rows = (await c.query(`SELECT migration_name AS name, checksum, finished_at IS NOT NULL AS finished, rolled_back_at IS NOT NULL AS rolled_back, logs FROM public."_prisma_migrations" ORDER BY started_at, migration_name`)).rows;

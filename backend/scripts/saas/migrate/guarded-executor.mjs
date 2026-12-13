@@ -149,9 +149,12 @@ export async function objectCatalog(c, objects) {
   for (const [t, k] of objects.columns ?? []) out.columns[`${t}.${k}`] = await col(t, k);
   const tableIndexes = async (t) => Object.fromEntries((await c.query(
     `SELECT indexname, regexp_replace(indexdef, ' ON \\S+\\.', ' ON ') AS def FROM pg_indexes WHERE schemaname = current_schema() AND tablename = $1 ORDER BY 1`, [t])).rows.map((r) => [r.indexname, r.def]));
+  // PostgreSQL 18 records NOT NULL as pg_constraint rows (contype 'n'); the
+  // expected catalogs were captured without them. Nullability is compared
+  // through each column's is_nullable, so those rows are excluded (doc 99 §4.2).
   const tableConstraints = async (t) => Object.fromEntries((await c.query(
     `SELECT conname, contype::text AS type, pg_get_constraintdef(oid) AS def FROM pg_constraint
-      WHERE conrelid = (SELECT oid FROM pg_class WHERE relname = $1 AND relnamespace = current_schema()::regnamespace) ORDER BY 1`, [t])).rows.map((r) => [r.conname, `${r.type}:${r.def}`]));
+      WHERE conrelid = (SELECT oid FROM pg_class WHERE relname = $1 AND relnamespace = current_schema()::regnamespace) AND contype <> 'n' ORDER BY 1`, [t])).rows.map((r) => [r.conname, `${r.type}:${r.def}`]));
   for (const t of objects.tables ?? []) {
     const exists = (await c.query(`SELECT 1 FROM pg_class WHERE relname = $1 AND relkind IN ('r','p') AND relnamespace = current_schema()::regnamespace`, [t])).rowCount > 0;
     if (!exists) { out.tables[t] = null; continue; }
@@ -165,7 +168,7 @@ export async function objectCatalog(c, objects) {
   }
   for (const [t, n] of objects.constraints ?? []) {
     const r = (await c.query(`SELECT conrelid::regclass::text AS rel, contype::text AS type, pg_get_constraintdef(oid) AS def FROM pg_constraint
-                               WHERE conname = $1 AND connamespace = current_schema()::regnamespace`, [n])).rows;
+                               WHERE conname = $1 AND connamespace = current_schema()::regnamespace AND contype <> 'n'`, [n])).rows;
     out.constraints[`${t}.${n}`] = r.length ? r.map((x) => `${x.rel.replace(/"/g, '')}:${x.type}:${x.def}`).sort() : null;
   }
   for (const e of objects.enums ?? []) {
