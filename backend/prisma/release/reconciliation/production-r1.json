@@ -2186,1337 +2186,1835 @@
  },
  "checks": [
   {
-   "id": "R1-001/enum-values",
+   "id": "R1-001/enum-values/attendance_records.interruptionStatus",
    "operation": "R1-001",
    "kind": "enum-values",
+   "table": "attendance_records",
+   "column": "interruptionStatus",
    "description": "attendance_records.interruptionStatus: values outside the target labels",
    "sql": "SELECT count(*)::bigint AS n FROM \"attendance_records\" WHERE \"interruptionStatus\" IS NOT NULL AND \"interruptionStatus\"::text NOT IN ('PRESENT', 'ABSENT', 'OFF', 'VACATION', 'SICK', 'UNPAID_LEAVE', 'PAID_LEAVE', 'LATE', 'ON_LEAVE', 'HALF_DAY', 'HOLIDAY')",
    "expect": "zero"
   },
   {
-   "id": "R1-001/rows",
+   "id": "R1-001/rows/attendance_records.interruptionStatus",
    "operation": "R1-001",
    "kind": "rows",
-   "description": "attendance_records.interruptionStatus: rows per label (sort order of these labels changes)",
-   "sql": "SELECT coalesce(jsonb_object_agg(v, k), '{}'::jsonb) AS n FROM (SELECT \"interruptionStatus\"::text AS v, count(*) AS k FROM \"attendance_records\" GROUP BY 1) s",
+   "table": "attendance_records",
+   "column": "interruptionStatus",
+   "description": "attendance_records.interruptionStatus: rows per label, NULLs counted separately (sort order of these labels changes)",
+   "sql": "SELECT jsonb_build_object('labels', coalesce(jsonb_object_agg(v, k) FILTER (WHERE v IS NOT NULL), '{}'::jsonb), 'nulls', coalesce(sum(k) FILTER (WHERE v IS NULL), 0)::bigint, 'total', coalesce(sum(k), 0)::bigint) AS n FROM (SELECT \"interruptionStatus\"::text AS v, count(*)::bigint AS k FROM \"attendance_records\" GROUP BY 1) s",
    "expect": "report"
   },
   {
-   "id": "R1-001/enum-values",
+   "id": "R1-001/enum-values/attendance_records.status",
    "operation": "R1-001",
    "kind": "enum-values",
+   "table": "attendance_records",
+   "column": "status",
    "description": "attendance_records.status: values outside the target labels",
    "sql": "SELECT count(*)::bigint AS n FROM \"attendance_records\" WHERE \"status\" IS NOT NULL AND \"status\"::text NOT IN ('PRESENT', 'ABSENT', 'OFF', 'VACATION', 'SICK', 'UNPAID_LEAVE', 'PAID_LEAVE', 'LATE', 'ON_LEAVE', 'HALF_DAY', 'HOLIDAY')",
    "expect": "zero"
   },
   {
-   "id": "R1-001/rows",
+   "id": "R1-001/rows/attendance_records.status",
    "operation": "R1-001",
    "kind": "rows",
-   "description": "attendance_records.status: rows per label (sort order of these labels changes)",
-   "sql": "SELECT coalesce(jsonb_object_agg(v, k), '{}'::jsonb) AS n FROM (SELECT \"status\"::text AS v, count(*) AS k FROM \"attendance_records\" GROUP BY 1) s",
+   "table": "attendance_records",
+   "column": "status",
+   "description": "attendance_records.status: rows per label, NULLs counted separately (sort order of these labels changes)",
+   "sql": "SELECT jsonb_build_object('labels', coalesce(jsonb_object_agg(v, k) FILTER (WHERE v IS NOT NULL), '{}'::jsonb), 'nulls', coalesce(sum(k) FILTER (WHERE v IS NULL), 0)::bigint, 'total', coalesce(sum(k), 0)::bigint) AS n FROM (SELECT \"status\"::text AS v, count(*)::bigint AS k FROM \"attendance_records\" GROUP BY 1) s",
    "expect": "report"
   },
   {
-   "id": "R1-002/enum-values",
+   "id": "R1-002/enum-values/candidate_stage_progress.status",
    "operation": "R1-002",
    "kind": "enum-values",
+   "table": "candidate_stage_progress",
+   "column": "status",
    "description": "candidate_stage_progress.status: values outside the target labels",
    "sql": "SELECT count(*)::bigint AS n FROM \"candidate_stage_progress\" WHERE \"status\" IS NOT NULL AND \"status\"::text NOT IN ('ACTIVE', 'IN_PROGRESS', 'COMPLETED', 'SKIPPED', 'BLOCKED')",
    "expect": "zero"
   },
   {
-   "id": "R1-002/rows",
+   "id": "R1-002/rows/candidate_stage_progress.status",
    "operation": "R1-002",
    "kind": "rows",
-   "description": "candidate_stage_progress.status: rows per label (sort order of these labels changes)",
-   "sql": "SELECT coalesce(jsonb_object_agg(v, k), '{}'::jsonb) AS n FROM (SELECT \"status\"::text AS v, count(*) AS k FROM \"candidate_stage_progress\" GROUP BY 1) s",
+   "table": "candidate_stage_progress",
+   "column": "status",
+   "description": "candidate_stage_progress.status: rows per label, NULLs counted separately (sort order of these labels changes)",
+   "sql": "SELECT jsonb_build_object('labels', coalesce(jsonb_object_agg(v, k) FILTER (WHERE v IS NOT NULL), '{}'::jsonb), 'nulls', coalesce(sum(k) FILTER (WHERE v IS NULL), 0)::bigint, 'total', coalesce(sum(k), 0)::bigint) AS n FROM (SELECT \"status\"::text AS v, count(*)::bigint AS k FROM \"candidate_stage_progress\" GROUP BY 1) s",
    "expect": "report"
   },
   {
-   "id": "R1-004/sub-millisecond",
+   "id": "R1-004/sub-millisecond/agency_permission_overrides.createdAt",
    "operation": "R1-004",
    "kind": "sub-millisecond",
+   "table": "agency_permission_overrides",
+   "column": "createdAt",
    "description": "agency_permission_overrides.createdAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"agency_permission_overrides\" WHERE \"createdAt\" IS NOT NULL AND isfinite(\"createdAt\") AND \"createdAt\" <> date_trunc('milliseconds', \"createdAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-005/sub-millisecond",
+   "id": "R1-005/sub-millisecond/agency_permission_overrides.updatedAt",
    "operation": "R1-005",
    "kind": "sub-millisecond",
+   "table": "agency_permission_overrides",
+   "column": "updatedAt",
    "description": "agency_permission_overrides.updatedAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"agency_permission_overrides\" WHERE \"updatedAt\" IS NOT NULL AND isfinite(\"updatedAt\") AND \"updatedAt\" <> date_trunc('milliseconds', \"updatedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-008/sub-millisecond",
+   "id": "R1-008/sub-millisecond/applicants.approvedAt",
    "operation": "R1-008",
    "kind": "sub-millisecond",
+   "table": "applicants",
+   "column": "approvedAt",
    "description": "applicants.approvedAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"applicants\" WHERE \"approvedAt\" IS NOT NULL AND isfinite(\"approvedAt\") AND \"approvedAt\" <> date_trunc('milliseconds', \"approvedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-009/sub-millisecond",
+   "id": "R1-009/sub-millisecond/application_drafts.createdAt",
    "operation": "R1-009",
    "kind": "sub-millisecond",
+   "table": "application_drafts",
+   "column": "createdAt",
    "description": "application_drafts.createdAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"application_drafts\" WHERE \"createdAt\" IS NOT NULL AND isfinite(\"createdAt\") AND \"createdAt\" <> date_trunc('milliseconds', \"createdAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-009/non-finite",
+   "id": "R1-009/non-finite/application_drafts.createdAt",
    "operation": "R1-009",
    "kind": "non-finite",
+   "table": "application_drafts",
+   "column": "createdAt",
    "description": "application_drafts.createdAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"application_drafts\" WHERE \"createdAt\" IS NOT NULL AND NOT isfinite(\"createdAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-010/sub-millisecond",
+   "id": "R1-010/sub-millisecond/application_drafts.updatedAt",
    "operation": "R1-010",
    "kind": "sub-millisecond",
+   "table": "application_drafts",
+   "column": "updatedAt",
    "description": "application_drafts.updatedAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"application_drafts\" WHERE \"updatedAt\" IS NOT NULL AND isfinite(\"updatedAt\") AND \"updatedAt\" <> date_trunc('milliseconds', \"updatedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-010/non-finite",
+   "id": "R1-010/non-finite/application_drafts.updatedAt",
    "operation": "R1-010",
    "kind": "non-finite",
+   "table": "application_drafts",
+   "column": "updatedAt",
    "description": "application_drafts.updatedAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"application_drafts\" WHERE \"updatedAt\" IS NOT NULL AND NOT isfinite(\"updatedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-011/sub-millisecond",
+   "id": "R1-011/sub-millisecond/attendance_locked_periods.lockedAt",
    "operation": "R1-011",
    "kind": "sub-millisecond",
+   "table": "attendance_locked_periods",
+   "column": "lockedAt",
    "description": "attendance_locked_periods.lockedAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"attendance_locked_periods\" WHERE \"lockedAt\" IS NOT NULL AND isfinite(\"lockedAt\") AND \"lockedAt\" <> date_trunc('milliseconds', \"lockedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-011/non-finite",
+   "id": "R1-011/non-finite/attendance_locked_periods.lockedAt",
    "operation": "R1-011",
    "kind": "non-finite",
+   "table": "attendance_locked_periods",
+   "column": "lockedAt",
    "description": "attendance_locked_periods.lockedAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"attendance_locked_periods\" WHERE \"lockedAt\" IS NOT NULL AND NOT isfinite(\"lockedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-017/sub-millisecond",
+   "id": "R1-017/sub-millisecond/candidate_workflow_assignments.assignedAt",
    "operation": "R1-017",
    "kind": "sub-millisecond",
+   "table": "candidate_workflow_assignments",
+   "column": "assignedAt",
    "description": "candidate_workflow_assignments.assignedAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"candidate_workflow_assignments\" WHERE \"assignedAt\" IS NOT NULL AND isfinite(\"assignedAt\") AND \"assignedAt\" <> date_trunc('milliseconds', \"assignedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-017/non-finite",
+   "id": "R1-017/non-finite/candidate_workflow_assignments.assignedAt",
    "operation": "R1-017",
    "kind": "non-finite",
+   "table": "candidate_workflow_assignments",
+   "column": "assignedAt",
    "description": "candidate_workflow_assignments.assignedAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"candidate_workflow_assignments\" WHERE \"assignedAt\" IS NOT NULL AND NOT isfinite(\"assignedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-018/sub-millisecond",
+   "id": "R1-018/sub-millisecond/candidate_workflow_assignments.completedAt",
    "operation": "R1-018",
    "kind": "sub-millisecond",
+   "table": "candidate_workflow_assignments",
+   "column": "completedAt",
    "description": "candidate_workflow_assignments.completedAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"candidate_workflow_assignments\" WHERE \"completedAt\" IS NOT NULL AND isfinite(\"completedAt\") AND \"completedAt\" <> date_trunc('milliseconds', \"completedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-018/non-finite",
+   "id": "R1-018/non-finite/candidate_workflow_assignments.completedAt",
    "operation": "R1-018",
    "kind": "non-finite",
+   "table": "candidate_workflow_assignments",
+   "column": "completedAt",
    "description": "candidate_workflow_assignments.completedAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"candidate_workflow_assignments\" WHERE \"completedAt\" IS NOT NULL AND NOT isfinite(\"completedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-020/sub-millisecond",
+   "id": "R1-020/sub-millisecond/employee_agency_access.grantedAt",
    "operation": "R1-020",
    "kind": "sub-millisecond",
+   "table": "employee_agency_access",
+   "column": "grantedAt",
    "description": "employee_agency_access.grantedAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_agency_access\" WHERE \"grantedAt\" IS NOT NULL AND isfinite(\"grantedAt\") AND \"grantedAt\" <> date_trunc('milliseconds', \"grantedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-021/sub-millisecond",
+   "id": "R1-021/sub-millisecond/employee_work_history.createdAt",
    "operation": "R1-021",
    "kind": "sub-millisecond",
+   "table": "employee_work_history",
+   "column": "createdAt",
    "description": "employee_work_history.createdAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_work_history\" WHERE \"createdAt\" IS NOT NULL AND isfinite(\"createdAt\") AND \"createdAt\" <> date_trunc('milliseconds', \"createdAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-021/non-finite",
+   "id": "R1-021/non-finite/employee_work_history.createdAt",
    "operation": "R1-021",
    "kind": "non-finite",
+   "table": "employee_work_history",
+   "column": "createdAt",
    "description": "employee_work_history.createdAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_work_history\" WHERE \"createdAt\" IS NOT NULL AND NOT isfinite(\"createdAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-022/sub-millisecond",
+   "id": "R1-022/sub-millisecond/employee_work_history.deletedAt",
    "operation": "R1-022",
    "kind": "sub-millisecond",
+   "table": "employee_work_history",
+   "column": "deletedAt",
    "description": "employee_work_history.deletedAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_work_history\" WHERE \"deletedAt\" IS NOT NULL AND isfinite(\"deletedAt\") AND \"deletedAt\" <> date_trunc('milliseconds', \"deletedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-022/non-finite",
+   "id": "R1-022/non-finite/employee_work_history.deletedAt",
    "operation": "R1-022",
    "kind": "non-finite",
+   "table": "employee_work_history",
+   "column": "deletedAt",
    "description": "employee_work_history.deletedAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_work_history\" WHERE \"deletedAt\" IS NOT NULL AND NOT isfinite(\"deletedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-023/sub-millisecond",
+   "id": "R1-023/sub-millisecond/employee_work_history.updatedAt",
    "operation": "R1-023",
    "kind": "sub-millisecond",
+   "table": "employee_work_history",
+   "column": "updatedAt",
    "description": "employee_work_history.updatedAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_work_history\" WHERE \"updatedAt\" IS NOT NULL AND isfinite(\"updatedAt\") AND \"updatedAt\" <> date_trunc('milliseconds', \"updatedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-023/non-finite",
+   "id": "R1-023/non-finite/employee_work_history.updatedAt",
    "operation": "R1-023",
    "kind": "non-finite",
+   "table": "employee_work_history",
+   "column": "updatedAt",
    "description": "employee_work_history.updatedAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_work_history\" WHERE \"updatedAt\" IS NOT NULL AND NOT isfinite(\"updatedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-024/sub-millisecond",
+   "id": "R1-024/sub-millisecond/employee_work_history_attachments.createdAt",
    "operation": "R1-024",
    "kind": "sub-millisecond",
+   "table": "employee_work_history_attachments",
+   "column": "createdAt",
    "description": "employee_work_history_attachments.createdAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_work_history_attachments\" WHERE \"createdAt\" IS NOT NULL AND isfinite(\"createdAt\") AND \"createdAt\" <> date_trunc('milliseconds', \"createdAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-024/non-finite",
+   "id": "R1-024/non-finite/employee_work_history_attachments.createdAt",
    "operation": "R1-024",
    "kind": "non-finite",
+   "table": "employee_work_history_attachments",
+   "column": "createdAt",
    "description": "employee_work_history_attachments.createdAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_work_history_attachments\" WHERE \"createdAt\" IS NOT NULL AND NOT isfinite(\"createdAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-025/sub-millisecond",
+   "id": "R1-025/sub-millisecond/employee_work_history_attachments.deletedAt",
    "operation": "R1-025",
    "kind": "sub-millisecond",
+   "table": "employee_work_history_attachments",
+   "column": "deletedAt",
    "description": "employee_work_history_attachments.deletedAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_work_history_attachments\" WHERE \"deletedAt\" IS NOT NULL AND isfinite(\"deletedAt\") AND \"deletedAt\" <> date_trunc('milliseconds', \"deletedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-025/non-finite",
+   "id": "R1-025/non-finite/employee_work_history_attachments.deletedAt",
    "operation": "R1-025",
    "kind": "non-finite",
+   "table": "employee_work_history_attachments",
+   "column": "deletedAt",
    "description": "employee_work_history_attachments.deletedAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_work_history_attachments\" WHERE \"deletedAt\" IS NOT NULL AND NOT isfinite(\"deletedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-026/sub-millisecond",
+   "id": "R1-026/sub-millisecond/employee_workflow_assignments.assignedAt",
    "operation": "R1-026",
    "kind": "sub-millisecond",
+   "table": "employee_workflow_assignments",
+   "column": "assignedAt",
    "description": "employee_workflow_assignments.assignedAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_workflow_assignments\" WHERE \"assignedAt\" IS NOT NULL AND isfinite(\"assignedAt\") AND \"assignedAt\" <> date_trunc('milliseconds', \"assignedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-026/non-finite",
+   "id": "R1-026/non-finite/employee_workflow_assignments.assignedAt",
    "operation": "R1-026",
    "kind": "non-finite",
+   "table": "employee_workflow_assignments",
+   "column": "assignedAt",
    "description": "employee_workflow_assignments.assignedAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_workflow_assignments\" WHERE \"assignedAt\" IS NOT NULL AND NOT isfinite(\"assignedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-027/sub-millisecond",
+   "id": "R1-027/sub-millisecond/employee_workflow_assignments.completedAt",
    "operation": "R1-027",
    "kind": "sub-millisecond",
+   "table": "employee_workflow_assignments",
+   "column": "completedAt",
    "description": "employee_workflow_assignments.completedAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_workflow_assignments\" WHERE \"completedAt\" IS NOT NULL AND isfinite(\"completedAt\") AND \"completedAt\" <> date_trunc('milliseconds', \"completedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-027/non-finite",
+   "id": "R1-027/non-finite/employee_workflow_assignments.completedAt",
    "operation": "R1-027",
    "kind": "non-finite",
+   "table": "employee_workflow_assignments",
+   "column": "completedAt",
    "description": "employee_workflow_assignments.completedAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_workflow_assignments\" WHERE \"completedAt\" IS NOT NULL AND NOT isfinite(\"completedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-028/enum-values",
+   "id": "R1-028/enum-values/employee_workflow_assignments.status",
    "operation": "R1-028",
    "kind": "enum-values",
+   "table": "employee_workflow_assignments",
+   "column": "status",
    "description": "employee_workflow_assignments.status: values that are not WorkflowAssignmentStatus labels",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_workflow_assignments\" WHERE \"status\" IS NOT NULL AND \"status\" NOT IN ('ACTIVE', 'COMPLETED', 'WITHDRAWN')",
    "expect": "zero"
   },
   {
-   "id": "R1-032/sub-millisecond",
+   "id": "R1-032/sub-millisecond/finance_transaction_types.createdAt",
    "operation": "R1-032",
    "kind": "sub-millisecond",
+   "table": "finance_transaction_types",
+   "column": "createdAt",
    "description": "finance_transaction_types.createdAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"finance_transaction_types\" WHERE \"createdAt\" IS NOT NULL AND isfinite(\"createdAt\") AND \"createdAt\" <> date_trunc('milliseconds', \"createdAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-032/non-finite",
+   "id": "R1-032/non-finite/finance_transaction_types.createdAt",
    "operation": "R1-032",
    "kind": "non-finite",
+   "table": "finance_transaction_types",
+   "column": "createdAt",
    "description": "finance_transaction_types.createdAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"finance_transaction_types\" WHERE \"createdAt\" IS NOT NULL AND NOT isfinite(\"createdAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-033/sub-millisecond",
+   "id": "R1-033/sub-millisecond/finance_transaction_types.updatedAt",
    "operation": "R1-033",
    "kind": "sub-millisecond",
+   "table": "finance_transaction_types",
+   "column": "updatedAt",
    "description": "finance_transaction_types.updatedAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"finance_transaction_types\" WHERE \"updatedAt\" IS NOT NULL AND isfinite(\"updatedAt\") AND \"updatedAt\" <> date_trunc('milliseconds', \"updatedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-033/non-finite",
+   "id": "R1-033/non-finite/finance_transaction_types.updatedAt",
    "operation": "R1-033",
    "kind": "non-finite",
+   "table": "finance_transaction_types",
+   "column": "updatedAt",
    "description": "finance_transaction_types.updatedAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"finance_transaction_types\" WHERE \"updatedAt\" IS NOT NULL AND NOT isfinite(\"updatedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-034/sub-millisecond",
+   "id": "R1-034/sub-millisecond/financial_record_deductions.createdAt",
    "operation": "R1-034",
    "kind": "sub-millisecond",
+   "table": "financial_record_deductions",
+   "column": "createdAt",
    "description": "financial_record_deductions.createdAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"financial_record_deductions\" WHERE \"createdAt\" IS NOT NULL AND isfinite(\"createdAt\") AND \"createdAt\" <> date_trunc('milliseconds', \"createdAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-034/non-finite",
+   "id": "R1-034/non-finite/financial_record_deductions.createdAt",
    "operation": "R1-034",
    "kind": "non-finite",
+   "table": "financial_record_deductions",
+   "column": "createdAt",
    "description": "financial_record_deductions.createdAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"financial_record_deductions\" WHERE \"createdAt\" IS NOT NULL AND NOT isfinite(\"createdAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-035/sub-millisecond",
+   "id": "R1-035/sub-millisecond/financial_record_deductions.deductionDate",
    "operation": "R1-035",
    "kind": "sub-millisecond",
+   "table": "financial_record_deductions",
+   "column": "deductionDate",
    "description": "financial_record_deductions.deductionDate: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"financial_record_deductions\" WHERE \"deductionDate\" IS NOT NULL AND isfinite(\"deductionDate\") AND \"deductionDate\" <> date_trunc('milliseconds', \"deductionDate\")",
    "expect": "report"
   },
   {
-   "id": "R1-035/non-finite",
+   "id": "R1-035/non-finite/financial_record_deductions.deductionDate",
    "operation": "R1-035",
    "kind": "non-finite",
+   "table": "financial_record_deductions",
+   "column": "deductionDate",
    "description": "financial_record_deductions.deductionDate: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"financial_record_deductions\" WHERE \"deductionDate\" IS NOT NULL AND NOT isfinite(\"deductionDate\")",
    "expect": "report"
   },
   {
-   "id": "R1-041/sub-millisecond",
+   "id": "R1-041/sub-millisecond/platform_admins.grantedAt",
    "operation": "R1-041",
    "kind": "sub-millisecond",
+   "table": "platform_admins",
+   "column": "grantedAt",
    "description": "platform_admins.grantedAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"platform_admins\" WHERE \"grantedAt\" IS NOT NULL AND isfinite(\"grantedAt\") AND \"grantedAt\" <> date_trunc('milliseconds', \"grantedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-041/non-finite",
+   "id": "R1-041/non-finite/platform_admins.grantedAt",
    "operation": "R1-041",
    "kind": "non-finite",
+   "table": "platform_admins",
+   "column": "grantedAt",
    "description": "platform_admins.grantedAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"platform_admins\" WHERE \"grantedAt\" IS NOT NULL AND NOT isfinite(\"grantedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-042/sub-millisecond",
+   "id": "R1-042/sub-millisecond/platform_audit_logs.createdAt",
    "operation": "R1-042",
    "kind": "sub-millisecond",
+   "table": "platform_audit_logs",
+   "column": "createdAt",
    "description": "platform_audit_logs.createdAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"platform_audit_logs\" WHERE \"createdAt\" IS NOT NULL AND isfinite(\"createdAt\") AND \"createdAt\" <> date_trunc('milliseconds', \"createdAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-042/non-finite",
+   "id": "R1-042/non-finite/platform_audit_logs.createdAt",
    "operation": "R1-042",
    "kind": "non-finite",
+   "table": "platform_audit_logs",
+   "column": "createdAt",
    "description": "platform_audit_logs.createdAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"platform_audit_logs\" WHERE \"createdAt\" IS NOT NULL AND NOT isfinite(\"createdAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-043/sub-millisecond",
+   "id": "R1-043/sub-millisecond/saas_phase1_seq_snapshot.computed_at",
    "operation": "R1-043",
    "kind": "sub-millisecond",
+   "table": "saas_phase1_seq_snapshot",
+   "column": "computed_at",
    "description": "saas_phase1_seq_snapshot.computed_at: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"saas_phase1_seq_snapshot\" WHERE \"computed_at\" IS NOT NULL AND isfinite(\"computed_at\") AND \"computed_at\" <> date_trunc('milliseconds', \"computed_at\")",
    "expect": "report"
   },
   {
-   "id": "R1-043/non-finite",
+   "id": "R1-043/non-finite/saas_phase1_seq_snapshot.computed_at",
    "operation": "R1-043",
    "kind": "non-finite",
+   "table": "saas_phase1_seq_snapshot",
+   "column": "computed_at",
    "description": "saas_phase1_seq_snapshot.computed_at: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"saas_phase1_seq_snapshot\" WHERE \"computed_at\" IS NOT NULL AND NOT isfinite(\"computed_at\")",
    "expect": "report"
   },
   {
-   "id": "R1-044/sub-millisecond",
+   "id": "R1-044/sub-millisecond/saas_reconciliation_queue.createdAt",
    "operation": "R1-044",
    "kind": "sub-millisecond",
+   "table": "saas_reconciliation_queue",
+   "column": "createdAt",
    "description": "saas_reconciliation_queue.createdAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"saas_reconciliation_queue\" WHERE \"createdAt\" IS NOT NULL AND isfinite(\"createdAt\") AND \"createdAt\" <> date_trunc('milliseconds', \"createdAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-044/non-finite",
+   "id": "R1-044/non-finite/saas_reconciliation_queue.createdAt",
    "operation": "R1-044",
    "kind": "non-finite",
+   "table": "saas_reconciliation_queue",
+   "column": "createdAt",
    "description": "saas_reconciliation_queue.createdAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"saas_reconciliation_queue\" WHERE \"createdAt\" IS NOT NULL AND NOT isfinite(\"createdAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-045/sub-millisecond",
+   "id": "R1-045/sub-millisecond/saas_reconciliation_queue.decided_at",
    "operation": "R1-045",
    "kind": "sub-millisecond",
+   "table": "saas_reconciliation_queue",
+   "column": "decided_at",
    "description": "saas_reconciliation_queue.decided_at: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"saas_reconciliation_queue\" WHERE \"decided_at\" IS NOT NULL AND isfinite(\"decided_at\") AND \"decided_at\" <> date_trunc('milliseconds', \"decided_at\")",
    "expect": "report"
   },
   {
-   "id": "R1-045/non-finite",
+   "id": "R1-045/non-finite/saas_reconciliation_queue.decided_at",
    "operation": "R1-045",
    "kind": "non-finite",
+   "table": "saas_reconciliation_queue",
+   "column": "decided_at",
    "description": "saas_reconciliation_queue.decided_at: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"saas_reconciliation_queue\" WHERE \"decided_at\" IS NOT NULL AND NOT isfinite(\"decided_at\")",
    "expect": "report"
   },
   {
-   "id": "R1-046/sub-millisecond",
+   "id": "R1-046/sub-millisecond/tenant_domains.createdAt",
    "operation": "R1-046",
    "kind": "sub-millisecond",
+   "table": "tenant_domains",
+   "column": "createdAt",
    "description": "tenant_domains.createdAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"tenant_domains\" WHERE \"createdAt\" IS NOT NULL AND isfinite(\"createdAt\") AND \"createdAt\" <> date_trunc('milliseconds', \"createdAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-046/non-finite",
+   "id": "R1-046/non-finite/tenant_domains.createdAt",
    "operation": "R1-046",
    "kind": "non-finite",
+   "table": "tenant_domains",
+   "column": "createdAt",
    "description": "tenant_domains.createdAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"tenant_domains\" WHERE \"createdAt\" IS NOT NULL AND NOT isfinite(\"createdAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-047/sub-millisecond",
+   "id": "R1-047/sub-millisecond/tenant_domains.verifiedAt",
    "operation": "R1-047",
    "kind": "sub-millisecond",
+   "table": "tenant_domains",
+   "column": "verifiedAt",
    "description": "tenant_domains.verifiedAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"tenant_domains\" WHERE \"verifiedAt\" IS NOT NULL AND isfinite(\"verifiedAt\") AND \"verifiedAt\" <> date_trunc('milliseconds', \"verifiedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-047/non-finite",
+   "id": "R1-047/non-finite/tenant_domains.verifiedAt",
    "operation": "R1-047",
    "kind": "non-finite",
+   "table": "tenant_domains",
+   "column": "verifiedAt",
    "description": "tenant_domains.verifiedAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"tenant_domains\" WHERE \"verifiedAt\" IS NOT NULL AND NOT isfinite(\"verifiedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-048/sub-millisecond",
+   "id": "R1-048/sub-millisecond/tenant_memberships.createdAt",
    "operation": "R1-048",
    "kind": "sub-millisecond",
+   "table": "tenant_memberships",
+   "column": "createdAt",
    "description": "tenant_memberships.createdAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"tenant_memberships\" WHERE \"createdAt\" IS NOT NULL AND isfinite(\"createdAt\") AND \"createdAt\" <> date_trunc('milliseconds', \"createdAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-048/non-finite",
+   "id": "R1-048/non-finite/tenant_memberships.createdAt",
    "operation": "R1-048",
    "kind": "non-finite",
+   "table": "tenant_memberships",
+   "column": "createdAt",
    "description": "tenant_memberships.createdAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"tenant_memberships\" WHERE \"createdAt\" IS NOT NULL AND NOT isfinite(\"createdAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-049/sub-millisecond",
+   "id": "R1-049/sub-millisecond/tenant_memberships.invitedAt",
    "operation": "R1-049",
    "kind": "sub-millisecond",
+   "table": "tenant_memberships",
+   "column": "invitedAt",
    "description": "tenant_memberships.invitedAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"tenant_memberships\" WHERE \"invitedAt\" IS NOT NULL AND isfinite(\"invitedAt\") AND \"invitedAt\" <> date_trunc('milliseconds', \"invitedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-049/non-finite",
+   "id": "R1-049/non-finite/tenant_memberships.invitedAt",
    "operation": "R1-049",
    "kind": "non-finite",
+   "table": "tenant_memberships",
+   "column": "invitedAt",
    "description": "tenant_memberships.invitedAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"tenant_memberships\" WHERE \"invitedAt\" IS NOT NULL AND NOT isfinite(\"invitedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-050/sub-millisecond",
+   "id": "R1-050/sub-millisecond/tenant_memberships.joinedAt",
    "operation": "R1-050",
    "kind": "sub-millisecond",
+   "table": "tenant_memberships",
+   "column": "joinedAt",
    "description": "tenant_memberships.joinedAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"tenant_memberships\" WHERE \"joinedAt\" IS NOT NULL AND isfinite(\"joinedAt\") AND \"joinedAt\" <> date_trunc('milliseconds', \"joinedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-050/non-finite",
+   "id": "R1-050/non-finite/tenant_memberships.joinedAt",
    "operation": "R1-050",
    "kind": "non-finite",
+   "table": "tenant_memberships",
+   "column": "joinedAt",
    "description": "tenant_memberships.joinedAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"tenant_memberships\" WHERE \"joinedAt\" IS NOT NULL AND NOT isfinite(\"joinedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-051/sub-millisecond",
+   "id": "R1-051/sub-millisecond/tenant_memberships.updatedAt",
    "operation": "R1-051",
    "kind": "sub-millisecond",
+   "table": "tenant_memberships",
+   "column": "updatedAt",
    "description": "tenant_memberships.updatedAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"tenant_memberships\" WHERE \"updatedAt\" IS NOT NULL AND isfinite(\"updatedAt\") AND \"updatedAt\" <> date_trunc('milliseconds', \"updatedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-051/non-finite",
+   "id": "R1-051/non-finite/tenant_memberships.updatedAt",
    "operation": "R1-051",
    "kind": "non-finite",
+   "table": "tenant_memberships",
+   "column": "updatedAt",
    "description": "tenant_memberships.updatedAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"tenant_memberships\" WHERE \"updatedAt\" IS NOT NULL AND NOT isfinite(\"updatedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-052/sub-millisecond",
+   "id": "R1-052/sub-millisecond/tenants.createdAt",
    "operation": "R1-052",
    "kind": "sub-millisecond",
+   "table": "tenants",
+   "column": "createdAt",
    "description": "tenants.createdAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"tenants\" WHERE \"createdAt\" IS NOT NULL AND isfinite(\"createdAt\") AND \"createdAt\" <> date_trunc('milliseconds', \"createdAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-052/non-finite",
+   "id": "R1-052/non-finite/tenants.createdAt",
    "operation": "R1-052",
    "kind": "non-finite",
+   "table": "tenants",
+   "column": "createdAt",
    "description": "tenants.createdAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"tenants\" WHERE \"createdAt\" IS NOT NULL AND NOT isfinite(\"createdAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-053/sub-millisecond",
+   "id": "R1-053/sub-millisecond/tenants.updatedAt",
    "operation": "R1-053",
    "kind": "sub-millisecond",
+   "table": "tenants",
+   "column": "updatedAt",
    "description": "tenants.updatedAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"tenants\" WHERE \"updatedAt\" IS NOT NULL AND isfinite(\"updatedAt\") AND \"updatedAt\" <> date_trunc('milliseconds', \"updatedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-053/non-finite",
+   "id": "R1-053/non-finite/tenants.updatedAt",
    "operation": "R1-053",
    "kind": "non-finite",
+   "table": "tenants",
+   "column": "updatedAt",
    "description": "tenants.updatedAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"tenants\" WHERE \"updatedAt\" IS NOT NULL AND NOT isfinite(\"updatedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-054/sub-millisecond",
+   "id": "R1-054/sub-millisecond/users.approvedAt",
    "operation": "R1-054",
    "kind": "sub-millisecond",
+   "table": "users",
+   "column": "approvedAt",
    "description": "users.approvedAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"users\" WHERE \"approvedAt\" IS NOT NULL AND isfinite(\"approvedAt\") AND \"approvedAt\" <> date_trunc('milliseconds', \"approvedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-059/sub-millisecond",
+   "id": "R1-059/sub-millisecond/work_history_event_types.createdAt",
    "operation": "R1-059",
    "kind": "sub-millisecond",
+   "table": "work_history_event_types",
+   "column": "createdAt",
    "description": "work_history_event_types.createdAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"work_history_event_types\" WHERE \"createdAt\" IS NOT NULL AND isfinite(\"createdAt\") AND \"createdAt\" <> date_trunc('milliseconds', \"createdAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-059/non-finite",
+   "id": "R1-059/non-finite/work_history_event_types.createdAt",
    "operation": "R1-059",
    "kind": "non-finite",
+   "table": "work_history_event_types",
+   "column": "createdAt",
    "description": "work_history_event_types.createdAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"work_history_event_types\" WHERE \"createdAt\" IS NOT NULL AND NOT isfinite(\"createdAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-060/sub-millisecond",
+   "id": "R1-060/sub-millisecond/work_history_event_types.updatedAt",
    "operation": "R1-060",
    "kind": "sub-millisecond",
+   "table": "work_history_event_types",
+   "column": "updatedAt",
    "description": "work_history_event_types.updatedAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"work_history_event_types\" WHERE \"updatedAt\" IS NOT NULL AND isfinite(\"updatedAt\") AND \"updatedAt\" <> date_trunc('milliseconds', \"updatedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-060/non-finite",
+   "id": "R1-060/non-finite/work_history_event_types.updatedAt",
    "operation": "R1-060",
    "kind": "non-finite",
+   "table": "work_history_event_types",
+   "column": "updatedAt",
    "description": "work_history_event_types.updatedAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"work_history_event_types\" WHERE \"updatedAt\" IS NOT NULL AND NOT isfinite(\"updatedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-061/sub-millisecond",
+   "id": "R1-061/sub-millisecond/workflow_access_users.grantedAt",
    "operation": "R1-061",
    "kind": "sub-millisecond",
+   "table": "workflow_access_users",
+   "column": "grantedAt",
    "description": "workflow_access_users.grantedAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"workflow_access_users\" WHERE \"grantedAt\" IS NOT NULL AND isfinite(\"grantedAt\") AND \"grantedAt\" <> date_trunc('milliseconds', \"grantedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-061/non-finite",
+   "id": "R1-061/non-finite/workflow_access_users.grantedAt",
    "operation": "R1-061",
    "kind": "non-finite",
+   "table": "workflow_access_users",
+   "column": "grantedAt",
    "description": "workflow_access_users.grantedAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"workflow_access_users\" WHERE \"grantedAt\" IS NOT NULL AND NOT isfinite(\"grantedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-062/sub-millisecond",
+   "id": "R1-062/sub-millisecond/workflow_stages.createdAt",
    "operation": "R1-062",
    "kind": "sub-millisecond",
+   "table": "workflow_stages",
+   "column": "createdAt",
    "description": "workflow_stages.createdAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"workflow_stages\" WHERE \"createdAt\" IS NOT NULL AND isfinite(\"createdAt\") AND \"createdAt\" <> date_trunc('milliseconds', \"createdAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-062/non-finite",
+   "id": "R1-062/non-finite/workflow_stages.createdAt",
    "operation": "R1-062",
    "kind": "non-finite",
+   "table": "workflow_stages",
+   "column": "createdAt",
    "description": "workflow_stages.createdAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"workflow_stages\" WHERE \"createdAt\" IS NOT NULL AND NOT isfinite(\"createdAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-063/sub-millisecond",
+   "id": "R1-063/sub-millisecond/workflow_stages.updatedAt",
    "operation": "R1-063",
    "kind": "sub-millisecond",
+   "table": "workflow_stages",
+   "column": "updatedAt",
    "description": "workflow_stages.updatedAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"workflow_stages\" WHERE \"updatedAt\" IS NOT NULL AND isfinite(\"updatedAt\") AND \"updatedAt\" <> date_trunc('milliseconds', \"updatedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-063/non-finite",
+   "id": "R1-063/non-finite/workflow_stages.updatedAt",
    "operation": "R1-063",
    "kind": "non-finite",
+   "table": "workflow_stages",
+   "column": "updatedAt",
    "description": "workflow_stages.updatedAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"workflow_stages\" WHERE \"updatedAt\" IS NOT NULL AND NOT isfinite(\"updatedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-064/sub-millisecond",
+   "id": "R1-064/sub-millisecond/workflows.createdAt",
    "operation": "R1-064",
    "kind": "sub-millisecond",
+   "table": "workflows",
+   "column": "createdAt",
    "description": "workflows.createdAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"workflows\" WHERE \"createdAt\" IS NOT NULL AND isfinite(\"createdAt\") AND \"createdAt\" <> date_trunc('milliseconds', \"createdAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-064/non-finite",
+   "id": "R1-064/non-finite/workflows.createdAt",
    "operation": "R1-064",
    "kind": "non-finite",
+   "table": "workflows",
+   "column": "createdAt",
    "description": "workflows.createdAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"workflows\" WHERE \"createdAt\" IS NOT NULL AND NOT isfinite(\"createdAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-065/sub-millisecond",
+   "id": "R1-065/sub-millisecond/workflows.deletedAt",
    "operation": "R1-065",
    "kind": "sub-millisecond",
+   "table": "workflows",
+   "column": "deletedAt",
    "description": "workflows.deletedAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"workflows\" WHERE \"deletedAt\" IS NOT NULL AND isfinite(\"deletedAt\") AND \"deletedAt\" <> date_trunc('milliseconds', \"deletedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-065/non-finite",
+   "id": "R1-065/non-finite/workflows.deletedAt",
    "operation": "R1-065",
    "kind": "non-finite",
+   "table": "workflows",
+   "column": "deletedAt",
    "description": "workflows.deletedAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"workflows\" WHERE \"deletedAt\" IS NOT NULL AND NOT isfinite(\"deletedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-066/sub-millisecond",
+   "id": "R1-066/sub-millisecond/workflows.updatedAt",
    "operation": "R1-066",
    "kind": "sub-millisecond",
+   "table": "workflows",
+   "column": "updatedAt",
    "description": "workflows.updatedAt: values with sub-millisecond digits (truncated to the millisecond; originals archived)",
    "sql": "SELECT count(*)::bigint AS n FROM \"workflows\" WHERE \"updatedAt\" IS NOT NULL AND isfinite(\"updatedAt\") AND \"updatedAt\" <> date_trunc('milliseconds', \"updatedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-066/non-finite",
+   "id": "R1-066/non-finite/workflows.updatedAt",
    "operation": "R1-066",
    "kind": "non-finite",
+   "table": "workflows",
+   "column": "updatedAt",
    "description": "workflows.updatedAt: ±infinity values (kept as ±infinity)",
    "sql": "SELECT count(*)::bigint AS n FROM \"workflows\" WHERE \"updatedAt\" IS NOT NULL AND NOT isfinite(\"updatedAt\")",
    "expect": "report"
   },
   {
-   "id": "R1-067/nulls",
+   "id": "R1-067/nulls/workshops.status",
    "operation": "R1-067",
    "kind": "nulls",
+   "table": "workshops",
+   "column": "status",
    "description": "workshops.status: NULL values (SET NOT NULL refuses; no backfill is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"workshops\" WHERE \"status\" IS NULL",
    "expect": "zero"
   },
   {
-   "id": "R1-069/orphans",
+   "id": "R1-069/orphans/agencies(managerId)",
    "operation": "R1-069",
    "kind": "orphans",
+   "table": "agencies",
+   "columns": [
+    "managerId"
+   ],
    "description": "agencies(\"managerId\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"agencies\" c WHERE c.\"managerId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"managerId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-070/orphans",
+   "id": "R1-070/orphans/agency_memberships(membershipId)",
    "operation": "R1-070",
    "kind": "orphans",
+   "table": "agency_memberships",
+   "columns": [
+    "membershipId"
+   ],
    "description": "agency_memberships(\"membershipId\") → tenant_memberships: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"agency_memberships\" c WHERE c.\"membershipId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM tenant_memberships r WHERE r.id = c.\"membershipId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-071/orphans",
+   "id": "R1-071/orphans/applicants(ownerUserId)",
    "operation": "R1-071",
    "kind": "orphans",
+   "table": "applicants",
+   "columns": [
+    "ownerUserId"
+   ],
    "description": "applicants(\"ownerUserId\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"applicants\" c WHERE c.\"ownerUserId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"ownerUserId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-072/orphans",
+   "id": "R1-072/orphans/application_drafts(createdById)",
    "operation": "R1-072",
    "kind": "orphans",
+   "table": "application_drafts",
+   "columns": [
+    "createdById"
+   ],
    "description": "application_drafts(\"createdById\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"application_drafts\" c WHERE c.\"createdById\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"createdById\")",
    "expect": "zero"
   },
   {
-   "id": "R1-073/orphans",
+   "id": "R1-073/orphans/attendance_records(createdById)",
    "operation": "R1-073",
    "kind": "orphans",
+   "table": "attendance_records",
+   "columns": [
+    "createdById"
+   ],
    "description": "attendance_records(\"createdById\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"attendance_records\" c WHERE c.\"createdById\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"createdById\")",
    "expect": "zero"
   },
   {
-   "id": "R1-074/orphans",
+   "id": "R1-074/orphans/attendance_records(employeeId)",
    "operation": "R1-074",
    "kind": "orphans",
+   "table": "attendance_records",
+   "columns": [
+    "employeeId"
+   ],
    "description": "attendance_records(\"employeeId\") → employees: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"attendance_records\" c WHERE c.\"employeeId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM employees r WHERE r.id = c.\"employeeId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-075/orphans",
+   "id": "R1-075/orphans/attendance_records(updatedById)",
    "operation": "R1-075",
    "kind": "orphans",
+   "table": "attendance_records",
+   "columns": [
+    "updatedById"
+   ],
    "description": "attendance_records(\"updatedById\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"attendance_records\" c WHERE c.\"updatedById\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"updatedById\")",
    "expect": "zero"
   },
   {
-   "id": "R1-076/orphans",
+   "id": "R1-076/orphans/candidate_stage_approvals(approvedById)",
    "operation": "R1-076",
    "kind": "orphans",
+   "table": "candidate_stage_approvals",
+   "columns": [
+    "approvedById"
+   ],
    "description": "candidate_stage_approvals(\"approvedById\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"candidate_stage_approvals\" c WHERE c.\"approvedById\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"approvedById\")",
    "expect": "zero"
   },
   {
-   "id": "R1-077/orphans",
+   "id": "R1-077/orphans/candidate_stage_approvals(progressId)",
    "operation": "R1-077",
    "kind": "orphans",
+   "table": "candidate_stage_approvals",
+   "columns": [
+    "progressId"
+   ],
    "description": "candidate_stage_approvals(\"progressId\") → candidate_stage_progress: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"candidate_stage_approvals\" c WHERE c.\"progressId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM candidate_stage_progress r WHERE r.id = c.\"progressId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-078/orphans",
+   "id": "R1-078/orphans/candidate_stage_notes(authorId)",
    "operation": "R1-078",
    "kind": "orphans",
+   "table": "candidate_stage_notes",
+   "columns": [
+    "authorId"
+   ],
    "description": "candidate_stage_notes(\"authorId\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"candidate_stage_notes\" c WHERE c.\"authorId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"authorId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-079/orphans",
+   "id": "R1-079/orphans/candidate_stage_notes(progressId)",
    "operation": "R1-079",
    "kind": "orphans",
+   "table": "candidate_stage_notes",
+   "columns": [
+    "progressId"
+   ],
    "description": "candidate_stage_notes(\"progressId\") → candidate_stage_progress: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"candidate_stage_notes\" c WHERE c.\"progressId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM candidate_stage_progress r WHERE r.id = c.\"progressId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-080/orphans",
+   "id": "R1-080/orphans/candidate_stage_progress(assignmentId)",
    "operation": "R1-080",
    "kind": "orphans",
+   "table": "candidate_stage_progress",
+   "columns": [
+    "assignmentId"
+   ],
    "description": "candidate_stage_progress(\"assignmentId\") → candidate_workflow_assignments: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"candidate_stage_progress\" c WHERE c.\"assignmentId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM candidate_workflow_assignments r WHERE r.id = c.\"assignmentId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-081/orphans",
+   "id": "R1-081/orphans/candidate_stage_progress(stageId)",
    "operation": "R1-081",
    "kind": "orphans",
+   "table": "candidate_stage_progress",
+   "columns": [
+    "stageId"
+   ],
    "description": "candidate_stage_progress(\"stageId\") → workflow_stages: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"candidate_stage_progress\" c WHERE c.\"stageId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM workflow_stages r WHERE r.id = c.\"stageId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-082/orphans",
+   "id": "R1-082/orphans/candidate_workflow_assignments(assignedById)",
    "operation": "R1-082",
    "kind": "orphans",
+   "table": "candidate_workflow_assignments",
+   "columns": [
+    "assignedById"
+   ],
    "description": "candidate_workflow_assignments(\"assignedById\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"candidate_workflow_assignments\" c WHERE c.\"assignedById\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"assignedById\")",
    "expect": "zero"
   },
   {
-   "id": "R1-083/orphans",
+   "id": "R1-083/orphans/candidate_workflow_assignments(candidateId)",
    "operation": "R1-083",
    "kind": "orphans",
+   "table": "candidate_workflow_assignments",
+   "columns": [
+    "candidateId"
+   ],
    "description": "candidate_workflow_assignments(\"candidateId\") → applicants: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"candidate_workflow_assignments\" c WHERE c.\"candidateId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM applicants r WHERE r.id = c.\"candidateId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-085/orphans",
+   "id": "R1-085/orphans/candidate_workflow_assignments(workflowId)",
    "operation": "R1-085",
    "kind": "orphans",
+   "table": "candidate_workflow_assignments",
+   "columns": [
+    "workflowId"
+   ],
    "description": "candidate_workflow_assignments(\"workflowId\") → workflows: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"candidate_workflow_assignments\" c WHERE c.\"workflowId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM workflows r WHERE r.id = c.\"workflowId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-086/orphans",
+   "id": "R1-086/orphans/employee_stage_approvals(approvedById)",
    "operation": "R1-086",
    "kind": "orphans",
+   "table": "employee_stage_approvals",
+   "columns": [
+    "approvedById"
+   ],
    "description": "employee_stage_approvals(\"approvedById\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_stage_approvals\" c WHERE c.\"approvedById\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"approvedById\")",
    "expect": "zero"
   },
   {
-   "id": "R1-087/orphans",
+   "id": "R1-087/orphans/employee_stage_approvals(employeeId)",
    "operation": "R1-087",
    "kind": "orphans",
+   "table": "employee_stage_approvals",
+   "columns": [
+    "employeeId"
+   ],
    "description": "employee_stage_approvals(\"employeeId\") → employees: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_stage_approvals\" c WHERE c.\"employeeId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM employees r WHERE r.id = c.\"employeeId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-088/orphans",
+   "id": "R1-088/orphans/employee_stage_approvals(stageId)",
    "operation": "R1-088",
    "kind": "orphans",
+   "table": "employee_stage_approvals",
+   "columns": [
+    "stageId"
+   ],
    "description": "employee_stage_approvals(\"stageId\") → workflow_stages: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_stage_approvals\" c WHERE c.\"stageId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM workflow_stages r WHERE r.id = c.\"stageId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-092/orphans",
+   "id": "R1-092/orphans/employee_workflow_assignments(assignedById)",
    "operation": "R1-092",
    "kind": "orphans",
+   "table": "employee_workflow_assignments",
+   "columns": [
+    "assignedById"
+   ],
    "description": "employee_workflow_assignments(\"assignedById\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_workflow_assignments\" c WHERE c.\"assignedById\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"assignedById\")",
    "expect": "zero"
   },
   {
-   "id": "R1-093/orphans",
+   "id": "R1-093/orphans/employee_workflow_assignments(currentStageId)",
    "operation": "R1-093",
    "kind": "orphans",
+   "table": "employee_workflow_assignments",
+   "columns": [
+    "currentStageId"
+   ],
    "description": "employee_workflow_assignments(\"currentStageId\") → workflow_stages: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_workflow_assignments\" c WHERE c.\"currentStageId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM workflow_stages r WHERE r.id = c.\"currentStageId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-094/orphans",
+   "id": "R1-094/orphans/employee_workflow_assignments(employeeId)",
    "operation": "R1-094",
    "kind": "orphans",
+   "table": "employee_workflow_assignments",
+   "columns": [
+    "employeeId"
+   ],
    "description": "employee_workflow_assignments(\"employeeId\") → employees: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_workflow_assignments\" c WHERE c.\"employeeId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM employees r WHERE r.id = c.\"employeeId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-095/orphans",
+   "id": "R1-095/orphans/employee_workflow_assignments(workflowId)",
    "operation": "R1-095",
    "kind": "orphans",
+   "table": "employee_workflow_assignments",
+   "columns": [
+    "workflowId"
+   ],
    "description": "employee_workflow_assignments(\"workflowId\") → workflows: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_workflow_assignments\" c WHERE c.\"workflowId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM workflows r WHERE r.id = c.\"workflowId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-096/orphans",
+   "id": "R1-096/orphans/employees(profileLockedBy)",
    "operation": "R1-096",
    "kind": "orphans",
+   "table": "employees",
+   "columns": [
+    "profileLockedBy"
+   ],
    "description": "employees(\"profileLockedBy\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employees\" c WHERE c.\"profileLockedBy\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"profileLockedBy\")",
    "expect": "zero"
   },
   {
-   "id": "R1-097/orphans",
+   "id": "R1-097/orphans/employment_contracts(documentId)",
    "operation": "R1-097",
    "kind": "orphans",
+   "table": "employment_contracts",
+   "columns": [
+    "documentId"
+   ],
    "description": "employment_contracts(\"documentId\") → documents: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employment_contracts\" c WHERE c.\"documentId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM documents r WHERE r.id = c.\"documentId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-098/orphans",
+   "id": "R1-098/orphans/employment_contracts(employeeId)",
    "operation": "R1-098",
    "kind": "orphans",
+   "table": "employment_contracts",
+   "columns": [
+    "employeeId"
+   ],
    "description": "employment_contracts(\"employeeId\") → employees: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employment_contracts\" c WHERE c.\"employeeId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM employees r WHERE r.id = c.\"employeeId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-099/orphans",
+   "id": "R1-099/orphans/financial_record_deductions(createdById)",
    "operation": "R1-099",
    "kind": "orphans",
+   "table": "financial_record_deductions",
+   "columns": [
+    "createdById"
+   ],
    "description": "financial_record_deductions(\"createdById\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"financial_record_deductions\" c WHERE c.\"createdById\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"createdById\")",
    "expect": "zero"
   },
   {
-   "id": "R1-100/orphans",
+   "id": "R1-100/orphans/maintenance_record_spare_parts(maintenanceRecordId)",
    "operation": "R1-100",
    "kind": "orphans",
+   "table": "maintenance_record_spare_parts",
+   "columns": [
+    "maintenanceRecordId"
+   ],
    "description": "maintenance_record_spare_parts(\"maintenanceRecordId\") → maintenance_records: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"maintenance_record_spare_parts\" c WHERE c.\"maintenanceRecordId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM maintenance_records r WHERE r.id = c.\"maintenanceRecordId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-101/orphans",
+   "id": "R1-101/orphans/maintenance_records(createdById)",
    "operation": "R1-101",
    "kind": "orphans",
+   "table": "maintenance_records",
+   "columns": [
+    "createdById"
+   ],
    "description": "maintenance_records(\"createdById\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"maintenance_records\" c WHERE c.\"createdById\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"createdById\")",
    "expect": "zero"
   },
   {
-   "id": "R1-102/orphans",
+   "id": "R1-102/orphans/maintenance_records(maintenanceTypeId)",
    "operation": "R1-102",
    "kind": "orphans",
+   "table": "maintenance_records",
+   "columns": [
+    "maintenanceTypeId"
+   ],
    "description": "maintenance_records(\"maintenanceTypeId\") → maintenance_types: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"maintenance_records\" c WHERE c.\"maintenanceTypeId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM maintenance_types r WHERE r.id = c.\"maintenanceTypeId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-103/orphans",
+   "id": "R1-103/orphans/maintenance_records(updatedById)",
    "operation": "R1-103",
    "kind": "orphans",
+   "table": "maintenance_records",
+   "columns": [
+    "updatedById"
+   ],
    "description": "maintenance_records(\"updatedById\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"maintenance_records\" c WHERE c.\"updatedById\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"updatedById\")",
    "expect": "zero"
   },
   {
-   "id": "R1-104/orphans",
+   "id": "R1-104/orphans/maintenance_records(vehicleId)",
    "operation": "R1-104",
    "kind": "orphans",
+   "table": "maintenance_records",
+   "columns": [
+    "vehicleId"
+   ],
    "description": "maintenance_records(\"vehicleId\") → vehicles: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"maintenance_records\" c WHERE c.\"vehicleId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM vehicles r WHERE r.id = c.\"vehicleId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-105/orphans",
+   "id": "R1-105/orphans/maintenance_records(workshopId)",
    "operation": "R1-105",
    "kind": "orphans",
+   "table": "maintenance_records",
+   "columns": [
+    "workshopId"
+   ],
    "description": "maintenance_records(\"workshopId\") → workshops: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"maintenance_records\" c WHERE c.\"workshopId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM workshops r WHERE r.id = c.\"workshopId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-106/orphans",
+   "id": "R1-106/orphans/membership_permission_overrides(membershipId)",
    "operation": "R1-106",
    "kind": "orphans",
+   "table": "membership_permission_overrides",
+   "columns": [
+    "membershipId"
+   ],
    "description": "membership_permission_overrides(\"membershipId\") → tenant_memberships: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"membership_permission_overrides\" c WHERE c.\"membershipId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM tenant_memberships r WHERE r.id = c.\"membershipId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-107/orphans",
+   "id": "R1-107/orphans/membership_roles(membershipId)",
    "operation": "R1-107",
    "kind": "orphans",
+   "table": "membership_roles",
+   "columns": [
+    "membershipId"
+   ],
    "description": "membership_roles(\"membershipId\") → tenant_memberships: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"membership_roles\" c WHERE c.\"membershipId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM tenant_memberships r WHERE r.id = c.\"membershipId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-108/orphans",
+   "id": "R1-108/orphans/reports(createdById)",
    "operation": "R1-108",
    "kind": "orphans",
+   "table": "reports",
+   "columns": [
+    "createdById"
+   ],
    "description": "reports(\"createdById\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"reports\" c WHERE c.\"createdById\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"createdById\")",
    "expect": "zero"
   },
   {
-   "id": "R1-109/orphans",
+   "id": "R1-109/orphans/tenant_domains(tenantId)",
    "operation": "R1-109",
    "kind": "orphans",
+   "table": "tenant_domains",
+   "columns": [
+    "tenantId"
+   ],
    "description": "tenant_domains(\"tenantId\") → tenants: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"tenant_domains\" c WHERE c.\"tenantId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM tenants r WHERE r.id = c.\"tenantId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-110/orphans",
+   "id": "R1-110/orphans/tenant_memberships(tenantId)",
    "operation": "R1-110",
    "kind": "orphans",
+   "table": "tenant_memberships",
+   "columns": [
+    "tenantId"
+   ],
    "description": "tenant_memberships(\"tenantId\") → tenants: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"tenant_memberships\" c WHERE c.\"tenantId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM tenants r WHERE r.id = c.\"tenantId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-111/orphans",
+   "id": "R1-111/orphans/users(createdById)",
    "operation": "R1-111",
    "kind": "orphans",
+   "table": "users",
+   "columns": [
+    "createdById"
+   ],
    "description": "users(\"createdById\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"users\" c WHERE c.\"createdById\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"createdById\")",
    "expect": "zero"
   },
   {
-   "id": "R1-112/orphans",
+   "id": "R1-112/orphans/vehicle_documents(uploadedById)",
    "operation": "R1-112",
    "kind": "orphans",
+   "table": "vehicle_documents",
+   "columns": [
+    "uploadedById"
+   ],
    "description": "vehicle_documents(\"uploadedById\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"vehicle_documents\" c WHERE c.\"uploadedById\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"uploadedById\")",
    "expect": "zero"
   },
   {
-   "id": "R1-113/orphans",
+   "id": "R1-113/orphans/vehicle_documents(vehicleId)",
    "operation": "R1-113",
    "kind": "orphans",
+   "table": "vehicle_documents",
+   "columns": [
+    "vehicleId"
+   ],
    "description": "vehicle_documents(\"vehicleId\") → vehicles: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"vehicle_documents\" c WHERE c.\"vehicleId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM vehicles r WHERE r.id = c.\"vehicleId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-114/orphans",
+   "id": "R1-114/orphans/vehicle_driver_assignments(employeeId)",
    "operation": "R1-114",
    "kind": "orphans",
+   "table": "vehicle_driver_assignments",
+   "columns": [
+    "employeeId"
+   ],
    "description": "vehicle_driver_assignments(\"employeeId\") → employees: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"vehicle_driver_assignments\" c WHERE c.\"employeeId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM employees r WHERE r.id = c.\"employeeId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-115/orphans",
+   "id": "R1-115/orphans/vehicle_driver_assignments(vehicleId)",
    "operation": "R1-115",
    "kind": "orphans",
+   "table": "vehicle_driver_assignments",
+   "columns": [
+    "vehicleId"
+   ],
    "description": "vehicle_driver_assignments(\"vehicleId\") → vehicles: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"vehicle_driver_assignments\" c WHERE c.\"vehicleId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM vehicles r WHERE r.id = c.\"vehicleId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-117/orphans",
+   "id": "R1-117/orphans/workflow_access_users(userId)",
    "operation": "R1-117",
    "kind": "orphans",
+   "table": "workflow_access_users",
+   "columns": [
+    "userId"
+   ],
    "description": "workflow_access_users(\"userId\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"workflow_access_users\" c WHERE c.\"userId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"userId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-118/orphans",
+   "id": "R1-118/orphans/workflow_access_users(workflowId)",
    "operation": "R1-118",
    "kind": "orphans",
+   "table": "workflow_access_users",
+   "columns": [
+    "workflowId"
+   ],
    "description": "workflow_access_users(\"workflowId\") → workflows: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"workflow_access_users\" c WHERE c.\"workflowId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM workflows r WHERE r.id = c.\"workflowId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-119/orphans",
+   "id": "R1-119/orphans/workflow_stage_required_docs(documentTypeId)",
    "operation": "R1-119",
    "kind": "orphans",
+   "table": "workflow_stage_required_docs",
+   "columns": [
+    "documentTypeId"
+   ],
    "description": "workflow_stage_required_docs(\"documentTypeId\") → document_types: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"workflow_stage_required_docs\" c WHERE c.\"documentTypeId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM document_types r WHERE r.id = c.\"documentTypeId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-121/orphans",
+   "id": "R1-121/orphans/workflow_stage_required_docs(stageId)",
    "operation": "R1-121",
    "kind": "orphans",
+   "table": "workflow_stage_required_docs",
+   "columns": [
+    "stageId"
+   ],
    "description": "workflow_stage_required_docs(\"stageId\") → workflow_stages: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"workflow_stage_required_docs\" c WHERE c.\"stageId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM workflow_stages r WHERE r.id = c.\"stageId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-123/orphans",
+   "id": "R1-123/orphans/workflow_stage_users(stageId)",
    "operation": "R1-123",
    "kind": "orphans",
+   "table": "workflow_stage_users",
+   "columns": [
+    "stageId"
+   ],
    "description": "workflow_stage_users(\"stageId\") → workflow_stages: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"workflow_stage_users\" c WHERE c.\"stageId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM workflow_stages r WHERE r.id = c.\"stageId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-124/orphans",
+   "id": "R1-124/orphans/workflow_stage_users(userId)",
    "operation": "R1-124",
    "kind": "orphans",
+   "table": "workflow_stage_users",
+   "columns": [
+    "userId"
+   ],
    "description": "workflow_stage_users(\"userId\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"workflow_stage_users\" c WHERE c.\"userId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"userId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-126/orphans",
+   "id": "R1-126/orphans/workflow_stages(workflowId)",
    "operation": "R1-126",
    "kind": "orphans",
+   "table": "workflow_stages",
+   "columns": [
+    "workflowId"
+   ],
    "description": "workflow_stages(\"workflowId\") → workflows: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"workflow_stages\" c WHERE c.\"workflowId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM workflows r WHERE r.id = c.\"workflowId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-127/orphans",
+   "id": "R1-127/orphans/workflows(createdById)",
    "operation": "R1-127",
    "kind": "orphans",
+   "table": "workflows",
+   "columns": [
+    "createdById"
+   ],
    "description": "workflows(\"createdById\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"workflows\" c WHERE c.\"createdById\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"createdById\")",
    "expect": "zero"
   },
   {
-   "id": "R1-129/orphans",
+   "id": "R1-129/orphans/activation_tokens(userId)",
    "operation": "R1-129",
    "kind": "orphans",
+   "table": "activation_tokens",
+   "columns": [
+    "userId"
+   ],
    "description": "activation_tokens(\"userId\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"activation_tokens\" c WHERE c.\"userId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"userId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-130/orphans",
+   "id": "R1-130/orphans/agency_permission_overrides(agencyId)",
    "operation": "R1-130",
    "kind": "orphans",
+   "table": "agency_permission_overrides",
+   "columns": [
+    "agencyId"
+   ],
    "description": "agency_permission_overrides(\"agencyId\") → agencies: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"agency_permission_overrides\" c WHERE c.\"agencyId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM agencies r WHERE r.id = c.\"agencyId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-131/orphans",
+   "id": "R1-131/orphans/agency_user_permissions(userId)",
    "operation": "R1-131",
    "kind": "orphans",
+   "table": "agency_user_permissions",
+   "columns": [
+    "userId"
+   ],
    "description": "agency_user_permissions(\"userId\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"agency_user_permissions\" c WHERE c.\"userId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"userId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-132/orphans",
+   "id": "R1-132/orphans/applicants(createdById)",
    "operation": "R1-132",
    "kind": "orphans",
+   "table": "applicants",
+   "columns": [
+    "createdById"
+   ],
    "description": "applicants(\"createdById\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"applicants\" c WHERE c.\"createdById\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"createdById\")",
    "expect": "zero"
   },
   {
-   "id": "R1-133/orphans",
+   "id": "R1-133/orphans/attendance_locked_periods(lockedById)",
    "operation": "R1-133",
    "kind": "orphans",
+   "table": "attendance_locked_periods",
+   "columns": [
+    "lockedById"
+   ],
    "description": "attendance_locked_periods(\"lockedById\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"attendance_locked_periods\" c WHERE c.\"lockedById\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"lockedById\")",
    "expect": "zero"
   },
   {
-   "id": "R1-134/orphans",
+   "id": "R1-134/orphans/candidate_delete_requests(candidateId)",
    "operation": "R1-134",
    "kind": "orphans",
+   "table": "candidate_delete_requests",
+   "columns": [
+    "candidateId"
+   ],
    "description": "candidate_delete_requests(\"candidateId\") → applicants: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"candidate_delete_requests\" c WHERE c.\"candidateId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM applicants r WHERE r.id = c.\"candidateId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-135/orphans",
+   "id": "R1-135/orphans/candidate_delete_requests(requestedById)",
    "operation": "R1-135",
    "kind": "orphans",
+   "table": "candidate_delete_requests",
+   "columns": [
+    "requestedById"
+   ],
    "description": "candidate_delete_requests(\"requestedById\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"candidate_delete_requests\" c WHERE c.\"requestedById\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"requestedById\")",
    "expect": "zero"
   },
   {
-   "id": "R1-136/orphans",
+   "id": "R1-136/orphans/candidate_delete_requests(reviewedById)",
    "operation": "R1-136",
    "kind": "orphans",
+   "table": "candidate_delete_requests",
+   "columns": [
+    "reviewedById"
+   ],
    "description": "candidate_delete_requests(\"reviewedById\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"candidate_delete_requests\" c WHERE c.\"reviewedById\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"reviewedById\")",
    "expect": "zero"
   },
   {
-   "id": "R1-137/orphans",
+   "id": "R1-137/orphans/employee_agency_access(agencyId)",
    "operation": "R1-137",
    "kind": "orphans",
+   "table": "employee_agency_access",
+   "columns": [
+    "agencyId"
+   ],
    "description": "employee_agency_access(\"agencyId\") → agencies: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_agency_access\" c WHERE c.\"agencyId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM agencies r WHERE r.id = c.\"agencyId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-138/orphans",
+   "id": "R1-138/orphans/employee_agency_access(employeeId)",
    "operation": "R1-138",
    "kind": "orphans",
+   "table": "employee_agency_access",
+   "columns": [
+    "employeeId"
+   ],
    "description": "employee_agency_access(\"employeeId\") → employees: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_agency_access\" c WHERE c.\"employeeId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM employees r WHERE r.id = c.\"employeeId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-139/orphans",
+   "id": "R1-139/orphans/employee_work_history(approvedById)",
    "operation": "R1-139",
    "kind": "orphans",
+   "table": "employee_work_history",
+   "columns": [
+    "approvedById"
+   ],
    "description": "employee_work_history(\"approvedById\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_work_history\" c WHERE c.\"approvedById\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"approvedById\")",
    "expect": "zero"
   },
   {
-   "id": "R1-140/orphans",
+   "id": "R1-140/orphans/employee_work_history(createdById)",
    "operation": "R1-140",
    "kind": "orphans",
+   "table": "employee_work_history",
+   "columns": [
+    "createdById"
+   ],
    "description": "employee_work_history(\"createdById\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_work_history\" c WHERE c.\"createdById\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"createdById\")",
    "expect": "zero"
   },
   {
-   "id": "R1-141/orphans",
+   "id": "R1-141/orphans/employee_work_history(employeeId)",
    "operation": "R1-141",
    "kind": "orphans",
+   "table": "employee_work_history",
+   "columns": [
+    "employeeId"
+   ],
    "description": "employee_work_history(\"employeeId\") → employees: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_work_history\" c WHERE c.\"employeeId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM employees r WHERE r.id = c.\"employeeId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-142/orphans",
+   "id": "R1-142/orphans/employee_work_history_attachments(uploadedById)",
    "operation": "R1-142",
    "kind": "orphans",
+   "table": "employee_work_history_attachments",
+   "columns": [
+    "uploadedById"
+   ],
    "description": "employee_work_history_attachments(\"uploadedById\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_work_history_attachments\" c WHERE c.\"uploadedById\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"uploadedById\")",
    "expect": "zero"
   },
   {
-   "id": "R1-143/orphans",
+   "id": "R1-143/orphans/employee_work_history_attachments(workHistoryId)",
    "operation": "R1-143",
    "kind": "orphans",
+   "table": "employee_work_history_attachments",
+   "columns": [
+    "workHistoryId"
+   ],
    "description": "employee_work_history_attachments(\"workHistoryId\") → employee_work_history: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_work_history_attachments\" c WHERE c.\"workHistoryId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM employee_work_history r WHERE r.id = c.\"workHistoryId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-144/orphans",
+   "id": "R1-144/orphans/employees(createdById)",
    "operation": "R1-144",
    "kind": "orphans",
+   "table": "employees",
+   "columns": [
+    "createdById"
+   ],
    "description": "employees(\"createdById\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employees\" c WHERE c.\"createdById\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"createdById\")",
    "expect": "zero"
   },
   {
-   "id": "R1-145/orphans",
+   "id": "R1-145/orphans/employees(jobTypeId)",
    "operation": "R1-145",
    "kind": "orphans",
+   "table": "employees",
+   "columns": [
+    "jobTypeId"
+   ],
    "description": "employees(\"jobTypeId\") → job_types: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employees\" c WHERE c.\"jobTypeId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM job_types r WHERE r.id = c.\"jobTypeId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-146/orphans",
+   "id": "R1-146/orphans/financial_record_deductions(financialRecordId)",
    "operation": "R1-146",
    "kind": "orphans",
+   "table": "financial_record_deductions",
+   "columns": [
+    "financialRecordId"
+   ],
    "description": "financial_record_deductions(\"financialRecordId\") → financial_records: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"financial_record_deductions\" c WHERE c.\"financialRecordId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM financial_records r WHERE r.id = c.\"financialRecordId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-147/orphans",
+   "id": "R1-147/orphans/notification_preferences(userId)",
    "operation": "R1-147",
    "kind": "orphans",
+   "table": "notification_preferences",
+   "columns": [
+    "userId"
+   ],
    "description": "notification_preferences(\"userId\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"notification_preferences\" c WHERE c.\"userId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"userId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-148/orphans",
+   "id": "R1-148/orphans/password_reset_tokens(userId)",
    "operation": "R1-148",
    "kind": "orphans",
+   "table": "password_reset_tokens",
+   "columns": [
+    "userId"
+   ],
    "description": "password_reset_tokens(\"userId\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"password_reset_tokens\" c WHERE c.\"userId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"userId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-149/orphans",
+   "id": "R1-149/orphans/profile_note_attachments(noteId)",
    "operation": "R1-149",
    "kind": "orphans",
+   "table": "profile_note_attachments",
+   "columns": [
+    "noteId"
+   ],
    "description": "profile_note_attachments(\"noteId\") → profile_notes: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"profile_note_attachments\" c WHERE c.\"noteId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM profile_notes r WHERE r.id = c.\"noteId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-150/orphans",
+   "id": "R1-150/orphans/profile_notes(createdById)",
    "operation": "R1-150",
    "kind": "orphans",
+   "table": "profile_notes",
+   "columns": [
+    "createdById"
+   ],
    "description": "profile_notes(\"createdById\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"profile_notes\" c WHERE c.\"createdById\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"createdById\")",
    "expect": "zero"
   },
   {
-   "id": "R1-151/orphans",
+   "id": "R1-151/orphans/profile_notes(updatedById)",
    "operation": "R1-151",
    "kind": "orphans",
+   "table": "profile_notes",
+   "columns": [
+    "updatedById"
+   ],
    "description": "profile_notes(\"updatedById\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"profile_notes\" c WHERE c.\"updatedById\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"updatedById\")",
    "expect": "zero"
   },
   {
-   "id": "R1-152/orphans",
+   "id": "R1-152/orphans/report_shares(reportId)",
    "operation": "R1-152",
    "kind": "orphans",
+   "table": "report_shares",
+   "columns": [
+    "reportId"
+   ],
    "description": "report_shares(\"reportId\") → reports: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"report_shares\" c WHERE c.\"reportId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.id = c.\"reportId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-153/orphans",
+   "id": "R1-153/orphans/two_factor_challenges(userId)",
    "operation": "R1-153",
    "kind": "orphans",
+   "table": "two_factor_challenges",
+   "columns": [
+    "userId"
+   ],
    "description": "two_factor_challenges(\"userId\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"two_factor_challenges\" c WHERE c.\"userId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"userId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-154/orphans",
+   "id": "R1-154/orphans/vehicles(agencyId)",
    "operation": "R1-154",
    "kind": "orphans",
+   "table": "vehicles",
+   "columns": [
+    "agencyId"
+   ],
    "description": "vehicles(\"agencyId\") → agencies: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"vehicles\" c WHERE c.\"agencyId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM agencies r WHERE r.id = c.\"agencyId\")",
    "expect": "zero"
   },
   {
-   "id": "R1-155/orphans",
+   "id": "R1-155/orphans/vehicles(createdById)",
    "operation": "R1-155",
    "kind": "orphans",
+   "table": "vehicles",
+   "columns": [
+    "createdById"
+   ],
    "description": "vehicles(\"createdById\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"vehicles\" c WHERE c.\"createdById\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"createdById\")",
    "expect": "zero"
   },
   {
-   "id": "R1-156/orphans",
+   "id": "R1-156/orphans/vehicles(updatedById)",
    "operation": "R1-156",
    "kind": "orphans",
+   "table": "vehicles",
+   "columns": [
+    "updatedById"
+   ],
    "description": "vehicles(\"updatedById\") → users: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"vehicles\" c WHERE c.\"updatedById\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users r WHERE r.id = c.\"updatedById\")",
    "expect": "zero"
   },
   {
-   "id": "R1-168/duplicates",
+   "id": "R1-168/duplicates/saas_phase1_seq_snapshot_tenant_id_prefix_year_month_key",
    "operation": "R1-168",
    "kind": "duplicates",
+   "table": "saas_phase1_seq_snapshot",
+   "columns": [
+    "tenant_id",
+    "prefix",
+    "year",
+    "month"
+   ],
+   "index": "saas_phase1_seq_snapshot_tenant_id_prefix_year_month_key",
    "description": "saas_phase1_seq_snapshot_tenant_id_prefix_year_month_key: duplicate key groups",
    "sql": "SELECT count(*)::bigint AS n FROM (SELECT 1 FROM \"saas_phase1_seq_snapshot\" WHERE tenant_id IS NOT NULL AND prefix IS NOT NULL AND year IS NOT NULL AND month IS NOT NULL GROUP BY tenant_id, prefix, year, month HAVING count(*) > 1) g",
    "expect": "zero"

@@ -45,7 +45,13 @@ export function buildSpec({ observed, baseline, dumpSha256, baselineSha256, serv
   const take = (path, opId) => { if (!byPath.has(path)) throw new Error(`internal: ${path} not a difference`); if (consumed.has(path)) throw new Error(`internal: ${path} consumed twice`); consumed.set(path, opId); };
   let n = 0;
   const op = (kind, table, object, extra) => { const o = { id: `R1-${String(++n).padStart(3, '0')}`, kind, table, object, ...extra }; ops.push(o); if (table) lock.add(table); return o; };
-  const check = (o, kind, description, sql, expect) => checks.push({ id: `${o.id}/${kind}`, operation: o.id, kind, description, sql, expect });
+  // Every check names its subject (table + column(s) or index) and has a unique id
+  // `<operation>/<kind>/<subject>` (doc 99 §6.1): an operation can carry several checks of
+  // one kind (an enum used by two columns; several unique keys; several foreign keys).
+  const check = (o, kind, subject, description, sql, expect) => {
+    const name = subject.index ?? (subject.columns ? `${subject.table}(${subject.columns.join(',')})` : `${subject.table}.${subject.column}`);
+    checks.push({ id: `${o.id}/${kind}/${name}`, operation: o.id, kind, ...subject, description, sql, expect });
+  };
   const parts = (p) => p.split('.');
   const tableOf = (t) => baseline.tables[t];
 
@@ -84,8 +90,11 @@ export function buildSpec({ observed, baseline, dumpSha256, baselineSha256, serv
         if (c.def !== null) o.statements.push(`ALTER TABLE ${qi(c.table)} ALTER COLUMN ${qi(c.column)} DROP DEFAULT`);
         o.statements.push(`ALTER TABLE ${qi(c.table)} ALTER COLUMN ${qi(c.column)} TYPE ${qi(e)} USING ${qi(c.column)}::text::${qi(e)}`);
         if (c.def !== null) o.statements.push(`ALTER TABLE ${qi(c.table)} ALTER COLUMN ${qi(c.column)} SET DEFAULT ${c.def}`);
-        check(o, 'enum-values', `${c.table}.${c.column}: values outside the target labels`, `SELECT count(*)::bigint AS n FROM ${qi(c.table)} WHERE ${qi(c.column)} IS NOT NULL AND ${qi(c.column)}::text NOT IN (${b.map(ql).join(', ')})`, 'zero');
-        check(o, 'rows', `${c.table}.${c.column}: rows per label (sort order of these labels changes)`, `SELECT coalesce(jsonb_object_agg(v, k), '{}'::jsonb) AS n FROM (SELECT ${qi(c.column)}::text AS v, count(*) AS k FROM ${qi(c.table)} GROUP BY 1) s`, 'report');
+        check(o, 'enum-values', { table: c.table, column: c.column }, `${c.table}.${c.column}: values outside the target labels`, `SELECT count(*)::bigint AS n FROM ${qi(c.table)} WHERE ${qi(c.column)} IS NOT NULL AND ${qi(c.column)}::text NOT IN (${b.map(ql).join(', ')})`, 'zero');
+        // Report only. NULL is not a label: counted separately (a JSON key cannot be NULL;
+        // doc 99 §6.1). Empty table → labels {}, nulls 0, total 0.
+        check(o, 'rows', { table: c.table, column: c.column }, `${c.table}.${c.column}: rows per label, NULLs counted separately (sort order of these labels changes)`,
+          `SELECT jsonb_build_object('labels', coalesce(jsonb_object_agg(v, k) FILTER (WHERE v IS NOT NULL), '{}'::jsonb), 'nulls', coalesce(sum(k) FILTER (WHERE v IS NULL), 0)::bigint, 'total', coalesce(sum(k), 0)::bigint) AS n FROM (SELECT ${qi(c.column)}::text AS v, count(*)::bigint AS k FROM ${qi(c.table)} GROUP BY 1) s`, 'report');
       }
       o.statements.push(`DROP TYPE ${qi(old)}`);
     } else throw new Error(`unsupported enum difference ${d.path}: ${JSON.stringify(a)} → ${JSON.stringify(b)}`);
@@ -113,21 +122,21 @@ export function buildSpec({ observed, baseline, dumpSha256, baselineSha256, serv
         const e = unquote(b.type); const labels = baseline.enums[e];
         if (!labels) throw new Error(`target enum ${e} unknown`);
         using = `${qi(c)}::${b.type}`; o.conversion = `text→${e}`;
-        check(o, 'enum-values', `${t}.${c}: values that are not ${e} labels`, `SELECT count(*)::bigint AS n FROM ${qi(t)} WHERE ${qi(c)} IS NOT NULL AND ${qi(c)} NOT IN (${labels.map(ql).join(', ')})`, 'zero');
+        check(o, 'enum-values', { table: t, column: c }, `${t}.${c}: values that are not ${e} labels`, `SELECT count(*)::bigint AS n FROM ${qi(t)} WHERE ${qi(c)} IS NOT NULL AND ${qi(c)} NOT IN (${labels.map(ql).join(', ')})`, 'zero');
       } else throw new Error(`unsupported type change ${d.path}: ${a.type} → ${b.type}`);
       if (a.def !== null) o.statements.push(`${at} DROP DEFAULT`);
       o.statements.push(`${at} TYPE ${b.type} USING ${using}`);
       if (b.def !== null) o.statements.push(`${at} SET DEFAULT ${b.def}`);
       if (sub) {
-        check(o, 'sub-millisecond', `${t}.${c}: values with sub-millisecond digits (truncated to the millisecond; originals archived)`, `SELECT count(*)::bigint AS n FROM ${qi(t)} WHERE ${sub}`, 'report');
-        if (withTimeZone(a.type)) check(o, 'non-finite', `${t}.${c}: ±infinity values (kept as ±infinity)`, `SELECT count(*)::bigint AS n FROM ${qi(t)} WHERE ${qi(c)} IS NOT NULL AND NOT isfinite(${qi(c)})`, 'report');
+        check(o, 'sub-millisecond', { table: t, column: c }, `${t}.${c}: values with sub-millisecond digits (truncated to the millisecond; originals archived)`, `SELECT count(*)::bigint AS n FROM ${qi(t)} WHERE ${sub}`, 'report');
+        if (withTimeZone(a.type)) check(o, 'non-finite', { table: t, column: c }, `${t}.${c}: ±infinity values (kept as ±infinity)`, `SELECT count(*)::bigint AS n FROM ${qi(t)} WHERE ${qi(c)} IS NOT NULL AND NOT isfinite(${qi(c)})`, 'report');
         // Unique keys containing the column must stay unique after truncation.
         for (const [iname, idef] of Object.entries(tableOf(t).indexes)) {
           if (!/^CREATE UNIQUE INDEX/.test(idef)) continue;
           const cols = indexColumns(idef);
           if (!cols || !cols.map(unquote).includes(c)) continue;
           const expr = cols.map((k) => (unquote(k) === c ? `date_trunc('milliseconds', ${withTimeZone(a.type) ? `(${qi(c)} AT TIME ZONE 'UTC')` : qi(c)})` : k));
-          check(o, 'unique-after-truncation', `${iname}: key groups that would collide after truncation`, `SELECT count(*)::bigint AS n FROM (SELECT 1 FROM ${qi(t)} WHERE ${cols.map((k) => `${k} IS NOT NULL`).join(' AND ')} GROUP BY ${expr.join(', ')} HAVING count(*) > 1) g`, 'zero');
+          check(o, 'unique-after-truncation', { table: t, columns: cols.map(unquote), index: iname }, `${iname}: key groups that would collide after truncation`, `SELECT count(*)::bigint AS n FROM (SELECT 1 FROM ${qi(t)} WHERE ${cols.map((k) => `${k} IS NOT NULL`).join(' AND ')} GROUP BY ${expr.join(', ')} HAVING count(*) > 1) g`, 'zero');
         }
         const pk = Object.entries(observed.tables[t].constraints).find(([, v]) => v.startsWith('p:'));
         const key = pk ? /PRIMARY KEY \((.+)\)/.exec(pk[1])[1].split(', ') : null;
@@ -138,7 +147,7 @@ export function buildSpec({ observed, baseline, dumpSha256, baselineSha256, serv
     if (a.type !== b.type && a.def === b.def && a.def !== null) { /* default re-set above */ }
     if (a.notNull !== b.notNull) {
       o.statements.push(`${at} ${b.notNull ? 'SET' : 'DROP'} NOT NULL`);
-      if (b.notNull) check(o, 'nulls', `${t}.${c}: NULL values (SET NOT NULL refuses; no backfill is performed)`, `SELECT count(*)::bigint AS n FROM ${qi(t)} WHERE ${qi(c)} IS NULL`, 'zero');
+      if (b.notNull) check(o, 'nulls', { table: t, column: c }, `${t}.${c}: NULL values (SET NOT NULL refuses; no backfill is performed)`, `SELECT count(*)::bigint AS n FROM ${qi(t)} WHERE ${qi(c)} IS NULL`, 'zero');
     }
     if (a.def !== b.def) o.defaultChange = { before: a.def, after: b.def };
     if (a.notNull !== b.notNull) o.nullabilityChange = { before: a.notNull ? 'NOT NULL' : 'NULL', after: b.notNull ? 'NOT NULL' : 'NULL' };
@@ -151,7 +160,7 @@ export function buildSpec({ observed, baseline, dumpSha256, baselineSha256, serv
   const extraCon = (t) => conDiffs.filter((x) => parts(x.path)[1] === t && x.a && !x.b && !consumed.has(x.path));
   const orphanCheck = (o, t, def) => {
     const fk = parseForeignKey(def);
-    check(o, 'orphans', `${t}(${fk.columns.join(', ')}) → ${fk.refTable}: rows referencing a missing row (no cleanup is performed)`,
+    check(o, 'orphans', { table: t, columns: fk.columns.map(unquote) }, `${t}(${fk.columns.join(', ')}) → ${fk.refTable}: rows referencing a missing row (no cleanup is performed)`,
       `SELECT count(*)::bigint AS n FROM ${qi(t)} c WHERE ${fk.columns.map((k) => `c.${k} IS NOT NULL`).join(' AND ')} AND NOT EXISTS (SELECT 1 FROM ${fk.refTable} r WHERE ${fk.columns.map((k, i) => `r.${fk.refColumns[i]} = c.${k}`).join(' AND ')})`, 'zero');
   };
   for (const d of conDiffs.filter((x) => !x.a && x.b)) {
@@ -211,7 +220,7 @@ export function buildSpec({ observed, baseline, dumpSha256, baselineSha256, serv
       if (/^CREATE UNIQUE INDEX/.test(d.b)) {
         const cols = indexColumns(d.b);
         if (!cols) throw new Error(`unique index with expressions not supported: ${d.path}`);
-        check(o, 'duplicates', `${name}: duplicate key groups`, `SELECT count(*)::bigint AS n FROM (SELECT 1 FROM ${qi(t)} WHERE ${cols.map((k) => `${k} IS NOT NULL`).join(' AND ')} GROUP BY ${cols.join(', ')} HAVING count(*) > 1) g`, 'zero');
+        check(o, 'duplicates', { table: t, columns: cols.map(unquote), index: name }, `${name}: duplicate key groups`, `SELECT count(*)::bigint AS n FROM (SELECT 1 FROM ${qi(t)} WHERE ${cols.map((k) => `${k} IS NOT NULL`).join(' AND ')} GROUP BY ${cols.join(', ')} HAVING count(*) > 1) g`, 'zero');
       }
     }
   }
@@ -225,6 +234,8 @@ export function buildSpec({ observed, baseline, dumpSha256, baselineSha256, serv
     retained.push({ path: d.path, observed: d.a, afterPath: renamedExtras.get(d.path) ?? d.path });
   }
   for (const o of ops) if (!o.statements?.length) throw new Error(`op without statements ${o.id}`);
+  const dupIds = checks.map((k) => k.id).filter((id, i, a) => a.indexOf(id) !== i);
+  if (dupIds.length) throw new Error(`duplicate check ids: ${[...new Set(dupIds)].join(', ')}`);
 
   const differencesBefore = diffs.map((d) => ({ path: d.path, observed: d.a, baseline: d.b, disposition: consumed.get(d.path) ?? 'RETAINED' }));
   const differencesAfter = retained.map((r) => ({ path: r.afterPath, live: r.observed, baseline: null })).sort((x, y) => (x.path < y.path ? -1 : 1));

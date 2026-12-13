@@ -44,7 +44,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkEnvironmentStatic, Refusal } from '../saas/migrate/guarded-executor.mjs';
 import { readCatalog } from './lib/catalog.mjs';
-import { schemaDiff, canonicalJson, sha256, qi } from './lib/reconciliation.mjs';
+import { schemaDiff, canonicalJson, sha256, qi, safeError } from './lib/reconciliation.mjs';
 import { BACKEND, HISTORICAL_MIGRATIONS, RELEASE_MIGRATIONS, verifyManifest } from './release-manifest.mjs';
 import { checkRelease, historyState, classifyHistory, RELEASE_LOCK } from './release-migrate.mjs';
 
@@ -61,6 +61,11 @@ export function loadSpec(path = SPEC_PATH) {
   const baselineRaw = readFileSync(BASELINE_PATH, 'utf8');
   if (spec.kind !== 'tempworks-production-schema-reconciliation' || spec.version !== 1) throw new Refusal('SPEC_INVALID', { path });
   if (sha256(baselineRaw) !== spec.source.baselineCatalogSha256) throw new Refusal('SPEC_BASELINE_MISMATCH', { note: 'the spec was derived from another baseline catalog' });
+  // Every check and operation must be identifiable without ambiguity (doc 99 §6.1).
+  const dup = (ids) => [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))];
+  const dupChecks = dup(spec.checks.map((k) => k.id)); const dupOps = dup(spec.operations.map((o) => o.id));
+  const unnamed = spec.checks.filter((k) => !k.table || !(k.column || k.columns?.length)).map((k) => k.id);
+  if (dupChecks.length || dupOps.length || unnamed.length) throw new Refusal('SPEC_INVALID', { duplicateCheckIds: dupChecks, duplicateOperationIds: dupOps, checksWithoutSubject: unnamed });
   return { spec, specSha256: sha256(raw), baseline: JSON.parse(baselineRaw) };
 }
 
@@ -120,10 +125,14 @@ export async function computePlan(c, { spec, specSha256, baseline }, { database 
   if (rec.state === 'RECONCILED') return { plan, recognition: rec, planSha256: null };
   const checks = []; const blockers = [];
   for (const k of spec.checks) {
-    const v = (await c.query(k.sql)).rows[0].n;
+    // A failing check query refuses the whole plan and names the check; no row value is
+    // reported (doc 99 §6.1). In apply this runs inside the transaction, which rolls back.
+    let v;
+    try { v = (await c.query(k.sql)).rows[0].n; }
+    catch (e) { throw new Refusal('CHECK_FAILED', { check: k.id, kind: k.kind, operation: k.operation, table: k.table, column: k.column ?? null, columns: k.columns ?? null, error: safeError(e) }); }
     const value = typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v;
     checks.push({ id: k.id, kind: k.kind, expect: k.expect, value });
-    if (k.expect === 'zero' && value !== 0) blockers.push({ id: k.id, description: k.description, value });
+    if (k.expect === 'zero' && value !== 0) blockers.push({ id: k.id, table: k.table, column: k.column ?? null, columns: k.columns ?? null, description: k.description, value });
   }
   plan.checks = checks; plan.blockers = blockers; plan.rowCounts = await rowCounts(c);
   plan.precision = Object.fromEntries(checks.filter((k) => k.kind === 'sub-millisecond').map((k) => [k.id.split('/')[0], k.value]));
@@ -205,7 +214,7 @@ export async function apply(o) {
         try {
           await c.query(st.sql);
           if (o.selftest === RECONCILE_SELFTEST && o.testHooks?.afterStatement) await o.testHooks.afterStatement(i, c);
-        } catch (e) { throw new Refusal('STATEMENT_FAILED', { index: i, op: st.op, sql: st.sql, error: String(e.message).slice(0, 300) }); }
+        } catch (e) { throw new Refusal('STATEMENT_FAILED', { index: i, op: st.op, sql: st.sql, error: safeError(e) }); }
       }
       step('EXECUTE', { ok: true, statements: stmts.length });
       // Postconditions.
@@ -325,7 +334,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
       if (command === 'fingerprint') { if (!arg('out')) usage(); result = await fingerprint(common); }
     }
   } catch (e) {
-    result = { outcome: 'REFUSED', refusal: e instanceof Refusal ? { code: e.code, detail: e.detail } : { code: 'INTERNAL_ERROR', detail: { message: String(e?.message ?? e).slice(0, 400) } } };
+    result = { outcome: 'REFUSED', refusal: e instanceof Refusal ? { code: e.code, detail: e.detail } : { code: 'INTERNAL_ERROR', detail: safeError(e) } };
     code = 1;
   }
   const file = arg('out') ?? arg('evidence');

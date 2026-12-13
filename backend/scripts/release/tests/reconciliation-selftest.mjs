@@ -20,11 +20,12 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { readCatalog } from '../lib/catalog.mjs';
-import { parseColumn, parseForeignKey, qi, ql, unquote } from '../lib/reconciliation.mjs';
+import { parseColumn, parseForeignKey, qi, ql, safeError, unquote } from '../lib/reconciliation.mjs';
 import { BACKEND, HISTORICAL_MIGRATIONS, migrationChecksum } from '../release-manifest.mjs';
 import { run as releaseRun, FIXTURE_BUILD, RELEASE_LOCK } from '../release-migrate.mjs';
 import * as R from '../reconcile-production-schema.mjs';
@@ -197,6 +198,28 @@ export async function seed(c, spec, baseline) {
   return { failures, rows: Object.values(counts).reduce((a, b) => a + b, 0), tablesSeeded: Object.values(counts).filter((n) => n > 0).length, tables: order.length, infinity: inf.rowCount };
 }
 
+// ── nullable enum columns (doc 99 §6.1) ─────────────────────────────────────
+// The confirmed production distribution of attendance_records.interruptionStatus:
+// 4,919 rows, 4,911 NULL, 8 non-NULL. Reproduced with synthetic rows (copies of a
+// seeded row with new ids and dates); no NULL is replaced by a status.
+export const PRODUCTION_DISTRIBUTION = { total: 4919, nulls: 4911, nonNull: 8 };
+async function productionDistribution(c) {
+  const cols = (await c.query(`SELECT attname FROM pg_attribute WHERE attrelid = 'public.attendance_records'::regclass AND attnum > 0 AND NOT attisdropped ORDER BY attnum`)).rows.map((r) => r.attname);
+  const n0 = (await c.query(`SELECT count(*)::int AS n, count("interruptionStatus")::int AS k FROM attendance_records`)).rows[0];
+  const extra = PRODUCTION_DISTRIBUTION.total - n0.n; const nonNullExtra = PRODUCTION_DISTRIBUTION.nonNull - n0.k;
+  if (extra < 0 || nonNullExtra < 0 || nonNullExtra > extra) throw new Error(`unexpected seed for attendance_records: ${JSON.stringify(n0)}`);
+  const sel = cols.map((k) => (k === 'id' ? `'r1st-att-' || g` : k === 'date' ? `r0.date + 20000 + g` : k === 'interruptionStatus' ? `CASE WHEN g <= ${nonNullExtra} THEN r0."interruptionStatus" END` : `r0.${qi(k)}`));
+  await c.query(`INSERT INTO attendance_records (${cols.map(qi).join(', ')}) SELECT ${sel.join(', ')} FROM (SELECT * FROM attendance_records WHERE "interruptionStatus" IS NOT NULL ORDER BY id LIMIT 1) r0, generate_series(1, ${extra}) g`);
+  return (await c.query(`SELECT count(*)::int AS total, (count(*) - count("interruptionStatus"))::int AS nulls, count("interruptionStatus")::int AS "nonNull" FROM attendance_records`)).rows[0];
+}
+// The pre-correction query of the `rows` checks (spec sha256 882d05f3…): kept only to
+// prove that the regression scenarios detect the defect.
+const legacyRowsSql = (t, col) => `SELECT coalesce(jsonb_object_agg(v, k), '{}'::jsonb) AS n FROM (SELECT ${qi(col)}::text AS v, count(*) AS k FROM ${qi(t)} GROUP BY 1) s`;
+// value: null = NULL row; distribution → expected report.
+const expectedRows = (values) => { const labels = {}; let nulls = 0; for (const v of values) { if (v === null) nulls++; else labels[v] = (labels[v] ?? 0) + 1; } return { labels, nulls, total: values.length }; };
+const sortObj = (o) => Object.fromEntries(Object.entries(o ?? {}).sort(([x], [y]) => (x < y ? -1 : 1)));
+const sameJson = (got, want) => !!got && typeof got.labels === 'object' && JSON.stringify(sortObj(got.labels)) === JSON.stringify(sortObj(want.labels)) && Number(got.nulls) === want.nulls && Number(got.total) === want.total && Object.keys(got).sort().join() === 'labels,nulls,total';
+
 // ── scenarios ───────────────────────────────────────────────────────────────
 async function main() {
   const source = arg('source') ?? 'drift';
@@ -222,6 +245,9 @@ async function main() {
   const sd = await withDb(TPL, (c) => seed(c, S.spec, S.baseline));
   evidence.notes.seed = sd;
   check('F-4', 'synthetic rows seeded into every table', sd.failures.length === 0 && sd.tablesSeeded === sd.tables, { failures: sd.failures.slice(0, 10), seeded: sd.tablesSeeded, tables: sd.tables });
+  const dist = await withDb(TPL, (c) => productionDistribution(c));
+  evidence.notes.productionDistribution = dist;
+  check('F-6', 'attendance_records.interruptionStatus has the confirmed production distribution (4,919 rows: 4,911 NULL, 8 non-NULL)', dist.total === PRODUCTION_DISTRIBUTION.total && dist.nulls === PRODUCTION_DISTRIBUTION.nulls && dist.nonNull === PRODUCTION_DISTRIBUTION.nonNull, dist);
   check('F-5', 'fixture still in the BEFORE state after seeding', (await stateOf(TPL)) === 'BEFORE');
 
   // P: positive path.
@@ -231,6 +257,11 @@ async function main() {
   const pl = await R.plan({ ...ST, url });
   evidence.notes.plan = { outcome: pl.outcome, planSha256: pl.planSha256, precision: Object.fromEntries(Object.entries(pl.plan.precision).filter(([, n]) => n > 0)), blockers: pl.plan.blockers };
   check('P-1', 'plan: PLANNED, no blocking data check', pl.outcome === 'PLANNED' && pl.plan.blockers.length === 0, { blockers: pl.plan.blockers });
+  const rowsIs = pl.plan?.checks?.find((k) => k.id === 'R1-001/rows/attendance_records.interruptionStatus')?.value;
+  evidence.notes.interruptionStatusRows = rowsIs ?? null;
+  check('P-1b', 'plan reports attendance_records.interruptionStatus as 8 labelled rows + 4,911 NULL (NULL counted separately, not as a label)', rowsIs && Number(rowsIs.nulls) === 4911 && Number(rowsIs.total) === 4919 && Object.values(rowsIs.labels).reduce((a, b) => a + b, 0) === 8 && !('null' in rowsIs.labels), { value: rowsIs });
+  const ids = S.spec.checks.map((k) => k.id);
+  check('P-1c', 'every data check has a unique id and names its table and column(s); the plan reports each id once', new Set(ids).size === ids.length && S.spec.checks.every((k) => k.table && (k.column || k.columns?.length)) && pl.plan.checks.length === ids.length && new Set(pl.plan.checks.map((k) => k.id)).size === ids.length, { checks: ids.length });
   const subMs = Object.values(pl.plan.precision).reduce((a, b) => a + b, 0);
   check('P-2', 'plan reports the sub-millisecond values that will be archived', subMs > 0, { subMs });
   const ap = await tryRun(() => R.apply({ ...ST, url, approve: pl.planSha256 }));
@@ -285,6 +316,87 @@ async function main() {
   check('P-15', 'after the 14 migrations: every table except system_settings identical; every pre-existing system_settings row kept unchanged (only missing keys added)', cmp3.outcome === 'IDENTICAL' && kept && settingsAfter.length >= settingsBefore.length, { blocking: cmp3.differences.filter((d) => !d.allowed).slice(0, 10), added: settingsAfter.length - settingsBefore.length });
   const apAfter = await tryRun(() => R.apply({ ...ST, url, approve: pl.planSha256 }));
   check('NC-10b', 'apply after the release migrations → refused (RELEASE_MIGRATIONS_ALREADY_APPLIED)', apAfter.refusal?.code === 'RELEASE_MIGRATIONS_ALREADY_APPLIED', { got: apAfter.refusal?.code ?? apAfter.outcome });
+
+  // Q: nullable enum columns and NULL handling of every check (doc 99 §6.1).
+  const rowChecks = S.spec.checks.filter((k) => k.kind === 'rows');
+  const Q = `${PREFIX}q_rows`; await createDb(Q, null);
+  const scenarios = (L) => ({
+    'Q-1 empty table': [],
+    'Q-2 all values NULL': Array(5).fill(null),
+    'Q-3 mixed NULL and non-NULL': [L[0], L[0], L[1], null, null, null],
+    'Q-4 all values non-NULL': [L[0], L[0], L[1]],
+    'Q-5 confirmed production distribution (4,911 NULL + 8 non-NULL)': [...Array(5).fill(L[0]), ...Array(3).fill(L[1]), ...Array(4911).fill(null)],
+  });
+  const runRows = async (k, values, sqlOf) => withDb(Q, async (c) => {
+    const op = S.spec.operations.find((o) => o.id === k.operation);
+    const schema = `q_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
+    await c.query(`CREATE SCHEMA ${qi(schema)}`);
+    try {
+      await c.query(`CREATE TYPE ${qi(schema)}.${qi(op.object)} AS ENUM (${op.before.map(ql).join(', ')})`);
+      await c.query(`CREATE TABLE ${qi(schema)}.${qi(k.table)} (${qi(k.column)} ${qi(schema)}.${qi(op.object)})`);
+      if (values.length) await c.query(`INSERT INTO ${qi(schema)}.${qi(k.table)} (${qi(k.column)}) SELECT (v)::${qi(schema)}.${qi(op.object)} FROM unnest($1::text[]) v`, [values]);
+      await c.query(`SET search_path = ${qi(schema)}`);
+      try { return { value: (await c.query(sqlOf(k))).rows[0].n }; } catch (e) { return { error: safeError(e) }; }
+    } finally { await c.query('RESET search_path'); await c.query(`DROP SCHEMA ${qi(schema)} CASCADE`); }
+  });
+  const qNotes = {};
+  for (const name of Object.keys(scenarios(['A', 'B']))) {
+    const res = [];
+    for (const k of rowChecks) {
+      const op = S.spec.operations.find((o) => o.id === k.operation);
+      const values = scenarios(op.before)[name];
+      const got = await runRows(k, values, (x) => x.sql);
+      const want = expectedRows(values);
+      res.push({ check: k.id, ok: !got.error && sameJson(got.value, want), got: got.error ?? { nulls: got.value?.nulls, total: got.value?.total, labels: got.value?.labels }, want });
+    }
+    qNotes[name] = res.map((r) => ({ check: r.check, ok: r.ok, got: r.got }));
+    check(name.split(' ')[0], `rows checks, ${name.slice(4)}: labels counted per label, NULLs counted separately, total = all rows (${rowChecks.length} checks)`, res.length === rowChecks.length && res.every((r) => r.ok), { failed: res.filter((r) => !r.ok).slice(0, 3) });
+  }
+  evidence.notes.rowsChecks = qNotes;
+  { // The regression scenarios detect the defect: the pre-correction query fails exactly as reported.
+    const k = rowChecks.find((x) => x.column === 'interruptionStatus'); const op = S.spec.operations.find((o) => o.id === k.operation);
+    const mixed = await runRows(k, scenarios(op.before)['Q-5 confirmed production distribution (4,911 NULL + 8 non-NULL)'], (x) => legacyRowsSql(x.table, x.column));
+    const nonNull = await runRows(k, scenarios(op.before)['Q-4 all values non-NULL'], (x) => legacyRowsSql(x.table, x.column));
+    check('Q-6', 'control: the pre-correction query fails on the production distribution ("field name must not be null") and passes when no value is NULL (why the earlier fixture missed it)', /field name must not be null/.test(mixed.error?.message ?? '') && !nonNull.error, { mixed: mixed.error, nonNull: nonNull.error ?? 'ok' });
+  }
+  { // Every check of the spec on empty tables (the unseeded fixture).
+    const p = await tryRun(() => R.plan({ ...ST, url: dbUrl(`${PREFIX}unreconciled`) }));
+    check('Q-7', 'every data check runs on empty tables: plan PLANNED, no NULL result', p.outcome === 'PLANNED' && p.plan.checks.length === S.spec.checks.length && p.plan.checks.every((k) => k.value !== null && k.value !== undefined), { outcome: p.outcome, refusal: p.refusal });
+  }
+  { // Every check with every nullable column NULL (where the table's own constraints allow it).
+    const db = `${PREFIX}q_nulls`; await createDb(db, TPL);
+    const nulled = await withDb(db, async (c) => {
+      const cols = (await c.query(`SELECT c.relname AS t, a.attname AS col FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND c.relname <> '_prisma_migrations' AND a.attnum > 0 AND NOT a.attisdropped AND NOT a.attnotnull ORDER BY 1, 2`)).rows;
+      let ok = 0; let refused = 0;
+      await c.query('BEGIN');
+      for (const { t, col } of cols) { await c.query('SAVEPOINT s'); try { await c.query(`UPDATE ${qi(t)} SET ${qi(col)} = NULL WHERE ${qi(col)} IS NOT NULL`); await c.query('RELEASE SAVEPOINT s'); ok++; } catch { await c.query('ROLLBACK TO SAVEPOINT s'); refused++; } }
+      await c.query('COMMIT');
+      return { columns: cols.length, nulled: ok, refusedByConstraints: refused };
+    });
+    const p = await tryRun(() => R.plan({ ...ST, url: dbUrl(db) }));
+    // Every rows report is consistent (labels + NULLs = total); the nullable interruptionStatus is now all NULL.
+    const rowsVals = (p.plan?.checks ?? []).filter((k) => k.kind === 'rows');
+    const rowsAllNull = rowsVals.length === 3 && rowsVals.every((k) => Object.keys(k.value).sort().join() === 'labels,nulls,total' && Object.values(k.value.labels).reduce((a, b) => a + b, 0) + Number(k.value.nulls) === Number(k.value.total))
+      && rowsVals.filter((k) => k.id.endsWith('.interruptionStatus')).every((k) => Number(k.value.nulls) === Number(k.value.total) && Object.keys(k.value.labels).length === 0);
+    evidence.notes.allNullable = { ...nulled, outcome: p.outcome, blockers: p.plan?.blockers?.map((b) => b.id), rows: Object.fromEntries(rowsVals.map((k) => [k.id, k.value])) };
+    check('Q-8', 'every data check runs with every nullable column NULL: plan PLANNED or BLOCKED (never refused), no NULL result; label counts + NULLs = total; interruptionStatus reported as NULLs only', (p.outcome === 'PLANNED' || p.outcome === 'BLOCKED') && p.plan.checks.every((k) => k.value !== null && k.value !== undefined) && rowsAllNull, evidence.notes.allNullable);
+  }
+  { // Diagnostics: a failing check is refused as CHECK_FAILED naming the check, table and column, without row values.
+    const k = rowChecks.find((x) => x.column === 'interruptionStatus');
+    const broken = { ...S, spec: { ...S.spec, checks: S.spec.checks.map((x) => (x.id === k.id ? { ...x, sql: legacyRowsSql(x.table, x.column) } : x)) } };
+    const r = await withDb(TPL, async (c) => { await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY'); try { await R.computePlan(c, broken, { database: TPL }); return { outcome: 'NO_ERROR' }; } catch (e) { return { code: e.code, detail: e.detail }; } finally { await c.query('ROLLBACK'); } });
+    const text = JSON.stringify(r);
+    check('Q-9', 'diagnostics: a failing check query → CHECK_FAILED with check id, kind, operation, table, column and SQLSTATE; no row value in the refusal', r.code === 'CHECK_FAILED' && r.detail.check === k.id && r.detail.table === 'attendance_records' && r.detail.column === 'interruptionStatus' && r.detail.operation === k.operation && /^[0-9A-Z]{5}$/.test(r.detail.error?.sqlstate ?? '') && !/r1st-|"[^"…]+"|'[^'…]+'/.test(r.detail.error?.message ?? '') && !/r1st-/.test(text), r);
+    const red = safeError(Object.assign(new Error('invalid input value for enum "AttendanceStatus": "PERSONAL-VALUE"'), { code: '22P02' }));
+    check('Q-10', 'error messages are redacted: quoted fragments (which can hold row values) are never printed', red.sqlstate === '22P02' && !/PERSONAL-VALUE/.test(red.message), red);
+  }
+  { // A spec with a duplicated check id is refused before any connection.
+    const tmp = join(tmpdir(), `r1-spec-${randomUUID()}.json`);
+    const dupSpec = { ...S.spec, checks: [...S.spec.checks, S.spec.checks[0]] };
+    writeFileSync(tmp, JSON.stringify(dupSpec));
+    let code = null; let detail = null; try { R.loadSpec(tmp); } catch (e) { code = e.code; detail = e.detail; } finally { rmSync(tmp, { force: true }); }
+    check('Q-11', 'a spec with duplicate check ids is refused (SPEC_INVALID)', code === 'SPEC_INVALID' && detail?.duplicateCheckIds?.includes(S.spec.checks[0].id), { code, detail });
+  }
 
   // Negative controls.
   const nc = async (id, name, mutate, expectPlan, expectApply, { approveFrom = 'plan', hooks } = {}) => {

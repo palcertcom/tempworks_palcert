@@ -56,3 +56,15 @@ export const unquote = (c) => (c.startsWith('"') ? c.slice(1, -1).replace(/""/g,
 
 export const TIMESTAMP_TYPES = new Set(['timestamp without time zone', 'timestamp(3) without time zone', 'timestamp with time zone', 'timestamp(3) with time zone', 'timestamp(6) without time zone', 'timestamp(6) with time zone']);
 export const withTimeZone = (t) => / with time zone$/.test(t);
+
+/**
+ * A database error reduced to what is safe to print and store as evidence (doc 99 §6.1):
+ * the SQLSTATE and the message with every quoted fragment replaced, because PostgreSQL
+ * quotes offending values there (e.g. `invalid input value for enum …: "x"`). The
+ * error's DETAIL (which can contain key values) is never included. The subject of the
+ * failure (check id, table, column, statement) is reported separately by the caller.
+ */
+export function safeError(e) {
+  const message = String(e?.message ?? e).replace(/"(?:[^"]|"")*"/g, '"…"').replace(/'(?:[^']|'')*'/g, "'…'").slice(0, 300);
+  return e?.code && /^[0-9A-Z]{5}$/.test(e.code) ? { sqlstate: e.code, message } : { message };
+}
