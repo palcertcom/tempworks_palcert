@@ -91,9 +91,10 @@ async function seed() {
 
     // Workflow orphans (F-6): a candidate assignment + progress, an employee assignment.
     await asNotValid('candidate_workflow_assignments', 'candidate_workflow_assignments_candidateId_fkey', async () => {
-      S.CWA = await cloneRow('candidate_workflow_assignments', ids.ASG_A_FREE, { id: p2id('D100_CWA'), candidateId: S.MISSING_C1 });
+      S.CWA = await cloneRow('candidate_workflow_assignments', ids.ASG_A_FREE, { id: p2id('D100_CWA'), candidateId: S.MISSING_C1, workflowId: ids.WF_A_FREE, status: 'ACTIVE', completedAt: null, tenantId: ids.T_A });
     });
-    S.CSP = await cloneRow('candidate_stage_progress', ids.ASG_A_FREE_P1, { id: p2id('D100_CSP'), assignmentId: S.CWA });
+    // State pinned: the source row may have been advanced or completed by earlier files of the suite.
+    S.CSP = await cloneRow('candidate_stage_progress', ids.ASG_A_FREE_P1, { id: p2id('D100_CSP'), assignmentId: S.CWA, stageId: ids.WF_A_FREE_S1, status: 'ACTIVE', completedAt: null, updatedAt: new Date() });
     created.cwa.push(S.CWA); created.csp.push(S.CSP);
     await asNotValid('employee_workflow_assignments', 'employee_workflow_assignments_employeeId_fkey', async () => {
       await q(`INSERT INTO employee_workflow_assignments (id, "employeeId", "workflowId", "currentStageId", status, "tenantId")

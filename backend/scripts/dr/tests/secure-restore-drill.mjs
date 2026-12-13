@@ -350,7 +350,14 @@ COMMIT;`);
   const digest = (db, base, to) => Object.fromEntries(tables.map((t) => [t, psql(db, `SELECT count(*)||':'||coalesce(md5(string_agg(replace(x::text, '${base}', '${to}'), '|' ORDER BY replace(x::text, '${base}', '${to}'))),'-') FROM "${t}" x`)]));
   const srcDigest = digest('drill_src', SRC_BASE, REC_BASE);
   const fkCount = (db) => psql(db, "SELECT count(*) FILTER (WHERE contype='f')||'/'||count(*) FILTER (WHERE contype='f' AND NOT convalidated) FROM pg_constraint c JOIN pg_namespace n ON n.oid=c.connamespace WHERE n.nspname='public'");
+  // Doc 100 (F-11): a foreign key may be NOT VALID only as an approved
+  // historical exception (prisma/release/fk-validation-exceptions.json); the
+  // restore must keep exactly the source's unvalidated set and each one's
+  // exception record (constraint comment), byte for byte.
+  const notValid = (db) => psql(db, "SELECT coalesce(string_agg(c.conname || '=' || md5(coalesce(obj_description(c.oid, 'pg_constraint'), '')), ',' ORDER BY c.conname), '') FROM pg_constraint c JOIN pg_namespace n ON n.oid=c.connamespace WHERE n.nspname='public' AND c.contype='f' AND NOT c.convalidated");
+  const approvedExceptions = new Set(JSON.parse(readFileSync(join(BACKEND, 'prisma', 'release', 'fk-validation-exceptions.json'), 'utf8')).exceptions.map((x) => x.constraint));
   const srcFk = fkCount('drill_src');
+  const srcNotValid = notValid('drill_src');
   const srcObj = {}; for (const k of srcKeys) srcObj[k] = sha(await getBytes(S3, 'src-uploads', k));
   // C11 reference: taken after the source application booted on the
   // customized copy and was stopped.
@@ -413,8 +420,11 @@ COMMIT;`);
   const recDigest = digest('drill_rec', REC_BASE, REC_BASE);
   const diffs = tables.filter((t) => srcDigest[t] !== recDigest[t]);
   const recFk = fkCount('drill_rec');
-  check('C1', 'database rows and relationships preserved', diffs.length === 0 && srcFk === recFk && recFk.endsWith('/0'),
-    { tablesCompared: tables.length, tablesDiffering: diffs, foreignKeys: { source: srcFk, restored: recFk } });
+  const recNotValid = notValid('drill_rec');
+  const pendingNames = recNotValid ? recNotValid.split(',').map((x) => x.split('=')[0]) : [];
+  check('C1', 'database rows and relationships preserved (unvalidated foreign keys: exactly the source\'s, approved exceptions only, records intact)',
+    diffs.length === 0 && srcFk === recFk && recNotValid === srcNotValid && pendingNames.every((n) => approvedExceptions.has(n)) && recFk.endsWith(`/${pendingNames.length}`),
+    { tablesCompared: tables.length, tablesDiffering: diffs, foreignKeys: { source: srcFk, restored: recFk }, pendingValidation: { count: pendingNames.length, constraints: pendingNames, recordsIdentical: recNotValid === srcNotValid } });
 
   // C2
   const recKeys = await listAll(S3, 'rec-uploads');
