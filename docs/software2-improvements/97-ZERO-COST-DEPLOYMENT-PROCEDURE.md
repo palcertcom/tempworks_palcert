@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | **For review. Nothing provisioned, merged or deployed.** Steps marked **[AP-n]** need that approval (`96` §3; AP-1 is now "repurpose the backend component during the window"). |
-| Release | RC `b73df95a30ca579df47f218d8dd901dcfe1adaee` (`99`; the schema reconciliation R1 runs on the restored local copy before the 14 migrations, `96` D-2b / C-6b). Previous candidate: `81878e72922d1b25086b2ed7a0e113d0e5489ab8` (`98`). Compared with the previously approved `1ea5ed18c36c9c74b25498e0e597a69f5799cfe4`, its non-docs changes are two security-test fixture dates and the `unzipper` 0.12.5 dependency override (GHSA-2756-j7rr-9464); application, migrations, policies and tools are identical. Later commits add documentation only. |
+| Release | RC **`8a130bc51a9e313abdc603863d455528ae0f158b`** (`100`: approved historical-orphan handling; `upgrade` / `verify` need `--expect-pending-validation=6` and report `OK_PENDING_VALIDATION`, `96` D-4 / C-7; the F-7 freeze ships inactive). Before it: RC `b73df95a30ca579df47f218d8dd901dcfe1adaee` (`99`; the schema reconciliation R1 runs on the restored local copy before the 14 migrations, `96` D-2b / C-6b). Previous candidate: `81878e72922d1b25086b2ed7a0e113d0e5489ab8` (`98`). Compared with the previously approved `1ea5ed18c36c9c74b25498e0e597a69f5799cfe4`, its non-docs changes are two security-test fixture dates and the `unzipper` 0.12.5 dependency override (GHSA-2756-j7rr-9464); application, migrations, policies and tools are identical. Later commits add documentation only. |
 | Constraint | **No billable resource:** no droplet, worker, job, cluster or paid resize. `tempworks_r1` is a database **inside the existing cluster**: no charge, and under 1 GiB of the 10 GiB disk (7 – 8 % used). |
 | Supersedes | `96` §1 (the separate worker app). Every command block and rule of `96` that is not changed here still applies. |
 
@@ -99,7 +99,8 @@ Save. Do not touch the other components or the env vars.
 | C-3 / C-5 | no application session; write counter frozen |
 | C-4 | T0 package |
 | C-6 | local restore; digest equal |
-| C-7 | the 14 migrations: `status` → `upgrade` → `verify` |
+| C-6b | R1 schema reconciliation (`99` §8), including the doc 100 orphan re-plan gate: the six exceptions must equal the approved dry-run plan (`96` C-6b); any increase or changed set: **stop** for review |
+| C-7 | the 14 migrations: `status` → `upgrade` → `verify`, the last two with `--expect-pending-validation=6` (`96` C-7; outcome `OK_PENDING_VALIDATION`) |
 | C-8 | approved permission sets. Show the K5 query and the drafted digests; decide K5 now. |
 | C-9 | companies without an administrator: each needs a decision now, or **stop** |
 | C-10 | U1 package |

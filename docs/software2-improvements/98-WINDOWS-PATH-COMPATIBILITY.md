@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Superseded RC | The release candidate is now `b73df95a30ca579df47f218d8dd901dcfe1adaee` (`99`: production schema reconciliation R1, release tooling only). The Windows checkout procedure below is unchanged; use that SHA (`99` §8.1). |
+| Superseded RC | The release candidate is now `8a130bc51a9e313abdc603863d455528ae0f158b` (`100`: approved historical-orphan handling; before it `b73df95a30ca579df47f218d8dd901dcfe1adaee`, `99`: production schema reconciliation R1). The Windows checkout procedure below is unchanged; use that SHA (`99` §8.1). |
 | Status | Renames done in `618ef80`; fixture fix in `39670dc` (§8); GHSA-2756-j7rr-9464 fixed by the `unzipper` 0.12.5 override (§9 – §10). **New release candidate `81878e72922d1b25086b2ed7a0e113d0e5489ab8`**, subject to independent review. Release gate: **every gate step passes**, 1 – 16 including 9b (security suite 837 PASS / 0 FAIL / 0 XPASS; Profile B 98 / 0; legacy harnesses, migrations, browser, backup-restore, private storage; **dependency audit OK, no undocumented advisory**). The workflow runs are marked failed only because the post-gate *Upload evidence* step was refused by GitHub: "Artifact storage quota has been hit" (an account storage limit, not a test result; the gate output is in the run logs). |
 | Problem | Checkout on Windows failed: `error: invalid path '…/final-light-steps/static-agency-tenant:check.log.txt'`. Windows forbids `:` in file names. |
 | Scope | 26 evidence log files under `docs/software2-improvements/evidence/phase7a/gate/final-light-steps/`. No code, script, migration, schema, policy or configuration file changed. |

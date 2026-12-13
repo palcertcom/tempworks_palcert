@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| Status | **Proposed, for approval.** The correction is implemented and validated locally. It has not been run against any production system and does not run automatically. |
-| Release candidate | **`b73df95a30ca579df47f218d8dd901dcfe1adaee`** (revision 2, §6.1: the plan failed on the restored production data with `field name must not be null`; fixed). Revision 1 was `9dc3a29`; the candidate before R1 was `81878e7`. Compared with `81878e7`, the non-docs changes are limited to release tooling (§6). No migration, expected catalog, manifest, Prisma schema or application file changed. |
+| Status | **Proposed, for approval (A-1 … A-13 still pending).** The correction is implemented and validated locally. It has not been run against any production system and does not run automatically. **Revision 3 (2026-12-13):** the six historical orphan sets that blocked the plan on the restored production data are now handled by the approved and implemented doc 100 (F-1 … F-11): scoped `NOT VALID` exceptions bound to the plan, recorded and fingerprinted, readiness `OK_PENDING_VALIDATION` with an operator-acknowledged count of 6. The procedure in §8 is revision 3. |
+| Release candidate | **`8a130bc51a9e313abdc603863d455528ae0f158b`** (revision 3, doc 100 implemented; changed files in doc 100 §13.7, which also lists the migration-free application changes F-2 … F-6). Revision 2 was **`b73df95a30ca579df47f218d8dd901dcfe1adaee`** (§6.1: the plan failed on the restored production data with `field name must not be null`; fixed). Revision 1 was `9dc3a29`; the candidate before R1 was `81878e7`. Revisions 1 – 2 changed release tooling only (§6). Revision 3 adds the approved exception list, its hash in `release-manifest.json`, and the doc 100 application changes. No migration, expected catalog or Prisma schema changed in any revision; the release still has 14 migrations. |
 | Problem | On the restored 2026-12-13 production backup (PostgreSQL 18.3), `release-migrate status` reports two failures. **VERIFY** fails with `PREFLIGHT_BLOCKED` on `saas_p7a_1_startup_schema_consolidation` (29 × `OBJECT_EXISTS_WITH_OTHER_DEFINITION`). **READINESS** fails with 249 findings. |
 | Evidence received | `migration-status.json` (sha256 `6f37e8ae…fd2a`) and `production-schema-only.sql`, a pg_dump 18.3 schema-only dump (sha256 `b3f18b66…1e3f`). Neither is stored in the repository. Only definitions derived from the dump are committed. |
-| Correction | A committed, reviewed spec (`backend/prisma/release/reconciliation/production-r1.json`, sha256 `60de91212bb94bd85057fe59f44a87643e9480b2d2728cf7d19b87bd8ec9b25b`; revision 1: `882d05f3…4fba`). It is applied by a guarded local-only tool (`backend/scripts/release/reconcile-production-schema.mjs`) in **one transaction**, **before** the unchanged `release-migrate upgrade`. |
+| Correction | A committed, reviewed spec (`backend/prisma/release/reconciliation/production-r1.json`, sha256 **`25fe37795e06bb1db1807c13ed7b98cb29fbbefdbe000a3255727150be8181d2`** in revision 3, 173 checks / 172 operations, with the approved exception list `backend/prisma/release/fk-validation-exceptions.json`, sha256 `4cfefe375227f5c789d6d7d501e4c284d8e025aaa119e27a1468e43550865c3b`; revision 2: `60de9121…b25b`; revision 1: `882d05f3…4fba`). It is applied by a guarded local-only tool (`backend/scripts/release/reconcile-production-schema.mjs`) in **one transaction**, **before** the unchanged `release-migrate upgrade`. |
 | Result (validation) | Restored production schema plus synthetic data, PostgreSQL 18.3: the status before reproduces the report exactly (29 / 249). Then plan → apply → fingerprint **IDENTICAL** → `upgrade`: **14 / 14 `APPLIED_VERIFIED`** → `verify`: **readiness 0 findings**. |
 
 ## 1. Answer in short
@@ -246,47 +246,60 @@ Evidence is in `docs/software2-improvements/evidence/phase7a/reconciliation-r1/`
 
 ## 8. Windows procedure (PowerShell, Node.js, PostgreSQL 18; restored local copy only)
 
-Assumptions:
-- an existing clone, cloned with `core.autocrlf=false` (doc 98 §6), whose remote for this repository is named `release`. The commands run in its `backend` folder (here `D:\c\tempworks\release-81878e7\backend`);
-- the restored backup is the local database `tw_local_cutover` on `127.0.0.1:55432`. The name must start with `tw_local_`;
-- `psql.exe` from the PostgreSQL 18 installation is on `PATH`.
+**Revision 3 (doc 100 implemented, RC `8a130bc51a9e313abdc603863d455528ae0f158b`).**
+
+**What may be run when:**
+- **Now:** 8.1 – 8.3, plus the read-only 8.5 – 8.6, which change nothing.
+- **Only after A-1 to A-13 are approved** for the reconciliation of the restored copy: 8.4 and 8.7 – 8.10. Decisions F-1 – F-11 alone do not authorise them.
+
+**Assumptions:**
+- An existing clone, cloned with `core.autocrlf=false` (doc 98 §6), whose remote for this repository is named `release`. The commands run in its `backend` folder, here `D:\c\tempworks\release-81878e7\backend`.
+- The restored backup is the local database `tw_local_cutover` on `127.0.0.1:55432`. The name must start with `tw_local_`.
+- PostgreSQL 18.3 is installed in `C:\Program Files\PostgreSQL\18\bin`.
+- The evidence goes to `D:\Tempwork-Backup`.
 
 Adjust the first block of 8.2 if any of these differ.
 
-Every command only reads or writes that loopback database, plus a local safety copy. **Stop at the first unexpected result** and send the evidence files. They contain counts, hashes, check ids, and table and column names only, never row values.
-
-A plan that was refused, such as the revision-1 `INTERNAL_ERROR`, changed nothing: it runs in a read-only transaction. The restored database can be used as it is.
+**Rules:**
+- Every command only reads or writes that loopback database, the synthetic `tw_local_r1st_*` databases and a local safety copy.
+- **Stop at the first unexpected result** and send the evidence files. They contain counts, hashes, digests, check ids, constraint, table and column names, never row values or ids.
+- A refused plan changed nothing: it runs in a read-only transaction.
 
 **8.1 Checkout of the corrected candidate and inputs.**
 
 ```powershell
 cd D:\c\tempworks\release-81878e7\backend
 git fetch release claude/tempworks-software2-improvements
-git checkout --detach b73df95a30ca579df47f218d8dd901dcfe1adaee
+git checkout --detach 8a130bc51a9e313abdc603863d455528ae0f158b
 git rev-parse HEAD
 git status --porcelain
 (Get-FileHash prisma\release\reconciliation\production-r1.json -Algorithm SHA256).Hash.ToLower()
+(Get-FileHash prisma\release\fk-validation-exceptions.json -Algorithm SHA256).Hash.ToLower()
 node --input-type=module -e 'const m = await import(`./scripts/release/release-manifest.mjs`); const d = m.verifyManifest(); console.log(d.length ? JSON.stringify(d) : `MANIFEST OK`)'
 ```
 
-Expected:
-- HEAD is `b73df95a30ca579df47f218d8dd901dcfe1adaee`;
+**Expected:**
+- HEAD is `8a130bc51a9e313abdc603863d455528ae0f158b`;
 - `git status --porcelain` prints nothing;
-- the spec hash is `60de91212bb94bd85057fe59f44a87643e9480b2d2728cf7d19b87bd8ec9b25b`;
+- the spec hash is `25fe37795e06bb1db1807c13ed7b98cb29fbbefdbe000a3255727150be8181d2`;
+- the exception-list hash is `4cfefe375227f5c789d6d7d501e4c284d8e025aaa119e27a1468e43550865c3b`;
 - the last command prints `MANIFEST OK`.
 
-`package.json` and `package-lock.json` are unchanged since `81878e7`, so the existing `node_modules` stays valid. Run `npm ci --no-audit --no-fund` only if it is missing.
+**Dependencies:** `backend/package.json` and `package-lock.json` are unchanged since `81878e7`, so the existing `node_modules` and generated Prisma Client stay valid. Run `npm ci --no-audit --no-fund` only if `node_modules` is missing.
 
 **8.2 Session variables.** The password is asked once, kept only in this PowerShell session, and never written to a file or the command line.
 
 ```powershell
-$RC   = 'b73df95a30ca579df47f218d8dd901dcfe1adaee'
-$Port = 55432
-$Db   = 'tw_local_cutover'
-$U    = "postgresql://postgres@127.0.0.1:$Port/$Db"
-$Ev   = 'D:\c\tempworks\evidence\r1-rev2'
+$RC    = '8a130bc51a9e313abdc603863d455528ae0f158b'
+$PgBin = 'C:\Program Files\PostgreSQL\18\bin'
+$env:Path = "$PgBin;$env:Path"
+$Port  = 55432
+$Db    = 'tw_local_cutover'
+$U     = "postgresql://postgres@127.0.0.1:$Port/$Db"
+$Ev    = 'D:\Tempwork-Backup\r1-doc100'
 New-Item -ItemType Directory -Force $Ev | Out-Null
 if ($env:NODE_ENV -eq 'production') { throw 'NODE_ENV must not be production' }
+Remove-Item Env:TEMPWORKS_FREEZE_DESTRUCTIVE_OPERATIONS -ErrorAction SilentlyContinue
 $sec = Read-Host 'Local PostgreSQL password (127.0.0.1)' -AsSecureString
 $env:PGPASSWORD = [System.Net.NetworkCredential]::new('', $sec).Password
 psql -h 127.0.0.1 -p $Port -U postgres -d $Db -XAtc "SHOW server_version; SHOW TimeZone"
@@ -295,21 +308,24 @@ psql -h 127.0.0.1 -p $Port -U postgres -d $Db -XAtc 'SELECT count(*), count(*) -
 
 The last line prints counts only, for example `4919|4911|8`.
 
-**8.3 Synthetic self-test on the same local server.** This step is recommended. It creates and drops only `tw_local_r1st_*` databases.
+**8.3 Synthetic self-test on the same local server** (recommended; creates and drops only `tw_local_r1st_*` databases and the role `tw_local_r1st_app`).
 
 ```powershell
-node scripts/release/tests/reconciliation-selftest.mjs --server="postgresql://postgres@127.0.0.1:$Port/postgres" --local-only --evidence="$Ev\00-selftest.json"
+node scripts/release/tests/reconciliation-selftest.mjs --server="postgresql://postgres@127.0.0.1:$Port/postgres" --local-only --pg-bin="$PgBin" --evidence="$Ev\00-selftest.json"
 ```
 
-Expected last line: `{"pass":48,"fail":0}`. The run includes the NULL scenarios Q-1 – Q-11 and the 4,911 / 8 distribution.
+Expected last line: `{"pass":70,"fail":0}`. This covers:
+- the 48 original checks, including Q-1 – Q-11 and the 4,911 / 8 distribution;
+- X-1 – X-15 with negative controls, on the six approved orphan distributions at their maxima;
+- the backup / restore round trips: custom, `--no-owner`, plain SQL, in-app.
 
-**8.4 Local safety copy (rollback point).** Close every other connection to `$Db` first.
+**8.4 Local safety copy (rollback point)** (only once A-1 – A-13 are approved). Close every other connection to `$Db` first.
 
 ```powershell
 psql -h 127.0.0.1 -p $Port -U postgres -d postgres -X -v ON_ERROR_STOP=1 -c "CREATE DATABASE ${Db}_pre_r1 TEMPLATE $Db"
 ```
 
-**8.5 Before: status and integrity fingerprint.**
+**8.5 Before: status and integrity fingerprint** (read-only).
 
 ```powershell
 node scripts/release/release-migrate.mjs status --db=$U --local-only --release-sha=$RC --evidence="$Ev\01-status-before.json"
@@ -318,7 +334,10 @@ $s = Get-Content "$Ev\01-status-before.json" -Raw | ConvertFrom-Json
 node scripts/release/reconcile-production-schema.mjs fingerprint --db=$U --local-only --out="$Ev\02-fingerprint-before.json"
 ```
 
-Expected: `blockers=29 readiness=249`, and the fingerprint reports `"outcome": "OK"`.
+**Expected:**
+- `blockers=29`;
+- readiness: a non-zero count (the schema is not reconciled yet; it was 249 before doc 100, and the six FK findings are now part of it);
+- the fingerprint reports `"outcome": "OK"`.
 
 **8.6 Plan (read-only) and review.**
 
@@ -326,31 +345,47 @@ Expected: `blockers=29 readiness=249`, and the fingerprint reports `"outcome": "
 node scripts/release/reconcile-production-schema.mjs plan --db=$U --local-only --release-sha=$RC --out="$Ev\03-plan.json"
 $p = Get-Content "$Ev\03-plan.json" -Raw | ConvertFrom-Json
 $p.outcome; $p.planSha256; @($p.plan.blockers).Count; @($p.plan.checks).Count
+$p.plan.exceptions | Format-Table constraint, rows, missingKeys, maxRows, maxMissingKeys, rowsWithoutTenant, action -AutoSize
+$p.plan.exceptions | Format-Table constraint, setDigest -AutoSize
 $p.plan.checks | Where-Object { $_.kind -eq 'rows' } | ForEach-Object { $_.id + '  ' + ($_.value | ConvertTo-Json -Compress) }
 $p.plan.checks | Where-Object { $_.kind -eq 'sub-millisecond' -and $_.value -gt 0 } | Format-Table id, value
 ```
 
-Expected:
-- `PLANNED`, a 64-hex plan hash, `0` blockers and `167` checks.
-- The `rows` lines show the per-label counts of the two reordered enums, with NULL counted separately. For example:
+**Expected:**
+- `PLANNED`, a 64-hex plan hash, `0` blockers and `173` checks.
+- The `exceptions` table shows exactly six rows:
 
-  `R1-001/rows/attendance_records.interruptionStatus  {"nulls":4911,"total":4919,"labels":{…}}`
+  | constraint | rows | missingKeys | action |
+  |---|---:|---:|---|
+  | `attendance_records_employeeId_fkey` | 152 | 5 | `ADD NOT VALID + exception record (pending validation)` |
+  | `candidate_workflow_assignments_candidateId_fkey` | 4 | 4 | same |
+  | `employee_stage_approvals_employeeId_fkey` | 6 | 5 | same |
+  | `employee_workflow_assignments_employeeId_fkey` | 3 | 3 | same |
+  | `employment_contracts_documentId_fkey` | 1 | 1 | same |
+  | `employment_contracts_employeeId_fkey` | 1 | 1 | same |
 
-  These checks are reports, not blockers.
-- The last table lists how many timestamp values will be truncated; the originals are archived.
+  Each row has a 64-hex `setDigest`.
+- The `rows` lines show the per-label counts of the two reordered enums, with NULL counted separately.
 
-**Stop and send `03-plan.json` (counts and ids only) if:**
-- **`BLOCKED`:** `$p.plan.blockers` lists each failing check with its id, table and column(s), for example an orphan count. No data is changed, and a correction for it is a separate, approved decision.
-- **`REFUSED` with `CHECK_FAILED`:** `$p.refusal.detail` names the check id, kind, operation, table, column and SQLSTATE.
-- **`REFUSED` with `CATALOG_STATE_UNRECOGNISED`:** the restored schema differs from the reviewed dump.
+**Stop and send `03-plan.json` (counts, digests and ids of checks only) if:**
+- **`BLOCKED`:** `$p.plan.blockers` lists each failing check. `EXCEEDS_APPROVED_MAXIMUM` means more orphan rows or missing parents than approved; any other orphan check means a new relationship. Both need a new decision (F-7). Nothing was changed.
+- **The counts differ from the table above**, even within the maxima. **At cutover**, also compare `rows`, `missingKeys`, `rowsWithoutTenant` and `setDigest` with the approved dry-run `03-plan.json`. Any difference is a changed set that needs explicit review and approval (doc 100 §16).
+- **`REFUSED`:** `CHECK_FAILED` or `CATALOG_STATE_UNRECOGNISED`, as before.
 
-**8.7 Apply the approved plan (one transaction).**
+**8.7 Apply the approved plan (one transaction)** (only once A-1 – A-13 are approved).
 
 ```powershell
 node scripts/release/reconcile-production-schema.mjs apply --db=$U --local-only --release-sha=$RC --approve=$($p.planSha256) --evidence="$Ev\04-apply.json"
+$a = Get-Content "$Ev\04-apply.json" -Raw | ConvertFrom-Json
+$a.outcome; $a.steps | Format-Table step, ok
+psql -h 127.0.0.1 -p $Port -U postgres -d $Db -XAtc "SELECT conname, convalidated FROM pg_constraint WHERE contype = 'f' AND NOT convalidated ORDER BY 1"
+psql -h 127.0.0.1 -p $Port -U postgres -d $Db -XAtc "SELECT constraint_name, recorded_rows, resolved_at IS NULL FROM tempworks_reconciliation.r1_fk_exceptions ORDER BY 1"
 ```
 
-Expected: `"outcome": "RECONCILED"`, with steps `HISTORY, PLAN, LOCK, PLAN_IN_TRANSACTION, EXECUTE, VERIFY, COMMIT, RECHECK` all `ok`.
+**Expected:**
+- `"outcome": "RECONCILED"`, every step `ok`;
+- exactly the six constraints of 8.6 with `convalidated = f`;
+- six open audit rows whose counts equal the plan.
 
 **8.8 After reconciliation: integrity comparison and repeatability.**
 
@@ -362,25 +397,31 @@ psql -h 127.0.0.1 -p $Port -U postgres -d $Db -XAc "SELECT table_name, column_na
 psql -h 127.0.0.1 -p $Port -U postgres -d $Db -XAtc 'SELECT count(*), count(*) - count("interruptionStatus"), count("interruptionStatus") FROM attendance_records'
 ```
 
-Expected:
-- compare: `"outcome": "IDENTICAL"`, exit code 0, `"differences": []`, and every `precision` entry `"ok": true`;
+**Expected:**
+- compare: `"outcome": "IDENTICAL"`, exit 0, `"differences": []`, every `precision` entry `"ok": true`. Every row and column of every table is unchanged, including all orphan rows;
 - the second apply: `"outcome": "ALREADY_RECONCILED"`;
 - the archive counts equal the plan's sub-millisecond counts;
-- the attendance counts are unchanged from 8.2: NULLs stay NULL.
+- the attendance counts equal 8.2.
 
-**8.9 The 14 release migrations (unchanged tool and guards).**
+**8.9 The 14 release migrations, with the six pending constraints acknowledged.**
 
 ```powershell
-node scripts/release/release-migrate.mjs upgrade --db=$U --local-only --release-sha=$RC --evidence="$Ev\08-upgrade.json"
-node scripts/release/release-migrate.mjs verify  --db=$U --local-only --release-sha=$RC --evidence="$Ev\09-verify.json"
+node scripts/release/release-migrate.mjs upgrade --db=$U --local-only --release-sha=$RC --evidence="$Ev\08a-upgrade-without-ack.json"
+node scripts/release/release-migrate.mjs upgrade --db=$U --local-only --release-sha=$RC --expect-pending-validation=6 --evidence="$Ev\08-upgrade.json"
+node scripts/release/release-migrate.mjs verify  --db=$U --local-only --release-sha=$RC --expect-pending-validation=6 --evidence="$Ev\09-verify.json"
 (Get-Content "$Ev\08-upgrade.json" -Raw | ConvertFrom-Json).steps | Where-Object step -eq 'APPLY' | ForEach-Object { $_.results } | Format-Table name, outcome
-"readiness=" + ((Get-Content "$Ev\09-verify.json" -Raw | ConvertFrom-Json).steps | Where-Object step -eq 'READINESS').failureCount
+$r = (Get-Content "$Ev\09-verify.json" -Raw | ConvertFrom-Json).steps | Where-Object step -eq 'READINESS'
+"failures=" + $r.failureCount + " fullyValidated=" + $r.fullyValidated + " pending=" + @($r.validationPending).Count
+$r.validationPending | Format-Table constraint, validated, recordedRows, liveRows -AutoSize
 ```
 
-Expected:
-- `upgrade`: `"outcome": "OK"`, with 14 rows `APPLIED_VERIFIED`;
-- `verify`: `"outcome": "OK"`;
-- `readiness=0`.
+**Expected:**
+- the first command (no acknowledgement) is **refused** with `UNEXPECTED_PENDING_VALIDATION` **before** any migration is applied (exit 1). This is the deliberate check.
+- `upgrade` with `=6`: `"outcome": "OK_PENDING_VALIDATION"`, with 14 rows `APPLIED_VERIFIED`;
+- `verify`: `"outcome": "OK_PENDING_VALIDATION"`;
+- `failures=0 fullyValidated=False pending=6`, and each pending row has `validated = False` with `liveRows = recordedRows`.
+
+**Never** pass a number other than the one you reviewed. A different count is refused.
 
 **8.10 After the migrations: integrity versus the original.**
 
@@ -392,15 +433,31 @@ Get-FileHash "$Ev\*.json" -Algorithm SHA256 | Format-Table Hash, Path
 Remove-Item Env:PGPASSWORD
 ```
 
-Expected: `"outcome": "IDENTICAL"` (exit 0). Every table not listed in `--allow-changed` is identical: no table, column or row is lost, and memberships, permissions, financial values, identifiers and document references are unchanged.
+**Expected:** `"outcome": "IDENTICAL"` (exit 0). Review every row the third command prints:
+- only the listed tables may differ, and only as the consolidation migration may change them (§8 of revision 2: missing `system_settings` keys, seeded empty catalogues, relabelled legacy vehicle codes, backfilled legacy deductions);
+- no `ROW_COUNT` decreases;
+- the five tables that hold the six orphan sets (`attendance_records`, `candidate_workflow_assignments`, `employee_stage_approvals`, `employee_workflow_assignments`, `employment_contracts`) must **not** appear at all.
 
-The listed tables are the ones the consolidation migration may legitimately change. It may:
-- insert missing `system_settings` keys;
-- seed empty catalogues;
-- relabel legacy vehicle codes;
-- backfill legacy single deductions.
+The row-by-row proof, including every orphan row, is the self-test's X-4 and X-5b (8.3).
 
-Review every row the second-to-last command prints. A `ROW_COUNT` that decreases, or any difference outside the allowed list, makes the outcome `DIFFERENT` (exit 1): **stop**.
+**8.11 Application start on the local copy** (optional, only after 8.9; loopback only, no outbound mail or storage).
+
+```powershell
+cd D:\c\tempworks\release-81878e7\backend
+npm run build
+$env:NODE_ENV = 'production'; $env:PORT = '18080'; $env:DATABASE_URL = "postgresql://postgres:$($env:PGPASSWORD)@127.0.0.1:$Port/$Db"
+foreach ($k in 'JWT_SECRET','JWT_REFRESH_SECRET','JWT_REFRESH_DIGEST_SECRET','FINANCE_PREVIEW_SECRET') { Set-Item "Env:$k" ([Convert]::ToBase64String((1..48 | ForEach-Object { Get-Random -Max 256 }))) }
+$env:UPLOAD_STORAGE_DRIVER = 'local'; $env:FRONTEND_URL = 'http://127.0.0.1:5173'
+node dist/src/main.js 2>&1 | Tee-Object "$Ev\12-app-start.log"
+```
+
+This uses the `PGPASSWORD` of 8.2, so run it before the `Remove-Item Env:PGPASSWORD` of 8.10, or enter it again.
+
+**Expected in the log:**
+- `Schema ready: … migrations verified …`;
+- **one** warning line containing `"event":"schema.validation-pending","count":6`, every constraint with `"validated":false`.
+
+Then stop with Ctrl+C, and run `Remove-Item Env:NODE_ENV, Env:DATABASE_URL, Env:JWT_SECRET, Env:JWT_REFRESH_SECRET, Env:JWT_REFRESH_DIGEST_SECRET, Env:FINANCE_PREVIEW_SECRET`. Any other readiness failure stops the server. Do not set `TEMPWORKS_FREEZE_DESTRUCTIVE_OPERATIONS` (F-7 activation is a separate instruction).
 
 **Rollback** (local copy only). If anything stops after 8.7, drop the copy and recreate it from the safety copy:
 
@@ -420,9 +477,9 @@ The commands are the same, with `$Db = tw_local_dry` and `tw_local_cutover` resp
 
 1. **Data checks on the real rows are only known after 8.6.** The schema is proven; the plan on the restored data decides. Any orphan, NULL or invalid value stops the reconciliation for a separate decision. Nothing is cleaned up.
 2. **Production `TimeZone` must be UTC** (A-2): check it with `SHOW TimeZone` during the read-only assessment. If it is not UTC, the existing Prisma `timestamp(3)` defaults are already affected, and this must be decided before deployment.
-3. **PostgreSQL 18 executor self-test** (§7 note): adjusting the 7 SQLSTATE expectations to accept `23001` on PG ≥ 18 would be a test-only change. It is proposed, not done.
+3. **PostgreSQL 18 executor self-test** (§7 note): adjusting the 7 SQLSTATE expectations to accept `23001` on PG ≥ 18 would be a test-only change. It is proposed, not done. (Independently, doc 100 F-3 makes the application answer `23001` as well as `23503`/`P2003` with a localized HTTP 409.)
 4. The spec is bound to the reviewed dump (sha `b3f18b66…`). If production's schema changes before the cut-over, the plan refuses (`CATALOG_STATE_UNRECOGNISED`), and the spec must be regenerated from a new schema-only dump and reviewed again.
-5. **Plan on the restored production data (8.6): `BLOCKED` by six historical orphan sets** (167 rows, 10 missing parents). The proposed handling is doc 100: six `NOT VALID` foreign keys with a recorded, fingerprinted exception and readiness reporting them as pending validation. Decisions F-1 to F-11 are pending, and nothing is implemented.
+5. **Plan on the restored production data (8.6): previously `BLOCKED` by six historical orphan sets** (167 rows, 10 missing parents). **Resolved by doc 100 (approved 2026-12-13, implemented in RC `8a130bc`):** the six relationships become `NOT VALID` foreign keys only within the approved maxima and the exact fingerprinted sets; any other or additional invalid reference still blocks the plan. Readiness reports `OK_PENDING_VALIDATION` (6) and never "validated". The plan must be repeated on the restored copy (8.6) and again on the fresh final backup at cut-over (doc 100 §16); an unexpected increase or a changed set needs explicit review. The orphan rows are kept unchanged (F-10).
 
 ---
 

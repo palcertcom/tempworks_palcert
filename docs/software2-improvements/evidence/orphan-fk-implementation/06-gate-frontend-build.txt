@@ -1,0 +1,100 @@
+::group::05-frontend-build
+
+> @figma/my-make-file@0.0.1 build
+> vite build
+
+[36mvite v6.4.6 [32mbuilding for production...[36m[39m
+transforming...
+[32m✓[39m 3837 modules transformed.
+rendering chunks...
+[33m[plugin vite:reporter] 
+(!) <repo>/src/app/hooks/useBranding.ts is dynamically imported by <repo>/src/app/components/layout/Topbar.tsx, <repo>/src/app/pages/public/LoginPage.tsx but also statically imported by <repo>/src/app/App.tsx, <repo>/src/app/components/layout/Sidebar.tsx, <repo>/src/app/pages/public/ActivationPage.tsx, <repo>/src/app/pages/public/DataProcessingAgreement.tsx, <repo>/src/app/pages/public/ForgotPasswordPage.tsx, <repo>/src/app/pages/public/JobDetail.tsx, <repo>/src/app/pages/public/JobListings.tsx, <repo>/src/app/pages/public/LandingPage.tsx, <repo>/src/app/pages/public/LoginPage.tsx, <repo>/src/app/pages/public/PublicEmployeeApplication.tsx, <repo>/src/app/pages/public/ResetPasswordPage.tsx, <repo>/src/app/pages/settings/BrandingSettings.tsx, dynamic import will not move module into another chunk.
+[39m
+[33m[plugin vite:reporter] 
+(!) <repo>/src/i18n/locales/en/common.json is dynamically imported by <repo>/src/i18n/index.ts but also statically imported by <repo>/src/i18n/index.ts, dynamic import will not move module into another chunk.
+[39m
+[33m[plugin vite:reporter] 
+(!) <repo>/src/i18n/locales/en/nav.json is dynamically imported by <repo>/src/i18n/index.ts but also statically imported by <repo>/src/i18n/index.ts, dynamic import will not move module into another chunk.
+[39m
+[33m[plugin vite:reporter] 
+(!) <repo>/src/i18n/locales/en/auth.json is dynamically imported by <repo>/src/i18n/index.ts but also statically imported by <repo>/src/i18n/index.ts, dynamic import will not move module into another chunk.
+[39m
+[33m[plugin vite:reporter] 
+(!) <repo>/src/i18n/locales/en/public.json is dynamically imported by <repo>/src/i18n/index.ts but also statically imported by <repo>/src/i18n/index.ts, dynamic import will not move module into another chunk.
+[39m
+[33m[plugin vite:reporter] 
+(!) <repo>/src/i18n/locales/en/enums.json is dynamically imported by <repo>/src/i18n/index.ts but also statically imported by <repo>/src/i18n/index.ts, dynamic import will not move module into another chunk.
+[39m
+[33m[plugin vite:reporter] 
+(!) <repo>/src/i18n/locales/en/errors.json is dynamically imported by <repo>/src/i18n/index.ts but also statically imported by <repo>/src/i18n/index.ts, dynamic import will not move module into another chunk.
+[39m
+[33m[plugin vite:reporter] 
+(!) <repo>/src/i18n/locales/en/dashboard.json is dynamically imported by <repo>/src/i18n/index.ts but also statically imported by <repo>/src/i18n/index.ts, dynamic import will not move module into another chunk.
+[39m
+[33m[plugin vite:reporter] 
+(!) <repo>/src/i18n/locales/en/ui.json is dynamically imported by <repo>/src/i18n/index.ts but also statically imported by <repo>/src/i18n/index.ts, dynamic import will not move module into another chunk.
+[39m
+[33m[plugin vite:reporter] 
+(!) <repo>/src/i18n/locales/en/pages.json is dynamically imported by <repo>/src/i18n/index.ts but also statically imported by <repo>/src/i18n/index.ts, dynamic import will not move module into another chunk.
+[39m
+computing gzip size...
+[2mdist/[22m[32mindex.html                    [39m[1m[2m    0.62 kB[22m[1m[22m[2m │ gzip:     0.36 kB[22m
+[2mdist/[22m[2massets/[22m[35mindex-CIpqVL3G.css     [39m[1m[2m  147.32 kB[22m[1m[22m[2m │ gzip:    24.09 kB[22m
+[2mdist/[22m[2massets/[22m[36mui-C62BIm9Z.js         [39m[1m[2m    1.18 kB[22m[1m[22m[2m │ gzip:     0.71 kB[22m
+[2mdist/[22m[2massets/[22m[36mui-qp-hLstF.js         [39m[1m[2m    1.25 kB[22m[1m[22m[2m │ gzip:     0.73 kB[22m
+[2mdist/[22m[2massets/[22m[36mui-C8ckz86w.js         [39m[1m[2m    1.27 kB[22m[1m[22m[2m │ gzip:     0.77 kB[22m
+[2mdist/[22m[2massets/[22m[36mui-CeuQym1X.js         [39m[1m[2m    1.61 kB[22m[1m[22m[2m │ gzip:     0.85 kB[22m
+[2mdist/[22m[2massets/[22m[36mui-P3YdYUCV.js         [39m[1m[2m    1.66 kB[22m[1m[22m[2m │ gzip:     0.91 kB[22m
+[2mdist/[22m[2massets/[22m[36mpages-B5S2_SBE.js      [39m[1m[2m    2.69 kB[22m[1m[22m[2m │ gzip:     1.19 kB[22m
+[2mdist/[22m[2massets/[22m[36mnav-CJdawsnq.js        [39m[1m[2m    2.90 kB[22m[1m[22m[2m │ gzip:     1.38 kB[22m
+[2mdist/[22m[2massets/[22m[36mnav-NJ5lPbSd.js        [39m[1m[2m    2.96 kB[22m[1m[22m[2m │ gzip:     1.44 kB[22m
+[2mdist/[22m[2massets/[22m[36mnav-DVj9l3id.js        [39m[1m[2m    3.02 kB[22m[1m[22m[2m │ gzip:     1.37 kB[22m
+[2mdist/[22m[2massets/[22m[36mnav-BLqvDrUS.js        [39m[1m[2m    3.34 kB[22m[1m[22m[2m │ gzip:     1.44 kB[22m
+[2mdist/[22m[2massets/[22m[36mnav-Byd0exdI.js        [39m[1m[2m    3.71 kB[22m[1m[22m[2m │ gzip:     1.55 kB[22m
+[2mdist/[22m[2massets/[22m[36mdashboard-BpoM51PM.js  [39m[1m[2m    3.77 kB[22m[1m[22m[2m │ gzip:     1.62 kB[22m
+[2mdist/[22m[2massets/[22m[36mdashboard-CJ0TdapJ.js  [39m[1m[2m    3.77 kB[22m[1m[22m[2m │ gzip:     1.67 kB[22m
+[2mdist/[22m[2massets/[22m[36mnav-gI2nsqav.js        [39m[1m[2m    3.87 kB[22m[1m[22m[2m │ gzip:     1.68 kB[22m
+[2mdist/[22m[2massets/[22m[36mdashboard-D0KkDS_Q.js  [39m[1m[2m    4.02 kB[22m[1m[22m[2m │ gzip:     1.74 kB[22m
+[2mdist/[22m[2massets/[22m[36mauth-mbnXqSRm.js       [39m[1m[2m    4.06 kB[22m[1m[22m[2m │ gzip:     1.58 kB[22m
+[2mdist/[22m[2massets/[22m[36mauth-Cu2qaXXB.js       [39m[1m[2m    4.23 kB[22m[1m[22m[2m │ gzip:     1.53 kB[22m
+[2mdist/[22m[2massets/[22m[36mauth-CV3CO2Rl.js       [39m[1m[2m    4.54 kB[22m[1m[22m[2m │ gzip:     1.57 kB[22m
+[2mdist/[22m[2massets/[22m[36mdashboard-DZVcgIoS.js  [39m[1m[2m    4.73 kB[22m[1m[22m[2m │ gzip:     1.85 kB[22m
+[2mdist/[22m[2massets/[22m[36mdashboard-B6Xe2GJ8.js  [39m[1m[2m    5.20 kB[22m[1m[22m[2m │ gzip:     1.96 kB[22m
+[2mdist/[22m[2massets/[22m[36mauth-D3mYEsz8.js       [39m[1m[2m    5.72 kB[22m[1m[22m[2m │ gzip:     1.66 kB[22m
+[2mdist/[22m[2massets/[22m[36mauth-73cGhCWx.js       [39m[1m[2m    5.95 kB[22m[1m[22m[2m │ gzip:     1.88 kB[22m
+[2mdist/[22m[2massets/[22m[36menums-DJaVCPnv.js      [39m[1m[2m    7.00 kB[22m[1m[22m[2m │ gzip:     3.01 kB[22m
+[2mdist/[22m[2massets/[22m[36menums-CJXcTKJy.js      [39m[1m[2m    7.01 kB[22m[1m[22m[2m │ gzip:     3.01 kB[22m
+[2mdist/[22m[2massets/[22m[36menums-CGAnktP0.js      [39m[1m[2m    7.17 kB[22m[1m[22m[2m │ gzip:     3.18 kB[22m
+[2mdist/[22m[2massets/[22m[36menums-C4_T3ZUN.js      [39m[1m[2m    7.98 kB[22m[1m[22m[2m │ gzip:     3.31 kB[22m
+[2mdist/[22m[2massets/[22m[36mcommon-CMH2kSq5.js     [39m[1m[2m    8.82 kB[22m[1m[22m[2m │ gzip:     3.45 kB[22m
+[2mdist/[22m[2massets/[22m[36mcommon-C1C3RRlv.js     [39m[1m[2m    8.91 kB[22m[1m[22m[2m │ gzip:     3.50 kB[22m
+[2mdist/[22m[2massets/[22m[36mcommon-DgApaP8Q.js     [39m[1m[2m    8.98 kB[22m[1m[22m[2m │ gzip:     3.41 kB[22m
+[2mdist/[22m[2massets/[22m[36menums-BJkplhOA.js      [39m[1m[2m    9.21 kB[22m[1m[22m[2m │ gzip:     3.60 kB[22m
+[2mdist/[22m[2massets/[22m[36mcommon-CPBHL4v4.js     [39m[1m[2m    9.55 kB[22m[1m[22m[2m │ gzip:     3.67 kB[22m
+[2mdist/[22m[2massets/[22m[36mcommon-CZCC-LWo.js     [39m[1m[2m   10.20 kB[22m[1m[22m[2m │ gzip:     3.84 kB[22m
+[2mdist/[22m[2massets/[22m[36mpublic-6xwYvZW3.js     [39m[1m[2m   16.46 kB[22m[1m[22m[2m │ gzip:     6.29 kB[22m
+[2mdist/[22m[2massets/[22m[36mpublic-23gjFxOD.js     [39m[1m[2m   16.83 kB[22m[1m[22m[2m │ gzip:     6.30 kB[22m
+[2mdist/[22m[2massets/[22m[36mpublic-C7FtSwRw.js     [39m[1m[2m   17.09 kB[22m[1m[22m[2m │ gzip:     6.50 kB[22m
+[2mdist/[22m[2massets/[22m[36mpublic-o8XAFoLr.js     [39m[1m[2m   18.86 kB[22m[1m[22m[2m │ gzip:     6.57 kB[22m
+[2mdist/[22m[2massets/[22m[36mpublic-BiWNw5dT.js     [39m[1m[2m   20.83 kB[22m[1m[22m[2m │ gzip:     7.07 kB[22m
+[2mdist/[22m[2massets/[22m[36merrors-Bo2Bbi9F.js     [39m[1m[2m   31.78 kB[22m[1m[22m[2m │ gzip:    10.11 kB[22m
+[2mdist/[22m[2massets/[22m[36merrors-Bpqtcczu.js     [39m[1m[2m   32.22 kB[22m[1m[22m[2m │ gzip:    10.68 kB[22m
+[2mdist/[22m[2massets/[22m[36merrors-BQBFY4Fc.js     [39m[1m[2m   35.50 kB[22m[1m[22m[2m │ gzip:    10.76 kB[22m
+[2mdist/[22m[2massets/[22m[36merrors-KpGjmNbr.js     [39m[1m[2m   39.23 kB[22m[1m[22m[2m │ gzip:    10.98 kB[22m
+[2mdist/[22m[2massets/[22m[36merrors-CkAqnfj4.js     [39m[1m[2m   46.51 kB[22m[1m[22m[2m │ gzip:    12.01 kB[22m
+[2mdist/[22m[2massets/[22m[36mjszip.min-BSGEXxek.js  [39m[1m[2m   97.32 kB[22m[1m[22m[2m │ gzip:    30.19 kB[22m
+[2mdist/[22m[2massets/[22m[36mpages-CBhZVTGZ.js      [39m[1m[2m  204.26 kB[22m[1m[22m[2m │ gzip:    59.31 kB[22m
+[2mdist/[22m[2massets/[22m[36mpages-BfxXPHc5.js      [39m[1m[2m  212.06 kB[22m[1m[22m[2m │ gzip:    61.40 kB[22m
+[2mdist/[22m[2massets/[22m[36mpages-KZHnuVMO.js      [39m[1m[2m  212.12 kB[22m[1m[22m[2m │ gzip:    59.81 kB[22m
+[2mdist/[22m[2massets/[22m[36mpages-B3zplsG6.js      [39m[1m[2m  251.92 kB[22m[1m[22m[2m │ gzip:    63.10 kB[22m
+[2mdist/[22m[2massets/[22m[36mpages-ChHKavm6.js      [39m[1m[2m  270.84 kB[22m[1m[22m[2m │ gzip:    66.87 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-D3m6n1T9.js      [39m[1m[33m5,256.38 kB[39m[22m[2m │ gzip: 1,478.28 kB[22m
+[33m
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[32m✓ built in 13.00s[39m
+::endgroup::
+05-frontend-build exit=0 seconds=15
+release gate: all requested steps passed (frontend-build)
