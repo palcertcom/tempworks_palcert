@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | **Executable procedure.** Each step marked **[AP-n]** runs only after that approval. Nothing in this document has been executed. |
-| Release | RC code `39670dc145d7f368f395047368ee2527f46d2663` (CI green). The branch `claude/tempworks-software2-improvements` adds documentation only; its non-docs tree equals the RC. |
+| Release | RC code `81878e72922d1b25086b2ed7a0e113d0e5489ab8` (`98`; release gate runs 49113012914 / 49113018146). The branch `claude/tempworks-software2-improvements` adds documentation only; its non-docs tree equals the RC. |
 | Replaces | the Gate B infrastructure of `95` §8 (droplet and copy cluster), by the product owner's decision of 2026-12-07. Everything else in `95` stays valid: strategy B, `defaultdb` preserved, strict TLS, no lossless-rollback claim after GO. |
 | Risks accepted by the product owner | no droplet; no rehearsal cluster; no separate restore rehearsal; no extra documents backup. The 2026-12-07 SQL backup review (ZIP and SQL checksums PASS; PostgreSQL 18.6; 13/13 historical checksums; 0 failed; 14 pending) agrees with the expected pre-upgrade state. Its restore remains untested. |
 
@@ -175,7 +175,7 @@ GitHub (phone) → the repository → Settings → **Deploy keys** → Add. Past
 ```bash
 cd /srv/tw && export GIT_SSH_COMMAND="ssh -i ~/.ssh/tw_deploy -o StrictHostKeyChecking=accept-new"
 git clone git@github.com:palcertcom/tempworks_palcert.git src || git clone ssh://git@ssh.github.com:443/palcertcom/tempworks_palcert.git src
-cd src && git checkout --detach 39670dc145d7f368f395047368ee2527f46d2663 && git rev-parse HEAD
+cd src && git checkout --detach 81878e72922d1b25086b2ed7a0e113d0e5489ab8 && git rev-parse HEAD
 cd backend && npm ci --no-audit --no-fund > /srv/tw/log/npm-ci.log 2>&1; echo "npm ci exit=$?"
 DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build npx --no-install prisma generate > /srv/tw/log/generate.log 2>&1; echo "generate exit=$?"
 install -d -o postgres -g postgres -m 700 /srv/pg
@@ -185,14 +185,14 @@ LPW=$(openssl rand -hex 24); gosu postgres psql -qc "CREATE ROLE operator LOGIN 
 echo "127.0.0.1:5432:*:operator:$LPW" > ~/.pgpass && chmod 600 ~/.pgpass && unset LPW
 ```
 **Pass:**
-- HEAD prints `39670dc145d7f368f395047368ee2527f46d2663`;
+- HEAD prints `81878e72922d1b25086b2ed7a0e113d0e5489ab8`;
 - all three exits are 0;
 - `pg_ctl` reports "server started".
 
 **S-5. Session variables, the CA, the live connection (hidden prompt), and the TLS pre-check (AP-5).**
 ```bash
 cat > /srv/tw/env.sh <<'EOF'
-export RC=39670dc145d7f368f395047368ee2527f46d2663 LOCAL=postgresql://operator@127.0.0.1:5432
+export RC=81878e72922d1b25086b2ed7a0e113d0e5489ab8 LOCAL=postgresql://operator@127.0.0.1:5432
 export PG_BIN_PATH=/usr/lib/postgresql/18/bin BACKUP_DIR=/srv/tw/backups PGSSLROOTCERT=/srv/tw/ca.crt
 export PA="node scripts/permissions/permission-admin.mjs" RM="node scripts/release/release-migrate.mjs"
 digest() { psql "$1" -XAtc "SELECT format('SELECT %L||'':''||count(*)||'':''||coalesce(md5(string_agg(x::text,''|'' ORDER BY x::text)),''-'') FROM public.%I x;', relname, relname) FROM pg_stat_user_tables WHERE schemaname='public' ORDER BY relname" | psql "$1" -XAt | sha256sum; }

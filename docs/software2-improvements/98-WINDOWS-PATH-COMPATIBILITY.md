@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Renames done in `618ef80`; fixture fix in `39670dc` (§8); **GHSA-2756-j7rr-9464 fixed by the `unzipper` 0.12.5 override** (§9 – §10), which is the new release candidate. Subject to independent review and a green release gate (§7). |
+| Status | Renames done in `618ef80`; fixture fix in `39670dc` (§8); GHSA-2756-j7rr-9464 fixed by the `unzipper` 0.12.5 override (§9 – §10). **New release candidate `81878e72922d1b25086b2ed7a0e113d0e5489ab8`**, subject to independent review. Release gate: **every gate step passes**, 1 – 16 including 9b (security suite 837 PASS / 0 FAIL / 0 XPASS; Profile B 98 / 0; legacy harnesses, migrations, browser, backup-restore, private storage; **dependency audit OK, no undocumented advisory**). The workflow runs are marked failed only because the post-gate *Upload evidence* step was refused by GitHub: "Artifact storage quota has been hit" (an account storage limit, not a test result; the gate output is in the run logs). |
 | Problem | Checkout on Windows failed: `error: invalid path '…/final-light-steps/static-agency-tenant:check.log.txt'`. Windows forbids `:` in file names. |
 | Scope | 26 evidence log files under `docs/software2-improvements/evidence/phase7a/gate/final-light-steps/`. No code, script, migration, schema, policy or configuration file changed. |
 
@@ -90,18 +90,42 @@ Git for Windows converts LF to CRLF on checkout by default (`core.autocrlf=true`
 
 ```powershell
 git --version
+```
+
+**A. Reuse the existing local clone** (for example, the folder left by the earlier failed checkout; replace `C:\tw\src` with its path). The objects already downloaded are reused; `fetch` only downloads the new commits.
+
+```powershell
+cd C:\tw\src
+git config core.autocrlf false
+git config core.longpaths true
+git fetch origin claude/tempworks-software2-improvements
+git checkout --force --detach 81878e72922d1b25086b2ed7a0e113d0e5489ab8
+git rm -r --cached -q .
+git reset --hard 81878e72922d1b25086b2ed7a0e113d0e5489ab8
+```
+
+`git rm -r --cached` followed by `git reset --hard` rewrites every tracked file from the repository with `core.autocrlf=false`, so no file keeps CRLF line endings from an earlier checkout. It changes only this local folder; no commit is made and nothing is pushed.
+
+**B. Or start from a fresh clone:**
+
+```powershell
 git clone -c core.autocrlf=false -c core.longpaths=true --branch claude/tempworks-software2-improvements https://github.com/palcertcom/tempworks_palcert.git C:\tw\src
 cd C:\tw\src
-git checkout --detach 39670dc145d7f368f395047368ee2527f46d2663
+git checkout --detach 81878e72922d1b25086b2ed7a0e113d0e5489ab8
+```
+
+**Then, in both cases:**
+
+```powershell
 git rev-parse HEAD
 git status --porcelain
 node --input-type=module -e 'const m = await import(`./backend/scripts/release/release-manifest.mjs`); const d = m.verifyManifest(); console.log(d.length ? JSON.stringify(d) : `MANIFEST OK`)'
 ```
 
 **Expected:**
-- the clone finishes without `invalid path`;
-- `git rev-parse HEAD` prints `39670dc145d7f368f395047368ee2527f46d2663`;
-- `git status --porcelain` prints nothing;
+- no `invalid path` error;
+- `git rev-parse HEAD` prints `81878e72922d1b25086b2ed7a0e113d0e5489ab8`;
+- `git status --porcelain` prints nothing. With A, leftover untracked files from the earlier failed checkout would be listed here: they are not part of the release, and the folder can be deleted and option B used instead;
 - the last line prints `MANIFEST OK`.
 
 GitHub sign-in happens in the browser (Git Credential Manager). **No token is typed into the console.**
@@ -117,7 +141,12 @@ GitHub sign-in happens in the browser (Git Credential Manager). **No token is ty
 | Clone + detached checkout, `core.autocrlf=false` | HEAD = `39670dc`; `git status --porcelain` empty; `MANIFEST OK` |
 | Clone + detached checkout, `core.autocrlf=true` (Git for Windows default) | `MANIFEST FAIL`, 28 differences (`BASELINE_FILES_DIFFER`, …): the guard **fails closed**. `git status` shows nothing, so this setting must be checked as in §6. |
 | Native Windows checkout | **not tested** (no Windows environment) |
-| Release gate on `39670dc` | runs 49098680574 (push) and 49098685166 (pull_request): **23 of 24 steps pass**. These include the HTTP security suite (837 PASS, 0 FAIL, 0 XPASS), the legacy harnesses (98 / 0), migrations, browser acceptance, backup-restore and private storage. **Step 15, the dependency audit, fails** on the new advisory GHSA-2756-j7rr-9464 (§9). Decision pending. |
+| Release gate on `39670dc` | runs 49098680574 (push) and 49098685166 (pull_request): **23 of 24 steps pass**. These include the HTTP security suite (837 PASS, 0 FAIL, 0 XPASS), the legacy harnesses (98 / 0), migrations, browser acceptance, backup-restore and private storage. **Step 15, the dependency audit, fails** on the new advisory GHSA-2756-j7rr-9464 (§9). Fixed in `81878e7` (§9). |
+| Windows path scan of `81878e7` | **0** problems (the new evidence folder `evidence/phase7a/unzipper-0.12.5/` included) |
+| Non-docs tree of `81878e7` vs `39670dc` | only `backend/package.json` (+3) and `backend/package-lock.json` (`unzipper` subtree) |
+| Migration checksums on `81878e7` | 27 / 27 (13 historical + 14 release) match the release manifest; `MANIFEST OK` |
+| §6 option A (reuse an existing clone), simulated on Linux | (1) clone previously checked out with `core.autocrlf=true` (`MANIFEST FAIL`, 28 differences); (2) failed-checkout state: objects present, no index, 2,884 untracked files. In both cases, after the §6 A commands: HEAD = `81878e7`, `git status --porcelain` empty, `MANIFEST OK`. Native Windows: not tested. |
+| Release gate on `81878e7` | runs 49113012914 (push) and 49113018146 (pull_request): **every gate step passes**, 1 – 16 including 9b (security suite 837 PASS / 0 FAIL / 0 XPASS; Profile B 98 / 0; legacy harnesses, migrations, browser, backup-restore, private storage; **dependency audit OK, no undocumented advisory**). The workflow runs are marked failed only because the post-gate *Upload evidence* step was refused by GitHub: "Artifact storage quota has been hit" (an account storage limit, not a test result; the gate output is in the run logs). |
 
 ## 8. Release-gate finding: a dated test fixture (pre-existing, fixed)
 
@@ -135,7 +164,7 @@ The failure depends only on the date, not on the renames: the previously approve
 
 **Fix (test fixture only, `39670dc`).** The two documents expire at *run date + 10 days*. No assertion, application code, migration, policy or tool changed.
 
-## 9. Release-gate finding: GHSA-2756-j7rr-9464 (fixed in the `unzipper` override commit (Status row))
+## 9. Release-gate finding: GHSA-2756-j7rr-9464 (fixed in `81878e7`)
 
 **Finding.** The dependency audit (gate step 15) refused an advisory that is not in `backend/scripts/ci/dependency-residuals.json`. It was added to the advisory database after the 2026-12-07 approval, so the approved RC `1ea5ed1` and the candidate `39670dc` were affected in the same way.
 
@@ -149,7 +178,7 @@ The failure depends only on the date, not on the renames: the previously approve
 
 **Decision (product owner, 2026-12-13): fix, do not record as a residual.** No residual entry was added; `dependency-residuals.json` is unchanged.
 
-**Fix (the `unzipper` override commit (Status row), dependency change only).** `exceljs` 4.4.0 declares `unzipper` `^0.10.11`, so the patched version needs an `overrides` entry. It is scoped to `exceljs`, in the same style as the existing entries:
+**Fix (`81878e7`, dependency change only).** `exceljs` 4.4.0 declares `unzipper` `^0.10.11`, so the patched version needs an `overrides` entry. It is scoped to `exceljs`, in the same style as the existing entries:
 
 ```json
 "overrides": {
