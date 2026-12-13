@@ -1,0 +1,63 @@
+{
+ "tool": "reconcile-production-schema",
+ "command": "apply",
+ "specId": "production-r1",
+ "specSha256": "882d05f3d7a4e9c38c96932454f0f06664ae09bec29ffc5449bd7fcefe164fba",
+ "releaseSha": "9dc3a2912530af8634f56f0badfe4e0e3b6b9d2e",
+ "database": "tw_local_prod_r1",
+ "startedAt": "2026-12-13T15:15:24.371Z",
+ "steps": [
+  {
+   "step": "HISTORY",
+   "at": "2026-12-13T15:15:24.373Z",
+   "ok": true,
+   "historical": 13,
+   "releaseApplied": []
+  },
+  {
+   "step": "PLAN",
+   "at": "2026-12-13T15:15:24.710Z",
+   "ok": true,
+   "planSha256": "423974acbe57f54b11225b2beaf7e2bcf3ef574fef065a9bb3d46d399014c383"
+  },
+  {
+   "step": "LOCK",
+   "at": "2026-12-13T15:15:24.717Z",
+   "ok": true,
+   "tables": 64
+  },
+  {
+   "step": "PLAN_IN_TRANSACTION",
+   "at": "2026-12-13T15:15:24.936Z",
+   "ok": true,
+   "planSha256": "423974acbe57f54b11225b2beaf7e2bcf3ef574fef065a9bb3d46d399014c383"
+  },
+  {
+   "step": "EXECUTE",
+   "at": "2026-12-13T15:15:25.188Z",
+   "ok": true,
+   "statements": 330
+  },
+  {
+   "step": "VERIFY",
+   "at": "2026-12-13T15:15:25.462Z",
+   "ok": true,
+   "catalog": "RECONCILED (equals the baseline except the retained production-only objects)",
+   "rowCounts": "unchanged",
+   "precisionArchived": 86
+  },
+  {
+   "step": "COMMIT",
+   "at": "2026-12-13T15:15:25.470Z",
+   "ok": true
+  },
+  {
+   "step": "RECHECK",
+   "at": "2026-12-13T15:15:25.719Z",
+   "ok": true,
+   "state": "RECONCILED"
+  }
+ ],
+ "outcome": "RECONCILED",
+ "planSha256": "423974acbe57f54b11225b2beaf7e2bcf3ef574fef065a9bb3d46d399014c383"
+}

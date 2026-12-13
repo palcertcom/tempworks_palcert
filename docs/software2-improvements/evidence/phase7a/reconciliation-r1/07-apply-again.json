@@ -1,0 +1,25 @@
+{
+ "tool": "reconcile-production-schema",
+ "command": "apply",
+ "specId": "production-r1",
+ "specSha256": "882d05f3d7a4e9c38c96932454f0f06664ae09bec29ffc5449bd7fcefe164fba",
+ "releaseSha": "9dc3a2912530af8634f56f0badfe4e0e3b6b9d2e",
+ "database": "tw_local_prod_r1",
+ "startedAt": "2026-12-13T15:15:26.394Z",
+ "steps": [
+  {
+   "step": "HISTORY",
+   "at": "2026-12-13T15:15:26.397Z",
+   "ok": true,
+   "historical": 13,
+   "releaseApplied": []
+  },
+  {
+   "step": "STATE",
+   "at": "2026-12-13T15:15:26.603Z",
+   "ok": true,
+   "state": "RECONCILED"
+  }
+ ],
+ "outcome": "ALREADY_RECONCILED"
+}

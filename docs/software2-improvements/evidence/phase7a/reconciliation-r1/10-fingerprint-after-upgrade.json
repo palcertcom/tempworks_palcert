@@ -1,0 +1,6488 @@
+{
+ "tool": "reconcile-production-schema",
+ "command": "fingerprint",
+ "database": "tw_local_prod_r1",
+ "takenAt": "2026-12-13T15:15:31.765Z",
+ "tables": {
+  "activation_tokens": {
+   "rows": 3,
+   "rowHash": "8ed470b482496d1569142144b4aece18",
+   "columnSet": "50d1cdd1ef309f334fd87c1c629d0563251e91e39e66d780c5f035c755df5428",
+   "columns": {
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "expiresAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "id": {
+     "type": "text",
+     "hash": "d23695696c4bc45f52f3b888a6e67f49"
+    },
+    "token": {
+     "type": "text",
+     "hash": "4e63b63d2dd1a94ce1b44aaf69c6a8d6"
+    },
+    "usedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "userId": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    }
+   }
+  },
+  "agencies": {
+   "rows": 3,
+   "rowHash": "a61d3b529c1cae802e81270465f40ede",
+   "columnSet": "35842a09c672c5734de229995c5e8901bec77d658309f4a68a02a366454d0b98",
+   "columns": {
+    "addressLine1": {
+     "type": "text",
+     "hash": "8d96471618f0e57e228ba9c46fb5a829"
+    },
+    "addressLine2": {
+     "type": "text",
+     "hash": "02fcb65b1a1e159206ea0c43f91ebecf"
+    },
+    "city": {
+     "type": "text",
+     "hash": "0532796a5b3b70f24b7aee101bb25d89"
+    },
+    "contactFirstName": {
+     "type": "text",
+     "hash": "a5166915878196b809cb23cd5a5b1f6a"
+    },
+    "contactLastName": {
+     "type": "text",
+     "hash": "6a6c9df68c61ea2f8727ff7a17fe9c7f"
+    },
+    "contactMiddleName": {
+     "type": "text",
+     "hash": "e75d075b56373058a5c8453fa527b2f9"
+    },
+    "contactPerson": {
+     "type": "text",
+     "hash": "f9c35d025d7c67c64610c116e4479713"
+    },
+    "country": {
+     "type": "text",
+     "hash": "485e8bbf64da0daf77342a307eacfee2"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedBy": {
+     "type": "text",
+     "hash": "de06d6637c0fd2a9c55a412f2beed342"
+    },
+    "deletionReason": {
+     "type": "text",
+     "hash": "0e8e89c7dc50c4b5192985831e18cc22"
+    },
+    "email": {
+     "type": "text",
+     "hash": "4ffa35a636ee1fb5a977400c5eab9467"
+    },
+    "id": {
+     "type": "text",
+     "hash": "885239fef0541bf84cffb4184e3e22dd"
+    },
+    "isDefault": {
+     "type": "boolean",
+     "hash": "bcbb14bd32310c50b0e50b5b6d99bc85"
+    },
+    "logoUrl": {
+     "type": "text",
+     "hash": "45ea450812d2cd31a3736623e2a0409f"
+    },
+    "managerId": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "maxUsersPerAgency": {
+     "type": "integer",
+     "hash": "4ea52feabeaa00ea991336ee5cd38e33"
+    },
+    "name": {
+     "type": "text",
+     "hash": "712750a12092ec44d867d0a035a2f691"
+    },
+    "notes": {
+     "type": "text",
+     "hash": "867bedcd59380fb1e9c0e995aa901e32"
+    },
+    "parentId": {
+     "type": "text",
+     "hash": "dfa36145ad038c925b5a8a834da22790"
+    },
+    "phone": {
+     "type": "text",
+     "hash": "645c25eef3182f7900ce9c0dc4854f14"
+    },
+    "postalCode": {
+     "type": "text",
+     "hash": "b20c68f482583517b9af7e53b32a8b12"
+    },
+    "stateRegion": {
+     "type": "text",
+     "hash": "b5c87007ed228dd6403d8407f8e780e6"
+    },
+    "status": {
+     "type": "\"AgencyStatus\"",
+     "hash": "800de115e50bb726453d2cb8b703bd7e"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "13c5e537207e3f701ca033667e4464cf"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "website": {
+     "type": "text",
+     "hash": "2201cc2cd99eccbdf9f7d868edaa72a6"
+    },
+    "whatsapp": {
+     "type": "text",
+     "hash": "56fbba57ea2632af03226877d18c76c2"
+    }
+   }
+  },
+  "agency_memberships": {
+   "rows": 3,
+   "rowHash": "172f036c7129db29537f14a4a700f02f",
+   "columnSet": "76e2da01759fa7a625ddb406634eba6eb542da78f6e52c6a2475e5cef07773ed",
+   "columns": {
+    "agencyId": {
+     "type": "text",
+     "hash": "fd9b287c1cce30168a3f696f8aaeb8c0"
+    },
+    "id": {
+     "type": "text",
+     "hash": "8cd85d5ac11de1bf42e0838cbfb3acdf"
+    },
+    "membershipId": {
+     "type": "text",
+     "hash": "9a15d904061bc811d5cc275ad0edcd2d"
+    },
+    "scope": {
+     "type": "\"AgencyMembershipScope\"",
+     "hash": "61faac653dc673d2460f042e0fd554be"
+    }
+   }
+  },
+  "agency_permission_overrides": {
+   "rows": 3,
+   "rowHash": "a0137196a259856c593ccb161aecfdc9",
+   "columnSet": "9312c89954adb7cbc65cfe8c1a0f57b03d91f22fd92d25011b0027f77999dbfb",
+   "columns": {
+    "agencyId": {
+     "type": "text",
+     "hash": "885239fef0541bf84cffb4184e3e22dd"
+    },
+    "allow": {
+     "type": "boolean",
+     "hash": "2b241a409fc5fb299f2259db918877c6"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "0a8443ba7f9584dc984d32ee3284f915",
+     "exact": "cae66fb42654ee2121cb422bb6fc5aa9",
+     "subMillisecond": 0
+    },
+    "id": {
+     "type": "text",
+     "hash": "60ee6e1a79aa574d1c59831d2e5b4662"
+    },
+    "permission": {
+     "type": "text",
+     "hash": "34a8880c26ef4a2357f3cd23bdc0470a"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "0a8443ba7f9584dc984d32ee3284f915",
+     "exact": "cae66fb42654ee2121cb422bb6fc5aa9",
+     "subMillisecond": 0
+    }
+   }
+  },
+  "agency_split_progress": {
+   "rows": 3,
+   "rowHash": "62aa55c556e9d753cceca957e65091e6",
+   "columnSet": "91daea88d13691b8eb0390b197890be7112d78d51b2a7ce567ed12b88b8b4d84",
+   "columns": {
+    "error": {
+     "type": "text",
+     "hash": "aca2427d48b8c332f3111199c1fe9066"
+    },
+    "finished_at": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "new_default_agency_id": {
+     "type": "text",
+     "hash": "d26a2c8efcb0a05595de2420e6a6dc9c"
+    },
+    "new_tenant_id": {
+     "type": "text",
+     "hash": "7488b58811cd753ec5773890d76184f7"
+    },
+    "old_agency_id": {
+     "type": "text",
+     "hash": "b1c4171d7328fb7502f5aca4c44df5a1"
+    },
+    "started_at": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "status": {
+     "type": "text",
+     "hash": "599263a96916607f96a2e025debf4cd6"
+    }
+   }
+  },
+  "agency_user_permissions": {
+   "rows": 3,
+   "rowHash": "3022be0c9177715e187e5c3c621898f7",
+   "columnSet": "d4e966e93b8dd7c2108cf3109d658694434477e3be3f46937626cc12cff15360",
+   "columns": {
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "granted": {
+     "type": "boolean",
+     "hash": "2b241a409fc5fb299f2259db918877c6"
+    },
+    "grantedById": {
+     "type": "text",
+     "hash": "fc0a3f72f3a2efec37a6f5df9b291319"
+    },
+    "id": {
+     "type": "text",
+     "hash": "0f337fdac61ceb0b566c609403452f52"
+    },
+    "permission": {
+     "type": "text",
+     "hash": "b4c2115405edb70e940e510880a21cab"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "userId": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    }
+   }
+  },
+  "applicant_agency_history": {
+   "rows": 3,
+   "rowHash": "72078f796d1ac3ee4aefb9bfdee447ff",
+   "columnSet": "237f308bad9b611a28d147ce7d6d28e0bb0a813e39da3309bdad91d7895af012",
+   "columns": {
+    "agencyId": {
+     "type": "text",
+     "hash": "e8f5c691ed5259e498a180c3d4b87cd3"
+    },
+    "agencyName": {
+     "type": "text",
+     "hash": "ac0a837262936bd0e790aa9e7cbed500"
+    },
+    "applicantId": {
+     "type": "text",
+     "hash": "a832d21203b5defa6aa812cc33e3b4be"
+    },
+    "assignedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "assignedById": {
+     "type": "text",
+     "hash": "abc76db5e4fb2f28b327f099ae7522b5"
+    },
+    "id": {
+     "type": "text",
+     "hash": "696e088ff0a1cf2661065d3525d40429"
+    },
+    "notes": {
+     "type": "text",
+     "hash": "fe4a3012c0abc75acb7bf44ff2274660"
+    },
+    "reason": {
+     "type": "text",
+     "hash": "afdecc900809da950bb5d20c0ac4c491"
+    },
+    "removedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    }
+   }
+  },
+  "applicant_financial_profiles": {
+   "rows": 3,
+   "rowHash": "176bb3f75825257b4730c974e5328d60",
+   "columnSet": "33c942b4ad00720265fe3cbca40232f4b971c4f27d4b331e19b918a8b6ee02aa",
+   "columns": {
+    "accountHolder": {
+     "type": "text",
+     "hash": "ce0eeb311f8e4b9a076f9e63384be7f4"
+    },
+    "accountNumber": {
+     "type": "text",
+     "hash": "8b2304e318286a40f62403be82b6167c"
+    },
+    "applicantId": {
+     "type": "text",
+     "hash": "a832d21203b5defa6aa812cc33e3b4be"
+    },
+    "bankAddress": {
+     "type": "text",
+     "hash": "1309fc11c36c3d28d88b275e89afc73f"
+    },
+    "bankName": {
+     "type": "text",
+     "hash": "21a08954db4651bfae8e5b78334eec4a"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "currency": {
+     "type": "text",
+     "hash": "fa7eedf0c4b761ddd362b5c483a697e8"
+    },
+    "employeeId": {
+     "type": "text",
+     "hash": "87baab84140e7d0fd0e67e6251484a1b"
+    },
+    "iban": {
+     "type": "text",
+     "hash": "3f5d7b99ad1f35f881666c0caad36cc9"
+    },
+    "id": {
+     "type": "text",
+     "hash": "6e9ef05a315d879a810d55736ea60db8"
+    },
+    "niNumber": {
+     "type": "text",
+     "hash": "3ce2ca52efbd6f403c01d977e72919f2"
+    },
+    "notes": {
+     "type": "text",
+     "hash": "0b8cfb497f913996b9b5ed2229d67984"
+    },
+    "paymentMethod": {
+     "type": "text",
+     "hash": "b261390680bee2d9e4647f8f31a39fd6"
+    },
+    "salaryAgreed": {
+     "type": "numeric(10,2)",
+     "hash": "e47c6aa1416b47c07f4896ca5ba5b5d5"
+    },
+    "sortCode": {
+     "type": "text",
+     "hash": "6daf08c4c34c1370f5fe201b095637b8"
+    },
+    "taxCode": {
+     "type": "text",
+     "hash": "00308a0bad6f5d8bade2a7cfcf743a07"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    }
+   }
+  },
+  "applicants": {
+   "rows": 3,
+   "rowHash": "14ce7f7d79f1785e373fe0079f3a0b08",
+   "columnSet": "216ad1a63d743d33901076cda11dc27aa67dc4dee98ddbd15bc8015caa5b54eb",
+   "columns": {
+    "agencyId": {
+     "type": "text",
+     "hash": "885239fef0541bf84cffb4184e3e22dd"
+    },
+    "applicationData": {
+     "type": "jsonb",
+     "hash": "cf097d5c8a7cbfe3808009901269773d"
+    },
+    "approvalStatus": {
+     "type": "\"AgencyApprovalStatus\"",
+     "hash": "0033a6e245ac65bd181952a2cbc78312"
+    },
+    "approvedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "0a8443ba7f9584dc984d32ee3284f915",
+     "exact": "cae66fb42654ee2121cb422bb6fc5aa9",
+     "subMillisecond": 0
+    },
+    "approvedById": {
+     "type": "text",
+     "hash": "1e2a5e443708959ccc8683648539938f"
+    },
+    "availability": {
+     "type": "text",
+     "hash": "2f472d8d3628d92063e25cb5dd811735"
+    },
+    "candidateConvertedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "candidateNumber": {
+     "type": "text",
+     "hash": "10cbe8fa352d39b741cc96033d5b496a"
+    },
+    "citizenship": {
+     "type": "text",
+     "hash": "8543e7cc2055f93403102d81a4fe0be8"
+    },
+    "cityOfBirth": {
+     "type": "text",
+     "hash": "d4bf6e3bbbcc2d9a8935f5943a381193"
+    },
+    "convertedToEmployeeId": {
+     "type": "text",
+     "hash": "b92441a5d47125849e2fe3d6826f1e33"
+    },
+    "countryOfBirth": {
+     "type": "text",
+     "hash": "dbc51ed83da8eecaa53b84e734a20b05"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "createdById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "currentWorkflowStageId": {
+     "type": "text",
+     "hash": "4bdcb68c9a053da9f5ba579f0d8ae132"
+    },
+    "dateOfBirth": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedBy": {
+     "type": "text",
+     "hash": "40a7f32fb167a95d64bda26bf800fc6d"
+    },
+    "deletionReason": {
+     "type": "text",
+     "hash": "2f4d75aec07f1bc183f4d19e3df3a1c2"
+    },
+    "email": {
+     "type": "text",
+     "hash": "beca4d823aa0a8cb6e458f41febb6199"
+    },
+    "employeeConvertedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "firstName": {
+     "type": "text",
+     "hash": "78c0e190a12eda78d08347530004ef3a"
+    },
+    "gender": {
+     "type": "\"Gender\"",
+     "hash": "7cc272e670632fde2de44b205f6d5546"
+    },
+    "hasDrivingLicense": {
+     "type": "boolean",
+     "hash": "bcbb14bd32310c50b0e50b5b6d99bc85"
+    },
+    "hasNationalInsurance": {
+     "type": "boolean",
+     "hash": "bcbb14bd32310c50b0e50b5b6d99bc85"
+    },
+    "hasWorkAuthorization": {
+     "type": "boolean",
+     "hash": "bcbb14bd32310c50b0e50b5b6d99bc85"
+    },
+    "id": {
+     "type": "text",
+     "hash": "a832d21203b5defa6aa812cc33e3b4be"
+    },
+    "jobAdId": {
+     "type": "text",
+     "hash": "569f411e68fd7311ee7c170c03dbd132"
+    },
+    "jobTypeId": {
+     "type": "text",
+     "hash": "2f6005c167bc608e7f314dbbbbae5005"
+    },
+    "lastName": {
+     "type": "text",
+     "hash": "2bcb56e21dc289e122866869826054bc"
+    },
+    "leadNumber": {
+     "type": "text",
+     "hash": "a5093e025f0bfdab546d3bf2c2c96907"
+    },
+    "middleName": {
+     "type": "text",
+     "hash": "ac58e0431a7253d7f496e136fa1c50a8"
+    },
+    "nationalInsuranceNumber": {
+     "type": "text",
+     "hash": "0561b53b414ee6b7b0701f85e77e0cd8"
+    },
+    "nationality": {
+     "type": "text",
+     "hash": "6feb573174e0d315aee3db60ff13eefc"
+    },
+    "notes": {
+     "type": "text",
+     "hash": "bc9eb9571cd7ba0fbce3410540e89873"
+    },
+    "ownerUserId": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "phone": {
+     "type": "text",
+     "hash": "77d4f6f89d213bfcf353deddb2ce4e45"
+    },
+    "photoUrl": {
+     "type": "text",
+     "hash": "db0029a08e76b1a83c486a21393f7c7f"
+    },
+    "preferredLocations": {
+     "type": "text",
+     "hash": "5e5b1c9e14419d48e28c4c3dd3bc4f7b"
+    },
+    "preferredStartDate": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "rejectionReason": {
+     "type": "text",
+     "hash": "6f0bdb2de68cf1720bfdf362666701ab"
+    },
+    "residencyStatus": {
+     "type": "text",
+     "hash": "01fa581458defbd79159bc7e3bbde651"
+    },
+    "salaryExpectation": {
+     "type": "text",
+     "hash": "346f115c8221c1fef0840f805032d981"
+    },
+    "source": {
+     "type": "text",
+     "hash": "cdaf32e4f16c6e9168692398b378d444"
+    },
+    "status": {
+     "type": "\"ApplicantStatus\"",
+     "hash": "74383a14d612a41cc7450d7da3c343a8"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "d79231c428386b7e3cb0c2fadb1c11c6"
+    },
+    "tier": {
+     "type": "\"ApplicantTier\"",
+     "hash": "22aeeb3350d7367f6e9c3abf460bd776"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "willingToRelocate": {
+     "type": "boolean",
+     "hash": "bcbb14bd32310c50b0e50b5b6d99bc85"
+    },
+    "workAuthorizationExpiry": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "workAuthorizationType": {
+     "type": "text",
+     "hash": "286619737a96c8f5f37ee72b68b78306"
+    }
+   }
+  },
+  "application_drafts": {
+   "rows": 3,
+   "rowHash": "1b79b3a1dad0b2a2285c2458faa003ca",
+   "columnSet": "736c883b4bbdd7933416298b4b85893a585bf50ac45817ad8d7d68424bf4653d",
+   "columns": {
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "0a8443ba7f9584dc984d32ee3284f915",
+     "exact": "cae66fb42654ee2121cb422bb6fc5aa9",
+     "subMillisecond": 0
+    },
+    "createdById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "documents": {
+     "type": "jsonb",
+     "hash": "d7e8285b750240c640fca56048c9fc5c"
+    },
+    "formData": {
+     "type": "jsonb",
+     "hash": "792a01d7928a3e1ba8af1cd483286606"
+    },
+    "id": {
+     "type": "text",
+     "hash": "423762c212cf0d5ed762e915aa59cc3e"
+    },
+    "jobAdId": {
+     "type": "text",
+     "hash": "0e5ce9c98a6f075ca1b5af88609bb951"
+    },
+    "photoUrl": {
+     "type": "text",
+     "hash": "82040c8869cca489ddcb14122f41378f"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "0a8443ba7f9584dc984d32ee3284f915",
+     "exact": "cae66fb42654ee2121cb422bb6fc5aa9",
+     "subMillisecond": 0
+    }
+   }
+  },
+  "appointment_events": {
+   "rows": 0,
+   "rowHash": "d41d8cd98f00b204e9800998ecf8427e",
+   "columnSet": "380d9d9bbc3a3fcb4769fcf7296b172aa4361962d286f8692aa65690ed8b9aa5",
+   "columns": {
+    "action": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "actorId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "appointmentId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "details": {
+     "type": "jsonb",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "id": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "version": {
+     "type": "integer",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    }
+   }
+  },
+  "appointments": {
+   "rows": 0,
+   "rowHash": "d41d8cd98f00b204e9800998ecf8427e",
+   "columnSet": "f5b3205f4fad8df6de7d677cf67bc2f36e7c79a8b069422f2525e22e2db7dcf9",
+   "columns": {
+    "applicantId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "cancelReason": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "cancelledAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "cancelledById": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "completedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "completedById": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "convertedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "createdById": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "employeeId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "id": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "idempotencyKey": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "localDate": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "localTime": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "location": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "notes": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "ownerType": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "reminderAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "reminderDeliveredAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "reminderDispatchedVersion": {
+     "type": "integer",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "reminderLocalDate": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "reminderLocalTime": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "reminderSuppressedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "reminderSuppressedReason": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "reminderVersion": {
+     "type": "integer",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "responsibleUserId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "startsAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "status": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "timeZone": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "type": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "typeDetail": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "updatedById": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "version": {
+     "type": "integer",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    }
+   }
+  },
+  "attendance_locked_periods": {
+   "rows": 3,
+   "rowHash": "ed8b02dade67eaf8576848b2bb0feddf",
+   "columnSet": "185f0b1bcde75a0e716b279e2d054973968a30305e8bf547d7fef3cb6e55a5c8",
+   "columns": {
+    "employeeId": {
+     "type": "text",
+     "hash": "1a109d51901f0b2f7602b8f09f3cf0e6"
+    },
+    "id": {
+     "type": "text",
+     "hash": "b9cbeb7d2e418367a4ffc16bf079a633"
+    },
+    "lockedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "0a8443ba7f9584dc984d32ee3284f915",
+     "exact": "cae66fb42654ee2121cb422bb6fc5aa9",
+     "subMillisecond": 0
+    },
+    "lockedById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "month": {
+     "type": "integer",
+     "hash": "8f481cede6d2ddc07cb36aa084d9a64d"
+    },
+    "reason": {
+     "type": "text",
+     "hash": "e401a08a878b534fdc9cf1b4ab7509b7"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "fc32c9760dcb2de1c63591ea60ccd91f"
+    },
+    "year": {
+     "type": "integer",
+     "hash": "d6ffcd9ba18a0f82d1ce5e2091592cec"
+    }
+   }
+  },
+  "attendance_records": {
+   "rows": 3,
+   "rowHash": "8da13a1f89692967aa76dd4f63ecb01c",
+   "columnSet": "348c5f6f31babc6b1815b572f7004df05b496af3d372fa50dc7bdc36ccf1c97f",
+   "columns": {
+    "breakIn": {
+     "type": "text",
+     "hash": "a20eb34b2f6a49eccc5c556d4ffc031a"
+    },
+    "breakOut": {
+     "type": "text",
+     "hash": "a94fcb5a9eb93e73ab9faecef347576d"
+    },
+    "checkIn": {
+     "type": "text",
+     "hash": "79805ffbeb6bb3528d775ad5ebdc6a96"
+    },
+    "checkOut": {
+     "type": "text",
+     "hash": "03279d9df8061d8b6ee7cb8a01922095"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "createdById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "date": {
+     "type": "date",
+     "hash": "1943080247beca14b168aaaf9e69a395"
+    },
+    "employeeId": {
+     "type": "text",
+     "hash": "f10766ac47b231cb7d44ebb95bceab23"
+    },
+    "id": {
+     "type": "text",
+     "hash": "048cd95949b5fd6c99d7e67012ad9555"
+    },
+    "interruptionIn": {
+     "type": "text",
+     "hash": "a22a1cb3f397d4d5ffaf2503b841ceff"
+    },
+    "interruptionOut": {
+     "type": "text",
+     "hash": "237e97e9b40445f19b19bc7a2fe52db6"
+    },
+    "interruptionStatus": {
+     "type": "\"AttendanceStatus\"",
+     "hash": "afc4b166c3b5b34723d6848e54585678"
+    },
+    "notes": {
+     "type": "text",
+     "hash": "995d595036357c35fb474a58ab7adccb"
+    },
+    "status": {
+     "type": "\"AttendanceStatus\"",
+     "hash": "afc4b166c3b5b34723d6848e54585678"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "3a7b505570cd8adba1e4c3917ba5c7fb"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "updatedById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "workingHours": {
+     "type": "double precision",
+     "hash": "e47c6aa1416b47c07f4896ca5ba5b5d5"
+    }
+   }
+  },
+  "audit_logs": {
+   "rows": 3,
+   "rowHash": "7f47ad1be13f0de33776de3b65514220",
+   "columnSet": "3b15ebc4a1f305c3fb8cab8ffa1b981635353e6a24ef494e7eca0a6ff5aefdb6",
+   "columns": {
+    "action": {
+     "type": "text",
+     "hash": "3807181e90af22139e19b5f515c8af61"
+    },
+    "changes": {
+     "type": "jsonb",
+     "hash": "cf097d5c8a7cbfe3808009901269773d"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedBy": {
+     "type": "text",
+     "hash": "01cb540ef19684a5f457275f8fccafcb"
+    },
+    "deletionReason": {
+     "type": "text",
+     "hash": "55d692364477d3fc769b9ae8351e9511"
+    },
+    "entity": {
+     "type": "text",
+     "hash": "f0a8bb1ef5446aeb2f496a155e535d68"
+    },
+    "entityId": {
+     "type": "text",
+     "hash": "8db852ca68cf25dcd9cb358fd926ff8d"
+    },
+    "id": {
+     "type": "text",
+     "hash": "a974f439c4294f43063ed65ae1a502fc"
+    },
+    "ipAddress": {
+     "type": "text",
+     "hash": "782e115e006640bca1a8c36395febab4"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "aa84a6346fc4b0c9ea7610a46f29e65e"
+    },
+    "userAgent": {
+     "type": "text",
+     "hash": "ad81ced929de87427f75b3e6cd6cda69"
+    },
+    "userEmail": {
+     "type": "text",
+     "hash": "cf6d439dcffe785953ec6a2826445f3d"
+    },
+    "userId": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    }
+   }
+  },
+  "backup_schedule_claims": {
+   "rows": 3,
+   "rowHash": "b793c9c81a6d1118f33875dcd4e0bac5",
+   "columnSet": "e6a847791a4f2d05ccd4f5ed3fdce75815f21c87be86d464e062818f3286619b",
+   "columns": {
+    "claimedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "instance": {
+     "type": "text",
+     "hash": "96e0d2ce1907ed92c49841a584b7d841"
+    },
+    "occurrence": {
+     "type": "text",
+     "hash": "8dedd142feb433d1281cc13b030a19e2"
+    }
+   }
+  },
+  "candidate_delete_requests": {
+   "rows": 3,
+   "rowHash": "136caf11009954ef5b66595ff96d49e7",
+   "columnSet": "57f47732ca7ad3e07931e9c2405a71c4ece4f6c6966b05ee609a87863b26534f",
+   "columns": {
+    "candidateId": {
+     "type": "text",
+     "hash": "a832d21203b5defa6aa812cc33e3b4be"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "id": {
+     "type": "text",
+     "hash": "ae5e65502addfd8a1f731355aade0b44"
+    },
+    "reason": {
+     "type": "text",
+     "hash": "a8ad0f28ac32b614d7ee91bd437dd963"
+    },
+    "requestedById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "reviewNotes": {
+     "type": "text",
+     "hash": "eba90a790c157c1cce84017069aa7a2c"
+    },
+    "reviewedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "reviewedById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "status": {
+     "type": "text",
+     "hash": "599263a96916607f96a2e025debf4cd6"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    }
+   }
+  },
+  "candidate_stage_approvals": {
+   "rows": 3,
+   "rowHash": "6cd26de600368235cc09bd4a87410558",
+   "columnSet": "69ce6bac941856a49622657fa18a9015e4e2edc89ad9275d4381f27a1d1db889",
+   "columns": {
+    "approvedById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "decidedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "decision": {
+     "type": "\"ApprovalDecision\"",
+     "hash": "342221480f54397b4e64d9f0a73c2168"
+    },
+    "id": {
+     "type": "text",
+     "hash": "3fae490b4545a55edcf7d3904c591209"
+    },
+    "notes": {
+     "type": "text",
+     "hash": "30a26018a403bfd837930fb96ed9faaf"
+    },
+    "progressId": {
+     "type": "text",
+     "hash": "d19c56e4594dbd177c040fcf5e478359"
+    }
+   }
+  },
+  "candidate_stage_notes": {
+   "rows": 3,
+   "rowHash": "53c5ff0ff44090a591bbae65384e74a1",
+   "columnSet": "033b9533f5a83f4759434602f03cbc00b754c12b95247dc5c9a60e54859a8ba6",
+   "columns": {
+    "authorId": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "content": {
+     "type": "text",
+     "hash": "598fa8500aecc5cf842e33a11f567ef3"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "id": {
+     "type": "text",
+     "hash": "01bb9878f4feb5bf6638ea8914643f2e"
+    },
+    "isPrivate": {
+     "type": "boolean",
+     "hash": "bcbb14bd32310c50b0e50b5b6d99bc85"
+    },
+    "progressId": {
+     "type": "text",
+     "hash": "d19c56e4594dbd177c040fcf5e478359"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    }
+   }
+  },
+  "candidate_stage_progress": {
+   "rows": 3,
+   "rowHash": "851030b235b803cde98d0375dfb1de1e",
+   "columnSet": "1adb82149fd171b1040de9e961bca18e1a38cbb066cd67707c6ffbad432352d5",
+   "columns": {
+    "assignmentId": {
+     "type": "text",
+     "hash": "cf500809273c802118bf850926470041"
+    },
+    "completedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "enteredAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "flagReason": {
+     "type": "text",
+     "hash": "2d0b9f02600fdb4d7ced47709987bf92"
+    },
+    "flagged": {
+     "type": "boolean",
+     "hash": "bcbb14bd32310c50b0e50b5b6d99bc85"
+    },
+    "id": {
+     "type": "text",
+     "hash": "d19c56e4594dbd177c040fcf5e478359"
+    },
+    "slaDeadline": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "stageId": {
+     "type": "text",
+     "hash": "4f99dee4cec948d4dfa7aa231a98681d"
+    },
+    "status": {
+     "type": "\"CandidateProgressStatus\"",
+     "hash": "fd59742789244b98b554fbeb60b082c9"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    }
+   }
+  },
+  "candidate_workflow_assignments": {
+   "rows": 3,
+   "rowHash": "e0a3ccf7d3f9654583497ff7b8b5ca16",
+   "columnSet": "46a36f7ed749ccb614346fe075c5354ab92d815dc7057292cd5dcc94e785b4ad",
+   "columns": {
+    "assignedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "0a8443ba7f9584dc984d32ee3284f915",
+     "exact": "cae66fb42654ee2121cb422bb6fc5aa9",
+     "subMillisecond": 0
+    },
+    "assignedById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "candidateId": {
+     "type": "text",
+     "hash": "a832d21203b5defa6aa812cc33e3b4be"
+    },
+    "completedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "642cc5469e9d6cde815559db923663b6",
+     "exact": "896b78f078f16efe0ff0438da302e272",
+     "subMillisecond": 0
+    },
+    "id": {
+     "type": "text",
+     "hash": "cf500809273c802118bf850926470041"
+    },
+    "notes": {
+     "type": "text",
+     "hash": "d62db81f300dc4ce704583d769013645"
+    },
+    "status": {
+     "type": "\"WorkflowAssignmentStatus\"",
+     "hash": "800de115e50bb726453d2cb8b703bd7e"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "f1e3b58e24dae55d0a8f7c6208ae2192"
+    },
+    "workflowId": {
+     "type": "text",
+     "hash": "5086864119b5ad5b6c734e8a2fdadbf8"
+    }
+   }
+  },
+  "company_export_profiles": {
+   "rows": 3,
+   "rowHash": "7573298b95bb0d636accd85e7913039f",
+   "columnSet": "245317c9c1d01d671fa95f19e9213c194546184077fbd0a297f16e3d5f5f7b3d",
+   "columns": {
+    "addressLine1": {
+     "type": "text",
+     "hash": "bffd1583e50742b4d0da4c6129d3a1d0"
+    },
+    "addressLine2": {
+     "type": "text",
+     "hash": "1695323ecfc3a1566150f1968ddda354"
+    },
+    "city": {
+     "type": "text",
+     "hash": "f52f1b47804e30dfb44d6971c4b11ddd"
+    },
+    "country": {
+     "type": "text",
+     "hash": "33e3db5a5399a39aa9f68ce10cc381a6"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "email": {
+     "type": "text",
+     "hash": "5d6af92c0581d13866d14ee02a51bf0c"
+    },
+    "footer": {
+     "type": "text",
+     "hash": "1b045a3831d00c2346177b4f755163d1"
+    },
+    "id": {
+     "type": "text",
+     "hash": "cb2e0d4ae9c0b540102c434ed6580047"
+    },
+    "isDefault": {
+     "type": "boolean",
+     "hash": "bcbb14bd32310c50b0e50b5b6d99bc85"
+    },
+    "legalName": {
+     "type": "text",
+     "hash": "cf842d821b8a8732c8221d600c2a8e91"
+    },
+    "logoUrl": {
+     "type": "text",
+     "hash": "36fbaa7db81f6e43c3d043a2ec8f2226"
+    },
+    "name": {
+     "type": "text",
+     "hash": "a820003347642162bc85924f0416f323"
+    },
+    "phone": {
+     "type": "text",
+     "hash": "faf401f463cb8f32af37050f67cfda0a"
+    },
+    "postalCode": {
+     "type": "text",
+     "hash": "2af1b8031f56ac716485c43c4ca3575e"
+    },
+    "registrationNumber": {
+     "type": "text",
+     "hash": "a2414796fb30f11d08d1890797795879"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "fc1f0b2e913b2826d674416f49e72887"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "vatNumber": {
+     "type": "text",
+     "hash": "2935d93c66b2304a1f2c3b23dfdafe86"
+    }
+   }
+  },
+  "compliance_alerts": {
+   "rows": 3,
+   "rowHash": "1b5d455fa5a1dfd0326e5470bb554ad1",
+   "columnSet": "6ebec3c800dcdc0caf9c6beeabc327a2f84c6ea147bd0d3805e25711d1de1b0f",
+   "columns": {
+    "alertType": {
+     "type": "text",
+     "hash": "b43afd50bedfd0496c3f9d3412a2e1e9"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "documentId": {
+     "type": "text",
+     "hash": "348f0961a0abf7e991bf406b35d70389"
+    },
+    "dueDate": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "entityId": {
+     "type": "text",
+     "hash": "cde3bb9200d6ee255680f27b8726a8ba"
+    },
+    "entityType": {
+     "type": "\"EntityType\"",
+     "hash": "4aa04a5a6419037dbeddba90987779ac"
+    },
+    "id": {
+     "type": "text",
+     "hash": "65ff5d54dcfa5d2df036d95d65910d69"
+    },
+    "message": {
+     "type": "text",
+     "hash": "d657f36d9a11694c21428daba2d58c05"
+    },
+    "notes": {
+     "type": "text",
+     "hash": "16f376decb846ecb0bc20df8f966d5eb"
+    },
+    "resolvedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "resolvedById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "severity": {
+     "type": "\"AlertSeverity\"",
+     "hash": "959d3a7253b5120d824b515aae0c65cb"
+    },
+    "status": {
+     "type": "\"AlertStatus\"",
+     "hash": "5ada4f09a43865dd4cb57a538324bc23"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "81e55f8607765ce6c12252bf54d4e37d"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    }
+   }
+  },
+  "document_procurements": {
+   "rows": 0,
+   "rowHash": "d41d8cd98f00b204e9800998ecf8427e",
+   "columnSet": "472aef729274c5bac0960bbb6de6a9d7beda811f03b593572df89ef627970c67",
+   "columns": {
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "createdById": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "documentTypeId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "id": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "note": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "ownerId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "ownerType": {
+     "type": "\"EntityType\"",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "status": {
+     "type": "\"DocumentProcurementStatus\"",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "updatedById": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    }
+   }
+  },
+  "document_requirement_refs": {
+   "rows": 0,
+   "rowHash": "d41d8cd98f00b204e9800998ecf8427e",
+   "columnSet": "c4ef0befbe937de7d9e3fc466255bf828f032fc4c01f0a91023230f2cb41f78e",
+   "columns": {
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "createdById": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "documentTypeId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "id": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "jobAdId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "jobTypeId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "legacyValue": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "origin": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "position": {
+     "type": "integer",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "resolution": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "sourceId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "sourceKind": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "stageTemplateId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "unresolvedKey": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    }
+   }
+  },
+  "document_type_permissions": {
+   "rows": 3,
+   "rowHash": "4772feab40aab7bb2fbb9acf69c40545",
+   "columnSet": "5effb0baa8f7d62153418efb142ff73aa86c7c358e3a6c2c3b6691f981d321b3",
+   "columns": {
+    "canDelete": {
+     "type": "boolean",
+     "hash": "bcbb14bd32310c50b0e50b5b6d99bc85"
+    },
+    "canEdit": {
+     "type": "boolean",
+     "hash": "bcbb14bd32310c50b0e50b5b6d99bc85"
+    },
+    "canRenew": {
+     "type": "boolean",
+     "hash": "bcbb14bd32310c50b0e50b5b6d99bc85"
+    },
+    "canUpload": {
+     "type": "boolean",
+     "hash": "2b241a409fc5fb299f2259db918877c6"
+    },
+    "canView": {
+     "type": "boolean",
+     "hash": "2b241a409fc5fb299f2259db918877c6"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "documentTypeId": {
+     "type": "text",
+     "hash": "e7a2a50417b1d7733f2c197418c075de"
+    },
+    "id": {
+     "type": "text",
+     "hash": "b3e17c9ea8ae22c6187d74a6578bd359"
+    },
+    "roleId": {
+     "type": "text",
+     "hash": "67b6a5cc201ee8e2b7018fe99d92d969"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    }
+   }
+  },
+  "document_types": {
+   "rows": 3,
+   "rowHash": "0ac631464f540632aaa7ca1896704ee4",
+   "columnSet": "3c0032aa7b0d86fd81068132d01ba5fd2e4ad8173f28c7f0c0f211ae35ef32c5",
+   "columns": {
+    "category": {
+     "type": "text",
+     "hash": "4679000714f860b56279ee2ac0ed8201"
+    },
+    "code": {
+     "type": "text",
+     "hash": "9513aea959a64b4fdc883206d3b3b268"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedBy": {
+     "type": "text",
+     "hash": "1b9ed92e99283cc253e910d253b80332"
+    },
+    "deletionReason": {
+     "type": "text",
+     "hash": "58ede45ee1fa7318ea6b0a8d2186c8e0"
+    },
+    "description": {
+     "type": "text",
+     "hash": "05423529374f3c3af2aeaa9fd5ef447c"
+    },
+    "expiryReminderDays": {
+     "type": "integer[]",
+     "hash": "9efc314b65237d5d646e1b817372afc6"
+    },
+    "id": {
+     "type": "text",
+     "hash": "e7a2a50417b1d7733f2c197418c075de"
+    },
+    "isActive": {
+     "type": "boolean",
+     "hash": "2b241a409fc5fb299f2259db918877c6"
+    },
+    "name": {
+     "type": "text",
+     "hash": "9e85d993507731da278f18e6ef3de700"
+    },
+    "renewalPeriodDays": {
+     "type": "integer",
+     "hash": "8f481cede6d2ddc07cb36aa084d9a64d"
+    },
+    "required": {
+     "type": "boolean",
+     "hash": "bcbb14bd32310c50b0e50b5b6d99bc85"
+    },
+    "trackExpiry": {
+     "type": "boolean",
+     "hash": "2b241a409fc5fb299f2259db918877c6"
+    },
+    "translations": {
+     "type": "jsonb",
+     "hash": "cf097d5c8a7cbfe3808009901269773d"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    }
+   }
+  },
+  "documents": {
+   "rows": 3,
+   "rowHash": "10b9957d57f8426354acfd752b961092",
+   "columnSet": "125a58b0bcc2f77412c202c8cb8b9792f18a876a2f26df2c7e7fd74928ad4a3c",
+   "columns": {
+    "archivedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "archivedBy": {
+     "type": "text",
+     "hash": "3d961156f880569b4f36fa12fcac9c87"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedBy": {
+     "type": "text",
+     "hash": "a6cd90ca9e85f0db2750a699fdd27424"
+    },
+    "deletionReason": {
+     "type": "text",
+     "hash": "df8db227dbaab044816c1121b05d0c98"
+    },
+    "docId": {
+     "type": "text",
+     "hash": "48ff710762552c6bfe15275a4a14eb4d"
+    },
+    "documentNumber": {
+     "type": "text",
+     "hash": "8b3cb938af6b63676fef1b359c8e913e"
+    },
+    "documentTypeId": {
+     "type": "text",
+     "hash": "e7a2a50417b1d7733f2c197418c075de"
+    },
+    "entityId": {
+     "type": "text",
+     "hash": "75b771db2f39a50fd373e01184aefdd1"
+    },
+    "entityType": {
+     "type": "\"EntityType\"",
+     "hash": "4aa04a5a6419037dbeddba90987779ac"
+    },
+    "expiryDate": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "fileSize": {
+     "type": "integer",
+     "hash": "8f481cede6d2ddc07cb36aa084d9a64d"
+    },
+    "fileUrl": {
+     "type": "text",
+     "hash": "b143569955b567a60e258cbaedd2226f"
+    },
+    "id": {
+     "type": "text",
+     "hash": "348f0961a0abf7e991bf406b35d70389"
+    },
+    "issueCountry": {
+     "type": "text",
+     "hash": "db0b6b157d862a5c8db7f23627170624"
+    },
+    "issueDate": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "issuer": {
+     "type": "text",
+     "hash": "bd0e45c46012c47efa2f0a369be5e71e"
+    },
+    "mimeType": {
+     "type": "text",
+     "hash": "1c93785e32bfa570e5344a4e996e731f"
+    },
+    "name": {
+     "type": "text",
+     "hash": "aae6ebb6ca837657cc6bde5216d91ca1"
+    },
+    "notes": {
+     "type": "text",
+     "hash": "22e0ea2e9669ec6470eba65bc73a3e6b"
+    },
+    "notificationsMuteReason": {
+     "type": "text",
+     "hash": "9efc314b65237d5d646e1b817372afc6"
+    },
+    "notificationsMutedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "9efc314b65237d5d646e1b817372afc6",
+     "exact": "9efc314b65237d5d646e1b817372afc6",
+     "subMillisecond": 0
+    },
+    "notificationsMutedById": {
+     "type": "text",
+     "hash": "9efc314b65237d5d646e1b817372afc6"
+    },
+    "rejectionReason": {
+     "type": "text",
+     "hash": "3c8e5ef5f7372886cfcc4089a5c1a067"
+    },
+    "renewedFromId": {
+     "type": "text",
+     "hash": "348f0961a0abf7e991bf406b35d70389"
+    },
+    "status": {
+     "type": "\"DocumentStatus\"",
+     "hash": "76b16b36cd5e19ec96fb70083a4078a1"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "256fdd913df3ffcc54291c723cc54d9d"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "uploadedById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "verifiedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "verifiedById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    }
+   }
+  },
+  "employee_agency_access": {
+   "rows": 3,
+   "rowHash": "69548d9ac15d9d0fb1c08254be1fe854",
+   "columnSet": "f2d6b7c59bf84363ad9d5df69ba8d5fa0e950d22b7633503d2d908c553052347",
+   "columns": {
+    "agencyId": {
+     "type": "text",
+     "hash": "885239fef0541bf84cffb4184e3e22dd"
+    },
+    "canEdit": {
+     "type": "boolean",
+     "hash": "2b241a409fc5fb299f2259db918877c6"
+    },
+    "canView": {
+     "type": "boolean",
+     "hash": "2b241a409fc5fb299f2259db918877c6"
+    },
+    "employeeId": {
+     "type": "text",
+     "hash": "f10766ac47b231cb7d44ebb95bceab23"
+    },
+    "grantedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "0a8443ba7f9584dc984d32ee3284f915",
+     "exact": "cae66fb42654ee2121cb422bb6fc5aa9",
+     "subMillisecond": 0
+    },
+    "grantedById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "id": {
+     "type": "text",
+     "hash": "7952c921123c5206329bcf812d2f829e"
+    },
+    "notes": {
+     "type": "text",
+     "hash": "d59574d03f541b58204e2a8af93c74a5"
+    }
+   }
+  },
+  "employee_stage_approvals": {
+   "rows": 3,
+   "rowHash": "8aa184a40a154b7256c1bfca35f9e39c",
+   "columnSet": "2e038edc680a5d34dba2d3e8ab7200359ca75bcd85bca69283f794bf9fd8dc5b",
+   "columns": {
+    "approvedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "approvedById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "employeeId": {
+     "type": "text",
+     "hash": "f10766ac47b231cb7d44ebb95bceab23"
+    },
+    "id": {
+     "type": "text",
+     "hash": "b9d45880ce22c057540001c23a70b9fb"
+    },
+    "notes": {
+     "type": "text",
+     "hash": "ceff64ce07b3b7548ff0556aead3968e"
+    },
+    "stageId": {
+     "type": "text",
+     "hash": "4f99dee4cec948d4dfa7aa231a98681d"
+    }
+   }
+  },
+  "employee_stages": {
+   "rows": 3,
+   "rowHash": "65839c641cb0c4e66922a726cd93cfb0",
+   "columnSet": "ab3dac8c2b6100c8e8268c252f016b936cdfb11022ccc1509e0d5ae8c0b3fb7d",
+   "columns": {
+    "assignedToId": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "completedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "employeeId": {
+     "type": "text",
+     "hash": "f10766ac47b231cb7d44ebb95bceab23"
+    },
+    "id": {
+     "type": "text",
+     "hash": "e61191b1e3096ac95e26cde0ebaabd55"
+    },
+    "notes": {
+     "type": "text",
+     "hash": "cfd1881911beafd0e17b454a2d420665"
+    },
+    "stageId": {
+     "type": "text",
+     "hash": "4bdcb68c9a053da9f5ba579f0d8ae132"
+    },
+    "startedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "status": {
+     "type": "\"WorkflowStageStatus\"",
+     "hash": "156de5e403a11e5662d57eaf36c8fd1a"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    }
+   }
+  },
+  "employee_work_history": {
+   "rows": 3,
+   "rowHash": "73a9c23747868426d87e3463a4cbe28f",
+   "columnSet": "10915c9dc46aa9fad3ad8f1e86a9b6de16d208338521384dd6a827206043b8f3",
+   "columns": {
+    "approvedById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "0a8443ba7f9584dc984d32ee3284f915",
+     "exact": "cae66fb42654ee2121cb422bb6fc5aa9",
+     "subMillisecond": 0
+    },
+    "createdById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "date": {
+     "type": "date",
+     "hash": "1943080247beca14b168aaaf9e69a395"
+    },
+    "deletedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "0a8443ba7f9584dc984d32ee3284f915",
+     "exact": "cae66fb42654ee2121cb422bb6fc5aa9",
+     "subMillisecond": 0
+    },
+    "deletedBy": {
+     "type": "text",
+     "hash": "e81d9b42edc1bcaa60489cb2a416419e"
+    },
+    "description": {
+     "type": "text",
+     "hash": "42e3e193167a5cf4467267b055d10e42"
+    },
+    "effectiveDate": {
+     "type": "date",
+     "hash": "1943080247beca14b168aaaf9e69a395"
+    },
+    "employeeId": {
+     "type": "text",
+     "hash": "f10766ac47b231cb7d44ebb95bceab23"
+    },
+    "eventType": {
+     "type": "text",
+     "hash": "f60e47ece66ee97a8a7fd0aa60d8ebfb"
+    },
+    "id": {
+     "type": "text",
+     "hash": "8760d9c9c178da16259395c36f8eb987"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "ed60bf75431f01d3ce971602b0331085"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "0a8443ba7f9584dc984d32ee3284f915",
+     "exact": "cae66fb42654ee2121cb422bb6fc5aa9",
+     "subMillisecond": 0
+    }
+   }
+  },
+  "employee_work_history_attachments": {
+   "rows": 3,
+   "rowHash": "4de6b3ffde09b79a0d7b665ed6b6caa3",
+   "columnSet": "1d0bbafddefef289940a39ceacff2c87b4bc0bdb16c90d050e25ae4b4a07c1e0",
+   "columns": {
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "0a8443ba7f9584dc984d32ee3284f915",
+     "exact": "cae66fb42654ee2121cb422bb6fc5aa9",
+     "subMillisecond": 0
+    },
+    "deletedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "0a8443ba7f9584dc984d32ee3284f915",
+     "exact": "cae66fb42654ee2121cb422bb6fc5aa9",
+     "subMillisecond": 0
+    },
+    "fileSize": {
+     "type": "integer",
+     "hash": "8f481cede6d2ddc07cb36aa084d9a64d"
+    },
+    "fileUrl": {
+     "type": "text",
+     "hash": "1432b93d16dd4729d408f12a501ce35a"
+    },
+    "id": {
+     "type": "text",
+     "hash": "11fd05294bbd6da0646219a0c44eb1d6"
+    },
+    "mimeType": {
+     "type": "text",
+     "hash": "add1500fa054d7eb4c4281dc44b5b648"
+    },
+    "name": {
+     "type": "text",
+     "hash": "db269a9c6a37c7bc0d630ae287704608"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "bb5b8a01532444104a3a72f830fb5170"
+    },
+    "uploadedById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "workHistoryId": {
+     "type": "text",
+     "hash": "8760d9c9c178da16259395c36f8eb987"
+    }
+   }
+  },
+  "employee_workflow_assignments": {
+   "rows": 3,
+   "rowHash": "476aef6abc9c9e872908513083b088ce",
+   "columnSet": "10bf546b41825fd96d7792b1358556566daeabfd318af555ce1f66e9bd3327ce",
+   "columns": {
+    "assignedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "0a8443ba7f9584dc984d32ee3284f915",
+     "exact": "cae66fb42654ee2121cb422bb6fc5aa9",
+     "subMillisecond": 0
+    },
+    "assignedById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "completedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "0a8443ba7f9584dc984d32ee3284f915",
+     "exact": "cae66fb42654ee2121cb422bb6fc5aa9",
+     "subMillisecond": 0
+    },
+    "currentStageId": {
+     "type": "text",
+     "hash": "4f99dee4cec948d4dfa7aa231a98681d"
+    },
+    "employeeId": {
+     "type": "text",
+     "hash": "f10766ac47b231cb7d44ebb95bceab23"
+    },
+    "id": {
+     "type": "text",
+     "hash": "e8a062d21c6bc3f2065b7d68b0f2be50"
+    },
+    "notes": {
+     "type": "text",
+     "hash": "62ae2940251f93ab72b40bc8f6c3f73c"
+    },
+    "status": {
+     "type": "\"WorkflowAssignmentStatus\"",
+     "hash": "34eb867462a27739f25ba788493aaf85"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "230eabde60d503de4fb14c73ce3b132d"
+    },
+    "workflowId": {
+     "type": "text",
+     "hash": "5086864119b5ad5b6c734e8a2fdadbf8"
+    }
+   }
+  },
+  "employees": {
+   "rows": 3,
+   "rowHash": "181e73d84471c5e31b198583fa603142",
+   "columnSet": "e35330e29308586fb6cf478cce2a1bf649c5b5d3148c11f538f73f87e2dd5756",
+   "columns": {
+    "addressLine1": {
+     "type": "text",
+     "hash": "cc21b91fcdd09d25ba86e9b67de5372f"
+    },
+    "addressLine2": {
+     "type": "text",
+     "hash": "e3a8811128055efe0146c4692dabb300"
+    },
+    "agencyId": {
+     "type": "text",
+     "hash": "885239fef0541bf84cffb4184e3e22dd"
+    },
+    "applicationData": {
+     "type": "jsonb",
+     "hash": "cf097d5c8a7cbfe3808009901269773d"
+    },
+    "candidateConvertedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "candidateNumber": {
+     "type": "text",
+     "hash": "251c7b85348a91c03aafc7f498cbbaf8"
+    },
+    "city": {
+     "type": "text",
+     "hash": "940733b2ee5619ade58419a272ca3a5b"
+    },
+    "contractEndDate": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "contractStartDate": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "country": {
+     "type": "text",
+     "hash": "303bb7f64ba75a8278f99a76d9f4b396"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "createdById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "dateOfBirth": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedBy": {
+     "type": "text",
+     "hash": "0a876fff9f39ee0a83c359a6456307c9"
+    },
+    "deletionReason": {
+     "type": "text",
+     "hash": "f4d4d1df54d660c7bebaaed553fb290b"
+    },
+    "email": {
+     "type": "text",
+     "hash": "5fee9fe4cb04d30ede77a5ce117dcb88"
+    },
+    "emergencyContact": {
+     "type": "text",
+     "hash": "fcfd0a48f462fbafc95f5fe9ab94e0f5"
+    },
+    "emergencyPhone": {
+     "type": "text",
+     "hash": "47e6a0c201aaee325fb6d98b087a2d87"
+    },
+    "employeeConvertedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "employeeNumber": {
+     "type": "text",
+     "hash": "4bc63b06249b1aa1855e21b4d379024c"
+    },
+    "firstName": {
+     "type": "text",
+     "hash": "038dc390c9f30acb5b1c252287d3aeb5"
+    },
+    "id": {
+     "type": "text",
+     "hash": "f10766ac47b231cb7d44ebb95bceab23"
+    },
+    "jobTypeId": {
+     "type": "text",
+     "hash": "2f6005c167bc608e7f314dbbbbae5005"
+    },
+    "lastName": {
+     "type": "text",
+     "hash": "e9b1befbeef20cd853b28b28875e9377"
+    },
+    "leadNumber": {
+     "type": "text",
+     "hash": "774f8c98dff80b23c57b45cc55fa68b2"
+    },
+    "licenseCategory": {
+     "type": "text",
+     "hash": "118771477a38be96e2df7da5492e6b9c"
+    },
+    "licenseNumber": {
+     "type": "text",
+     "hash": "6cb2e7b9780278a9905b5fca4402120b"
+    },
+    "nationality": {
+     "type": "text",
+     "hash": "ce90f88a62157f613181a33c78c3d0b0"
+    },
+    "notes": {
+     "type": "text",
+     "hash": "00b87812df03e7edf8c6f1f0ffc514b4"
+    },
+    "phone": {
+     "type": "text",
+     "hash": "d42ea0defff4d7788700e930823d73e8"
+    },
+    "photoUrl": {
+     "type": "text",
+     "hash": "46c124277f5d38bc9c0a8238c861fc1e"
+    },
+    "postalCode": {
+     "type": "text",
+     "hash": "7d75d863f3bccc34dc573599100b9d8d"
+    },
+    "profileLocked": {
+     "type": "boolean",
+     "hash": "bcbb14bd32310c50b0e50b5b6d99bc85"
+    },
+    "profileLockedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "profileLockedBy": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "source": {
+     "type": "text",
+     "hash": "cdaf32e4f16c6e9168692398b378d444"
+    },
+    "status": {
+     "type": "\"EmployeeStatus\"",
+     "hash": "e13903b960eb273cde402a684977a1c8"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "5dc4e3fdec13c8f40986098acfb7133f"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "yearsExperience": {
+     "type": "integer",
+     "hash": "e9cdf750f9076eb8ccad11e6e66b4d9d"
+    }
+   }
+  },
+  "employment_contracts": {
+   "rows": 3,
+   "rowHash": "3953cec64e7b6253e6b4018c3bf59161",
+   "columnSet": "9c0d25b5bc4adc1b44f9d66dc0c793e5badd8870f40ee7e637857ad626e071e4",
+   "columns": {
+    "contractType": {
+     "type": "text",
+     "hash": "e09059b30ee5badce67affa1a603b876"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "createdById": {
+     "type": "text",
+     "hash": "e08d0f5c9ea6d1bb19a52b9d2d652fef"
+    },
+    "deletedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedBy": {
+     "type": "text",
+     "hash": "90bb5b2bacfdae605b82585711e3d6b1"
+    },
+    "documentId": {
+     "type": "text",
+     "hash": "348f0961a0abf7e991bf406b35d70389"
+    },
+    "employeeId": {
+     "type": "text",
+     "hash": "f10766ac47b231cb7d44ebb95bceab23"
+    },
+    "endDate": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "id": {
+     "type": "text",
+     "hash": "269d73d641c07d0c1a7b695412ef5514"
+    },
+    "notes": {
+     "type": "text",
+     "hash": "81aa435cfbb7181a25e69ad500506de0"
+    },
+    "source": {
+     "type": "text",
+     "hash": "356e25d861efa9d1aa0620abee4ff388"
+    },
+    "startDate": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "status": {
+     "type": "text",
+     "hash": "800de115e50bb726453d2cb8b703bd7e"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "bde1ea0e5637a9d981916ffb1d825c27"
+    },
+    "terminationDocumentId": {
+     "type": "text",
+     "hash": "9efc314b65237d5d646e1b817372afc6"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    }
+   }
+  },
+  "finance_transaction_types": {
+   "rows": 3,
+   "rowHash": "7a55d48d2dc53b1b0dcb0f8cee15d819",
+   "columnSet": "ea5057a92fc632e50290c26de4e692ba0b405a1426902732b63439ddf56d5a3a",
+   "columns": {
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "0a8443ba7f9584dc984d32ee3284f915",
+     "exact": "cae66fb42654ee2121cb422bb6fc5aa9",
+     "subMillisecond": 0
+    },
+    "id": {
+     "type": "text",
+     "hash": "d36c4e8abe64b0d8187ac6a2dd5a5290"
+    },
+    "isActive": {
+     "type": "boolean",
+     "hash": "2b241a409fc5fb299f2259db918877c6"
+    },
+    "name": {
+     "type": "text",
+     "hash": "8a880d475790aa0e656eccf2278dee9d"
+    },
+    "sortOrder": {
+     "type": "integer",
+     "hash": "4d291770ed5b047e72250ba12809fd62"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "0a8443ba7f9584dc984d32ee3284f915",
+     "exact": "cae66fb42654ee2121cb422bb6fc5aa9",
+     "subMillisecond": 0
+    }
+   }
+  },
+  "financial_batches": {
+   "rows": 0,
+   "rowHash": "d41d8cd98f00b204e9800998ecf8427e",
+   "columnSet": "ef7362ff5aee74b2878d91480c6506c752a56140223f38b4bbb1b6715cef99cc",
+   "columns": {
+    "actorId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "amountPerEmployee": {
+     "type": "numeric(10,2)",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "currency": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "description": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "employeeCount": {
+     "type": "integer",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "id": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "idempotencyKey": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "requestHash": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "totalAmount": {
+     "type": "numeric(14,2)",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "transactionDate": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "transactionType": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    }
+   }
+  },
+  "financial_record_attachments": {
+   "rows": 3,
+   "rowHash": "e628a311bbf4f6f2f35c5f1c69425c06",
+   "columnSet": "a6ad7178b410227542e6e49b91f790802ed1cb36220e7727732ccfe2611cf3d7",
+   "columns": {
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedBy": {
+     "type": "text",
+     "hash": "28c124d0c583f3c4c506ee5677bfc27e"
+    },
+    "deletionReason": {
+     "type": "text",
+     "hash": "f0fc978da33704ff965d02f00d762a27"
+    },
+    "fileSize": {
+     "type": "integer",
+     "hash": "8f481cede6d2ddc07cb36aa084d9a64d"
+    },
+    "fileUrl": {
+     "type": "text",
+     "hash": "b5d5bd81d7df6f22779003d71ac6e83f"
+    },
+    "financialRecordId": {
+     "type": "text",
+     "hash": "e6a9a3b3fa027a2d01463cb0f4cafe29"
+    },
+    "id": {
+     "type": "text",
+     "hash": "204c61cac37b5932a446cf4e99427952"
+    },
+    "mimeType": {
+     "type": "text",
+     "hash": "d5126d9bfeb5977929e27a0eea86a106"
+    },
+    "name": {
+     "type": "text",
+     "hash": "0c3a0b5fd19007297ca35ec6ed8a360e"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "6076bf9a1f657a23d3b898f928ee1340"
+    },
+    "uploadedById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    }
+   }
+  },
+  "financial_record_deductions": {
+   "rows": 3,
+   "rowHash": "65a6d2059a7915b3773983658c8d3036",
+   "columnSet": "96aee9402f8f1eecb937c8c56fa7226ce4eda8f3ee18a6a58524cade6e2d1a28",
+   "columns": {
+    "amount": {
+     "type": "numeric(10,2)",
+     "hash": "e47c6aa1416b47c07f4896ca5ba5b5d5"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "0a8443ba7f9584dc984d32ee3284f915",
+     "exact": "cae66fb42654ee2121cb422bb6fc5aa9",
+     "subMillisecond": 0
+    },
+    "createdById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "deductionDate": {
+     "type": "timestamp(3) without time zone",
+     "hash": "0a8443ba7f9584dc984d32ee3284f915",
+     "exact": "cae66fb42654ee2121cb422bb6fc5aa9",
+     "subMillisecond": 0
+    },
+    "financialRecordId": {
+     "type": "text",
+     "hash": "e6a9a3b3fa027a2d01463cb0f4cafe29"
+    },
+    "id": {
+     "type": "text",
+     "hash": "713208e8df030eefd38639b864ab5548"
+    },
+    "notes": {
+     "type": "text",
+     "hash": "c0508e774145814d3cc9e3e2a26014f3"
+    },
+    "payrollReference": {
+     "type": "text",
+     "hash": "4ddd7eef4744f2de25468cf84b3210b3"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "703e83054c818935845bf545b5aabdd9"
+    }
+   }
+  },
+  "financial_records": {
+   "rows": 3,
+   "rowHash": "351813901e3f17f89df367e0295c34cb",
+   "columnSet": "b5e34ac2158230fd6b6bc6f001d48f295571f243c50db1e335b5e389b80a0cf5",
+   "columns": {
+    "applicantId": {
+     "type": "text",
+     "hash": "51b497bd5e6afa11fac7dc60d5f204c0"
+    },
+    "batchId": {
+     "type": "text",
+     "hash": "9efc314b65237d5d646e1b817372afc6"
+    },
+    "companyDisbursedAmount": {
+     "type": "numeric(10,2)",
+     "hash": "961d01da85cd51a85bc634ead07a5ea0"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "createdById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "currency": {
+     "type": "text",
+     "hash": "fb0172e0695b24e9cdab8d00d9df7332"
+    },
+    "deductionAmount": {
+     "type": "numeric(10,2)",
+     "hash": "e47c6aa1416b47c07f4896ca5ba5b5d5"
+    },
+    "deductionDate": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedBy": {
+     "type": "text",
+     "hash": "59275b5de5ba0121dad0317041d2a0c5"
+    },
+    "deletionReason": {
+     "type": "text",
+     "hash": "6ab22117767f18d6e770372f3493805b"
+    },
+    "description": {
+     "type": "text",
+     "hash": "c4d8120a7c1bd2e9d76dc7396f866e7c"
+    },
+    "employeeOrAgencyPaidAmount": {
+     "type": "numeric(10,2)",
+     "hash": "961d01da85cd51a85bc634ead07a5ea0"
+    },
+    "entityId": {
+     "type": "text",
+     "hash": "d124bf01b5862b4c694cc3eecc0525f0"
+    },
+    "entityType": {
+     "type": "text",
+     "hash": "b4ebb5e0c07005d2188457b19664b92d"
+    },
+    "id": {
+     "type": "text",
+     "hash": "e6a9a3b3fa027a2d01463cb0f4cafe29"
+    },
+    "notes": {
+     "type": "text",
+     "hash": "204ba6b83062560c9dc96565a82dac55"
+    },
+    "paidById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "paidByName": {
+     "type": "text",
+     "hash": "83a33e51e34457fc9ea11b9eee8e0ea8"
+    },
+    "paymentMethod": {
+     "type": "text",
+     "hash": "aee7b7197120dc3ed722f6546ab19219"
+    },
+    "payrollReference": {
+     "type": "text",
+     "hash": "3abd3c8b9d2fc08018d895a97e2e6e5f"
+    },
+    "stageAtCreation": {
+     "type": "text",
+     "hash": "3f6395cc8a4f2bd22f3604b7f0d26cf3"
+    },
+    "status": {
+     "type": "text",
+     "hash": "599263a96916607f96a2e025debf4cd6"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "fea32ef30b4b507f437836862fdcf036"
+    },
+    "transactionDate": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "transactionType": {
+     "type": "text",
+     "hash": "e74961d148528f6ab9c8fd9237ee860d"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    }
+   }
+  },
+  "identifier_sequences": {
+   "rows": 3,
+   "rowHash": "37dbd586060217c0affcde0be5ce2ee8",
+   "columnSet": "dd98170f0913b1554b7c3057fc8ec81d180c2f705c16013f3da9ba2756d2ab3b",
+   "columns": {
+    "current": {
+     "type": "integer",
+     "hash": "e9cdf750f9076eb8ccad11e6e66b4d9d"
+    },
+    "id": {
+     "type": "text",
+     "hash": "8012e022cf01fa23af6caf191ce0189c"
+    },
+    "month": {
+     "type": "integer",
+     "hash": "8f481cede6d2ddc07cb36aa084d9a64d"
+    },
+    "prefix": {
+     "type": "text",
+     "hash": "ea6197e528d7dd039947591a011dfa6b"
+    },
+    "year": {
+     "type": "integer",
+     "hash": "d6ffcd9ba18a0f82d1ce5e2091592cec"
+    }
+   }
+  },
+  "job_ads": {
+   "rows": 3,
+   "rowHash": "d53704ce599c994d08439da007e7693c",
+   "columnSet": "f79638b2ac80620a2ac5e6c51302bb59e7eab5a3b7cc543f73fbd4c66ca63c79",
+   "columns": {
+    "category": {
+     "type": "text",
+     "hash": "d8ed837456d146781a96acdb6f9a91e5"
+    },
+    "city": {
+     "type": "text",
+     "hash": "6503251062ae7fbf81c3d9b8d2be3076"
+    },
+    "contractType": {
+     "type": "text",
+     "hash": "e09059b30ee5badce67affa1a603b876"
+    },
+    "country": {
+     "type": "text",
+     "hash": "314a51d98cc3181e6da08f98981a6fc6"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "createdById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "currency": {
+     "type": "text",
+     "hash": "fa7eedf0c4b761ddd362b5c483a697e8"
+    },
+    "deletedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedBy": {
+     "type": "text",
+     "hash": "88d24add066b899ca549dc4ac8f185b1"
+    },
+    "deletionReason": {
+     "type": "text",
+     "hash": "303de22c8e2415772d87eeb3be350542"
+    },
+    "description": {
+     "type": "text",
+     "hash": "fa6ce85c79ec8c89ed0c78213b9335f0"
+    },
+    "id": {
+     "type": "text",
+     "hash": "569f411e68fd7311ee7c170c03dbd132"
+    },
+    "publishedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "requiredDocuments": {
+     "type": "text",
+     "hash": "c6e8a8294d61413e83080468d48ee3d3"
+    },
+    "salaryMax": {
+     "type": "numeric(10,2)",
+     "hash": "e47c6aa1416b47c07f4896ca5ba5b5d5"
+    },
+    "salaryMin": {
+     "type": "numeric(10,2)",
+     "hash": "e47c6aa1416b47c07f4896ca5ba5b5d5"
+    },
+    "slug": {
+     "type": "text",
+     "hash": "5b4361ab8cf24aec5ebf54296bfbe2d5"
+    },
+    "status": {
+     "type": "text",
+     "hash": "c1324fc05764ca64484cbe3fb8787537"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "7979b95501a24ca2357a79a537db599c"
+    },
+    "title": {
+     "type": "text",
+     "hash": "681e01c7c082e31df530e2f1b6cbe708"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    }
+   }
+  },
+  "job_types": {
+   "rows": 3,
+   "rowHash": "9086259b976caeef679473c83ac08c80",
+   "columnSet": "87de4a0dcda8e139afd180324f3aec3ecfa351dceb0e5b412f25be211500e443",
+   "columns": {
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedBy": {
+     "type": "text",
+     "hash": "71ea5d5d488b757893d59d2f70e7c018"
+    },
+    "deletionReason": {
+     "type": "text",
+     "hash": "5d4b855731159d805fcb654bc53647ef"
+    },
+    "description": {
+     "type": "text",
+     "hash": "e7bc8c4215582e64b525d0b90d87e7a5"
+    },
+    "id": {
+     "type": "text",
+     "hash": "2f6005c167bc608e7f314dbbbbae5005"
+    },
+    "isActive": {
+     "type": "boolean",
+     "hash": "2b241a409fc5fb299f2259db918877c6"
+    },
+    "name": {
+     "type": "text",
+     "hash": "3929747ddd61b03c70cca4a99aa5c3fc"
+    },
+    "requiredDocuments": {
+     "type": "text[]",
+     "hash": "792a01d7928a3e1ba8af1cd483286606"
+    },
+    "translations": {
+     "type": "jsonb",
+     "hash": "cf097d5c8a7cbfe3808009901269773d"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    }
+   }
+  },
+  "maintenance_record_attachments": {
+   "rows": 3,
+   "rowHash": "d160adf4b4997669876a77d64934606d",
+   "columnSet": "803da677c1cdb6db483ce1e41bd827ec0ef0648892efbbef700692e8b6e8cd31",
+   "columns": {
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "documentType": {
+     "type": "text",
+     "hash": "c8fc6c772dadb84870d36c65258901cc"
+    },
+    "fileName": {
+     "type": "text",
+     "hash": "40711332fd128a1102cb95f23f206d62"
+    },
+    "fileSize": {
+     "type": "integer",
+     "hash": "8f481cede6d2ddc07cb36aa084d9a64d"
+    },
+    "fileUrl": {
+     "type": "text",
+     "hash": "d68c8c2edc15b90cc09891a01426ca9e"
+    },
+    "id": {
+     "type": "text",
+     "hash": "646c8dae9c267f7530a8202cbd8c5050"
+    },
+    "maintenanceRecordId": {
+     "type": "text",
+     "hash": "036989c9720da1882cf7d8fc678034dc"
+    },
+    "mimeType": {
+     "type": "text",
+     "hash": "5e693ca26a7f510cc2fdac3133350d21"
+    },
+    "name": {
+     "type": "text",
+     "hash": "a7b45f58d74d43af1e275e1461f82f58"
+    },
+    "uploadedById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    }
+   }
+  },
+  "maintenance_record_spare_parts": {
+   "rows": 3,
+   "rowHash": "747878c9ca698f46566a9f230aed39b9",
+   "columnSet": "37f039bd6997df77ee1fed3a4d7b09c221ff2d0a85721b232847babe4b020537",
+   "columns": {
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "id": {
+     "type": "text",
+     "hash": "8b56b3aafe741f98463c6084f9b47691"
+    },
+    "maintenanceRecordId": {
+     "type": "text",
+     "hash": "036989c9720da1882cf7d8fc678034dc"
+    },
+    "partName": {
+     "type": "text",
+     "hash": "da995771b341ee63a997f30cbff16bca"
+    },
+    "partNumber": {
+     "type": "text",
+     "hash": "152c10013fd95c48b29c157be26264e2"
+    },
+    "quantity": {
+     "type": "integer",
+     "hash": "db1fa050d46f4e7a8a618a8fd7b2c5f6"
+    },
+    "supplier": {
+     "type": "text",
+     "hash": "28bd0e40aa8a4c5302c85fb849766cc4"
+    },
+    "totalCost": {
+     "type": "double precision",
+     "hash": "e47c6aa1416b47c07f4896ca5ba5b5d5"
+    },
+    "unitCost": {
+     "type": "double precision",
+     "hash": "e47c6aa1416b47c07f4896ca5ba5b5d5"
+    }
+   }
+  },
+  "maintenance_records": {
+   "rows": 3,
+   "rowHash": "fc29ba162df3fe1b0df50ae33a0bc6cf",
+   "columnSet": "3d98274d7ec48e2dbc881286533ec721acf43a4bc780162f5160269790d2c8a4",
+   "columns": {
+    "approvedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "approvedById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "completedDate": {
+     "type": "date",
+     "hash": "1943080247beca14b168aaaf9e69a395"
+    },
+    "cost": {
+     "type": "double precision",
+     "hash": "e47c6aa1416b47c07f4896ca5ba5b5d5"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "createdById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "deletedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedBy": {
+     "type": "text",
+     "hash": "d6e8b633a6526329b80731666fd6ffd5"
+    },
+    "description": {
+     "type": "text",
+     "hash": "52998a9f7c1345394bf47614a81a624d"
+    },
+    "driverId": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "driverNameOverride": {
+     "type": "text",
+     "hash": "3ee03498d7f62574bded45195d6b3ae4"
+    },
+    "dropOffDateTime": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "dropOffDriverId": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "dropOffDriverNameOverride": {
+     "type": "text",
+     "hash": "ee5d78a2a4ee8fd70e5a88016a3bb1b5"
+    },
+    "id": {
+     "type": "text",
+     "hash": "036989c9720da1882cf7d8fc678034dc"
+    },
+    "invoiceNumber": {
+     "type": "text",
+     "hash": "2b7a428f8ead5aac8b0b9b051aeeb80e"
+    },
+    "laborCost": {
+     "type": "double precision",
+     "hash": "e47c6aa1416b47c07f4896ca5ba5b5d5"
+    },
+    "maintenanceTypeId": {
+     "type": "text",
+     "hash": "011feae4aa0c5cbd762323affdb0a2b2"
+    },
+    "mileageAtService": {
+     "type": "integer",
+     "hash": "8f481cede6d2ddc07cb36aa084d9a64d"
+    },
+    "nextServiceDate": {
+     "type": "date",
+     "hash": "1943080247beca14b168aaaf9e69a395"
+    },
+    "nextServiceMileage": {
+     "type": "integer",
+     "hash": "8f481cede6d2ddc07cb36aa084d9a64d"
+    },
+    "notes": {
+     "type": "text",
+     "hash": "dd658d99983f7caa8eca5ddc45baf93a"
+    },
+    "partsCost": {
+     "type": "double precision",
+     "hash": "e47c6aa1416b47c07f4896ca5ba5b5d5"
+    },
+    "pickUpDateTime": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "pickUpDriverId": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "pickUpDriverNameOverride": {
+     "type": "text",
+     "hash": "09501d7c058629103422a57236e91688"
+    },
+    "scheduledDate": {
+     "type": "date",
+     "hash": "1943080247beca14b168aaaf9e69a395"
+    },
+    "status": {
+     "type": "\"MaintenanceStatus\"",
+     "hash": "b7f59b0909a76c17f4692e7bd08e20a9"
+    },
+    "technicianName": {
+     "type": "text",
+     "hash": "b2a47b49c40b94e5bd776d26e9430dc1"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "46cb529e2903fffd7c74bf680d71e84b"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "updatedById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "vehicleId": {
+     "type": "text",
+     "hash": "56e5729418580b800f99302fcd90eec7"
+    },
+    "workDescription": {
+     "type": "text",
+     "hash": "9175ffc7ca753107d502811a6dadfaa5"
+    },
+    "workshopId": {
+     "type": "text",
+     "hash": "f938c2458817da032e3769a602bc3199"
+    }
+   }
+  },
+  "maintenance_type": {
+   "rows": 3,
+   "rowHash": "b49719dc28932c1e72dcb98e6eedf9d4",
+   "columnSet": "6ed0fa819f4775b617b52447b269baf8440c4044070ec4d8aeede7e439f1bd26",
+   "columns": {
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "defaultIntervalDays": {
+     "type": "integer",
+     "hash": "8f481cede6d2ddc07cb36aa084d9a64d"
+    },
+    "defaultIntervalKm": {
+     "type": "integer",
+     "hash": "8f481cede6d2ddc07cb36aa084d9a64d"
+    },
+    "deletedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedBy": {
+     "type": "text",
+     "hash": "3e70f6c04c7d0bf4035cfa5a8ff66ab1"
+    },
+    "description": {
+     "type": "text",
+     "hash": "6c012a7e44aa64fa263d31c570d76266"
+    },
+    "id": {
+     "type": "text",
+     "hash": "21c8b13e170ad9f3830ec8921767f62f"
+    },
+    "intervalMode": {
+     "type": "\"IntervalMode\"",
+     "hash": "1f8dc6fced8c18493ed00cdd57c34dff"
+    },
+    "isActive": {
+     "type": "boolean",
+     "hash": "2b241a409fc5fb299f2259db918877c6"
+    },
+    "name": {
+     "type": "text",
+     "hash": "1c80c44cfe35c65ebad4567a0044af22"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    }
+   }
+  },
+  "maintenance_types": {
+   "rows": 3,
+   "rowHash": "51c7d0d9af5b0062d9a4e30cc27f9196",
+   "columnSet": "6ed0fa819f4775b617b52447b269baf8440c4044070ec4d8aeede7e439f1bd26",
+   "columns": {
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "defaultIntervalDays": {
+     "type": "integer",
+     "hash": "8f481cede6d2ddc07cb36aa084d9a64d"
+    },
+    "defaultIntervalKm": {
+     "type": "integer",
+     "hash": "8f481cede6d2ddc07cb36aa084d9a64d"
+    },
+    "deletedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedBy": {
+     "type": "text",
+     "hash": "fd8fac108286d5453290280abba4663c"
+    },
+    "description": {
+     "type": "text",
+     "hash": "92640fcfaaaf0e9f4b03edc2846eae76"
+    },
+    "id": {
+     "type": "text",
+     "hash": "011feae4aa0c5cbd762323affdb0a2b2"
+    },
+    "intervalMode": {
+     "type": "\"IntervalMode\"",
+     "hash": "1f8dc6fced8c18493ed00cdd57c34dff"
+    },
+    "isActive": {
+     "type": "boolean",
+     "hash": "2b241a409fc5fb299f2259db918877c6"
+    },
+    "name": {
+     "type": "text",
+     "hash": "93e64ba8d7c20e4ed372b8debe3c1622"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    }
+   }
+  },
+  "membership_permission_overrides": {
+   "rows": 3,
+   "rowHash": "18a48ce72479abe78d11cebd419c6301",
+   "columnSet": "1bfe8adf2aa13e2a8090447e3061ba3fd5498683a168c17a36accb560ed6d7c6",
+   "columns": {
+    "effect": {
+     "type": "boolean",
+     "hash": "2b241a409fc5fb299f2259db918877c6"
+    },
+    "id": {
+     "type": "text",
+     "hash": "09a7e7b91ac1d879bda8b24dfaf6bf61"
+    },
+    "membershipId": {
+     "type": "text",
+     "hash": "9a15d904061bc811d5cc275ad0edcd2d"
+    },
+    "permissionId": {
+     "type": "text",
+     "hash": "15a4862cc6d1840712e033d81d6bcb88"
+    }
+   }
+  },
+  "membership_roles": {
+   "rows": 3,
+   "rowHash": "dae69f01e31d7d1b9426f13cd92cd4a3",
+   "columnSet": "340e8a631afc562cfe0db96eab35d9af2175c8efcded539f4725d6a374824076",
+   "columns": {
+    "membershipId": {
+     "type": "text",
+     "hash": "9a15d904061bc811d5cc275ad0edcd2d"
+    },
+    "roleId": {
+     "type": "text",
+     "hash": "10530dd812c637b5d798fb36c71eb578"
+    }
+   }
+  },
+  "notification_dedup_ledger": {
+   "rows": 0,
+   "rowHash": "d41d8cd98f00b204e9800998ecf8427e",
+   "columnSet": "8bba3b2e1996fe035f254aeb61ace239d5033225b7654e93159873fa5e5798b0",
+   "columns": {
+    "channel": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "documentId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "eventType": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "expiryLifecycle": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "id": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "intervalDays": {
+     "type": "integer",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "recipientUserId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "tenantKey": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    }
+   }
+  },
+  "notification_digest_items": {
+   "rows": 0,
+   "rowHash": "d41d8cd98f00b204e9800998ecf8427e",
+   "columnSet": "07f3fa826c0c30eea248e7039408be39ec806d029c18c27dcce999e01fdeaba7",
+   "columns": {
+    "cancelReason": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "documentId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "eventType": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "expiryLifecycle": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "id": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "intervalDays": {
+     "type": "integer",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "ledgerId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "outboxId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "recipientUserId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "runId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "settledAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "status": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    }
+   }
+  },
+  "notification_digest_runs": {
+   "rows": 0,
+   "rowHash": "d41d8cd98f00b204e9800998ecf8427e",
+   "columnSet": "01dd13c6edec637442b014585a69306e543d815b4a2f079b45b254fd8446eacd",
+   "columns": {
+    "attemptCount": {
+     "type": "integer",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "claimToken": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "claimedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "completedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "counters": {
+     "type": "jsonb",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "eligibleAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "flushCursor": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "id": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "lastError": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "leaseUntil": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "phase": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "scanCursor": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "scheduledFor": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "slotKey": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "startedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "status": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    }
+   }
+  },
+  "notification_email_outbox": {
+   "rows": 3,
+   "rowHash": "1eb210a26755ec27c2761561c68e2aea",
+   "columnSet": "ddea93d0f2759f902ebda605c83b9d21e614df430dcd84e77e36b190e6fd6131",
+   "columns": {
+    "attemptCount": {
+     "type": "integer",
+     "hash": "e9cdf750f9076eb8ccad11e6e66b4d9d"
+    },
+    "claimToken": {
+     "type": "text",
+     "hash": "9efc314b65237d5d646e1b817372afc6"
+    },
+    "claimedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "9efc314b65237d5d646e1b817372afc6",
+     "exact": "9efc314b65237d5d646e1b817372afc6",
+     "subMillisecond": 0
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deferredReason": {
+     "type": "text",
+     "hash": "9efc314b65237d5d646e1b817372afc6"
+    },
+    "documentId": {
+     "type": "text",
+     "hash": "9efc314b65237d5d646e1b817372afc6"
+    },
+    "email": {
+     "type": "text",
+     "hash": "483654b9621204915882a3dc9fd6d592"
+    },
+    "eventClass": {
+     "type": "text",
+     "hash": "9efc314b65237d5d646e1b817372afc6"
+    },
+    "eventType": {
+     "type": "text",
+     "hash": "3e4844508eff05bf8ad7b4ce87d4a2a4"
+    },
+    "id": {
+     "type": "uuid",
+     "hash": "5e6a8a3d9b360977e2a7475cdf3b2d44"
+    },
+    "lastAttemptAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "lastError": {
+     "type": "text",
+     "hash": "7e76c52094118369718f77538fae2c50"
+    },
+    "locale": {
+     "type": "text",
+     "hash": "ae713aa01005c087a61f70e211afdcfe"
+    },
+    "message": {
+     "type": "text",
+     "hash": "9ab4fdd64b32490e766f3dae6229955f"
+    },
+    "name": {
+     "type": "text",
+     "hash": "91f469b9b1b52f850ba1044e33da5966"
+    },
+    "notBefore": {
+     "type": "timestamp(3) without time zone",
+     "hash": "9efc314b65237d5d646e1b817372afc6",
+     "exact": "9efc314b65237d5d646e1b817372afc6",
+     "subMillisecond": 0
+    },
+    "params": {
+     "type": "jsonb",
+     "hash": "cf097d5c8a7cbfe3808009901269773d"
+    },
+    "relatedEntity": {
+     "type": "text",
+     "hash": "d6ba4b44912c9ca20868c3c54bff8472"
+    },
+    "relatedEntityId": {
+     "type": "text",
+     "hash": "1892caa98a948335bc6e00bdb2e5b2bd"
+    },
+    "sentAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "status": {
+     "type": "text",
+     "hash": "599263a96916607f96a2e025debf4cd6"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "645836ca382b849557b8633722d18ecf"
+    },
+    "title": {
+     "type": "text",
+     "hash": "a6982ac6b9febb8b79e3bd6084c6cf10"
+    },
+    "userId": {
+     "type": "text",
+     "hash": "4e475680bb8a1d3522b38648a257d249"
+    }
+   }
+  },
+  "notification_preferences": {
+   "rows": 3,
+   "rowHash": "f4ab05fb0a617b0b182fcb458b1c2eda",
+   "columnSet": "1e6ba6c38c27a5af59bcfb24240aff3fbbb882c569f22124c535dcf334692e76",
+   "columns": {
+    "complianceDaysBefore": {
+     "type": "integer",
+     "hash": "f7a91b84d50479da9f9f44722b9827cd"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "enableEmailNotifications": {
+     "type": "boolean",
+     "hash": "2b241a409fc5fb299f2259db918877c6"
+    },
+    "enableInAppNotifications": {
+     "type": "boolean",
+     "hash": "2b241a409fc5fb299f2259db918877c6"
+    },
+    "id": {
+     "type": "text",
+     "hash": "e2e830a24e33e2ff447b1bf685e38edb"
+    },
+    "preferences": {
+     "type": "jsonb",
+     "hash": "cf097d5c8a7cbfe3808009901269773d"
+    },
+    "serviceKmBefore": {
+     "type": "integer",
+     "hash": "60b3ce2ac2f3bef19cde26a746d4cdb8"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "userId": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    }
+   }
+  },
+  "notification_rules": {
+   "rows": 3,
+   "rowHash": "b06a2b30631b670e9986f7ca0eb7d42f",
+   "columnSet": "fb978dd7b025a04ededb100ff43da5e35aaa0f2fe96ea6094fd430cf8b67b457",
+   "columns": {
+    "channels": {
+     "type": "text[]",
+     "hash": "792a01d7928a3e1ba8af1cd483286606"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "daysBeforeExpiry": {
+     "type": "integer",
+     "hash": "8f481cede6d2ddc07cb36aa084d9a64d"
+    },
+    "deletedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedBy": {
+     "type": "text",
+     "hash": "4b10c6ae87bab19a3476fefc2044c8f2"
+    },
+    "deletionReason": {
+     "type": "text",
+     "hash": "c5c12179ecd414e981a59f059e44fdbd"
+    },
+    "entityType": {
+     "type": "text",
+     "hash": "a13e9e4ae37aa14833ef8b44566de068"
+    },
+    "id": {
+     "type": "text",
+     "hash": "8526e9324f3a4bed3063f26945d693ff"
+    },
+    "isActive": {
+     "type": "boolean",
+     "hash": "2b241a409fc5fb299f2259db918877c6"
+    },
+    "name": {
+     "type": "text",
+     "hash": "75cad4816e0e0fc6c0df53c6953247c3"
+    },
+    "recipientRoles": {
+     "type": "text[]",
+     "hash": "792a01d7928a3e1ba8af1cd483286606"
+    },
+    "trigger": {
+     "type": "text",
+     "hash": "067ccc97d4a4772083cf00a1f942a528"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    }
+   }
+  },
+  "notification_subject_ledger": {
+   "rows": 0,
+   "rowHash": "d41d8cd98f00b204e9800998ecf8427e",
+   "columnSet": "e16f153fbe9766e0e9eddf23b2b1ec5c727b75679c1857b44d68eefe040c0bf1",
+   "columns": {
+    "channel": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "eventType": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "id": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "interval": {
+     "type": "integer",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "lifecycle": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "outboxId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "recipientUserId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "subjectId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "subjectType": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "tenantKey": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    }
+   }
+  },
+  "notifications": {
+   "rows": 3,
+   "rowHash": "1e6d9fc2940b758cdc2519f63b54cb66",
+   "columnSet": "d0747863eac6d69d71871e6671f84e44d10c4a1ad09cac7a6eadd87bbca57d81",
+   "columns": {
+    "channel": {
+     "type": "text",
+     "hash": "9d41eb409c4b7411ed608cb3203b7d1d"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "daysUntilDue": {
+     "type": "integer",
+     "hash": "8f481cede6d2ddc07cb36aa084d9a64d"
+    },
+    "deletedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedBy": {
+     "type": "text",
+     "hash": "c763fafa74b272ead4e8373d6b23db35"
+    },
+    "deletionReason": {
+     "type": "text",
+     "hash": "5ac4d211f30016694d4a0407203056de"
+    },
+    "digestedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "eventType": {
+     "type": "text",
+     "hash": "4142e72ed47cf85a6fc16fd8cbce73e7"
+    },
+    "id": {
+     "type": "text",
+     "hash": "19d1a971959f5ca980d7744584587a99"
+    },
+    "isRead": {
+     "type": "boolean",
+     "hash": "bcbb14bd32310c50b0e50b5b6d99bc85"
+    },
+    "kmUntilDue": {
+     "type": "integer",
+     "hash": "8f481cede6d2ddc07cb36aa084d9a64d"
+    },
+    "message": {
+     "type": "text",
+     "hash": "7fb06171be3bc685758aa88935df8909"
+    },
+    "messageKey": {
+     "type": "text",
+     "hash": "945f55ef2b494bd7498461736a1ffce6"
+    },
+    "params": {
+     "type": "jsonb",
+     "hash": "cf097d5c8a7cbfe3808009901269773d"
+    },
+    "priority": {
+     "type": "integer",
+     "hash": "bdf719828cf6d6fa056fe2e032a3c3e9"
+    },
+    "readAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "relatedEntity": {
+     "type": "text",
+     "hash": "b5880e23be84043e6bcca2efb93eb3fb"
+    },
+    "relatedEntityId": {
+     "type": "text",
+     "hash": "086462e2bb616b12dd38be8407ec9683"
+    },
+    "severity": {
+     "type": "text",
+     "hash": "48bba9bd541b4bbc875bc4e8b15035d6"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "879cab62b7c643f6f0eb690680bfc1f0"
+    },
+    "title": {
+     "type": "text",
+     "hash": "77469196add0113b7be8a43f63d3c293"
+    },
+    "titleKey": {
+     "type": "text",
+     "hash": "fcefa93058bc3957e61ec42e931759c5"
+    },
+    "type": {
+     "type": "\"NotificationType\"",
+     "hash": "d50aae6e55cee68033063186e4712c70"
+    },
+    "userId": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    }
+   }
+  },
+  "password_reset_tokens": {
+   "rows": 3,
+   "rowHash": "81b9389f3b53792756e5d9a9b9434c10",
+   "columnSet": "f6cef7bff9cc2a685933ae39a2c9fcde3cf89d6120364f34dfc07051fd2b5830",
+   "columns": {
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "expiresAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "id": {
+     "type": "text",
+     "hash": "902673a7f6a5faf6f4b2f5ec739a89e3"
+    },
+    "token": {
+     "type": "text",
+     "hash": "6140e4374670e22cc1e6c95d6e1e7cf6"
+    },
+    "type": {
+     "type": "text",
+     "hash": "e68faa5e9f25db0adc8704746cd939ad"
+    },
+    "usedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "userId": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    }
+   }
+  },
+  "permissions": {
+   "rows": 3,
+   "rowHash": "3e5f8b2fb4f297cfc60b0c41a3b240d9",
+   "columnSet": "6ba4c4a8b5cdd1500045ccbe803a52d82c096887ba6f107f859790bfa1787f43",
+   "columns": {
+    "action": {
+     "type": "text",
+     "hash": "641b173611bcdc18213998f4811e67f8"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "id": {
+     "type": "text",
+     "hash": "ed2dada025435e288d0638d7da24c535"
+    },
+    "module": {
+     "type": "text",
+     "hash": "d6b2ef8baac80dab3bd627f6f44842b4"
+    },
+    "name": {
+     "type": "text",
+     "hash": "b019556fb01f339919c820864b474854"
+    }
+   }
+  },
+  "platform_admins": {
+   "rows": 3,
+   "rowHash": "48b0d9233cf64277edb0067a7d34e0fa",
+   "columnSet": "0c1e1cca6d9a1413dd1018712bda3278c09823f5673fffb5b113d8fc5eb56df0",
+   "columns": {
+    "grantedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "grantedBy": {
+     "type": "text",
+     "hash": "6155886fd08542c7d050d51e5faf01a8"
+    },
+    "id": {
+     "type": "text",
+     "hash": "e64b3e4bcd1f7b94ecbc2997cbfb264e"
+    },
+    "level": {
+     "type": "\"PlatformAdminLevel\"",
+     "hash": "19df5e2d1c0453d2908b3824702d2971"
+    },
+    "userId": {
+     "type": "text",
+     "hash": "2d758d156c9e53f8228615da0af9840e"
+    }
+   }
+  },
+  "platform_audit_logs": {
+   "rows": 3,
+   "rowHash": "c97dc6dfec99e4b41b671cbf1a0572b7",
+   "columnSet": "96719e58bbf7e68acf8e95f3002cbbf37a79173b1b13a894c7303b88bf97ccee",
+   "columns": {
+    "action": {
+     "type": "text",
+     "hash": "bcf7df07fc99acdbdceddba58fef3d1a"
+    },
+    "actorId": {
+     "type": "text",
+     "hash": "ef85dbc4e6d5e7b397fa996b63840c2c"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "id": {
+     "type": "bigint",
+     "hash": "8f481cede6d2ddc07cb36aa084d9a64d"
+    },
+    "ip": {
+     "type": "text",
+     "hash": "61e3144be40868ce16bca13f290e5f3d"
+    },
+    "reason": {
+     "type": "text",
+     "hash": "48bac4cf1406b34e797676aa71cac44d"
+    },
+    "target": {
+     "type": "jsonb",
+     "hash": "cf097d5c8a7cbfe3808009901269773d"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "4225ba384e480386191cf796ed15d6cb"
+    },
+    "userAgent": {
+     "type": "text",
+     "hash": "f392535212c7fa90a7cf6575012ec572"
+    }
+   }
+  },
+  "profile_note_attachments": {
+   "rows": 3,
+   "rowHash": "a2bb1b6cf01c793ac77c6eca62f4e9c4",
+   "columnSet": "4f8639a854886967b0b22be6c0d5706650757323e551189c65019ee52a5e62d8",
+   "columns": {
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "9efc314b65237d5d646e1b817372afc6",
+     "exact": "9efc314b65237d5d646e1b817372afc6",
+     "subMillisecond": 0
+    },
+    "deletedById": {
+     "type": "text",
+     "hash": "9efc314b65237d5d646e1b817372afc6"
+    },
+    "fileName": {
+     "type": "text",
+     "hash": "12c22c36aec7dc39c3a0d6d0dd318e31"
+    },
+    "fileSize": {
+     "type": "integer",
+     "hash": "8f481cede6d2ddc07cb36aa084d9a64d"
+    },
+    "fileUrl": {
+     "type": "text",
+     "hash": "a6cd67bd7385b2f83ec1de7d66ce3bf7"
+    },
+    "id": {
+     "type": "text",
+     "hash": "8feeb8f4064186cd3dbbcbea6dc287e4"
+    },
+    "mimeType": {
+     "type": "text",
+     "hash": "5aa1c238df5d5253fd54fbe29eb7ed4f"
+    },
+    "noteId": {
+     "type": "text",
+     "hash": "d127306507686ae9fcceef0f3452a576"
+    }
+   }
+  },
+  "profile_note_reminder_events": {
+   "rows": 0,
+   "rowHash": "d41d8cd98f00b204e9800998ecf8427e",
+   "columnSet": "daecc64dec6288dd767271c2187ce716c2337c1212ea052295c3544e27c72097",
+   "columns": {
+    "action": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "actorId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "details": {
+     "type": "jsonb",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "id": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "reminderId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "version": {
+     "type": "integer",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    }
+   }
+  },
+  "profile_note_reminders": {
+   "rows": 0,
+   "rowHash": "d41d8cd98f00b204e9800998ecf8427e",
+   "columnSet": "6bfcb3a41cc1fc505cc5cf8ea44d6e9f38956672694e78304a6a9fae2631b3c2",
+   "columns": {
+    "assigneeId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "cancelReason": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "cancelledAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "cancelledById": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "completedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "completedById": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "createdById": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "deliveredAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "dispatchedVersion": {
+     "type": "integer",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "id": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "localDate": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "localTime": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "noteId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "remindAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "status": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "suppressedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "suppressedReason": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "timeZone": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "updatedById": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "version": {
+     "type": "integer",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    }
+   }
+  },
+  "profile_notes": {
+   "rows": 3,
+   "rowHash": "f66f1574a183af17b7f0ad60b03da900",
+   "columnSet": "696b04861e6ecbed2a6e708f66795c02da94b9ba93b87196ebce068818a8e84c",
+   "columns": {
+    "category": {
+     "type": "\"ProfileNoteCategory\"",
+     "hash": "9d9fa121db020bfd616bc378e5e8c7f4"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "createdById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "deletedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedById": {
+     "type": "text",
+     "hash": "9efc314b65237d5d646e1b817372afc6"
+    },
+    "id": {
+     "type": "text",
+     "hash": "d127306507686ae9fcceef0f3452a576"
+    },
+    "isPrivate": {
+     "type": "boolean",
+     "hash": "bcbb14bd32310c50b0e50b5b6d99bc85"
+    },
+    "originalOwnerId": {
+     "type": "text",
+     "hash": "9efc314b65237d5d646e1b817372afc6"
+    },
+    "originalOwnerType": {
+     "type": "\"ProfileNoteOwner\"",
+     "hash": "9efc314b65237d5d646e1b817372afc6"
+    },
+    "ownerId": {
+     "type": "text",
+     "hash": "f1164e15fc9d0bd238398b16ab6f3371"
+    },
+    "ownerType": {
+     "type": "\"ProfileNoteOwner\"",
+     "hash": "9dedd0f3c013af937178f8f137ede81f"
+    },
+    "priority": {
+     "type": "\"ProfileNotePriority\"",
+     "hash": "959d3a7253b5120d824b515aae0c65cb"
+    },
+    "sourceStageNoteId": {
+     "type": "text",
+     "hash": "9efc314b65237d5d646e1b817372afc6"
+    },
+    "sourceType": {
+     "type": "text",
+     "hash": "d3e82e0d55504a8eb261ae3ab8abe30f"
+    },
+    "status": {
+     "type": "\"ProfileNoteStatus\"",
+     "hash": "4a2a481be17b507bf4041f35e4fbbb3c"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "8ef044a2119ab0c213427ffd91e4e0a0"
+    },
+    "text": {
+     "type": "text",
+     "hash": "a514eb0312b20c12d28feb365e5613f3"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "updatedById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "workflowAssignmentId": {
+     "type": "text",
+     "hash": "9efc314b65237d5d646e1b817372afc6"
+    },
+    "workflowProgressId": {
+     "type": "text",
+     "hash": "9efc314b65237d5d646e1b817372afc6"
+    },
+    "workflowStageId": {
+     "type": "text",
+     "hash": "9efc314b65237d5d646e1b817372afc6"
+    },
+    "workflowStageName": {
+     "type": "text",
+     "hash": "9efc314b65237d5d646e1b817372afc6"
+    }
+   }
+  },
+  "report_columns": {
+   "rows": 3,
+   "rowHash": "839d64d9d70d5625fb8047b08974e4da",
+   "columnSet": "e8eb2131c4e7d192a6cc962e65047a793cd2bc5be05301a1e499b8df3f91f748",
+   "columns": {
+    "aggregationType": {
+     "type": "text",
+     "hash": "661b27e1774e209fd7b5ec1e2e6087f2"
+    },
+    "columnName": {
+     "type": "text",
+     "hash": "e43587e3f376a30ddad2c4033356d125"
+    },
+    "dataType": {
+     "type": "text",
+     "hash": "833eea102be75f1cca3a7da0b23445a7"
+    },
+    "displayName": {
+     "type": "text",
+     "hash": "a17e097b06e2b4452d7e68157883182c"
+    },
+    "id": {
+     "type": "text",
+     "hash": "6fcd795490da8516ab7ff6c5319290d1"
+    },
+    "isAggregated": {
+     "type": "boolean",
+     "hash": "bcbb14bd32310c50b0e50b5b6d99bc85"
+    },
+    "isGrouped": {
+     "type": "boolean",
+     "hash": "bcbb14bd32310c50b0e50b5b6d99bc85"
+    },
+    "position": {
+     "type": "integer",
+     "hash": "e9cdf750f9076eb8ccad11e6e66b4d9d"
+    },
+    "reportId": {
+     "type": "text",
+     "hash": "061b29e35c83137c21792bb7b66ed403"
+    }
+   }
+  },
+  "report_filters": {
+   "rows": 3,
+   "rowHash": "252eb8945ffed5ca8cf4a899191dd143",
+   "columnSet": "0e76cf7e89e7a407672a650655d877683661c66218bb3d630bfe6ce8870cd1ec",
+   "columns": {
+    "fieldName": {
+     "type": "text",
+     "hash": "f35f2dc04e6a47bfb73cf104069005b1"
+    },
+    "id": {
+     "type": "text",
+     "hash": "0a6caeb75929aa8b598569d25506925d"
+    },
+    "operator": {
+     "type": "text",
+     "hash": "410e3e21cc6b7d5749797ab8326f92b5"
+    },
+    "reportId": {
+     "type": "text",
+     "hash": "061b29e35c83137c21792bb7b66ed403"
+    },
+    "value": {
+     "type": "text",
+     "hash": "ac9c542684f271e7215c00369bbb793e"
+    },
+    "value2": {
+     "type": "text",
+     "hash": "064dde0ea9159e913bfe6c3de7eb83f8"
+    },
+    "valueType": {
+     "type": "text",
+     "hash": "833eea102be75f1cca3a7da0b23445a7"
+    }
+   }
+  },
+  "report_shares": {
+   "rows": 3,
+   "rowHash": "b610a1c26b75d6177aca2a6a08d4a90c",
+   "columnSet": "2ad288eee5ac4aebe4d524b5073f53ef4e4582ca4f6cc237ca6f5ff1fe9845c1",
+   "columns": {
+    "grantedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "grantedById": {
+     "type": "text",
+     "hash": "5452e97a988cb8d5ec0d78151d7637e3"
+    },
+    "permission": {
+     "type": "\"ReportSharePermission\"",
+     "hash": "f1c48f466b2438794ef166e3e32ebc75"
+    },
+    "reportId": {
+     "type": "text",
+     "hash": "061b29e35c83137c21792bb7b66ed403"
+    },
+    "userId": {
+     "type": "text",
+     "hash": "7dec576966277ed7095a2a08319bb05b"
+    }
+   }
+  },
+  "report_sorting": {
+   "rows": 3,
+   "rowHash": "fdaafa1d2aa8b85f6493eebf6cceae9b",
+   "columnSet": "77237d57f2c1e9a4ff6ceba51577973d9ca46583b50c3233d8324b197926bba7",
+   "columns": {
+    "columnName": {
+     "type": "text",
+     "hash": "2c797a5b98c79ced60ccfe0f67b366e1"
+    },
+    "direction": {
+     "type": "text",
+     "hash": "1d7ea8269ff261782c9de6a95bdcacf5"
+    },
+    "id": {
+     "type": "text",
+     "hash": "f516a365db6712f5981005d68f4c5dc9"
+    },
+    "position": {
+     "type": "integer",
+     "hash": "e9cdf750f9076eb8ccad11e6e66b4d9d"
+    },
+    "reportId": {
+     "type": "text",
+     "hash": "061b29e35c83137c21792bb7b66ed403"
+    }
+   }
+  },
+  "reports": {
+   "rows": 3,
+   "rowHash": "d87620c00a5b55009d0e59d185200f73",
+   "columnSet": "1d1334696b9407c1eac213d052a3d8b080ea98c1591632c784612340d385e9fb",
+   "columns": {
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "createdById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "dataSource": {
+     "type": "text",
+     "hash": "68a5d7ae8d05960646d8d5d7e8867ce2"
+    },
+    "deletedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedBy": {
+     "type": "text",
+     "hash": "417fedd99a86d9f4fc37279d2d0f1020"
+    },
+    "deletionReason": {
+     "type": "text",
+     "hash": "e10c231b54acdd0d555a4cce08335814"
+    },
+    "description": {
+     "type": "text",
+     "hash": "5ef63dfc4ad2a2530b0912510690811a"
+    },
+    "id": {
+     "type": "text",
+     "hash": "061b29e35c83137c21792bb7b66ed403"
+    },
+    "name": {
+     "type": "text",
+     "hash": "b451719733ba34c7b88ad0a1cc62491b"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "4db75edb63c895188a10a5e7eaafb54b"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "visibility": {
+     "type": "\"ReportVisibility\"",
+     "hash": "199e43d9bf133d34948021c89695090e"
+    }
+   }
+  },
+  "role_permission_changes": {
+   "rows": 0,
+   "rowHash": "d41d8cd98f00b204e9800998ecf8427e",
+   "columnSet": "d549dea727a74950cff3610cb651de9456d2854ff54209aa0e1891ce990f8e44",
+   "columns": {
+    "actorId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "approvalRef": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "changeSetChecksum": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "changeSetId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e",
+     "exact": "d41d8cd98f00b204e9800998ecf8427e",
+     "subMillisecond": 0
+    },
+    "id": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "newState": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "operation": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "permissionId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "permissionName": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "previousState": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "releaseSha": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "roleId": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "roleName": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "scope": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "source": {
+     "type": "text",
+     "hash": "d41d8cd98f00b204e9800998ecf8427e"
+    }
+   }
+  },
+  "role_permissions": {
+   "rows": 3,
+   "rowHash": "92a38623824093388367a025b457498d",
+   "columnSet": "74ddbe4428ea4f341cea1fe1b6cb3367ded81dba48c992f0f8f50883ddcfdac1",
+   "columns": {
+    "permissionId": {
+     "type": "text",
+     "hash": "ed2dada025435e288d0638d7da24c535"
+    },
+    "roleId": {
+     "type": "text",
+     "hash": "67b6a5cc201ee8e2b7018fe99d92d969"
+    }
+   }
+  },
+  "roles": {
+   "rows": 3,
+   "rowHash": "27789cb6edcc7990528f4685a61aabc2",
+   "columnSet": "419c51fe1b3396aaa4853a42f54df4e9bba1c72de50ec543a70a6ab53b339488",
+   "columns": {
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedBy": {
+     "type": "text",
+     "hash": "bf71942905381f6b26a2b2497ef5c6c6"
+    },
+    "deletionReason": {
+     "type": "text",
+     "hash": "22fe66114ee6ec0c22d5d036b2be9d08"
+    },
+    "description": {
+     "type": "text",
+     "hash": "b6c9b0d960e20982dc3a435b3e1403c8"
+    },
+    "id": {
+     "type": "text",
+     "hash": "67b6a5cc201ee8e2b7018fe99d92d969"
+    },
+    "isSystem": {
+     "type": "boolean",
+     "hash": "bcbb14bd32310c50b0e50b5b6d99bc85"
+    },
+    "name": {
+     "type": "text",
+     "hash": "998448b36c05496811b35a9ada63784c"
+    },
+    "notificationDefaults": {
+     "type": "jsonb",
+     "hash": "cf097d5c8a7cbfe3808009901269773d"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    }
+   }
+  },
+  "saas_phase1_seq_snapshot": {
+   "rows": 3,
+   "rowHash": "3061e598f37d6c4b504d7dbfaf343a2b",
+   "columnSet": "f864689a4fb0b31ea77ea7969ca8a4dbbc2d848825f341cbb00d9faa99dc8ce9",
+   "columns": {
+    "computed_at": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "id": {
+     "type": "bigint",
+     "hash": "8f481cede6d2ddc07cb36aa084d9a64d"
+    },
+    "month": {
+     "type": "integer",
+     "hash": "8f481cede6d2ddc07cb36aa084d9a64d"
+    },
+    "prefix": {
+     "type": "text",
+     "hash": "a0d0b4fbd5b7c8fae1b7a96377787bf2"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "e055b1ab235be5ef64d01da6d128af0a"
+    },
+    "tenant_id": {
+     "type": "text",
+     "hash": "fbda84b2b92782f2a8cd62fe5f6ab951"
+    },
+    "value": {
+     "type": "integer",
+     "hash": "8f481cede6d2ddc07cb36aa084d9a64d"
+    },
+    "year": {
+     "type": "integer",
+     "hash": "d6ffcd9ba18a0f82d1ce5e2091592cec"
+    }
+   }
+  },
+  "saas_reconciliation_queue": {
+   "rows": 3,
+   "rowHash": "f14085aedbf8f25533932b5a8ec3c1ca",
+   "columnSet": "ae4a78aff7661fecd197ef61d530bcf9cb2b43d337ae9408b6fe07595fe9bca9",
+   "columns": {
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "decided_at": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "decided_by": {
+     "type": "text",
+     "hash": "0a6eaa2c3000a210a96b75827d5e9053"
+    },
+    "decision": {
+     "type": "text",
+     "hash": "95e4a5d9247e07f2764834fb09207ce3"
+    },
+    "id": {
+     "type": "bigint",
+     "hash": "8f481cede6d2ddc07cb36aa084d9a64d"
+    },
+    "kind": {
+     "type": "text",
+     "hash": "f2a94597c770560734f7b258ea6e6fef"
+    },
+    "subject": {
+     "type": "jsonb",
+     "hash": "cf097d5c8a7cbfe3808009901269773d"
+    }
+   }
+  },
+  "stage_templates": {
+   "rows": 3,
+   "rowHash": "5d0788970d8c56634468a48438bcdb50",
+   "columnSet": "614be7137ebd385184feb42629f6de0734bb0f5e9a0e262ae620da111044e3d0",
+   "columns": {
+    "category": {
+     "type": "\"WorkflowCategory\"",
+     "hash": "4310387f6fa72fb064608f49e1bbf505"
+    },
+    "color": {
+     "type": "text",
+     "hash": "27642324805a191ae91a4ff06a52b4ba"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "description": {
+     "type": "text",
+     "hash": "d1a1e390a9b30b8bae7904a33cdf4b77"
+    },
+    "id": {
+     "type": "text",
+     "hash": "4bdcb68c9a053da9f5ba579f0d8ae132"
+    },
+    "isActive": {
+     "type": "boolean",
+     "hash": "2b241a409fc5fb299f2259db918877c6"
+    },
+    "name": {
+     "type": "text",
+     "hash": "a48690bbb1ba61e9c3924034c1aa5a77"
+    },
+    "order": {
+     "type": "integer",
+     "hash": "8f481cede6d2ddc07cb36aa084d9a64d"
+    },
+    "requirementsActions": {
+     "type": "text[]",
+     "hash": "792a01d7928a3e1ba8af1cd483286606"
+    },
+    "requirementsApprovals": {
+     "type": "text[]",
+     "hash": "792a01d7928a3e1ba8af1cd483286606"
+    },
+    "requirementsDocuments": {
+     "type": "text[]",
+     "hash": "792a01d7928a3e1ba8af1cd483286606"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    }
+   }
+  },
+  "storage_purge_queue": {
+   "rows": 3,
+   "rowHash": "1cf7f09c67dcc197f1b3312071a3fbcf",
+   "columnSet": "41511a8d595a956627dc165aeb5ce01c0deadd80c69175682fdbea42199b0058",
+   "columns": {
+    "attempts": {
+     "type": "integer",
+     "hash": "e9cdf750f9076eb8ccad11e6e66b4d9d"
+    },
+    "driver": {
+     "type": "text",
+     "hash": "5cdf7f89b7119d149820dbf0e9b00722"
+    },
+    "id": {
+     "type": "text",
+     "hash": "d5c6ecb2fd62bc9266dc3a6817282540"
+    },
+    "lastError": {
+     "type": "text",
+     "hash": "46e24cad378e9670d41ea1f172aa39e3"
+    },
+    "legacyLocal": {
+     "type": "boolean",
+     "hash": "bcbb14bd32310c50b0e50b5b6d99bc85"
+    },
+    "objectKey": {
+     "type": "text",
+     "hash": "51f468b60b3d6deded0b150abd24cc91"
+    },
+    "originalRef": {
+     "type": "text",
+     "hash": "cef2e11954b597cdafab564814be0244"
+    },
+    "requestedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    }
+   }
+  },
+  "system_backups": {
+   "rows": 3,
+   "rowHash": "7c263ddec6bf14169c39fb3d43b460d8",
+   "columnSet": "df3d0dc3408580d66ea44d57b258526039de4f3fb05afc00aa2af5d3e31e4e5d",
+   "columns": {
+    "backupType": {
+     "type": "text",
+     "hash": "61faac653dc673d2460f042e0fd554be"
+    },
+    "checksum": {
+     "type": "text",
+     "hash": "d1258f7b9f825f6f12c50847052038d8"
+    },
+    "completedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "createdById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "errorMessage": {
+     "type": "text",
+     "hash": "db82e5fc4521104dc99aa1ba3b320473"
+    },
+    "fileMissing": {
+     "type": "boolean",
+     "hash": "bcbb14bd32310c50b0e50b5b6d99bc85"
+    },
+    "fileName": {
+     "type": "text",
+     "hash": "1e610e65dc734d4ef3598f7ce841fd6e"
+    },
+    "filePath": {
+     "type": "text",
+     "hash": "d58a21ed5fb8a5547f6f64d4845863ef"
+    },
+    "fileSize": {
+     "type": "bigint",
+     "hash": "8f481cede6d2ddc07cb36aa084d9a64d"
+    },
+    "id": {
+     "type": "text",
+     "hash": "4faaab1b97b70da80488820cc36af2c1"
+    },
+    "kind": {
+     "type": "text",
+     "hash": "d06ef9a949aec04d6e4df160cb9b9038"
+    },
+    "metadata": {
+     "type": "jsonb",
+     "hash": "cf097d5c8a7cbfe3808009901269773d"
+    },
+    "notes": {
+     "type": "text",
+     "hash": "47ad4c89c6626f1998aabbee62129347"
+    },
+    "offsiteLocation": {
+     "type": "text",
+     "hash": "dbb13bc7b7eb3d99c93aef857f9720ad"
+    },
+    "offsiteStatus": {
+     "type": "text",
+     "hash": "4e7a424ece9c08cc4228159c2741b03e"
+    },
+    "restoreTestedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "status": {
+     "type": "text",
+     "hash": "599263a96916607f96a2e025debf4cd6"
+    },
+    "verifiedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "verifyResult": {
+     "type": "text",
+     "hash": "63df66e20c85af2d0195b504c7e0a65a"
+    }
+   }
+  },
+  "system_settings": {
+   "rows": 15,
+   "rowHash": "df8fc6bc8c69d39342d2feb5558d2bcf",
+   "columnSet": "b51da7acbd536a2a6acbd2ab0aeb85714c2f3ca84693ada867b128c2e59db570",
+   "columns": {
+    "category": {
+     "type": "text",
+     "hash": "23ccbb105b619a21dbbb8608693cb6e3"
+    },
+    "description": {
+     "type": "text",
+     "hash": "924224d076d067fc4c4ac1fc3900fa31"
+    },
+    "id": {
+     "type": "text",
+     "hash": "d288d48389202c31e48d685b274f8435"
+    },
+    "isPublic": {
+     "type": "boolean",
+     "hash": "76a17f2e03785f4623e99fc1744d21ae"
+    },
+    "key": {
+     "type": "text",
+     "hash": "53e45e22e844b4434872c3674c7d048c"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "685548cdc90ded735ec52c739ba8b590",
+     "exact": "a84762292a3a27692d85228249c215ba",
+     "subMillisecond": 0
+    },
+    "updatedById": {
+     "type": "text",
+     "hash": "3c4cd42596846845bca157f09b01a247"
+    },
+    "value": {
+     "type": "text",
+     "hash": "9a410a678bb308d4cf98258a079d7b69"
+    }
+   }
+  },
+  "tenant_domains": {
+   "rows": 3,
+   "rowHash": "2846e656d21a413db22eb795c9e397d9",
+   "columnSet": "d118fb76538d6927aeee1018193955cce88294cf2e06788ecdedf73732484831",
+   "columns": {
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "host": {
+     "type": "text",
+     "hash": "19b51153a90bd96b8eb36c8007cc62c9"
+    },
+    "id": {
+     "type": "text",
+     "hash": "23beda8f6e8d59e36b5465533fb20005"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "188375e3fd9dbe3e97b3cd37139d86ab"
+    },
+    "verifiedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    }
+   }
+  },
+  "tenant_memberships": {
+   "rows": 3,
+   "rowHash": "47dff17b99944b6c91638dd413fa6e46",
+   "columnSet": "46476f47a7e1034c3571b10ffb2824c44737c2a56ce28f97de4eac974c7c4ad2",
+   "columns": {
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "id": {
+     "type": "text",
+     "hash": "9a15d904061bc811d5cc275ad0edcd2d"
+    },
+    "invitedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "invitedBy": {
+     "type": "text",
+     "hash": "9dc3dc8d218a486df38edb4d7ebdc3d0"
+    },
+    "joinedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "status": {
+     "type": "\"MembershipStatus\"",
+     "hash": "c0bbce358df651aa5d2e77383141eee3"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "188375e3fd9dbe3e97b3cd37139d86ab"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "userId": {
+     "type": "text",
+     "hash": "df7b339aab1c282b1cbcb42bb0cce11c"
+    }
+   }
+  },
+  "tenants": {
+   "rows": 3,
+   "rowHash": "a8a1c2968e851950988cb8a952fc1fcf",
+   "columnSet": "00fe45c09d5f3100ae1aa723a2a2c43e75408b4e4e9ff3c39d6f47de56881e58",
+   "columns": {
+    "branding": {
+     "type": "jsonb",
+     "hash": "cf097d5c8a7cbfe3808009901269773d"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "customDomain": {
+     "type": "text",
+     "hash": "b4fe2ef96ab6b3eead586fdd66ac1755"
+    },
+    "id": {
+     "type": "text",
+     "hash": "188375e3fd9dbe3e97b3cd37139d86ab"
+    },
+    "name": {
+     "type": "text",
+     "hash": "7b56edde482e79b509dc729a70920f36"
+    },
+    "planId": {
+     "type": "text",
+     "hash": "c92d7d7354a178f8fcbec6f109726471"
+    },
+    "region": {
+     "type": "text",
+     "hash": "045614007c8cc84c9fe24eded2b9b78c"
+    },
+    "slug": {
+     "type": "text",
+     "hash": "7fcbfc9e0f2caefb098bbaa7275c059a"
+    },
+    "status": {
+     "type": "\"TenantStatus\"",
+     "hash": "800de115e50bb726453d2cb8b703bd7e"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    }
+   }
+  },
+  "two_factor_challenges": {
+   "rows": 3,
+   "rowHash": "7e0e4ee18e344ce7a802143030eb4d78",
+   "columnSet": "15d200f1a78179a4c20d1ad378f6989b877d73db7d4e5e7ad0837d2cdad208f8",
+   "columns": {
+    "attempts": {
+     "type": "integer",
+     "hash": "e9cdf750f9076eb8ccad11e6e66b4d9d"
+    },
+    "challenge": {
+     "type": "text",
+     "hash": "cf71fc07a526581771e7ed3a79b61808"
+    },
+    "codeHash": {
+     "type": "text",
+     "hash": "291d402fdca05bc5422a2135488c46ff"
+    },
+    "consumedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "expiresAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "id": {
+     "type": "text",
+     "hash": "71020cf61f0ecb1712554dddec3136ed"
+    },
+    "ipAddress": {
+     "type": "text",
+     "hash": "9ea3a5ea2a30a346da9ea276042af084"
+    },
+    "userId": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    }
+   }
+  },
+  "user_number_sequences": {
+   "rows": 1,
+   "rowHash": "13dc35c3756455ffb9f6cda169f25968",
+   "columnSet": "26c22afe5b591fdf021df2df0050da1d20f9b582cf311f0d4ef13b8b95ce3631",
+   "columns": {
+    "current": {
+     "type": "integer",
+     "hash": "dcfcd07e645d245babe887e5e2daa016"
+    },
+    "id": {
+     "type": "integer",
+     "hash": "28c8edde3d61a0411511d3b1866f0636"
+    }
+   }
+  },
+  "users": {
+   "rows": 3,
+   "rowHash": "76180075945e4247106ba719c60e32cc",
+   "columnSet": "e4ee419dbad756a7f4c1a032ccfec72ba617f94538cf6379fdf3b8c5835f7aa7",
+   "columns": {
+    "addressLine1": {
+     "type": "text",
+     "hash": "ea0d1cfa08ecbfa2356007fb2d453686"
+    },
+    "addressLine2": {
+     "type": "text",
+     "hash": "40fced70758f7025dacc9c5400f853fc"
+    },
+    "agencyId": {
+     "type": "text",
+     "hash": "885239fef0541bf84cffb4184e3e22dd"
+    },
+    "allowManagerDelete": {
+     "type": "boolean",
+     "hash": "bcbb14bd32310c50b0e50b5b6d99bc85"
+    },
+    "allowManagerEdit": {
+     "type": "boolean",
+     "hash": "bcbb14bd32310c50b0e50b5b6d99bc85"
+    },
+    "allowManagerView": {
+     "type": "boolean",
+     "hash": "2b241a409fc5fb299f2259db918877c6"
+    },
+    "approvalStatus": {
+     "type": "\"AgencyApprovalStatus\"",
+     "hash": "0033a6e245ac65bd181952a2cbc78312"
+    },
+    "approvedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "0a8443ba7f9584dc984d32ee3284f915",
+     "exact": "cae66fb42654ee2121cb422bb6fc5aa9",
+     "subMillisecond": 0
+    },
+    "approvedById": {
+     "type": "text",
+     "hash": "12e7409908849c40097475fd02df39ab"
+    },
+    "citizenship": {
+     "type": "text",
+     "hash": "44d58c2ae886830c2bb7901d5c9d5d4c"
+    },
+    "city": {
+     "type": "text",
+     "hash": "c82b56a38905184668cd0bea67f3c4f2"
+    },
+    "country": {
+     "type": "text",
+     "hash": "2821fab551dc6d35d9156749dbc1cc44"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "createdById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "dateOfBirth": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedBy": {
+     "type": "text",
+     "hash": "07396546dcc4077a9613798d69d2cf64"
+    },
+    "deletionReason": {
+     "type": "text",
+     "hash": "2e342c3146b2cb1ba35515d225c3e332"
+    },
+    "department": {
+     "type": "text",
+     "hash": "109e25cf7354052910ed28205726c3d7"
+    },
+    "email": {
+     "type": "text",
+     "hash": "2270bbe1d66b766f49de516fca4ad81c"
+    },
+    "failedLoginAttempts": {
+     "type": "integer",
+     "hash": "e9cdf750f9076eb8ccad11e6e66b4d9d"
+    },
+    "firstName": {
+     "type": "text",
+     "hash": "d9cb61d8abb1f1f52d2f9465a2b6a7b5"
+    },
+    "gender": {
+     "type": "\"Gender\"",
+     "hash": "7cc272e670632fde2de44b205f6d5546"
+    },
+    "id": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "jobTitle": {
+     "type": "text",
+     "hash": "329810f5fcdf753138f66bae28bcc33d"
+    },
+    "lastLoginAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "lastName": {
+     "type": "text",
+     "hash": "1c9ddd5bcf0946bf29e50e82cbb7ff3a"
+    },
+    "lockedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "middleName": {
+     "type": "text",
+     "hash": "17ce88929dcc0fa4f68bc5b18e63d1c1"
+    },
+    "notificationPrefs": {
+     "type": "jsonb",
+     "hash": "cf097d5c8a7cbfe3808009901269773d"
+    },
+    "passwordChangedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "passwordExpiresAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "passwordHash": {
+     "type": "text",
+     "hash": "b3a17e23a84e053d2a727bac5fffa08e"
+    },
+    "phone": {
+     "type": "text",
+     "hash": "47572cc2e3f4240b83146eed6e32a0b0"
+    },
+    "photoUrl": {
+     "type": "text",
+     "hash": "d511ab1cc77ad9e96fa6e7ff71392bbc"
+    },
+    "postalCode": {
+     "type": "text",
+     "hash": "20d4bd1afbe36e838aa72fb208a63823"
+    },
+    "preferredLanguage": {
+     "type": "text",
+     "hash": "a141358877aa9f28068367293a6d9238"
+    },
+    "refreshToken": {
+     "type": "text",
+     "hash": "a87bfa3e8879e8455a08567fd14d91cb"
+    },
+    "roleId": {
+     "type": "text",
+     "hash": "67b6a5cc201ee8e2b7018fe99d92d969"
+    },
+    "startDate": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "status": {
+     "type": "\"UserStatus\"",
+     "hash": "89ce096c8c7d02488e2090466cc0efea"
+    },
+    "timeZone": {
+     "type": "text",
+     "hash": "62e8c53262deac3c5104e3d366a51d04"
+    },
+    "twoFactorEnabled": {
+     "type": "boolean",
+     "hash": "bcbb14bd32310c50b0e50b5b6d99bc85"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "userNumber": {
+     "type": "text",
+     "hash": "65a2cc4f9c1b556fbfd78752aea267bb"
+    }
+   }
+  },
+  "vehicle_documents": {
+   "rows": 3,
+   "rowHash": "6f378505eed48273d36d89b42a93b180",
+   "columnSet": "5cd170b5ff24612696bec518efe7e1c1b5c60462dac452d3a68acae1df4b4cae",
+   "columns": {
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedBy": {
+     "type": "text",
+     "hash": "6cbef085f5b49c0c573da43d55662b7c"
+    },
+    "documentType": {
+     "type": "text",
+     "hash": "a2ef9139714e5f2e4fa3be36335da09d"
+    },
+    "expiryDate": {
+     "type": "date",
+     "hash": "1943080247beca14b168aaaf9e69a395"
+    },
+    "fileName": {
+     "type": "text",
+     "hash": "131cd67c775f010f23a868bb6f66607f"
+    },
+    "fileSize": {
+     "type": "integer",
+     "hash": "8f481cede6d2ddc07cb36aa084d9a64d"
+    },
+    "fileUrl": {
+     "type": "text",
+     "hash": "e8b9fcd67bd0656f4cec6285eba0e9a9"
+    },
+    "id": {
+     "type": "text",
+     "hash": "3fbc8003a1215b1ed9e79725f7f9cf74"
+    },
+    "issuedDate": {
+     "type": "date",
+     "hash": "1943080247beca14b168aaaf9e69a395"
+    },
+    "issuer": {
+     "type": "text",
+     "hash": "9496eab6a61fa3b4fc3540716a6da005"
+    },
+    "name": {
+     "type": "text",
+     "hash": "a925879871b3d3d980ef68e34f63f6aa"
+    },
+    "notes": {
+     "type": "text",
+     "hash": "292ef1d39199cf2737809dcdb9101c48"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "bf6be589e6e7b368332012da24537e37"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "uploadedById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "vehicleId": {
+     "type": "text",
+     "hash": "56e5729418580b800f99302fcd90eec7"
+    }
+   }
+  },
+  "vehicle_driver_assignments": {
+   "rows": 3,
+   "rowHash": "cc7b092329494693f667f244497c7812",
+   "columnSet": "34a359217ea7d5541202f02398bf1c536d94437ef58e74e70497beaf3462f648",
+   "columns": {
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "employeeId": {
+     "type": "text",
+     "hash": "f10766ac47b231cb7d44ebb95bceab23"
+    },
+    "endDate": {
+     "type": "date",
+     "hash": "1943080247beca14b168aaaf9e69a395"
+    },
+    "id": {
+     "type": "text",
+     "hash": "5fef3a1d73c23f3681863f69f9b6b2e7"
+    },
+    "isActive": {
+     "type": "boolean",
+     "hash": "2b241a409fc5fb299f2259db918877c6"
+    },
+    "notes": {
+     "type": "text",
+     "hash": "91bc47a7de09861c8ec89b16b8b4f393"
+    },
+    "startDate": {
+     "type": "date",
+     "hash": "1943080247beca14b168aaaf9e69a395"
+    },
+    "vehicleId": {
+     "type": "text",
+     "hash": "56e5729418580b800f99302fcd90eec7"
+    }
+   }
+  },
+  "vehicles": {
+   "rows": 3,
+   "rowHash": "be7d1f9017f1419a5fe0d97896e6b364",
+   "columnSet": "b4bc936372f6313cc9e0d495ea1cd9812d4fc3b62c0bd687343b999d95093251",
+   "columns": {
+    "adrClass": {
+     "type": "text",
+     "hash": "8e7809e71431d01f980a8e6fb15a8df9"
+    },
+    "agencyId": {
+     "type": "text",
+     "hash": "885239fef0541bf84cffb4184e3e22dd"
+    },
+    "atpCertificateExpiry": {
+     "type": "date",
+     "hash": "1943080247beca14b168aaaf9e69a395"
+    },
+    "atpCertificateNumber": {
+     "type": "text",
+     "hash": "9d18c17c9544ac8cfda59768bb73dc03"
+    },
+    "bodyType": {
+     "type": "text",
+     "hash": "3973b92efe473a061c5c23c274afba1f"
+    },
+    "color": {
+     "type": "text",
+     "hash": "37bba5cbbac54947a51161eed0687fce"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "createdById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "currentMileage": {
+     "type": "integer",
+     "hash": "8f481cede6d2ddc07cb36aa084d9a64d"
+    },
+    "customAttributes": {
+     "type": "jsonb",
+     "hash": "cf097d5c8a7cbfe3808009901269773d"
+    },
+    "deletedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedBy": {
+     "type": "text",
+     "hash": "600622e1e436e30625b7ee4ea0ad2ce8"
+    },
+    "equipmentDescription": {
+     "type": "text",
+     "hash": "4fcead49c08b1cd0a9b0b26368b18793"
+    },
+    "euroEmissionClass": {
+     "type": "text",
+     "hash": "a4f57063467bc52d0c191057d2f4b300"
+    },
+    "fuelCapacity": {
+     "type": "double precision",
+     "hash": "e47c6aa1416b47c07f4896ca5ba5b5d5"
+    },
+    "fuelType": {
+     "type": "text",
+     "hash": "8f0dc15eb1a68a2f22fb99ee52cc22fc"
+    },
+    "grossWeight": {
+     "type": "double precision",
+     "hash": "e47c6aa1416b47c07f4896ca5ba5b5d5"
+    },
+    "heightM": {
+     "type": "double precision",
+     "hash": "e47c6aa1416b47c07f4896ca5ba5b5d5"
+    },
+    "hitchType": {
+     "type": "text",
+     "hash": "fc869538a6f4bce6e2302bd41b180256"
+    },
+    "id": {
+     "type": "text",
+     "hash": "56e5729418580b800f99302fcd90eec7"
+    },
+    "insuranceCompany": {
+     "type": "text",
+     "hash": "5c74a95149e33ffe6587d61e5764f61b"
+    },
+    "insuranceExpiryDate": {
+     "type": "date",
+     "hash": "1943080247beca14b168aaaf9e69a395"
+    },
+    "insuranceGroup": {
+     "type": "text",
+     "hash": "67b6286335f72040dfb409ae9d1ae587"
+    },
+    "insurancePolicyNumber": {
+     "type": "text",
+     "hash": "1bfb204dc2367ae929e00821d2d532fa"
+    },
+    "insuranceStartDate": {
+     "type": "date",
+     "hash": "1943080247beca14b168aaaf9e69a395"
+    },
+    "insuranceType": {
+     "type": "text",
+     "hash": "66bd2514cd5f458756e1081c87761ace"
+    },
+    "lastPressureTestDate": {
+     "type": "date",
+     "hash": "1943080247beca14b168aaaf9e69a395"
+    },
+    "lengthM": {
+     "type": "double precision",
+     "hash": "e47c6aa1416b47c07f4896ca5ba5b5d5"
+    },
+    "licensePlate": {
+     "type": "text",
+     "hash": "3d19233cb1acab2d183725875cdb911c"
+    },
+    "loadVolume": {
+     "type": "double precision",
+     "hash": "e47c6aa1416b47c07f4896ca5ba5b5d5"
+    },
+    "make": {
+     "type": "text",
+     "hash": "abe58974ff46df0e249acb6a8fa37416"
+    },
+    "model": {
+     "type": "text",
+     "hash": "7e1b2443b668859fd94a37fd1dfdd24e"
+    },
+    "motExpiryDate": {
+     "type": "date",
+     "hash": "1943080247beca14b168aaaf9e69a395"
+    },
+    "nextPressureTestDate": {
+     "type": "date",
+     "hash": "1943080247beca14b168aaaf9e69a395"
+    },
+    "notes": {
+     "type": "text",
+     "hash": "878527705f37be96dfec6d820ba75a3a"
+    },
+    "numberOfAxles": {
+     "type": "integer",
+     "hash": "8f481cede6d2ddc07cb36aa084d9a64d"
+    },
+    "partitionFitted": {
+     "type": "boolean",
+     "hash": "ee559795a0aee1e5c09e758d8b7d4716"
+    },
+    "payloadCapacity": {
+     "type": "double precision",
+     "hash": "e47c6aa1416b47c07f4896ca5ba5b5d5"
+    },
+    "purchaseContract": {
+     "type": "text",
+     "hash": "820dcd02559e409f6ce723d3a98f2983"
+    },
+    "purchaseCost": {
+     "type": "double precision",
+     "hash": "e47c6aa1416b47c07f4896ca5ba5b5d5"
+    },
+    "purchaseDate": {
+     "type": "date",
+     "hash": "1943080247beca14b168aaaf9e69a395"
+    },
+    "purchaseOrder": {
+     "type": "text",
+     "hash": "e3725e747a1b9f51e15a824ccb0edbbc"
+    },
+    "refrigerationModel": {
+     "type": "text",
+     "hash": "4289adcc9060ab8c9c5e3016a03a7eaa"
+    },
+    "refrigerationUnit": {
+     "type": "text",
+     "hash": "1c4ce182752a96fa2d12e512855d9517"
+    },
+    "registrationExpiryDate": {
+     "type": "date",
+     "hash": "1943080247beca14b168aaaf9e69a395"
+    },
+    "registrationNumber": {
+     "type": "text",
+     "hash": "7d12f38e7184ce00cc93f234e3cea570"
+    },
+    "seatingCapacity": {
+     "type": "integer",
+     "hash": "8f481cede6d2ddc07cb36aa084d9a64d"
+    },
+    "status": {
+     "type": "text",
+     "hash": "800de115e50bb726453d2cb8b703bd7e"
+    },
+    "tachographCalibrationExpiry": {
+     "type": "date",
+     "hash": "1943080247beca14b168aaaf9e69a395"
+    },
+    "tachographSerial": {
+     "type": "text",
+     "hash": "1707a23c29b22ba672df19fe40e7e589"
+    },
+    "tankMaterial": {
+     "type": "text",
+     "hash": "03bc44da7d88b353cfb123a131ab2313"
+    },
+    "tankerCapacity": {
+     "type": "double precision",
+     "hash": "e47c6aa1416b47c07f4896ca5ba5b5d5"
+    },
+    "tareWeight": {
+     "type": "double precision",
+     "hash": "e47c6aa1416b47c07f4896ca5ba5b5d5"
+    },
+    "taxExpiryDate": {
+     "type": "date",
+     "hash": "1943080247beca14b168aaaf9e69a395"
+    },
+    "tempMax": {
+     "type": "double precision",
+     "hash": "e47c6aa1416b47c07f4896ca5ba5b5d5"
+    },
+    "tempMin": {
+     "type": "double precision",
+     "hash": "e47c6aa1416b47c07f4896ca5ba5b5d5"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "b08472edf5faf0cac772afb98a762b8b"
+    },
+    "trailerLength": {
+     "type": "double precision",
+     "hash": "e47c6aa1416b47c07f4896ca5ba5b5d5"
+    },
+    "type": {
+     "type": "text",
+     "hash": "a3e87e9b7c09bfb6688ea8d62f1a9875"
+    },
+    "unNumbers": {
+     "type": "text",
+     "hash": "4b98e02cef10ee16a63a2911418beee2"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "updatedById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "vendorAddress": {
+     "type": "text",
+     "hash": "8ae3a8534047a6310cd0c756790fb893"
+    },
+    "vendorName": {
+     "type": "text",
+     "hash": "feab4eff6ed51886c3745cb5474ab779"
+    },
+    "vin": {
+     "type": "text",
+     "hash": "1da1154085e36fb9e99a34970501cba0"
+    },
+    "vinSubType": {
+     "type": "text",
+     "hash": "a4be07d7b15e6bbbe0f4e885389fff0d"
+    },
+    "widthM": {
+     "type": "double precision",
+     "hash": "e47c6aa1416b47c07f4896ca5ba5b5d5"
+    },
+    "year": {
+     "type": "integer",
+     "hash": "d6ffcd9ba18a0f82d1ce5e2091592cec"
+    }
+   }
+  },
+  "visas": {
+   "rows": 3,
+   "rowHash": "783487983a6f50ea396a2439bf1ca7ad",
+   "columnSet": "aa5640751d6b1a1751084b6fcab20051b4e4512072e1c27756d7c60fe6526f20",
+   "columns": {
+    "applicationDate": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "appointmentDate": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "approvalDate": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "embassy": {
+     "type": "text",
+     "hash": "76012a1c6384422f9d037274001b33b1"
+    },
+    "entityId": {
+     "type": "text",
+     "hash": "1b71739950cfd796c3a1a7910c764b92"
+    },
+    "entityType": {
+     "type": "\"EntityType\"",
+     "hash": "4aa04a5a6419037dbeddba90987779ac"
+    },
+    "expiryDate": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "id": {
+     "type": "text",
+     "hash": "45c38ea04f7daed499369751f1c3b3f0"
+    },
+    "notes": {
+     "type": "text",
+     "hash": "d0ad0c15ee432e4b799c79820a211ae8"
+    },
+    "status": {
+     "type": "\"VisaStatus\"",
+     "hash": "685e93e8ab8d76d34c53acb9039a5142"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "bda94d29974d104f09d9c5d18ce8498c"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "visaNumber": {
+     "type": "text",
+     "hash": "566d2c0c44aef31058e28da20902890e"
+    },
+    "visaType": {
+     "type": "text",
+     "hash": "7c5433304f993ac8772f1a2af4aab1b0"
+    }
+   }
+  },
+  "work_history_event_types": {
+   "rows": 3,
+   "rowHash": "9062b15bb7b53b64f33e5e6f01b43456",
+   "columnSet": "5701c6a5be21a0df9709d42d5b119e66a5426dd7c1299269a17e734d4a3b77ae",
+   "columns": {
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "0a8443ba7f9584dc984d32ee3284f915",
+     "exact": "cae66fb42654ee2121cb422bb6fc5aa9",
+     "subMillisecond": 0
+    },
+    "id": {
+     "type": "text",
+     "hash": "4896a6b28b5c37a2f6fb96c22c9e4040"
+    },
+    "isActive": {
+     "type": "boolean",
+     "hash": "2b241a409fc5fb299f2259db918877c6"
+    },
+    "label": {
+     "type": "text",
+     "hash": "264b5e3cafce0e90ee4d1f6334c44fe1"
+    },
+    "sortOrder": {
+     "type": "integer",
+     "hash": "4d291770ed5b047e72250ba12809fd62"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "0a8443ba7f9584dc984d32ee3284f915",
+     "exact": "cae66fb42654ee2121cb422bb6fc5aa9",
+     "subMillisecond": 0
+    },
+    "value": {
+     "type": "text",
+     "hash": "1d366ee25f12aa635337cf2708bd56dd"
+    }
+   }
+  },
+  "work_permits": {
+   "rows": 3,
+   "rowHash": "f1011b939ac095a15b2b1d2ec76f0d29",
+   "columnSet": "7487067592b4f257046fb9737b8d593ae4c3bcb9a5d69515aa56262b2d503818",
+   "columns": {
+    "applicationDate": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "approvalDate": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "employeeId": {
+     "type": "text",
+     "hash": "f10766ac47b231cb7d44ebb95bceab23"
+    },
+    "expiryDate": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "id": {
+     "type": "text",
+     "hash": "06c0d7a23060cbb5de6501838dcc8674"
+    },
+    "issuingAuthority": {
+     "type": "text",
+     "hash": "e7042ff1a9c91a1793b8d2a0ef6159ad"
+    },
+    "notes": {
+     "type": "text",
+     "hash": "638dc78e009c26708ad65be40c68c03a"
+    },
+    "permitNumber": {
+     "type": "text",
+     "hash": "e774e8f9b474eb04c818af629a5f724a"
+    },
+    "permitType": {
+     "type": "text",
+     "hash": "7c4234a9b85d52a5687f794b7a765e6f"
+    },
+    "status": {
+     "type": "\"WorkPermitStatus\"",
+     "hash": "c1e2ebdbfc0cfe156a94dec4914115f4"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "3d6fc99f425cb18e67350130ed4ca0b6"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    }
+   }
+  },
+  "workflow_access_users": {
+   "rows": 3,
+   "rowHash": "d0ef0ff2e32b0abb47bb38b550d7f4c4",
+   "columnSet": "c0577d8fdc6a4f923125a80ba7772586647775604d12407434d12619ae81ee11",
+   "columns": {
+    "grantedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "0a8443ba7f9584dc984d32ee3284f915",
+     "exact": "cae66fb42654ee2121cb422bb6fc5aa9",
+     "subMillisecond": 0
+    },
+    "userId": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "workflowId": {
+     "type": "text",
+     "hash": "5086864119b5ad5b6c734e8a2fdadbf8"
+    }
+   }
+  },
+  "workflow_stage_required_docs": {
+   "rows": 3,
+   "rowHash": "70c671a01392f69b46b666343a131732",
+   "columnSet": "e1c2e2b7d63111f1cb1228307856bc6021d5412d165a789d878971f1dacb31b6",
+   "columns": {
+    "documentTypeId": {
+     "type": "text",
+     "hash": "e7a2a50417b1d7733f2c197418c075de"
+    },
+    "id": {
+     "type": "text",
+     "hash": "4312079fdcb2cb93a3e868b24b3a3c17"
+    },
+    "isRequired": {
+     "type": "boolean",
+     "hash": "2b241a409fc5fb299f2259db918877c6"
+    },
+    "stageId": {
+     "type": "text",
+     "hash": "4f99dee4cec948d4dfa7aa231a98681d"
+    }
+   }
+  },
+  "workflow_stage_users": {
+   "rows": 3,
+   "rowHash": "cf2625b989642a1bbfc436a6f0b0d367",
+   "columnSet": "9f8d7f303fcdc8f14256650b94a77225c406eedd4557f37bf2c6c25c290310f9",
+   "columns": {
+    "role": {
+     "type": "text",
+     "hash": "6235734e9fa7e1c5bde7710caead416b"
+    },
+    "stageId": {
+     "type": "text",
+     "hash": "4f99dee4cec948d4dfa7aa231a98681d"
+    },
+    "userId": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    }
+   }
+  },
+  "workflow_stages": {
+   "rows": 3,
+   "rowHash": "f46b23f7c41af985942e9a018e64ccfb",
+   "columnSet": "222592b508b2d02f4fd96900ede8ea7aac30f240e7c3c7c8db5b3000e256df8d",
+   "columns": {
+    "approvalMode": {
+     "type": "text",
+     "hash": "4315ad05e731e366151c38fa860455ef"
+    },
+    "color": {
+     "type": "text",
+     "hash": "ca2ad8b967b8d2183e4df2b8e91075af"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "0a8443ba7f9584dc984d32ee3284f915",
+     "exact": "cae66fb42654ee2121cb422bb6fc5aa9",
+     "subMillisecond": 0
+    },
+    "description": {
+     "type": "text",
+     "hash": "5fe892c5f326123c2672f75c87103a6b"
+    },
+    "id": {
+     "type": "text",
+     "hash": "4f99dee4cec948d4dfa7aa231a98681d"
+    },
+    "isActive": {
+     "type": "boolean",
+     "hash": "2b241a409fc5fb299f2259db918877c6"
+    },
+    "isFinal": {
+     "type": "boolean",
+     "hash": "bcbb14bd32310c50b0e50b5b6d99bc85"
+    },
+    "minApprovals": {
+     "type": "integer",
+     "hash": "db1fa050d46f4e7a8a618a8fd7b2c5f6"
+    },
+    "name": {
+     "type": "text",
+     "hash": "2568e2b05701603bb264d37daab85b97"
+    },
+    "order": {
+     "type": "integer",
+     "hash": "8f481cede6d2ddc07cb36aa084d9a64d"
+    },
+    "requiresApproval": {
+     "type": "boolean",
+     "hash": "bcbb14bd32310c50b0e50b5b6d99bc85"
+    },
+    "responsibleAny": {
+     "type": "boolean",
+     "hash": "2b241a409fc5fb299f2259db918877c6"
+    },
+    "slaHours": {
+     "type": "integer",
+     "hash": "8f481cede6d2ddc07cb36aa084d9a64d"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "df10eb5c6a313bbe11c1b58d66f789b4"
+    },
+    "translations": {
+     "type": "jsonb",
+     "hash": "cf097d5c8a7cbfe3808009901269773d"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "0a8443ba7f9584dc984d32ee3284f915",
+     "exact": "cae66fb42654ee2121cb422bb6fc5aa9",
+     "subMillisecond": 0
+    },
+    "workflowId": {
+     "type": "text",
+     "hash": "5086864119b5ad5b6c734e8a2fdadbf8"
+    }
+   }
+  },
+  "workflows": {
+   "rows": 3,
+   "rowHash": "0ab30ddaa63a8e10b83ede0f44598284",
+   "columnSet": "9ef1e167917b86a1571ed372c80126c24666c22ac02a8e6b4c5573a543b5f340",
+   "columns": {
+    "color": {
+     "type": "text",
+     "hash": "27642324805a191ae91a4ff06a52b4ba"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "0a8443ba7f9584dc984d32ee3284f915",
+     "exact": "cae66fb42654ee2121cb422bb6fc5aa9",
+     "subMillisecond": 0
+    },
+    "createdById": {
+     "type": "text",
+     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+    },
+    "deletedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "0a8443ba7f9584dc984d32ee3284f915",
+     "exact": "cae66fb42654ee2121cb422bb6fc5aa9",
+     "subMillisecond": 0
+    },
+    "deletedBy": {
+     "type": "text",
+     "hash": "be5ed590d59e2dc2b28535e4f2f6aeee"
+    },
+    "deletionReason": {
+     "type": "text",
+     "hash": "57bce86ad6cb253711090c65109a19cd"
+    },
+    "description": {
+     "type": "text",
+     "hash": "48db552e0a216cdc04406e5cb6e14b30"
+    },
+    "id": {
+     "type": "text",
+     "hash": "5086864119b5ad5b6c734e8a2fdadbf8"
+    },
+    "isDefault": {
+     "type": "boolean",
+     "hash": "bcbb14bd32310c50b0e50b5b6d99bc85"
+    },
+    "isPublic": {
+     "type": "boolean",
+     "hash": "2b241a409fc5fb299f2259db918877c6"
+    },
+    "name": {
+     "type": "text",
+     "hash": "ccc0753d799457a23a9832415d60b186"
+    },
+    "status": {
+     "type": "\"WorkflowStatus\"",
+     "hash": "ab558cdb9f9eb3a9389a29a0f80bfcc1"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "64882c16eda3a86342bbb2ea22fd8d88"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "0a8443ba7f9584dc984d32ee3284f915",
+     "exact": "cae66fb42654ee2121cb422bb6fc5aa9",
+     "subMillisecond": 0
+    }
+   }
+  },
+  "workshops": {
+   "rows": 3,
+   "rowHash": "76ccc2c61edd513a5211a210df2df56c",
+   "columnSet": "36df5feb6fb5f7216992887867dc543f72d32ca6b07aab6d6a0ecbabcbbe23a7",
+   "columns": {
+    "address": {
+     "type": "text",
+     "hash": "a51728e0cd33dafa28ee80066bef77b5"
+    },
+    "bankName": {
+     "type": "text",
+     "hash": "bad14057f2dd9fd8c9cd36ff2ba381c4"
+    },
+    "businessRegistrationNumber": {
+     "type": "text",
+     "hash": "e7578c45863d6a998d8c5f07b1ac1bb2"
+    },
+    "city": {
+     "type": "text",
+     "hash": "76467ae08c1a0d26a916db8aadabf7bb"
+    },
+    "companyName": {
+     "type": "text",
+     "hash": "fa88ea2344a535b772349202e539cc02"
+    },
+    "contactName": {
+     "type": "text",
+     "hash": "294eccf4e41289be0888ede4b0ae17e2"
+    },
+    "contactPersonAddress": {
+     "type": "text",
+     "hash": "4818e6437dc3e13df177bc5fce755985"
+    },
+    "contactPersonEmail": {
+     "type": "text",
+     "hash": "991ffe8a037b3374498d6683db330a43"
+    },
+    "contactPersonMobile": {
+     "type": "text",
+     "hash": "374c3a638eb2f92e6d5b64725205976f"
+    },
+    "contactPersonPhone": {
+     "type": "text",
+     "hash": "36e39b02439acc32700a9e10398d81a6"
+    },
+    "country": {
+     "type": "text",
+     "hash": "f4c44b59c5bef0a0d7da91682153bfe0"
+    },
+    "createdAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "deletedBy": {
+     "type": "text",
+     "hash": "77907ca9212a31b19f35b882f507ae7f"
+    },
+    "email": {
+     "type": "text",
+     "hash": "ed973132680724bcae4d362a9ca88547"
+    },
+    "establishmentYear": {
+     "type": "integer",
+     "hash": "8f481cede6d2ddc07cb36aa084d9a64d"
+    },
+    "iban": {
+     "type": "text",
+     "hash": "9ee7df8f201f42ee7463254a92e593fe"
+    },
+    "id": {
+     "type": "text",
+     "hash": "f938c2458817da032e3769a602bc3199"
+    },
+    "isActive": {
+     "type": "boolean",
+     "hash": "2b241a409fc5fb299f2259db918877c6"
+    },
+    "logo": {
+     "type": "text",
+     "hash": "3b17ed689a7b11964c1a701e0ffe53a9"
+    },
+    "mobile": {
+     "type": "text",
+     "hash": "4f1b945a817a14b49e11b7dc5d7388e0"
+    },
+    "name": {
+     "type": "text",
+     "hash": "7da13b76f114685a6179cb546594b15f"
+    },
+    "notes": {
+     "type": "text",
+     "hash": "aee9d3f27e68e0d7f6c323cabb64b9a9"
+    },
+    "phone": {
+     "type": "text",
+     "hash": "b7a26e590d03bcea58be64f7b11c22f4"
+    },
+    "specializations": {
+     "type": "text[]",
+     "hash": "792a01d7928a3e1ba8af1cd483286606"
+    },
+    "status": {
+     "type": "text",
+     "hash": "800de115e50bb726453d2cb8b703bd7e"
+    },
+    "swiftBicCode": {
+     "type": "text",
+     "hash": "0d9e3a0cba767bd5668534c80ccc0c48"
+    },
+    "telefax": {
+     "type": "text",
+     "hash": "d4bf5401859e9f7458acc72ea11757c7"
+    },
+    "telephone": {
+     "type": "text",
+     "hash": "1e20713163974fad5cc485a4e520dcc4"
+    },
+    "tenantId": {
+     "type": "text",
+     "hash": "4c26240f7851a350b11505d44e2bf2ca"
+    },
+    "updatedAt": {
+     "type": "timestamp(3) without time zone",
+     "hash": "fbe1d9809653898c9c257a2ab49689bd",
+     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "subMillisecond": 0
+    },
+    "vatNumber": {
+     "type": "text",
+     "hash": "d66e9a39bbe7a4e509a7adf9aba45786"
+    }
+   }
+  }
+ },
+ "archive": {
+  "agency_permission_overrides.createdAt": 3,
+  "agency_permission_overrides.updatedAt": 3,
+  "applicants.approvedAt": 3,
+  "application_drafts.createdAt": 3,
+  "application_drafts.updatedAt": 3,
+  "attendance_locked_periods.lockedAt": 3,
+  "candidate_workflow_assignments.assignedAt": 3,
+  "candidate_workflow_assignments.completedAt": 2,
+  "employee_agency_access.grantedAt": 3,
+  "employee_work_history.createdAt": 3,
+  "employee_work_history.deletedAt": 3,
+  "employee_work_history.updatedAt": 3,
+  "employee_work_history_attachments.createdAt": 3,
+  "employee_work_history_attachments.deletedAt": 3,
+  "employee_workflow_assignments.assignedAt": 3,
+  "employee_workflow_assignments.completedAt": 3,
+  "finance_transaction_types.createdAt": 3,
+  "finance_transaction_types.updatedAt": 3,
+  "financial_record_deductions.createdAt": 3,
+  "financial_record_deductions.deductionDate": 3,
+  "users.approvedAt": 3,
+  "work_history_event_types.createdAt": 3,
+  "work_history_event_types.updatedAt": 3,
+  "workflow_access_users.grantedAt": 3,
+  "workflow_stages.createdAt": 3,
+  "workflow_stages.updatedAt": 3,
+  "workflows.createdAt": 3,
+  "workflows.deletedAt": 3,
+  "workflows.updatedAt": 3
+ }
+}

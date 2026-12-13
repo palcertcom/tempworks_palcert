@@ -1,0 +1,630 @@
+{
+ "tool": "reconciliation-selftest",
+ "startedAt": "2026-12-13T15:14:52.609Z",
+ "source": "template:tw_local_prodshape",
+ "checks": [
+  {
+   "id": "F-1",
+   "name": "fixture catalog is the spec BEFORE state (all observed production differences reproduced exactly)",
+   "ok": true
+  },
+  {
+   "id": "F-2",
+   "name": "without reconciliation: status VERIFY blocked on the consolidation preflight (OBJECT_EXISTS_WITH_OTHER_DEFINITION)",
+   "ok": true,
+   "verifyRefusal": "PREFLIGHT_BLOCKED",
+   "firstBlocked": "saas_p7a_1_startup_schema_consolidation",
+   "blockers": 29,
+   "readinessFailures": 249
+  },
+  {
+   "id": "F-3",
+   "name": "without reconciliation: upgrade refused, nothing applied",
+   "ok": true,
+   "refusal": "APPLY_REFUSED"
+  },
+  {
+   "id": "F-4",
+   "name": "synthetic rows seeded into every table",
+   "ok": true,
+   "failures": [],
+   "seeded": 87,
+   "tables": 87
+  },
+  {
+   "id": "F-5",
+   "name": "fixture still in the BEFORE state after seeding",
+   "ok": true
+  },
+  {
+   "id": "P-1",
+   "name": "plan: PLANNED, no blocking data check",
+   "ok": true,
+   "blockers": []
+  },
+  {
+   "id": "P-2",
+   "name": "plan reports the sub-millisecond values that will be archived",
+   "ok": true,
+   "subMs": 86
+  },
+  {
+   "id": "P-3",
+   "name": "apply (approved plan): RECONCILED in one transaction",
+   "ok": true,
+   "steps": [
+    "HISTORY",
+    "PLAN",
+    "LOCK",
+    "PLAN_IN_TRANSACTION",
+    "EXECUTE",
+    "VERIFY",
+    "COMMIT",
+    "RECHECK"
+   ]
+  },
+  {
+   "id": "P-4",
+   "name": "fingerprint before = after reconciliation (every table, row and column; canonical projection)",
+   "ok": true,
+   "differences": []
+  },
+  {
+   "id": "P-5",
+   "name": "every exact-timestamp change is a sub-millisecond truncation with the original archived",
+   "ok": true,
+   "bad": []
+  },
+  {
+   "id": "P-6",
+   "name": "archived originals: each converted value = original truncated to the millisecond (UTC)",
+   "ok": true,
+   "rows": 86,
+   "bad": 0,
+   "boundary": "2026-01-31 23:59:59.999"
+  },
+  {
+   "id": "P-7",
+   "name": "23:59:59.9996 stays on its day (truncation, never rounded forward)",
+   "ok": true,
+   "boundary": "2026-01-31 23:59:59.999"
+  },
+  {
+   "id": "P-8",
+   "name": "AttendanceStatus label order = baseline (values per row unchanged: P-4)",
+   "ok": true
+  },
+  {
+   "id": "P-9",
+   "name": "repeatable: apply again → ALREADY_RECONCILED, plan → ALREADY_RECONCILED, nothing changed",
+   "ok": true
+  },
+  {
+   "id": "P-10",
+   "name": "one run recorded in tempworks_reconciliation.r1_runs; _prisma_migrations untouched",
+   "ok": true
+  },
+  {
+   "id": "P-11",
+   "name": "release-migrate upgrade: all 14 release migrations APPLIED_VERIFIED through the guarded executor",
+   "ok": true,
+   "applied": [
+    "saas_p7a_1_startup_schema_consolidation:APPLIED_VERIFIED",
+    "saas_sec35_attendance_lock_isolation:APPLIED_VERIFIED",
+    "saas_tw006_contract_termination_document:APPLIED_VERIFIED",
+    "saas_bd32_unified_profile_notes:APPLIED_VERIFIED",
+    "saas_tw005_document_procurement:APPLIED_VERIFIED",
+    "saas_tw023_document_notification_mute:APPLIED_VERIFIED",
+    "saas_tw022_expiry_reminder_intervals:APPLIED_VERIFIED",
+    "saas_tw021_notification_delivery_controls:APPLIED_VERIFIED",
+    "saas_twp6_1_notification_reliability:APPLIED_VERIFIED",
+    "saas_twp6_2_document_requirement_refs:APPLIED_VERIFIED",
+    "saas_twp6_3_note_reminders:APPLIED_VERIFIED",
+    "saas_twp6_4_appointments:APPLIED_VERIFIED",
+    "saas_twp6_5_financial_batches:APPLIED_VERIFIED",
+    "saas_p7a_rbac_1_role_permission_history:APPLIED_VERIFIED"
+   ]
+  },
+  {
+   "id": "P-12",
+   "name": "release-migrate verify: OK, readiness 0 findings",
+   "ok": true,
+   "failures": []
+  },
+  {
+   "id": "P-13",
+   "name": "after the 14 migrations: no table, column or row of the original data lost",
+   "ok": true,
+   "lost": []
+  },
+  {
+   "id": "P-14",
+   "name": "memberships, custom permissions, identifiers, financial values and document references unchanged by reconciliation + migrations",
+   "ok": true,
+   "touched": []
+  },
+  {
+   "id": "P-15",
+   "name": "after the 14 migrations: every table except system_settings identical; every pre-existing system_settings row kept unchanged (only missing keys added)",
+   "ok": true,
+   "blocking": [],
+   "added": 12
+  },
+  {
+   "id": "NC-10b",
+   "name": "apply after the release migrations → refused (RELEASE_MIGRATIONS_ALREADY_APPLIED)",
+   "ok": true,
+   "got": "RELEASE_MIGRATIONS_ALREADY_APPLIED"
+  },
+  {
+   "id": "NC-1",
+   "name": "orphaned reference (attendance_records.employeeId → missing employee) → plan BLOCKED, apply refused, nothing changed",
+   "ok": true,
+   "plan": "BLOCKED",
+   "apply": "DATA_CHECKS_BLOCK",
+   "unchanged": true,
+   "archiveCreated": false,
+   "blockers": [
+    "R1-074/orphans"
+   ]
+  },
+  {
+   "id": "NC-2",
+   "name": "NULL in workshops.status (SET NOT NULL) → BLOCKED, no backfill",
+   "ok": true,
+   "plan": "BLOCKED",
+   "apply": "DATA_CHECKS_BLOCK",
+   "unchanged": true,
+   "archiveCreated": false,
+   "blockers": [
+    "R1-067/nulls"
+   ]
+  },
+  {
+   "id": "NC-3",
+   "name": "text that is not a WorkflowAssignmentStatus label → BLOCKED",
+   "ok": true,
+   "plan": "BLOCKED",
+   "apply": "DATA_CHECKS_BLOCK",
+   "unchanged": true,
+   "archiveCreated": false,
+   "blockers": [
+    "R1-028/enum-values"
+   ]
+  },
+  {
+   "id": "NC-4",
+   "name": "unexpected catalog drift (extra index) → CATALOG_STATE_UNRECOGNISED",
+   "ok": true,
+   "plan": "CATALOG_STATE_UNRECOGNISED",
+   "apply": "CATALOG_STATE_UNRECOGNISED",
+   "unchanged": true,
+   "archiveCreated": false
+  },
+  {
+   "id": "NC-4b",
+   "name": "unexpected definition drift (a reconciled column default changed) → CATALOG_STATE_UNRECOGNISED",
+   "ok": true,
+   "plan": "CATALOG_STATE_UNRECOGNISED",
+   "apply": "CATALOG_STATE_UNRECOGNISED",
+   "unchanged": true,
+   "archiveCreated": false
+  },
+  {
+   "id": "NC-5",
+   "name": "wrong approval hash → PLAN_NOT_APPROVED",
+   "ok": true,
+   "plan": "PLANNED",
+   "apply": "PLAN_NOT_APPROVED",
+   "unchanged": true,
+   "archiveCreated": false,
+   "blockers": []
+  },
+  {
+   "id": "NC-6",
+   "name": "data changed after the plan was approved → PLAN_NOT_APPROVED",
+   "ok": true,
+   "plan": "PLANNED",
+   "apply": "PLAN_NOT_APPROVED",
+   "unchanged": true,
+   "archiveCreated": false,
+   "blockers": []
+  },
+  {
+   "id": "NC-7",
+   "name": "failure in the middle of the transaction → full rollback (STATEMENT_FAILED; catalog, rows and archive unchanged)",
+   "ok": true,
+   "plan": "PLANNED",
+   "apply": "STATEMENT_FAILED",
+   "unchanged": true,
+   "archiveCreated": false,
+   "blockers": []
+  },
+  {
+   "id": "NC-7b",
+   "name": "after the injected failure the database is still in the BEFORE state",
+   "ok": true
+  },
+  {
+   "id": "NC-8",
+   "name": "release lock held by another session → RELEASE_LOCKED",
+   "ok": true,
+   "apply": "RELEASE_LOCKED"
+  },
+  {
+   "id": "NC-9",
+   "name": "guards: no --local-only / non-loopback host / non-local database name / NODE_ENV=production → refused",
+   "ok": true,
+   "noLocalOnly": "LOCAL_ONLY_FLAG_MISSING",
+   "nonLoopback": "NON_LOOPBACK_HOST",
+   "nonLocalName": "DATABASE_NAME_NOT_LOCAL",
+   "nodeEnvProduction": "PRODUCTION_ENVIRONMENT"
+  },
+  {
+   "id": "NC-10",
+   "name": "historical history row missing → UNKNOWN_BASE_HISTORY",
+   "ok": true,
+   "plan": "UNKNOWN_BASE_HISTORY",
+   "apply": "UNKNOWN_BASE_HISTORY",
+   "unchanged": true,
+   "archiveCreated": false
+  },
+  {
+   "id": "NC-11",
+   "name": "CLI without --release-sha → refused (the self-test token is not reachable from the CLI)",
+   "ok": true,
+   "status": 1,
+   "out": "{\n  \"outcome\": \"REFUSED\",\n  \"refusal\": {\n    \"code\": \"RELEASE_SHA_REQUIRED\",\n    \"detail\": {\n      \"note\": \"pass --release-sha=<full 40-hex commit of the release>\"\n    }\n  },\n  \"planSha256\": null,\n  \"steps\": []\n}\n"
+  }
+ ],
+ "notes": {
+  "unreconciledStatus": {
+   "verifyRefusal": "PREFLIGHT_BLOCKED",
+   "firstBlocked": "saas_p7a_1_startup_schema_consolidation",
+   "blockers": 29,
+   "readinessFailures": 249
+  },
+  "seed": {
+   "failures": [],
+   "rows": 260,
+   "tablesSeeded": 87,
+   "tables": 87,
+   "infinity": 1
+  },
+  "plan": {
+   "outcome": "PLANNED",
+   "planSha256": "4b536ebfe4a6f9420844c5d126f6c05341befa100cffacd30f726e35b5ddd7ae",
+   "precision": {
+    "R1-004": 3,
+    "R1-005": 3,
+    "R1-008": 3,
+    "R1-009": 3,
+    "R1-010": 3,
+    "R1-011": 3,
+    "R1-017": 3,
+    "R1-018": 2,
+    "R1-020": 3,
+    "R1-021": 3,
+    "R1-022": 3,
+    "R1-023": 3,
+    "R1-024": 3,
+    "R1-025": 3,
+    "R1-026": 3,
+    "R1-027": 3,
+    "R1-032": 3,
+    "R1-033": 3,
+    "R1-034": 3,
+    "R1-035": 3,
+    "R1-054": 3,
+    "R1-059": 3,
+    "R1-060": 3,
+    "R1-061": 3,
+    "R1-062": 3,
+    "R1-063": 3,
+    "R1-064": 3,
+    "R1-065": 3,
+    "R1-066": 3
+   },
+   "blockers": []
+  },
+  "compareReconcile": {
+   "outcome": "IDENTICAL",
+   "precision": [
+    {
+     "table": "agency_permission_overrides",
+     "column": "createdAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "agency_permission_overrides",
+     "column": "updatedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "applicants",
+     "column": "approvedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "application_drafts",
+     "column": "createdAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "application_drafts",
+     "column": "updatedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "attendance_locked_periods",
+     "column": "lockedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "candidate_workflow_assignments",
+     "column": "assignedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "candidate_workflow_assignments",
+     "column": "completedAt",
+     "subMillisecondBefore": 2,
+     "archived": 2,
+     "ok": true
+    },
+    {
+     "table": "employee_agency_access",
+     "column": "grantedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "employee_work_history",
+     "column": "createdAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "employee_work_history",
+     "column": "deletedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "employee_work_history",
+     "column": "updatedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "employee_work_history_attachments",
+     "column": "createdAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "employee_work_history_attachments",
+     "column": "deletedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "employee_workflow_assignments",
+     "column": "assignedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "employee_workflow_assignments",
+     "column": "completedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "finance_transaction_types",
+     "column": "createdAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "finance_transaction_types",
+     "column": "updatedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "financial_record_deductions",
+     "column": "createdAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "financial_record_deductions",
+     "column": "deductionDate",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "users",
+     "column": "approvedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "work_history_event_types",
+     "column": "createdAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "work_history_event_types",
+     "column": "updatedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "workflow_access_users",
+     "column": "grantedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "workflow_stages",
+     "column": "createdAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "workflow_stages",
+     "column": "updatedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "workflows",
+     "column": "createdAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "workflows",
+     "column": "deletedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "workflows",
+     "column": "updatedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    }
+   ]
+  },
+  "compareAfterUpgrade": [
+   {
+    "table": "system_settings",
+    "code": "ROW_COUNT",
+    "before": 3,
+    "after": 15,
+    "allowed": false
+   },
+   {
+    "table": "system_settings",
+    "code": "ROW_HASH",
+    "allowed": false
+   },
+   {
+    "table": "system_settings",
+    "column": "category",
+    "code": "COLUMN_VALUES",
+    "beforeType": "text",
+    "afterType": "text",
+    "allowed": false
+   },
+   {
+    "table": "system_settings",
+    "column": "description",
+    "code": "COLUMN_VALUES",
+    "beforeType": "text",
+    "afterType": "text",
+    "allowed": false
+   },
+   {
+    "table": "system_settings",
+    "column": "id",
+    "code": "COLUMN_VALUES",
+    "beforeType": "text",
+    "afterType": "text",
+    "allowed": false
+   },
+   {
+    "table": "system_settings",
+    "column": "isPublic",
+    "code": "COLUMN_VALUES",
+    "beforeType": "boolean",
+    "afterType": "boolean",
+    "allowed": false
+   },
+   {
+    "table": "system_settings",
+    "column": "key",
+    "code": "COLUMN_VALUES",
+    "beforeType": "text",
+    "afterType": "text",
+    "allowed": false
+   },
+   {
+    "table": "system_settings",
+    "column": "updatedAt",
+    "code": "COLUMN_VALUES",
+    "beforeType": "timestamp(3) without time zone",
+    "afterType": "timestamp(3) without time zone",
+    "allowed": false
+   },
+   {
+    "table": "system_settings",
+    "column": "updatedAt",
+    "code": "EXACT_TIMESTAMPS_CHANGED_WITHOUT_ARCHIVE",
+    "subMillisecondBefore": 0,
+    "archived": 0,
+    "allowed": false
+   },
+   {
+    "table": "system_settings",
+    "column": "updatedById",
+    "code": "COLUMN_VALUES",
+    "beforeType": "text",
+    "afterType": "text",
+    "allowed": false
+   },
+   {
+    "table": "system_settings",
+    "column": "value",
+    "code": "COLUMN_VALUES",
+    "beforeType": "text",
+    "afterType": "text",
+    "allowed": false
+   }
+  ]
+ },
+ "finishedAt": "2026-12-13T15:15:09.481Z",
+ "summary": {
+  "pass": 34,
+  "fail": 0
+ }
+}

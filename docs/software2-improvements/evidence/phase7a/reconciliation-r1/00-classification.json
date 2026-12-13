@@ -1,0 +1,59 @@
+{
+ "purpose": "doc 99 §2: reproduction and classification of the reported status (schema-only production dump restored into PostgreSQL 18.3, 13 historical history rows)",
+ "inputs": {
+  "migrationStatusJsonSha256": "6f37e8ae334de422f09f54576394d8730fed335c50b1d69e54fa708cabf1fd2a",
+  "productionSchemaOnlyDumpSha256": "b3f18b66857d8eedc7b4e7471dae2d511b57de70a94abd806b1738a866821e3f"
+ },
+ "reproduction": {
+  "blockersReported": 29,
+  "blockersReproduced": 29,
+  "blockersIdentical": true,
+  "readinessReported": 249,
+  "readinessReproduced": 249,
+  "first50ReadinessIdentical": true
+ },
+ "readinessBeforeMigrations": {
+  "total": 249,
+  "byCode": {
+   "MIGRATION_NOT_APPLIED": 14,
+   "ENUM_INCOMPATIBLE": 3,
+   "ENUM_MISSING": 1,
+   "CONSTRAINT_INCOMPATIBLE": 28,
+   "CONSTRAINT_MISSING": 69,
+   "COLUMN_INCOMPATIBLE": 65,
+   "INDEX_MISSING": 33,
+   "TABLE_MISSING": 12,
+   "COLUMN_MISSING": 24
+  }
+ },
+ "readinessAfterApplyingThe14MigrationSqlFilesWithoutPreflight": {
+  "note": "analysis only (psql, no guards, no history rows): what the release migrations do NOT create or fix",
+  "total": 192,
+  "byCode": {
+   "MIGRATION_NOT_APPLIED": 14,
+   "ENUM_INCOMPATIBLE": 3,
+   "CONSTRAINT_INCOMPATIBLE": 28,
+   "CONSTRAINT_MISSING": 60,
+   "COLUMN_INCOMPATIBLE": 65,
+   "INDEX_MISSING": 22
+  },
+  "genuinePreExisting": 178
+ },
+ "createdOrFixedByThe14Migrations": 57,
+ "spec": {
+  "id": "production-r1",
+  "differencesFromBaseline": 243,
+  "reconciled": 211,
+  "retainedProductionOnly": 32,
+  "operations": {
+   "ENUM_REORDER": 2,
+   "ENUM_ADD_VALUES": 1,
+   "ALTER_COLUMN": 65,
+   "ADD_FOREIGN_KEY": 40,
+   "REPLACE_FOREIGN_KEY": 39,
+   "RENAME_CONSTRAINT": 9,
+   "ADD_INDEX": 9,
+   "RENAME_INDEX": 7
+  }
+ }
+}

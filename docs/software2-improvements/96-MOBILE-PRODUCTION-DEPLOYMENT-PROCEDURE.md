@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | **Executable procedure.** Each step marked **[AP-n]** runs only after that approval. Nothing in this document has been executed. |
-| Release | RC code `81878e72922d1b25086b2ed7a0e113d0e5489ab8` (`98`; release gate runs 49113012914 / 49113018146). The branch `claude/tempworks-software2-improvements` adds documentation only; its non-docs tree equals the RC. |
+| Release | RC code `9dc3a2912530af8634f56f0badfe4e0e3b6b9d2e` (`99`; supersedes `81878e7`, `98`). Its only non-docs change versus `81878e7` is release tooling: the guarded schema reconciliation R1 (D-2b, C-6b) and the PostgreSQL 18 catalog fix (`99` §6). Later commits on `claude/tempworks-software2-improvements` add documentation only. |
 | Replaces | the Gate B infrastructure of `95` §8 (droplet and copy cluster), by the product owner's decision of 2026-12-07. Everything else in `95` stays valid: strategy B, `defaultdb` preserved, strict TLS, no lossless-rollback claim after GO. |
 | Risks accepted by the product owner | no droplet; no rehearsal cluster; no separate restore rehearsal; no extra documents backup. The 2026-12-07 SQL backup review (ZIP and SQL checksums PASS; PostgreSQL 18.6; 13/13 historical checksums; 0 failed; 14 pending) agrees with the expected pre-upgrade state. Its restore remains untested. |
 
@@ -175,7 +175,7 @@ GitHub (phone) → the repository → Settings → **Deploy keys** → Add. Past
 ```bash
 cd /srv/tw && export GIT_SSH_COMMAND="ssh -i ~/.ssh/tw_deploy -o StrictHostKeyChecking=accept-new"
 git clone git@github.com:palcertcom/tempworks_palcert.git src || git clone ssh://git@ssh.github.com:443/palcertcom/tempworks_palcert.git src
-cd src && git checkout --detach 81878e72922d1b25086b2ed7a0e113d0e5489ab8 && git rev-parse HEAD
+cd src && git checkout --detach 9dc3a2912530af8634f56f0badfe4e0e3b6b9d2e && git rev-parse HEAD
 cd backend && npm ci --no-audit --no-fund > /srv/tw/log/npm-ci.log 2>&1; echo "npm ci exit=$?"
 DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build npx --no-install prisma generate > /srv/tw/log/generate.log 2>&1; echo "generate exit=$?"
 install -d -o postgres -g postgres -m 700 /srv/pg
@@ -185,14 +185,14 @@ LPW=$(openssl rand -hex 24); gosu postgres psql -qc "CREATE ROLE operator LOGIN 
 echo "127.0.0.1:5432:*:operator:$LPW" > ~/.pgpass && chmod 600 ~/.pgpass && unset LPW
 ```
 **Pass:**
-- HEAD prints `81878e72922d1b25086b2ed7a0e113d0e5489ab8`;
+- HEAD prints `9dc3a2912530af8634f56f0badfe4e0e3b6b9d2e`;
 - all three exits are 0;
 - `pg_ctl` reports "server started".
 
 **S-5. Session variables, the CA, the live connection (hidden prompt), and the TLS pre-check (AP-5).**
 ```bash
 cat > /srv/tw/env.sh <<'EOF'
-export RC=81878e72922d1b25086b2ed7a0e113d0e5489ab8 LOCAL=postgresql://operator@127.0.0.1:5432
+export RC=9dc3a2912530af8634f56f0badfe4e0e3b6b9d2e LOCAL=postgresql://operator@127.0.0.1:5432
 export PG_BIN_PATH=/usr/lib/postgresql/18/bin BACKUP_DIR=/srv/tw/backups PGSSLROOTCERT=/srv/tw/ca.crt
 export PA="node scripts/permissions/permission-admin.mjs" RM="node scripts/release/release-migrate.mjs"
 digest() { psql "$1" -XAtc "SELECT format('SELECT %L||'':''||count(*)||'':''||coalesce(md5(string_agg(x::text,''|'' ORDER BY x::text)),''-'') FROM public.%I x;', relname, relname) FROM pg_stat_user_tables WHERE schemaname='public' ORDER BY relname" | psql "$1" -XAt | sha256sum; }
@@ -224,7 +224,8 @@ DATABASE_URL="$LIVE" DATABASE_CA_CERT="$(cat /srv/tw/ca.crt)" node scripts/ops/t
 |---|---|---|
 | D-1 | `DATABASE_URL="$LIVE" bash scripts/dr/backup.sh --kind database --label dryrun --no-tar > /srv/tw/log/d1.log 2>&1; echo exit=$?; P=$(ls -d $BACKUP_DIR/tempworks-dr_* \| sort \| tail -1); bash scripts/dr/verify.sh "$P"; df -h /srv` | exit 0; verify OK; free disk ≥ 5 × the package size |
 | D-2 | `bash scripts/dr/restore.sh "$P" --target-url "$LOCAL/tw_local_dry" --create-db --no-owner > /srv/tw/log/d2.log 2>&1; echo exit=$?` | exit 0 |
-| D-3 | `$RM status --db=$LOCAL/tw_local_dry --local-only --release-sha=$RC --evidence=/srv/tw/ev/d-status.json; echo exit=$?` | H1 – H13 recorded with the approved checksums; R1 – R14 pending; exit 0. **Anything else: stop** (`90`). |
+| D-2b | **Schema reconciliation R1** (`99` §8; same commands on Linux): `node scripts/release/reconcile-production-schema.mjs fingerprint --db=$LOCAL/tw_local_dry --local-only --out=/srv/tw/ev/d-fp0.json`, then `… plan --db=$LOCAL/tw_local_dry --local-only --release-sha=$RC --out=/srv/tw/ev/d-r1-plan.json`, review it, then `… apply --db=$LOCAL/tw_local_dry --local-only --release-sha=$RC --approve=<planSha256> --evidence=/srv/tw/ev/d-r1-apply.json`, then `fingerprint … --out=/srv/tw/ev/d-fp1.json` and `… compare --before=/srv/tw/ev/d-fp0.json --after=/srv/tw/ev/d-fp1.json` | plan `PLANNED` with 0 blockers; apply `RECONCILED`; compare `IDENTICAL`. **`BLOCKED` or `CATALOG_STATE_UNRECOGNISED`: stop** (`99` §8.6, §10). |
+| D-3 | `$RM status --db=$LOCAL/tw_local_dry --local-only --release-sha=$RC --evidence=/srv/tw/ev/d-status.json; echo exit=$?` | H1 – H13 recorded with the approved checksums; R1 – R14 pending; after D-2b VERIFY waits only on `saas_twp6_1` `DEPENDENCY_MISSING` and readiness lists 71 findings (14 + 57, `99` §2); exit 0. **Anything else: stop** (`90`). |
 | D-4 | `$RM upgrade --db=$LOCAL/tw_local_dry --local-only --release-sha=$RC --evidence=/srv/tw/ev/d-up.json; echo exit=$?; $RM verify --db=$LOCAL/tw_local_dry --local-only --release-sha=$RC --evidence=/srv/tw/ev/d-verify.json; echo exit=$?` | 14 applied; verify exit 0; note the time |
 | D-5 | `$PA register --url=$LOCAL/tw_local_dry --local-only --release-sha=$RC; $PA report --url=$LOCAL/tw_local_dry --local-only --out=/srv/tw/ev/d-p4.json` | register grants nobody |
 | D-6 | the K5 and URL-base queries below | the K5 holders and the file URL bases |
@@ -256,6 +257,7 @@ An empty result means every active company has an authorized administrator.
 | C-4 | **T0 dump:** `DATABASE_URL="$LIVE" bash scripts/dr/backup.sh --kind database --label T0 --no-tar > /srv/tw/log/c4.log 2>&1; echo exit=$?; T0=$(ls -d $BACKUP_DIR/tempworks-dr_* \| sort \| tail -1); bash scripts/dr/verify.sh "$T0"` | exit 0; verify OK |
 | C-5 | `[ "$(writes "$LIVE")" = "$W0" ] && echo FROZEN` | `FROZEN`. Otherwise stop, and roll back with §8 R-A. |
 | C-6 | `bash scripts/dr/restore.sh "$T0" --target-url "$LOCAL/tw_local_cutover" --create-db --no-owner > /srv/tw/log/c6.log 2>&1; echo exit=$?; [ "$(digest "$LIVE")" = "$(digest "$LOCAL/tw_local_cutover")" ] && echo EQUAL` | exit 0; `EQUAL` |
+| C-6b | **Schema reconciliation R1**: D-2b with `tw_local_cutover` and evidence `/srv/tw/ev/c-…`. The cut-over plan hash differs from the dry run (the data differs) and must be reviewed again before `apply`. | as D-2b |
 | C-7 | **The 14 migrations** (§7.1): `$RM status …`, then `$RM upgrade …`, then `$RM verify …`, each with `--db=$LOCAL/tw_local_cutover --local-only --release-sha=$RC --evidence=/srv/tw/ev/c-<step>.json` | status as in D-3; upgrade exit 0 (14 applied); verify exit 0 |
 | C-8 | **Permissions:**<br>1. `$PA register --url=$LOCAL/tw_local_cutover --local-only --release-sha=$RC`;<br>2. `$PA report … --out=/srv/tw/ev/c-p4-before.json`;<br>3. draft each approved set, for example `$PA draft --url=$LOCAL/tw_local_cutover --local-only --release-sha=$RC --id=K1 --approval-ref=<AP-2 ref> --entry="GRANT:System Admin:tenants:manage-members" --out=/srv/tw/ev/K1.json`;<br>4. compute the logical digest (§5) and compare it with the approved one;<br>5. if equal: `$PA apply --url=$LOCAL/tw_local_cutover --local-only --release-sha=$RC --change-set=/srv/tw/ev/K1.json --checksum=$(jq -r .checksum /srv/tw/ev/K1.json)`;<br>6. finally `$PA report … --out=/srv/tw/ev/c-p4-after.json`. | Every digest equals the approved digest. A different digest, or any `expectedPrevious` mismatch, means production changed after approval: **stop** that set and re-review it. P4 after: only the approved entries differ. |
 | C-9 | the companies-without-administrator report (below D-8), with `DB=tw_local_cutover` | every company listed has a recorded PD-95-4 decision; otherwise stop |
