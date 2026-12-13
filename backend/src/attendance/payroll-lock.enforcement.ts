@@ -113,10 +113,13 @@ export async function effectiveMonthLocks(
       },
       select: { employeeId: true, tenantId: true },
     });
+    // A row without an employee is a tenant-wide lock (as before); it is a
+    // legacy global lock only when that lookup was asked for (orphan records).
+    const isLegacy = (r: { employeeId: string | null; tenantId: string | null }) => !r.employeeId && !!opts.legacyGlobal && r.tenantId == null;
     return {
       employee: rows.filter((r) => r.employeeId).length,
-      tenant: rows.filter((r) => !r.employeeId && r.tenantId).length,
-      legacyGlobal: rows.filter((r) => !r.employeeId && !r.tenantId).length,
+      tenant: rows.filter((r) => !r.employeeId && !isLegacy(r)).length,
+      legacyGlobal: rows.filter(isLegacy).length,
     };
   } catch (err: any) {
     logger.error(`payroll lock state lookup failed (${String(err?.code ?? err?.name ?? 'error')}); attendance write refused`);
