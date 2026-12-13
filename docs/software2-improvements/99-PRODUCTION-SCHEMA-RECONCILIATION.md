@@ -422,6 +422,7 @@ The commands are the same, with `$Db = tw_local_dry` and `tw_local_cutover` resp
 2. **Production `TimeZone` must be UTC** (A-2): check it with `SHOW TimeZone` during the read-only assessment. If it is not UTC, the existing Prisma `timestamp(3)` defaults are already affected, and this must be decided before deployment.
 3. **PostgreSQL 18 executor self-test** (§7 note): adjusting the 7 SQLSTATE expectations to accept `23001` on PG ≥ 18 would be a test-only change. It is proposed, not done.
 4. The spec is bound to the reviewed dump (sha `b3f18b66…`). If production's schema changes before the cut-over, the plan refuses (`CATALOG_STATE_UNRECOGNISED`), and the spec must be regenerated from a new schema-only dump and reviewed again.
+5. **Plan on the restored production data (8.6): `BLOCKED` by six historical orphan sets** (167 rows, 10 missing parents). The proposed handling is doc 100: six `NOT VALID` foreign keys with a recorded, fingerprinted exception and readiness reporting them as pending validation. Decisions F-1 to F-11 are pending, and nothing is implemented.
 
 ---
 
