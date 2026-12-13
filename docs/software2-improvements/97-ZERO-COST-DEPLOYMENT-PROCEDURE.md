@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | **For review. Nothing provisioned, merged or deployed.** Steps marked **[AP-n]** need that approval (`96` §3; AP-1 is now "repurpose the backend component during the window"). |
-| Release | RC `9dc3a2912530af8634f56f0badfe4e0e3b6b9d2e` (`99`; the schema reconciliation R1 runs on the restored local copy before the 14 migrations, `96` D-2b / C-6b). Previous candidate: `81878e72922d1b25086b2ed7a0e113d0e5489ab8` (`98`). Compared with the previously approved `1ea5ed18c36c9c74b25498e0e597a69f5799cfe4`, its non-docs changes are two security-test fixture dates and the `unzipper` 0.12.5 dependency override (GHSA-2756-j7rr-9464); application, migrations, policies and tools are identical. Later commits add documentation only. |
+| Release | RC `b73df95a30ca579df47f218d8dd901dcfe1adaee` (`99`; the schema reconciliation R1 runs on the restored local copy before the 14 migrations, `96` D-2b / C-6b). Previous candidate: `81878e72922d1b25086b2ed7a0e113d0e5489ab8` (`98`). Compared with the previously approved `1ea5ed18c36c9c74b25498e0e597a69f5799cfe4`, its non-docs changes are two security-test fixture dates and the `unzipper` 0.12.5 dependency override (GHSA-2756-j7rr-9464); application, migrations, policies and tools are identical. Later commits add documentation only. |
 | Constraint | **No billable resource:** no droplet, worker, job, cluster or paid resize. `tempworks_r1` is a database **inside the existing cluster**: no charge, and under 1 GiB of the 10 GiB disk (7 – 8 % used). |
 | Supersedes | `96` §1 (the separate worker app). Every command block and rule of `96` that is not changed here still applies. |
 

@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Status | **Proposed, for approval.** The correction is implemented and validated locally. It has not been run against any production system and does not run automatically. |
-| Release candidate | **`9dc3a2912530af8634f56f0badfe4e0e3b6b9d2e`**. Earlier candidate: `81878e7`. Compared with `81878e7`, the non-docs changes are limited to release tooling (§6). No migration, expected catalog, manifest, Prisma schema or application file changed. |
+| Release candidate | **`b73df95a30ca579df47f218d8dd901dcfe1adaee`** (revision 2, §6.1: the plan failed on the restored production data with `field name must not be null`; fixed). Revision 1 was `9dc3a29`; the candidate before R1 was `81878e7`. Compared with `81878e7`, the non-docs changes are limited to release tooling (§6). No migration, expected catalog, manifest, Prisma schema or application file changed. |
 | Problem | On the restored 2026-12-13 production backup (PostgreSQL 18.3), `release-migrate status` reports two failures. **VERIFY** fails with `PREFLIGHT_BLOCKED` on `saas_p7a_1_startup_schema_consolidation` (29 × `OBJECT_EXISTS_WITH_OTHER_DEFINITION`). **READINESS** fails with 249 findings. |
 | Evidence received | `migration-status.json` (sha256 `6f37e8ae…fd2a`) and `production-schema-only.sql`, a pg_dump 18.3 schema-only dump (sha256 `b3f18b66…1e3f`). Neither is stored in the repository. Only definitions derived from the dump are committed. |
-| Correction | A committed, reviewed spec (`backend/prisma/release/reconciliation/production-r1.json`, sha256 `882d05f3d7a4e9c38c96932454f0f06664ae09bec29ffc5449bd7fcefe164fba`). It is applied by a guarded local-only tool (`backend/scripts/release/reconcile-production-schema.mjs`) in **one transaction**, **before** the unchanged `release-migrate upgrade`. |
+| Correction | A committed, reviewed spec (`backend/prisma/release/reconciliation/production-r1.json`, sha256 `60de91212bb94bd85057fe59f44a87643e9480b2d2728cf7d19b87bd8ec9b25b`; revision 1: `882d05f3…4fba`). It is applied by a guarded local-only tool (`backend/scripts/release/reconcile-production-schema.mjs`) in **one transaction**, **before** the unchanged `release-migrate upgrade`. |
 | Result (validation) | Restored production schema plus synthetic data, PostgreSQL 18.3: the status before reproduces the report exactly (29 / 249). Then plan → apply → fingerprint **IDENTICAL** → `upgrade`: **14 / 14 `APPLIED_VERIFIED`** → `verify`: **readiness 0 findings**. |
 
 ## 1. Answer in short
@@ -120,7 +120,7 @@ Every decision below is the release's existing definition, as built from `schema
 | **A-12** | **New schema `tempworks_reconciliation`** with `r1_precision_archive` (A-1 originals) and `r1_runs` (spec sha, plan sha, release sha, evidence of the run). | — | Outside `public`: invisible to Prisma, readiness and the release catalog. Kept for audit; it travels with any backup of the database. | created in the same transaction |
 | **A-13** | **PostgreSQL 18 catalog comparison:** the guarded executor and `lib/catalog.mjs` ignore `pg_constraint` rows with `contype = 'n'` (NOT NULL), which PostgreSQL 18 creates and PostgreSQL 16 does not. | release tooling (§6) | Without this, `upgrade` on the PostgreSQL 18 copy stops at the first table-creating migration with `VERIFY_FAILED`, although the table is correct. It is not a weakening: nullability remains compared exactly through each column's `is_nullable`, and every other constraint kind is compared as before. PG16 results are unchanged (157 / 157, 34 / 34). | nullability stays part of every column definition compared by preflight, VERIFY, readiness and R1 recognition |
 
-## 6. What changed in the repository (RC `9dc3a29`)
+## 6. What changed in the repository (RC `9dc3a29`, corrected in `b73df95`, §6.1)
 
 | File | Change |
 |---|---|
@@ -132,6 +132,24 @@ Every decision below is the release's existing definition, as built from `schema
 | `backend/scripts/release/lib/catalog.mjs` | the same exclusion in `readCatalog`. The committed catalogs (captured on PG16) contain no such rows; PG16 output is unchanged. |
 | `backend/scripts/release/release-migrate.mjs` | `checkRelease` and `historyState` exported (`export` keyword only) |
 | `backend/scripts/ci/release-gate.sh` | runs the reconciliation self-test in `migrations` |
+
+### 6.1 Revision 2 (`b73df95`): NULL in the enum label counts
+
+**Defect (confirmed on the restored production data).** On revision 1, the read-only `plan` stopped with `INTERNAL_ERROR` `field name must not be null`, and no plan hash was produced. Nothing was changed: the plan runs in a read-only transaction.
+
+The cause was the report-only `rows` check of a reordered enum, which counts the rows per label so that the effect of the new sort order is visible. It aggregated with `jsonb_object_agg(value, count)`. `attendance_records.interruptionStatus` is nullable and is NULL in 4,911 of 4,919 production rows, and a JSON key cannot be NULL. The synthetic fixture had a value in every row, which is why it was not caught. The same `rows` query exists for `attendance_records.status` and `candidate_stage_progress.status`. Those columns are NOT NULL, but they used the same query.
+
+**Correction.** All changes are in release tooling; no data, migration, guard or application file is touched.
+
+| Item | Change |
+|---|---|
+| `rows` checks (3) | Report `{"labels": {label: n, …}, "nulls": n, "total": n}`. NULL is counted separately and is never a label key. An empty table gives `{"labels": {}, "nulls": 0, "total": 0}`. These checks are report-only, as before; NULL values are neither blockers nor replaced. |
+| Other aggregations | Reviewed. Every other check is `count(*)` (never NULL). The fingerprint hashes NULL explicitly (`jsonb_build_array`, `coalesce(md5(v), '-')`, `CASE … IS NULL`), and the archive and row counts use `count(*)`. `jsonb_object_agg` was used only in the 3 `rows` checks. |
+| Check identifiers | Every check is now `<operation>/<kind>/<subject>`, for example `R1-001/rows/attendance_records.interruptionStatus` and `R1-069/orphans/agencies(managerId)`. Every check also names its `table` and `column` or `columns`, and its `index` where one applies. Revision 1 had 2 duplicate ids: `R1-001/enum-values` and `R1-001/rows`, each used for both `AttendanceStatus` columns. The generator and `loadSpec` now refuse a spec with a duplicate id or a check without a subject (`SPEC_INVALID`). |
+| Diagnostics | A check query that fails is refused as **`CHECK_FAILED`**, with check id, kind, operation, table, column(s) and SQLSTATE. Database error messages in every refusal (`CHECK_FAILED`, `STATEMENT_FAILED`, `INTERNAL_ERROR`) have their quoted fragments replaced by `"…"`, because PostgreSQL quotes offending values there. The error DETAIL, which can contain key values, is never included. |
+| Spec | Regenerated deterministically from the same schema-only restore (byte-identical twice): sha256 **`60de91212bb94bd85057fe59f44a87643e9480b2d2728cf7d19b87bd8ec9b25b`**. Compared with revision 1, only `checks` changed: the 3 `rows` queries and the ids and subjects of all checks. The 167 checks, 172 operations, 330 statements, archive, retained objects and recognised states are identical. |
+
+The plan's check results and its hash therefore differ from any revision-1 plan, and the plan must be computed and reviewed again (§8.6).
 
 ### How the tool keeps the database safe (all fail-closed)
 
@@ -171,19 +189,20 @@ Evidence is in `docs/software2-improvements/evidence/phase7a/reconciliation-r1/`
 
 | Run | Result |
 |---|---|
-| **Production schema-only restore + synthetic rows, PostgreSQL 18.3, the real CLI at RC `9dc3a29`** (files `01` – `12`) | status before: 29 blockers / 249 findings, as reported. Plan: `PLANNED`, 0 blockers, 86 sub-millisecond values in 29 columns. Apply: `RECONCILED`. Compare: **IDENTICAL** (87 tables, 259 rows; 29 truncated columns, each fully archived). Apply again: `ALREADY_RECONCILED`. `upgrade`: OK, **14 / 14 APPLIED_VERIFIED**. `verify`: OK, **readiness 0**. Compare after upgrade: IDENTICAL, except `system_settings` (+12 missing keys inserted by R1; every existing row unchanged). Plan after upgrade: refused `RELEASE_MIGRATIONS_ALREADY_APPLIED`. |
-| Self-test, `--source=template:<production schema restore>`, PG 18.3 (`21`) | **34 / 34 PASS** |
-| Self-test, `--source=drift`, PG 18.3 (`20`) | **34 / 34 PASS**. The baseline + inverse spec reproduces the production catalog exactly (F-1), and **without reconciliation, the same 29 blockers / 249 findings** appear (F-2) and upgrade refuses (F-3). |
-| Self-test, `--source=drift`, PG 16.15 (`22`, CI path) | **34 / 34 PASS** |
+| **Reported failure reproduced** (`00b`) | Revision 1 (`9dc3a29`) on the production schema + synthetic rows with the confirmed `interruptionStatus` distribution (4,919 rows: 4,911 NULL, 8 non-NULL) returns exactly the reported output: `REFUSED`, `INTERNAL_ERROR`, `field name must not be null`, no plan hash. |
+| **Production schema-only restore + synthetic rows with that distribution, PostgreSQL 18.3, the real CLI at RC `b73df95`, database `tw_local_cutover`** (files `01` – `12`) | status before: 29 blockers / 249 findings, as reported. Plan: `PLANNED`, 0 blockers, 167 checks with unique ids, 86 sub-millisecond values in 29 columns; `R1-001/rows/attendance_records.interruptionStatus` = `{"labels": {…8 rows}, "nulls": 4911, "total": 4919}`. Apply: `RECONCILED`. Compare: **IDENTICAL** (87 tables, 5,175 rows; 29 truncated columns, each fully archived). Apply again: `ALREADY_RECONCILED`. `upgrade`: OK, **14 / 14 APPLIED_VERIFIED**. `verify`: OK, **readiness 0**. Compare after upgrade: IDENTICAL, except `system_settings` (+12 missing keys inserted by R1; every existing row unchanged). Plan after upgrade: refused `RELEASE_MIGRATIONS_ALREADY_APPLIED`. |
+| Self-test, `--source=template:<production schema restore>`, PG 18.3 (`21`) | **48 / 48 PASS** |
+| Self-test, `--source=drift`, PG 18.3 (`20`) | **48 / 48 PASS**. The baseline + inverse spec reproduces the production catalog exactly (F-1), and **without reconciliation, the same 29 blockers / 249 findings** appear (F-2) and upgrade refuses (F-3). |
+| Self-test, `--source=drift`, PG 16.15 (`22`, CI path) | **48 / 48 PASS** |
 | Executor self-test (unchanged test) | PG 16.15: **157 / 157**. PG 18.3: 150 / 157, see the note below. |
 | Release checks | `check-canonical` test PASS; `--selftests-only` 181 / 0; static checks 27 / 27 |
 
 **Note on the PostgreSQL 18 executor self-test.** The 7 differences are tests that expect SQLSTATE `23503` when a row referenced by an `ON DELETE RESTRICT` foreign key is deleted. PostgreSQL 18 reports `23001 restrict_violation` instead. The delete is refused in both cases, and the Prisma pg adapter maps `23001` (`RestrictViolation`); no application code matches on either code. This is a test expectation tied to PG16, not a migration defect. It is left unchanged here (out of scope); see §10.
 
 **Self-test scenarios.**
-- **Fixture:** F-1 – F-5.
-- **Positive path:** P-1 – P-15. These cover:
-  - plan and apply;
+- **Fixture:** F-1 – F-6. F-6 reproduces the confirmed `attendance_records.interruptionStatus` distribution: 4,919 rows, 4,911 NULL, 8 non-NULL.
+- **Positive path:** P-1 – P-15, P-1b, P-1c. These cover:
+  - plan and apply, with the NULLs of `interruptionStatus` reported separately (P-1b) and every check id unique and attributed (P-1c);
   - the fingerprint identical before and after;
   - archive completeness and exactness;
   - the boundary value;
@@ -194,6 +213,18 @@ Evidence is in `docs/software2-improvements/evidence/phase7a/reconciliation-r1/`
   - no data lost;
   - memberships, permissions, identifiers, financial values and document references unchanged;
   - only `system_settings` gaining keys.
+- **NULL handling (revision 2):**
+
+  | # | Case | Outcome |
+  |---|---|---|
+  | Q-1 – Q-5 | each of the 3 `rows` queries on an empty table, all values NULL, mixed NULL and non-NULL, all values non-NULL, and the confirmed production distribution (4,911 NULL + 8 non-NULL) | exact `{labels, nulls, total}` |
+  | Q-6 | control | the revision-1 query fails on the production distribution with `field name must not be null` and passes when no value is NULL |
+  | Q-7 | all 167 checks on empty tables | PLANNED, no NULL result |
+  | Q-8 | all 167 checks with every nullable column NULL (547 columns) | never refused, no NULL result; BLOCKED only by the expected `R1-067/nulls/workshops.status` |
+  | Q-9 | a failing check | `CHECK_FAILED` with check id, operation, table, column and SQLSTATE; no row value |
+  | Q-10 | an error message containing a value | redacted |
+  | Q-11 | a duplicate check id | `SPEC_INVALID` |
+
 - **Negative controls:**
 
   | # | Case | Outcome |
@@ -216,59 +247,66 @@ Evidence is in `docs/software2-improvements/evidence/phase7a/reconciliation-r1/`
 ## 8. Windows procedure (PowerShell, Node.js, PostgreSQL 18; restored local copy only)
 
 Assumptions:
-- the checkout is in `C:\tw\src`, cloned with `core.autocrlf=false` (doc 98 §6);
-- the restored backup is the local database `tw_local_prod_restore` on `127.0.0.1:5432`. Use its real name; it must start with `tw_local_`;
+- an existing clone, cloned with `core.autocrlf=false` (doc 98 §6), whose remote for this repository is named `release`. The commands run in its `backend` folder (here `D:\c\tempworks\release-81878e7\backend`);
+- the restored backup is the local database `tw_local_cutover` on `127.0.0.1:55432`. The name must start with `tw_local_`;
 - `psql.exe` from the PostgreSQL 18 installation is on `PATH`.
 
-Every command only reads or writes that loopback database, plus a local safety copy. **Stop at the first unexpected result** and send the evidence files; they contain counts and hashes only, never row values.
+Adjust the first block of 8.2 if any of these differ.
 
-**8.1 Checkout (reuses the local Git objects) and inputs.**
+Every command only reads or writes that loopback database, plus a local safety copy. **Stop at the first unexpected result** and send the evidence files. They contain counts, hashes, check ids, and table and column names only, never row values.
+
+A plan that was refused, such as the revision-1 `INTERNAL_ERROR`, changed nothing: it runs in a read-only transaction. The restored database can be used as it is.
+
+**8.1 Checkout of the corrected candidate and inputs.**
 
 ```powershell
-cd C:\tw\src
-git fetch origin claude/tempworks-software2-improvements
-git checkout --detach 9dc3a2912530af8634f56f0badfe4e0e3b6b9d2e
+cd D:\c\tempworks\release-81878e7\backend
+git fetch release claude/tempworks-software2-improvements
+git checkout --detach b73df95a30ca579df47f218d8dd901dcfe1adaee
 git rev-parse HEAD
 git status --porcelain
-(Get-FileHash backend\prisma\release\reconciliation\production-r1.json -Algorithm SHA256).Hash.ToLower()
-node --input-type=module -e 'const m = await import(`./backend/scripts/release/release-manifest.mjs`); const d = m.verifyManifest(); console.log(d.length ? JSON.stringify(d) : `MANIFEST OK`)'
+(Get-FileHash prisma\release\reconciliation\production-r1.json -Algorithm SHA256).Hash.ToLower()
+node --input-type=module -e 'const m = await import(`./scripts/release/release-manifest.mjs`); const d = m.verifyManifest(); console.log(d.length ? JSON.stringify(d) : `MANIFEST OK`)'
 ```
 
 Expected:
-- HEAD is `9dc3a2912530af8634f56f0badfe4e0e3b6b9d2e`;
+- HEAD is `b73df95a30ca579df47f218d8dd901dcfe1adaee`;
 - `git status --porcelain` prints nothing;
-- the spec hash is `882d05f3d7a4e9c38c96932454f0f06664ae09bec29ffc5449bd7fcefe164fba`;
+- the spec hash is `60de91212bb94bd85057fe59f44a87643e9480b2d2728cf7d19b87bd8ec9b25b`;
 - the last command prints `MANIFEST OK`.
 
-`backend\package.json` and `package-lock.json` are unchanged since `81878e7`, so the existing `backend\node_modules` stays valid. Run `cd backend; npm ci --no-audit --no-fund` only if it is missing.
+`package.json` and `package-lock.json` are unchanged since `81878e7`, so the existing `node_modules` stays valid. Run `npm ci --no-audit --no-fund` only if it is missing.
 
 **8.2 Session variables.** The password is asked once, kept only in this PowerShell session, and never written to a file or the command line.
 
 ```powershell
-cd C:\tw\src\backend
-$RC  = '9dc3a2912530af8634f56f0badfe4e0e3b6b9d2e'
-$Db  = 'tw_local_prod_restore'
-$U   = "postgresql://postgres@127.0.0.1:5432/$Db"
-$Ev  = 'C:\tw\evidence\r1'
+$RC   = 'b73df95a30ca579df47f218d8dd901dcfe1adaee'
+$Port = 55432
+$Db   = 'tw_local_cutover'
+$U    = "postgresql://postgres@127.0.0.1:$Port/$Db"
+$Ev   = 'D:\c\tempworks\evidence\r1-rev2'
 New-Item -ItemType Directory -Force $Ev | Out-Null
 if ($env:NODE_ENV -eq 'production') { throw 'NODE_ENV must not be production' }
 $sec = Read-Host 'Local PostgreSQL password (127.0.0.1)' -AsSecureString
 $env:PGPASSWORD = [System.Net.NetworkCredential]::new('', $sec).Password
-psql -h 127.0.0.1 -p 5432 -U postgres -d $Db -XAtc "SHOW server_version; SHOW TimeZone"
+psql -h 127.0.0.1 -p $Port -U postgres -d $Db -XAtc "SHOW server_version; SHOW TimeZone"
+psql -h 127.0.0.1 -p $Port -U postgres -d $Db -XAtc 'SELECT count(*), count(*) - count("interruptionStatus"), count("interruptionStatus") FROM attendance_records'
 ```
+
+The last line prints counts only, for example `4919|4911|8`.
 
 **8.3 Synthetic self-test on the same local server.** This step is recommended. It creates and drops only `tw_local_r1st_*` databases.
 
 ```powershell
-node scripts/release/tests/reconciliation-selftest.mjs --server="postgresql://postgres@127.0.0.1:5432/postgres" --local-only --evidence="$Ev\00-selftest.json"
+node scripts/release/tests/reconciliation-selftest.mjs --server="postgresql://postgres@127.0.0.1:$Port/postgres" --local-only --evidence="$Ev\00-selftest.json"
 ```
 
-Expected last line: `{"pass":34,"fail":0}`.
+Expected last line: `{"pass":48,"fail":0}`. The run includes the NULL scenarios Q-1 – Q-11 and the 4,911 / 8 distribution.
 
 **8.4 Local safety copy (rollback point).** Close every other connection to `$Db` first.
 
 ```powershell
-psql -h 127.0.0.1 -p 5432 -U postgres -d postgres -X -v ON_ERROR_STOP=1 -c "CREATE DATABASE tw_local_prod_restore_pre_r1 TEMPLATE $Db"
+psql -h 127.0.0.1 -p $Port -U postgres -d postgres -X -v ON_ERROR_STOP=1 -c "CREATE DATABASE ${Db}_pre_r1 TEMPLATE $Db"
 ```
 
 **8.5 Before: status and integrity fingerprint.**
@@ -287,16 +325,24 @@ Expected: `blockers=29 readiness=249`, and the fingerprint reports `"outcome": "
 ```powershell
 node scripts/release/reconcile-production-schema.mjs plan --db=$U --local-only --release-sha=$RC --out="$Ev\03-plan.json"
 $p = Get-Content "$Ev\03-plan.json" -Raw | ConvertFrom-Json
-$p.outcome; $p.planSha256; @($p.plan.blockers).Count
+$p.outcome; $p.planSha256; @($p.plan.blockers).Count; @($p.plan.checks).Count
+$p.plan.checks | Where-Object { $_.kind -eq 'rows' } | ForEach-Object { $_.id + '  ' + ($_.value | ConvertTo-Json -Compress) }
 $p.plan.checks | Where-Object { $_.kind -eq 'sub-millisecond' -and $_.value -gt 0 } | Format-Table id, value
-$p.plan.checks | Where-Object { $_.kind -eq 'rows' } | Format-List id, value
 ```
 
-Expected: `PLANNED`, a 64-hex plan hash and `0` blockers.
-- The list shows how many timestamp values will be truncated (originals archived).
-- The `rows` checks show the per-label counts of the reordered enums.
-- **`BLOCKED`:** stop. `$p.plan.blockers` names each check, for example an orphan count. No data is changed, and a correction for it is a separate, approved decision.
-- **`REFUSED` with `CATALOG_STATE_UNRECOGNISED`:** stop. The restored schema differs from the reviewed dump; the output lists the unexpected and missing differences.
+Expected:
+- `PLANNED`, a 64-hex plan hash, `0` blockers and `167` checks.
+- The `rows` lines show the per-label counts of the two reordered enums, with NULL counted separately. For example:
+
+  `R1-001/rows/attendance_records.interruptionStatus  {"nulls":4911,"total":4919,"labels":{…}}`
+
+  These checks are reports, not blockers.
+- The last table lists how many timestamp values will be truncated; the originals are archived.
+
+**Stop and send `03-plan.json` (counts and ids only) if:**
+- **`BLOCKED`:** `$p.plan.blockers` lists each failing check with its id, table and column(s), for example an orphan count. No data is changed, and a correction for it is a separate, approved decision.
+- **`REFUSED` with `CHECK_FAILED`:** `$p.refusal.detail` names the check id, kind, operation, table, column and SQLSTATE.
+- **`REFUSED` with `CATALOG_STATE_UNRECOGNISED`:** the restored schema differs from the reviewed dump.
 
 **8.7 Apply the approved plan (one transaction).**
 
@@ -312,13 +358,15 @@ Expected: `"outcome": "RECONCILED"`, with steps `HISTORY, PLAN, LOCK, PLAN_IN_TR
 node scripts/release/reconcile-production-schema.mjs fingerprint --db=$U --local-only --out="$Ev\05-fingerprint-after-reconcile.json"
 node scripts/release/reconcile-production-schema.mjs compare --before="$Ev\02-fingerprint-before.json" --after="$Ev\05-fingerprint-after-reconcile.json" --out="$Ev\06-compare-reconcile.json"
 node scripts/release/reconcile-production-schema.mjs apply --db=$U --local-only --release-sha=$RC --approve=$($p.planSha256) --evidence="$Ev\07-apply-again.json"
-psql -h 127.0.0.1 -p 5432 -U postgres -d $Db -XAc "SELECT table_name, column_name, count(*) FROM tempworks_reconciliation.r1_precision_archive GROUP BY 1,2 ORDER BY 1,2"
+psql -h 127.0.0.1 -p $Port -U postgres -d $Db -XAc "SELECT table_name, column_name, count(*) FROM tempworks_reconciliation.r1_precision_archive GROUP BY 1,2 ORDER BY 1,2"
+psql -h 127.0.0.1 -p $Port -U postgres -d $Db -XAtc 'SELECT count(*), count(*) - count("interruptionStatus"), count("interruptionStatus") FROM attendance_records'
 ```
 
 Expected:
 - compare: `"outcome": "IDENTICAL"`, exit code 0, `"differences": []`, and every `precision` entry `"ok": true`;
 - the second apply: `"outcome": "ALREADY_RECONCILED"`;
-- the archive counts equal the plan's sub-millisecond counts.
+- the archive counts equal the plan's sub-millisecond counts;
+- the attendance counts are unchanged from 8.2: NULLs stay NULL.
 
 **8.9 The 14 release migrations (unchanged tool and guards).**
 
@@ -352,12 +400,12 @@ The listed tables are the ones the consolidation migration may legitimately chan
 - relabel legacy vehicle codes;
 - backfill legacy single deductions.
 
-Review every row the last table prints. A `ROW_COUNT` that decreases, or any difference outside the allowed list, makes the outcome `DIFFERENT` (exit 1): **stop**.
+Review every row the second-to-last command prints. A `ROW_COUNT` that decreases, or any difference outside the allowed list, makes the outcome `DIFFERENT` (exit 1): **stop**.
 
 **Rollback** (local copy only). If anything stops after 8.7, drop the copy and recreate it from the safety copy:
 
 ```powershell
-psql -h 127.0.0.1 -p 5432 -U postgres -d postgres -X -v ON_ERROR_STOP=1 -c "DROP DATABASE $Db" -c "CREATE DATABASE $Db TEMPLATE tw_local_prod_restore_pre_r1"
+psql -h 127.0.0.1 -p $Port -U postgres -d postgres -X -v ON_ERROR_STOP=1 -c "DROP DATABASE $Db" -c "CREATE DATABASE $Db TEMPLATE ${Db}_pre_r1"
 ```
 
 ## 9. Position in the deployment procedure (docs 95 – 97)

@@ -2,11 +2,11 @@
   "tool": "release-migrate",
   "version": 1,
   "command": "verify",
-  "startedAt": "2026-12-13T15:15:30.459Z",
+  "startedAt": "2026-12-13T16:53:54.236Z",
   "steps": [
     {
       "step": "ENVIRONMENT",
-      "at": "2026-12-13T15:15:30.459Z",
+      "at": "2026-12-13T16:53:54.236Z",
       "ok": true,
       "checks": [
         {
@@ -25,20 +25,20 @@
         {
           "check": "disposable local database name",
           "ok": true,
-          "database": "tw_local_prod_r1"
+          "database": "tw_local_cutover"
         }
       ]
     },
     {
       "step": "RELEASE",
-      "at": "2026-12-13T15:15:30.471Z",
+      "at": "2026-12-13T16:53:54.247Z",
       "ok": true,
-      "releaseSha": "9dc3a2912530af8634f56f0badfe4e0e3b6b9d2e",
+      "releaseSha": "b73df95a30ca579df47f218d8dd901dcfe1adaee",
       "manifest": "consistent"
     },
     {
       "step": "HISTORY",
-      "at": "2026-12-13T15:15:30.481Z",
+      "at": "2026-12-13T16:53:54.256Z",
       "ok": true,
       "table": true,
       "applied": 27,
@@ -46,7 +46,7 @@
     },
     {
       "step": "VERIFY",
-      "at": "2026-12-13T15:15:31.441Z",
+      "at": "2026-12-13T16:53:55.137Z",
       "ok": true,
       "results": [
         {
@@ -110,7 +110,7 @@
     },
     {
       "step": "READINESS",
-      "at": "2026-12-13T15:15:31.703Z",
+      "at": "2026-12-13T16:53:55.389Z",
       "ok": true,
       "failures": [],
       "failureCount": 0
@@ -118,5 +118,5 @@
   ],
   "outcome": "OK",
   "pending": [],
-  "finishedAt": "2026-12-13T15:15:31.705Z"
+  "finishedAt": "2026-12-13T16:53:55.391Z"
 }

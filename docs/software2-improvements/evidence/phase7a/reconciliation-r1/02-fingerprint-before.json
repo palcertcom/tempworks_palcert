@@ -1,8 +1,8 @@
 {
  "tool": "reconcile-production-schema",
  "command": "fingerprint",
- "database": "tw_local_prod_r1",
- "takenAt": "2026-12-13T15:15:16.285Z",
+ "database": "tw_local_cutover",
+ "takenAt": "2026-12-13T16:53:38.369Z",
  "tables": {
   "activation_tokens": {
    "rows": 3,
@@ -746,85 +746,85 @@
    }
   },
   "attendance_records": {
-   "rows": 3,
-   "rowHash": "8da13a1f89692967aa76dd4f63ecb01c",
+   "rows": 4919,
+   "rowHash": "f0bdf12d735d73714cefeea9576dc8e3",
    "columnSet": "348c5f6f31babc6b1815b572f7004df05b496af3d372fa50dc7bdc36ccf1c97f",
    "columns": {
     "breakIn": {
      "type": "text",
-     "hash": "a20eb34b2f6a49eccc5c556d4ffc031a"
+     "hash": "a337c323e8d29a58ef1ffdb56cd9e248"
     },
     "breakOut": {
      "type": "text",
-     "hash": "a94fcb5a9eb93e73ab9faecef347576d"
+     "hash": "0df779d7086db6c8945c7b36ba940832"
     },
     "checkIn": {
      "type": "text",
-     "hash": "79805ffbeb6bb3528d775ad5ebdc6a96"
+     "hash": "2042b743049a4f854823d2cf36a833ff"
     },
     "checkOut": {
      "type": "text",
-     "hash": "03279d9df8061d8b6ee7cb8a01922095"
+     "hash": "2ac4f63bb3da29d3ae8c14ebe03550d3"
     },
     "createdAt": {
      "type": "timestamp(3) without time zone",
-     "hash": "fbe1d9809653898c9c257a2ab49689bd",
-     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "hash": "492555bc3cf6f560cb3d1b7bc98a8570",
+     "exact": "22eadabfb2727cf036e1ace4ea2b3ec3",
      "subMillisecond": 0
     },
     "createdById": {
      "type": "text",
-     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+     "hash": "f75986e26e9f8225cf5eff44c6420fa0"
     },
     "date": {
      "type": "date",
-     "hash": "1943080247beca14b168aaaf9e69a395"
+     "hash": "7dddedddfd22f03dac38ab7138a9723d"
     },
     "employeeId": {
      "type": "text",
-     "hash": "f10766ac47b231cb7d44ebb95bceab23"
+     "hash": "f67a624fdf75529882bb2429cff77d1d"
     },
     "id": {
      "type": "text",
-     "hash": "048cd95949b5fd6c99d7e67012ad9555"
+     "hash": "3ce6615baaffc6ccb83a5f02125f4c10"
     },
     "interruptionIn": {
      "type": "text",
-     "hash": "a22a1cb3f397d4d5ffaf2503b841ceff"
+     "hash": "d7816b93ec65f00ba50c93b51d0bcbd3"
     },
     "interruptionOut": {
      "type": "text",
-     "hash": "237e97e9b40445f19b19bc7a2fe52db6"
+     "hash": "0e07e78a2a3b1d0ffdb7a5d28990de86"
     },
     "interruptionStatus": {
      "type": "\"AttendanceStatus\"",
-     "hash": "afc4b166c3b5b34723d6848e54585678"
+     "hash": "f03e130301547e40179ac2938a807e6f"
     },
     "notes": {
      "type": "text",
-     "hash": "995d595036357c35fb474a58ab7adccb"
+     "hash": "6c16bfad062dba82c268643fdf26c320"
     },
     "status": {
      "type": "\"AttendanceStatus\"",
-     "hash": "afc4b166c3b5b34723d6848e54585678"
+     "hash": "bf2332a931f0188b794b5d3010686c7d"
     },
     "tenantId": {
      "type": "text",
-     "hash": "3a7b505570cd8adba1e4c3917ba5c7fb"
+     "hash": "9c046dac2ea43fc211a3e1ef0dfa7b6a"
     },
     "updatedAt": {
      "type": "timestamp(3) without time zone",
-     "hash": "fbe1d9809653898c9c257a2ab49689bd",
-     "exact": "570eba0eb00f2a9f341ee7e920f8361d",
+     "hash": "492555bc3cf6f560cb3d1b7bc98a8570",
+     "exact": "22eadabfb2727cf036e1ace4ea2b3ec3",
      "subMillisecond": 0
     },
     "updatedById": {
      "type": "text",
-     "hash": "edb03f999c25e351c8bced7fabe8bd63"
+     "hash": "f75986e26e9f8225cf5eff44c6420fa0"
     },
     "workingHours": {
      "type": "double precision",
-     "hash": "e47c6aa1416b47c07f4896ca5ba5b5d5"
+     "hash": "bdbc72b8ce742666ec63b8a2e15ced0e"
     }
    }
   },
@@ -2073,7 +2073,7 @@
   },
   "employment_contracts": {
    "rows": 3,
-   "rowHash": "97f6f7924b25a7d0f51457d95c21e060",
+   "rowHash": "75710eb3bc4552b4ca89513c00fc1bb8",
    "columnSet": "468cb76756e9e23242c1848c9b2a4f1b0d3f8de7ea73b0ac1581447b72c5d9b4",
    "columns": {
     "contractType": {
@@ -2116,7 +2116,7 @@
     },
     "id": {
      "type": "uuid",
-     "hash": "269d73d641c07d0c1a7b695412ef5514"
+     "hash": "287dff59bcba6e897f998c1324072fbe"
     },
     "notes": {
      "type": "text",
@@ -2595,7 +2595,7 @@
   },
   "maintenance_record_attachments": {
    "rows": 3,
-   "rowHash": "d160adf4b4997669876a77d64934606d",
+   "rowHash": "77b4ce0ec3d0c2a3fccd445c497955c0",
    "columnSet": "803da677c1cdb6db483ce1e41bd827ec0ef0648892efbbef700692e8b6e8cd31",
    "columns": {
     "createdAt": {
@@ -2628,7 +2628,7 @@
     },
     "id": {
      "type": "uuid",
-     "hash": "646c8dae9c267f7530a8202cbd8c5050"
+     "hash": "f2da36c3a6c3d723be65f4684ffce631"
     },
     "maintenanceRecordId": {
      "type": "text",
@@ -3006,7 +3006,7 @@
   },
   "notification_email_outbox": {
    "rows": 3,
-   "rowHash": "16baa4a40b6360d16c1e3e4b360da0a2",
+   "rowHash": "09471ea96e8e3a07f423f2187e43afe1",
    "columnSet": "9d555e7c107fa4a7863c2bed890c999f723e9b1ad989aadff2d933517009cac1",
    "columns": {
     "attemptCount": {
@@ -3029,7 +3029,7 @@
     },
     "id": {
      "type": "uuid",
-     "hash": "5e6a8a3d9b360977e2a7475cdf3b2d44"
+     "hash": "69a5ba8f8e002b450d144f288f407079"
     },
     "lastAttemptAt": {
      "type": "timestamp(3) without time zone",

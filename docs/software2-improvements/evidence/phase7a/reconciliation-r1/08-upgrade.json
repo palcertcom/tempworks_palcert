@@ -2,11 +2,11 @@
   "tool": "release-migrate",
   "version": 1,
   "command": "upgrade",
-  "startedAt": "2026-12-13T15:15:26.665Z",
+  "startedAt": "2026-12-13T16:53:51.064Z",
   "steps": [
     {
       "step": "ENVIRONMENT",
-      "at": "2026-12-13T15:15:26.665Z",
+      "at": "2026-12-13T16:53:51.064Z",
       "ok": true,
       "checks": [
         {
@@ -25,26 +25,26 @@
         {
           "check": "disposable local database name",
           "ok": true,
-          "database": "tw_local_prod_r1"
+          "database": "tw_local_cutover"
         }
       ]
     },
     {
       "step": "RELEASE",
-      "at": "2026-12-13T15:15:26.679Z",
+      "at": "2026-12-13T16:53:51.077Z",
       "ok": true,
-      "releaseSha": "9dc3a2912530af8634f56f0badfe4e0e3b6b9d2e",
+      "releaseSha": "b73df95a30ca579df47f218d8dd901dcfe1adaee",
       "manifest": "consistent"
     },
     {
       "step": "LOCK",
-      "at": "2026-12-13T15:15:26.689Z",
+      "at": "2026-12-13T16:53:51.085Z",
       "ok": true,
       "lock": "tempworks.release-migrate"
     },
     {
       "step": "HISTORY",
-      "at": "2026-12-13T15:15:26.693Z",
+      "at": "2026-12-13T16:53:51.087Z",
       "ok": true,
       "table": true,
       "applied": 13,
@@ -52,7 +52,7 @@
     },
     {
       "step": "APPLY",
-      "at": "2026-12-13T15:15:30.100Z",
+      "at": "2026-12-13T16:53:53.923Z",
       "ok": true,
       "results": [
         {
@@ -131,7 +131,7 @@
     },
     {
       "step": "READINESS",
-      "at": "2026-12-13T15:15:30.401Z",
+      "at": "2026-12-13T16:53:54.186Z",
       "ok": true,
       "failures": [],
       "failureCount": 0
@@ -154,5 +154,5 @@
     "saas_twp6_5_financial_batches",
     "saas_p7a_rbac_1_role_permission_history"
   ],
-  "finishedAt": "2026-12-13T15:15:30.403Z"
+  "finishedAt": "2026-12-13T16:53:54.187Z"
 }

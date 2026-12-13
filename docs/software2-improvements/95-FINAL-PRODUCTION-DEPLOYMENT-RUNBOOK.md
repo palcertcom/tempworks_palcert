@@ -48,7 +48,7 @@ This is the **single consolidated runbook** for the production release. It reuse
 
 | Fact | Value | Marker |
 |---|---|---|
-| Release candidate (code) | **`9dc3a2912530af8634f56f0badfe4e0e3b6b9d2e`** (2026-12-13, `99`). Compared with the previous candidate `81878e7` (`98`), its non-docs changes are **release tooling only**: the guarded production schema reconciliation R1 (spec `backend/prisma/release/reconciliation/production-r1.json`, tool `backend/scripts/release/reconcile-production-schema.mjs`, self-test) and the PostgreSQL 18 NOT NULL catalog fix in the guarded executor and `lib/catalog.mjs` (`99` §6). Application source, migrations, expected catalogs, manifest, Prisma schema and dependencies are identical to `81878e7`. **R1 runs on the local restored copy before the 14 migrations** (`96` D-2b / C-6b, `99` §8 – §9); its semantic changes need approval (`99` §5, A-1 – A-13). | CANDIDATE (approval of `99` §5 pending) |
+| Release candidate (code) | **`b73df95a30ca579df47f218d8dd901dcfe1adaee`** (2026-12-13, `99`; revision 2 of R1, `99` §6.1: the read-only plan handles NULL in enum label counts, and every data check has a unique id). Compared with the previous candidate `81878e7` (`98`), its non-docs changes are **release tooling only**: the guarded production schema reconciliation R1 (spec `backend/prisma/release/reconciliation/production-r1.json`, tool `backend/scripts/release/reconcile-production-schema.mjs`, self-test) and the PostgreSQL 18 NOT NULL catalog fix in the guarded executor and `lib/catalog.mjs` (`99` §6). Application source, migrations, expected catalogs, manifest, Prisma schema and dependencies are identical to `81878e7`. **R1 runs on the local restored copy before the 14 migrations** (`96` D-2b / C-6b, `99` §8 – §9); its semantic changes need approval (`99` §5, A-1 – A-13). | CANDIDATE (approval of `99` §5 pending) |
 | Deployed backend | `1a0280fc614f187a886001e6b44f0248120d24d4`, last deployed 2026-11-01 | PO-EVIDENCE |
 | Relation to the original baseline `63527e88…` | `1a0280f` is the **parent** of the baseline. The single commit between them changes only the frontend (`DatabaseBackup.tsx` and two locale files). `git diff --quiet 1a0280f 63527e88 -- backend` passes, so the backend is identical. | VERIFIED |
 | Distance to the RC | `1a0280f..1ea5ed1` = 255 commits. It is an ancestor, with no divergence. | VERIFIED |
@@ -340,7 +340,7 @@ ssh-keygen -t ed25519 -N "" -f ~/.ssh/tw_deploy -C tw-rehearsal && cat ~/.ssh/tw
 # B-3  checkout of the release candidate (exact SHA, detached)
 mkdir -p /srv/tw/log /srv/tw/ev /srv/tw/backups && cd /srv/tw
 GIT_SSH_COMMAND="ssh -i ~/.ssh/tw_deploy -o StrictHostKeyChecking=accept-new" git clone git@github.com:palcertcom/tempworks_palcert.git src
-cd src && git checkout --detach 9dc3a2912530af8634f56f0badfe4e0e3b6b9d2e && git rev-parse HEAD
+cd src && git checkout --detach b73df95a30ca579df47f218d8dd901dcfe1adaee && git rev-parse HEAD
 cd backend && npm ci --no-audit --no-fund > /srv/tw/log/npm-ci.log 2>&1; echo "npm ci exit=$?"
 ```
 
@@ -559,7 +559,7 @@ The production backend is **started only after GO**.
 
 | # | Step **[PREPARED — NOT AUTHORIZED]** | Check before moving on |
 |---|---|---|
-| S-01 | **SHA freeze:** RC `9dc3a29` (`99`; previously `81878e7`, `98`). Any later commit must pass `git diff --quiet 9dc3a29 <sha> -- . ':(exclude)docs'`. | Release gate green on the RC: every step passes (runs 49113012914 / 49113018146; only the evidence artifact upload was refused by GitHub's storage quota) |
+| S-01 | **SHA freeze:** RC `b73df95` (`99` §6.1; previously `9dc3a29` and `81878e7`). Any later commit must pass `git diff --quiet b73df95 <sha> -- . ':(exclude)docs'`. | Release gate green on the RC: every step passes (runs 49113012914 / 49113018146; only the evidence artifact upload was refused by GitHub's storage quota) |
 | S-02 | **Approvals:**<br>• Gates A and B complete;<br>• Gate C items C-1 – C-10 signed;<br>• every PD-95-4 company decided;<br>• the logical entry digests recorded (§10.2). | — |
 | S-03 | **Rehearsal** (§8) passed, including R-T (strict TLS); timings accepted | R-T, R-4 … R-12 pass |
 | S-04 | **Pre-window, T − 1 day:**<br>• (C-2) live DB **Trusted Sources**: add the backend app and the operator host. The app stays healthy; the operator host connects. Rollback: remove the rules.<br>• (C-3) storage read key, backup bucket and write key.<br>• **Pre-window full package:** `backup.sh --kind full` against the live DB and bucket, then `verify.sh`. This measures throughput and proves the keys work.<br>• (C-4) add §11 rows 4 – 5; autodeploy off; download the App Spec; confirm no overlap with the database maintenance (M-07); announce the window and the one-time sign-in.<br>• **Production TLS pre-check:** download the live cluster's CA (public) from its panel page; `psql` with `sslmode=verify-full`; `tls-check.mjs` with the live URL (`SELECT 1` and handshakes only). | old app redeployed healthy (status-quo start); package verified; TLS pre-check exit 0, or PD-95-10 decided |
