@@ -4,6 +4,9 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditLogService } from '../logs/audit-log.service';
 import { ExecuteCleanupDto } from './dto/cleanup.dto';
+import { lockAndAssertNoEmployeeHistory } from '../employees/employee-history-protection';
+import { assertDestructiveOperationsAllowed } from '../common/destructive-operations-freeze';
+import { foreignKeyViolationOf, referencedRecordsConflict } from '../common/errors/referential-integrity';
 
 const REQUIRED_CONFIRM_PHRASE = 'CLEAN DATABASE';
 
@@ -112,6 +115,8 @@ export class DatabaseCleanupService {
     if (dto.confirmPhrase !== REQUIRED_CONFIRM_PHRASE) {
       throw new BadRequestException(`Invalid confirmation phrase. You must type exactly: "${REQUIRED_CONFIRM_PHRASE}"`);
     }
+    // Doc 100 (F-7): the destructive cleanup can be frozen by the backend (off by default).
+    assertDestructiveOperationsAllowed('database-cleanup');
 
     this.logger.warn(`⚠️  DATABASE CLEANUP initiated by user ${actorId}`);
 
@@ -120,94 +125,102 @@ export class DatabaseCleanupService {
     const warnings: string[] = [];
 
     try {
-      // ── Step 1: Delete in dependency order (children before parents) ───────
+      // Doc 100 (F-2): one transaction. The tables holding employee history are
+      // locked first and the cleanup is refused (409, nothing removed) when any
+      // employee has attendance, contracts or financial records; otherwise every
+      // step below commits together (no partial cleanup).
+      await this.prisma.$transaction(async (tx) => { // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
+        await lockAndAssertNoEmployeeHistory(tx);
+        // ── Step 1: Delete in dependency order (children before parents) ───────
 
-      // 1. Compliance alerts (FK to documents — must go before documents)
-      removed.complianceAlerts = (await this.prisma.complianceAlert.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
+        // 1. Compliance alerts (FK to documents — must go before documents)
+        removed.complianceAlerts = (await tx.complianceAlert.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
 
-      // 2. Notifications (cascade from users, but delete explicitly)
-      removed.notifications = (await this.prisma.notification.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
+        // 2. Notifications (cascade from users, but delete explicitly)
+        removed.notifications = (await tx.notification.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
 
-      // 3. Notification rules (standalone)
-      removed.notificationRules = (await this.prisma.notificationRule.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
+        // 3. Notification rules (standalone)
+        removed.notificationRules = (await tx.notificationRule.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
 
-      // 4. Financial attachments (FK to financialRecords)
-      removed.financialAttachments = (await this.prisma.financialRecordAttachment.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
+        // 4. Financial attachments (FK to financialRecords)
+        removed.financialAttachments = (await tx.financialRecordAttachment.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
 
-      // 5. Financial records
-      removed.financialRecords = (await this.prisma.financialRecord.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
+        // 5. Financial records
+        removed.financialRecords = (await tx.financialRecord.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
 
-      // 6. Document type permissions for non-preserved roles
-      removed.documentTypePermissions = (await this.prisma.documentTypePermission.deleteMany({ // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
-        where: { roleId: { notIn: preservedRoleIds } },
-      })).count;
+        // 6. Document type permissions for non-preserved roles
+        removed.documentTypePermissions = (await tx.documentTypePermission.deleteMany({ // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
+          where: { roleId: { notIn: preservedRoleIds } },
+        })).count;
 
-      // 7. Documents
-      removed.documents = (await this.prisma.document.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
+        // 7. Documents
+        removed.documents = (await tx.document.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
 
-      // 8. Work permits (FK to employees)
-      removed.workPermits = (await this.prisma.workPermit.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
+        // 8. Work permits (FK to employees)
+        removed.workPermits = (await tx.workPermit.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
 
-      // 9. Visas
-      removed.visas = (await this.prisma.visa.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
+        // 9. Visas
+        removed.visas = (await tx.visa.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
 
-      // 10. Employee workflow stages (FK to employees)
-      removed.employeeWorkflowStages = (await this.prisma.employeeStage.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
+        // 10. Employee workflow stages (FK to employees)
+        removed.employeeWorkflowStages = (await tx.employeeStage.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
 
-      // 11. Employees
-      removed.employees = (await this.prisma.employee.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
+        // 11. Employees
+        removed.employees = (await tx.employee.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
 
-      // 12. Applicant agency history (cascade from applicants, explicit for count)
-      removed.applicantAgencyHistory = (await this.prisma.applicantAgencyHistory.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
+        // 12. Applicant agency history (cascade from applicants, explicit for count)
+        removed.applicantAgencyHistory = (await tx.applicantAgencyHistory.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
 
-      // 13. Applicant financial profiles (cascade from applicants)
-      removed.applicantFinancialProfiles = (await this.prisma.applicantFinancialProfile.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
+        // 13. Applicant financial profiles (cascade from applicants)
+        removed.applicantFinancialProfiles = (await tx.applicantFinancialProfile.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
 
-      // 14. Applicants
-      removed.applicants = (await this.prisma.applicant.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
+        // 14. Applicants
+        removed.applicants = (await tx.applicant.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
 
-      // 15. Job ads (after applicants since applicants have FK to job_ads)
-      removed.jobAds = (await this.prisma.jobAd.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
+        // 15. Job ads (after applicants since applicants have FK to job_ads)
+        removed.jobAds = (await tx.jobAd.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
 
-      // 16. Reports (cascades filters/columns/sorting)
-      removed.reportFilters = (await this.prisma.reportFilter.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
-      removed.reportColumns = (await this.prisma.reportColumn.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
-      removed.reportSorting = (await this.prisma.reportSorting.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
-      removed.reports = (await this.prisma.report.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
+        // 16. Reports (cascades filters/columns/sorting)
+        removed.reportFilters = (await tx.reportFilter.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
+        removed.reportColumns = (await tx.reportColumn.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
+        removed.reportSorting = (await tx.reportSorting.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
+        removed.reports = (await tx.report.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
 
-      // 17. Non-preserved users
-      removed.users = (await this.prisma.user.deleteMany({ where: { id: { notIn: preservedUserIds } } })).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
+        // 17. Non-preserved users
+        removed.users = (await tx.user.deleteMany({ where: { id: { notIn: preservedUserIds } } })).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
 
-      // 18. Non-preserved agencies
-      // First null out any preserved-user agency references that may now be invalid
-      // (preserved users' agencies are in preservedAgencyIds so this is safe)
-      removed.agencies = (await this.prisma.agency.deleteMany({ where: { id: { notIn: preservedAgencyIds } } })).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
+        // 18. Non-preserved agencies
+        // First null out any preserved-user agency references that may now be invalid
+        // (preserved users' agencies are in preservedAgencyIds so this is safe)
+        removed.agencies = (await tx.agency.deleteMany({ where: { id: { notIn: preservedAgencyIds } } })).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
 
-      // 19. Non-preserved roles (role_permissions cascade)
-      // Phase 7A-RBAC (D-07 / P6): history rows and the grant removal commit
-      // together, under the shared role-permission lock.
-      removed.rolePermissions = await this.prisma.$transaction(async (tx) => { // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('tempworks:role-permissions', 0))`; // @tenant-reviewed: phase7a-rbac global role-permission lock (no tenant data)
-        const grants = await tx.rolePermission.findMany({ where: { roleId: { notIn: preservedRoleIds } }, select: { roleId: true, permissionId: true, role: { select: { name: true } }, permission: { select: { name: true } } } }); // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
-        if (grants.length) {
-          await tx.rolePermissionChange.createMany({ // @tenant-reviewed: phase7a-rbac global role-permission history
-            data: grants.map((g) => ({ roleId: g.roleId, roleName: g.role.name, permissionId: g.permissionId, permissionName: g.permission.name, operation: 'REVOKE', previousState: 'GRANTED', newState: 'ABSENT', source: 'ROLE_HARD_DELETE', actorId: actorId ?? null })),
-          });
+        // 19. Non-preserved roles (role_permissions cascade)
+        // Phase 7A-RBAC (D-07 / P6): history rows and the grant removal commit
+        // together, under the shared role-permission lock.
+        removed.rolePermissions = await (async () => { // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('tempworks:role-permissions', 0))`; // @tenant-reviewed: phase7a-rbac global role-permission lock (no tenant data)
+          const grants = await tx.rolePermission.findMany({ where: { roleId: { notIn: preservedRoleIds } }, select: { roleId: true, permissionId: true, role: { select: { name: true } }, permission: { select: { name: true } } } }); // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
+          if (grants.length) {
+            await tx.rolePermissionChange.createMany({ // @tenant-reviewed: phase7a-rbac global role-permission history
+              data: grants.map((g) => ({ roleId: g.roleId, roleName: g.role.name, permissionId: g.permissionId, permissionName: g.permission.name, operation: 'REVOKE', previousState: 'GRANTED', newState: 'ABSENT', source: 'ROLE_HARD_DELETE', actorId: actorId ?? null })),
+            });
+          }
+          return (await tx.rolePermission.deleteMany({ where: { roleId: { notIn: preservedRoleIds } } })).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
+        })();
+        removed.roles = (await tx.role.deleteMany({ where: { id: { notIn: preservedRoleIds } } })).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
+
+        // 20. Identifier sequences (reset counters)
+        removed.identifierSequences = (await tx.identifierSequence.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
+
+        // 21. Audit logs (optional)
+        if (dto.clearAuditLogs) {
+          removed.auditLogs = (await tx.auditLog.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
+          warnings.push('Audit logs were cleared as requested.');
+        } else {
+          warnings.push('Audit logs were preserved (clearAuditLogs was false).');
         }
-        return (await tx.rolePermission.deleteMany({ where: { roleId: { notIn: preservedRoleIds } } })).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
-      });
-      removed.roles = (await this.prisma.role.deleteMany({ where: { id: { notIn: preservedRoleIds } } })).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
 
-      // 20. Identifier sequences (reset counters)
-      removed.identifierSequences = (await this.prisma.identifierSequence.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
-
-      // 21. Audit logs (optional)
-      if (dto.clearAuditLogs) {
-        removed.auditLogs = (await this.prisma.auditLog.deleteMany({})).count; // @tenant-reviewed: phase211-excluded-platform (System Admin global cleanup)
-        warnings.push('Audit logs were cleared as requested.');
-      } else {
-        warnings.push('Audit logs were preserved (clearAuditLogs was false).');
-      }
+      }, { maxWait: 15_000, timeout: 600_000 });
 
       // ── Step 2: Audit log the cleanup ─────────────────────────────────────
       // Only log if audit logs weren't cleared, or log before clearing
@@ -242,6 +255,8 @@ export class DatabaseCleanupService {
       };
     } catch (err) {
       this.logger.error('DATABASE CLEANUP FAILED', err);
+      // Doc 100 (F-3): a foreign-key refusal is a business conflict (409); the transaction rolled back.
+      if (foreignKeyViolationOf(err)) throw referencedRecordsConflict();
       throw err;
     }
   }

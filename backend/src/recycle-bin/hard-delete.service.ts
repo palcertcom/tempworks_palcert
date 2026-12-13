@@ -9,6 +9,9 @@ import { getPilotScope } from '../saas/prisma/tenant-pilot-scope';
 import { isTenantScopedEntity } from './tenant-scope-map';
 import { DocumentAccessPolicy, DocumentCaller, actorIdOf } from '../documents/document-access.policy';
 import { assertRecycleRecordReachable } from './recycle-tenant-scope';
+import { lockEmployeeForPermanentDelete } from '../employees/employee-history-protection';
+import { assertDestructiveOperationsAllowed } from '../common/destructive-operations-freeze';
+import { foreignKeyViolationOf, referencedRecordsConflict } from '../common/errors/referential-integrity';
 
 export interface HardDeleteResult {
   success: boolean;
@@ -67,6 +70,8 @@ export class HardDeleteService {
     if (!policy?.canHardDelete) {
       throw new ForbiddenException(`Hard delete is not permitted for entity type: ${entityType}`);
     }
+    // Doc 100 (F-7): permanent deletion can be frozen by the backend (off by default).
+    assertDestructiveOperationsAllowed('permanent-delete');
 
     // Phase 2.11 — refuse hard-delete on a foreign-tenant record.
     await this.assertTenantOwnership(entityType, id, caller);
@@ -78,6 +83,16 @@ export class HardDeleteService {
       });
     }
 
+    // Doc 100 (F-3): a delete refused by a foreign key is a business conflict (409), never a 500.
+    try {
+      return await this.dispatch(entityType, id, caller, actorId, reason);
+    } catch (err) {
+      if (foreignKeyViolationOf(err)) throw referencedRecordsConflict();
+      throw err;
+    }
+  }
+
+  private dispatch(entityType: string, id: string, caller: DocumentCaller, actorId: string, reason?: string): Promise<HardDeleteResult> {
     switch (entityType) {
       case 'APPLICANT':   return this.hardDeleteApplicant(id, actorId, reason);
       case 'EMPLOYEE':    return this.hardDeleteEmployee(id, actorId, reason);
@@ -150,6 +165,10 @@ export class HardDeleteService {
     const warnings: string[] = [];
 
     await this.legacyPrisma.$transaction(async tx => { // @tenant-reviewed: phase211-pilot-scope (ownership pre-checked)
+      // Doc 100 (F-2): lock the employee row, then refuse (409) when attendance,
+      // contracts or financial records exist; the delete follows in this transaction.
+      if (!(await lockEmployeeForPermanentDelete(tx, id))) throw new NotFoundException(`Employee ${id} not found`);
+
       // Compliance alerts for this entity
       deleted.complianceAlerts = (await tx.complianceAlert.deleteMany({ where: { entityId: id } })).count;
 

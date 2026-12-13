@@ -1326,7 +1326,11 @@ export class FinanceService {
         entityType = target.entityType; entityId = target.entityId;
       }
       if (entityType === 'EMPLOYEE') {
-        await guardEmployeeFinanceMonths(tx, entityId, await datesOf(rec, tx));
+        const owner = await guardEmployeeFinanceMonths(tx, entityId, await datesOf(rec, tx));
+        // Doc 100 (F-2): a new record for an employee must find the employee row
+        // (locked FOR SHARE above, in this transaction): never a record for an
+        // employee that was permanently deleted meanwhile.
+        if (!owner && !('recordId' in target)) throw new NotFoundException({ code: 'EMPLOYEE.NOT_FOUND', message: 'Employee not found' });
       }
       return write(tx, rec);
     });

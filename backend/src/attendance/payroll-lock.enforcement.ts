@@ -37,7 +37,7 @@
  * the lock check of a write always runs after its keys are held.
  */
 import { Prisma } from '@prisma/client';
-import { BadRequestException, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { distinctMonths, employeeMonthLockKey } from './attendance-lock.policy';
 
 const logger = new Logger('PayrollLock');
@@ -48,7 +48,7 @@ export function tenantMonthLockKey(tenantId: string, year: number, month: number
   return `tw:attendance-tenant-lock:${tenantId}:${year}-${String(month).padStart(2, '0')}`;
 }
 
-export function periodLockedError(year: number, month: number, scope: 'EMPLOYEE' | 'TENANT'): BadRequestException {
+export function periodLockedError(year: number, month: number, scope: 'EMPLOYEE' | 'TENANT' | 'LEGACY_GLOBAL'): BadRequestException {
   return new BadRequestException({
     code: 'ATTENDANCE.PERIOD_LOCKED',
     message: `Payroll period ${year}-${String(month).padStart(2, '0')} is locked`,
@@ -89,24 +89,34 @@ export async function takeTenantLockKey(tx: any, tenantId: string, year: number,
   await advisory(tx, tenantMonthLockKey(tenantId, year, month), 'exclusive');
 }
 
-/** The lock rows that protect (employee, month), by kind. Fail closed. */
+/**
+ * The lock rows that protect (employee, month), by kind. Fail closed.
+ * `extraTenantIds`: further tenants whose tenant-wide lock applies (doc 100
+ * F-5: the record's own tenant stamp). `legacyGlobal`: also count
+ * LEGACY_GLOBAL rows (employeeId NULL, tenantId NULL) — enforced only for
+ * historical orphan records, whose ownership cannot be confirmed.
+ */
 export async function effectiveMonthLocks(
   db: any, employeeId: string, ownerTenantId: string | null, year: number, month: number,
-): Promise<{ employee: number; tenant: number }> {
+  opts: { extraTenantIds?: string[]; legacyGlobal?: boolean } = {},
+): Promise<{ employee: number; tenant: number; legacyGlobal: number }> {
+  const tenants = [...new Set([ownerTenantId, ...(opts.extraTenantIds ?? [])].filter((t): t is string => !!t))];
   try {
-    const rows: Array<{ employeeId: string | null }> = await db.attendanceLockedPeriod.findMany({ // @tenant-reviewed: bd41b-lock-enforcement (employee lock any stamp; tenant lock of the employee's authoritative tenant only)
+    const rows: Array<{ employeeId: string | null; tenantId: string | null }> = await db.attendanceLockedPeriod.findMany({ // @tenant-reviewed: bd41b-lock-enforcement (employee lock any stamp; tenant lock of the employee's authoritative tenant / the record's own stamp; legacy global only for orphan records)
       where: {
         year, month,
         OR: [
           { employeeId },
-          ...(ownerTenantId ? [{ employeeId: null, tenantId: ownerTenantId }] : []),
+          ...tenants.map((t) => ({ employeeId: null, tenantId: t })),
+          ...(opts.legacyGlobal ? [{ employeeId: null, tenantId: null }] : []),
         ],
       },
-      select: { employeeId: true },
+      select: { employeeId: true, tenantId: true },
     });
     return {
       employee: rows.filter((r) => r.employeeId).length,
-      tenant: rows.filter((r) => !r.employeeId).length,
+      tenant: rows.filter((r) => !r.employeeId && r.tenantId).length,
+      legacyGlobal: rows.filter((r) => !r.employeeId && !r.tenantId).length,
     };
   } catch (err: any) {
     logger.error(`payroll lock state lookup failed (${String(err?.code ?? err?.name ?? 'error')}); attendance write refused`);
@@ -122,20 +132,39 @@ export async function assertAttendanceMonthWritable(
   if (n.tenant > 0) throw periodLockedError(year, month, 'TENANT');
 }
 
+/** Doc 100 (F-5): a historical orphan record whose payroll period cannot be attributed is never changed. */
+export function orphanLockUnverifiableError(): ConflictException {
+  return new ConflictException({
+    code: 'ATTENDANCE.HISTORICAL_RECORD_LOCK_UNVERIFIABLE',
+    message: 'This attendance record belongs to an employee who no longer exists and has no tenant assignment, so its payroll period cannot be verified; the change was refused. The record is kept unchanged.',
+  });
+}
+
 /**
  * Supporting documents of an attendance record: resolve the record's
- * employee, month and authoritative owner tenant inside `tx`, take the
- * advisory keys (shared, documented order) and refuse the mutation when the
- * month is locked. A failed lookup refuses; a record that no longer exists
- * has no month to protect.
+ * employee, month and owner inside `tx`, take the advisory keys (shared,
+ * documented order) and refuse the mutation when the month is locked. A
+ * failed lookup refuses; a record that no longer exists has no month to
+ * protect.
+ *
+ * Doc 100 (F-5): the record's employee may be missing (an approved
+ * historical orphan). The lookup no longer inner-joins employees — an orphan
+ * record is evaluated by its OWN tenant stamp and date:
+ *   - employee lock: rows for its employeeId (any stamp), as always;
+ *   - tenant lock: of the record's own tenant stamp;
+ *   - legacy global lock: enforced for orphan records (ownership unknown);
+ *   - no tenant stamp → ownership cannot be established → refused (409).
+ * For a live employee the record's own stamp is evaluated in addition to the
+ * employee's authoritative tenant (a conflicting stamp can only add locks).
  */
 export async function guardAttendanceRecordMutation(tx: any, attendanceRecordId: string): Promise<void> {
-  let rows: Array<{ employeeId: string; date: Date; tenantId: string | null; agencyTenantId: string | null }>;
+  let rows: Array<{ employeeId: string; date: Date; recordTenantId: string | null; employeeExists: boolean; tenantId: string | null; agencyTenantId: string | null }>;
   try {
     rows = await tx.$queryRaw(Prisma.sql`
-      SELECT r."employeeId" AS "employeeId", r."date" AS "date", e."tenantId" AS "tenantId", a."tenantId" AS "agencyTenantId"
+      SELECT r."employeeId" AS "employeeId", r."date" AS "date", r."tenantId" AS "recordTenantId",
+             (e."id" IS NOT NULL) AS "employeeExists", e."tenantId" AS "tenantId", a."tenantId" AS "agencyTenantId"
         FROM "attendance_records" r
-        JOIN "employees" e ON e."id" = r."employeeId"
+        LEFT JOIN "employees" e ON e."id" = r."employeeId"
         LEFT JOIN "agencies" a ON a."id" = e."agencyId"
        WHERE r."id" = ${attendanceRecordId}`);
   } catch (err: any) {
@@ -150,7 +179,21 @@ export async function guardAttendanceRecordMutation(tx: any, attendanceRecordId:
   const d = new Date(r.date);
   const year = d.getUTCFullYear();
   const month = d.getUTCMonth() + 1;
+  if (!r.employeeExists) {
+    if (!r.recordTenantId) throw orphanLockUnverifiableError();
+    await takeAttendanceKeys(tx, r.employeeId, r.recordTenantId, [{ year, month }], 'shared');
+    const n = await effectiveMonthLocks(tx, r.employeeId, r.recordTenantId, year, month, { legacyGlobal: true });
+    if (n.employee > 0) throw periodLockedError(year, month, 'EMPLOYEE');
+    if (n.tenant > 0) throw periodLockedError(year, month, 'TENANT');
+    if (n.legacyGlobal > 0) throw periodLockedError(year, month, 'LEGACY_GLOBAL');
+    return;
+  }
   const owner = r.tenantId ?? r.agencyTenantId ?? null;
-  await takeAttendanceKeys(tx, r.employeeId, owner, [{ year, month }], 'shared');
-  await assertAttendanceMonthWritable(tx, r.employeeId, owner, year, month);
+  const extra = r.recordTenantId && r.recordTenantId !== owner ? [r.recordTenantId] : [];
+  // Documented order: tenant-month keys first (tenant ids ascending), then the employee-month key.
+  for (const t of [...new Set([owner, ...extra].filter((x): x is string => !!x))].sort()) await advisory(tx, tenantMonthLockKey(t, year, month), 'shared');
+  await advisory(tx, employeeMonthLockKey(r.employeeId, year, month), 'shared');
+  const n = await effectiveMonthLocks(tx, r.employeeId, owner, year, month, { extraTenantIds: extra });
+  if (n.employee > 0) throw periodLockedError(year, month, 'EMPLOYEE');
+  if (n.tenant > 0) throw periodLockedError(year, month, 'TENANT');
 }

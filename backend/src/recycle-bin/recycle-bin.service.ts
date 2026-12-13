@@ -7,6 +7,8 @@ import { getPilotScope, PilotScope } from '../saas/prisma/tenant-pilot-scope';
 import { isTenantScopedEntity } from './tenant-scope-map';
 import { DocumentAccessPolicy, DocumentCaller } from '../documents/document-access.policy';
 import { assertRecycleRecordReachable, recycleCaller, recycleTenantWhere } from './recycle-tenant-scope';
+import { employeeHistoryCounts, hasProtectedHistory } from '../employees/employee-history-protection';
+import { destructiveOperationsFrozen } from '../common/destructive-operations-freeze';
 
 // ── Deletion policy registry ──────────────────────────────────────────────────
 // Defines what operations are permitted per entity type.
@@ -441,6 +443,15 @@ export class RecycleBinService {
         willDelete.workPermits = await this.prisma.workPermit.count({ where: { employeeId: id } }); // @tenant-reviewed: phase211-pilot-scope (or global; spread is tenantWhereFor)
         willDelete.visas = await this.prisma.visa.count({ where: { entityId: id } }); // @tenant-reviewed: phase211-pilot-scope (or global; spread is tenantWhereFor)
         willDelete.employee = 1;
+        // Doc 100 (F-2): historical employment records are never deleted — the
+        // delete itself refuses (409, under a row lock); the preview says so.
+        {
+          const h = await employeeHistoryCounts(this.prisma, id);
+          if (hasProtectedHistory(h)) {
+            blocked = true;
+            blockedReason = `The employee has historical employment records (${h.attendance} attendance, ${h.contracts} contract(s), ${h.financial} financial record(s)) and cannot be permanently deleted. Archive the employee instead.`;
+          }
+        }
         break;
       }
       case 'USER': {
@@ -560,6 +571,11 @@ export class RecycleBinService {
       }
       default:
         willDelete.record = 1;
+    }
+    // Doc 100 (F-7): while the backend freeze is on, nothing can be permanently deleted.
+    if (destructiveOperationsFrozen()) {
+      blocked = true;
+      blockedReason = 'Permanent deletion is temporarily disabled for a planned maintenance period. Archive the record instead.';
     }
 
     const totalRecords = Object.values(willDelete).reduce((s, n) => s + n, 0);
