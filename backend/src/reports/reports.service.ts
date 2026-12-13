@@ -19,6 +19,7 @@ import { FeatureFlagsService } from '../saas/feature-flags/feature-flags.service
 import { TENANT_SAFE_SOURCES } from '../saas/reports/runtime/report-sources';
 import { ReportCaller, consistencyTerms, reportTenantOf, tableTenantPredicate } from './report-tenant-scope';
 import { tServer, ServerLocale } from '../common/i18n/server-translate';
+import { HistoricalOrphanSummary, orphanRuleFor, orphanSummaryOf, orphanSummarySelect, parentExistsSql, parentMissingSql } from './historical-orphans';
 import { formatDisplayDate, formatDisplayDateTime } from '../common/i18n/date-format';
 import { buildSuperUserTenantWhere } from '../saas/prisma/super-user-tenant-filter';
 import {
@@ -1275,7 +1276,7 @@ export class ReportsService {
     report: any,
     opts: RunReportDto,
     caller?: ReportCaller,
-  ): Promise<{ columns: any[]; rows: any[]; total: number; page: number; limit: number }> {
+  ): Promise<{ columns: any[]; rows: any[]; total: number; page: number; limit: number; historicalOrphans?: HistoricalOrphanSummary }> {
     /* eslint-disable @typescript-eslint/no-require-imports */
     // Local require keeps this off the legacy module-load path so
     // disabling the flag literally executes zero new code.
@@ -1336,9 +1337,14 @@ export class ReportsService {
         .filter((j: any) => (j.kind ?? 'tenant-equality') !== 'catalog')
         .map((j: any) => `"${String(j.alias).replace(/"/g, '')}"."id" IS NULL OR ${consistencyTerms([{ table: j.table, alias: j.alias }])[0] ?? 'TRUE'}`),
     ];
+    // Doc 100 F-4: rows of a missing employee are excluded from the normal
+    // rows and totals and summarised separately (stamped with this tenant only).
+    const orphanRule = orphanRuleFor(report.dataSource);
+    const buildCtx = { tenantId: tenant.id, agencyIds: user?.agencyIds, platformAdmin: !!user?.platformAdmin };
     const composed = composeReportSql(
-      { def: m.def, filters, columns: cols, page: opts.page, limit: opts.limit, engineTerms },
-      { tenantId: tenant.id, agencyIds: user?.agencyIds, platformAdmin: !!user?.platformAdmin },
+      { def: m.def, filters, columns: cols, page: opts.page, limit: opts.limit,
+        engineTerms: orphanRule ? [...engineTerms, parentExistsSql(orphanRule, m.def.primaryAlias)] : engineTerms },
+      buildCtx,
     );
 
     // The SQL was composed by the safe runtime under
@@ -1349,12 +1355,26 @@ export class ReportsService {
     const totalRows = await this.prisma.$queryRawUnsafe<{ n: number }[]>(composed.countSql, ...composed.params); // @tenant-reviewed: tenant-safe-report-runtime
     const total = totalRows[0]?.n ?? 0;
 
+    let historicalOrphans: HistoricalOrphanSummary | undefined;
+    if (orphanRule) {
+      const orphanComposed = composeReportSql(
+        { def: m.def, filters, columns: cols, page: 1, limit: 1, engineTerms: [...engineTerms, parentMissingSql(orphanRule, m.def.primaryAlias)] },
+        buildCtx,
+      );
+      const COUNT_PREFIX = 'SELECT count(*)::int AS n FROM ';
+      if (!orphanComposed.countSql.startsWith(COUNT_PREFIX)) throw new Error('report runtime: unexpected count statement shape');
+      const summarySql = `SELECT ${orphanSummarySelect(orphanRule, m.def.primaryAlias)} FROM ${orphanComposed.countSql.slice(COUNT_PREFIX.length)}`;
+      const summary = await this.prisma.$queryRawUnsafe<any[]>(summarySql, ...orphanComposed.params); // @tenant-reviewed: tenant-safe-report-runtime (same tenant term as the report; doc 100 F-4 separate orphan totals)
+      historicalOrphans = orphanSummaryOf(summary[0], false);
+    }
+
     return {
       columns: composed.columns,
       rows,
       total,
       page: composed.page,
       limit: composed.limit,
+      ...(historicalOrphans ? { historicalOrphans } : {}),
     };
   }
 
@@ -1362,7 +1382,7 @@ export class ReportsService {
     report: any,
     opts: RunReportDto,
     caller?: ReportCaller,
-  ): Promise<{ columns: any[]; rows: any[]; total: number; page: number; limit: number }> {
+  ): Promise<{ columns: any[]; rows: any[]; total: number; page: number; limit: number; historicalOrphans?: HistoricalOrphanSummary }> {
     // Phase 1.3 (SEC-08): resolved FIRST — a tenant caller without a session
     // tenant is refused on every engine path (safe runtime or legacy).
     const reportTenant = reportTenantOf(caller);
@@ -1460,7 +1480,11 @@ export class ReportsService {
       }
     }
 
-    const whereClause = conditions.length ? Prisma.join(conditions, ' AND ') : Prisma.sql`TRUE`;
+    // Doc 100 F-4: rows whose employee no longer exists are excluded from the
+    // normal rows / counts / aggregates and summarised separately below.
+    const orphanRule = orphanRuleFor(source);
+    const baseWhere = conditions.length ? Prisma.join(conditions, ' AND ') : Prisma.sql`TRUE`;
+    const whereClause = orphanRule ? Prisma.sql`${baseWhere} AND ${Prisma.raw(parentExistsSql(orphanRule, primaryAlias))}` : baseWhere;
 
     // ── GROUP BY ──────────────────────────────────────────────────────────
     const groupedCols = cols.filter((c: any) => c.isGrouped && fields[c.columnName]);
@@ -1514,6 +1538,19 @@ export class ReportsService {
       return out;
     });
 
+    // Doc 100 F-4: the separate historical-orphan totals, under the SAME tenant
+    // predicate and filters (a tenant sees only orphans stamped with its own
+    // tenant; unstamped orphans count for platform callers only).
+    let historicalOrphans: HistoricalOrphanSummary | undefined;
+    if (orphanRule) {
+      const summary: any[] = await this.prisma.$queryRaw(Prisma.sql`
+        SELECT ${Prisma.raw(orphanSummarySelect(orphanRule, primaryAlias))}
+        FROM ${fromSql}
+        WHERE ${baseWhere} AND ${Prisma.raw(parentMissingSql(orphanRule, primaryAlias))}
+      `);
+      historicalOrphans = orphanSummaryOf(summary[0], !reportTenant);
+    }
+
     return {
       columns: cols
         .filter((c: any) => fields[c.columnName])
@@ -1522,6 +1559,7 @@ export class ReportsService {
       total: groupedCols.length ? safeRows.length : total,
       page:  Number(page),
       limit: Number(limit),
+      ...(historicalOrphans ? { historicalOrphans } : {}),
     };
   }
 
@@ -1536,14 +1574,14 @@ export class ReportsService {
     const report = await this.loadReportRaw(id);
     if (caller) await this.assertReportAccessOrThrow(report, caller, 'RUN');
     await this.assertSourcePermitted(report.dataSource, caller); // Phase 1.3 (SEC-08): same source gate as run
-    const { columns, rows: rawRows } = await this.executeReport(report, { page: 1, limit: 50000 }, caller);
+    const { columns, rows: rawRows, historicalOrphans } = await this.executeReport(report, { page: 1, limit: 50000 }, caller);
     // Phase 1.3 (REV-040): export cells follow the JSON response rule — no
     // confidential storage locator in an Excel / PDF / Word export.
     const rows = sanitizeExportRows(rawRows);
     switch (format) {
-      case ExportFormat.EXCEL: return this.toExcel(report, columns, rows, locale);
-      case ExportFormat.PDF:   return this.toPdf(report, columns, rows, locale);
-      case ExportFormat.WORD:  return this.toWord(report, columns, rows, locale);
+      case ExportFormat.EXCEL: return this.toExcel(report, columns, rows, locale, historicalOrphans);
+      case ExportFormat.PDF:   return this.toPdf(report, columns, rows, locale, historicalOrphans);
+      case ExportFormat.WORD:  return this.toWord(report, columns, rows, locale, historicalOrphans);
       default: throw new BadRequestException(`Unsupported format: ${format}`);
     }
   }
@@ -1888,7 +1926,19 @@ export class ReportsService {
 
   // ── Excel ─────────────────────────────────────────────────────────────────
 
-  private async toExcel(report: any, columns: any[], rows: any[], locale: ServerLocale = 'en'): Promise<{ buffer: Buffer; mimeType: string; filename: string }> {
+  /** Doc 100 F-4: the separate historical-orphan section of an export (none when there are no orphans). */
+  private orphanNoteLines(h: HistoricalOrphanSummary | undefined, locale: ServerLocale): string[] {
+    if (!h || h.count <= 0) return [];
+    const lines = [
+      tServer('reports.historicalOrphans.title', {}, locale, 'exports'),
+      tServer('reports.historicalOrphans.detail', { count: h.count, hours: h.workingHours }, locale, 'exports'),
+      tServer('reports.historicalOrphans.explanation', {}, locale, 'exports'),
+    ];
+    if (h.withoutTenantOwnership) lines.push(tServer('reports.historicalOrphans.withoutTenant', { count: h.withoutTenantOwnership }, locale, 'exports'));
+    return lines;
+  }
+
+  private async toExcel(report: any, columns: any[], rows: any[], locale: ServerLocale = 'en', orphans?: HistoricalOrphanSummary): Promise<{ buffer: Buffer; mimeType: string; filename: string }> {
     const wb = new ExcelJS.Workbook();
     wb.creator = 'TempWorks';
     wb.created = new Date();
@@ -1948,6 +1998,13 @@ export class ReportsService {
       });
     });
 
+    // Doc 100 F-4: separate historical-orphan totals below the data.
+    this.orphanNoteLines(orphans, locale).forEach((line, i) => {
+      const cell = ws.getCell(`A${rows.length + 8 + i}`);
+      cell.value = line;
+      cell.font = i === 0 ? { bold: true, size: 10, color: { argb: 'FF92400E' } } : { italic: true, size: 9, color: { argb: 'FF64748B' } };
+    });
+
     ws.getColumn(1).width = 6; // # column
     columns.forEach((col, i) => {
       ws.getColumn(i + 2).width = Math.max(col.label.length + 4, 12);
@@ -1960,7 +2017,7 @@ export class ReportsService {
 
   // ── PDF ───────────────────────────────────────────────────────────────────
 
-  private toPdf(report: any, columns: any[], rows: any[], locale: ServerLocale = 'en'): Promise<{ buffer: Buffer; mimeType: string; filename: string }> {
+  private toPdf(report: any, columns: any[], rows: any[], locale: ServerLocale = 'en', orphans?: HistoricalOrphanSummary): Promise<{ buffer: Buffer; mimeType: string; filename: string }> {
     return new Promise((resolve, reject) => {
       const doc    = new PDFDocument({ margin: 36, size: 'A4', layout: 'landscape' } as any);
       const chunks: Buffer[] = [];
@@ -2011,6 +2068,18 @@ export class ReportsService {
         y += rowH;
       });
 
+      // Doc 100 F-4: separate historical-orphan totals below the table.
+      const orphanLines = this.orphanNoteLines(orphans, locale);
+      if (orphanLines.length) {
+        if (y + 60 > (doc as any).page.height - 36) { doc.addPage(); y = 36; }
+        y += 10;
+        orphanLines.forEach((line, i) => {
+          doc.font(i === 0 ? 'Helvetica-Bold' : 'Helvetica').fontSize(i === 0 ? 9 : 8).fillColor(i === 0 ? '#92400E' : '#475569');
+          doc.text(line, startX, y, { width: tblW });
+          y = (doc as any).y + 2;
+        });
+      }
+
       // Footer brand prefix is localizable; report.name is user content.
       const brand = tServer('common.footerBrand', {}, locale, 'exports');
       doc.fillColor('#94A3B8').fontSize(8).text(`${brand} — ${report.name || ''}`.trim().replace(/—\s*$/, ''), 36, (doc as any).page.height - 20, { align: 'center' });
@@ -2020,7 +2089,7 @@ export class ReportsService {
 
   // ── Word ──────────────────────────────────────────────────────────────────
 
-  private async toWord(report: any, columns: any[], rows: any[], locale: ServerLocale = 'en'): Promise<{ buffer: Buffer; mimeType: string; filename: string }> {
+  private async toWord(report: any, columns: any[], rows: any[], locale: ServerLocale = 'en', orphans?: HistoricalOrphanSummary): Promise<{ buffer: Buffer; mimeType: string; filename: string }> {
     const rowNumLabel = tServer('reports.rowNumber', {}, locale, 'exports');
     const snHeaderCell = new TableCell({
       children: [new Paragraph({ children: [new TextRun({ text: rowNumLabel, bold: true, color: 'FFFFFF', size: 20 })], spacing: { before: 80, after: 80 } })],
@@ -2069,6 +2138,11 @@ export class ReportsService {
           ...(report.description ? [new Paragraph({ children: [new TextRun({ text: report.description, color: '94A3B8', size: 18 })] })] : []),
           new Paragraph({ text: '' }),
           new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: [new TableRow({ children: headerCells, tableHeader: true }), ...dataRows] }),
+          // Doc 100 F-4: separate historical-orphan totals below the table.
+          ...this.orphanNoteLines(orphans, locale).map((line, i) => new Paragraph({
+            children: [new TextRun({ text: line, bold: i === 0, italics: i > 0, color: i === 0 ? '92400E' : '64748B', size: i === 0 ? 20 : 18 })],
+            spacing: { before: i === 0 ? 240 : 40 },
+          })),
         ],
       }],
     });

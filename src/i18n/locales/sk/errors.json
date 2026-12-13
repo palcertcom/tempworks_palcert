@@ -21,7 +21,7 @@
     "unauthorized": "Pre pokračovanie sa prosím prihláste.",
     "UNPROCESSABLE": "The request could not be processed.",
     "FILE_REQUIRED": "No file uploaded.",
-    "REFERENCED_RECORDS": "Tento záznam nemožno odstrániť, pretože naň stále odkazujú iné záznamy.",
+    "REFERENCED_RECORDS": "Táto zmena je v konflikte so súvisiacimi záznamami: iné záznamy od tohto záznamu stále závisia alebo záznam, na ktorý odkazuje, už neexistuje. Nič sa nezmenilo.",
     "DESTRUCTIVE_OPERATIONS_FROZEN": "Trvalé odstraňovanie a čistenie databázy sú dočasne vypnuté správcom systému."
   },
   "auth": {

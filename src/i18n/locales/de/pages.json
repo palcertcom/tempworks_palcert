@@ -4058,6 +4058,12 @@
       "ownedByMe": "Eigener Bericht",
       "sharedWithMe": "Mit mir geteilt",
       "publicInTenant": "Öffentlich im Mandanten"
+    },
+    "historicalOrphans": {
+      "title": "Historische verwaiste Datensätze (separat ausgewiesen)",
+      "detail": "{{count}} Anwesenheitseintrag/-einträge mit {{hours}} Arbeitsstunden gehören zu Mitarbeitern, die nicht mehr existieren.",
+      "explanation": "Diese historischen Datensätze bleiben unverändert. Sie sind keinem Mitarbeiter zugeordnet, daher sind sie in den obigen Zeilen und Summen nicht enthalten und werden nie für die Lohnabrechnung verwendet.",
+      "withoutTenant": "{{count}} davon sind keiner Organisation zugeordnet und nur für Plattformadministratoren sichtbar."
     }
   },
   "notifications": {

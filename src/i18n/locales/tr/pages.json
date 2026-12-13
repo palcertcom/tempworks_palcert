@@ -4058,6 +4058,12 @@
       "ownedByMe": "Bana ait",
       "sharedWithMe": "Benimle paylaşıldı",
       "publicInTenant": "Kiracıda herkese açık"
+    },
+    "historicalOrphans": {
+      "title": "Geçmiş sahipsiz kayıtlar (ayrı gösterilir)",
+      "detail": "{{count}} devam kaydı, {{hours}} çalışma saati, artık mevcut olmayan çalışanlara ait.",
+      "explanation": "Bu geçmiş kayıtlar değiştirilmeden saklanır. Hiçbir çalışana atanmadıkları için yukarıdaki satır ve toplamlara dahil edilmez ve bordroda asla kullanılmaz.",
+      "withoutTenant": "Bunlardan {{count}} tanesi hiçbir kuruluşa ait değildir ve yalnızca platform yöneticileri tarafından görülebilir."
     }
   },
   "notifications": {

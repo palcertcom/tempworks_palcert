@@ -21,7 +21,7 @@
     "unauthorized": "يرجى تسجيل الدخول للمتابعة.",
     "UNPROCESSABLE": "The request could not be processed.",
     "FILE_REQUIRED": "No file uploaded.",
-    "REFERENCED_RECORDS": "لا يمكن حذف هذا السجل لأن سجلات أخرى لا تزال تشير إليه.",
+    "REFERENCED_RECORDS": "يتعارض هذا التغيير مع سجلات مرتبطة: لا تزال سجلات أخرى تعتمد على هذا السجل، أو أن سجلًا يشير إليه لم يعد موجودًا. لم يتم تغيير أي شيء.",
     "DESTRUCTIVE_OPERATIONS_FROZEN": "تم تعطيل الحذف النهائي وتنظيف قاعدة البيانات مؤقتًا من قبل مسؤول النظام."
   },
   "auth": {

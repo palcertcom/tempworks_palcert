@@ -4052,6 +4052,12 @@
       "ownedByMe": "Owned by me",
       "sharedWithMe": "Shared with me",
       "publicInTenant": "Public in tenant"
+    },
+    "historicalOrphans": {
+      "title": "Historical orphan records (kept separately)",
+      "detail": "{{count}} attendance record(s), {{hours}} working hours, belong to employees that no longer exist.",
+      "explanation": "These historical records are kept unchanged. They are not attributed to any employee, so they are excluded from the rows and totals above and are never used for payroll.",
+      "withoutTenant": "{{count}} of them carry no organisation and are visible to platform administrators only."
     }
   },
   "notifications": {

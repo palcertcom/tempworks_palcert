@@ -4100,6 +4100,12 @@
       "ownedByMe": "Vlastním",
       "sharedWithMe": "Zdieľané so mnou",
       "publicInTenant": "Verejné v nájomcovi"
+    },
+    "historicalOrphans": {
+      "title": "Historické osirelé záznamy (uvedené samostatne)",
+      "detail": "{{count}} záznam(ov) dochádzky, {{hours}} odpracovaných hodín, patrí zamestnancom, ktorí už neexistujú.",
+      "explanation": "Tieto historické záznamy sa uchovávajú bez zmeny. Nie sú priradené žiadnemu zamestnancovi, preto nie sú zahrnuté v riadkoch a súčtoch vyššie a nikdy sa nepoužívajú na mzdy.",
+      "withoutTenant": "{{count}} z nich nepatrí žiadnej organizácii a vidia ich iba správcovia platformy."
     }
   },
   "notifications": {

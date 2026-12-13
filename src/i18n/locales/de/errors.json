@@ -21,7 +21,7 @@
     "unauthorized": "Bitte melden Sie sich an, um fortzufahren.",
     "UNPROCESSABLE": "The request could not be processed.",
     "FILE_REQUIRED": "No file uploaded.",
-    "REFERENCED_RECORDS": "Dieser Datensatz kann nicht gelöscht werden, da andere Datensätze noch auf ihn verweisen.",
+    "REFERENCED_RECORDS": "Diese Änderung steht im Konflikt mit verknüpften Datensätzen: Andere Datensätze hängen noch von diesem ab, oder ein referenzierter Datensatz existiert nicht mehr. Es wurde nichts geändert.",
     "DESTRUCTIVE_OPERATIONS_FROZEN": "Endgültiges Löschen und Datenbankbereinigung sind vom Systemadministrator vorübergehend deaktiviert."
   },
   "auth": {

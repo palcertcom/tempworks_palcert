@@ -21,7 +21,7 @@
     "notFound": "The requested resource was not found.",
     "forbidden": "You do not have permission to perform this action.",
     "unauthorized": "Please sign in to continue.",
-    "REFERENCED_RECORDS": "This record cannot be deleted because other records still refer to it.",
+    "REFERENCED_RECORDS": "This change conflicts with related records: other records still depend on this one, or a record it refers to no longer exists. Nothing was changed.",
     "DESTRUCTIVE_OPERATIONS_FROZEN": "Permanent deletion and database cleanup are temporarily disabled by the system administrator."
   },
   "auth": {

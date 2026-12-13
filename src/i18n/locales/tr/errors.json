@@ -21,7 +21,7 @@
     "unauthorized": "Devam etmek için lütfen oturum açın.",
     "UNPROCESSABLE": "The request could not be processed.",
     "FILE_REQUIRED": "No file uploaded.",
-    "REFERENCED_RECORDS": "Bu kayıt silinemez çünkü başka kayıtlar hâlâ ona başvuruyor.",
+    "REFERENCED_RECORDS": "Bu değişiklik ilişkili kayıtlarla çakışıyor: başka kayıtlar hâlâ bu kayda bağlı veya başvurduğu kayıt artık mevcut değil. Hiçbir şey değiştirilmedi.",
     "DESTRUCTIVE_OPERATIONS_FROZEN": "Kalıcı silme ve veritabanı temizliği sistem yöneticisi tarafından geçici olarak devre dışı bırakıldı."
   },
   "auth": {
