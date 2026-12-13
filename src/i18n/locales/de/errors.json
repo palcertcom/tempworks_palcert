@@ -20,7 +20,9 @@
     "forbidden": "Sie haben keine Berechtigung für diese Aktion.",
     "unauthorized": "Bitte melden Sie sich an, um fortzufahren.",
     "UNPROCESSABLE": "The request could not be processed.",
-    "FILE_REQUIRED": "No file uploaded."
+    "FILE_REQUIRED": "No file uploaded.",
+    "REFERENCED_RECORDS": "Dieser Datensatz kann nicht gelöscht werden, da andere Datensätze noch auf ihn verweisen.",
+    "DESTRUCTIVE_OPERATIONS_FROZEN": "Endgültiges Löschen und Datenbankbereinigung sind vom Systemadministrator vorübergehend deaktiviert."
   },
   "auth": {
     "INVALID_CREDENTIALS": "Ungültige E-Mail oder Passwort.",
@@ -240,14 +242,16 @@
     "ASSIGNMENT_ATTRIBUTION_CONFLICT": "Diese Workflow-Zuweisung ist mehr als einem Unternehmen zugeordnet und kann nicht geändert werden.",
     "ASSIGNMENT_HAS_CONFLICTING_NOTES": "Diese Zuweisung hat Notizen, die mehr als einem Unternehmen zugeordnet sind. Sie kann erst nach deren Prüfung entfernt werden.",
     "REQUIRED_DOCUMENTS_CONFIG_INVALID": "Die Konfiguration der erforderlichen Dokumente für diese Phase ist ungültig. Die Phase kann erst abgeschlossen werden, wenn ein Administrator sie korrigiert.",
-    "VISA_ENTITY_TYPE_INVALID": "Visaverfahren können nur mit einem Mitarbeiter oder Kandidaten verknüpft werden."
+    "VISA_ENTITY_TYPE_INVALID": "Visaverfahren können nur mit einem Mitarbeiter oder Kandidaten verknüpft werden.",
+    "PERSON_MISSING": "Dieser Workflow-Eintrag gehört zu einer Person, die nicht mehr existiert. Er bleibt als historischer Eintrag erhalten und kann nicht geändert werden."
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",
     "EMAIL_EXISTS": "An employee with email {{email}} already exists.",
     "STATUS_INVALID": "Der ausgewählte Mitarbeiterstatus ist ungültig.",
     "DATE_INVALID": "Der Datumsfilter ist ungültig. Verwenden Sie ein Datum im Format JJJJ-MM-TT.",
-    "JOB_CATEGORY_INVALID": "Unbekannte Jobkategorie."
+    "JOB_CATEGORY_INVALID": "Unbekannte Jobkategorie.",
+    "PERMANENT_DELETE_PROTECTED_HISTORY": "Dieser Mitarbeiter kann nicht endgültig gelöscht werden, da historische Datensätze vorhanden sind (Anwesenheit: {{attendance}}, Verträge: {{contracts}}, Finanzen: {{financial}}). Archivieren oder löschen Sie den Mitarbeiter stattdessen vorläufig."
   },
   "agency": {
     "NOT_FOUND": "Agency not found.",
@@ -325,7 +329,8 @@
     "EMPLOYEE_CHANGED": "Der Mitarbeiter wurde während des Speicherns geändert. Laden Sie neu und versuchen Sie es erneut.",
     "EMPLOYEE_REQUIRED": "Ein Mitarbeiter ist erforderlich.",
     "YEAR_INVALID": "Das Jahr ist ungültig.",
-    "MONTH_INVALID": "Der Monat muss zwischen 1 und 12 liegen."
+    "MONTH_INVALID": "Der Monat muss zwischen 1 und 12 liegen.",
+    "HISTORICAL_RECORD_LOCK_UNVERIFIABLE": "Dieser historische Anwesenheitseintrag kann keinem Mitarbeiter oder keiner Organisation zugeordnet werden und kann daher nicht geändert werden."
   },
   "company_profile": {
     "INVALID_FIELD": "Ein Feld des Firmenprofils hat einen ungültigen Wert.",
@@ -465,6 +470,7 @@
     "DEDUCTION_EXCEEDS_DISBURSED": "Die Abzüge würden den ausgezahlten Betrag ({{disbursed}}) übersteigen. Verbleibend: {{remaining}}."
   },
   "recycle_bin": {
-    "ORIGINAL_RECORD_FORBIDDEN": "Sie haben keine Berechtigung, diese Art von Datensatz wiederherzustellen."
+    "ORIGINAL_RECORD_FORBIDDEN": "Sie haben keine Berechtigung, diese Art von Datensatz wiederherzustellen.",
+    "CLEANUP_PROTECTED_HISTORY": "Die Datenbankbereinigung wurde abgelehnt, da Mitarbeiter mit historischen Anwesenheits-, Vertrags- oder Finanzdaten entfernt würden. Es wurde nichts gelöscht."
   }
 }

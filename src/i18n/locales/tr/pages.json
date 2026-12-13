@@ -3229,6 +3229,11 @@
       "loading": "Notlar yükleniyor…",
       "empty": "Henüz not yok",
       "viewAll": "Tümünü gör ({{count}})"
+    },
+    "orphan": {
+      "deletedCandidate": "Silinmiş aday (geçmiş kayıt)",
+      "deletedEmployee": "Silinmiş çalışan (geçmiş kayıt)",
+      "readOnly": "Geçmiş kayıt — salt okunur"
     }
   },
   "vehicles": {

@@ -3223,6 +3223,11 @@
       "loading": "Loading notes…",
       "empty": "No notes yet",
       "viewAll": "View all ({{count}})"
+    },
+    "orphan": {
+      "deletedCandidate": "Deleted candidate (historical record)",
+      "deletedEmployee": "Deleted employee (historical record)",
+      "readOnly": "Historical record — read only"
     }
   },
   "vehicles": {

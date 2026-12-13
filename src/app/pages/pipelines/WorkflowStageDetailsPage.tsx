@@ -742,8 +742,11 @@ export function WorkflowStageDetailsPage() {
                         />
                       </div>
                       <div className="text-start">
-                        <p className="font-medium text-foreground text-sm">{item.firstName} {item.lastName}</p>
-                        <p className="text-xs text-muted-foreground">{item.email}</p>
+                        {/* Doc 100 F-6: a historical record of a deleted person (platform view only). */}
+                        {item.personMissing
+                          ? <p className="font-medium text-muted-foreground text-sm italic" data-testid="stage-person-missing">{t(item.personType === 'EMPLOYEE' ? 'pipelines.orphan.deletedEmployee' : 'pipelines.orphan.deletedCandidate')}</p>
+                          : <p className="font-medium text-foreground text-sm">{item.firstName} {item.lastName}</p>}
+                        <p className="text-xs text-muted-foreground">{item.personMissing ? t('pipelines.orphan.readOnly') : item.email}</p>
                       </div>
                     </div>
 
@@ -793,6 +796,7 @@ export function WorkflowStageDetailsPage() {
                     </div>
 
                     <div className="col-span-3 flex items-center justify-end gap-2">
+                      {!item.personMissing && (
                       <Button
                         size="sm"
                         variant="outline"
@@ -803,6 +807,8 @@ export function WorkflowStageDetailsPage() {
                       >
                         <ThumbsUp className="w-3.5 h-3.5 me-1" /> {t('pipelines.stage.approve')}
                       </Button>
+                      )}
+                      {!item.personMissing && (
                       <Button
                         size="sm"
                         variant="ghost"
@@ -813,11 +819,12 @@ export function WorkflowStageDetailsPage() {
                       >
                         {expandedRow === item.progressId ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                       </Button>
+                      )}
                     </div>
                   </button>
 
                   {/* Expanded Card Corridor */}
-                  {expandedRow === item.progressId && (
+                  {expandedRow === item.progressId && !item.personMissing && (
                     <CandidateCardCorridor
                       candidate={item}
                       stageId={stageId!}

@@ -3229,6 +3229,11 @@
       "loading": "Notizen werden geladen…",
       "empty": "Noch keine Notizen",
       "viewAll": "Alle anzeigen ({{count}})"
+    },
+    "orphan": {
+      "deletedCandidate": "Gelöschter Kandidat (historischer Eintrag)",
+      "deletedEmployee": "Gelöschter Mitarbeiter (historischer Eintrag)",
+      "readOnly": "Historischer Eintrag — schreibgeschützt"
     }
   },
   "vehicles": {

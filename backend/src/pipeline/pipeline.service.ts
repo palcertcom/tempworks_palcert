@@ -34,6 +34,7 @@ import { revalidateActorInTx } from '../auth/actor-revalidation';
 import { CONFIGURATION_REASONS, RequirementSubject, resolveRequiredDocuments, subjectKey } from '../documents/required-documents.resolver';
 import { isExpiredAt } from '../documents/document-expiry';
 import { guardString, guardBoolean, guardInt, guardStringArray, guardObject } from '../common/validation/body-guards';
+import { missingPersonLabel, personRowVisible, workflowPersonMissingError } from './workflow-orphan';
 
 /** Every value of the CandidateProgressStatus enum (B5: PATCH progress is validated against it). */
 const PROGRESS_STATUSES = ['ACTIVE', 'IN_PROGRESS', 'COMPLETED', 'SKIPPED', 'BLOCKED'] as const;
@@ -462,8 +463,11 @@ export class WorkflowService {
   private async findCandidateAssignmentForMutationOrFail(assignmentId: string) {
     const a = await this.prisma.candidateWorkflowAssignment.findFirst({ // @tenant-reviewed: phase262-pipeline-mutation-pilot (Phase 1.2 policy predicate)
       where: { id: assignmentId, AND: [candidateAssignmentWhere(this.tid())] },
+      include: { candidate: { select: { id: true } } },
     });
     if (!a) throw new NotFoundException({ code: 'WORKFLOW.ASSIGNMENT_NOT_FOUND', message: 'Assignment not found' });
+    // Doc 100 F-6: a historical assignment of a missing candidate is read-only.
+    if (!(a as any).candidate) throw workflowPersonMissingError('CANDIDATE');
     return a;
   }
 
@@ -511,9 +515,11 @@ export class WorkflowService {
   private async findProgressForMutationOrFail(progressId: string) {
     const p = await this.prisma.candidateStageProgress.findFirst({ // @tenant-reviewed: phase262-pipeline-transition-pilot (progress gate via assignment tenant; Phase 1.2 policy predicate)
       where: { id: progressId, assignment: candidateAssignmentWhere(this.tid()) },
-      include: { stage: true },
+      include: { stage: true, assignment: { select: { candidate: { select: { id: true } } } } },
     });
     if (!p) throw new NotFoundException({ code: 'WORKFLOW.PROGRESS_NOT_FOUND', message: 'Progress record not found' });
+    // Doc 100 F-6: progress of a missing candidate is read-only.
+    if (!(p as any).assignment?.candidate) throw workflowPersonMissingError('CANDIDATE');
     return p;
   }
 
@@ -1446,8 +1452,11 @@ export class WorkflowService {
     // Phase 1.2 (B2): tenant gate before the (existing, hard) delete.
     const assignment = await this.prisma.candidateWorkflowAssignment.findFirst({ // @tenant-reviewed: phase12-workflow-policy
       where: { id: assignmentId, candidateId, AND: [candidateAssignmentWhere(this.tid())] },
+      include: { candidate: { select: { id: true } } },
     });
     if (!assignment) throw new NotFoundException({ code: 'WORKFLOW.ASSIGNMENT_NOT_FOUND', message: 'Assignment not found' });
+    // Doc 100 F-6 / F-10: a historical assignment of a missing candidate is kept unchanged.
+    if (!(assignment as any).candidate) throw workflowPersonMissingError('CANDIDATE');
     await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'tw:wf-assign:' + candidateId}, 0))`;
       // Phase 4 (BD-32): the (existing, hard) assignment delete cascades to
@@ -1575,6 +1584,8 @@ export class WorkflowService {
       include: { employee: { select: { tenantId: true, agency: { select: { tenantId: true } } } }, workflow: { select: { tenantId: true } } },
     });
     if (!assignment) throw new NotFoundException({ code: 'WORKFLOW.ASSIGNMENT_NOT_FOUND', message: 'No workflow assignment found for this employee' });
+    // Doc 100 F-6: no approval for an employee that no longer exists.
+    if (!assignment.employee) throw workflowPersonMissingError('EMPLOYEE');
     const empTenant = assignment.tenantId ?? personTenantOf(assignment.employee) ?? assignment.workflow?.tenantId ?? null;
     if (empTenant && actorId && !(await tenantMemberIds(this.legacyPrisma, empTenant, [actorId])).has(actorId)) {
       throw new ForbiddenException({ code: 'WORKFLOW.APPROVER_NOT_TENANT_MEMBER', message: 'Only a member of the assignment\'s tenant may approve its stages' });
@@ -1647,8 +1658,11 @@ export class WorkflowService {
   async removeEmployeeWorkflow(employeeId: string, workflowId: string, actorId?: string) {
     const assignment = await this.prisma.employeeWorkflowAssignment.findFirst({ // @tenant-reviewed: phase12-workflow-policy
       where: { employeeId, workflowId, AND: [employeeAssignmentWhere(this.tid())] },
+      include: { employee: { select: { id: true } } },
     });
     if (!assignment) throw new NotFoundException({ code: 'WORKFLOW.ASSIGNMENT_NOT_FOUND', message: 'Assignment not found' });
+    // Doc 100 F-6 / F-10: a historical assignment of a missing employee is kept unchanged.
+    if (!(assignment as any).employee) throw workflowPersonMissingError('EMPLOYEE');
     await this.prisma.employeeWorkflowAssignment.delete({ where: { id: assignment.id } });
     if (actorId) {
       await this.auditLog(actorId, 'DELETE', 'EmployeeWorkflowAssignment', assignment.id); // @tenant-reviewed: phase262-pipeline-audit-log-pilot
@@ -1658,7 +1672,8 @@ export class WorkflowService {
 
   async getWorkflowCandidates(workflowId: string) {
     await this.getWorkflow(workflowId);
-    return this.prisma.candidateWorkflowAssignment.findMany({ // @tenant-reviewed: phase261-pipeline-pilot-scope (assignment-keyed; CandidateWorkflowAssignment.tenantId)
+    const platform = this.ws().kind === 'platform';
+    const rows: any[] = await this.prisma.candidateWorkflowAssignment.findMany({ // @tenant-reviewed: phase261-pipeline-pilot-scope (assignment-keyed; CandidateWorkflowAssignment.tenantId)
       where: { workflowId, status: 'ACTIVE', AND: [candidateAssignmentWhere(this.tid())] },
       include: {
         candidate: { select: { id: true, firstName: true, lastName: true, email: true, phone: true, candidateNumber: true, photoUrl: true, nationality: true, status: true } },
@@ -1670,6 +1685,10 @@ export class WorkflowService {
       },
       orderBy: { assignedAt: 'desc' },
     });
+    // Doc 100 F-6: a missing candidate is shown only to a platform principal, labelled.
+    return rows
+      .filter((a) => personRowVisible(a.candidate, platform))
+      .map((a) => (a.candidate ? a : { ...a, ...missingPersonLabel('CANDIDATE') }));
   }
 
   async getWorkflowBoardView(workflowId: string, caller?: any) {
@@ -1681,12 +1700,13 @@ export class WorkflowService {
     // Phase 1.2 (B2): pilot-independent tenant predicates; a legacy NULL
     // stamp belongs to its candidate's / employee's tenant.
     const tid = this.tid();
+    const platform = this.ws().kind === 'platform';
     const allEmpAssignments = await this.prisma.employeeWorkflowAssignment.findMany({ // @tenant-reviewed: phase12-workflow-policy
       where: { workflowId, AND: [employeeAssignmentWhere(tid)] },
-      select: { currentStageId: true, status: true },
+      select: { currentStageId: true, status: true, employee: { select: { id: true } } },
     });
     const empCountByStage = allEmpAssignments
-      .filter(ea => ea.status === 'ACTIVE' && ea.currentStageId)
+      .filter(ea => ea.status === 'ACTIVE' && ea.currentStageId && personRowVisible(ea.employee, platform))
       .reduce<Record<string, number>>((acc, ea) => {
         acc[ea.currentStageId!] = (acc[ea.currentStageId!] ?? 0) + 1;
         return acc;
@@ -1713,6 +1733,9 @@ export class WorkflowService {
         });
 
         const empCount = empCountByStage[stage.id] ?? 0;
+        // Doc 100 F-6: a card whose candidate no longer exists is shown only
+        // to a platform principal, labelled, without a profile link.
+        const visible = progressItems.filter((p: any) => p.assignment && personRowVisible(p.assignment.candidate, platform));
 
         return {
           stage,
@@ -1720,8 +1743,7 @@ export class WorkflowService {
           // missing (cascade delete should prevent this, but historical
           // data and direct DB edits can leave them behind). Without the
           // guard the .map dereferences null and crashes the endpoint.
-          candidates: progressItems
-            .filter((p: any) => p.assignment)
+          candidates: visible
             .map((p) => ({
               progressId: p.id,
               assignmentId: p.assignmentId,
@@ -1734,9 +1756,10 @@ export class WorkflowService {
               recentNotes: [] as any[],
               notesTotal: 0,
               candidate: (p.assignment as any)?.candidate ?? null,
+              ...((p.assignment as any)?.candidate ? {} : missingPersonLabel('CANDIDATE')),
           })),
           // count = active candidates + active employees in this stage
-          count: progressItems.length + empCount,
+          count: visible.length + empCount,
         };
       }),
     );
@@ -1752,8 +1775,8 @@ export class WorkflowService {
     // board shows red / amber / green and offers "Complete stage" only when
     // the gate can pass. One batched resolution for the whole board.
     const subjects: RequirementSubject[] = columns.flatMap((col: any) => (col.candidates as any[]).filter((c) => c.candidate).map((c) => ({
-      kind: 'APPLICANT' as const, id: c.candidate.id, tenantId: personTenantOf(c.candidate),
-      jobTypeId: c.candidate.jobTypeId, jobAdId: c.candidate.jobAdId, stageId: col.stage.id,
+      kind: 'APPLICANT' as const, id: c.candidate.id, tenantId: personTenantOf(c.candidate), // @nullable-parent-reviewed: filtered on c.candidate above
+      jobTypeId: c.candidate.jobTypeId, jobAdId: c.candidate.jobAdId, stageId: col.stage.id, // @nullable-parent-reviewed: filtered on c.candidate above
     })));
     const resolved = await resolveRequiredDocuments(this.legacyPrisma, subjects); // candidates already scoped; the resolver applies owner + tenant rules itself
     for (const col of columns) {
@@ -1766,7 +1789,7 @@ export class WorkflowService {
           total: r?.total ?? 0, satisfied: r?.satisfied ?? 0, inReview: r?.inReview ?? 0, missing: r?.missing ?? 0, invalid: r?.invalid ?? 0, complete: r?.complete ?? true,
           pending: (r?.requirements ?? []).filter((x) => x.state !== 'SATISFIED').map((x) => ({ name: x.documentTypeName, state: x.state, reason: x.reason })),
         };
-        if (c.candidate) { delete c.candidate.jobAdId; delete c.candidate.tenantId; delete c.candidate.agency; }
+        if (c.candidate) { delete c.candidate.jobAdId; delete c.candidate.tenantId; delete c.candidate.agency; } // @nullable-parent-reviewed: inside if (c.candidate)
       }
     }
 
@@ -2375,7 +2398,8 @@ export class WorkflowService {
     // legacy code path that pre-dated the in-progress flag wrote 'ACTIVE'.
     // Both represent "currently on this stage" — accept either.
     const ACTIVE_STAGE_STATUSES = ['ACTIVE', 'IN_PROGRESS'] as any;
-    const [progressItems, employeeAssignments] = await Promise.all([
+    const platform = this.ws().kind === 'platform';
+    const [progressRows, employeeRows] = await Promise.all([
       this.prisma.candidateStageProgress.findMany({
         where: { stageId, status: { in: ACTIVE_STAGE_STATUSES }, assignment: candidateAssignmentWhere(tid) },
         include: {
@@ -2413,6 +2437,9 @@ export class WorkflowService {
         orderBy: { assignedAt: 'asc' },
       }),
     ]);
+    // Doc 100 F-6: rows of a missing candidate / employee only for a platform principal.
+    const progressItems = progressRows.filter((p: any) => p.assignment && personRowVisible(p.assignment.candidate, platform));
+    const employeeAssignments = employeeRows.filter((ea: any) => personRowVisible(ea.employee, platform));
 
     // Batch load requirements for all people in the stage at once.
     const candidateIds = progressItems
@@ -2516,7 +2543,8 @@ export class WorkflowService {
         latestApproval: approvalsArr[0] ?? null,
         recentNotes: notesArr,
         notesTotal: stageNoteTotals.get(candidate?.id ?? '') ?? 0,
-        profileLink: `/dashboard/applicants/${candidate?.id}`,
+        profileLink: candidate ? `/dashboard/applicants/${candidate.id}` : null,
+        ...(candidate ? {} : missingPersonLabel('CANDIDATE')),
       };
     });
 
@@ -2549,7 +2577,8 @@ export class WorkflowService {
         responsibleUsers,
         latestApproval: null,
         recentNotes: [] as any[],
-        profileLink: `/dashboard/employees/${emp?.id}`,
+        profileLink: emp ? `/dashboard/employees/${emp.id}` : null,
+        ...(emp ? {} : missingPersonLabel('EMPLOYEE')),
       };
     });
 

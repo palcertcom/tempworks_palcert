@@ -20,7 +20,9 @@
     "forbidden": "Nemáte povolenie vykonať túto akciu.",
     "unauthorized": "Pre pokračovanie sa prosím prihláste.",
     "UNPROCESSABLE": "The request could not be processed.",
-    "FILE_REQUIRED": "No file uploaded."
+    "FILE_REQUIRED": "No file uploaded.",
+    "REFERENCED_RECORDS": "Tento záznam nemožno odstrániť, pretože naň stále odkazujú iné záznamy.",
+    "DESTRUCTIVE_OPERATIONS_FROZEN": "Trvalé odstraňovanie a čistenie databázy sú dočasne vypnuté správcom systému."
   },
   "auth": {
     "INVALID_CREDENTIALS": "Neplatný e-mail alebo heslo.",
@@ -240,14 +242,16 @@
     "ASSIGNMENT_ATTRIBUTION_CONFLICT": "Toto priradenie pracovného postupu je prepojené s viacerými spoločnosťami a nedá sa zmeniť.",
     "ASSIGNMENT_HAS_CONFLICTING_NOTES": "Toto priradenie má poznámky prepojené s viacerými spoločnosťami. Nemožno ho odstrániť, kým nebudú skontrolované.",
     "REQUIRED_DOCUMENTS_CONFIG_INVALID": "Konfigurácia povinných dokumentov pre túto fázu je neplatná. Fázu nemožno dokončiť, kým ju administrátor neopraví.",
-    "VISA_ENTITY_TYPE_INVALID": "Vízové procesy je možné prepojiť iba so zamestnancom alebo uchádzačom."
+    "VISA_ENTITY_TYPE_INVALID": "Vízové procesy je možné prepojiť iba so zamestnancom alebo uchádzačom.",
+    "PERSON_MISSING": "Tento záznam pracovného postupu patrí osobe, ktorá už neexistuje. Uchováva sa ako historický záznam a nemožno ho zmeniť."
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",
     "EMAIL_EXISTS": "An employee with email {{email}} already exists.",
     "STATUS_INVALID": "Vybraný stav zamestnanca nie je platný.",
     "DATE_INVALID": "Filter dátumu nie je platný. Použite dátum vo formáte RRRR-MM-DD.",
-    "JOB_CATEGORY_INVALID": "Neznáma pracovná kategória."
+    "JOB_CATEGORY_INVALID": "Neznáma pracovná kategória.",
+    "PERMANENT_DELETE_PROTECTED_HISTORY": "Tohto zamestnanca nemožno natrvalo odstrániť, pretože existujú historické záznamy (dochádzka: {{attendance}}, zmluvy: {{contracts}}, financie: {{financial}}). Namiesto toho zamestnanca archivujte alebo presuňte do koša."
   },
   "agency": {
     "NOT_FOUND": "Agency not found.",
@@ -325,7 +329,8 @@
     "EMPLOYEE_CHANGED": "Zamestnanec bol počas ukladania zmenený. Obnovte stránku a skúste to znova.",
     "EMPLOYEE_REQUIRED": "Je potrebný zamestnanec.",
     "YEAR_INVALID": "Rok je neplatný.",
-    "MONTH_INVALID": "Mesiac musí byť od 1 do 12."
+    "MONTH_INVALID": "Mesiac musí byť od 1 do 12.",
+    "HISTORICAL_RECORD_LOCK_UNVERIFIABLE": "Tento historický záznam dochádzky nemožno overiť voči žiadnemu zamestnancovi ani organizácii, preto ho nemožno zmeniť."
   },
   "company_profile": {
     "INVALID_FIELD": "Pole firemného profilu má neplatnú hodnotu.",
@@ -465,6 +470,7 @@
     "DEDUCTION_EXCEEDS_DISBURSED": "Zrážky by prekročili vyplatenú sumu ({{disbursed}}). Zostáva: {{remaining}}."
   },
   "recycle_bin": {
-    "ORIGINAL_RECORD_FORBIDDEN": "Nemáte oprávnenie obnoviť tento typ záznamu."
+    "ORIGINAL_RECORD_FORBIDDEN": "Nemáte oprávnenie obnoviť tento typ záznamu.",
+    "CLEANUP_PROTECTED_HISTORY": "Čistenie databázy bolo zamietnuté, pretože by sa odstránili zamestnanci s historickými záznamami dochádzky, zmlúv alebo financií. Nič nebolo odstránené."
   }
 }

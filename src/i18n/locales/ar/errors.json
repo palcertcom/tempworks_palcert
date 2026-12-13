@@ -20,7 +20,9 @@
     "forbidden": "ليست لديك صلاحية القيام بهذا الإجراء.",
     "unauthorized": "يرجى تسجيل الدخول للمتابعة.",
     "UNPROCESSABLE": "The request could not be processed.",
-    "FILE_REQUIRED": "No file uploaded."
+    "FILE_REQUIRED": "No file uploaded.",
+    "REFERENCED_RECORDS": "لا يمكن حذف هذا السجل لأن سجلات أخرى لا تزال تشير إليه.",
+    "DESTRUCTIVE_OPERATIONS_FROZEN": "تم تعطيل الحذف النهائي وتنظيف قاعدة البيانات مؤقتًا من قبل مسؤول النظام."
   },
   "auth": {
     "INVALID_CREDENTIALS": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
@@ -240,14 +242,16 @@
     "ASSIGNMENT_ATTRIBUTION_CONFLICT": "هذا الإسناد في سير العمل مرتبط بأكثر من شركة ولا يمكن تغييره.",
     "ASSIGNMENT_HAS_CONFLICTING_NOTES": "لهذا الإسناد ملاحظات مرتبطة بأكثر من شركة. لا يمكن حذفه قبل مراجعتها.",
     "REQUIRED_DOCUMENTS_CONFIG_INVALID": "إعداد الوثائق الإلزامية لهذه المرحلة غير صالح. لا يمكن إكمال المرحلة حتى يصححه المسؤول.",
-    "VISA_ENTITY_TYPE_INVALID": "لا يمكن ربط إجراءات التأشيرة إلا بموظف أو مرشح."
+    "VISA_ENTITY_TYPE_INVALID": "لا يمكن ربط إجراءات التأشيرة إلا بموظف أو مرشح.",
+    "PERSON_MISSING": "ينتمي سجل سير العمل هذا إلى شخص لم يعد موجودًا. يتم الاحتفاظ به كسجل تاريخي ولا يمكن تعديله."
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",
     "EMAIL_EXISTS": "An employee with email {{email}} already exists.",
     "STATUS_INVALID": "حالة الموظف المحددة غير صالحة.",
     "DATE_INVALID": "مرشح التاريخ غير صالح. استخدم تاريخًا بالتنسيق YYYY-MM-DD.",
-    "JOB_CATEGORY_INVALID": "فئة وظيفة غير معروفة."
+    "JOB_CATEGORY_INVALID": "فئة وظيفة غير معروفة.",
+    "PERMANENT_DELETE_PROTECTED_HISTORY": "لا يمكن حذف هذا الموظف نهائيًا لوجود سجلات تاريخية (الحضور: {{attendance}}، العقود: {{contracts}}، المالية: {{financial}}). قم بأرشفة الموظف أو نقله إلى سلة المحذوفات بدلًا من ذلك."
   },
   "agency": {
     "NOT_FOUND": "Agency not found.",
@@ -325,7 +329,8 @@
     "EMPLOYEE_CHANGED": "تم تغيير الموظف أثناء الحفظ. أعد التحميل وحاول مرة أخرى.",
     "EMPLOYEE_REQUIRED": "يجب تحديد موظف.",
     "YEAR_INVALID": "السنة غير صالحة.",
-    "MONTH_INVALID": "يجب أن يكون الشهر بين 1 و12."
+    "MONTH_INVALID": "يجب أن يكون الشهر بين 1 و12.",
+    "HISTORICAL_RECORD_LOCK_UNVERIFIABLE": "لا يمكن التحقق من سجل الحضور التاريخي هذا مقابل أي موظف أو مؤسسة، لذلك لا يمكن تعديله."
   },
   "company_profile": {
     "INVALID_FIELD": "أحد حقول ملف الشركة يحتوي على قيمة غير صالحة.",
@@ -465,6 +470,7 @@
     "DEDUCTION_EXCEEDS_DISBURSED": "ستتجاوز الخصومات المبلغ المصروف ({{disbursed}}). المتبقي: {{remaining}}."
   },
   "recycle_bin": {
-    "ORIGINAL_RECORD_FORBIDDEN": "ليست لديك صلاحية استعادة هذا النوع من السجلات."
+    "ORIGINAL_RECORD_FORBIDDEN": "ليست لديك صلاحية استعادة هذا النوع من السجلات.",
+    "CLEANUP_PROTECTED_HISTORY": "تم رفض تنظيف قاعدة البيانات لأنه سيؤدي إلى حذف موظفين لديهم سجلات حضور أو عقود أو سجلات مالية تاريخية. لم يتم حذف أي شيء."
   }
 }

@@ -3263,6 +3263,11 @@
       "loading": "Načítavajú sa poznámky…",
       "empty": "Zatiaľ žiadne poznámky",
       "viewAll": "Zobraziť všetky ({{count}})"
+    },
+    "orphan": {
+      "deletedCandidate": "Odstránený kandidát (historický záznam)",
+      "deletedEmployee": "Odstránený zamestnanec (historický záznam)",
+      "readOnly": "Historický záznam — iba na čítanie"
     }
   },
   "vehicles": {

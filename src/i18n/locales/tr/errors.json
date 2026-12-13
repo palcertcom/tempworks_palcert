@@ -20,7 +20,9 @@
     "forbidden": "Bu işlemi gerçekleştirme izniniz yok.",
     "unauthorized": "Devam etmek için lütfen oturum açın.",
     "UNPROCESSABLE": "The request could not be processed.",
-    "FILE_REQUIRED": "No file uploaded."
+    "FILE_REQUIRED": "No file uploaded.",
+    "REFERENCED_RECORDS": "Bu kayıt silinemez çünkü başka kayıtlar hâlâ ona başvuruyor.",
+    "DESTRUCTIVE_OPERATIONS_FROZEN": "Kalıcı silme ve veritabanı temizliği sistem yöneticisi tarafından geçici olarak devre dışı bırakıldı."
   },
   "auth": {
     "INVALID_CREDENTIALS": "Geçersiz e-posta veya şifre.",
@@ -240,14 +242,16 @@
     "ASSIGNMENT_ATTRIBUTION_CONFLICT": "Bu iş akışı ataması birden fazla şirketle ilişkili ve değiştirilemez.",
     "ASSIGNMENT_HAS_CONFLICTING_NOTES": "Bu atamanın birden fazla şirketle ilişkili notları var. İncelenene kadar kaldırılamaz.",
     "REQUIRED_DOCUMENTS_CONFIG_INVALID": "Bu aşama için zorunlu belge yapılandırması geçersiz. Bir yönetici düzeltene kadar aşama tamamlanamaz.",
-    "VISA_ENTITY_TYPE_INVALID": "Vize süreçleri yalnızca bir çalışana veya adaya bağlanabilir."
+    "VISA_ENTITY_TYPE_INVALID": "Vize süreçleri yalnızca bir çalışana veya adaya bağlanabilir.",
+    "PERSON_MISSING": "Bu iş akışı kaydı artık mevcut olmayan bir kişiye ait. Geçmiş kayıt olarak saklanır ve değiştirilemez."
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",
     "EMAIL_EXISTS": "An employee with email {{email}} already exists.",
     "STATUS_INVALID": "Seçilen çalışan durumu geçerli değil.",
     "DATE_INVALID": "Tarih filtresi geçerli değil. YYYY-AA-GG biçiminde bir tarih kullanın.",
-    "JOB_CATEGORY_INVALID": "Bilinmeyen iş kategorisi."
+    "JOB_CATEGORY_INVALID": "Bilinmeyen iş kategorisi.",
+    "PERMANENT_DELETE_PROTECTED_HISTORY": "Geçmiş kayıtlar bulunduğu için bu çalışan kalıcı olarak silinemez (devam: {{attendance}}, sözleşmeler: {{contracts}}, mali: {{financial}}). Bunun yerine çalışanı arşivleyin veya geri dönüşüm kutusuna taşıyın."
   },
   "agency": {
     "NOT_FOUND": "Agency not found.",
@@ -325,7 +329,8 @@
     "EMPLOYEE_CHANGED": "Kaydetme sırasında çalışan değiştirildi. Sayfayı yenileyip tekrar deneyin.",
     "EMPLOYEE_REQUIRED": "Bir çalışan gereklidir.",
     "YEAR_INVALID": "Yıl geçersiz.",
-    "MONTH_INVALID": "Ay 1 ile 12 arasında olmalıdır."
+    "MONTH_INVALID": "Ay 1 ile 12 arasında olmalıdır.",
+    "HISTORICAL_RECORD_LOCK_UNVERIFIABLE": "Bu geçmiş devam kaydı herhangi bir çalışan veya kuruluşla doğrulanamadığı için değiştirilemez."
   },
   "company_profile": {
     "INVALID_FIELD": "Şirket profilindeki bir alanın değeri geçersiz.",
@@ -465,6 +470,7 @@
     "DEDUCTION_EXCEEDS_DISBURSED": "Kesintiler ödenen tutarı ({{disbursed}}) aşacak. Kalan: {{remaining}}."
   },
   "recycle_bin": {
-    "ORIGINAL_RECORD_FORBIDDEN": "Bu tür bir kaydı geri yükleme izniniz yok."
+    "ORIGINAL_RECORD_FORBIDDEN": "Bu tür bir kaydı geri yükleme izniniz yok.",
+    "CLEANUP_PROTECTED_HISTORY": "Geçmiş devam, sözleşme veya mali kayıtları olan çalışanlar silineceği için veritabanı temizliği reddedildi. Hiçbir şey silinmedi."
   }
 }

@@ -343,13 +343,17 @@ function CandidateRows({ columns, onAddNote, onViewAll, onChanged }: {
             </thead>
             <tbody>
               {rows.map((r: any) => {
-                const name = `${r.candidate?.firstName ?? ''} ${r.candidate?.lastName ?? ''}`.trim();
+                // Doc 100 F-6: a card whose candidate no longer exists (platform view only) — labelled, no link, no actions.
+                const missing = !!r.personMissing || !r.candidate;
+                const name = missing ? t('pipelines.orphan.deletedCandidate') : `${r.candidate?.firstName ?? ''} ${r.candidate?.lastName ?? ''}`.trim();
                 const needsApproval = !!r.stage?.requiresApproval;
                 const docsBlocked = r.requiredDocs && !r.requiredDocs.complete;
                 return (
                   <tr key={r.progressId} className="border-t border-border align-top" data-testid="board-candidate-row" data-candidate-id={r.candidate?.id}>
                     <td className="px-4 py-3">
-                      <Link to={`/dashboard/applicants/${r.candidate?.id}`} className="font-medium text-[#2563EB] hover:underline">{name}</Link>
+                      {missing
+                        ? <span className="font-medium text-muted-foreground italic" data-testid="board-person-missing">{name}</span>
+                        : <Link to={`/dashboard/applicants/${r.candidate.id}`} className="font-medium text-[#2563EB] hover:underline">{name}</Link>}
                       {r.candidate?.candidateNumber && <div className="text-xs text-muted-foreground">{r.candidate.candidateNumber}</div>}
                     </td>
                     <td className="px-4 py-3">
@@ -364,13 +368,14 @@ function CandidateRows({ columns, onAddNote, onViewAll, onChanged }: {
                       {(r.recentNotes ?? []).length === 0
                         ? <span className="text-xs text-muted-foreground">{t('pipelines.notes.empty')}</span>
                         : <div className="space-y-1.5" data-testid="board-latest-notes">{(r.recentNotes ?? []).map((n: any) => <NoteLine key={n.id} note={n} compact />)}</div>}
-                      {r.notesTotal > 0 && (
+                      {r.notesTotal > 0 && !missing && (
                         <button type="button" onClick={() => onViewAll({ id: r.candidate?.id, name })} className="mt-1 text-xs text-[#2563EB] hover:underline" data-testid="notes-view-all-button">
                           {t('pipelines.notes.viewAll', { count: r.notesTotal })}
                         </button>
                       )}
                     </td>
                     <td className="px-4 py-3 text-end whitespace-nowrap">
+                      {missing ? <span className="text-xs text-muted-foreground">{t('pipelines.orphan.readOnly')}</span> : (
                       <div className="inline-flex flex-col items-end gap-1.5">
                         <button type="button" onClick={() => onAddNote(r.progressId)} className="inline-flex items-center gap-1 text-xs border border-border rounded-lg px-2 py-1 hover:bg-muted">
                           <MessageSquare className="w-3.5 h-3.5" />{t('pipelines.board.addNote')}
@@ -391,6 +396,7 @@ function CandidateRows({ columns, onAddNote, onViewAll, onChanged }: {
                         )}
                         {rowError && rowError.id === r.progressId && <p className="text-xs text-destructive max-w-[16rem] whitespace-normal text-end" role="alert">{rowError.msg}</p>}
                       </div>
+                      )}
                     </td>
                   </tr>
                 );

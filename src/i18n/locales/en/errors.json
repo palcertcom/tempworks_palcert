@@ -20,7 +20,9 @@
     "network": "Network error. Please check your connection and try again.",
     "notFound": "The requested resource was not found.",
     "forbidden": "You do not have permission to perform this action.",
-    "unauthorized": "Please sign in to continue."
+    "unauthorized": "Please sign in to continue.",
+    "REFERENCED_RECORDS": "This record cannot be deleted because other records still refer to it.",
+    "DESTRUCTIVE_OPERATIONS_FROZEN": "Permanent deletion and database cleanup are temporarily disabled by the system administrator."
   },
   "auth": {
     "INVALID_CREDENTIALS": "Invalid email or password.",
@@ -198,14 +200,16 @@
     "ASSIGNMENT_ATTRIBUTION_CONFLICT": "This workflow assignment is linked to more than one company and cannot be changed.",
     "ASSIGNMENT_HAS_CONFLICTING_NOTES": "This assignment has notes linked to more than one company. It cannot be removed until they are reviewed.",
     "REQUIRED_DOCUMENTS_CONFIG_INVALID": "The required-documents configuration for this stage is invalid. The stage cannot be completed until an administrator corrects it.",
-    "VISA_ENTITY_TYPE_INVALID": "Visa processes can only be linked to an employee or a candidate."
+    "VISA_ENTITY_TYPE_INVALID": "Visa processes can only be linked to an employee or a candidate.",
+    "PERSON_MISSING": "This workflow record belongs to a person who no longer exists. It is kept as a historical record and cannot be changed."
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",
     "EMAIL_EXISTS": "An employee with email {{email}} already exists.",
     "STATUS_INVALID": "The selected employee status is not valid.",
     "DATE_INVALID": "The date filter is not valid. Use a date in the format YYYY-MM-DD.",
-    "JOB_CATEGORY_INVALID": "Unknown job category."
+    "JOB_CATEGORY_INVALID": "Unknown job category.",
+    "PERMANENT_DELETE_PROTECTED_HISTORY": "This employee cannot be permanently deleted because historical records exist (attendance: {{attendance}}, contracts: {{contracts}}, financial: {{financial}}). Archive or soft-delete the employee instead."
   },
   "agency": {
     "NOT_FOUND": "Agency not found.",
@@ -325,7 +329,8 @@
     "EMPLOYEE_CHANGED": "The employee was changed while saving. Reload and try again.",
     "EMPLOYEE_REQUIRED": "An employee is required.",
     "YEAR_INVALID": "The year is invalid.",
-    "MONTH_INVALID": "The month must be between 1 and 12."
+    "MONTH_INVALID": "The month must be between 1 and 12.",
+    "HISTORICAL_RECORD_LOCK_UNVERIFIABLE": "This historical attendance record has no employee or organisation it can be verified against, so it cannot be changed."
   },
   "company_profile": {
     "INVALID_FIELD": "A company profile field has an invalid value.",
@@ -465,6 +470,7 @@
     "DEDUCTION_EXCEEDS_DISBURSED": "Deductions would exceed the disbursed amount ({{disbursed}}). Remaining: {{remaining}}."
   },
   "recycle_bin": {
-    "ORIGINAL_RECORD_FORBIDDEN": "You do not have permission to restore this type of record."
+    "ORIGINAL_RECORD_FORBIDDEN": "You do not have permission to restore this type of record.",
+    "CLEANUP_PROTECTED_HISTORY": "The database cleanup was refused because employees with historical attendance, contract or financial records would be removed. Nothing was deleted."
   }
 }
