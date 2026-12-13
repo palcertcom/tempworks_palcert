@@ -269,6 +269,9 @@
     "@angular-devkit/core": {
       "picomatch": "4.0.7"
     },
+    "exceljs": {
+      "unzipper": "0.12.5"
+    },
     "js-yaml": "4.3.2",
     "lodash": "4.18.1"
   }

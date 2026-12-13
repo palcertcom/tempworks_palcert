@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Renames done in `618ef80`; new release candidate `39670dc145d7f368f395047368ee2527f46d2663`**, which adds the test fixture fix of §8. Subject to independent review and a green release gate (§7). |
+| Status | Renames done in `618ef80`; fixture fix in `39670dc` (§8); **GHSA-2756-j7rr-9464 fixed by the `unzipper` 0.12.5 override** (§9 – §10), which is the new release candidate. Subject to independent review and a green release gate (§7). |
 | Problem | Checkout on Windows failed: `error: invalid path '…/final-light-steps/static-agency-tenant:check.log.txt'`. Windows forbids `:` in file names. |
 | Scope | 26 evidence log files under `docs/software2-improvements/evidence/phase7a/gate/final-light-steps/`. No code, script, migration, schema, policy or configuration file changed. |
 
@@ -135,22 +135,62 @@ The failure depends only on the date, not on the renames: the previously approve
 
 **Fix (test fixture only, `39670dc`).** The two documents expire at *run date + 10 days*. No assertion, application code, migration, policy or tool changed.
 
-## 9. Release-gate finding: a new dependency advisory (decision pending, not changed here)
+## 9. Release-gate finding: GHSA-2756-j7rr-9464 (fixed in the `unzipper` override commit (Status row))
 
-**Finding.** The dependency audit (gate step 15) refuses an advisory that is not in `backend/scripts/ci/dependency-residuals.json`:
-- **GHSA-2756-j7rr-9464**, `unzipper` ≤ 0.12.4, **high**: "Zip Slip arbitrary file write via sibling-prefix path validation bypass";
-- it was added to the advisory database after the 2026-12-07 approval.
-
-The dependency tree is unchanged since `1ea5ed1` (same `package-lock.json`), so the approved RC is affected in the same way.
+**Finding.** The dependency audit (gate step 15) refused an advisory that is not in `backend/scripts/ci/dependency-residuals.json`. It was added to the advisory database after the 2026-12-07 approval, so the approved RC `1ea5ed1` and the candidate `39670dc` were affected in the same way.
 
 | Fact | Value |
 |---|---|
-| Path | `exceljs@4.4.0` → `unzipper@0.10.14` (transitive; backend runtime) |
-| Use in the application | `exceljs` is imported by 6 services (applicants, attendance, employees, finance, reports, vehicles) for **writing** `.xlsx` exports only. No code reads or extracts a workbook or zip with it: no `xlsx.load` / `xlsx.read` / `WorkbookReader`. **Preliminary:** the vulnerable extraction path appears unreachable. |
-| Patched version | `unzipper` 0.12.5. `exceljs` 4.4.0 declares `unzipper` ^0.10, so moving to it needs an `overrides` entry, a dependency change. npm's own suggestion (`exceljs` 3.4.0) is a major downgrade. |
+| Advisory | **GHSA-2756-j7rr-9464 / CVE-2026-59972**, `unzipper`, **high** (CVSS 3.1 8.1), CWE-22: "Zip Slip Arbitrary File Write via Sibling-Prefix Path Validation Bypass" |
+| Affected / patched | `<= 0.12.4` / **`0.12.5`** (checked 2026-12-13: advisory page, last updated 2026-12-11; `npm view unzipper` shows 0.12.5 as the latest published version) |
+| Vulnerable code | the extraction path check (`Extract`, `Open` → directory extraction) |
+| Path in this repository | `exceljs@4.4.0` → `unzipper@0.10.14` (transitive; backend runtime). No other lock file contains `unzipper`. |
+| Use in the application | `exceljs` is imported by 6 services (applicants, attendance, employees, finance, reports, vehicles) to **write** `.xlsx` exports. Inside `exceljs`, `unzipper` is used only by the streaming `WorkbookReader` (`unzipper.Parse`), not by any extraction call. |
 
-**Options for the product owner or reviewer.** Neither is applied here: both are outside this narrowly scoped correction.
-1. Record it as a documented **OPEN** residual in `dependency-residuals.json`, with the reachability triage above, like the 25 existing residuals (doc 71). This is a security decision.
-2. Add an `overrides` entry for `unzipper` 0.12.5, then re-run the full gate, including the Excel export tests. This is a dependency change, and creates a new RC.
+**Decision (product owner, 2026-12-13): fix, do not record as a residual.** No residual entry was added; `dependency-residuals.json` is unchanged.
 
-Until one of them is decided, the release gate on the new RC is **not green**.
+**Fix (the `unzipper` override commit (Status row), dependency change only).** `exceljs` 4.4.0 declares `unzipper` `^0.10.11`, so the patched version needs an `overrides` entry. It is scoped to `exceljs`, in the same style as the existing entries:
+
+```json
+"overrides": {
+  "exceljs": { "unzipper": "0.12.5" }
+}
+```
+
+- `exceljs` stays at **4.4.0** (no downgrade; `npm audit fix --force` was not used).
+- `package-lock.json` changes only in the `unzipper` subtree:
+  - `unzipper` 0.10.14 → **0.12.5**;
+  - `bluebird` 3.4.7 → 3.7.2;
+  - added `node-int64` 0.4.0 and `unzipper/node_modules/fs-extra` 11.3.1;
+  - removed `big-integer`, `binary`, `buffer-indexof-polyfill`, `buffers`, `chainsaw`, `fstream` (+ its nested `glob`, `rimraf`), `listenercount` and `traverse`, which were only used by the old `unzipper`.
+- `npm ls unzipper --all`: one copy, `exceljs@4.4.0` → `unzipper@0.12.5`. No version ≤ 0.12.4 remains.
+- `npm audit` no longer reports `unzipper`; `node scripts/ci/dependency-audit.mjs`: "dependency audit gate: OK (no undocumented advisory)".
+
+## 10. Excel export compatibility (`exceljs` 4.4.0 with `unzipper` 0.12.5)
+
+Run against the local security fixture (synthetic data, loopback only). Each export was downloaded over HTTP from the built server and parsed twice:
+- with `Workbook.xlsx.load`;
+- with the streaming `WorkbookReader`, the only `exceljs` code path that uses `unzipper`.
+
+Sheet and row counts had to agree between the two readers, and every first sheet had to contain at least one data row. The script and its output are in `evidence/phase7a/unzipper-0.12.5/`.
+
+| Check | Request | Result |
+|---|---|---|
+| exceljs round trip | write 500 rows → `xlsx.load` + `WorkbookReader` | PASS, 501 / 501 rows |
+| applicants | `GET /applicants/export/xlsx` | PASS, HTTP 200, sheet *Applicants* 96 rows |
+| attendance | `GET /attendance/export/excel?month=11&year=2026&employeeId=E_A1` | PASS, HTTP 200, 53 rows |
+| employees | `GET /employees/export/xlsx` | PASS, HTTP 200, sheet *Employees* 96 rows |
+| finance | `GET /finance/export` | PASS, HTTP 200, sheets *Financial Records* 37 + *Deductions* 9 rows |
+| reports | `POST /reports/:id/export` (`excel`) | PASS, HTTP 201, 253 rows |
+| vehicles | `GET /vehicles/export/excel` | PASS, HTTP 200, sheet *Vehicles* 2 rows |
+| vehicles | `GET /vehicles/maintenance/records/export/excel` | PASS, HTTP 200, sheet *Maintenance Records* 2 rows |
+
+All responses: `Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` and a valid ZIP container.
+
+The full local HTTP security suite on the same build (production mode) reported **837 PASS, 0 FAIL, 0 XFAIL, 0 XPASS** (840 executed, 3 OBSERVED). This includes the existing export isolation tests (EMP-EXPORT-CROSS-01, REP-EXPORT-CROSS-01, ATT-EXPORT-PROFILE-CROSS-01, AGG-EXPORT-SCOPE-01, P7AR-R06-FLEET-EXPORT-01).
+
+Unchanged by the fix (verified):
+- the application source (`backend/src`), Prisma schema and migrations, release tools and CI scripts, including `dependency-residuals.json`;
+- the 26 Windows renames, with 0 paths containing `:`;
+- the run-date-anchored security fixture (§8);
+- all 27 migration checksums (13 historical + 14 release) match `prisma/release/release-manifest.json`, and `verifyManifest()` returns `MANIFEST OK`.

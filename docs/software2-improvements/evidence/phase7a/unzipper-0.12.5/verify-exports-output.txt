@@ -1,0 +1,11 @@
+exceljs 4.4.0, unzipper resolved from exceljs: 0.12.5
+PASS  round-trip  write → load + WorkbookReader (unzipper)        rows=501/501
+PASS  applicants  GET /applicants/export/xlsx                  HTTP 200 18472 B application/vnd.openxmlformats-officedocument.spreadsheetml.sheet  sheets=Applicants:96
+PASS  attendance  GET /attendance/export/excel (E_A1, 2026-11) HTTP 200 9075 B application/vnd.openxmlformats-officedocument.spreadsheetml.sheet  sheets=EA1 Secfixson:53
+PASS  employees   GET /employees/export/xlsx                   HTTP 200 14634 B application/vnd.openxmlformats-officedocument.spreadsheetml.sheet  sheets=Employees:96
+PASS  finance     GET /finance/export                          HTTP 200 13212 B application/vnd.openxmlformats-officedocument.spreadsheetml.sheet  sheets=Financial Records:37,Deductions:9
+PASS  reports     POST /reports/:id/export (excel)             HTTP 201 11904 B application/vnd.openxmlformats-officedocument.spreadsheetml.sheet  sheets=XLSX CHECK report:253
+PASS  vehicles    GET /vehicles/export/excel                   HTTP 200 6916 B application/vnd.openxmlformats-officedocument.spreadsheetml.sheet  sheets=Vehicles:2
+PASS  vehicles    GET /vehicles/maintenance/records/export/excel HTTP 200 7014 B application/vnd.openxmlformats-officedocument.spreadsheetml.sheet  sheets=Maintenance Records:2
+
+8 PASS, 0 FAIL
