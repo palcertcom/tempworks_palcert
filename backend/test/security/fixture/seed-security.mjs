@@ -312,11 +312,16 @@ export async function seedSecurityFixture(url, creds, { profile = 'A' } = {}) {
     };
     await document('D_A1', { tenant: 'A', owner: 'E_A1' });
     await document('D_A_CAND', { tenant: 'A', owner: 'AP_A_CAND', ownerType: 'APPLICANT' });
-    await document('D_A_EXP', { tenant: 'A', owner: 'E_A2', expiresInDays: 10 });
+    // The "expiring" documents are compared by the API with the real clock
+    // (`/documents/expiring`, the compliance scan), so their expiry follows
+    // the run date, not the fixed NOW: anchored to NOW they stopped counting
+    // as expiring after 2026-12-11.
+    const SOON = new Date(Date.now() + 10 * DAY);
+    await document('D_A_EXP', { tenant: 'A', owner: 'E_A2', expiryDate: SOON });
     await document('D_B1', { tenant: 'B', owner: 'E_B1' });
     await document('D_C1', { tenant: 'C', owner: 'E_C1' });            // Phase 1.3 (REV-038)
     await document('D_B_CAND', { tenant: 'B', owner: 'AP_B_CAND', ownerType: 'APPLICANT' });
-    await document('D_B_EXP', { tenant: 'B', owner: 'E_B2', expiresInDays: 10 });
+    await document('D_B_EXP', { tenant: 'B', owner: 'E_B2', expiryDate: SOON });
     for (const v of ['PATCH', 'META', 'VERIFY', 'RENEW', 'ARCHIVE', 'UNARCHIVE', 'DELETE']) {
       const archived = v === 'UNARCHIVE' ? { archivedAt: new Date(NOW - DAY), archivedBy: ids.U_A_HR } : {};
       await document(`D_A_V_${v}`, { tenant: 'A', owner: 'E_A1', ...archived });
