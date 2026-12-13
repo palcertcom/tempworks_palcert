@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | **For review. Nothing provisioned, merged or deployed.** Steps marked **[AP-n]** need that approval (`96` §3; AP-1 is now "repurpose the backend component during the window"). |
-| Release | RC code `1ea5ed18c36c9c74b25498e0e597a69f5799cfe4`; the branch adds documentation only |
+| Release | RC `39670dc145d7f368f395047368ee2527f46d2663` (`98`: Windows-compatible file names). Its application, migrations, policies and tools are identical to the previously approved `1ea5ed18c36c9c74b25498e0e597a69f5799cfe4` (the only non-docs difference is two security-test fixture dates); later commits add documentation only. |
 | Constraint | **No billable resource:** no droplet, worker, job, cluster or paid resize. `tempworks_r1` is a database **inside the existing cluster**: no charge, and under 1 GiB of the 10 GiB disk (7 – 8 % used). |
 | Supersedes | `96` §1 (the separate worker app). Every command block and rule of `96` that is not changed here still applies. |
 

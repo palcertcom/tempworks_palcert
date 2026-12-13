@@ -48,7 +48,7 @@ This is the **single consolidated runbook** for the production release. It reuse
 
 | Fact | Value | Marker |
 |---|---|---|
-| Release candidate (code) | `1ea5ed18c36c9c74b25498e0e597a69f5799cfe4`. Later commits on the branch are documentation only. A later commit qualifies as the RC only if `git diff --quiet 1ea5ed1 <sha> -- . ':(exclude)docs'` succeeds. | VERIFIED (CI green, 17 gate steps) |
+| Release candidate (code) | **`39670dc145d7f368f395047368ee2527f46d2663`** (2026-12-13, `98`: Windows-compatible evidence file names, plus a 2-line security-test fixture date fix). Its non-docs tree differs from the previously approved `1ea5ed18c36c9c74b25498e0e597a69f5799cfe4` **only** in `backend/test/security/fixture/seed-security.mjs` (two fixture expiry dates). Application, migrations, policies and tools are identical. The old commit cannot be checked out on Windows. Subject to independent review and the release gate: 23 of 24 steps green; the dependency audit is blocked by the new advisory GHSA-2756-j7rr-9464 (`98` §9, decision pending). | CANDIDATE |
 | Deployed backend | `1a0280fc614f187a886001e6b44f0248120d24d4`, last deployed 2026-11-01 | PO-EVIDENCE |
 | Relation to the original baseline `63527e88…` | `1a0280f` is the **parent** of the baseline. The single commit between them changes only the frontend (`DatabaseBackup.tsx` and two locale files). `git diff --quiet 1a0280f 63527e88 -- backend` passes, so the backend is identical. | VERIFIED |
 | Distance to the RC | `1a0280f..1ea5ed1` = 255 commits. It is an ancestor, with no divergence. | VERIFIED |
@@ -340,7 +340,7 @@ ssh-keygen -t ed25519 -N "" -f ~/.ssh/tw_deploy -C tw-rehearsal && cat ~/.ssh/tw
 # B-3  checkout of the release candidate (exact SHA, detached)
 mkdir -p /srv/tw/log /srv/tw/ev /srv/tw/backups && cd /srv/tw
 GIT_SSH_COMMAND="ssh -i ~/.ssh/tw_deploy -o StrictHostKeyChecking=accept-new" git clone git@github.com:palcertcom/tempworks_palcert.git src
-cd src && git checkout --detach 1ea5ed18c36c9c74b25498e0e597a69f5799cfe4 && git rev-parse HEAD
+cd src && git checkout --detach 39670dc145d7f368f395047368ee2527f46d2663 && git rev-parse HEAD
 cd backend && npm ci --no-audit --no-fund > /srv/tw/log/npm-ci.log 2>&1; echo "npm ci exit=$?"
 ```
 
@@ -559,7 +559,7 @@ The production backend is **started only after GO**.
 
 | # | Step **[PREPARED — NOT AUTHORIZED]** | Check before moving on |
 |---|---|---|
-| S-01 | **SHA freeze:** RC `1ea5ed1`. Any later commit must pass `git diff --quiet 1ea5ed1 <sha> -- . ':(exclude)docs'`. | CI green on the RC (done; also on `d928ec6`) |
+| S-01 | **SHA freeze:** RC `39670dc` (application code identical to `1ea5ed1`; test fixture only, `98`). Any later commit must pass `git diff --quiet 1ea5ed1 <sha> -- . ':(exclude)docs'`. | CI green on the RC (done; also on `d928ec6`) |
 | S-02 | **Approvals:**<br>• Gates A and B complete;<br>• Gate C items C-1 – C-10 signed;<br>• every PD-95-4 company decided;<br>• the logical entry digests recorded (§10.2). | — |
 | S-03 | **Rehearsal** (§8) passed, including R-T (strict TLS); timings accepted | R-T, R-4 … R-12 pass |
 | S-04 | **Pre-window, T − 1 day:**<br>• (C-2) live DB **Trusted Sources**: add the backend app and the operator host. The app stays healthy; the operator host connects. Rollback: remove the rules.<br>• (C-3) storage read key, backup bucket and write key.<br>• **Pre-window full package:** `backup.sh --kind full` against the live DB and bucket, then `verify.sh`. This measures throughput and proves the keys work.<br>• (C-4) add §11 rows 4 – 5; autodeploy off; download the App Spec; confirm no overlap with the database maintenance (M-07); announce the window and the one-time sign-in.<br>• **Production TLS pre-check:** download the live cluster's CA (public) from its panel page; `psql` with `sslmode=verify-full`; `tls-check.mjs` with the live URL (`SELECT 1` and handshakes only). | old app redeployed healthy (status-quo start); package verified; TLS pre-check exit 0, or PD-95-10 decided |

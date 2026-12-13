@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Done in the commit that introduces this document**: documentation evidence renames only. The new release-candidate SHA is recorded in the next commit (`95` §1, `97`), subject to independent review and a green release gate. |
+| Status | **Renames done in `618ef80`; new release candidate `39670dc145d7f368f395047368ee2527f46d2663`**, which adds the test fixture fix of §8. Subject to independent review and a green release gate (§7). |
 | Problem | Checkout on Windows failed: `error: invalid path '…/final-light-steps/static-agency-tenant:check.log.txt'`. Windows forbids `:` in file names. |
 | Scope | 26 evidence log files under `docs/software2-improvements/evidence/phase7a/gate/final-light-steps/`. No code, script, migration, schema, policy or configuration file changed. |
 
@@ -74,7 +74,7 @@ No current script writes a colon into a file name:
 
 ## 4. What did not change
 
-- **Non-docs tree:** `git diff 1ea5ed1 <new RC> -- . ':(exclude)docs'` is empty. Application logic, security and authorization policies, migrations, the schema and the release tools are byte-identical to the approved RC `1ea5ed1`.
+- **Non-docs tree:** `git diff 1ea5ed1 39670dc -- . ':(exclude)docs'` touches **one test file only**, `backend/test/security/fixture/seed-security.mjs` (§8). Application logic, security and authorization policies, migrations, the schema and the release tools are byte-identical to the approved RC `1ea5ed1`.
 - **Migration checksums:** `verifyManifest()` reports `MANIFEST OK`. All 13 historical and 14 release `migration.sql` files have the checksums of `backend/prisma/release/release-manifest.json` (`95` §9.2).
 - **Guards:** the guards of `release-migrate.mjs` and `permission-admin.mjs` are unchanged (same files).
 
@@ -84,7 +84,7 @@ Git for Windows converts LF to CRLF on checkout by default (`core.autocrlf=true`
 
 **Always clone with `core.autocrlf=false`** (§6). `core.protectNTFS` and every other Git protection stay at their defaults.
 
-**Native Windows was not available here.** The checkout was validated by the scan above, plus a Linux clone with `core.autocrlf=true` and with `core.autocrlf=false` (results in the commit message of the SHA-recording commit).
+**Native Windows was not available here, so a native Windows checkout is untested.** A FAT-filesystem simulation was not possible either: the container's kernel has no `vfat` support. See §7 for what was validated.
 
 ## 6. PowerShell: check out the corrected release on Windows
 
@@ -92,7 +92,7 @@ Git for Windows converts LF to CRLF on checkout by default (`core.autocrlf=true`
 git --version
 git clone -c core.autocrlf=false -c core.longpaths=true --branch claude/tempworks-software2-improvements https://github.com/palcertcom/tempworks_palcert.git C:\tw\src
 cd C:\tw\src
-git checkout --detach <NEW_RC_SHA>
+git checkout --detach 39670dc145d7f368f395047368ee2527f46d2663
 git rev-parse HEAD
 git status --porcelain
 node --input-type=module -e 'const m = await import(`./backend/scripts/release/release-manifest.mjs`); const d = m.verifyManifest(); console.log(d.length ? JSON.stringify(d) : `MANIFEST OK`)'
@@ -100,8 +100,57 @@ node --input-type=module -e 'const m = await import(`./backend/scripts/release/r
 
 **Expected:**
 - the clone finishes without `invalid path`;
-- `git rev-parse HEAD` prints `<NEW_RC_SHA>`;
+- `git rev-parse HEAD` prints `39670dc145d7f368f395047368ee2527f46d2663`;
 - `git status --porcelain` prints nothing;
 - the last line prints `MANIFEST OK`.
 
 GitHub sign-in happens in the browser (Git Credential Manager). **No token is typed into the console.**
+
+## 7. Validation results (2026-12-13)
+
+| Check | Result |
+|---|---|
+| Windows path scan of `39670dc` (2,877 files, 3,303 path components) | **0** invalid characters, reserved names, trailing spaces or periods, case-insensitive collisions or symbolic links; longest path 167 characters |
+| Renamed evidence contents | 26/26 identical: same git blob id and the same SHA-256 as the original blob |
+| Non-docs tree vs `1ea5ed1` | `618ef80`: identical. `39670dc`: only `backend/test/security/fixture/seed-security.mjs` (+7 / −2). |
+| Migration checksums | `verifyManifest()` = `MANIFEST OK`: 13 historical + 14 release checksums unchanged |
+| Clone + detached checkout, `core.autocrlf=false` | HEAD = `39670dc`; `git status --porcelain` empty; `MANIFEST OK` |
+| Clone + detached checkout, `core.autocrlf=true` (Git for Windows default) | `MANIFEST FAIL`, 28 differences (`BASELINE_FILES_DIFFER`, …): the guard **fails closed**. `git status` shows nothing, so this setting must be checked as in §6. |
+| Native Windows checkout | **not tested** (no Windows environment) |
+| Release gate on `39670dc` | runs 49098680574 (push) and 49098685166 (pull_request): **23 of 24 steps pass**. These include the HTTP security suite (837 PASS, 0 FAIL, 0 XPASS), the legacy harnesses (98 / 0), migrations, browser acceptance, backup-restore and private storage. **Step 15, the dependency audit, fails** on the new advisory GHSA-2756-j7rr-9464 (§9). Decision pending. |
+
+## 8. Release-gate finding: a dated test fixture (pre-existing, fixed)
+
+**What failed.** The gate on `618ef80` (renames only) failed step 9 (the HTTP security suite) with two tests:
+- `DOC-EXPIRING-SAME-01`;
+- `PA-ACTION-GET-MUTATION-01`.
+
+The other 835 passed. The previously approved `1ea5ed1` passed on 2026-12-07.
+
+**Cause.** The security seed uses a fixed `NOW = 2026-12-01`, and placed the expiry of `D_A_EXP` and `D_B_EXP` at NOW + 10 days, which is **2026-12-11**. The API compares expiry with the **real clock** (`/documents/expiring`, the compliance alert scan). So from 2026-12-11 on, both documents count as expired:
+- the two positive tests fail;
+- `DOC-EXPIRING-CROSS-01` and `COMP-EXPIRING-CROSS-01` pass without discriminating.
+
+The failure depends only on the date, not on the renames: the previously approved `1ea5ed1`, re-run unchanged on 2026-12-13 (workflow_dispatch run 49098623137), fails with exactly the same two tests (835 PASS, 2 FAIL).
+
+**Fix (test fixture only, `39670dc`).** The two documents expire at *run date + 10 days*. No assertion, application code, migration, policy or tool changed.
+
+## 9. Release-gate finding: a new dependency advisory (decision pending, not changed here)
+
+**Finding.** The dependency audit (gate step 15) refuses an advisory that is not in `backend/scripts/ci/dependency-residuals.json`:
+- **GHSA-2756-j7rr-9464**, `unzipper` ≤ 0.12.4, **high**: "Zip Slip arbitrary file write via sibling-prefix path validation bypass";
+- it was added to the advisory database after the 2026-12-07 approval.
+
+The dependency tree is unchanged since `1ea5ed1` (same `package-lock.json`), so the approved RC is affected in the same way.
+
+| Fact | Value |
+|---|---|
+| Path | `exceljs@4.4.0` → `unzipper@0.10.14` (transitive; backend runtime) |
+| Use in the application | `exceljs` is imported by 6 services (applicants, attendance, employees, finance, reports, vehicles) for **writing** `.xlsx` exports only. No code reads or extracts a workbook or zip with it: no `xlsx.load` / `xlsx.read` / `WorkbookReader`. **Preliminary:** the vulnerable extraction path appears unreachable. |
+| Patched version | `unzipper` 0.12.5. `exceljs` 4.4.0 declares `unzipper` ^0.10, so moving to it needs an `overrides` entry, a dependency change. npm's own suggestion (`exceljs` 3.4.0) is a major downgrade. |
+
+**Options for the product owner or reviewer.** Neither is applied here: both are outside this narrowly scoped correction.
+1. Record it as a documented **OPEN** residual in `dependency-residuals.json`, with the reachability triage above, like the 25 existing residuals (doc 71). This is a security decision.
+2. Add an `overrides` entry for `unzipper` 0.12.5, then re-run the full gate, including the Excel export tests. This is a dependency change, and creates a new RC.
+
+Until one of them is decided, the release gate on the new RC is **not green**.
