@@ -6,6 +6,7 @@
 //
 //   node scripts/release/tests/reconciliation-selftest.mjs --server=<loopback admin url, e.g. postgresql://postgres@127.0.0.1:5432/postgres> --local-only
 //        [--source=drift | --source=template:<tw_local_* database>] [--keep] [--evidence=<file.json>]
+//        [--pg-bin=<PostgreSQL bin directory with pg_dump/pg_restore/psql >= the server major>]
 //
 // --source=drift (default): the committed original-import baseline is built
 //   in tw_local_r1st_tpl and the EXACT inverse of the reviewed spec is
@@ -16,7 +17,12 @@
 // Then synthetic rows are seeded (microsecond timestamps, a 23:59:59.9996
 // boundary value, ±infinity, uuid ids, every enum label, memberships,
 // permissions, financial amounts) and the scenarios below run on copies.
-// Creates and drops ONLY databases named tw_local_r1st_*.
+// Doc 100: X-1 … X-15 (orphan-exception-selftest.mjs) — the six approved
+// historical orphan sets, NOT VALID exceptions with records, pending
+// validation, tampering, a restricted application role, backup/restore in the
+// TempWorks formats and guarded validation.
+// Creates and drops ONLY databases named tw_local_r1st_* (and the temporary
+// login role tw_local_r1st_app).
 // ─────────────────────────────────────────────────────────────────────────────
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -29,6 +35,7 @@ import { parseColumn, parseForeignKey, qi, ql, safeError, unquote } from '../lib
 import { BACKEND, HISTORICAL_MIGRATIONS, migrationChecksum } from '../release-manifest.mjs';
 import { run as releaseRun, FIXTURE_BUILD, RELEASE_LOCK } from '../release-migrate.mjs';
 import * as R from '../reconcile-production-schema.mjs';
+import { runOrphanExceptionTests } from './orphan-exception-selftest.mjs';
 
 const require = createRequire(join(BACKEND, 'package.json'));
 const { Client } = require('pg');
@@ -417,7 +424,8 @@ async function main() {
     const archive = await withDb(db, async (c) => (await c.query(`SELECT to_regnamespace('tempworks_reconciliation') IS NOT NULL AS x`)).rows[0].x);
     check(id, name, okPlan && okApply && unchanged && !archive, { plan: p.outcome === 'REFUSED' ? p.refusal?.code : p.outcome, apply: a.refusal?.code ?? a.outcome, unchanged, archiveCreated: archive, blockers: p.plan?.blockers?.map((b) => b.id) });
   };
-  await nc('NC-1', 'orphaned reference (attendance_records.employeeId → missing employee) → plan BLOCKED, apply refused, nothing changed', async (c) => c.query(`UPDATE attendance_records SET "employeeId" = 'missing-employee' WHERE id = (SELECT min(id) FROM attendance_records)`), 'BLOCKED', 'DATA_CHECKS_BLOCK');
+  // Doc 100: attendance_records.employeeId is now an approved exception (X-1 … X-15); NC-1 uses a relationship outside the list.
+  await nc('NC-1', 'orphaned reference outside the approved exceptions (employee_workflow_assignments.workflowId → missing workflow) → plan BLOCKED, apply refused, nothing changed', async (c) => c.query(`UPDATE employee_workflow_assignments SET "workflowId" = 'missing-workflow' WHERE id = (SELECT min(id) FROM employee_workflow_assignments)`), 'BLOCKED', 'DATA_CHECKS_BLOCK');
   await nc('NC-2', 'NULL in workshops.status (SET NOT NULL) → BLOCKED, no backfill', async (c) => c.query(`UPDATE workshops SET status = NULL WHERE id = (SELECT min(id) FROM workshops)`), 'BLOCKED', 'DATA_CHECKS_BLOCK');
   await nc('NC-3', 'text that is not a WorkflowAssignmentStatus label → BLOCKED', async (c) => c.query(`UPDATE employee_workflow_assignments SET status = 'LEGACY_PAUSED' WHERE id = (SELECT min(id) FROM employee_workflow_assignments)`), 'BLOCKED', 'DATA_CHECKS_BLOCK');
   await nc('NC-4', 'unexpected catalog drift (extra index) → CATALOG_STATE_UNRECOGNISED', async (c) => c.query(`CREATE INDEX nc4_unexpected_idx ON users (email)`), 'CATALOG_STATE_UNRECOGNISED', 'CATALOG_STATE_UNRECOGNISED');
@@ -439,6 +447,10 @@ async function main() {
   await nc('NC-10', 'historical history row missing → UNKNOWN_BASE_HISTORY', async (c) => c.query(`DELETE FROM "_prisma_migrations" WHERE migration_name = $1`, [HISTORICAL_MIGRATIONS[0]]), 'UNKNOWN_BASE_HISTORY', 'UNKNOWN_BASE_HISTORY');
   const cli = spawnSync(process.execPath, [join(BACKEND, 'scripts', 'release', 'reconcile-production-schema.mjs'), 'plan', `--db=${dbUrl(`${PREFIX}nc_5`)}`, '--local-only'], { encoding: 'utf8', env: { ...process.env, NODE_ENV: 'test' } });
   check('NC-11', 'CLI without --release-sha → refused (the self-test token is not reachable from the CLI)', cli.status === 1 && /RELEASE_SHA_REQUIRED/.test(cli.stdout), { status: cli.status, out: cli.stdout.slice(0, 300) });
+
+  // Doc 100: approved historical orphan exceptions (F-1, F-8, F-9, F-11).
+  console.log('historical orphan exceptions (doc 100) …');
+  await runOrphanExceptionTests({ S, TPL, PREFIX, createDb, withDb, dbUrl, check, evidence, tryRun, ST, R, releaseRun, FIXTURE_BUILD, Client, serverUrl: SERVER, pgBin: arg('pg-bin') ?? null, adminQ });
 }
 
 try { await main(); } catch (e) { check('ERROR', 'self-test error', false, { message: String(e?.stack ?? e).slice(0, 1200) }); }

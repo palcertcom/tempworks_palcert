@@ -14,7 +14,7 @@ import { AuthConfigError, getAuthConfig } from './auth/auth-config';
 import { isStaticallyServable } from './common/storage/storage-asset-policy';
 import { ConfidentialLocatorInterceptor } from './common/interceptors/confidential-locator.interceptor';
 import { sanitizeLocators } from './common/storage/confidential-locators';
-import { runReadOnlyReadiness, summarizeFailures } from './schema/schema-readiness';
+import { runReadOnlyReadiness, summarizeFailures, summarizePending } from './schema/schema-readiness';
 
 // Same TLS policy as every other database connection (prisma/pg-ssl.ts).
 const resolveStartupSsl = resolvePoolSsl;
@@ -45,6 +45,12 @@ async function assertSchemaReady(): Promise<boolean> {
       return false;
     }
     logger.log(`Schema ready: ${result.notes.migrations} migrations verified, ${result.notes.checkedTables} tables checked (read-only).`);
+    // Doc 100 (F-9): approved historical foreign-key exceptions that are still NOT VALID.
+    // Readiness has verified each one against its approved exception record (any other
+    // unvalidated constraint or unrecorded violation stops the start above); they are
+    // reported here as pending — never as validated — in one structured warning.
+    const pending = summarizePending(result);
+    if (pending) logger.warn(JSON.stringify(pending));
     return true;
   } catch (err: any) {
     // Connection / catalog errors are reported without the URL or credentials.

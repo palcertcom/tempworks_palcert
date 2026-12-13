@@ -1,0 +1,19 @@
+{
+  "kind": "tempworks-fk-validation-exceptions",
+  "version": 1,
+  "format": "tempworks:fk-exception:v1",
+  "approval": {
+    "reference": "F-1",
+    "document": "docs/software2-improvements/100-HISTORICAL-ORPHAN-FK-EXCEPTIONS.md",
+    "approvedOn": "2026-12-13",
+    "scope": "Historical orphan references measured on the restored production backup. Only these six foreign keys may exist NOT VALID; only up to these counts; only for the rows recorded when the reconciliation was applied. Every other foreign key is validated."
+  },
+  "exceptions": [
+    { "constraint": "attendance_records_employeeId_fkey", "table": "attendance_records", "column": "employeeId", "refTable": "employees", "refColumn": "id", "rowKey": "id", "tenantColumn": "tenantId", "ownership": ["tenantId"], "check": "R1-074/orphans/attendance_records(employeeId)", "maxRows": 152, "maxMissingKeys": 5 },
+    { "constraint": "candidate_workflow_assignments_candidateId_fkey", "table": "candidate_workflow_assignments", "column": "candidateId", "refTable": "applicants", "refColumn": "id", "rowKey": "id", "tenantColumn": "tenantId", "ownership": ["tenantId"], "check": "R1-083/orphans/candidate_workflow_assignments(candidateId)", "maxRows": 4, "maxMissingKeys": 4 },
+    { "constraint": "employee_stage_approvals_employeeId_fkey", "table": "employee_stage_approvals", "column": "employeeId", "refTable": "employees", "refColumn": "id", "rowKey": "id", "tenantColumn": null, "ownership": ["stageId"], "check": "R1-087/orphans/employee_stage_approvals(employeeId)", "maxRows": 6, "maxMissingKeys": 5 },
+    { "constraint": "employee_workflow_assignments_employeeId_fkey", "table": "employee_workflow_assignments", "column": "employeeId", "refTable": "employees", "refColumn": "id", "rowKey": "id", "tenantColumn": "tenantId", "ownership": ["tenantId"], "check": "R1-094/orphans/employee_workflow_assignments(employeeId)", "maxRows": 3, "maxMissingKeys": 3 },
+    { "constraint": "employment_contracts_documentId_fkey", "table": "employment_contracts", "column": "documentId", "refTable": "documents", "refColumn": "id", "rowKey": "id", "tenantColumn": "tenantId", "ownership": ["tenantId", "employeeId"], "check": "R1-097/orphans/employment_contracts(documentId)", "maxRows": 1, "maxMissingKeys": 1 },
+    { "constraint": "employment_contracts_employeeId_fkey", "table": "employment_contracts", "column": "employeeId", "refTable": "employees", "refColumn": "id", "rowKey": "id", "tenantColumn": "tenantId", "ownership": ["tenantId"], "check": "R1-098/orphans/employment_contracts(employeeId)", "maxRows": 1, "maxMissingKeys": 1 }
+  ]
+}

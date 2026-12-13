@@ -12,6 +12,19 @@
 //   node scripts/release/reconcile-production-schema.mjs apply --db=<loopback url> --local-only --release-sha=<commit> --approve=<planSha256> [--allow-db=<name>] [--evidence=<file.json>]
 //   node scripts/release/reconcile-production-schema.mjs fingerprint --db=<loopback url> --local-only [--allow-db=<name>] --out=<file.json>
 //   node scripts/release/reconcile-production-schema.mjs compare --before=<fp.json> --after=<fp.json> [--out=<file.json>]
+//   node scripts/release/reconcile-production-schema.mjs validate-exceptions --db=<loopback url> --local-only --release-sha=<commit> [--approve-validation=<constraint,…>] [--allow-db=<name>] [--evidence=<file.json>]
+//
+// Historical foreign-key exceptions (doc 100, F-1 / F-8 / F-11): for the six
+// foreign keys of prisma/release/fk-validation-exceptions.json only, rows that
+// reference a missing parent do not block the plan up to the approved maxima.
+// The plan reports per constraint the rows, distinct missing references, rows
+// without tenant and the digest of the exact violating rows (no identifier);
+// these values enter planSha256. apply then adds that constraint NOT VALID
+// (validated where it has no violation), writes the exception record as the
+// constraint comment and its audit copy in tempworks_reconciliation, and never
+// changes a row. validate-exceptions (after an approved, separate resolution
+// of the historical rows) validates a constraint once it has no violation left
+// and closes its record; it changes nothing while violations remain.
 //
 // plan     read-only (REPEATABLE READ READ ONLY): recognises the catalog state
 //          (BEFORE = exactly the spec's observed differences from the baseline;
@@ -44,7 +57,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkEnvironmentStatic, Refusal } from '../saas/migrate/guarded-executor.mjs';
 import { readCatalog } from './lib/catalog.mjs';
-import { schemaDiff, canonicalJson, sha256, qi, safeError } from './lib/reconciliation.mjs';
+import { readinessModule } from './lib/readiness-check.mjs';
+import { schemaDiff, canonicalJson, sha256, qi, ql, safeError } from './lib/reconciliation.mjs';
 import { BACKEND, HISTORICAL_MIGRATIONS, RELEASE_MIGRATIONS, verifyManifest } from './release-manifest.mjs';
 import { checkRelease, historyState, classifyHistory, RELEASE_LOCK } from './release-migrate.mjs';
 
@@ -52,6 +66,7 @@ const require = createRequire(join(BACKEND, 'package.json'));
 const { Client } = require('pg');
 export const SPEC_PATH = join(BACKEND, 'prisma', 'release', 'reconciliation', 'production-r1.json');
 const BASELINE_PATH = join(BACKEND, 'prisma', 'release', 'baseline', 'original-import-catalog.json');
+const EXCEPTIONS_PATH = join(BACKEND, 'prisma', 'release', 'fk-validation-exceptions.json');
 /** Token for the local synthetic self-test (in-process only; the CLI cannot pass it): working tree instead of --release-sha. */
 export const RECONCILE_SELFTEST = Symbol('tempworks.reconcile-selftest');
 
@@ -66,29 +81,65 @@ export function loadSpec(path = SPEC_PATH) {
   const dupChecks = dup(spec.checks.map((k) => k.id)); const dupOps = dup(spec.operations.map((o) => o.id));
   const unnamed = spec.checks.filter((k) => !k.table || !(k.column || k.columns?.length)).map((k) => k.id);
   if (dupChecks.length || dupOps.length || unnamed.length) throw new Refusal('SPEC_INVALID', { duplicateCheckIds: dupChecks, duplicateOperationIds: dupOps, checksWithoutSubject: unnamed });
-  return { spec, specSha256: sha256(raw), baseline: JSON.parse(baselineRaw) };
+  // Doc 100: the spec is bound to the approved exceptions file (or has none).
+  let exceptions = null;
+  if (spec.source.fkValidationExceptionsSha256 !== undefined) {
+    const exRaw = readFileSync(EXCEPTIONS_PATH, 'utf8');
+    if (sha256(exRaw) !== spec.source.fkValidationExceptionsSha256) throw new Refusal('SPEC_EXCEPTIONS_MISMATCH', { note: 'prisma/release/fk-validation-exceptions.json differs from the file the spec was generated with' });
+    exceptions = JSON.parse(exRaw);
+    const withEx = spec.operations.filter((o) => o.exception).map((o) => o.exception.constraint).sort();
+    if (withEx.join() !== exceptions.exceptions.map((e) => e.constraint).sort().join()) throw new Refusal('SPEC_EXCEPTIONS_MISMATCH', { note: 'operations with an exception differ from the approved list' });
+  } else if (spec.operations.some((o) => o.exception) || spec.checks.some((k) => k.exception)) throw new Refusal('SPEC_INVALID', { note: 'exception without a bound exceptions file' });
+  return { spec, specSha256: sha256(raw), baseline: JSON.parse(baselineRaw), exceptions };
 }
+const exceptionOf = (s, constraint) => s.exceptions?.exceptions.find((e) => e.constraint === constraint) ?? null;
 
-/** Statements in execution order (doc 99 §5). */
-export function orderedStatements(spec) {
+/**
+ * Statements in execution order (doc 99 §5). `notValid`: the approved exception
+ * constraints that have violating rows in the approved plan; their operation
+ * runs its NOT VALID statement instead (doc 100). Every other statement is the
+ * reviewed one.
+ */
+export function orderedStatements(spec, notValid = new Set()) {
   const out = [];
   out.push(...spec.archive.ddl.map((sql) => ({ op: 'ARCHIVE', sql })));
   out.push(...spec.archive.inserts.map((i) => ({ op: i.operation, sql: i.sql })));
   for (const o of spec.operations) if (o.dropStatements) out.push(...o.dropStatements.map((sql) => ({ op: o.id, sql })));
-  for (const phase of [3, 4, 5, 6]) for (const o of spec.operations.filter((x) => x.phase === phase)) out.push(...o.statements.map((sql) => ({ op: o.id, sql })));
+  for (const phase of [3, 4, 5, 6]) for (const o of spec.operations.filter((x) => x.phase === phase)) {
+    const stmts = o.exception && notValid.has(o.exception.constraint) ? o.exception.notValidStatements : o.statements;
+    out.push(...stmts.map((sql) => ({ op: o.id, sql })));
+  }
   return out;
 }
 
 const pathKey = (d) => `${d.path}\u0000${JSON.stringify(d.a ?? null)}\u0000${JSON.stringify(d.b ?? null)}`;
-/** BEFORE | RECONCILED | UNRECOGNISED, with the unexplained differences. */
-export function recogniseState(live, spec, baseline) {
+/**
+ * The approved exception constraints that are NOT VALID with exactly the baseline
+ * definition otherwise, and a copy of the catalog in which they read as the
+ * baseline definition. Any other NOT VALID constraint is left as it is (and
+ * therefore makes the state UNRECOGNISED).
+ */
+export function normaliseExceptions(live, spec, baseline) {
+  const names = new Set(spec.operations.filter((o) => o.exception).map((o) => `${o.table}.${o.exception.constraint}`));
+  const notValid = [];
+  const out = { ...live, tables: { ...live.tables } };
+  for (const key of names) {
+    const [t, k] = key.split('.');
+    const g = live.tables[t]?.constraints?.[k]; const want = baseline.tables[t]?.constraints?.[k];
+    if (g && want && g === `${want} NOT VALID`) { out.tables[t] = { ...out.tables[t], constraints: { ...out.tables[t].constraints, [k]: want } }; notValid.push(k); }
+  }
+  return { catalog: out, notValid: notValid.sort() };
+}
+/** BEFORE | RECONCILED | UNRECOGNISED, with the unexplained differences (and the exception constraints found NOT VALID). */
+export function recogniseState(live0, spec, baseline) {
+  const { catalog: live, notValid } = normaliseExceptions(live0, spec, baseline);
   const now = schemaDiff(live, baseline);
   const set = new Set(now.map(pathKey));
   const before = spec.differencesBefore.map((d) => ({ path: d.path, a: d.observed, b: d.baseline }));
   const after = spec.differencesAfter.map((d) => ({ path: d.path, a: d.live, b: d.baseline }));
   const same = (exp) => exp.length === now.length && exp.every((d) => set.has(pathKey(d)));
-  if (same(before)) return { state: 'BEFORE' };
-  if (same(after)) return { state: 'RECONCILED' };
+  if (same(before) && !notValid.length) return { state: 'BEFORE' };
+  if (same(after)) return { state: 'RECONCILED', notValid };
   const nearest = [before, after].map((exp) => {
     const e = new Set(exp.map(pathKey));
     return { unexpected: now.filter((d) => !e.has(pathKey(d))), missing: exp.filter((d) => !set.has(pathKey(d))) };
@@ -115,15 +166,52 @@ async function historyGate(c) {
   return { historical: HISTORICAL_MIGRATIONS.length, releaseApplied };
 }
 
+/**
+ * State of the exception records of the given NOT VALID exception constraints
+ * (doc 100, F-8): constraint comment, audit copy, the run it names, and the
+ * live violating rows ⊆ the recorded rows. Read-only.
+ */
+export async function exceptionRecordState(c, s, notValid) {
+  const R = readinessModule();
+  const out = [];
+  const audit = (await c.query(`SELECT to_regclass('tempworks_reconciliation.r1_fk_exceptions') IS NOT NULL AS a, to_regclass('tempworks_reconciliation.r1_runs') IS NOT NULL AS r`)).rows[0];
+  for (const name of notValid) {
+    const e = exceptionOf(s, name); const o = s.spec.operations.find((x) => x.exception?.constraint === name);
+    const r = { constraint: name, table: e.table, ok: false, problem: null, recordedRows: null, liveRows: null };
+    out.push(r);
+    const com = (await c.query(`SELECT obj_description(x.oid, 'pg_constraint') AS c FROM pg_constraint x JOIN pg_class t ON t.oid = x.conrelid WHERE t.relnamespace = 'public'::regnamespace AND t.relname = $1 AND x.conname = $2`, [e.table, name])).rows[0]?.c ?? null;
+    if (!com || !com.startsWith(R.FK_EXCEPTION_COMMENT_PREFIX)) { r.problem = 'record missing'; continue; }
+    let rec; try { rec = JSON.parse(com.slice(R.FK_EXCEPTION_COMMENT_PREFIX.length)); } catch { r.problem = 'record not JSON'; continue; }
+    if (com !== R.FK_EXCEPTION_COMMENT_PREFIX + R.canonicalJson(rec)) { r.problem = 'record not canonical'; continue; }
+    const p = R.fkRecordProblem(rec, e, s.exceptions, `f:${o.after}`); if (p) { r.problem = `record: ${p}`; continue; }
+    r.recordedRows = rec.rows;
+    if (!audit.a || !audit.r) { r.problem = 'audit table missing'; continue; }
+    const a = (await c.query(`SELECT record, record_sha256 FROM tempworks_reconciliation.r1_fk_exceptions WHERE constraint_name = $1 AND table_name = $2 AND resolved_at IS NULL`, [name, e.table])).rows;
+    if (a.length !== 1 || a[0].record_sha256 !== R.fkRecordSha256(rec) || R.canonicalJson(a[0].record) !== R.canonicalJson(rec)) { r.problem = 'audit copy differs'; continue; }
+    if (!(await c.query(`SELECT 1 FROM tempworks_reconciliation.r1_runs WHERE plan_sha256 = $1 AND spec_sha256 = $2`, [rec.planSha256, rec.specSha256])).rowCount) { r.problem = 'no reconciliation run with this plan'; continue; }
+    const live = (await c.query(R.fkViolationRowsSql(e))).rows;
+    r.liveRows = live.length;
+    const known = new Set(rec.rowHashes);
+    const unrecorded = live.filter((x) => !known.has(x.h)).length;
+    if (unrecorded) { r.problem = `${unrecorded} unrecorded violating row(s)`; continue; }
+    r.ok = true;
+  }
+  return out;
+}
+
 /** The plan, computed in the caller's transaction (read-only or the apply transaction). */
-export async function computePlan(c, { spec, specSha256, baseline }, { database }) {
+export async function computePlan(c, s, { database }) {
+  const { spec, specSha256, baseline } = s;
   const live = await readCatalog(c);
   const rec = recogniseState(live, spec, baseline);
   const server = (await c.query(`SELECT current_setting('server_version') AS v, current_setting('TimeZone') AS tz, (SELECT setting FROM pg_settings WHERE name = 'TimeZone') AS servertz`)).rows[0];
   const plan = { tool: 'reconcile-production-schema', specId: spec.id, specSha256, database, serverVersion: server.v, state: rec.state, statementsSha256: sha256(canonicalJson(orderedStatements(spec).map((s) => s.sql))) };
   if (rec.state === 'UNRECOGNISED') return { plan, recognition: rec, planSha256: null };
-  if (rec.state === 'RECONCILED') return { plan, recognition: rec, planSha256: null };
-  const checks = []; const blockers = [];
+  if (rec.state === 'RECONCILED') {
+    plan.exceptionRecords = await exceptionRecordState(c, s, rec.notValid ?? []);
+    return { plan, recognition: rec, planSha256: null };
+  }
+  const checks = []; const blockers = []; const sets = {};
   for (const k of spec.checks) {
     // A failing check query refuses the whole plan and names the check; no row value is
     // reported (doc 99 §6.1). In apply this runs inside the transaction, which rolls back.
@@ -132,11 +220,28 @@ export async function computePlan(c, { spec, specSha256, baseline }, { database 
     catch (e) { throw new Refusal('CHECK_FAILED', { check: k.id, kind: k.kind, operation: k.operation, table: k.table, column: k.column ?? null, columns: k.columns ?? null, error: safeError(e) }); }
     const value = typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v;
     checks.push({ id: k.id, kind: k.kind, expect: k.expect, value });
-    if (k.expect === 'zero' && value !== 0) blockers.push({ id: k.id, table: k.table, column: k.column ?? null, columns: k.columns ?? null, description: k.description, value });
+    const blocker = (extra = {}) => blockers.push({ id: k.id, table: k.table, column: k.column ?? null, columns: k.columns ?? null, description: k.description, value, ...extra });
+    if (k.expect === 'zero' && value !== 0) blocker();
+    // Doc 100 (F-1): approved historical exceptions block only above the approved maxima.
+    if (k.expect === 'exception' && !(Number.isInteger(value) && value <= k.maxRows)) blocker({ reason: 'EXCEEDS_APPROVED_MAXIMUM', approvedMaximumRows: k.maxRows });
+    if (k.expect === 'exception-set') {
+      sets[k.exception] = value;
+      if (!(value && value.rows <= k.maxRows && value.missingKeys <= k.maxMissingKeys)) blocker({ reason: 'EXCEEDS_APPROVED_MAXIMUM', approvedMaximumRows: k.maxRows, approvedMaximumMissingParents: k.maxMissingKeys });
+    }
   }
+  plan.exceptions = [];
+  for (const o of spec.operations.filter((x) => x.exception)) {
+    const set = sets[o.exception.constraint]; const count = checks.find((k) => spec.checks.find((x) => x.id === k.id)?.exception === o.exception.constraint && k.expect === 'exception')?.value;
+    if (!set || set.rows !== count) blockers.push({ id: `${o.id}/exception`, table: o.table, column: null, columns: null, description: `${o.exception.constraint}: orphan count and violation set disagree`, value: { count, set: set?.rows ?? null }, reason: 'EXCEPTION_SET_INCONSISTENT' });
+    plan.exceptions.push({ constraint: o.exception.constraint, operation: o.id, table: o.table, approval: o.exception.approval, maxRows: o.exception.maxRows, maxMissingKeys: o.exception.maxMissingKeys,
+      rows: set?.rows ?? null, missingKeys: set?.missingKeys ?? null, rowsWithoutTenant: set?.rowsWithoutTenant ?? null, setDigest: set?.setDigest ?? null,
+      action: set?.rows > 0 ? 'ADD NOT VALID + exception record (pending validation)' : 'ADD (validated)' });
+  }
+  const notValid = new Set(plan.exceptions.filter((x) => x.rows > 0).map((x) => x.constraint));
+  plan.statementsSha256 = sha256(canonicalJson(orderedStatements(spec, notValid).map((x) => x.sql)));
   plan.checks = checks; plan.blockers = blockers; plan.rowCounts = await rowCounts(c);
   plan.precision = Object.fromEntries(checks.filter((k) => k.kind === 'sub-millisecond').map((k) => [k.id.split('/')[0], k.value]));
-  return { plan, recognition: rec, planSha256: sha256(canonicalJson(plan)), info: { sessionTimeZone: server.tz } };
+  return { plan, recognition: rec, planSha256: sha256(canonicalJson(plan)), notValid, info: { sessionTimeZone: server.tz } };
 }
 
 async function guarded(o, readOnly, fn, { releaseRequired = true } = {}) {
@@ -174,6 +279,8 @@ export async function plan(o) {
       if (history.releaseApplied.length) throw new Refusal('RELEASE_MIGRATIONS_ALREADY_APPLIED', { applied: history.releaseApplied, note: 'reconciliation precedes release-migrate upgrade' });
       const p = await computePlan(c, s, env);
       if (p.recognition.state === 'UNRECOGNISED') throw new Refusal('CATALOG_STATE_UNRECOGNISED', p.recognition);
+      const bad = (p.plan.exceptionRecords ?? []).filter((r) => !r.ok);
+      if (bad.length) throw new Refusal('EXCEPTION_RECORD_INVALID', { records: bad });
       return { outcome: p.recognition.state === 'RECONCILED' ? 'ALREADY_RECONCILED' : (p.plan.blockers.length ? 'BLOCKED' : 'PLANNED'), releaseSha: rel.releaseSha, history, planSha256: p.planSha256, plan: p.plan, info: p.info };
     } finally { await c.query('ROLLBACK').catch(() => {}); }
   });
@@ -209,7 +316,7 @@ export async function apply(o) {
       const inTx = await computePlan(c, s, env);
       if (inTx.planSha256 !== o.approve) throw new Refusal('PLAN_CHANGED', { inTransaction: inTx.planSha256, approved: o.approve, state: inTx.recognition.state });
       step('PLAN_IN_TRANSACTION', { ok: true, planSha256: inTx.planSha256 });
-      const stmts = orderedStatements(s.spec);
+      const stmts = orderedStatements(s.spec, inTx.notValid);
       for (const [i, st] of stmts.entries()) {
         try {
           await c.query(st.sql);
@@ -217,10 +324,15 @@ export async function apply(o) {
         } catch (e) { throw new Refusal('STATEMENT_FAILED', { index: i, op: st.op, sql: st.sql, error: safeError(e) }); }
       }
       step('EXECUTE', { ok: true, statements: stmts.length });
+      // Doc 100: exception records for the constraints left NOT VALID (no row is changed).
+      const records = await writeExceptionRecords(c, s, inTx, rel.releaseSha);
+      step('EXCEPTIONS', { ok: true, notValid: records.map((r) => ({ constraint: r.constraint, rows: r.rows, missingKeys: r.missingKeys, rowsWithoutTenant: r.rowsWithoutTenant, setDigest: r.setDigest, recordSha256: r.recordSha256 })), validated: inTx.plan.exceptions.filter((x) => !inTx.notValid.has(x.constraint)).map((x) => x.constraint) });
       // Postconditions.
       const live = await readCatalog(c);
       const rec = recogniseState(live, s.spec, s.baseline);
       if (rec.state !== 'RECONCILED') throw new Refusal('POSTCONDITION_CATALOG', rec);
+      const unvalidated = (await c.query(`SELECT x.conname FROM pg_constraint x JOIN pg_class t ON t.oid = x.conrelid WHERE t.relnamespace = 'public'::regnamespace AND NOT x.convalidated ORDER BY 1`)).rows.map((r) => r.conname);
+      if (unvalidated.join() !== [...inTx.notValid].sort().join()) throw new Refusal('POSTCONDITION_UNVALIDATED_CONSTRAINTS', { unvalidated, approvedNotValid: [...inTx.notValid].sort() });
       const counts = await rowCounts(c);
       const changed = Object.keys({ ...counts, ...inTx.plan.rowCounts }).filter((t) => counts[t] !== inTx.plan.rowCounts[t]);
       if (changed.length) throw new Refusal('POSTCONDITION_ROW_COUNTS', { tables: changed });
@@ -229,6 +341,8 @@ export async function apply(o) {
       if (archMismatch.length) throw new Refusal('POSTCONDITION_PRECISION_ARCHIVE', { mismatch: archMismatch });
       step('VERIFY', { ok: true, catalog: 'RECONCILED (equals the baseline except the retained production-only objects)', rowCounts: 'unchanged', precisionArchived: Object.values(arch).reduce((a, b) => a + b, 0) });
       await c.query(`INSERT INTO ${qi(s.spec.archive.schema)}.r1_runs (spec_sha256, plan_sha256, release_sha, evidence) VALUES ($1, $2, $3, $4)`, [s.specSha256, inTx.planSha256, rel.releaseSha, JSON.stringify({ steps: ev.steps })]);
+      const recState = await exceptionRecordState(c, s, [...inTx.notValid].sort());
+      if (recState.some((r) => !r.ok)) throw new Refusal('POSTCONDITION_EXCEPTION_RECORDS', { records: recState.filter((r) => !r.ok) });
       await c.query('COMMIT');
       step('COMMIT', { ok: true });
     } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; }
@@ -243,9 +357,71 @@ export async function apply(o) {
   });
 }
 
+/** Writes the exception record (constraint comment + audit copy) of every constraint the approved plan leaves NOT VALID. */
+async function writeExceptionRecords(c, s, inTx, releaseSha) {
+  const R = readinessModule();
+  const out = [];
+  for (const x of inTx.plan.exceptions.filter((y) => inTx.notValid.has(y.constraint))) {
+    const e = exceptionOf(s, x.constraint); const o = s.spec.operations.find((y) => y.exception?.constraint === x.constraint);
+    const rows = (await c.query(R.fkViolationRowsSql(e))).rows;
+    const hashes = rows.map((r) => r.h).sort();
+    const record = { format: R.FK_EXCEPTION_FORMAT, constraint: e.constraint, table: e.table, column: e.column, refTable: e.refTable, definitionSha256: o.exception.definitionSha256,
+      approval: s.exceptions.approval.reference, releaseSha, specSha256: s.specSha256, planSha256: inTx.planSha256,
+      rows: hashes.length, missingKeys: new Set(rows.map((r) => r.k)).size, rowsWithoutTenant: rows.filter((r) => r.nt).length, setDigest: R.fkSetDigest(hashes), rowHashes: hashes };
+    if (record.rows !== x.rows || record.missingKeys !== x.missingKeys || record.rowsWithoutTenant !== x.rowsWithoutTenant || record.setDigest !== x.setDigest) throw new Refusal('POSTCONDITION_EXCEPTION_SET', { constraint: e.constraint, note: 'the violating rows differ from the approved plan' });
+    const problem = R.fkRecordProblem(record, e, s.exceptions, `f:${o.after}`);
+    if (problem) throw new Refusal('POSTCONDITION_EXCEPTION_SET', { constraint: e.constraint, problem });
+    await c.query(`COMMENT ON CONSTRAINT ${qi(e.constraint)} ON ${qi(e.table)} IS ${ql(R.FK_EXCEPTION_COMMENT_PREFIX + R.canonicalJson(record))}`);
+    const recordSha256 = R.fkRecordSha256(record);
+    await c.query(`INSERT INTO tempworks_reconciliation.r1_fk_exceptions (constraint_name, table_name, plan_sha256, record, record_sha256) VALUES ($1, $2, $3, $4, $5)`, [e.constraint, e.table, inTx.planSha256, JSON.stringify(record), recordSha256]);
+    out.push({ constraint: e.constraint, rows: record.rows, missingKeys: record.missingKeys, rowsWithoutTenant: record.rowsWithoutTenant, setDigest: record.setDigest, recordSha256 });
+  }
+  return out;
+}
+
+/**
+ * Guarded validation after an approved resolution of the historical rows (doc 100 §8).
+ * Per approved exception constraint that is NOT VALID: its record must be intact; with
+ * violating rows left nothing changes (PENDING); with none it is READY_TO_VALIDATE, and
+ * only the constraints named in --approve-validation are validated
+ * (ALTER TABLE … VALIDATE CONSTRAINT), their comment removed and the audit copy closed.
+ * One transaction; never changes a row.
+ */
+export async function validateExceptions(o) {
+  const s = loadSpec(o.specPath);
+  if (!s.exceptions) throw new Refusal('NO_EXCEPTIONS', {});
+  const approve = new Set(String(o.approveValidation ?? '').split(',').map((x) => x.trim()).filter(Boolean));
+  const unknown = [...approve].filter((n) => !exceptionOf(s, n));
+  if (unknown.length) throw new Refusal('UNKNOWN_CONSTRAINT', { unknown });
+  return guarded(o, false, async (c, env, rel) => {
+    const ev = { tool: 'reconcile-production-schema', command: 'validate-exceptions', releaseSha: rel.releaseSha, database: env.database, startedAt: new Date().toISOString(), results: [] };
+    await c.query('BEGIN');
+    try {
+      await c.query(`SET LOCAL lock_timeout = '30s'`);
+      for (const e of s.exceptions.exceptions) {
+        const st = (await c.query(`SELECT x.convalidated FROM pg_constraint x JOIN pg_class t ON t.oid = x.conrelid WHERE t.relnamespace = 'public'::regnamespace AND t.relname = $1 AND x.conname = $2`, [e.table, e.constraint])).rows[0];
+        if (!st) { ev.results.push({ constraint: e.constraint, outcome: 'MISSING' }); continue; }
+        if (st.convalidated) { ev.results.push({ constraint: e.constraint, outcome: 'VALIDATED_ALREADY' }); continue; }
+        const [state] = await exceptionRecordState(c, s, [e.constraint]);
+        if (!state.ok) throw new Refusal('EXCEPTION_RECORD_INVALID', { records: [state] });
+        if (state.liveRows > 0) { ev.results.push({ constraint: e.constraint, outcome: 'PENDING', remainingRows: state.liveRows, recordedRows: state.recordedRows }); continue; }
+        if (!approve.has(e.constraint)) { ev.results.push({ constraint: e.constraint, outcome: 'READY_TO_VALIDATE', note: 'no violation left; pass --approve-validation=' + e.constraint }); continue; }
+        await c.query(`ALTER TABLE ${qi(e.table)} VALIDATE CONSTRAINT ${qi(e.constraint)}`);
+        await c.query(`COMMENT ON CONSTRAINT ${qi(e.constraint)} ON ${qi(e.table)} IS NULL`);
+        const u = await c.query(`UPDATE tempworks_reconciliation.r1_fk_exceptions SET resolved_at = now(), resolution = $3 WHERE constraint_name = $1 AND table_name = $2 AND resolved_at IS NULL`, [e.constraint, e.table, JSON.stringify({ outcome: 'VALIDATED', releaseSha: rel.releaseSha, tool: 'validate-exceptions' })]);
+        if (u.rowCount !== 1) throw new Refusal('AUDIT_CLOSE_FAILED', { constraint: e.constraint });
+        ev.results.push({ constraint: e.constraint, outcome: 'VALIDATED' });
+      }
+      await c.query('COMMIT');
+    } catch (err) { await c.query('ROLLBACK').catch(() => {}); throw err; }
+    ev.outcome = ev.results.some((r) => r.outcome === 'VALIDATED') ? 'VALIDATED' : 'NO_CHANGE';
+    return ev;
+  });
+}
+
 // ── fingerprint / compare ───────────────────────────────────────────────────
 const TS = /^timestamp/;
-function canon(col, type) {
+export function canon(col, type) {
   const c = qi(col);
   if (/with time zone$/.test(type)) return `CASE WHEN ${c} IS NULL THEN NULL WHEN isfinite(${c}) THEN to_char(date_trunc('milliseconds', ${c} AT TIME ZONE 'UTC'), 'YYYY-MM-DD"T"HH24:MI:SS.MS') ELSE ${c}::text END`;
   if (TS.test(type)) return `CASE WHEN ${c} IS NULL THEN NULL WHEN isfinite(${c}) THEN to_char(date_trunc('milliseconds', ${c}), 'YYYY-MM-DD"T"HH24:MI:SS.MS') ELSE ${c}::text END`;
@@ -319,8 +495,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const [command] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
   const arg = (n) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3);
   const common = { url: arg('db'), localOnly: process.argv.includes('--local-only'), releaseSha: arg('release-sha'), allowDb: arg('allow-db') };
-  const usage = () => { console.error('usage: reconcile-production-schema.mjs (plan|apply|fingerprint|compare) — see the header of this file'); process.exit(2); };
-  if (!['plan', 'apply', 'fingerprint', 'compare'].includes(command)) usage();
+  const usage = () => { console.error('usage: reconcile-production-schema.mjs (plan|apply|fingerprint|compare|validate-exceptions) — see the header of this file'); process.exit(2); };
+  if (!['plan', 'apply', 'fingerprint', 'compare', 'validate-exceptions'].includes(command)) usage();
   let result; let code = 0;
   try {
     if (command === 'compare') {
@@ -332,6 +508,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
       if (command === 'plan') { result = await plan(common); code = result.outcome === 'BLOCKED' ? 1 : 0; }
       if (command === 'apply') { result = await apply({ ...common, approve: arg('approve') }); code = 0; }
       if (command === 'fingerprint') { if (!arg('out')) usage(); result = await fingerprint(common); }
+      if (command === 'validate-exceptions') { result = await validateExceptions({ ...common, approveValidation: arg('approve-validation') }); code = 0; }
     }
   } catch (e) {
     result = { outcome: 'REFUSED', refusal: e instanceof Refusal ? { code: e.code, detail: e.detail } : { code: 'INTERNAL_ERROR', detail: safeError(e) } };
@@ -340,7 +517,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const file = arg('out') ?? arg('evidence');
   if (file) writeFileSync(file, JSON.stringify(result, null, 1) + '\n');
   const brief = command === 'fingerprint' && result.tables ? { outcome: 'OK', tables: Object.keys(result.tables).length, rows: Object.values(result.tables).reduce((a, t) => a + t.rows, 0), out: file }
-    : command === 'plan' && result.plan ? { outcome: result.outcome, planSha256: result.planSha256, state: result.plan.state, blockers: result.plan.blockers ?? [], checks: result.plan.checks?.length ?? 0, precision: Object.fromEntries(Object.entries(result.plan.precision ?? {}).filter(([, n]) => n > 0)), out: file ?? null }
+    : command === 'plan' && result.plan ? { outcome: result.outcome, planSha256: result.planSha256, state: result.plan.state, blockers: result.plan.blockers ?? [], checks: result.plan.checks?.length ?? 0, precision: Object.fromEntries(Object.entries(result.plan.precision ?? {}).filter(([, n]) => n > 0)),
+      exceptions: (result.plan.exceptions ?? []).map((x) => ({ constraint: x.constraint, rows: x.rows, missingParents: x.missingKeys, maxRows: x.maxRows, maxMissingParents: x.maxMissingKeys, rowsWithoutTenant: x.rowsWithoutTenant, setDigest: x.setDigest, action: x.action })),
+      exceptionRecords: result.plan.exceptionRecords ?? undefined, out: file ?? null }
+      : command === 'validate-exceptions' && result.results ? { outcome: result.outcome, results: result.results }
       : command === 'compare' ? { outcome: result.outcome, tablesCompared: result.tablesCompared, differences: result.differences, precision: result.precision.filter((p) => p.subMillisecondBefore > 0 || !p.ok) }
         : { outcome: result.outcome, refusal: result.refusal ?? null, planSha256: result.planSha256 ?? null, steps: (result.steps ?? []).map((s) => `${s.step}:${s.ok === false ? 'FAIL' : 'ok'}`) };
   console.log(JSON.stringify(brief, null, 2));

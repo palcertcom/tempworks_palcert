@@ -8,7 +8,9 @@
   "observedServerVersion": "18.3",
   "baselineCatalog": "prisma/release/baseline/original-import-catalog.json",
   "baselineCatalogSha256": "2ed2f133281fa28ab5a536628200f2558187138de2a44164e8f888674d55f80b",
-  "generator": "backend/scripts/release/build-reconciliation-spec.mjs"
+  "generator": "backend/scripts/release/build-reconciliation-spec.mjs",
+  "fkValidationExceptions": "prisma/release/fk-validation-exceptions.json",
+  "fkValidationExceptionsSha256": "4cfefe375227f5c789d6d7d501e4c284d8e025aaa119e27a1468e43550865c3b"
  },
  "rule": "Every object the baseline defines must exist with the baseline definition; production-only objects are retained unchanged; an object present under another name with the same definition is renamed, never recreated.",
  "summary": {
@@ -26,7 +28,7 @@
    "ADD_INDEX": 9,
    "RENAME_INDEX": 7
   },
-  "checks": 167
+  "checks": 173
  },
  "lockTables": [
   "activation_tokens",
@@ -2011,7 +2013,8 @@
   "ddl": [
    "CREATE SCHEMA \"tempworks_reconciliation\"",
    "CREATE TABLE \"tempworks_reconciliation\".r1_runs (spec_sha256 text NOT NULL, plan_sha256 text PRIMARY KEY, release_sha text, applied_at timestamptz NOT NULL DEFAULT now(), evidence jsonb NOT NULL)",
-   "CREATE TABLE \"tempworks_reconciliation\".r1_precision_archive (operation text NOT NULL, table_name text NOT NULL, column_name text NOT NULL, row_key jsonb NOT NULL, original_timestamptz timestamptz, original_timestamp timestamp, CHECK ((original_timestamptz IS NULL) <> (original_timestamp IS NULL)))"
+   "CREATE TABLE \"tempworks_reconciliation\".r1_precision_archive (operation text NOT NULL, table_name text NOT NULL, column_name text NOT NULL, row_key jsonb NOT NULL, original_timestamptz timestamptz, original_timestamp timestamp, CHECK ((original_timestamptz IS NULL) <> (original_timestamp IS NULL)))",
+   "CREATE TABLE \"tempworks_reconciliation\".r1_fk_exceptions (constraint_name text NOT NULL, table_name text NOT NULL, plan_sha256 text NOT NULL REFERENCES \"tempworks_reconciliation\".r1_runs (plan_sha256) DEFERRABLE INITIALLY DEFERRED, record jsonb NOT NULL, record_sha256 text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), resolved_at timestamptz, resolution jsonb, PRIMARY KEY (constraint_name, record_sha256))"
   ],
   "inserts": [
    {
@@ -3125,7 +3128,9 @@
    ],
    "description": "attendance_records(\"employeeId\") → employees: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"attendance_records\" c WHERE c.\"employeeId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM employees r WHERE r.id = c.\"employeeId\")",
-   "expect": "zero"
+   "expect": "exception",
+   "exception": "attendance_records_employeeId_fkey",
+   "maxRows": 152
   },
   {
    "id": "R1-075/orphans/attendance_records(updatedById)",
@@ -3233,7 +3238,9 @@
    ],
    "description": "candidate_workflow_assignments(\"candidateId\") → applicants: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"candidate_workflow_assignments\" c WHERE c.\"candidateId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM applicants r WHERE r.id = c.\"candidateId\")",
-   "expect": "zero"
+   "expect": "exception",
+   "exception": "candidate_workflow_assignments_candidateId_fkey",
+   "maxRows": 4
   },
   {
    "id": "R1-085/orphans/candidate_workflow_assignments(workflowId)",
@@ -3269,7 +3276,9 @@
    ],
    "description": "employee_stage_approvals(\"employeeId\") → employees: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_stage_approvals\" c WHERE c.\"employeeId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM employees r WHERE r.id = c.\"employeeId\")",
-   "expect": "zero"
+   "expect": "exception",
+   "exception": "employee_stage_approvals_employeeId_fkey",
+   "maxRows": 6
   },
   {
    "id": "R1-088/orphans/employee_stage_approvals(stageId)",
@@ -3317,7 +3326,9 @@
    ],
    "description": "employee_workflow_assignments(\"employeeId\") → employees: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employee_workflow_assignments\" c WHERE c.\"employeeId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM employees r WHERE r.id = c.\"employeeId\")",
-   "expect": "zero"
+   "expect": "exception",
+   "exception": "employee_workflow_assignments_employeeId_fkey",
+   "maxRows": 3
   },
   {
    "id": "R1-095/orphans/employee_workflow_assignments(workflowId)",
@@ -3353,7 +3364,9 @@
    ],
    "description": "employment_contracts(\"documentId\") → documents: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employment_contracts\" c WHERE c.\"documentId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM documents r WHERE r.id = c.\"documentId\")",
-   "expect": "zero"
+   "expect": "exception",
+   "exception": "employment_contracts_documentId_fkey",
+   "maxRows": 1
   },
   {
    "id": "R1-098/orphans/employment_contracts(employeeId)",
@@ -3365,7 +3378,9 @@
    ],
    "description": "employment_contracts(\"employeeId\") → employees: rows referencing a missing row (no cleanup is performed)",
    "sql": "SELECT count(*)::bigint AS n FROM \"employment_contracts\" c WHERE c.\"employeeId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM employees r WHERE r.id = c.\"employeeId\")",
-   "expect": "zero"
+   "expect": "exception",
+   "exception": "employment_contracts_employeeId_fkey",
+   "maxRows": 1
   },
   {
    "id": "R1-099/orphans/financial_record_deductions(createdById)",
@@ -4018,6 +4033,96 @@
    "description": "saas_phase1_seq_snapshot_tenant_id_prefix_year_month_key: duplicate key groups",
    "sql": "SELECT count(*)::bigint AS n FROM (SELECT 1 FROM \"saas_phase1_seq_snapshot\" WHERE tenant_id IS NOT NULL AND prefix IS NOT NULL AND year IS NOT NULL AND month IS NOT NULL GROUP BY tenant_id, prefix, year, month HAVING count(*) > 1) g",
    "expect": "zero"
+  },
+  {
+   "id": "R1-074/orphan-set/attendance_records(employeeId)",
+   "operation": "R1-074",
+   "kind": "orphan-set",
+   "table": "attendance_records",
+   "columns": [
+    "employeeId"
+   ],
+   "exception": "attendance_records_employeeId_fkey",
+   "maxRows": 152,
+   "maxMissingKeys": 5,
+   "description": "attendance_records(employeeId) → employees: approved historical exception F-1 — rows, distinct missing references, rows without tenant and the digest of the exact violating rows (no identifier)",
+   "sql": "SELECT jsonb_build_object('rows', count(*)::bigint, 'missingKeys', count(DISTINCT v.k)::bigint, 'rowsWithoutTenant', (count(*) FILTER (WHERE v.nt))::bigint,\n            'setDigest', encode(sha256(convert_to(coalesce(string_agg(v.h, ',' ORDER BY v.h COLLATE \"C\"), ''), 'UTF8')), 'hex')) AS n\n       FROM (SELECT encode(sha256(convert_to(concat_ws('|', 'tempworks:fk-exception:v1', 'attendance_records_employeeId_fkey', CASE WHEN c.\"id\" IS NULL THEN 'n' ELSE 'v' || length(c.\"id\"::text) || ':' || c.\"id\"::text END, CASE WHEN c.\"employeeId\" IS NULL THEN 'n' ELSE 'v' || length(c.\"employeeId\"::text) || ':' || c.\"employeeId\"::text END, CASE WHEN c.\"tenantId\" IS NULL THEN 'n' ELSE 'v' || length(c.\"tenantId\"::text) || ':' || c.\"tenantId\"::text END), 'UTF8')), 'hex') AS h, c.\"employeeId\"::text AS k, (c.\"tenantId\" IS NULL) AS nt\n    FROM public.\"attendance_records\" c\n   WHERE c.\"employeeId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.\"employees\" r WHERE r.\"id\" = c.\"employeeId\")) v",
+   "expect": "exception-set"
+  },
+  {
+   "id": "R1-083/orphan-set/candidate_workflow_assignments(candidateId)",
+   "operation": "R1-083",
+   "kind": "orphan-set",
+   "table": "candidate_workflow_assignments",
+   "columns": [
+    "candidateId"
+   ],
+   "exception": "candidate_workflow_assignments_candidateId_fkey",
+   "maxRows": 4,
+   "maxMissingKeys": 4,
+   "description": "candidate_workflow_assignments(candidateId) → applicants: approved historical exception F-1 — rows, distinct missing references, rows without tenant and the digest of the exact violating rows (no identifier)",
+   "sql": "SELECT jsonb_build_object('rows', count(*)::bigint, 'missingKeys', count(DISTINCT v.k)::bigint, 'rowsWithoutTenant', (count(*) FILTER (WHERE v.nt))::bigint,\n            'setDigest', encode(sha256(convert_to(coalesce(string_agg(v.h, ',' ORDER BY v.h COLLATE \"C\"), ''), 'UTF8')), 'hex')) AS n\n       FROM (SELECT encode(sha256(convert_to(concat_ws('|', 'tempworks:fk-exception:v1', 'candidate_workflow_assignments_candidateId_fkey', CASE WHEN c.\"id\" IS NULL THEN 'n' ELSE 'v' || length(c.\"id\"::text) || ':' || c.\"id\"::text END, CASE WHEN c.\"candidateId\" IS NULL THEN 'n' ELSE 'v' || length(c.\"candidateId\"::text) || ':' || c.\"candidateId\"::text END, CASE WHEN c.\"tenantId\" IS NULL THEN 'n' ELSE 'v' || length(c.\"tenantId\"::text) || ':' || c.\"tenantId\"::text END), 'UTF8')), 'hex') AS h, c.\"candidateId\"::text AS k, (c.\"tenantId\" IS NULL) AS nt\n    FROM public.\"candidate_workflow_assignments\" c\n   WHERE c.\"candidateId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.\"applicants\" r WHERE r.\"id\" = c.\"candidateId\")) v",
+   "expect": "exception-set"
+  },
+  {
+   "id": "R1-087/orphan-set/employee_stage_approvals(employeeId)",
+   "operation": "R1-087",
+   "kind": "orphan-set",
+   "table": "employee_stage_approvals",
+   "columns": [
+    "employeeId"
+   ],
+   "exception": "employee_stage_approvals_employeeId_fkey",
+   "maxRows": 6,
+   "maxMissingKeys": 5,
+   "description": "employee_stage_approvals(employeeId) → employees: approved historical exception F-1 — rows, distinct missing references, rows without tenant and the digest of the exact violating rows (no identifier)",
+   "sql": "SELECT jsonb_build_object('rows', count(*)::bigint, 'missingKeys', count(DISTINCT v.k)::bigint, 'rowsWithoutTenant', (count(*) FILTER (WHERE v.nt))::bigint,\n            'setDigest', encode(sha256(convert_to(coalesce(string_agg(v.h, ',' ORDER BY v.h COLLATE \"C\"), ''), 'UTF8')), 'hex')) AS n\n       FROM (SELECT encode(sha256(convert_to(concat_ws('|', 'tempworks:fk-exception:v1', 'employee_stage_approvals_employeeId_fkey', CASE WHEN c.\"id\" IS NULL THEN 'n' ELSE 'v' || length(c.\"id\"::text) || ':' || c.\"id\"::text END, CASE WHEN c.\"employeeId\" IS NULL THEN 'n' ELSE 'v' || length(c.\"employeeId\"::text) || ':' || c.\"employeeId\"::text END, CASE WHEN c.\"stageId\" IS NULL THEN 'n' ELSE 'v' || length(c.\"stageId\"::text) || ':' || c.\"stageId\"::text END), 'UTF8')), 'hex') AS h, c.\"employeeId\"::text AS k, true AS nt\n    FROM public.\"employee_stage_approvals\" c\n   WHERE c.\"employeeId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.\"employees\" r WHERE r.\"id\" = c.\"employeeId\")) v",
+   "expect": "exception-set"
+  },
+  {
+   "id": "R1-094/orphan-set/employee_workflow_assignments(employeeId)",
+   "operation": "R1-094",
+   "kind": "orphan-set",
+   "table": "employee_workflow_assignments",
+   "columns": [
+    "employeeId"
+   ],
+   "exception": "employee_workflow_assignments_employeeId_fkey",
+   "maxRows": 3,
+   "maxMissingKeys": 3,
+   "description": "employee_workflow_assignments(employeeId) → employees: approved historical exception F-1 — rows, distinct missing references, rows without tenant and the digest of the exact violating rows (no identifier)",
+   "sql": "SELECT jsonb_build_object('rows', count(*)::bigint, 'missingKeys', count(DISTINCT v.k)::bigint, 'rowsWithoutTenant', (count(*) FILTER (WHERE v.nt))::bigint,\n            'setDigest', encode(sha256(convert_to(coalesce(string_agg(v.h, ',' ORDER BY v.h COLLATE \"C\"), ''), 'UTF8')), 'hex')) AS n\n       FROM (SELECT encode(sha256(convert_to(concat_ws('|', 'tempworks:fk-exception:v1', 'employee_workflow_assignments_employeeId_fkey', CASE WHEN c.\"id\" IS NULL THEN 'n' ELSE 'v' || length(c.\"id\"::text) || ':' || c.\"id\"::text END, CASE WHEN c.\"employeeId\" IS NULL THEN 'n' ELSE 'v' || length(c.\"employeeId\"::text) || ':' || c.\"employeeId\"::text END, CASE WHEN c.\"tenantId\" IS NULL THEN 'n' ELSE 'v' || length(c.\"tenantId\"::text) || ':' || c.\"tenantId\"::text END), 'UTF8')), 'hex') AS h, c.\"employeeId\"::text AS k, (c.\"tenantId\" IS NULL) AS nt\n    FROM public.\"employee_workflow_assignments\" c\n   WHERE c.\"employeeId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.\"employees\" r WHERE r.\"id\" = c.\"employeeId\")) v",
+   "expect": "exception-set"
+  },
+  {
+   "id": "R1-097/orphan-set/employment_contracts(documentId)",
+   "operation": "R1-097",
+   "kind": "orphan-set",
+   "table": "employment_contracts",
+   "columns": [
+    "documentId"
+   ],
+   "exception": "employment_contracts_documentId_fkey",
+   "maxRows": 1,
+   "maxMissingKeys": 1,
+   "description": "employment_contracts(documentId) → documents: approved historical exception F-1 — rows, distinct missing references, rows without tenant and the digest of the exact violating rows (no identifier)",
+   "sql": "SELECT jsonb_build_object('rows', count(*)::bigint, 'missingKeys', count(DISTINCT v.k)::bigint, 'rowsWithoutTenant', (count(*) FILTER (WHERE v.nt))::bigint,\n            'setDigest', encode(sha256(convert_to(coalesce(string_agg(v.h, ',' ORDER BY v.h COLLATE \"C\"), ''), 'UTF8')), 'hex')) AS n\n       FROM (SELECT encode(sha256(convert_to(concat_ws('|', 'tempworks:fk-exception:v1', 'employment_contracts_documentId_fkey', CASE WHEN c.\"id\" IS NULL THEN 'n' ELSE 'v' || length(c.\"id\"::text) || ':' || c.\"id\"::text END, CASE WHEN c.\"documentId\" IS NULL THEN 'n' ELSE 'v' || length(c.\"documentId\"::text) || ':' || c.\"documentId\"::text END, CASE WHEN c.\"tenantId\" IS NULL THEN 'n' ELSE 'v' || length(c.\"tenantId\"::text) || ':' || c.\"tenantId\"::text END, CASE WHEN c.\"employeeId\" IS NULL THEN 'n' ELSE 'v' || length(c.\"employeeId\"::text) || ':' || c.\"employeeId\"::text END), 'UTF8')), 'hex') AS h, c.\"documentId\"::text AS k, (c.\"tenantId\" IS NULL) AS nt\n    FROM public.\"employment_contracts\" c\n   WHERE c.\"documentId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.\"documents\" r WHERE r.\"id\" = c.\"documentId\")) v",
+   "expect": "exception-set"
+  },
+  {
+   "id": "R1-098/orphan-set/employment_contracts(employeeId)",
+   "operation": "R1-098",
+   "kind": "orphan-set",
+   "table": "employment_contracts",
+   "columns": [
+    "employeeId"
+   ],
+   "exception": "employment_contracts_employeeId_fkey",
+   "maxRows": 1,
+   "maxMissingKeys": 1,
+   "description": "employment_contracts(employeeId) → employees: approved historical exception F-1 — rows, distinct missing references, rows without tenant and the digest of the exact violating rows (no identifier)",
+   "sql": "SELECT jsonb_build_object('rows', count(*)::bigint, 'missingKeys', count(DISTINCT v.k)::bigint, 'rowsWithoutTenant', (count(*) FILTER (WHERE v.nt))::bigint,\n            'setDigest', encode(sha256(convert_to(coalesce(string_agg(v.h, ',' ORDER BY v.h COLLATE \"C\"), ''), 'UTF8')), 'hex')) AS n\n       FROM (SELECT encode(sha256(convert_to(concat_ws('|', 'tempworks:fk-exception:v1', 'employment_contracts_employeeId_fkey', CASE WHEN c.\"id\" IS NULL THEN 'n' ELSE 'v' || length(c.\"id\"::text) || ':' || c.\"id\"::text END, CASE WHEN c.\"employeeId\" IS NULL THEN 'n' ELSE 'v' || length(c.\"employeeId\"::text) || ':' || c.\"employeeId\"::text END, CASE WHEN c.\"tenantId\" IS NULL THEN 'n' ELSE 'v' || length(c.\"tenantId\"::text) || ':' || c.\"tenantId\"::text END), 'UTF8')), 'hex') AS h, c.\"employeeId\"::text AS k, (c.\"tenantId\" IS NULL) AS nt\n    FROM public.\"employment_contracts\" c\n   WHERE c.\"employeeId\" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.\"employees\" r WHERE r.\"id\" = c.\"employeeId\")) v",
+   "expect": "exception-set"
   }
  ],
  "operations": [
@@ -5368,7 +5473,18 @@
    "phase": 6,
    "statements": [
     "ALTER TABLE \"attendance_records\" ADD CONSTRAINT \"attendance_records_employeeId_fkey\" FOREIGN KEY (\"employeeId\") REFERENCES employees(id) ON UPDATE CASCADE ON DELETE CASCADE"
-   ]
+   ],
+   "exception": {
+    "constraint": "attendance_records_employeeId_fkey",
+    "approval": "F-1",
+    "maxRows": 152,
+    "maxMissingKeys": 5,
+    "definitionSha256": "9621c910a347cf8ced16075398bbc852d9ed7893b711017f52a4338b7fdedb6c",
+    "notValidStatements": [
+     "ALTER TABLE \"attendance_records\" ADD CONSTRAINT \"attendance_records_employeeId_fkey\" FOREIGN KEY (\"employeeId\") REFERENCES employees(id) ON UPDATE CASCADE ON DELETE CASCADE NOT VALID"
+    ],
+    "note": "Applied instead of `statements` only when the approved plan reports violating rows for this constraint; the constraint then stays NOT VALID with an exception record (doc 100)."
+   }
   },
   {
    "id": "R1-075",
@@ -5476,7 +5592,18 @@
    "phase": 6,
    "statements": [
     "ALTER TABLE \"candidate_workflow_assignments\" ADD CONSTRAINT \"candidate_workflow_assignments_candidateId_fkey\" FOREIGN KEY (\"candidateId\") REFERENCES applicants(id) ON UPDATE CASCADE ON DELETE CASCADE"
-   ]
+   ],
+   "exception": {
+    "constraint": "candidate_workflow_assignments_candidateId_fkey",
+    "approval": "F-1",
+    "maxRows": 4,
+    "maxMissingKeys": 4,
+    "definitionSha256": "2be8a3c9f568ccf9aa89b9aa0c98b9fd2f216c3a7237d8286c11d3001d15d706",
+    "notValidStatements": [
+     "ALTER TABLE \"candidate_workflow_assignments\" ADD CONSTRAINT \"candidate_workflow_assignments_candidateId_fkey\" FOREIGN KEY (\"candidateId\") REFERENCES applicants(id) ON UPDATE CASCADE ON DELETE CASCADE NOT VALID"
+    ],
+    "note": "Applied instead of `statements` only when the approved plan reports violating rows for this constraint; the constraint then stays NOT VALID with an exception record (doc 100)."
+   }
   },
   {
    "id": "R1-084",
@@ -5525,7 +5652,18 @@
    "phase": 6,
    "statements": [
     "ALTER TABLE \"employee_stage_approvals\" ADD CONSTRAINT \"employee_stage_approvals_employeeId_fkey\" FOREIGN KEY (\"employeeId\") REFERENCES employees(id) ON UPDATE CASCADE ON DELETE CASCADE"
-   ]
+   ],
+   "exception": {
+    "constraint": "employee_stage_approvals_employeeId_fkey",
+    "approval": "F-1",
+    "maxRows": 6,
+    "maxMissingKeys": 5,
+    "definitionSha256": "9621c910a347cf8ced16075398bbc852d9ed7893b711017f52a4338b7fdedb6c",
+    "notValidStatements": [
+     "ALTER TABLE \"employee_stage_approvals\" ADD CONSTRAINT \"employee_stage_approvals_employeeId_fkey\" FOREIGN KEY (\"employeeId\") REFERENCES employees(id) ON UPDATE CASCADE ON DELETE CASCADE NOT VALID"
+    ],
+    "note": "Applied instead of `statements` only when the approved plan reports violating rows for this constraint; the constraint then stays NOT VALID with an exception record (doc 100)."
+   }
   },
   {
    "id": "R1-088",
@@ -5612,7 +5750,18 @@
    "phase": 6,
    "statements": [
     "ALTER TABLE \"employee_workflow_assignments\" ADD CONSTRAINT \"employee_workflow_assignments_employeeId_fkey\" FOREIGN KEY (\"employeeId\") REFERENCES employees(id) ON UPDATE CASCADE ON DELETE CASCADE"
-   ]
+   ],
+   "exception": {
+    "constraint": "employee_workflow_assignments_employeeId_fkey",
+    "approval": "F-1",
+    "maxRows": 3,
+    "maxMissingKeys": 3,
+    "definitionSha256": "9621c910a347cf8ced16075398bbc852d9ed7893b711017f52a4338b7fdedb6c",
+    "notValidStatements": [
+     "ALTER TABLE \"employee_workflow_assignments\" ADD CONSTRAINT \"employee_workflow_assignments_employeeId_fkey\" FOREIGN KEY (\"employeeId\") REFERENCES employees(id) ON UPDATE CASCADE ON DELETE CASCADE NOT VALID"
+    ],
+    "note": "Applied instead of `statements` only when the approved plan reports violating rows for this constraint; the constraint then stays NOT VALID with an exception record (doc 100)."
+   }
   },
   {
    "id": "R1-095",
@@ -5648,7 +5797,18 @@
    "phase": 6,
    "statements": [
     "ALTER TABLE \"employment_contracts\" ADD CONSTRAINT \"employment_contracts_documentId_fkey\" FOREIGN KEY (\"documentId\") REFERENCES documents(id) ON UPDATE CASCADE ON DELETE SET NULL"
-   ]
+   ],
+   "exception": {
+    "constraint": "employment_contracts_documentId_fkey",
+    "approval": "F-1",
+    "maxRows": 1,
+    "maxMissingKeys": 1,
+    "definitionSha256": "7891b061472aa0cf34e5494d11d8d0789a8df1f6394eb876c4be9e7e1bb15f12",
+    "notValidStatements": [
+     "ALTER TABLE \"employment_contracts\" ADD CONSTRAINT \"employment_contracts_documentId_fkey\" FOREIGN KEY (\"documentId\") REFERENCES documents(id) ON UPDATE CASCADE ON DELETE SET NULL NOT VALID"
+    ],
+    "note": "Applied instead of `statements` only when the approved plan reports violating rows for this constraint; the constraint then stays NOT VALID with an exception record (doc 100)."
+   }
   },
   {
    "id": "R1-098",
@@ -5660,7 +5820,18 @@
    "phase": 6,
    "statements": [
     "ALTER TABLE \"employment_contracts\" ADD CONSTRAINT \"employment_contracts_employeeId_fkey\" FOREIGN KEY (\"employeeId\") REFERENCES employees(id) ON UPDATE CASCADE ON DELETE RESTRICT"
-   ]
+   ],
+   "exception": {
+    "constraint": "employment_contracts_employeeId_fkey",
+    "approval": "F-1",
+    "maxRows": 1,
+    "maxMissingKeys": 1,
+    "definitionSha256": "b225f2ed94422db009b225bfcfa7c35a747c970bf86da232a2e5dc5bfa1ac8b1",
+    "notValidStatements": [
+     "ALTER TABLE \"employment_contracts\" ADD CONSTRAINT \"employment_contracts_employeeId_fkey\" FOREIGN KEY (\"employeeId\") REFERENCES employees(id) ON UPDATE CASCADE ON DELETE RESTRICT NOT VALID"
+    ],
+    "note": "Applied instead of `statements` only when the approved plan reports violating rows for this constraint; the constraint then stays NOT VALID with an exception record (doc 100)."
+   }
   },
   {
    "id": "R1-099",

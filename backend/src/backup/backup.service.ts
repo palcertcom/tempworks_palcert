@@ -1055,13 +1055,20 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  /**
+   * Clean Data Restore: empties every table the data-only restore refills. Doc 100 (F-11):
+   * this includes the reconciliation history (tempworks_reconciliation: runs, precision
+   * archive, foreign-key exception records). Left out, the archive (no primary key) was
+   * appended to — duplicated — and the restored database no longer matched its backup.
+   */
   private async truncateAllTables(): Promise<void> {
-    const tables = await this.prisma.$queryRaw<{ tablename: string }[]>`
-      SELECT tablename FROM pg_tables
-      WHERE schemaname = 'public' AND tablename != 'system_backups'
-      ORDER BY tablename`;
+    const tables = await this.prisma.$queryRaw<{ schemaname: string; tablename: string }[]>`
+      SELECT schemaname, tablename FROM pg_tables
+      WHERE (schemaname = 'public' AND tablename != 'system_backups')
+         OR schemaname = 'tempworks_reconciliation'
+      ORDER BY schemaname, tablename`;
     if (tables.length === 0) return;
-    const list = tables.map((t) => `"${t.tablename}"`).join(', ');
+    const list = tables.map((t) => `"${t.schemaname}"."${t.tablename}"`).join(', ');
     await this.prisma.$executeRawUnsafe(`TRUNCATE TABLE ${list} RESTART IDENTITY CASCADE`);
   }
 

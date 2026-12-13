@@ -96,9 +96,9 @@ export const PACK = [
       const cat = await ctx.tx('catalog', [], () => readCatalog(ctx.c));
       if (cat.status !== 'OK') return { status: cat.status, out: { part: partSummary(cat) } };
       const live = cat.value; const base = baselineCatalog();
-      const { canonicalCheck, checkSchemaReadiness } = readinessModule();
+      const { canonicalCheck, checkSchemaReadiness, loadReleaseFiles } = readinessModule();
       const diffs = diffCatalogs(base, live).filter((d) => !(typeof d.a === 'string' && typeof d.b === 'string' && d.a.startsWith('c:') && d.b.startsWith('c:') && canonicalCheck(d.a) === canonicalCheck(d.b)));
-      const ready = await ctx.tx('readiness', [], () => { const m = manifest(); return checkSchemaReadiness(ctx.c, m, require(join(RELEASE_DIR, 'expected-schema.json'))); });
+      const ready = await ctx.tx('readiness', [], () => { const m = manifest(); return checkSchemaReadiness(ctx.c, m, require(join(RELEASE_DIR, 'expected-schema.json')), loadReleaseFiles(RELEASE_DIR).fkExceptions); });
       const byCode = {};
       if (ready.status === 'OK') for (const f of ready.value.failures) byCode[f.code] = (byCode[f.code] ?? 0) + 1;
       return {
@@ -107,7 +107,7 @@ export const PACK = [
           catalogSha256: catalogHash(live), tables: Object.keys(live.tables).length, baselineTables: Object.keys(base.tables).length,
           matchesBaseline: diffs.length === 0, baselineDifferences: diffs.length,
           baselineDifferencePaths: diffs.slice(0, 80).map((d) => ({ path: d.path, kind: d.a === null ? 'ONLY_IN_DATABASE' : d.b === null ? 'MISSING_IN_DATABASE' : 'DIFFERENT' })),
-          releaseReadiness: ready.status === 'OK' ? { ready: ready.value.ready, failuresByCode: byCode, notes: ready.value.notes } : partSummary(ready),
+          releaseReadiness: ready.status === 'OK' ? { ready: ready.value.ready, fullyValidated: ready.value.fullyValidated, validationPending: ready.value.validationPending.map((p) => ({ constraint: p.constraint, liveRows: p.liveRows, recordedRows: p.recordedRows })), failuresByCode: byCode, notes: ready.value.notes } : partSummary(ready),
         },
         raw: { catalog: live, diffs, readiness: ready.value ?? null },
       };

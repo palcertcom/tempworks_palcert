@@ -34,7 +34,8 @@ export async function readCatalog(c, { exclude = ['_prisma_migrations'] } = {}) 
     const trg = await q(`SELECT tgname, pg_get_triggerdef(oid) AS def FROM pg_trigger WHERE tgrelid = ('public.' || quote_ident($1))::regclass AND NOT tgisinternal ORDER BY 1`, [t.relname]);
     cat.tables[t.relname] = {
       columns: Object.fromEntries(cols.map((x) => [x.attname, `${x.type}${x.attnotnull ? ' NOT NULL' : ''}${x.def !== null ? ` DEFAULT ${x.def}` : ''}${x.attidentity ? ` IDENTITY(${x.attidentity})` : ''}`])),
-      constraints: Object.fromEntries(cons.map((x) => [x.conname, `${x.contype}:${x.def}${x.convalidated ? '' : ' NOT VALID'}`])),
+      // pg_get_constraintdef already ends in " NOT VALID" when unvalidated: never doubled (doc 100).
+      constraints: Object.fromEntries(cons.map((x) => [x.conname, `${x.contype}:${x.def}${x.convalidated || / NOT VALID$/.test(x.def) ? '' : ' NOT VALID'}`])),
       indexes: Object.fromEntries(idx.map((x) => [x.name, `${x.def.replace(/ ON public\./, ' ON ')}${x.indisvalid ? '' : ' INVALID'}`])),
       triggers: Object.fromEntries(trg.map((x) => [x.tgname, x.def])),
       rls: `${t.relrowsecurity ? 'enabled' : 'off'}${t.relforcerowsecurity ? '+forced' : ''}`,

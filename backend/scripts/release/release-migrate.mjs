@@ -23,6 +23,13 @@
 //   verify    read-only: every release migration verified against its
 //             expected catalog; full readiness against expected-schema.json
 //
+// Pending validation (doc 100, F-9): readiness can be ready while approved
+// historical foreign-key exceptions are still NOT VALID. The outcome is then
+// OK_PENDING_VALIDATION — never OK — and only when the operator acknowledges
+// the actual count with --expect-pending-validation=<n>; otherwise the run is
+// refused (UNEXPECTED_PENDING_VALIDATION). A count given while nothing is
+// pending is refused as well. There is no other way to accept it.
+//
 // Refusals (exit 1, evidence written): not --local-only; NODE_ENV=production;
 // non-loopback host; a database name that is not a disposable local name
 // (p<N>_val_*, tw_local_*) or exactly --allow-db (never containing "prod");
@@ -152,6 +159,21 @@ async function installBaseline(url, database, step) {
   } finally { await c.end().catch(() => {}); }
 }
 
+/** Readiness evidence step: failures, and the pending validations (never reported as validated). */
+function readinessStep(rd) {
+  return { ok: rd.ready, fullyValidated: rd.fullyValidated, failures: rd.failures.slice(0, 50), failureCount: rd.failures.length,
+    validationPending: rd.validationPending.map((p) => ({ constraint: p.constraint, table: p.table, validated: false, approval: p.approval, recordedRows: p.recordedRows, liveRows: p.liveRows, recordedMissingParents: p.recordedMissingKeys, liveMissingParents: p.liveMissingKeys, liveRowsWithoutTenant: p.liveRowsWithoutTenant, setDigest: p.setDigest, planSha256: p.planSha256, modifiableByCurrentRole: p.modifiableByCurrentRole })) };
+}
+/** OK only when fully validated and nothing was acknowledged; OK_PENDING_VALIDATION only with the exact acknowledged count. */
+function pendingOutcome(rd, expected) {
+  const n = rd.validationPending.length;
+  const ack = expected === undefined || expected === null || expected === '' ? null : Number(expected);
+  if (ack !== null && !(Number.isInteger(ack) && ack >= 0)) throw new Refusal('UNEXPECTED_PENDING_VALIDATION', { note: '--expect-pending-validation must be a whole number' });
+  if (n === 0 && (ack === null || ack === 0)) return 'OK';
+  if (n > 0 && ack === n) return 'OK_PENDING_VALIDATION';
+  throw new Refusal('UNEXPECTED_PENDING_VALIDATION', { pending: n, acknowledged: ack, constraints: rd.validationPending.map((p) => p.constraint), note: n ? 'pass --expect-pending-validation=<the pending count> after reviewing the pending constraints' : 'nothing is pending; do not pass a count' });
+}
+
 export async function run(o) {
   const ev = { tool: 'release-migrate', version: 1, command: o.command, startedAt: new Date().toISOString(), steps: [], outcome: null };
   const step = (name, data) => ev.steps.push({ step: name, at: new Date().toISOString(), ...data });
@@ -190,11 +212,17 @@ export async function run(o) {
       step('VERIFY', { ok: v.outcome === 'OK', results: (v.results ?? []).map((r) => ({ name: r.name, outcome: r.outcome })), refusal: v.refusal ?? null });
       const { checkReadiness } = await import('./lib/readiness-check.mjs');
       const rd = await checkReadiness(lockConn);
-      step('READINESS', { ok: rd.ready, failures: rd.failures.slice(0, 50), failureCount: rd.failures.length });
-      ev.outcome = o.command === 'status' ? 'OK' : (v.outcome === 'OK' && rd.ready ? 'OK' : 'NOT_READY');
+      step('READINESS', readinessStep(rd));
+      if (o.command === 'status') { ev.outcome = 'OK'; return ev; }
+      ev.outcome = v.outcome === 'OK' && rd.ready ? pendingOutcome(rd, o.expectPendingValidation) : 'NOT_READY';
       return ev;
     }
 
+    // install / upgrade: the acknowledged pending-validation count (doc 100, F-9) is
+    // checked BEFORE anything is applied: a missing or wrong count refuses with no change.
+    const unvalidated = (await lockConn.query(`SELECT x.conname FROM pg_constraint x JOIN pg_class t ON t.oid = x.conrelid WHERE t.relnamespace = 'public'::regnamespace AND NOT x.convalidated ORDER BY 1`)).rows.map((r) => r.conname);
+    pendingOutcome({ validationPending: unvalidated.map((constraint) => ({ constraint })) }, o.expectPendingValidation);
+    step('PENDING_VALIDATION_PREFLIGHT', { ok: true, unvalidatedConstraints: unvalidated.length, acknowledged: o.expectPendingValidation ?? null });
     // install / upgrade: plan, then apply in the approved order.
     if (!pending.length) { step('APPLY', { ok: true, note: 'nothing pending' }); }
     else {
@@ -207,9 +235,9 @@ export async function run(o) {
     if (notApplied.length || after.problems.length) throw new Refusal('RECONCILE_FAILED', { notApplied, problems: after.problems });
     const { checkReadiness } = await import('./lib/readiness-check.mjs');
     const rd = await checkReadiness(lockConn);
-    step('READINESS', { ok: rd.ready, failures: rd.failures.slice(0, 50), failureCount: rd.failures.length });
+    step('READINESS', readinessStep(rd));
     if (!rd.ready) throw new Refusal('NOT_READY_AFTER_MIGRATION', { failures: rd.failures.slice(0, 20) });
-    ev.outcome = 'OK';
+    ev.outcome = pendingOutcome(rd, o.expectPendingValidation);
   } catch (e) {
     ev.outcome = 'REFUSED';
     ev.refusal = e instanceof Refusal ? { code: e.code, detail: e.detail } : { code: 'INTERNAL_ERROR', detail: { message: String(e?.message ?? e).slice(0, 400) } };
@@ -228,10 +256,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const [command] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
   const arg = (n) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3);
   if (!['status', 'install', 'upgrade', 'verify'].includes(command) || !arg('db')) {
-    console.error('usage: release-migrate.mjs (status|install|upgrade|verify) --db=<loopback url> --local-only --release-sha=<commit> [--allow-db=<name>] [--evidence=<file>]');
+    console.error('usage: release-migrate.mjs (status|install|upgrade|verify) --db=<loopback url> --local-only --release-sha=<commit> [--allow-db=<name>] [--expect-pending-validation=<n>] [--evidence=<file>]');
     process.exit(2);
   }
-  const ev = await run({ command, url: arg('db'), localOnly: process.argv.includes('--local-only'), releaseSha: arg('release-sha'), allowDb: arg('allow-db'), evidencePath: arg('evidence') });
-  console.log(JSON.stringify({ outcome: ev.outcome, refusal: ev.refusal ?? null, pending: ev.pending ?? null, steps: ev.steps.map((s) => `${s.step}:${s.ok === false ? 'FAIL' : 'ok'}`) }, null, 2));
-  process.exitCode = ev.outcome === 'OK' ? 0 : 1;
+  const ev = await run({ command, url: arg('db'), localOnly: process.argv.includes('--local-only'), releaseSha: arg('release-sha'), allowDb: arg('allow-db'), expectPendingValidation: arg('expect-pending-validation'), evidencePath: arg('evidence') });
+  const rd = ev.steps.find((s) => s.step === 'READINESS');
+  console.log(JSON.stringify({ outcome: ev.outcome, refusal: ev.refusal ?? null, pending: ev.pending ?? null, fullyValidated: rd?.fullyValidated ?? null, validationPending: (rd?.validationPending ?? []).map((p) => `${p.constraint} (${p.liveRows}/${p.recordedRows} recorded rows, not validated)`), steps: ev.steps.map((s) => `${s.step}:${s.ok === false ? 'FAIL' : 'ok'}`) }, null, 2));
+  process.exitCode = ev.outcome === 'OK' || ev.outcome === 'OK_PENDING_VALIDATION' ? 0 : 1;
 }

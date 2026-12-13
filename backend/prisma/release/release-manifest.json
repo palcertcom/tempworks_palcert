@@ -148,5 +148,9 @@
       "checksum": "f4d61a28e83f102dfa8830add868caaec4e38578c6487437a441e58625403c26"
     }
   ],
-  "expectedSchemaFile": "expected-schema.json"
+  "expectedSchemaFile": "expected-schema.json",
+  "fkValidationExceptions": {
+    "file": "fk-validation-exceptions.json",
+    "sha256": "4cfefe375227f5c789d6d7d501e4c284d8e025aaa119e27a1468e43550865c3b"
+  }
 }

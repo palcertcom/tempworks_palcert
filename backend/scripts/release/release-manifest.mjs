@@ -82,6 +82,9 @@ export function buildManifest() {
     historical: HISTORICAL_MIGRATIONS.map((name, i) => ({ order: i + 1, name, checksum: migrationChecksum(name) })),
     release: RELEASE_MIGRATIONS.map((name, i) => ({ order: i + 1, name, checksum: migrationChecksum(name) })),
     expectedSchemaFile: 'expected-schema.json',
+    // Doc 100 (F-1): the approved historical foreign-key exceptions. Readiness accepts a
+    // NOT VALID foreign key only when this file matches the approved checksum.
+    fkValidationExceptions: { file: 'fk-validation-exceptions.json', sha256: sha256(readFileSync(join(BACKEND, 'prisma', 'release', 'fk-validation-exceptions.json'))) },
   };
 }
 
@@ -92,6 +95,7 @@ export function verifyManifest() {
   const now = buildManifest();
   const out = [];
   if (JSON.stringify(committed.baseline) !== JSON.stringify(now.baseline)) out.push({ problem: 'BASELINE_FILES_DIFFER' });
+  if (JSON.stringify(committed.fkValidationExceptions ?? null) !== JSON.stringify(now.fkValidationExceptions)) out.push({ problem: 'FK_VALIDATION_EXCEPTIONS_DIFFER' });
   for (const kind of ['historical', 'release']) {
     if (committed[kind].length !== now[kind].length) out.push({ problem: `${kind.toUpperCase()}_LIST_DIFFERS` });
     for (const m of now[kind]) {

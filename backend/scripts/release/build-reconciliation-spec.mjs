@@ -30,13 +30,44 @@ import { readCatalog } from './lib/catalog.mjs';
 import { schemaDiff, parseColumn, parseForeignKey, indexColumns, unquote, qi, ql, sha256, TIMESTAMP_TYPES, withTimeZone } from './lib/reconciliation.mjs';
 import { BACKEND } from './release-manifest.mjs';
 import { checkEnvironmentStatic } from '../saas/migrate/guarded-executor.mjs';
+import { readinessModule } from './lib/readiness-check.mjs';
 
 const require = createRequire(join(BACKEND, 'package.json'));
 const { Client } = require('pg');
 const BASELINE_FILE = 'prisma/release/baseline/original-import-catalog.json';
+export const EXCEPTIONS_FILE = 'prisma/release/fk-validation-exceptions.json';
 export const ARCHIVE_SCHEMA = 'tempworks_reconciliation';
 
-export function buildSpec({ observed, baseline, dumpSha256, baselineSha256, serverVersion = null, id = 'production-r1' }) {
+/**
+ * Doc 100 (F-1): the approved historical foreign-key exceptions. For each one,
+ * the ADD_FOREIGN_KEY operation carries the alternative NOT VALID statement and
+ * its orphan check is reported (bounded by the approved maxima) instead of
+ * blocking; an `orphan-set` check reports the counts and the set digest of the
+ * exact violating rows, which enter planSha256. Every other check is unchanged.
+ */
+function applyExceptions(ops, checks, exceptions, expected, baseline) {
+  if (!exceptions) return;
+  const R = readinessModule();
+  const p = R.fkExceptionsFileProblem(exceptions, expected);
+  if (p) throw new Error(`fk-validation-exceptions.json: ${p}`);
+  for (const e of exceptions.exceptions) {
+    const k = checks.find((x) => x.id === e.check);
+    const o = k && ops.find((x) => x.id === k.operation);
+    if (!k || k.kind !== 'orphans' || !o || o.kind !== 'ADD_FOREIGN_KEY' || o.table !== e.table || o.object !== e.constraint) throw new Error(`exception ${e.constraint}: check ${e.check} is not the orphan check of its ADD_FOREIGN_KEY operation`);
+    const def = `f:${o.after}`;
+    if (def !== expected.tables[e.table].constraints[e.constraint] || def !== baseline.tables[e.table].constraints[e.constraint]) throw new Error(`exception ${e.constraint}: definition differs between spec, baseline and expected catalog`);
+    if (o.statements.length !== 1 || o.statements[0] !== `ALTER TABLE ${qi(e.table)} ADD CONSTRAINT ${qi(e.constraint)} ${o.after}`) throw new Error(`exception ${e.constraint}: unexpected statement`);
+    k.expect = 'exception'; k.exception = e.constraint; k.maxRows = e.maxRows;
+    o.exception = { constraint: e.constraint, approval: exceptions.approval.reference, maxRows: e.maxRows, maxMissingKeys: e.maxMissingKeys, definitionSha256: R.sha256hex(def),
+      notValidStatements: [`${o.statements[0]} NOT VALID`],
+      note: 'Applied instead of `statements` only when the approved plan reports violating rows for this constraint; the constraint then stays NOT VALID with an exception record (doc 100).' };
+    checks.push({ id: `${o.id}/orphan-set/${e.table}(${e.column})`, operation: o.id, kind: 'orphan-set', table: e.table, columns: [e.column], exception: e.constraint, maxRows: e.maxRows, maxMissingKeys: e.maxMissingKeys,
+      description: `${e.table}(${e.column}) → ${e.refTable}: approved historical exception ${exceptions.approval.reference} — rows, distinct missing references, rows without tenant and the digest of the exact violating rows (no identifier)`,
+      sql: R.fkViolationSummarySql(e), expect: 'exception-set' });
+  }
+}
+
+export function buildSpec({ observed, baseline, dumpSha256, baselineSha256, serverVersion = null, id = 'production-r1', exceptions = null, exceptionsSha256 = null, expected = null }) {
   const diffs = schemaDiff(observed, baseline);
   const byPath = new Map(diffs.map((d) => [d.path, d]));
   const consumed = new Map(); // path → op id
@@ -234,6 +265,7 @@ export function buildSpec({ observed, baseline, dumpSha256, baselineSha256, serv
     retained.push({ path: d.path, observed: d.a, afterPath: renamedExtras.get(d.path) ?? d.path });
   }
   for (const o of ops) if (!o.statements?.length) throw new Error(`op without statements ${o.id}`);
+  applyExceptions(ops, checks, exceptions, expected, baseline);
   const dupIds = checks.map((k) => k.id).filter((id, i, a) => a.indexOf(id) !== i);
   if (dupIds.length) throw new Error(`duplicate check ids: ${[...new Set(dupIds)].join(', ')}`);
 
@@ -245,6 +277,7 @@ export function buildSpec({ observed, baseline, dumpSha256, baselineSha256, serv
       `CREATE SCHEMA ${qi(ARCHIVE_SCHEMA)}`,
       `CREATE TABLE ${qi(ARCHIVE_SCHEMA)}.r1_runs (spec_sha256 text NOT NULL, plan_sha256 text PRIMARY KEY, release_sha text, applied_at timestamptz NOT NULL DEFAULT now(), evidence jsonb NOT NULL)`,
       `CREATE TABLE ${qi(ARCHIVE_SCHEMA)}.r1_precision_archive (operation text NOT NULL, table_name text NOT NULL, column_name text NOT NULL, row_key jsonb NOT NULL, original_timestamptz timestamptz, original_timestamp timestamp, CHECK ((original_timestamptz IS NULL) <> (original_timestamp IS NULL)))`,
+      ...(exceptions ? [`CREATE TABLE ${qi(ARCHIVE_SCHEMA)}.r1_fk_exceptions (constraint_name text NOT NULL, table_name text NOT NULL, plan_sha256 text NOT NULL REFERENCES ${qi(ARCHIVE_SCHEMA)}.r1_runs (plan_sha256) DEFERRABLE INITIALLY DEFERRED, record jsonb NOT NULL, record_sha256 text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), resolved_at timestamptz, resolution jsonb, PRIMARY KEY (constraint_name, record_sha256))`] : []),
     ],
     inserts: archiveInserts,
   };
@@ -252,7 +285,8 @@ export function buildSpec({ observed, baseline, dumpSha256, baselineSha256, serv
   return {
     kind: 'tempworks-production-schema-reconciliation', version: 1, id,
     purpose: 'Bring a production database that predates the release baseline onto the original-import baseline definitions (doc 99), so that the 14 release migrations run unchanged through release-migrate. Local restored copy only.',
-    source: { observedSchemaDumpSha256: dumpSha256, observedServerVersion: serverVersion, baselineCatalog: BASELINE_FILE, baselineCatalogSha256: baselineSha256, generator: 'backend/scripts/release/build-reconciliation-spec.mjs' },
+    source: { observedSchemaDumpSha256: dumpSha256, observedServerVersion: serverVersion, baselineCatalog: BASELINE_FILE, baselineCatalogSha256: baselineSha256, generator: 'backend/scripts/release/build-reconciliation-spec.mjs',
+      ...(exceptions ? { fkValidationExceptions: EXCEPTIONS_FILE, fkValidationExceptionsSha256: exceptionsSha256 } : {}) },
     rule: 'Every object the baseline defines must exist with the baseline definition; production-only objects are retained unchanged; an object present under another name with the same definition is renamed, never recreated.',
     summary: { differences: diffs.length, reconciled: diffs.length - retained.length, retained: retained.length, operations: ops.length, byKind: counts, checks: checks.length },
     lockTables: [...lock].sort(),
@@ -274,7 +308,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     await c.query('ROLLBACK');
   } finally { await c.end(); }
   const raw = readFileSync(join(BACKEND, BASELINE_FILE), 'utf8');
-  const spec = buildSpec({ observed, baseline: JSON.parse(raw), dumpSha256: dump, baselineSha256: sha256(raw), serverVersion });
+  const exRaw = readFileSync(join(BACKEND, EXCEPTIONS_FILE), 'utf8');
+  const expected = JSON.parse(readFileSync(join(BACKEND, 'prisma', 'release', 'expected-schema.json'), 'utf8'));
+  const spec = buildSpec({ observed, baseline: JSON.parse(raw), dumpSha256: dump, baselineSha256: sha256(raw), serverVersion, exceptions: JSON.parse(exRaw), exceptionsSha256: sha256(exRaw), expected });
   writeFileSync(out, JSON.stringify(spec, null, 1) + '\n');
   console.log(JSON.stringify(spec.summary, null, 1));
 }
