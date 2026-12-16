@@ -545,7 +545,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
     }
     const [rows, total] = await Promise.all([
       (this.prisma as any).systemBackup.findMany({
-        where, skip, take: Number(limit), orderBy: { createdAt: 'desc' },
+        where, skip, take: Number(limit), orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         include: { createdBy: { select: { id: true, firstName: true, lastName: true, email: true } } },
       }),
       (this.prisma as any).systemBackup.count({ where }),

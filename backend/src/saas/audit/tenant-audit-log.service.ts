@@ -158,7 +158,7 @@ export class TenantAuditLogService {
         where,
         skip,
         take: opts.limit ?? 20,
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       }),
       this.prisma.auditLog.count({ where }), // @tenant-reviewed: phase252-audit-log-read-pilot
     ]);

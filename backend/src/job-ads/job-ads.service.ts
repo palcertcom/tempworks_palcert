@@ -172,7 +172,7 @@ export class JobAdsService {
     const [items, total] = await Promise.all([
       this.prisma.jobAd.findMany({ // @tenant-reviewed: phase29-pilot-scope
         where, skip, take: Number(limit),
-        orderBy: { [orderField]: sortOrder },
+        orderBy: [{ [orderField]: sortOrder }, { id: sortOrder }],
         include: {
           createdBy: { select: { id: true, firstName: true, lastName: true } },
           _count: { select: { applicants: true } },
@@ -264,7 +264,7 @@ export class JobAdsService {
     const [items, total] = await Promise.all([
       this.prisma.jobAd.findMany({ // @tenant-reviewed: phase29-pilot-scope
         where, skip, take: Number(limit),
-        orderBy: { [orderField]: sortOrder },
+        orderBy: [{ [orderField]: sortOrder }, { id: sortOrder }],
         select: {
           id: true, title: true, slug: true, category: true,
           city: true, country: true, contractType: true,

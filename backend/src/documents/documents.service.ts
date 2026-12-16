@@ -436,7 +436,7 @@ export class DocumentsService {
     const [items, total] = await Promise.all([
       this.prisma.document.findMany({
         where, skip, take: Number(limit),
-        orderBy: { [orderField]: sortOrder },
+        orderBy: [{ [orderField]: sortOrder }, { id: sortOrder }],
         include: this.docInclude,
       }),
       this.prisma.document.count({ where }),
@@ -683,7 +683,7 @@ export class DocumentsService {
     const [items, total] = await Promise.all([
       this.prisma.document.findMany({
         where, skip, take: Number(limit),
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         include: this.docInclude,
       }),
       this.prisma.document.count({ where }),

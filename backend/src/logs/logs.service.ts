@@ -204,7 +204,7 @@ export class LogsService {
         where,
         skip,
         take: Number(limit),
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         include: {
           user: { select: { id: true, firstName: true, lastName: true, email: true } },
         },

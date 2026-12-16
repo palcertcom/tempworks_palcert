@@ -158,7 +158,7 @@ export class AgenciesService {
     }
     const validSort = ['name', 'country', 'status', 'createdAt'];
     const [items, total] = await Promise.all([
-      this.prisma.agency.findMany({ where, skip, take: Number(limit), orderBy: { [validSort.includes(sortBy) ? sortBy : 'name']: sortOrder }, include: this.include }), // @tenant-reviewed: phase235-pilot-scope
+      this.prisma.agency.findMany({ where, skip, take: Number(limit), orderBy: [{ [validSort.includes(sortBy) ? sortBy : 'name']: sortOrder }, { id: sortOrder }], include: this.include }), // @tenant-reviewed: phase235-pilot-scope
       this.prisma.agency.count({ where }), // @tenant-reviewed: phase235-pilot-scope
     ]);
     return PaginatedResponse.create(items, total, page, limit);
@@ -471,6 +471,9 @@ export class AgenciesService {
         where,
         skip: (Number(page) - 1) * Number(limit),
         take: Number(limit),
+        // Paged: a total order is required (the query had none, so pages
+        // depended on physical row order). Creation order, then id.
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         select: {
           id: true, email: true, firstName: true, lastName: true, status: true,
           // Include the approval state + per-user manager override flags so
@@ -513,6 +516,7 @@ export class AgenciesService {
         where,
         skip: (Number(page) - 1) * Number(limit),
         take: Number(limit),
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], // paged: total order (was none)
         select: { id: true, firstName: true, lastName: true, email: true, status: true, licenseCategory: true },
       }),
       this.prisma.employee.count({ where }), // @tenant-reviewed: phase235-pilot-scope-precheck

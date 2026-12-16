@@ -131,7 +131,7 @@ export class TenantsService {
     if (query.status) where.status = query.status;
 
     const [rows, total] = await Promise.all([
-      (this.prisma as any).tenant.findMany({ where, skip, take: limit, orderBy: { createdAt: 'desc' } }),
+      (this.prisma as any).tenant.findMany({ where, skip, take: limit, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] }),
       (this.prisma as any).tenant.count({ where }),
     ]);
 

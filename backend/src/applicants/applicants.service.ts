@@ -576,7 +576,7 @@ export class ApplicantsService {
     const [items, total] = await Promise.all([
       this.prisma.applicant.findMany({ // @tenant-reviewed: phase228-pilot-scope
         where, skip, take: Number(limit),
-        orderBy: { [orderField]: sortOrder },
+        orderBy: [{ [orderField]: sortOrder }, { id: sortOrder }],
         include: this.include,
       }),
       this.prisma.applicant.count({ where }), // @tenant-reviewed: phase228-pilot-scope
@@ -2236,7 +2236,7 @@ export class ApplicantsService {
           requestedBy: { select: { id: true, firstName: true, lastName: true, email: true } },
           reviewedBy: { select: { id: true, firstName: true, lastName: true } },
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: (Number(page) - 1) * Number(limit),
         take: Number(limit),
       }),

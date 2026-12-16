@@ -151,7 +151,7 @@ export class FinanceService {
     const [items, total] = await Promise.all([
       this.prisma.financialRecord.findMany({ // @tenant-reviewed: phase216-pilot-scope
         where, skip, take: Number(limit),
-        orderBy: { [orderField]: sortOrder },
+        orderBy: [{ [orderField]: sortOrder }, { id: sortOrder }],
         include: this.recordInclude,
       }),
       this.prisma.financialRecord.count({ where }), // @tenant-reviewed: phase216-pilot-scope

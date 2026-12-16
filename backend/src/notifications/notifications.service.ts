@@ -345,10 +345,10 @@ export class NotificationsService {
     // stable within a tier.
     const orderBy: any =
       filters?.sortBy === 'priority'
-        ? [{ priority: sortOrder }, { createdAt: 'desc' }]
+        ? [{ priority: sortOrder }, { createdAt: 'desc' }, { id: 'desc' }]
         : filters?.sortBy === 'category'
-          ? [{ eventType: sortOrder }, { createdAt: 'desc' }]
-          : [{ createdAt: sortOrder }];
+          ? [{ eventType: sortOrder }, { createdAt: 'desc' }, { id: 'desc' }]
+          : [{ createdAt: sortOrder }, { id: sortOrder }];
 
     const [notifications, total] = await Promise.all([
       this.prisma.notification.findMany({ // @tenant-reviewed: phase210-pilot-scope

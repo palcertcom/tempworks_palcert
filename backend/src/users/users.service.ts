@@ -209,7 +209,7 @@ export class UsersService {
         where,
         skip,
         take: Number(limit),
-        orderBy: { [sortBy]: sortOrder },
+        orderBy: [{ [sortBy]: sortOrder }, { id: sortOrder }],
         select: {
           ...this.fullUserSelect,
           role: { select: { id: true, name: true } },

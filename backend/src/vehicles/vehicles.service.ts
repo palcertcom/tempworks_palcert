@@ -181,7 +181,7 @@ export class VehiclesService {
     }
 
     const [vehicles, total] = await Promise.all([
-      this.prisma.vehicle.findMany({ where, skip, take: limit, include: VEHICLE_INCLUDE, orderBy: { createdAt: 'desc' } }), // @tenant-reviewed: phase223-pilot-scope
+      this.prisma.vehicle.findMany({ where, skip, take: limit, include: VEHICLE_INCLUDE, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] }), // @tenant-reviewed: phase223-pilot-scope
       this.prisma.vehicle.count({ where }), // @tenant-reviewed: phase223-pilot-scope
     ]);
 
@@ -713,7 +713,7 @@ export class VehiclesService {
           workshop: { select: { id: true, name: true, address: true, city: true, country: true, phone: true, email: true } },
           spareParts: true,
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       }),
       this.prisma.maintenanceRecord.count({ where }), // @tenant-reviewed: phase223-pilot-scope
     ]);

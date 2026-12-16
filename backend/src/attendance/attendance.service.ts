@@ -490,7 +490,7 @@ export class AttendanceService {
         where,
         skip,
         take: Number(limit),
-        orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
+        orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { id: 'asc' }],
         select: {
           id:              true,
           employeeNumber:  true,

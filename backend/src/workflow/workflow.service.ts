@@ -370,7 +370,7 @@ export class WorkflowService {
         where,
         skip: (Number(page) - 1) * Number(limit),
         take: Number(limit),
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         include: { employee: { select: { id: true, firstName: true, lastName: true, email: true } } },
       }),
       this.prisma.workPermit.count({ where }), // @tenant-reviewed: phase226-pilot-scope
@@ -428,7 +428,7 @@ export class WorkflowService {
     void t;
     const where: any = { ...(entityId ? { entityId } : {}), AND: [await this.visaWhere()] };
     const [items, total] = await Promise.all([
-      this.prisma.visa.findMany({ where, skip: (Number(page) - 1) * Number(limit), take: Number(limit), orderBy: { createdAt: 'desc' } }), // @tenant-reviewed: phase226-pilot-scope
+      this.prisma.visa.findMany({ where, skip: (Number(page) - 1) * Number(limit), take: Number(limit), orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] }), // @tenant-reviewed: phase226-pilot-scope
       this.prisma.visa.count({ where }), // @tenant-reviewed: phase226-pilot-scope
     ]);
     return PaginatedResponse.create(items, total, page, limit);

@@ -147,7 +147,7 @@ export class ComplianceService {
         where,
         skip: (Number(page) - 1) * Number(limit),
         take: Number(limit),
-        orderBy: [{ severity: 'desc' }, { createdAt: 'desc' }],
+        orderBy: [{ severity: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
         include: {
           document: { include: { documentType: true } },
           resolvedBy: { select: { id: true, firstName: true, lastName: true } },
