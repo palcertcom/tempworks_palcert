@@ -337,25 +337,36 @@ These items were recorded as release blockers in `76` §4.3. **Phase 7A-RBAC (20
 | R1 / A-1 … A-13 | The R1 reconciliation (`99`) and the decisions A-1 … A-13 as a migration package | **Not approved** 2026-12-16. Superseded by AO-1. Kept for traceability only. |
 | F-1 … F-11 | Historical orphan handling (`100`) | **Kept where compliant.** F-1 withdrawn from the release path; F-8, F-9 redesigned; F-2 … F-7, F-10, F-11 kept (`102` §8.2) |
 
-**Open: decisions requested by the AO-1A analysis** (`102` §13.2, revision 1 of 2026-12-16 after the product owner's review of `6cf2ef6`; corrections in `102` §15). Each one blocks phase AO-1B or later. AO-D13 … AO-D18 are new in revision 1.
+**Decisions of the product owner on AO-D1 … AO-D18** (review of AO-1A revision 1 at `7ba6f53`, 2026-12-16; applied in `102` revision 2, §13.2; report `103`).
 
-| ID | Question | Recommendation (proposal only) | Blocks | Status / Decision |
+| ID | Subject | Decision (product owner) | Conditions | Applied in |
 |---|---|---|---|---|
-| AO-D1 | Production compatibility baseline. (a) Capture the tier-R baseline (catalog definitions, collation, sequences, function bodies) and the orphan identity fingerprint from the restored local backup with a read-only script. (b) Owners, ACLs, default privileges and roles: the backups are `--no-owner --no-privileges`, so these are **UNVERIFIED**. | (a) yes. (b) Mark UNVERIFIED now; confirm only by a read-only production catalog query under a separate DB-07 authorization before AO-1F. Never use local owners or grants as production evidence. (revision 1) | AO-1B / AO-1F | Open |
-| AO-D2 | How is AO-1 recorded? (a) new rows in `_prisma_migrations`; (b) independent additive table `release_migration_history` | **(b)**: `_prisma_migrations` (13 rows, checksums) and the historical migration files untouched; AO migrations outside `prisma/migrations`; no `migrate deploy` on production (`102` §5.1) (revision 1) | AO-1C | Open |
-| AO-D3 | Accept application-level integrity for the 40 FK-less relationships (+ orphans) and the 12 O3 relationships, with the residual direct-SQL and old-application limitation | accept (revision 1) | AO-1D | Open |
-| AO-D4 | Vehicle notification kinds: (a) `eventCode` + `type = 'COMPLIANCE'`; (b) new table `vehicle_notifications`; (c) new independent ENUM column | **(b)**. (a) rejected: semantic and backward compatibility cannot be shown (`102` §12) (revision 1) | AO-1C | Open |
-| AO-D5 | FKs from new tables to existing tables (`102` §4.4). O2 is **not approved**. | Keep 4 FKs (RESTRICT, parent never hard-deleted: 3 × `tenants`, `profile_notes`); O3 for the other 12 (application integrity, row-owned tenant authorization, `FOR KEY SHARE`, immutable references, snapshots) (revision 1) | AO-1C | Open |
-| AO-D6 | Persist the orphan inventory in a new table, or keep it in release evidence only | evidence only, with the SHA-256 identity fingerprint and the gate check (revision 1) | AO-1B | Open |
-| AO-D7 | `candidate_delete_requests.reviewedById` (production `NO ACTION`): clear on user delete, or refuse with 409 | refuse (409) (revision 1) | AO-1D | Open |
-| AO-D8 | Termination document link | **resolved by design**: new table `employment_contract_termination_links`; nothing added to `employment_contracts` (`102` §4.6). Approve the design. (revision 1) | AO-1C | Open |
-| AO-D9 | Legacy global attendance-lock rows | **keep** the implemented BD-41-B rule: legacy global locks apply to historical orphan records only; fail closed; platform-only management (`102` §9.3, corrected) (revision 1) | AO-1D | Open |
-| AO-D10 | Rollback with locks in the new lock-extension table | **superseded** by AO-D13 and AO-D18; the operational freeze is withdrawn as a control (revision 1) | — | Open |
-| AO-D11 | Index builds on large existing tables | `CONCURRENTLY` for large or hot tables (at least `documents`, `notification_email_outbox`, `financial_records`, `profile_notes`) with the `102` §11.9 recovery (revision 1) | AO-1C | Open |
-| AO-D12 | Production-only tables and columns that `schema.prisma` does not model | model them (revision 1) | AO-1B | Open |
-| AO-D13 | **Policy exception** for the payroll write fence: a new refuse-only function and triggers on `attendance_records`, `documents` (`ATTENDANCE` rows only), `financial_records`, `financial_record_deductions`, `financial_record_attachments` (`102` §9.8). `101` §3 prohibits this unless granted. | grant, limited to exactly those objects, identified by statement hash. Without it no technical rollback protection exists for extension locks. (revision 1) | AO-1C | Open |
-| AO-D14 | Private profile notes (`102` §4.5) | separate new tables; privacy fixed at creation; historical notes never converted (revision 1) | AO-1C | Open |
-| AO-D15 | E-mail deferral: (a) `notBefore` column (early sending after a rollback accepted); (b) staging table `notification_email_deferrals` | **(b)** (revision 1) | AO-1C | Open |
-| AO-D16 | Snapshot content in O3 rows | minimal display snapshot (name, reference number) (revision 1) | AO-1C | Open |
-| AO-D17 | Old start-up "phantom profile-photo" DELETE (S-9) | validation rule in the new application (revision 1) | AO-1D | Open |
-| AO-D18 | Deployment mode at AO-1F | no overlap (stop old, then start new) (revision 1) | AO-1F | Open |
+| AO-D1 | Production compatibility baseline | **Approved with conditions** | Read-only baseline from the restored LOCAL backup, by the operator, in a later authorized phase. Production ownership, ACLs, grants, roles and unavailable metadata remain UNVERIFIED. No production connection. | `102` §0.7, §14 (AO-1B2) |
+| AO-D2 | Recording AO-1 | **Approved: option (b)** | Independent `release_migration_history`. `_prisma_migrations` rows, checksums and files preserved exactly. Never mark unexecuted migrations applied. | `102` §5.1 |
+| AO-D3 | Application-level referential integrity | **Conditionally approved** | Complete write-path coverage, concurrency protection, tenant isolation, transaction safety, documented residual limits. | `102` §4.4.3, §8.3, §17 |
+| AO-D4 | Vehicle notifications | **Approved: option (b)** | `vehicle_notifications`. No ENUM change. No COMPLIANCE misrepresentation. | `102` §12 |
+| AO-D5 | FKs from new tables to existing tables | **Conditionally approved** | O3 preferred; O2 rejected. The 4 retained FKs included in the final comprehensive relationship assessment. No blanket FK approval. | `102` §4.3, §4.4, `102A` F (revision 2: no FK touches an existing table) |
+| AO-D6 | Orphan inventory | **Approved** | Protected release evidence; exact identities; no correction, deletion, reconstruction, reassignment or backfill. | `102` §8.2 |
+| AO-D7 | `candidate_delete_requests.reviewedById` on user delete | **Approved** | Preserve review history; refuse unsafe permanent deletion with 409 and a localized message. | `102` §12 |
+| AO-D8 | Termination document link | **Approved** | `employment_contract_termination_links`; nothing added to or modified in `employment_contracts`; types preserved. | `102` §4.6 |
+| AO-D9 | Legacy global attendance locks | **Approved** | Preserve BD-41-B: legacy global locks apply to historical orphans only; platform-only management; unknown ownership fails closed. | `102` §9.3 |
+| AO-D10 | Rollback with extension locks | **Requires redesign** | Replace with the protected compatibility rollback architecture. | `102` §9.6, §9.7, §16 |
+| AO-D11 | Index builds | **Approved with conditions** | `CONCURRENTLY` for reviewed large tables; approved additive indexes only; failure recovery, ownership verification, retry controls, INVALID detection; never modify or remove a pre-existing index. | `102` §11.9 |
+| AO-D12 | Production-only objects in Prisma | **Approved** | Model accurately (native types, precision, defaults, nullability, physical names); document what Prisma cannot represent. | `102` §7.3 |
+| AO-D13 | Payroll write-fence triggers | **Explicitly rejected** | No trigger exception. No new triggers, rules, policies or other interception mechanisms on existing tables (specifically `attendance_records`, `documents`, `financial_records`, `financial_record_deductions`, `financial_record_attachments`). F1 kept only as a rejected historical alternative; no replacement that silently changes existing database behaviour. | `101` §3.1, `102` §9.9 |
+| AO-D14 | Private profile notes | **Approved with conditions** | Physically separate private-note tables and isolated private attachment storage; privacy at creation; historical notes unchanged; publishing is an explicit authorized operation creating a separate public record; no implicit publication. | `102` §4.5 |
+| AO-D15 | E-mail deferral | **Approved: option (b)** | `notification_email_deferrals`; prevent early delivery during compatibility rollback; preserve outbox definitions and behaviour. | `102` §4.7 |
+| AO-D16 | Snapshots in O3 rows | **Conditionally approved** | Minimum snapshot; field-by-field justification; avoid PII duplication; define authorization, retention and privacy. | `102` §4.4.4 |
+| AO-D17 | Legacy start-up phantom-photo DELETE | **Rejected as proposed** | Do not restrict document names. The compatibility rollback build must eliminate the legacy photo deletion and destructive start-up operations. | `102` §11.8, §16.3 |
+| AO-D18 | Deployment mode | **Approved** | No overlap of incompatible versions during deployment or rollback; technical enforcement and verification mandatory. | `102` §16.4, §16.5 |
+
+**Open: new decisions requested by AO-1A revision 2** (`102` §13.3). None blocks the review of revision 2; each blocks the phase named.
+
+| ID | Question | Recommendation (proposal only) | Blocks | Status |
+|---|---|---|---|---|
+| AO-D19 | Does AO-D13 cover the internal triggers a foreign key installs on an existing table? | yes: no FK touches an existing table (R-FK-1) | AO-1C | Open |
+| AO-D20 | Extension payroll locks (SEC-35 fix) | keep disabled in the AO-1 release; activation only with the `102` §16.8 evidence and explicit acceptance of the residual risk | AO-1G | Open |
+| AO-D21 | Historical stage notes at candidate → employee conversion | by reference, no copy | AO-1D1 | Open |
+| AO-D22 | Security scope of the compatibility rollback build | compatibility patches + the security fixes the CRB needs for its own guarantees (`102` §16.3 P-8) | AO-1D2 | Open |
+| AO-D23 | Immutable, digest-pinned images | CI-built image in a registry, deployed by digest; `deploy_on_push` off; deployment rights limited | AO-1E1 | Open |
+| AO-D24 | Confirmation of UNVERIFIED production facts (application role, ownership, no transaction pooler) | request under a separate DB-07 authorization before AO-1F | AO-1F | Open |

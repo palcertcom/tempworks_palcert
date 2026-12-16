@@ -38,7 +38,7 @@ The existing **production database is authoritative**. The application, `backend
 **Other objects**
 - Change a sequence or identity.
 - Change a trigger, view or function.
-- Add a trigger that changes existing data or behaviour.
+- Add any trigger, rule, policy or other interception mechanism to an existing table (AO-D13 rejected; no exception). A foreign key counts: it installs internal triggers on both tables (`102` §0.8.1).
 - Change a role, a grant or an owner.
 
 **Data**
@@ -59,8 +59,8 @@ The existing **production database is authoritative**. The application, `backend
 - New indexes for new functionality.
 - Constraints on new structures only.
 
-**Foreign keys from new tables to existing tables**
-These need a written compatibility assessment. The key must not block deletions the old application performs, cascade-delete history, modify existing rows or break the old application.
+**Foreign keys**
+Only between two **new** tables, `ON DELETE RESTRICT ON UPDATE RESTRICT`, and only if listed in the relationship inventory (`102A` F). No foreign key whose referencing or referenced table already exists (rule R-FK-1, `101` §3.1). References to existing tables are enforced in the application (`102` §4.4, §17).
 
 **When the additive way cannot work**
 Stop, present the alternatives, and ask for a decision.
@@ -70,6 +70,7 @@ Stop, present the alternatives, and ask for a decision.
 - **R1 reconciliation is NOT APPROVED.** Decisions A-1 … A-13 are **NOT APPROVED**. Do not run `backend/scripts/release/reconcile-production-schema.mjs plan|apply` against any real or restored production database. Its spec and self-tests are kept only for traceability.
 - The 14 pending migrations of the Software 2 branch (`saas_p7a_1_…` … `saas_p7a_rbac_1_…`) are **not** an approved AO-1 package. They must never be executed against production or a restored production copy. AO-1 needs new, reviewed additive migrations (`102` §5, §14).
 - AO-1 phases after AO-1A (analysis) each need explicit authorization.
+- The unmodified `1a0280f` image is **not** an approved rollback target; only the protected compatibility rollback build is (`102` §16). Extension payroll locks stay disabled until separately approved (`102` §9.7).
 
 ## 3. Operational restrictions (always)
 
@@ -91,6 +92,6 @@ Stop, present the alternatives, and ask for a decision.
   
   Domain rules that production does not encode (ENUM-like TEXT, defaults for NULL) live in application adapters and DTO validation.
 - Relationships without a database FK in production are enforced in the application:
-  - parent existence under `SELECT … FOR KEY SHARE` in the writing transaction;
+  - parent (and owner chain) locked `FOR SHARE`, then ownership and authorization re-read at the write point (`102` §17); `FOR KEY SHARE` alone is not enough;
   - dependants handled explicitly in the parent-delete transaction (`102` §8.3).
 - Release gate: `bash backend/scripts/ci/release-gate.sh <step>`. The `additive-compat` step (`102` §11) is mandatory once implemented (phase AO-1B).

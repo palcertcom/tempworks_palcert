@@ -25,6 +25,7 @@ The **production database is authoritative**. Code and `backend/prisma/schema.pr
 - Remove, rename or replace a constraint or index.
 - Change or extend an existing ENUM.
 - Change a sequence, trigger, view or function.
+- Add any trigger, rule, policy or other interception mechanism to an existing table (AO-D13 rejected). A foreign key counts: it installs internal triggers on both tables.
 - Change a role, a grant or an owner.
 
 **Data**
@@ -43,7 +44,7 @@ The **production database is authoritative**. Code and `backend/prisma/schema.pr
 - **Nullable, default-less** new columns (no `NOT NULL DEFAULT` on existing tables).
 - Indexes for new functionality.
 - Constraints on new structures only.
-- FKs from new tables to existing tables, only after a written compatibility assessment.
+- FKs only between two new tables (`RESTRICT`/`RESTRICT`, listed in `102A` F). No FK whose referencing or referenced table already exists (R-FK-1); those references are enforced in the application (`102` §17).
 
 If the additive way cannot meet a requirement: stop, present the alternatives, and ask.
 
@@ -52,6 +53,7 @@ If the additive way cannot meet a requirement: stop, present the alternatives, a
 - **R1 reconciliation: NOT APPROVED.** A-1 … A-13: NOT APPROVED. Never run R1 plan/apply against a real or restored production database.
 - The 14 pending `saas_*` release migrations are **not** an approved AO-1 package. Never execute them against production or a restored production copy.
 - Each AO-1 phase after AO-1A needs its own authorization.
+- The unmodified `1a0280f` image is not an approved rollback target (only the compatibility rollback build, `102` §16). Extension payroll locks stay disabled until separately approved.
 
 ## Always
 

@@ -4,9 +4,10 @@
 |---|---|
 | Status | **BINDING. Mandatory architectural decision of the product owner, 2026-12-16.** Applies to the current release and to all future development. Permanent: it can only be changed by a new, explicit written decision of the product owner. |
 | Supersedes | The R1 reconciliation path (`99`) as a release mechanism: **R1 is NOT APPROVED**. Decisions A-1 … A-13 (`99` §5) are **NOT APPROVED** as a migration package. F-1 … F-11 (`100`) stay in force only where they comply with this policy; their redesign is in `102` §8. |
-| Replacement path | **AO-1 — Additive-only release path.** Analysis and design: `102` (phase AO-1A), generated tables: `102A`. Implementation phases AO-1B … are **not authorized** until the AO-1A report is reviewed. |
+| Replacement path | **AO-1 — Additive-only release path.** Analysis and design: `102` (phase AO-1A, revision 2), generated tables: `102A`, report: `103`. Implementation phases AO-1B … are **not authorized**; each needs its own authorization. |
 | Scope | Every database object and every row that exists in the production database at the time of an upgrade (a "pre-existing object" / "pre-existing row"). |
-| Revision 1 of AO-1A (2026-12-16) | The rules DB-01 … DB-07 and §3/§4 are **unchanged**. §5 (the gate) is made more precise after the product owner's review of `6cf2ef6`: exact SHA-256 data fingerprints, the microsecond check, the orphan identity check, negative controls for every prohibited operation, the legacy start-up assessment, rollback tests and evidence tiers. The AO-1A design proposes **one** exception for a decision (`102` §9.8, AO-D13): a refuse-only write-fence trigger on five pre-existing payroll tables. §3 prohibits triggers on pre-existing objects, so this fence is **not permitted** unless the product owner grants that exception in writing. |
+| Revision 1 of AO-1A (2026-12-16) | The rules DB-01 … DB-07 and §3/§4 are **unchanged**. §5 (the gate) is made more precise after the product owner's review of `6cf2ef6`: exact SHA-256 data fingerprints, the microsecond check, the orphan identity check, negative controls for every prohibited operation, the legacy start-up assessment, rollback tests and evidence tiers. Revision 1 proposed one exception (AO-D13, a refuse-only payroll write-fence trigger on five pre-existing tables). |
+| Revision 2 of AO-1A (2026-12-16) | The rules DB-01 … DB-07 are **unchanged**. The product owner **rejected AO-D13**: no exception exists. §3.1 records the decision and the design rule that follows from it for foreign keys. §5 is updated: trigger and FK identity, relationship inventory, start-up replay of the compatibility rollback build. |
 
 ## 1. Decision
 
@@ -68,6 +69,12 @@ The existing production database is **authoritative**. The application, the Pris
 - Destructive database synchronization: `prisma db push`, `prisma migrate reset`, `prisma migrate dev` against anything but a local throwaway database.
 - Automatic schema modification at application start-up.
 
+### 3.1 Product-owner decisions recorded in revision 2 of AO-1A
+
+- **AO-D13 (explicitly rejected).** "No trigger exception is granted. Do not introduce new triggers, rules, policies or other database interception mechanisms on existing tables." This applies specifically to `attendance_records`, `documents`, `financial_records`, `financial_record_deductions` and `financial_record_attachments`, and to every other pre-existing table. No other mechanism that silently changes existing database behaviour may replace it.
+- **Design rule R-FK-1 (`102` §4.3).** A PostgreSQL foreign key installs internal triggers on both the referencing and the referenced table (`102` §0.8.1). AO-1 therefore creates **no foreign key whose referencing or referenced table is pre-existing**; foreign keys are used only between two new tables, `ON DELETE RESTRICT ON UPDATE RESTRICT`. All other references are application-enforced. The product owner is asked to confirm that AO-D13 is meant to cover these internal triggers (AO-D19); until then the stricter reading applies.
+- **AO-D17 (rejected as proposed).** No restriction of document names is introduced; the compatibility rollback build removes the legacy start-up deletion instead.
+
 Existing data must stay unchanged during deployment and migration. Normal, authorized application operations after deployment keep working according to the existing business rules. For example, a user may still edit a record through the application.
 
 ## 4. Permitted (subject to review and compatibility testing)
@@ -85,7 +92,7 @@ Existing data must stay unchanged during deployment and migration. Normal, autho
 - An index build on a large existing table must be reviewed for locking.
 
 **Foreign keys from a new structure to an existing table**
-These need a **written compatibility assessment** (`102` §4.4, assessed one by one). The foreign key must not silently:
+These need a **written compatibility assessment** (`102` §4.4, `102A` F, assessed one by one). Under §3.1 none is proposed: an FK touching a pre-existing table installs triggers on it. Any future proposal must show that the foreign key does not silently:
 - prevent existing permitted deletions;
 - cascade-delete history;
 - modify existing records;
@@ -122,12 +129,14 @@ Every release, and every CI run that touches migrations or the Prisma schema, mu
    - dynamic SQL (`EXECUTE`, `format(...)`) that is not individually reviewed;
    - any drift from the approved additive specification;
    - a new constraint or index that involves a pre-existing column, unless it is individually approved (for example, the `notification_email_outbox (status, "notBefore")` index is refused);
-   - a foreign key from a new table outside the approved list;
+   - any foreign key whose referencing or referenced table is pre-existing (§3.1), and any foreign key between new tables outside the approved list;
+   - any trigger, rule, policy, event trigger or function (§3.1);
    - object names reserved by the old application's start-up code;
    - privilege, ownership and role statements;
    - start-up DDL in the new application's source.
 4. **Negative controls.** Every prohibited operation of §3 has a negative control that must fail the gate. A negative control that does not fail is itself a gate failure.
-5. **Old application and rollback.** The gate replays the old application's start-up DDL and DML against the upgraded database (no changes expected). It runs rollback confidentiality and authorization tests: data created by the new application must not become readable or writable beyond its rules when the old application runs.
+5. **Rollback build.** The gate starts the protected compatibility rollback build (`102` §16) against the upgraded database (no start-up change at all is accepted) and records what the unmodified old image would do. It runs rollback confidentiality, payroll and authorization tests: data created by the new application must not become readable or writable beyond its rules when the rollback build runs.
+5a. **Trigger, FK and relationship identity.** The complete trigger set of every pre-existing table (internal triggers included) and every foreign key touching a pre-existing table are identical before and after; the foreign keys between new tables equal the approved relationship inventory.
 6. **Concurrent index builds.** A failed `CREATE INDEX CONCURRENTLY` is detected (`INVALID` index). Recovery drops and rebuilds only that new index, never a pre-existing one.
 7. **Evidence tiers.** Gate reports state, for every result, whether it rests on synthetic evidence, restored-backup evidence or unverified production metadata. Unverified items are never reported as passed.
 8. **Fail closed.** Any unexpected modification of an existing object, any unexpected data modification, or any unauthorized operation **fails** the gate. There is no bypass switch.

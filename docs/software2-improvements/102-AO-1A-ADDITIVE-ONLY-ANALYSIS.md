@@ -2,13 +2,15 @@
 
 | | |
 |---|---|
-| Status | **Analysis and design only (phase AO-1A), revision 1. For review.** Nothing has been implemented. No application code, migration, Prisma schema, release tool or test was changed. Phases AO-1B and later are **not authorized**. |
-| Revision 1 (2026-12-16) | Corrects the original AO-1A report (commit `6cf2ef6`) after the product owner's independent review. Every correction is listed in the **correction matrix, §15**. Corrected sections: §0.2, §0.6 (new), §0.7 (new), §1, §4.2–§4.8, §5.1, §6, §7.3, §8.3, §9, §10, §11, §12, §13, §14. |
-| Policy | `101` (DB-01 … DB-07), binding since 2026-12-16. The rules DB-01 … DB-07 are unchanged by this revision. |
-| Replaces | R1 (`99`) as the release path. **R1 is NOT APPROVED.** A-1 … A-13 are **NOT APPROVED** as a migration package. R1's implementation, spec and evidence stay in the repository for traceability only. |
-| Baseline reviewed | RC `ff368fc3991983db1a12d9faf2803ce1fb677dd3`, docs `b19513ec537b5d2b2171a800c3c4cc63f17699f7`; the original AO-1A report `6cf2ef66f80f598e898545d57c6a90355cee52d6`; branch `claude/tempworks-software2-improvements` (PR #1: open, draft, unmerged). Legacy behaviour is read from the running production revision **`1a0280f`** (`git show`, read-only). |
-| Generated tables | `102A` (all 65 column changes, every affected constraint and index, all new structures with their revision-1 disposition, all 295 statements of the 14 pending migrations). |
-| Evidence | `evidence/ao-1a/`: analysis tools, catalogs, the per-statement execution record, the Prisma diff. |
+| Status | **Analysis and design only (phase AO-1A), revision 2. For review.** Nothing has been implemented. No application code, migration, Prisma schema, release tool or test was changed by this revision. Phases AO-1B and later are **not authorized**. |
+| Revision 2 (2026-12-16) | Applies the product owner's decisions on AO-D1 … AO-D18 (final status §13.2) after the independent review of revision 1 (`7ba6f53`). Main changes: **AO-D13 rejected** (no trigger, rule, policy or other interception mechanism on any pre-existing table; the payroll write fence F1 is now a rejected historical alternative, §9.9); **no database FK touching a pre-existing table** (an FK installs internal triggers on both tables, §0.8, rule R-FK-1, §4.3); the **protected compatibility rollback build (CRB)** is the rollback architecture (§16); **extension payroll locks stay disabled** until their activation preconditions hold (§9.7, §16.8); corrected payroll concurrency protocol (§9.8); tenant concurrency and write-point authorization (§17); complete object and relationship inventory (`102A` E, F); legacy start-up safety (§11.8); updated gate and 66 negative controls (§11.5); revised phases (§14). Every change is listed in the **revision 2 correction matrix, §18**. The revision 1 matrix (§15) is kept as history. |
+| Revision 1 (2026-12-16) | Corrected the original AO-1A report (commit `6cf2ef6`); correction matrix §15. |
+| Policy | `101` (DB-01 … DB-07), binding since 2026-12-16, unchanged. Revision 2 adds the policy clarifications of `101` §3.1 (no trigger exception; FK rule). |
+| Replaces | R1 (`99`) as the release path. **R1 is NOT APPROVED.** A-1 … A-13 are **NOT APPROVED** as a migration package. The 14 pending `saas_*` migrations are **not** an approved AO-1 package. R1's implementation, spec and evidence stay in the repository for traceability only. |
+| Baseline reviewed | RC `ff368fc3991983db1a12d9faf2803ce1fb677dd3`; AO-1A original `6cf2ef6`, revision 1 `7ba6f53`; branch `claude/tempworks-software2-improvements` (PR #1: open, draft, unmerged). Legacy behaviour is read from the running production revision **`1a0280f`** (`git show`, read-only). |
+| Generated tables | `102A`: the 65 column changes, every affected constraint and index, all new structures, all 295 statements of the 14 pending migrations; revision 2 adds **E** (complete proposed object inventory) and **F** (final relationship inventory with the reconciliation against the migration SQL). |
+| Evidence | `evidence/ao-1a/`: analysis tools, catalogs, the per-statement execution record, the Prisma diff; `evidence/ao-1a/rev2/`: the revision-2 PostgreSQL experiments (§0.8). |
+| Summary report | `103` (revision 2 report, 19 items). |
 
 **Not done, by instruction.**
 - No connection to production. No production credential was requested or used, and no production data was accessed.
@@ -17,25 +19,29 @@
 - None of the 14 migrations was executed against the restored production copy. They were executed **only** on a synthetic, production-shaped throwaway database (§0.2).
 - No deployment. PR #1 was not merged.
 - No historical migration file was changed. No application source, Prisma schema, migration or release tool was changed.
+- Revision 2 changed documentation only, plus the `102A` generator (`evidence/ao-1a/tools/generate_appendix.py`) and its data module (`ao_rev2_inventory.py`), and added the experiment records in `evidence/ao-1a/rev2/`. The experiments ran on throwaway local PostgreSQL 18.3 and 16.15 clusters with synthetic tables only. The compatibility rollback build was **not** implemented. The only code-related change of the same review round is the separately committed dependency fix (`semver`, Task A, `103` §17).
 
 ## Contents
 
-0. Method and evidence (0.6 legacy facts at `1a0280f`, 0.7 evidence tiers)
+0. Method and evidence (0.6 legacy facts at `1a0280f`, 0.7 evidence tiers, 0.8 revision 2 facts)
 1. Old-versus-new comparison
 2. The 65 existing column changes
 3. Existing constraints and indexes affected
-4. Genuinely new columns and tables (4.4 the 16 foreign keys, 4.5 private notes, 4.6 termination link, 4.7 e-mail outbox, 4.8 revised additive inventory)
+4. Genuinely new columns and tables (4.3 rule R-FK-1, 4.4 relationships, 4.5 private notes and stage notes, 4.6 termination link, 4.7 e-mail deferral, 4.8 object inventory)
 5. Classification of the 14 pending migrations
 6. Alternatives for every prohibited modification
 7. Prisma compatibility strategy
 8. Historical orphans: handling strategy and FK-dependent guarantees
-9. Attendance payroll-lock redesign and the fail-closed rollback fence
+9. Attendance payroll-lock redesign, activation gating and the corrected concurrency protocol (9.9 rejected alternative F1)
 10. Exact data preservation strategy
-11. Compatibility gate design
+11. Compatibility gate design (11.5 negative controls, 11.8 legacy start-up safety, 11.11 test status)
 12. Features that need application changes
-13. Risks, limitations and decisions needed (AO-D1 … AO-D18)
-14. Proposed phases and test plan
-15. Correction matrix (revision 1)
+13. Risks, limitations and decisions (AO-D1 … AO-D18 final status; open decisions AO-D19 … AO-D24)
+14. Phases and test plan (revised)
+15. Correction matrix (revision 1, historical)
+16. Protected compatibility rollback build (CRB) and deployment protection
+17. Tenant ownership concurrency and write-point authorization
+18. Correction matrix (revision 2)
 
 ---
 
@@ -135,6 +141,45 @@ Rules:
 - **U items are never asserted.** The gate compares owners and ACLs only **relatively** (identical before and after on the same database) and refuses every statement that could change them (§11.3). Its report lists the U items as UNVERIFIED; they cannot be marked PASS.
 - **Local ownership and grants never stand in for production.** A restored database shows the restoring role as owner of everything; that is an artifact of `--no-owner`.
 - **Consequence for new objects (UNVERIFIED).** In production, new tables are owned by whichever role executes the release, and the application role's access to them depends on ownership or grants that cannot be verified. Before AO-1F the operator must confirm, read-only and under a separate DB-07 authorization, which role owns the existing tables and which role the application uses (AO-D1 (b)). Until then the release design assumes nothing about them.
+
+### 0.8 Revision 2 facts (tier S experiments and read-only research)
+
+**0.8.1 A foreign key installs triggers on both tables.** `evidence/ao-1a/rev2/fk-internal-triggers.sql`, run on PostgreSQL 18.3 and 16.15 (`fk-internal-triggers-result.txt`): adding `appointments.tenantId → tenants` and `financial_records.batchId → financial_batches` creates internal (`tgisinternal`) triggers
+
+| FK | On the referenced (parent) table | On the referencing (child) table |
+|---|---|---|
+| `appointments.tenantId → tenants` | `RI_FKey_restrict_del`, `RI_FKey_restrict_upd` on **`tenants`** (pre-existing) | `RI_FKey_check_ins`, `RI_FKey_check_upd` on `appointments` (new) |
+| `financial_records.batchId → financial_batches` | `RI_FKey_restrict_del`, `RI_FKey_restrict_upd` on `financial_batches` (new) | `RI_FKey_check_ins`, `RI_FKey_check_upd` on **`financial_records`** (pre-existing; one of the tables AO-D13 names) |
+
+Consequences:
+- Every FK whose parent **or** child is a pre-existing table adds triggers to that pre-existing table. They intercept its `DELETE`/`UPDATE` (parent side) or `INSERT`/`UPDATE` (child side) and can refuse a statement that succeeds today.
+- AO-D13 rejects "triggers, rules, policies or other database interception mechanisms on existing tables". Revision 2 therefore allows **no** foreign key that touches a pre-existing table: rule **R-FK-1** (§4.3). This removes the 4 FKs revision 1 kept, the FK `financial_records.batchId` that revision 1 wrongly counted as new → new, and the 3 FKs revision 1 designed to existing tables (`102A` F.2). Whether AO-D13 was meant to cover FK internal triggers is recorded as open decision AO-D19 (§13.3); the design takes the stricter reading.
+- The gate compares the complete `pg_trigger` set of every pre-existing table, **internal triggers included** (§11.4).
+
+**0.8.2 Session visibility and an advisory-lock liveness probe.** `evidence/ao-1a/rev2/session-visibility-and-epoch-probe-result.txt` (PostgreSQL 18.3 and 16.15; non-superuser roles):
+- A non-superuser sees the `usename` and `application_name` of **every** session in `pg_stat_activity`; `state`, `query` and client details only for sessions of its own role.
+- While one session holds `pg_advisory_lock_shared(hashtextextended('tw:release-epoch:<e>', 0))`, `pg_try_advisory_lock(<same key>)` from another session returns **false**; once the holder's session ends it returns **true**. A session-level advisory lock therefore proves that at least one live process of epoch `<e>` exists, without any table write. This is the basis of the instance-liveness check in §16.5.
+
+**0.8.3 Hosting (read-only research; the provider was not contacted).** From the repository's deployment documents (`docs/APP_PLATFORM_DEPLOYMENT.md`, `95`, `96`, `97`, `deploy/app-platform/testdata/`):
+
+| # | Fact | Consequence |
+|---|---|---|
+| H-1 | DigitalOcean App Platform. The backend is one service component (`instance_count: 2`), built **from GitHub source** (Dockerfile), historically `deploy_on_push` from `main`; the RC procedure deploys a branch with `deploy_on_push: false`. No registry image (DOCR) and no image-digest pinning; only the base image is pinned by digest (`backend/Dockerfile:18`). | "Immutable approved image with exact digest" is **not** how the app is deployed today. It needs a change of the deployment model (AO-1F operations; §16.6). |
+| H-2 | Deployments are triggered by the operator (control panel, often from a phone, or `doctl`). There is no CI deployment. The platform's one-click rollback was observed as "unavailable" (`95` F-95-08). No health/version endpoint is published. | Who can deploy what is governed by DigitalOcean team permissions and GitHub branch permissions: **operational**, not enforceable by the application. |
+| H-3 | All background work runs **in-process on every instance**: notification scheduler (6 h) and note-reminder tick (60 s), e-mail worker (60 s, `SKIP LOCKED` + lease), document digest cron and due-run check, compliance cron (off by default), contract-status sweep (also at boot), birthday cron, storage purge (every 10 min), backup schedule (off unless `BACKUP_SCHEDULE_CRON`), backup staleness, backup stale reconcile (120 s). There are no worker components. | "Old workers stopped" = "old instances stopped". A stray instance brings all of its jobs. |
+| H-4 | No read-only or maintenance switch in the application. `TEMPWORKS_FREEZE_DESTRUCTIVE_OPERATIONS` blocks permanent deletion and cleanup only. App Platform maintenance mode keeps instances and jobs running; archiving the app stops everything. | A "write-closed" state must be built into the approved builds (§16.4). |
+| H-5 | Managed PostgreSQL 18, database `defaultdb`, direct connection (port 25060), **no PgBouncer**; application pool max 5; connection limit 22. The application role is not known (only `doadmin` was visible in the read-only assessment). | Session-level advisory locks work (no transaction pooling). The role question stays UNVERIFIED (AO-D1). |
+| H-6 | Spaces bucket `tempworks-uploads`, objects `public-read` at `1a0280f`. | Private attachments need a separate, private location (§4.5). |
+
+**0.8.4 Legacy facts added in revision 2 (`1a0280f`, read-only).**
+
+| # | Fact | Where (`backend/`) |
+|---|---|---|
+| L-15 | `docker-entrypoint.sh:14-30` runs `prisma migrate deploy` before start. The image contains 13 migration directories (= the 13 production rows) and 28 loose `.sql` files that Prisma ignores. On the production database this is a no-op; AO-1 never writes `_prisma_migrations` (AO-D2 (b)), so it stays a no-op. | `docker-entrypoint.sh` |
+| L-16 | Candidate stage notes are read by `GET /workflows/candidate/:candidateId/assignments` (`getCandidateAssignments`, no `isPrivate` filter, no tenant scope), `GET /workflows/:id/board` (filters `isPrivate: false`) and `GET /workflows/stages/:stageId/details` (no `isPrivate` and no `deletedAt` filter). `addNote` writes them; `deleteNote` deletes without an author check. The legacy conversion does not copy stage notes. | `src/pipeline/pipeline.service.ts:993-1027`, `:1251`, `:1651-1696`, `:1538`, `:1547` |
+| L-17 | Attendance: upsert cannot move a record; the PATCH DTO has no employee or date; delete is hard; `resetEmployeeMonth` is a `deleteMany`. `PATCH /documents/:id` can rewrite `entityType`, `entityId`, `tenantId`, `deletedAt` of any document (SEC-02), including attendance supporting documents. Finance `PATCH` can change `transactionDate` (cross-month); `updateStatus` changes `deductionDate`. Conversion re-points financial records with `updateMany` (APPLICANT → EMPLOYEE; `tenantId` unchanged). An employee hard delete cascades `attendance_records`. | `src/attendance/*`, `src/documents/*`, `src/finance/*`, `src/applicants/applicants.service.ts:1660` |
+| L-18 | `src/version-watcher.service.ts:27-58` notifies **all users** and upserts a `system_settings` row when it sees a new version at start. | start-up write |
+| L-19 | Open security defects of the legacy application (`04`): SEC-01 (login tenant injection, Critical), SEC-02 (document PATCH mass assignment, Critical), SEC-03 … SEC-11 (High), SEC-16 (public storage), SEC-19 (notes without permission), SEC-22 (attendance overflow-date lock bypass), and others. The RC closes or reduces them. | `04` §3 |
 
 ---
 
@@ -271,48 +316,57 @@ Full definitions and the revision-1 disposition of every column and FK: `102A` �
   - `profile_notes."sourceType" text NOT NULL DEFAULT 'PROFILE'` → added **nullable, no default**. The application reads NULL as `'PROFILE'` and always writes an explicit value. The check becomes `"sourceType" IS NULL OR "sourceType" IN (…)`. Every Prisma filter that means "profile note" must include NULL.
   - `profile_notes."isPrivate" boolean NOT NULL DEFAULT false` → **withdrawn** (revision 1). A nullable flag is not enough: the old application lists every row of `profile_notes` to any caller who reaches the profile (L-1). Private notes move to new tables (§4.5).
 - Revision 1 also withdraws `employment_contracts."terminationDocumentId"` (§4.6) and, under AO-D15 option (b), `notification_email_outbox."notBefore"` and `"deferredReason"` (§4.7).
-- **Result:** 20 new nullable columns without defaults on 6 existing tables (22 under AO-D15 option (a)). Every one is NULL for every pre-existing row after the migration. The gate asserts this (§11.4).
+- **Result (revision 2, AO-D15 (b) approved):** **20 new nullable columns without defaults on 6 existing tables** (`102A` E.2). Every one is NULL for every pre-existing row after the migration. The gate asserts this (§11.4). None of them carries a database FK (R-FK-1).
 
-### 4.3 New constraints and indexes that touch existing tables (revised)
+### 4.3 New constraints, indexes and foreign keys that touch existing tables (revision 2)
 
-Rule (revision 1): a constraint or index on an existing table may reference **new columns only**. It must evaluate to TRUE or NULL when every new column is NULL, so that every write of the old application (which never sets the new columns) is accepted unchanged. An index or constraint that also references a pre-existing column is a **mixed** object. It is refused unless it has an individual approval entry (§11.3); none is proposed.
+**Rule (revision 1, kept):** a constraint or index on an existing table may reference **new columns only**. It must evaluate to TRUE or NULL when every new column is NULL, so every write of the old application (which never sets the new columns) is accepted unchanged. An index or constraint that also references a pre-existing column is a **mixed** object and is refused; none is proposed. The two R1 indexes on pre-existing columns (`financial_records_tenantId_transactionDate_idx`, `idx_documents_created`) are rejected R1 items (`102A` B.3), not AO objects.
 
-| Constraint / index | Columns involved | Verdict (revision 1) |
+**Foreign-key rules (revision 2).** A foreign key adds internal triggers to both tables (§0.8.1); AO-D13 allows no interception mechanism on a pre-existing table.
+- **R-FK-1.** A database FK is allowed **only between two new tables**, with `ON DELETE RESTRICT ON UPDATE RESTRICT`. No FK has a pre-existing table as parent or child: no FK from a new table to an existing table, and no FK on a new column of an existing table.
+- **R-FK-2.** Every other reference is application-enforced (**O3**, §4.4.3 and §17), listed with its tenant source, concurrency protection and tests in `102A` F.
+- **R-FK-3.** Pre-existing foreign keys stay exactly as in production (`102A` B.1/B.2); none is added, removed or changed.
+
+| Constraint / index / FK | Columns involved | Verdict (revision 2) |
 |---|---|---|
 | `documents_notification_mute_chk` | new columns only | permitted; NULL-tolerant (legacy inserts pass) |
 | `document_types_expiry_reminder_days_chk` | new column only | permitted; NULL-tolerant |
-| `notification_email_outbox_deferral_chk` | new columns only | **not created** under AO-D15 (b); NULL-tolerant under (a) |
+| `notification_email_outbox_deferral_chk` | new columns `notBefore`, `deferredReason` | **not created** (AO-D15 (b), columns withdrawn) |
 | `profile_notes_original_owner_chk`, `profile_notes_stage_source_chk`, `profile_notes_source_type_chk` | new columns only | permitted, with the NULL-tolerant rewrite of §4.2; any `isPrivate` reference removed |
 | `employment_contracts_termination_not_contract_doc_chk` | new `terminationDocumentId` **and existing `documentId`** | **withdrawn** (mixed constraint; §4.6) |
 | UNIQUE `employment_contracts_terminationDocumentId_key` | new column | **withdrawn** with the column (§4.6) |
 | UNIQUE `profile_notes_sourceStageNoteId_key` | new column only | permitted (all NULL historically; NULLs are distinct) |
-| FK `employment_contracts.terminationDocumentId → documents ON DELETE SET NULL ON UPDATE CASCADE` | new column → existing table | **withdrawn** (§4.6): a legacy document delete would have **updated** contract rows and lost the link |
-| FK `financial_records.batchId → financial_batches ON DELETE RESTRICT` | new column → **new** table | permitted. The old application deletes financial records (the child) but never batches; deleting a child is never blocked by an FK. |
-| indexes on new columns of existing tables (`documents`, `profile_notes` ×3, `financial_records`) | new columns only | permitted. Lock impact reviewed per table size; `CREATE INDEX CONCURRENTLY` with the recovery procedure of §11.9. |
-| index `notification_email_outbox (status, "notBefore")` | existing `status` + new `notBefore` | **mixed index → refused.** Not needed under AO-D15 (b); under (a) replaced by the new-column-only partial index `("notBefore") WHERE "notBefore" IS NOT NULL` (§4.7). |
+| FK `employment_contracts.terminationDocumentId → documents` | new column → existing table | **withdrawn** (§4.6) |
+| FK `financial_records.batchId → financial_batches` | new column of an **existing** table → new table | **not created (revision 2)**. Revision 1 permitted it as "new → new"; that was wrong: the child table `financial_records` is pre-existing and would receive `RI_FKey_check_ins`/`_upd` triggers (§0.8.1). O3 (`102A` F). |
+| indexes on new columns of existing tables (`documents`, `profile_notes` ×3, `financial_records`) | new columns only | permitted. `CREATE INDEX CONCURRENTLY` with the recovery procedure of §11.9 (AO-D11). |
+| index `notification_email_outbox (status, "notBefore")` | existing `status` + new `notBefore` | **mixed index → refused**; not needed under AO-D15 (b) |
 
-### 4.4 Foreign keys from new tables to existing tables: individual reassessment (revised)
+The complete list of new constraints and indexes on existing tables, generated from `expected-schema.json` against the production-shaped catalog, is `102A` E.3: 16 objects, of which **10 are allowed** (5 CHECKs and 5 indexes, all on new columns only) and 6 are not created (2 FKs, 2 mixed objects, 2 withdrawn with their columns).
 
-**The O2 proposal of the original report is withdrawn** (not approved). Revision 1 assesses each of the 16 foreign keys individually against two questions:
+### 4.4 References from new structures to existing tables (revision 2: all O3)
+
+**Revision 2.** Under R-FK-1 none of the 16 relationships keeps a database FK: the 4 FKs revision 1 kept would install `RI_FKey_restrict_del`/`_upd` triggers on `tenants` and `profile_notes` (§0.8.1). They become O3 like the other 12, with the same protections (§4.4.3, §17). The revision-1 assessment below is kept because its finding still holds for the O3 relationships: a database FK would either refuse a permitted legacy operation or remove history. AO-D5 (O3 preferred, O2 rejected, no blanket FK approval) is satisfied: **no** FK to an existing table is proposed. The final per-relationship matrix with all 17 required attributes, for all 94 references of the revision-2 design, is `102A` F.
+
+**The O2 proposal of the original report is withdrawn** (not approved). Revision 1 assessed each of the 16 foreign keys individually against two questions:
 1. Does the old application (`1a0280f`), or the RC, ever hard-delete the parent row? (L-10, `102A` B.1)
 2. If so, does the FK either **refuse** a previously permitted legacy operation (RESTRICT) or **remove or modify** history (CASCADE, SET NULL)?
 
-An FK is **kept** only if its action is RESTRICT and neither revision ever hard-deletes the parent. Then the FK can never refuse anything either application does, and a refusal can never lose history. Otherwise the relationship uses **O3**: no database FK, with the application-level design below.
+Revision 1 kept an FK only if its action is RESTRICT and neither revision ever hard-deletes the parent. Revision 2 removes even those (R-FK-1): the column "Decision" below shows revision 1 → revision 2.
 
 #### 4.4.1 The 16 relationships
 
 | # | FK (new → existing) | Null? | Dev ON DELETE | Parent hard-deleted at `1a0280f`? | At RC? | What a DB FK would do to the old app | Decision |
 |---|---|---|---|---|---|---|---|
-| 1 | `appointments.tenantId → tenants` | NOT NULL | RESTRICT | **never** (no tenant delete path; the cleanup keeps tenants) | never | nothing | **keep FK** |
+| 1 | `appointments.tenantId → tenants` | NOT NULL | RESTRICT | **never** (no tenant delete path; the cleanup keeps tenants) | never | nothing to the old app; but internal triggers on the existing parent (§0.8.1) | keep FK → **O3** (R-FK-1) |
 | 2 | `appointments.employeeId → employees` | NULL | RESTRICT | yes: recycle-bin hard delete (`hard-delete.service.ts:160`), database cleanup (`:158`) | yes | refuses the employee hard delete (HTTP 500 in the old app) | **O3** |
 | 3 | `appointments.applicantId → applicants` | NULL | RESTRICT | yes (`:117`, cleanup `:167`) | yes | refuses the applicant hard delete | **O3** |
 | 4 | `appointments.createdById → users` | NOT NULL | RESTRICT | yes (`:193`, cleanup `:179`) | yes | refuses the user hard delete | **O3** |
 | 5 | `appointments.responsibleUserId → users` | NOT NULL | RESTRICT | yes | yes | same | **O3** |
-| 6 | `profile_note_reminders.tenantId → tenants` | NOT NULL | RESTRICT | never | never | nothing | **keep FK** |
-| 7 | `profile_note_reminders.noteId → profile_notes` | NOT NULL → **NULL** (rev. 1: XOR with `privateNoteId`, §4.5) | RESTRICT | **never** (soft delete only, L-2; the cleanup does not touch notes) | never | nothing | **keep FK** |
+| 6 | `profile_note_reminders.tenantId → tenants` | NOT NULL | RESTRICT | never | never | nothing to the old app; but internal triggers on the existing parent (§0.8.1) | keep FK → **O3** (R-FK-1) |
+| 7 | `profile_note_reminders.noteId → profile_notes` | NOT NULL → **NULL** (rev. 1: XOR with `privateNoteId`, §4.5) | RESTRICT | **never** (soft delete only, L-2; the cleanup does not touch notes) | never | nothing to the old app; but internal triggers on the existing parent (§0.8.1) | keep FK → **O3** (R-FK-1) |
 | 8 | `profile_note_reminders.assigneeId → users` | NOT NULL | RESTRICT | yes | yes | refuses the user hard delete | **O3** |
 | 9 | `profile_note_reminders.createdById → users` | NOT NULL | RESTRICT | yes | yes | same | **O3** |
-| 10 | `financial_batches.tenantId → tenants` | NOT NULL | RESTRICT | never | never | nothing | **keep FK** |
+| 10 | `financial_batches.tenantId → tenants` | NOT NULL | RESTRICT | never | never | nothing to the old app; but internal triggers on the existing parent (§0.8.1) | keep FK → **O3** (R-FK-1) |
 | 11 | `financial_batches.actorId → users` | NOT NULL | RESTRICT | yes | yes | refuses the user hard delete | **O3** |
 | 12 | `document_procurements.documentTypeId → document_types` | NOT NULL | RESTRICT | yes (`:263`, after deleting the type's documents) | yes | refuses the document-type hard delete | **O3** |
 | 13 | `document_requirement_refs.documentTypeId → document_types` | NULL | RESTRICT | yes | yes | same | **O3** (resolution `TYPE_DELETED` already exists in the model) |
@@ -320,9 +374,9 @@ An FK is **kept** only if its action is RESTRICT and neither revision ever hard-
 | 15 | `document_requirement_refs.jobTypeId → job_types` | NULL | CASCADE | yes (`:305`) | yes | same | **O3** |
 | 16 | `document_requirement_refs.stageTemplateId → stage_templates` | NULL | CASCADE | never | never | nothing today, but CASCADE removes rows if any later version deletes a template | **O3** (CASCADE can lose history; rule above) |
 
-Result: **4 FKs kept** (three to `tenants`, one to `profile_notes`), **12 relationships under O3**. `102A` C.2 lists the same disposition.
+Result (revision 2): **0 FKs to existing tables; all 16 relationships under O3.** Revision 1 kept 4 (three to `tenants`, one to `profile_notes`); `102A` C.2 still shows the revision-1 disposition for history, `102A` F the final one.
 
-FKs between **new** tables (`appointment_events → appointments`, `profile_note_reminder_events → profile_note_reminders`, `notification_digest_items → notification_digest_runs / notification_subject_ledger`, `financial_records.batchId → financial_batches`, and the new tables of §4.5–§4.7 and §9) are kept with RESTRICT. Neither application hard-deletes appointments, reminders or batches (`0` delete call sites at the RC; the old application has no model for them). AO-1B adds a static check that keeps this true.
+**FKs between new tables** (R-FK-1, `ON DELETE RESTRICT ON UPDATE RESTRICT`), exactly 10 (`102A` F.4): `appointment_events.appointmentId → appointments`; `profile_note_reminder_events.reminderId → profile_note_reminders`; `notification_digest_items.ledgerId → notification_dedup_ledger` and `.runId → notification_digest_runs` (revision 1 named the ledger parent wrongly as `notification_subject_ledger`; the migration SQL references `notification_dedup_ledger`); `profile_note_reminders.privateNoteId → private_profile_notes`; `private_profile_note_attachments.noteId` and `private_profile_note_events.noteId → private_profile_notes`; `attendance_period_lock_events.lockId → attendance_period_locks`; `release_control_events.epoch` and `application_instances.epoch → release_compatibility_epochs`. No application hard-deletes a parent of these (`0` delete call sites at the RC; the old application and the CRB have no model for them). AO-1D adds a static check that keeps this true. `financial_records.batchId → financial_batches`, listed here by revision 1, is **not** new → new (§4.3).
 
 #### 4.4.2 The dependency chain employees/applicants → appointments → appointment_events
 
@@ -335,29 +389,39 @@ The original O2 proposal made `appointments.employeeId` / `applicantId` `ON DELE
 | O2 with CASCADE on events | The delete succeeds but **erases the appointments and their entire event history**. | loses historical information |
 | **O3** (no FK from `appointments` to `employees`/`applicants`) | The legacy delete succeeds exactly as before. `appointments` and `appointment_events` are untouched; the appointment keeps its immutable `employeeId`/`applicantId` and its subject snapshot. The new application shows "person deleted" with the snapshot. | **no history lost, no legacy operation broken** |
 
-`appointment_events → appointments` keeps RESTRICT: with O3 nothing cascades into `appointments`, and no application hard-deletes appointments.
+`appointment_events → appointments` keeps RESTRICT (both tables new): with O3 nothing cascades into `appointments`, and no application hard-deletes appointments.
 
 #### 4.4.3 O3 design: application-level integrity
 
-For each of the 12 relationships:
+For each O3 relationship (all references to existing tables; `102A` F lists 84):
 
 | Concern | Design |
 |---|---|
-| **Existence at write (G1)** | In the writing transaction: `SELECT … FROM <parent> WHERE id = $1 FOR KEY SHARE`. A missing parent refuses the write (404/409). One helper per relationship class. A static check fails the build if any Prisma write path of the child skips it (pattern of the existing `@tenant-reviewed` lint). |
-| **Tenant authorization** | The new row carries its own `tenantId NOT NULL` (FK to `tenants` kept). At write, the parent's authoritative tenant (the parent's own stamp, or its agency's tenant, as the existing attribution helpers resolve it) must equal the row's `tenantId`, and the caller must be authorized for that tenant. At read, authorization uses the **row's own** `tenantId`, never the possibly deleted parent. Tenant isolation therefore does not depend on the parent's existence. |
-| **Concurrency** | `FOR KEY SHARE` conflicts with a concurrent `DELETE` of the parent (old or new application). The delete waits for the write to commit. A delete that commits first makes the write's existence check fail. No write can create a new orphan. |
-| **Immutable historical reference** | The reference column is written once at creation and never updated. AO-1B adds a static check: no update DTO or Prisma `update` data contains these fields. Optional hardening (AO-D5 (b)): a refuse-only immutability trigger **on the new table**, which touches no existing object. |
-| **Snapshot** | At creation, a minimal immutable snapshot is stored in new columns of the new table: the subject kind and display reference (employee or applicant number and name), the actor or assignee display name, the document-type name. History stays readable after a legal parent delete. What is snapshotted is a personal-data retention question: AO-D16. |
+| **Existence and ownership at write (G1, revised in revision 2)** | In the writing transaction, by the protocol of §17: lock the parent **and its ownership chain** (`FOR SHARE`, not `FOR KEY SHARE`), take the tenant authorization key, then **re-read** the authoritative owner tenant and the caller's authorization and compare. A missing parent, a changed owner or a revoked permission refuses the write (404/409/403). One helper per relationship class. A static check fails the build if any Prisma write path of the child skips it (pattern of the existing `@tenant-reviewed` lint). |
+| **Tenant authorization** | The new row carries its own `tenantId NOT NULL` (O3 to `tenants`, no FK). At write, the parent's authoritative tenant at the **write point** (§17.2) must equal the row's `tenantId`, and the caller must be authorized for that tenant at that point. At read, authorization uses the **row's own** `tenantId`, never the possibly deleted parent. Tenant isolation therefore does not depend on the parent's existence. Parent existence alone never authorizes anything. |
+| **Concurrency (revised)** | `FOR KEY SHARE` only blocks a `DELETE` or a key change of the parent; it does **not** block a concurrent non-key update such as a tenant or agency reassignment, an employee transfer or a soft delete. Revision 2 locks `FOR SHARE` and revalidates (§17.3). A delete or reassignment that commits first makes the revalidation fail; one that comes later waits for the write's commit. |
+| **Immutable historical reference** | The reference column is written once at creation and never updated. AO-1D adds a static check: no update DTO or Prisma `update` data contains these fields. No trigger is used, not even on new tables (AO-D13 forbids interception mechanisms on existing tables; revision 2 also proposes none on new tables). |
+| **Snapshot (AO-D16, revision 2)** | Only the fields justified in §4.4.4, stored in new columns of the new table at creation. No names of persons, no e-mail addresses, no actor snapshots. |
 | **Parent deleted later** | A permitted hard delete of the parent (old application, or a new-application path that allows it) leaves the reference **dangling by design**. Reads use LEFT JOIN, render "deleted" plus the snapshot, and never dereference a missing parent (the F-6 deref check covers the new tables). Nothing is cascaded or cleared. |
 | **New application's own parent deletes** | The RC's F-2 protections refuse hard deletes of persons with history (409). For users, document types and job ads, the new application keeps dependants as they are (dangling plus snapshot) instead of cascading. |
 | **Detection** | The read-only integrity report (§8.5) counts dangling references per relationship. Nothing is auto-fixed (DB-05). |
+
+#### 4.4.4 Snapshot fields (AO-D16: minimum, field by field)
+
+| Snapshot column | Table | Content | Why it is needed | Why it is the minimum | PII | Authorization to read | Retention |
+|---|---|---|---|---|---|---|---|
+| `subjectRefSnapshot` | `appointments` | the person's business reference number (employee number or applicant reference) at creation; **no name** | an appointment of a person who was later hard-deleted by the legacy app must still be identifiable for the audit of the appointment history | a reference number identifies the record in archives without duplicating the name, date of birth or contact data | indirect identifier only | same as the appointment (row `tenantId`, appointments permission) | as the appointment; removed with it by a future erasure process (new table, never history of an existing table) |
+| `documentTypeNameSnapshot` | `document_procurements`, `document_requirement_refs`, `employment_contract_termination_links` | the document type's name at creation | the legacy app hard-deletes document types (L-10); without the name a requirement or procurement becomes "unknown type" | a type name is configuration, not personal data | none | as the row | as the row |
+| `documentSha256Snapshot`, `documentCreatedAtSnapshot` | `employment_contract_termination_links` | hash and creation time of the termination document at linking; **no file name** (it can contain a person's name) | proves which document terminated the contract after a legacy hard delete of the document | a hash and a timestamp prove identity without content | none | as the link (contracts permission, tenant) | as the link |
+
+Not snapshotted (decided): person names, e-mail addresses, actor or assignee names (`createdById`, `assigneeId`, `actorId` keep the id only; a deleted user shows as "deleted user"), stage names other than the existing `workflowStageName` of the RC design.
 
 **Documented limitations of O3.**
 - The database does not stop direct SQL from inserting an orphan reference (§8.5).
 - A snapshot is a copy taken at creation; later renames are not reflected.
 - Dangling references are expected after legal legacy deletes and are not an error.
 
-### 4.5 Private profile notes: rollback confidentiality (revision 1)
+### 4.5 Private profile notes and stage notes: rollback confidentiality (revisions 1 and 2)
 
 #### 4.5.1 Why a column is insufficient
 
@@ -377,7 +441,7 @@ With the RC design (`profile_notes."isPrivate"`), the restored old application (
 | P1 `isPrivate` column on `profile_notes` (nullable) | **None** (L-1, L-2) | rejected |
 | P2 **Physical isolation in new tables** | **By construction**: the old application has no model, route, report source or job for the new tables | **recommended** |
 | P3 encrypted text in `profile_notes` | Ciphertext still listed; metadata, author and attachments exposed; old app can overwrite it; key management | rejected |
-| P4 technically prevent rollback | Not enforceable against the unmodified old image without DB-level mechanisms (§9.7). P2 makes it unnecessary for notes. | not needed |
+| P4 technically prevent rollback | Not enforceable against the unmodified old image (§16.7). P2 makes it unnecessary for notes. | not needed |
 
 #### 4.5.3 P2 design
 
@@ -386,10 +450,10 @@ New tables, all with constraints on themselves only:
 ```
 private_profile_notes (NEW)
   id            text PK                       -- uuid
-  tenantId      text NOT NULL → tenants (RESTRICT, kept: tenants are never deleted)
+  tenantId      text NOT NULL                 -- O3 (rev. 2: no FK to tenants, R-FK-1); immutable
   ownerType     text NOT NULL CHECK (ownerType IN ('EMPLOYEE','APPLICANT','CANDIDATE'))
-  ownerId       text NOT NULL                 -- O3, immutable, with owner snapshot
-  authorId      text NOT NULL                 -- O3, immutable, with author snapshot
+  ownerId       text NOT NULL                 -- O3, immutable (no snapshot, §4.4.4)
+  authorId      text NOT NULL                 -- O3-actor, immutable
   visibility    text NOT NULL CHECK (visibility IN ('AUTHOR','AUTHOR_AND_TENANT_ADMINS'))
   text          text NOT NULL
   category, priority, status   text NULL       -- same value sets as profile notes, validated in the app
@@ -397,13 +461,17 @@ private_profile_notes (NEW)
   workflowProgressId, workflowStageId, workflowStageName, sourceStageNoteId  text NULL
   createdAt, updatedAt  timestamptz(6) NOT NULL
   deletedAt     timestamptz(6) NULL;  deletedById text NULL
+  UNIQUE (id, tenantId)                       -- target of the composite FKs below
 private_profile_note_attachments (NEW)
-  id, noteId → private_profile_notes (RESTRICT), tenantId, storageKey (never a URL),
-  fileName, mimeType, size, sha256, createdAt, deletedAt, deletedById
+  id, noteId, tenantId, storageKey (never a URL), fileName, mimeType, size, sha256,
+  createdAt, createdById, deletedAt, deletedById
+  FOREIGN KEY (noteId, tenantId) → private_profile_notes (id, tenantId)  RESTRICT/RESTRICT (new → new)
 private_profile_note_events (NEW, append-only; ids, action, actor, time — never text)
+  id, noteId, tenantId, action, actorId, at, publishedProfileNoteId
+  FOREIGN KEY (noteId, tenantId) → private_profile_notes (id, tenantId)  RESTRICT/RESTRICT (new → new)
 ```
 
-`ownerType` is `text` with a CHECK on the new table, not the existing `ProfileNoteOwner` ENUM, so a later owner kind never requires an ENUM change. Visibility reproduces the RC's note-access policy (author, plus tenant administrators where the policy allows).
+`ownerType` is `text` with a CHECK on the new table, not the existing `ProfileNoteOwner` ENUM, so a later owner kind never requires an ENUM change (`CANDIDATE` and `APPLICANT` both reference `applicants`, as in the RC). Visibility reproduces the RC's note-access policy (author, plus tenant administrators where the policy allows). The composite foreign keys make a child row's tenant equal to its note's tenant **in the database** (both tables new, R-FK-1), so a cross-tenant attachment or event cannot be stored even by a faulty write path.
 
 **Coverage of every channel:**
 
@@ -419,13 +487,30 @@ private_profile_note_events (NEW, append-only; ids, action, actor, time — neve
 | Exports / reports | No report source and no export includes private note text. | Fixed `SOURCES` allowlist (L-5). |
 | Background processing | The reminder scheduler and digests read private notes only to compute due reminders; they emit generic notifications and copy no text into existing tables. | No job reads the new tables. |
 | Backups | Full backups contain the new tables, as they contain every table today (F-11). Platform-admin only; same risk class as today. | Unchanged. |
-| Conversion (candidate → employee) | Private historical stage notes (`candidate_stage_notes.isPrivate = true`) are carried into `private_profile_notes`; public ones into `profile_notes`. Historical `candidate_stage_notes` rows are never modified. New private stage notes are written to `private_profile_notes`, never to `candidate_stage_notes` (L-4). | Sees only public copies. |
+| Conversion (candidate → employee) | **Revision 2:** no migration-time or automatic copy. Historical stage notes are never modified, moved or duplicated by AO-1. Whether the user-initiated conversion copies them (private → `private_profile_notes`, public → `profile_notes`) or the new application shows them **by reference** from `candidate_stage_notes` is open decision AO-D21 (§13.3; recommended: by reference). New private stage notes are written to `private_profile_notes`, never to `candidate_stage_notes`. | Sees only public rows. |
+| Browser caches and download links | Every response carrying private note content or an attachment is sent with `Cache-Control: no-store` and `Pragma: no-cache`; attachments are streamed after the check, or served through a presigned URL valid ≤ 60 s that is issued per request and never stored; `Content-Disposition: attachment`. The frontend keeps private notes in memory only (no `localStorage`, no service-worker cache) and drops them on logout and tenant switch. | No link to a private object exists anywhere it reads. |
 
-**Existing notes.** A pre-existing note cannot become private: that would require moving or modifying a historical row. "Make private" is offered only at creation. "Publish" of a private note creates a new public row. AO-D14.
+**Existing notes (AO-D14, approved with conditions).** Privacy is fixed at creation. A pre-existing note cannot become private: that would require moving or modifying a historical row. Historical notes stay exactly as they are.
 
-**Profile note reminders.** `profile_note_reminders` (new table) gets `privateNoteId → private_profile_notes` (RESTRICT, new → new) and `noteId` becomes nullable, with `CHECK (num_nonnulls("noteId", "privateNoteId") = 1)`.
+**Publication (AO-D14).** Publishing is an explicit operation, never implicit:
+- allowed to the note's author, and to a tenant administrator where the note-access policy allows, after a confirmation dialog that shows exactly what becomes visible;
+- in one transaction, under the §17 protocol for the owner: insert a **new** `profile_notes` row (the public record, `sourceType` set, `originalOwner*` NULL) and a `PUBLISH` event with `publishedProfileNoteId`; the private note itself is not changed or deleted;
+- attachments are **not** published unless the user selects them; a selected attachment is copied into the regular note-attachment storage of the new application (private ACL, authorized streaming), never into a public location;
+- no job, import, conversion or bulk path publishes; an attempt from any other path is refused (static check, T-13).
 
-**Pre-existing limitation, not changed by AO-1.** The old application already exposes private **stage** notes in the candidate progress detail (L-4). AO-1 does not modify those rows and does not make this worse.
+**Profile note reminders.** `profile_note_reminders` (new table) gets `privateNoteId`, with the composite FK `("privateNoteId", "tenantId") → private_profile_notes (id, "tenantId")` (RESTRICT/RESTRICT, new → new), and `noteId` becomes nullable (O3 to `profile_notes`, revision 2), with `CHECK (num_nonnulls("noteId", "privateNoteId") = 1)`.
+
+**Historical private stage notes (`candidate_stage_notes.isPrivate = true`, revision 2).** The legacy application discloses them: `getCandidateAssignments` and the stage-details endpoint return every stage note, private ones included, without tenant scope; `deleteNote` has no author check (L-16). The rows stay exactly as they are (no rewrite, no move). Protection is in the readers:
+
+| Reader | New application | CRB (§16.3, patch P-7) | Plain `1a0280f` |
+|---|---|---|---|
+| candidate assignments (`GET /workflows/candidate/:id/assignments`) | private notes only to their author (and admins per policy); tenant-scoped | same filter backported; tenant scope added | **discloses** (pre-existing defect) |
+| stage details (`GET /workflows/stages/:id/details`) | same; `deletedAt IS NULL` | same | **discloses** |
+| board (`GET /workflows/:id/board`) | `isPrivate = false` | unchanged (already filtered) | filtered |
+| note delete | author (or admin per policy) | author check backported | any caller |
+| search, reports, exports, notifications, e-mail, audit | never include stage-note text | none read stage notes | none read stage notes |
+
+This is one more reason why the plain `1a0280f` image is not an approved rollback target (§16.1).
 
 Tests: T-13 (§14.2).
 
@@ -451,13 +536,13 @@ Tests: T-13 (§14.2).
 ```
 employment_contract_termination_links (NEW)
   id                uuid PK DEFAULT gen_random_uuid()
-  contractId        uuid NOT NULL → employment_contracts(id) (RESTRICT; kept: no revision ever deletes contracts, L-10)
+  contractId        uuid NOT NULL                 -- O3 (rev. 2: no FK, R-FK-1; uuid ↔ employment_contracts.id uuid)
   documentId        text NOT NULL                 -- O3: documents are hard-deleted by the old app
-  tenantId          text NOT NULL → tenants (RESTRICT)
-  linkedById        text NOT NULL                 -- O3, immutable, snapshot
-  linkedAt          timestamptz(6) NOT NULL DEFAULT now()
+  tenantId          text NOT NULL                 -- O3 (rev. 2: no FK)
+  linkedById        text NOT NULL                 -- O3-actor, immutable
+  linkedAt          timestamptz(6) NOT NULL
   unlinkedAt        timestamptz(6) NULL; unlinkedById text NULL
-  documentNameSnapshot text NOT NULL; documentSha256Snapshot text NULL
+  documentTypeNameSnapshot text NULL; documentSha256Snapshot text NULL; documentCreatedAtSnapshot timestamptz(6) NULL   -- §4.4.4
   UNIQUE (contractId) WHERE unlinkedAt IS NULL    -- one active termination document per contract
   UNIQUE (documentId) WHERE unlinkedAt IS NULL    -- a document terminates at most one contract
 ```
@@ -465,15 +550,16 @@ employment_contract_termination_links (NEW)
 - The column types match the existing keys exactly: `contractId uuid` ↔ `employment_contracts.id uuid`; `documentId text` ↔ `documents.id text`. The link derives the employee from the contract (`employeeId text`); no employee column is duplicated.
 - The rule "termination document ≠ contract document, same employee, same tenant" is enforced in the end-contract transaction:
   1. `SELECT … FROM employment_contracts … FOR UPDATE`;
-  2. `SELECT … FROM documents … FOR KEY SHARE`;
+  2. `SELECT … FROM documents … FOR SHARE` (revision 2, §17), and revalidation of the document's owner and tenant;
   3. compare `documentId`, the document's `entityType = 'EMPLOYEE'` and `entityId` = the contract's `employeeId`, and the tenant;
   4. insert the link.
 
   This replaces the CHECK and the unique index.
-- **A legacy document delete** leaves the link row intact. The link shows "document deleted" with its name snapshot. The termination fact is never lost, and no contract row is modified.
+- **Revision 2:** revision 1 kept an FK `contractId → employment_contracts` and `tenantId → tenants`; both would add RI triggers to pre-existing tables (§0.8.1) and are removed. `contractId` is O3 under the §17 protocol: the end-contract transaction locks the contract `FOR UPDATE` (it changes its status anyway) and the employee `FOR SHARE`, then revalidates the tenant.
+- **A legacy document delete** leaves the link row intact. The link shows "document deleted" with its type-name, hash and creation-time snapshot (no file name, §4.4.4). The termination fact is never lost, and no contract row is modified.
 - **A later legacy update** of `employment_contracts.documentId` to the termination document's id is not refused (as before AO-1). The new application reports the inconsistency on read and never auto-fixes it.
 - Relinking appends a new row; the old one is closed with `unlinkedAt` (append-only history).
-- Removed from the plan: the new column, its UNIQUE index, the FK, and the CHECK on `employment_contracts`. **AO-D8 is resolved by this design.** The RC's atomic end-contract (REV-058) is adapted in AO-1D.
+- Removed from the plan: the new column, its UNIQUE index, the FK, and the CHECK on `employment_contracts`. **AO-D8 approved**: nothing is added to or modified in `employment_contracts`; `id uuid` and `employeeId text` are preserved. The RC's atomic end-contract (REV-058) is adapted in AO-1D.
 
 ### 4.7 `notification_email_outbox`: explicit review (revision 1)
 
@@ -487,22 +573,29 @@ employment_contract_termination_links (NEW)
 | Issue | Finding | Corrected design |
 |---|---|---|
 | Index `(status, "notBefore")` | Mixed index: existing `status` + new `notBefore`. | Refused (§4.3). |
-| Weekend deferral (BD-36, TW-021) under rollback or mixed-version overlap | The old worker ignores `notBefore` and sends deferred rows **immediately**, which violates the business rule silently. | **AO-D15 option (b), recommended:** deferred e-mails wait in a new table `notification_email_deferrals` (the payload of an outbox row plus `notBefore timestamptz(6)`, `reason`, `releasedAt`, `outboxId`). The new worker inserts a normal `PENDING` outbox row only when the row is due (a regular application write, in one transaction with `releasedAt`). The old worker never sees a deferred row early. After a rollback, staged rows wait; the runbook lists them read-only. This needs no `notBefore` / `deferredReason` column, no CHECK and no index on the outbox. **Option (a):** keep `notBefore` with the new-column-only partial index `("notBefore") WHERE "notBefore" IS NOT NULL`, and accept early sending after a rollback. |
+| Weekend deferral (BD-36, TW-021) under rollback or mixed-version overlap | The old worker ignores `notBefore` and sends deferred rows **immediately**, which violates the business rule silently. | **AO-D15 option (b), approved:** deferred e-mails wait in a new table `notification_email_deferrals` (the payload of an outbox row plus `notBefore timestamptz(6)`, `reason`, `releasedAt`, `outboxId`). The new worker inserts a normal `PENDING` outbox row only when the row is due (a regular application write, in one transaction with `releasedAt`). The old worker never sees a deferred row early. After a rollback, staged rows wait; the runbook lists them read-only. This needs no `notBefore` / `deferredReason` column, no CHECK and no index on the outbox. **Option (a):** keep `notBefore` with the new-column-only partial index `("notBefore") WHERE "notBefore" IS NOT NULL`, and accept early sending after a rollback. |
+| Release of deferred rows (revision 2) | A deferred row must never reach the outbox early, whichever build runs. | Only the new application's deferral releaser moves a row to the outbox, in one transaction: `SELECT … FROM notification_email_deferrals WHERE "releasedAt" IS NULL AND "cancelledAt" IS NULL AND "notBefore" <= now() FOR UPDATE SKIP LOCKED`, recipient and document authorization revalidated (§17), outbox `INSERT`, `releasedAt`/`outboxId` set. The CRB has **no** releaser and no model for the table, so deferred rows wait during a rollback (§16.3 P-6); the plain `1a0280f` image also never reads the table. After a roll-forward the releaser sends rows whose `notBefore` has passed, still in the recipient's next permitted delivery window. Premature delivery is a gate negative control (AO-NC-57). |
 | `claimToken` / `claimedAt` | The old worker ignores them. Both workers transition `PENDING → SENDING` atomically under `FOR UPDATE SKIP LOCKED`, so a row is claimed by one worker only. Rows left in `SENDING` by the new worker at the moment of a switch: whether the old worker recovers them is **to be verified** in AO-1B. | Keep as nullable columns. Mixed-version test T-17. |
 | `documentId`, `eventClass` | Ignored by the old worker. | Keep as nullable columns. |
 | Event keys | The old worker dispatches unknown event keys individually ("over-send"). Digest-only events of the new application must therefore never be written to the outbox as single rows; they live in `notification_digest_*`. | AO-1B static check: the set of `eventType` values the new application writes to the outbox ⊆ the old registry's keys ∪ a reviewed allowlist. |
 | Content | The old worker sends `title`/`message` verbatim. | No private content in outbox rows (§4.5). |
 
-### 4.8 Revised additive inventory (revision 1)
+### 4.8 Complete proposed object inventory (revision 2)
 
-| Kind | Objects |
-|---|---|
-| New columns on existing tables | 20 (22 under AO-D15 (a)): `102A` C.1, column "Revision 1 disposition". All nullable, no default, all NULL for pre-existing rows. |
-| New tables from the 14 migrations | 12, with the FK dispositions of §4.4 (`102A` C.2). `profile_note_reminders` gains `privateNoteId` (§4.5). New snapshot columns for O3 relationships (§4.4.3). |
-| New tables added by revision 1 | `private_profile_notes`, `private_profile_note_attachments`, `private_profile_note_events` (§4.5); `employment_contract_termination_links` (§4.6); `notification_email_deferrals` (§4.7, AO-D15 (b)); `vehicle_notifications` (§12, AO-D4 (b)); `attendance_period_locks`, `attendance_period_lock_events` (§9); `release_migration_history` (§5.1, AO-D2 (b)). |
-| New ENUM | `DocumentProcurementStatus` (independent). |
-| New function and triggers on existing tables | The payroll write fence (§9.8). **Requires the policy exception AO-D13**; not part of the plan unless approved. |
-| Withdrawn | `profile_notes.isPrivate`; `employment_contracts.terminationDocumentId` with its UNIQUE index, FK and CHECK; the outbox `(status, "notBefore")` index; under AO-D15 (b) also `notBefore`, `deferredReason` and the deferral CHECK. |
+Generated, with every column and definition, in `102A` E (tables, columns, constraints, indexes) and F (relationships). Exact counts:
+
+| Kind | Count | Objects |
+|---|---|---|
+| **New tables** | **24** | 12 re-issued from the 14 pending migrations (`appointments`, `appointment_events`, `document_procurements`, `document_requirement_refs`, `financial_batches`, `notification_dedup_ledger`, `notification_digest_items`, `notification_digest_runs`, `notification_subject_ledger`, `profile_note_reminders`, `profile_note_reminder_events`, `role_permission_changes`); 9 designed in revision 1 (`private_profile_notes`, `private_profile_note_attachments`, `private_profile_note_events`, `employment_contract_termination_links`, `notification_email_deferrals`, `vehicle_notifications`, `attendance_period_locks`, `attendance_period_lock_events`, `release_migration_history`); 3 designed in revision 2 for release control (`release_compatibility_epochs`, `release_control_events`, `application_instances`, §16.5). |
+| **New columns on existing tables** | **20 on 6 tables** | all nullable, no default (`102A` E.2): `documents` 3, `document_types` 1, `financial_records` 1, `notification_email_outbox` 4, `profile_note_attachments` 2, `profile_notes` 9. Withdrawn: 4 (`profile_notes.isPrivate`, `employment_contracts.terminationDocumentId`, `notification_email_outbox.notBefore`, `.deferredReason`). |
+| New constraints on existing tables | 5 | CHECKs on new columns only, NULL-tolerant (`102A` E.3) |
+| New indexes on existing tables | 5 | on new columns only; `CONCURRENTLY` (AO-D11) |
+| New columns added to the re-issued tables | 4 | `appointments.subjectRefSnapshot`, `document_procurements.documentTypeNameSnapshot`, `document_requirement_refs.documentTypeNameSnapshot` (AO-D16), `profile_note_reminders.privateNoteId` |
+| New independent ENUM | 1 | `DocumentProcurementStatus` |
+| Database FKs | **10, all new → new** | `102A` F.4 |
+| Application-enforced references (O3) | **84** | 51 O3, 5 O3-poly, 28 O3-actor (`102A` F.1) |
+| Triggers, rules, policies, functions, views, sequences, roles, grants, owner changes | **0** | AO-D13 rejected; the fence of revision 1 is not part of the design (§9.9) |
+| Rows written by the release | new tables only | `release_migration_history` (one per applied AO migration), `release_compatibility_epochs` (one per release), `release_control_events` (release operations). Never a pre-existing table. |
 
 ---
 
@@ -523,7 +616,7 @@ Classes:
 | Migration | Stmts | A | B | C | D | D+E | E | F | AO-1 disposition (revision 1) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | `saas_p7a_1_startup_schema_consolidation` | 178 | 143 | | | 18 | 2 | 15 | | **Excluded entirely**; replaced by a read-only recognition check (§5.2) |
-| `saas_sec35_attendance_lock_isolation` | 12 | 3 | | 1 | 5 | | | 3 | **Excluded entirely**; replaced by the lock-extension tables and, if AO-D13 is approved, the payroll write fence (§9) |
+| `saas_sec35_attendance_lock_isolation` | 12 | 3 | | 1 | 5 | | | 3 | **Excluded entirely**; replaced by the lock-extension tables, disabled until activation (§9; the fence was rejected, AO-D13) |
 | `saas_tw006_contract_termination_document` | 5 | 1 | 1 | 3 | | | | | **Replaced** by the new table `employment_contract_termination_links` (§4.6); nothing is added to `employment_contracts` |
 | `saas_bd32_unified_profile_notes` | 17 | 1 | 10 | 4 | | | | 2 | re-issued without `isPrivate`; `sourceType` nullable (§4.2); private notes in new tables (§4.5) |
 | `saas_tw005_document_procurement` | 6 | 1 | 4 | 1 | | | | | re-issued; `documentTypeId` under O3 (§4.4) |
@@ -531,10 +624,10 @@ Classes:
 | `saas_tw022_expiry_reminder_intervals` | 3 | 1 | 1 | 1 | | | | | re-issued unchanged in substance |
 | `saas_tw021_notification_delivery_controls` | 16 | 4 | 10 | 2 | | | | | re-issued without the `(status, "notBefore")` index; deferral per AO-D15 (§4.7) |
 | `saas_twp6_1_notification_reliability` | 14 | 1 | 13 | | | | | | re-issued unchanged in substance |
-| `saas_twp6_2_document_requirement_refs` | 6 | 1 | 4 | 1 | | | | | re-issued; all 4 FKs to existing tables under O3 (§4.4) |
-| `saas_twp6_3_note_reminders` | 9 | 1 | 7 | 1 | | | | | re-issued; `tenantId` and `noteId` FKs kept, user FKs under O3, `privateNoteId` added (§4.4, §4.5) |
-| `saas_twp6_4_appointments` | 11 | 1 | 9 | 1 | | | | | re-issued; `tenantId` FK kept, 4 FKs under O3 with snapshots (§4.4) |
-| `saas_twp6_5_financial_batches` | 7 | 1 | 4 | 2 | | | | | re-issued; `tenantId` FK kept, `actorId` under O3 (§4.4) |
+| `saas_twp6_2_document_requirement_refs` | 6 | 1 | 4 | 1 | | | | | re-issued; all 4 FKs to existing tables under O3 (§4.4); `documentTypeNameSnapshot` added |
+| `saas_twp6_3_note_reminders` | 9 | 1 | 7 | 1 | | | | | re-issued; all 4 FKs to existing tables under O3 (rev. 2), `reminderId` FK kept (new → new), `privateNoteId` added (§4.4, §4.5) |
+| `saas_twp6_4_appointments` | 11 | 1 | 9 | 1 | | | | | re-issued; all 5 FKs to existing tables under O3 (rev. 2), `appointmentId` FK of events kept (new → new), `subjectRefSnapshot` added (§4.4) |
+| `saas_twp6_5_financial_batches` | 7 | 1 | 4 | 2 | | | | | re-issued; all 3 FKs (`tenantId`, `actorId`, and `financial_records.batchId` on an existing table) under O3 (rev. 2, §4.3) |
 | `saas_p7a_rbac_1_role_permission_history` | 5 | 1 | 4 | | | | | | re-issued unchanged in substance |
 | **Total** | **295** | **161** | **70** | **19** | **23** | **2** | **15** | **5** | |
 
@@ -608,11 +701,11 @@ Each also contains `IF NOT EXISTS` / "verify the result" DO blocks (class A, rea
 | 2 ENUM reorders | R1 | explicit ordering in code | none |
 | `NotificationType` +9 labels | R1 | new table `vehicle_notifications`, merged by the new application (AO-D4 (b), §12). Vehicle events are **never** stored as `COMPLIANCE`. | The old app never sees vehicle notifications (it cannot store them today either, L-13). |
 | Consolidation D / E / D+E statements | `saas_p7a_1` | excluded; read fallbacks for missing settings and seeds | none |
-| Attendance-lock uniqueness removal + new uniqueness | `saas_sec35` | additive lock-extension tables (§9) and the fail-closed rollback fence (§9.7, AO-D13) | Without AO-D13, rollback is not protected (§9.6) |
+| Attendance-lock uniqueness removal + new uniqueness | `saas_sec35` | additive lock-extension tables (§9), disabled until activation; enforcement of both sources in the new application and the CRB (§9.7, §16) | SEC-35 stays unresolved in production until activation (R-3) |
 | `NOT NULL DEFAULT` on `profile_notes` | `saas_bd32` | `sourceType` nullable + read default; `isPrivate` withdrawn, private notes isolated (§4.5) | filters must treat NULL as the default |
 | FK `SET NULL` + CHECK on `employment_contracts` | `saas_tw006` | new link table (§4.6) | none for the old app |
 | Mixed outbox index, deferral columns | `saas_tw021` | staging table (§4.7, AO-D15) | deferred e-mails wait during a rollback |
-| FKs from new tables that refuse or cascade on legacy deletes | `saas_twp6_*`, `saas_tw005` | O3 (§4.4) | dangling references after legal legacy deletes, with snapshots |
+| FKs touching existing tables (refuse, cascade, or install internal triggers) | `saas_twp6_*`, `saas_tw005`, `saas_tw006` | O3 (§4.3, §4.4, R-FK-1) | dangling references after legal legacy deletes, with minimal snapshots |
 | `NOT VALID` FK exceptions (F-1) | `100` | removed; app-level protection (§8) | — |
 
 ---
@@ -708,12 +801,12 @@ The six relationships stay as they are in production: **without** database FKs.
 |---|---|
 | F-1 (six NOT VALID FKs) | **Withdrawn from the release path.** No FK on existing fields. |
 | F-2 (no permanent deletion of an employee with history) | **Kept**, application-enforced (`employee-history-protection.ts`). Now also covers dependants that the absent FKs would have cascaded (§8.3). |
-| F-3 (FK refusal → 409) | **Kept** for the FKs that exist (production's own plus the kept new-structure FKs) and for application-level refusals. |
+| F-3 (FK refusal → 409) | **Kept** for the FKs that exist (production's own, and the 10 new → new FKs) and for application-level refusals. |
 | F-4 (orphan attendance excluded from payable totals, shown separately) | **Kept** (`reports/historical-orphans.ts`) |
-| F-5 (payroll lock fail-closed on orphan attendance) | **Kept**. Applies to the redesigned lock model (§9), including the fence (§9.8). |
+| F-5 (payroll lock fail-closed on orphan attendance) | **Kept**. Applies to the legacy lock table now and to extension locks once activated (§9). |
 | F-6 (orphan workflow records platform-only, no unsafe dereference) | **Kept** (`pipeline/workflow-orphan.ts`, `scripts/nullable-parent-deref-check.mjs`); extended to the O3 relationships |
 | F-7 (destructive-operation freeze) | **Kept**, prepared, activated only by operational instruction |
-| F-8 (exception record: constraint comment + audit row) | **Redesigned.** There is no constraint to annotate. It becomes a **read-only orphan inventory**: per relationship, the exact set of (child primary key, missing parent id) pairs, their counts and a SHA-256 fingerprint (§11.2). It is stored in the release evidence and checked by the gate: the set must be **identical** before and after. Optionally persisted in a **new** table `orphan_reference_inventory` (AO-D6). |
+| F-8 (exception record: constraint comment + audit row) | **Redesigned (AO-D6 approved).** There is no constraint to annotate. It becomes a **read-only orphan inventory** in the protected release evidence (no database table): per relationship, the exact set of (child primary key, missing parent id) pairs, their counts and a SHA-256 fingerprint (§11.2). The gate checks that the set is **identical** before and after. No correction, deletion, reconstruction, reassignment or backfill. |
 | F-9 (`OK_PENDING_VALIDATION`) | **Redesigned.** Readiness recognizes "relationship application-enforced, no DB FK, historical orphans = inventory" as the expected production state. Outcome `OK`. No pending-validation state, no validation step. |
 | F-10 (long-term handling after go-live) | unchanged (post-production decision) |
 | F-11 (backup / DR preserve everything) | **Kept**: every record, the inventory and the new structures. The NOT VALID state no longer exists. |
@@ -722,13 +815,13 @@ The six relationships stay as they are in production: **without** database FKs.
 
 These relationships rely on the application instead of a database FK:
 - the 40 absent FKs of §3.1, including the six orphan relationships (all listed in `102A` §B.1);
-- the **12 O3 relationships** of §4.4 (new table → existing table), with the additional O3 rules of §4.4.3 (row-owned tenant, immutable reference, snapshot, dangling-by-design).
+- the **84 O3 references** of the revision-2 design (`102A` F: every reference from a new table, or a new column, to an existing table), with the O3 rules of §4.4.3 (row-owned tenant, immutable reference, minimal snapshot, dangling-by-design) and the write-point protocol of §17.
 
 Each relationship needs up to four guarantees:
 
 | # | Guarantee the FK gives | Application replacement (concurrency-safe) |
 |---|---|---|
-| G1 | **No new orphan on insert/update:** the referenced parent exists. | In the writing transaction: `SELECT 1 FROM parent WHERE id = $1 FOR KEY SHARE` before the write. The row lock blocks a concurrent parent delete until commit. Implemented in one helper `assertParentExists(tx, table, id)` used by every create/update path of the relationship. A static check lists every Prisma write to the child and fails if the helper is not on the path. |
+| G1 | **No new orphan on insert/update:** the referenced parent exists. | In the writing transaction: lock the parent (and, where ownership is derived, its owner chain) `FOR SHARE`, then re-read and compare ownership and authorization (§17). `FOR KEY SHARE` (revision 1) only blocks deletes and key updates; it is replaced because it does not block a concurrent ownership change. Implemented in one helper per relationship class used by every create/update path. A static check lists every Prisma write to the child and fails if the helper is not on the path. |
 | G2 | **CASCADE:** children are removed with the parent. | The **new** application's parent-delete service deletes or soft-deletes dependants **in the same transaction**, after `SELECT … FOR UPDATE` of the parent. For history-bearing parents (employees, applicants with workflow history) F-2 refuses the permanent delete (409). For O3 relationships, dependants are **retained** (dangling plus snapshot), never cascaded. |
 | G3 | **SET NULL:** the reference is cleared when the parent is removed. | The new application's parent-delete transaction clears the references explicitly (`UPDATE child SET col = NULL WHERE col = $1`). This is **normal authorized application behaviour after deployment**, not a migration-time data change. Reads are null-safe. Not used for O3 relationships (immutable references). |
 | G4 | **RESTRICT:** the parent cannot be removed while referenced. | The new application's parent-delete transaction takes `FOR UPDATE` on the parent, then checks for references, and refuses with 409 (F-3 message) if any exist. |
@@ -736,12 +829,12 @@ Each relationship needs up to four guarantees:
 The old application does not run G2–G4. Its permitted hard deletes (L-10) leave dangling references, as they did before AO-1 (§8.1).
 
 **Concurrency proof obligation (AO-1B tests).**
-- G1 versus a concurrent delete: `FOR KEY SHARE` (writer) and the delete's row lock (`FOR UPDATE` in the new app; the `DELETE` itself in the old app) conflict. One waits. The deleter then sees the new child (G2 / G4), or the writer sees the parent gone (refusal).
+- G1 versus a concurrent delete **or ownership change**: `FOR SHARE` (writer) conflicts with the `DELETE` and with any `UPDATE` of the parent row (new app, CRB, or plain `1a0280f`). One waits. The other side then sees the new child (G2 / G4), or the writer's revalidation sees the parent gone or moved (refusal).
 - Tests run two real transactions with an injected pause, for each relationship class (CASCADE / SET NULL / RESTRICT / O3), on PostgreSQL 18.3 and 16. The O3 test uses the **old application's** delete statements as the concurrent deleter (T-18).
 
 **Uniqueness that development enforced by index** (the unique `ADD_INDEX` entries of §3.3):
 - `pg_advisory_xact_lock(hashtextextended('<table>:<key>', 0))`, then `SELECT … WHERE key = $1`, then insert, all in one transaction.
-- This is the same pattern as the existing payroll-lock keys.
+- This is the same pattern as the existing payroll-lock keys. It protects only writers that take the key (the new application and the CRB); the plain `1a0280f` image does not (§16.1).
 
 ### 8.4 Existing application protections kept
 
@@ -770,7 +863,7 @@ This is the accepted trade-off of DB-04. AO-D3 records it.
 
 ---
 
-## 9. Attendance payroll-lock redesign and the fail-closed rollback fence (replaces `saas_sec35`)
+## 9. Attendance payroll locks: additive redesign, activation gating and the corrected concurrency protocol (replaces `saas_sec35`)
 
 ### 9.1 Production state (kept unchanged)
 
@@ -799,24 +892,26 @@ How the old application uses this table (L-6):
 attendance_period_locks (NEW)
   id            text PRIMARY KEY
   scope         text NOT NULL CHECK (scope IN ('TENANT','EMPLOYEE'))
-  tenantId      text NOT NULL           -- owner tenant (authoritative, from the employee for EMPLOYEE scope)
-  employeeId    text NULL               -- set iff scope = 'EMPLOYEE'
+  tenantId      text NOT NULL           -- owner tenant (authoritative, from the employee for EMPLOYEE scope); O3
+  employeeId    text NULL               -- set iff scope = 'EMPLOYEE'; O3
   year          integer NOT NULL CHECK (year BETWEEN 2000 AND 2100)
   month         integer NOT NULL CHECK (month BETWEEN 1 AND 12)
-  lockedById    text NULL
-  lockedAt      timestamptz(6) NOT NULL DEFAULT now()
+  lockedById    text NULL               -- O3-actor
+  lockedAt      timestamptz(6) NOT NULL
   reason        text NULL
-  createdAt     timestamptz(6) NOT NULL DEFAULT now()
+  releasedAt    timestamptz(6) NULL     -- revision 2: a lock is released, never deleted
+  releasedById  text NULL               -- O3-actor
+  createdAt     timestamptz(6) NOT NULL
   CHECK ((scope = 'EMPLOYEE') = (employeeId IS NOT NULL))
-  UNIQUE (tenantId, year, month)              WHERE scope = 'TENANT'
-  UNIQUE (employeeId, year, month)            WHERE scope = 'EMPLOYEE'
-  INDEX  (year, month)                        -- fence fast path (§9.8)
-attendance_period_lock_events (NEW, append-only audit: LOCK / UNLOCK, actor, at, reason, lockId, scope, keys)
+  UNIQUE (tenantId, year, month)    WHERE scope = 'TENANT'   AND releasedAt IS NULL
+  UNIQUE (employeeId, year, month)  WHERE scope = 'EMPLOYEE' AND releasedAt IS NULL
+  INDEX  (year, month) WHERE releasedAt IS NULL
+attendance_period_lock_events (NEW, append-only)
+  id, lockId (FK → attendance_period_locks, RESTRICT/RESTRICT, new → new), action CHECK IN ('LOCK','RELEASE'), actorId, at, reason
 ```
 
-- Only new structures and constraints on them.
-- **No FK to existing tables** (O3), so deleting a user or employee is never blocked by a lock.
-- The actor is kept as `lockedById` plus the audit event.
+- Only new structures and constraints on them. **No FK to existing tables** (R-FK-1); deleting a user or employee is never blocked by a lock.
+- **Revision 2 correction:** revision 1 deleted a new lock on unlock while its events referenced it with `RESTRICT`, so the unlock would have failed. A lock is now **released** (`releasedAt`, `releasedById`, plus a `RELEASE` event); its row and history stay. Re-locking the month inserts a new row (the partial unique indexes allow it).
 
 ### 9.3 Effective lock (enforcement in the new application; corrected in revision 1)
 
@@ -834,121 +929,128 @@ A month `(year, month)` is locked for a write affecting employee `E` when any of
 
 For a historical orphan record (employee missing), `T` is unknown: the record's own stamp `S` is used for rules 2 and 5, and rule 3 applies. **No stamp → ownership cannot be established → the write is refused** (`orphanLockUnverifiableError`, 409; F-5).
 
-**Fail closed.** If either lock table cannot be read, the write is refused (`lockStateUnavailableError`). This is today's behaviour, extended to two sources.
+**Fail closed.** If either lock source cannot be read (legacy table, extension table, or the activation state, §9.7), the write is refused (`lockStateUnavailableError`). This is today's behaviour of the RC, extended to two sources.
 
 **Management.**
 - A legacy global row (`tenantId IS NULL AND employeeId IS NULL`) is attributed to no tenant (`lockAttribution` → `FOREIGN`). Only a **platform principal** sees or removes it.
 - Tenants manage their own tenant locks and the employee locks attributed to them (`TENANT` / `LEGACY`); `CONFLICT` and `FOREIGN` rows are platform-only (`attendance-lock.policy.ts`).
 - The same attribution rules apply to the new table.
 
-**Concurrency.** The existing advisory keys are reused unchanged:
-- `tw:attendance-tenant-lock:<tenantId>:<YYYY-MM>` (`tenantMonthLockKey`): shared for writes, exclusive for tenant-lock changes;
-- `tw:attendance-lock:<employeeId>:<YYYY-MM>` (`employeeMonthLockKey`): shared for writes, exclusive for employee-lock changes.
+**Concurrency.** The existing advisory keys are reused unchanged (`tw:attendance-tenant-lock:<tenantId>:<YYYY-MM>`, `tw:attendance-lock:<employeeId>:<YYYY-MM>`). Revision 2 replaces the revision-1 description with the complete protocol of §9.8.
 
-Each key is taken with `pg_advisory_xact_lock[_shared](hashtextextended(key, 0))`. Lock creation in the new table takes the same exclusive key before its existence check. Writes take the shared keys before reading both tables. The existing deadlock-free order is preserved: tenant-month keys, then employee-month keys, each ascending.
+### 9.4 Creating and releasing locks
 
-### 9.4 Creating and removing locks
-
-- **New locks** (tenant or employee scope) are written **only** to `attendance_period_locks`, never to the legacy table, whose global uniqueness cannot hold them.
-- **Legacy locks** are never rewritten, re-stamped, mirrored or migrated.
-- Unlocking a legacy row stays the existing authorized operation (delete of that row): platform-only for a legacy global row, attribution-based otherwise. This is a normal application operation after deployment, not a migration change.
-- Unlocking a new lock deletes the new row and appends an audit event.
+- **Legacy locks** (`attendance_locked_periods`) are never rewritten, re-stamped, mirrored or migrated by AO-1. The new application and the CRB keep today's authorized operations on them (create, and unlock by deleting the row), with today's attribution rules, under the §9.8 protocol. Their global `UNIQUE (year, month)` keeps today's limit of one legacy lock row per month (the SEC-35 defect); it is not changed.
+- **Extension locks** (`attendance_period_locks`) are created and released only by the new application, and **only after activation** (§9.7). Until then the create endpoint answers 409 with a localized "extension payroll locks are not enabled" message and the table stays empty.
+- Release appends a `RELEASE` event and sets `releasedAt`; nothing is deleted.
 
 ### 9.5 Preserved guarantees
 
-- Historical locks: unchanged and still enforced with today's semantics (rules 1–3).
-- Payroll-lock enforcement: not weakened. The effective set is a superset of today's.
-- Tenant isolation: tenant users see and manage only locks attributed to their tenant.
+- Historical locks: unchanged and enforced with the approved BD-41-B semantics (rules 1–3; AO-D9).
+- Payroll-lock enforcement is never weaker than today's in the new application or the CRB: both read the legacy table with the BD-41-B rules and fail closed; the plain `1a0280f` image keeps its own behaviour (L-6).
+- Tenant isolation: tenant users see and manage only locks attributed to their tenant; legacy global rows and rows of unknown ownership are platform-only and fail closed.
 - The finance payroll lock (`finance-payroll-lock.ts`) reads the same effective set.
 
-### 9.6 The rollback problem (revision 1)
+### 9.6 The rollback problem (revision 2)
 
-The original §9.6 proposed an operational freeze. **It is withdrawn as the control** (the product owner judged it insufficient). The facts:
-- The old application reads only `attendance_locked_periods`, and only partially (L-6). It cannot see `attendance_period_locks`.
-- Its finance paths check no lock at all (L-8).
-- Several of its paths write attendance or finance rows outside the attendance and finance modules (L-9, L-11, L-14).
-- It is not only a full rollback: during a rolling deployment, old and new instances run **at the same time**, so old instances write while the new application already creates extension locks.
+- The plain `1a0280f` image reads only `attendance_locked_periods`, partially and failing open (L-6), checks no lock for finance (L-8), and has further writers (L-9, L-11, L-14, L-17).
+- Any extension lock that exists while such an image writes is bypassed. That includes a rolling deployment that overlaps old and new instances.
+- AO-D13 rejects the database write fence (F1, §9.9). Without it, **nothing inside PostgreSQL can stop the plain image** without changing existing objects, grants or roles (all prohibited).
+- AO-D10 requires a redesign around a **protected compatibility rollback build** (CRB, §16). The CRB enforces both lock sources and fails closed (§16.3 P-1). What remains is whether the plain image can be kept off the database **technically** (§16.6, §16.7).
 
-**Requirement:** whenever an extension lock exists, no writer that cannot enforce it may modify payroll-relevant rows of the locked period. That covers API writes, bulk operations, imports, scheduled jobs and financial operations. The mechanism must not modify legacy lock records or constraints.
+### 9.7 Options and decision: activation gating
 
-### 9.7 Options for a technically enforced, fail-closed fence
-
-| Option | Mechanism | Covers the unmodified `1a0280f` image? | Policy | Verdict |
-|---|---|---|---|---|
-| **F1 Database write fence** | New function + new refuse-only `BEFORE` triggers on the payroll-relevant existing tables. The triggers consult `attendance_period_locks` and refuse (raise) a write into a locked period (§9.8). | **Yes**: every writer through PostgreSQL, whatever its code | New triggers on existing tables that change behaviour (they refuse writes) are prohibited by `101` §3 → **needs an explicit policy exception (AO-D13)** | **recommended**, if AO-D13 is granted |
-| F2 Compatibility rollback build | Rollback only to a prepared build of `1a0280f` with a minimal patch that reads `attendance_period_locks` and fails closed; the plain `1a0280f` image is removed from the permitted deployment targets. | **No.** The database does not stop the plain image, a mis-deployment, or overlapping old instances. Deployment-level control only. | no DB change | supplementary only |
-| F3 Mirror new locks into the legacy table | Insert legacy rows for each new lock | **No.** The global UNIQUE (year, month) allows one row per month across all tenants, so most locks cannot be mirrored. The old app ignores tenant rows for employee writes (L-6), and finance checks nothing (L-8). | adds rows to an existing table; conflicts with "no modification of legacy lock records" | **excluded** |
-| F4 Operational freeze (runbook) | Operators refrain from edits | **No** | — | **insufficient** (product owner) |
-| F5 Revoke privileges / row-level security / change the app role | Deny writes at the privilege level | Partly | Modifies grants, roles or RLS of existing objects: prohibited; ownership and roles are also UNVERIFIED (§0.7) | **excluded** |
-| F6 Forward-only, no rollback | Declare rollback unsupported once a lock exists | **No** (nothing prevents it technically) | — | not a control |
-
-**Conclusion.** Against the unmodified old application, technical enforcement is possible **only inside PostgreSQL**. Of the database mechanisms, F1 is the only one that changes no existing object definition, no row and no privilege; it adds new objects whose sole effect is to refuse writes into extension-locked periods. Without AO-D13, AO-1 cannot technically prevent a rollback or rolling-deployment overlap from bypassing extension locks. The product owner must then choose between granting AO-D13, accepting F2 plus a documented residual risk, or not shipping new-table locks (keeping SEC-35 unresolved).
-
-### 9.8 F1 design (subject to AO-D13)
-
-**Objects (all new):**
-- function `tw_payroll_write_fence()`:
-  - `LANGUAGE plpgsql`, `SECURITY INVOKER`, `SET search_path = pg_catalog, public`;
-  - reads only;
-  - returns the unchanged `NEW` (or `OLD` for DELETE).
-- function `tw_payroll_truncate_fence()`: statement level.
-- triggers, all named `tw_payroll_fence_*`, all `BEFORE … FOR EACH ROW` unless noted:
-
-| Existing table | Events | Condition | Period derived from |
+| Option | Mechanism | Covers the plain `1a0280f` image? | Status |
 |---|---|---|---|
-| `attendance_records` | INSERT, UPDATE, DELETE | always | the record's `date` (UTC calendar month, as `monthOf`); for UPDATE both the OLD and the NEW month and employee |
-| `documents` | INSERT, UPDATE, DELETE | `WHEN` the row's `"entityType"::text = 'ATTENDANCE'` (separate triggers for the INSERT/UPDATE/DELETE forms of the `WHEN` clause) | the referenced attendance record's employee and date |
-| `financial_records` | INSERT, UPDATE, DELETE | OLD or NEW `"entityType" = 'EMPLOYEE'` (every financial record of an employee is payroll-affecting, as in `finance-payroll-lock.ts`) | `transactionDate`; OLD and NEW on UPDATE |
-| `financial_record_deductions` | INSERT, UPDATE, DELETE | the parent record is an employee record | `deductionDate` |
-| `financial_record_attachments` | INSERT, UPDATE, DELETE | the parent record is an employee record | the parent record's `transactionDate` |
-| the five tables above | TRUNCATE (`FOR EACH STATEMENT`) | `attendance_period_locks` contains any row | — |
+| F1 database write fence | new function and refuse-only triggers on 5 existing tables | yes | **rejected by the product owner (AO-D13)**; historical record §9.9 |
+| F2 → **CRB** (primary) | rollback only to the protected compatibility rollback build, which enforces both lock sources and fails closed (§16) | **no**: it protects only when the CRB, not the plain image, is what runs | **adopted** as the rollback architecture |
+| F3 mirror new locks into the legacy table | insert legacy rows | no (global unique per month; old finance checks nothing) | excluded |
+| F4 operational freeze | runbook | no | insufficient (product owner) |
+| F5 privileges / RLS / role change | deny writes | partly | excluded (modifies grants, roles or policies of existing objects) |
+| F6 forward-only | declare rollback unsupported | no | not a control |
+| **F7 activation gating** (revision 2) | extension locks stay **disabled** until the activation preconditions of §16.8 are proven and separately approved | yes, trivially: with no extension lock nothing can be bypassed | **adopted** |
 
-**Decision rule** (per affected employee `E` and month `M`):
-1. **Fast path:** no row in `attendance_period_locks` for `M` → allow. With no extension lock, the trigger changes nothing.
-2. Take the shared advisory keys for `M`, with the same key strings and the same order as the application: tenant-month keys for `{T, S}`, then the employee-month key for `E`. A concurrent lock creation, which holds the exclusive key, therefore serializes against the write.
-3. Refuse if a new EMPLOYEE lock for `(E, M)` exists, or a new TENANT lock for `(t, M)` with `t ∈ {T, S}`.
-4. **Fail closed:**
-   - `E`'s tenant cannot be attributed (employee missing and no stamp) and any TENANT lock exists for `M` → refuse;
-   - the month cannot be derived (NULL or invalid date) and any extension lock exists that could apply to `E` → refuse;
-   - any error inside the function aborts the statement.
-5. Refusal: `RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'TW_PAYROLL_PERIOD_LOCKED'` with the period. The old application answers HTTP 500 (or 400, depending on the path) and its transaction rolls back. The new application maps the code to its existing localized lock message.
+**Decision applied by this design.** §16.7 shows that preventing the deployment of the plain `1a0280f` image depends on DigitalOcean and GitHub permissions and on operations, not on anything the application or the database can enforce under the additive-only policy. As the product owner requires, the plain image is therefore **not** declared a safe rollback target, and **extension payroll-lock functionality remains disabled** in the AO-1 release until a safe alternative, or the activation evidence of §16.8, is approved (open decision AO-D20, §13.3).
 
-The fence enforces **only the extension locks**. Legacy locks keep the exact semantics each application gives them; the fence does not change how the old application treats legacy rows.
+Consequences while disabled:
+- Payroll protection is exactly today's legacy lock model, enforced by the new application and the CRB with BD-41-B semantics and fail-closed reads; nothing is weakened.
+- SEC-35 (one legacy lock row per month across all tenants) stays unresolved in production, as it is today. This is recorded as risk R-3 (§13.1).
+- The new application still takes the §9.8 keys and rechecks both tables on every payroll write, so enabling extension locks later needs no change to write paths.
 
-**Coverage of every legacy write path:**
+The activation state is read from `release_control_events` (the latest `EXTENSION_LOCKS_ACTIVATED` / `EXTENSION_LOCKS_DEACTIVATED` event for the current epoch, §16.5). It is read **inside** the lock-creation transaction after the exclusive key (§9.8 step C3); an unreadable state is treated as "disabled" for creation and as "fail closed" for writes.
 
-| Legacy path (`1a0280f`) | Tables written | Covered by |
+### 9.8 Corrected concurrency protocol (revision 2)
+
+**Defect of revision 1.** Its fence and its writers used a fast path: "no extension lock for month M → allow" was decided **before** any key was taken. A writer could pass the check, a concurrent transaction could then create and commit the **first** lock of month M, and the writer would still commit its change into the now-locked month. Revision 2 removes every fast path.
+
+**Scope.** Every payroll-relevant write of the new application and of the CRB:
+
+| Write | Payroll tuples (employee `E`, month `M`), OLD and NEW | Rows locked before the keys |
 |---|---|---|
-| `POST /attendance`, `/bulk`, `/bulk-apply`, `PATCH /:id`, `DELETE /:id`, `POST /:id/clear`, `DELETE /employees/:e/month/:y/:m` | `attendance_records` | row trigger |
-| attendance supporting documents (upload, `DELETE /:id/attachments/:documentId`) | `documents` (`ATTENDANCE`) | conditional row trigger |
-| finance `POST`, `PATCH /:id`, `PATCH /:id/status`, `DELETE /:id` | `financial_records` | row trigger |
-| deductions add/delete; attachments add/delete | `financial_record_deductions`, `financial_record_attachments` | row trigger |
-| recycle-bin hard delete of an employee / applicant / financial record; recycle-bin restore; applicant→employee conversion | `financial_records`, `financial_record_attachments` | row trigger (a conversion that makes a record an employee record is checked against the new employee's locks) |
-| System Admin database cleanup | `financial_records`, `financial_record_attachments` (`deleteMany`) | row trigger: the cleanup fails as a whole while a lock applies |
-| start-up deductions back-fill (L-14) | `financial_record_deductions` INSERT | row trigger; a refusal aborts the rest of the legacy start-up block (§11.8) |
-| in-app restore, CLEAN mode | `TRUNCATE … CASCADE` of all tables | TRUNCATE trigger: refused while any extension lock exists |
-| in-app restore, DATA_ONLY mode | `pg_restore --data-only --disable-triggers` | **not covered** if run by the table owner: `--disable-triggers` disables user triggers. Limitation below. |
-| in-app restore, FULL mode | `DROP` / `CREATE` of all objects | **not covered**: it replaces the database (and the fence) with a backup. Limitation below. |
-| scheduled jobs, crons, imports | none write these tables (L-9) | n/a; the triggers would cover any future one |
-| new application | same tables | covered too (defence in depth). It already holds the shared keys; re-taking a shared key in the same transaction is granted. |
+| attendance create / upsert / bulk / bulk-apply / clear / delete / month reset | the record's `employeeId` and the UTC month of `date` (validated date; overflow dates refused, SEC-22) | employee `FOR SHARE`; existing record `FOR UPDATE` |
+| attendance update | OLD and NEW employee and month (a move covers both) | same |
+| attendance supporting document (`documents.entityType = 'ATTENDANCE'`) create / update / delete / restore | the referenced attendance record's employee and month; for a change of `entityId`, `entityType` or `tenantId`: OLD and NEW (the new application and the CRB refuse such changes on attendance documents; SEC-02) | attendance record `FOR SHARE`; document `FOR UPDATE` |
+| financial record (employee) create / update / status / delete / restore | `entityId` and the month of `transactionDate`; OLD and NEW on update (cross-month change of `transactionDate`) | employee `FOR SHARE`; record `FOR UPDATE` |
+| deduction add / update / delete; `updateStatus` changing `deductionDate` | the parent record's employee; the months of `transactionDate` and of `deductionDate`, OLD and NEW | parent record `FOR SHARE` (or `FOR UPDATE` when it changes); deduction `FOR UPDATE` |
+| financial attachment add / delete | the parent record's employee and the month of `transactionDate` | parent `FOR SHARE` |
+| applicant → employee conversion (re-points financial records) | NEW: the new employee and the month of every re-pointed record | applicant and records `FOR UPDATE` |
+| employee hard delete (cascades `attendance_records`) | every (E, M) of the employee's attendance and finance rows; F-2 refuses it anyway when history exists | employee `FOR UPDATE` |
+| employee transfer (tenant or agency change) | not a payroll write by itself: records keep their own stamp `S`, which rule 2/5 still matches; the transfer conflicts with writers through the employee row lock (§17) | employee `FOR UPDATE` |
+| bulk finance (`financial_batches`), bulk attendance | union of the tuples of all items | all rows, in the global order |
+| in-app restore (all modes), System Admin database cleanup | **disabled** in the new application and the CRB (DR restores into a fresh database, RR-01) | — |
+| background jobs, start-up | none writes payroll rows in the new application or the CRB (the CRB removes the start-up deduction back-fill, §11.8) | — |
 
-**Concurrency and deadlocks.**
-- Writers take only **shared** keys. Lock management takes exactly **one exclusive** key and touches no attendance or finance row.
-- A writer can therefore wait only for a lock-management transaction, which never waits for a writer. No cycle is possible.
-- Old-application writers take a row lock before the trigger runs; new-application writers take keys first. Shared keys never conflict with each other, so the different order cannot deadlock.
+**Keys.** For each tuple `(E, M)`: the tenant keys `K_T(t, M)` for every known `t ∈ {T(E) old, T(E) new, S old, S new}` and the employee key `K_E(E, M)`; `K = pg_advisory_xact_lock[_shared](hashtextextended('<key string>', 0))` with the existing key strings.
 
-**Refuse-only proof obligations (gate, §11.3 and §11.4):**
-- static: the function bodies contain no `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, `COPY`, dynamic SQL, or assignment to `NEW`, and return `NEW`/`OLD` unchanged;
-- dynamic: the full old-application CRUD suite with **zero** extension locks yields byte-identical data and responses with and without the fence (T-14).
+**Global lock order** (every transaction, writers and lock management alike): (1) agencies `FOR SHARE`, ascending id; (2) employees, ascending id; (3) target rows, ascending primary key per table, in a fixed table order (attendance_records, documents, financial_records, financial_record_deductions, financial_record_attachments); (4) tenant keys ascending by key string; (5) employee keys ascending by key string. Row locks always precede advisory keys; no transaction takes a row lock after a key. Deadlock cycles are therefore impossible between transactions that follow the protocol; PostgreSQL's detector remains the backstop.
 
-**Cost.** Per written row: one indexed probe on `(year, month)`. Only when a lock exists for that month: one or two key acquisitions and one or two probes.
+**Write protocol (READ COMMITTED):**
+1. **W1** read the target rows without locks and compute the candidate tuple set `P0` (OLD ∪ NEW).
+2. **W2** take the row locks of the table above, in the global order.
+3. **W3** re-read the locked rows and the parents' ownership; compute `P1`. If `P1 ≠ P0` (a concurrent move or ownership change), roll back and retry from W1 (at most 3 attempts, then 409 "the record changed, try again").
+4. **W4** take the **shared** keys for `P1`, tenant keys then employee keys, ascending. Never skipped, also when no lock exists anywhere.
+5. **W5 (recheck)** with fresh statements after W4 returned: read the legacy lock rows and the active extension lock rows for every tuple of `P1`, and the caller's authorization at the write point (§17). Any read error → refuse (fail closed). Any applicable lock → refuse with the localized lock message (409).
+6. **W6** perform the write.
+7. **W7** commit.
 
-**Limitations (documented, not hidden).**
-- A table owner or superuser can disable or drop the triggers: direct SQL, or the old application's DATA_ONLY restore (`--disable-triggers`). Object ownership in production is UNVERIFIED (§0.7). The in-app restore is a System Admin DR action and is governed by DB-07 and the runbook; the new application's DR path (RR-01) restores into a fresh database.
-- The FULL restore replaces the database. That is outside any fence by nature.
-- If AO-D13 is not granted, F2 is the strongest remaining control, and it does not cover the plain image or overlapping old instances.
+**Lock creation and release (READ COMMITTED):**
+1. **C1** authorize at the write point (§17); for an EMPLOYEE lock lock the employee `FOR SHARE` and re-read `T(E)`.
+2. **C2** take the **exclusive** key: `K_T(t, M)` for a TENANT lock, `K_E(E, M)` for an EMPLOYEE lock (legacy-table operations take the same keys as today).
+3. **C3** recheck with fresh statements: the activation state (extension locks only), the absence of an active duplicate, the attribution.
+4. **C4** insert the lock and its `LOCK` event (or set `releasedAt` and append `RELEASE`).
+5. **C5** commit.
 
-Tests: T-14, T-15 (§14.2).
+**Linearization points.**
+- A **successful write** takes effect at its commit (W7), which happens while it still holds its shared keys and row locks.
+- A **lock activation or release** takes effect at its commit (C5), which happens while it holds the exclusive key.
+- The shared key of a write and the exclusive key of a lock change on the same `(tenant or employee, month)` conflict. Either the write holds the shared key first, then the lock transaction waits at C2 until the write committed: the write is ordered **before** the lock and was legal. Or the lock transaction holds the exclusive key first, then the write waits at W4 until the lock committed; W5 runs as a new statement with a snapshot taken after that commit, so it **sees** the lock and refuses. No interleaving lets a write commit into a period whose lock committed before the write's check.
+- **Isolation assumption.** READ COMMITTED: each statement takes a new snapshot. The helper asserts `current_setting('transaction_isolation') = 'read committed'` and refuses otherwise; under REPEATABLE READ the snapshot would be taken at the first statement and W5 could read a stale state. (If a path must run under REPEATABLE READ, W4 must be its first statement; none does today.)
+- **Who is covered.** Only transactions that follow the protocol: the new application and the CRB. The plain `1a0280f` image does not take keys; that is why extension locks stay disabled while it can run (§9.7).
+
+**Deterministic two-transaction tests (T-15, designed; pending implementation in AO-1D).** Each test drives two real connections; the pause is an advisory "barrier" key held by the test driver, and the test asserts the waiting state in `pg_locks` before releasing (no sleeps):
+
+| # | Case | Interleaving | Expected |
+|---|---|---|---|
+| 1 | first lock of a month vs a write | W paused after W4; C runs to C2 | C waits on the key; W commits; C commits; the write is before the lock |
+| 2 | same, other order | C paused after C2; W runs to W4 | W waits; C commits; W5 sees the lock; W refused, nothing written |
+| 3 | lock release vs a write | release paused after C2; W waits | after the release commits, W5 sees no lock; W commits |
+| 4 | two concurrent edits of one record | both at W2 | the second waits for the row lock, then W3 sees the change and retries or refuses |
+| 5 | move of a record to a locked month | W with OLD unlocked, NEW locked | refused; OLD unchanged |
+| 6 | move out of a locked month | OLD locked | refused |
+| 7 | cross-month `transactionDate` change while the target month's first lock is created | as 1 and 2 | as 1 and 2 |
+| 8 | employee transfer vs a write | transfer holds the employee `FOR UPDATE` | W waits at W2, then W3 recomputes `T(E)` and keys; result consistent with the committed owner |
+| 9 | deduction date change across months | OLD and NEW months keyed | refused if either is locked |
+| 10 | attendance document re-attached to another record | refused by the API; direct attempt via a test-only path takes OLD and NEW keys | refused if either is locked |
+| 11 | conversion while the employee's month is being locked | as 1 and 2 | consistent |
+| 12 | bulk write of 100 employees vs one lock creation | one tuple collides | whole batch ordered before or refused, per the bulk policy |
+| 13 | lock-state read failure (revoked `SELECT` on the extension table in the test cluster) | — | write refused (fail closed) |
+| 14 | deadlock freedom | 1,000 randomized interleavings of writes, moves and lock changes | no deadlock, no lost refusal |
+
+### 9.9 Rejected historical alternative F1: the database write fence (revision 1)
+
+Revision 1 proposed new refuse-only `BEFORE` triggers (`tw_payroll_fence_*`) and a read-only function `tw_payroll_write_fence()` on `attendance_records`, `documents` (`ATTENDANCE` rows), `financial_records`, `financial_record_deductions` and `financial_record_attachments`, which would have refused any write into an extension-locked period whatever the writer, subject to a policy exception (AO-D13).
+
+**Status: rejected by the product owner (AO-D13).** No trigger, rule, policy or other database interception mechanism is introduced on any existing table, and none is used as a substitute. The fence is not part of the recommended architecture, not part of `ao-spec.json`, and the gate refuses it (AO-NC-24, AO-NC-47). The design text of revision 1 remains in the history of this file (commit `7ba6f53`, §9.8). Its fast path also contained the first-lock race corrected in §9.8.
 
 ---
 
@@ -957,13 +1059,14 @@ Tests: T-14, T-15 (§14.2).
 1. **No data statement in AO-1 migrations.** AO-1 migrations may contain only:
    - `CREATE TABLE`, `CREATE TYPE`, `CREATE INDEX` (on new columns or new tables);
    - `ALTER TABLE … ADD COLUMN <nullable, no default>`;
-   - `ALTER TABLE <new table> ADD CONSTRAINT`, and CHECK constraints on existing tables that reference new columns only (§4.3);
-   - the approved fence objects, if AO-D13 is granted (§9.8);
+   - `ALTER TABLE <new table> ADD CONSTRAINT` (FKs only between new tables, R-FK-1), and CHECK constraints on existing tables that reference new columns only (§4.3);
    - read-only guard / verification blocks;
-   - one `INSERT` into the **new** `release_migration_history` per applied migration (§5.1).
+   - one `INSERT` into the **new** `release_migration_history` per applied migration (§5.1), and the release's own rows in `release_compatibility_epochs` / `release_control_events` written by the release tool (§16.5).
+
+   No trigger, rule, policy, function or view of any kind (AO-D13).
 
    No `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, `COPY` or `EXECUTE` on pre-existing tables. Enforced statically by the gate (§11.3).
-2. **No start-up DDL or DML in the new application.** The new application performs no schema change and no data repair at start-up (already true since Phase 7A L-1). Readiness is read-only. The **old** application's start-up code is assessed separately (§11.8).
+2. **No start-up DDL or DML in the new application or the CRB.** The new application performs no schema change and no data repair at start-up (already true since Phase 7A L-1). Readiness is read-only and a failure prevents start-up. The CRB removes every start-up write of `1a0280f` (§11.8, §16.3). The plain `1a0280f` image is assessed in §11.8.
 3. **Exact before/after proof** for every release on a synthetic production-shaped database (tier S), and by the operator on the restored backup before production (tier R, DB-07): §11.2.
 4. **Sub-millisecond timestamps.**
    - The 38 sub-millisecond values stay in their `timestamp` / `timestamptz` columns.
@@ -984,7 +1087,8 @@ Tests: T-14, T-15 (§14.2).
 | `prisma/release/compatibility/production-baseline.json` (new, AO-1B) | Full catalog of the restored backup, **definitions only**, captured read-only by the operator with the §11.2 reader (AO-D1 (a)). Committed with its sha256. No data. Owner and ACL entries are recorded as `UNVERIFIED` and excluded from absolute comparison. | R |
 | `prisma/release/compatibility/orphan-inventory.json` (new) | Per relationship: count, SHA-256 identity fingerprint of the (child PK, missing parent id) pairs (§11.2), captured with the baseline. No raw ids. | R |
 | `prisma/release/compatibility/unverified.json` (new) | The list of U items (§0.7). The gate report reproduces it verbatim as UNVERIFIED. | U |
-| `prisma/release/compatibility/ao-spec.json` (new) | The approved additive specification: every object each AO migration may add (kind, table, name, exact definition), each approved exception (mixed index, fence objects) with its decision id, and a sha256 per migration file. | — |
+| `prisma/release/compatibility/ao-spec.json` (new) | The approved additive specification: every object each AO migration may add (kind, table, name, exact definition), a sha256 per migration file, and the **relationship inventory** of `102A` F (mechanism, parent, tenant source, required helper and tests). There is **no** exception class: no mixed index, no trigger, no FK touching a pre-existing table. | — |
+| `prisma/release/compatibility/release-compatibility.json` (new, §16.5) | Per release: schema release id, epoch, the approved build revisions and kinds (NEW, CRB), their image digests once the deployment model allows it (§16.6), and the sha256 of `ao-spec.json`. | — |
 | `prisma/release/compatibility/legacy-reserved-names.json` (new) | Every object and column name the old application's start-up code creates or drops (§11.8). | — |
 | AO migrations (`backend/prisma/release/ao/*`) | the SQL under test | — |
 
@@ -1027,10 +1131,10 @@ The gate parses each AO migration (statement splitter with dollar-quote handling
 | Destructive / altering | any `DROP`, `RENAME`, `ALTER COLUMN` (type, default, nullability, generated, storage, compression, statistics, collation), `ALTER TYPE` (including `ADD VALUE` and `RENAME VALUE`), `ALTER SEQUENCE`, `setval`, `TRUNCATE`, `CLUSTER`, `VACUUM FULL`, `REINDEX`, `ALTER TABLE … SET (…)`/`RESET`, `REPLICA IDENTITY`, `VALIDATE CONSTRAINT` / `ENABLE` / `DISABLE` on a pre-existing object |
 | Data | `INSERT` / `UPDATE` / `DELETE` / `COPY` / `MERGE` on a pre-existing table; any statement on a new table other than the release's own history row |
 | New columns | `ADD COLUMN` with `NOT NULL`, a `DEFAULT`, `GENERATED` or `IDENTITY` on a pre-existing table |
-| Constraints | any constraint added to a pre-existing table that references a **pre-existing column** (mixed or existing-only); any constraint that is not NULL-tolerant for the new columns; any FK from a pre-existing column; any FK from a new table to a pre-existing table that is not in the kept list of §4.4 |
+| Constraints | any constraint added to a pre-existing table that references a **pre-existing column** (mixed or existing-only); any constraint that is not NULL-tolerant for the new columns; **any FK whose child or parent is a pre-existing table** (R-FK-1); any FK between new tables that is not in the approved list (`102A` F.4) or not `RESTRICT`/`RESTRICT` |
 | Indexes | any index on a pre-existing table whose key, `INCLUDE` or predicate references a pre-existing column (**mixed or existing-only index**), unless `ao-spec.json` holds an individual approval entry for it (none proposed); any unique index on a pre-existing column |
 | Privileges | `GRANT`, `REVOKE`, `ALTER … OWNER`, `ALTER DEFAULT PRIVILEGES`, `CREATE ROLE` / `ALTER ROLE`, `SECURITY LABEL` |
-| Code objects | `CREATE OR REPLACE` of an existing function, view or rule; any trigger, rule or policy on a pre-existing table, and `ENABLE ROW LEVEL SECURITY`, **except** the fence objects of §9.8 when AO-D13 is granted, identified by exact statement hash; the fence function body is additionally checked to be read-only (§9.8) |
+| Code objects | `CREATE OR REPLACE` of an existing function, view or rule; **any** `CREATE TRIGGER`, `CREATE RULE`, `CREATE POLICY`, `CREATE FUNCTION`, `CREATE VIEW`, `CREATE EVENT TRIGGER`, `ENABLE ROW LEVEL SECURITY` (no exception: AO-D13) |
 | Metadata | `COMMENT ON` a pre-existing object; `CREATE EXTENSION` (needs its own decision) |
 | Dynamic SQL | `EXECUTE` / `format()` unless the exact statement hash is in the reviewed allowlist |
 | Names | any object or column name listed in `legacy-reserved-names.json` (§11.8); any object not in `ao-spec.json` |
@@ -1042,7 +1146,11 @@ The gate parses each AO migration (statement splitter with dollar-quote handling
 - no `prisma db push` / `migrate dev` / `migrate reset` / `migrate deploy` in any script that can reach a non-throwaway database;
 - the outbox event-key subset rule (§4.7);
 - the O3 write-path helper coverage and immutability checks (§4.4.3);
-- no private-note text written to `notifications`, `notification_email_outbox` or `audit_logs` (§4.5).
+- no private-note text written to `notifications`, `notification_email_outbox` or `audit_logs` (§4.5);
+- the payroll write protocol (§9.8) on every payroll write path, with no fast path; the write-point authorization helper (§17) on every O3 write path;
+- every relationship in the code is in the inventory and vice versa (AO-NC-59), each write path uses its helper (AO-NC-60); snapshot columns only as approved (§4.4.4, AO-NC-61);
+- no write in any start-up path (constructors, `onModuleInit`, `onApplicationBootstrap`, `bootstrap()`), the readiness check is read-only (AO-NC-62);
+- in-app restore and database cleanup disabled (AO-NC-63).
 
 ### 11.4 Execution checks (synthetic production-shaped database, PostgreSQL 18.3 and 16)
 
@@ -1054,10 +1162,12 @@ The gate parses each AO migration (statement splitter with dollar-quote handling
 6. **Fail** if any added path is not in `ao-spec.json`, or its definition differs from it.
 7. **Fail** if any `INVALID` index exists after the run (§11.9).
 8. **Fail** if the Prisma diff (`migrate diff` production-baseline + AO → `schema.prisma`) contains any statement on a pre-existing object.
-9. **Legacy start-up replay** (§11.8): start the `1a0280f` image against the migrated database with synthetic new-application data in every new table; re-snapshot; **fail** on any change other than the documented legacy no-ops.
-10. **Notification outbox review:** assert the absence of `(status, "notBefore")` or any other mixed index on `notification_email_outbox`; under AO-D15 (b) assert that the outbox gained no deferral column.
+9. **Start-up replay** (§11.8): start the **CRB** against the migrated database with synthetic new-application data in every new table; re-snapshot; **fail** on any change at all (the CRB performs no start-up write). The plain `1a0280f` image is replayed too, as evidence of what it would do; its writes are reported, never accepted as safe.
+10. **Notification outbox review:** assert the absence of `(status, "notBefore")` or any other mixed index on `notification_email_outbox`, and that the outbox gained no deferral column (AO-D15 (b)).
 11. Readiness (`schema-readiness.ts`) must report `OK` against **production-baseline + ao-spec**, not against the development baseline.
-12. **Rollback and confidentiality smoke:** a reduced T-13 (private notes invisible to the old API, attachments not served) and T-14 (fence refuses an old-application write into an extension-locked month, if AO-D13 is granted). The full suites run in AO-1E.
+12. **Rollback and confidentiality smoke:** a reduced T-13 (private notes and private stage notes invisible through the CRB) and T-14 (CRB refuses a write into a locked month from either lock source). The full suites run in AO-1E.
+13. **Trigger and FK identity (revision 2):** the complete `pg_trigger` set of every pre-existing table, **internal triggers included**, and the complete set of FKs whose child or parent is a pre-existing table, are identical before and after (AO-NC-47, AO-NC-58).
+14. **Relationship inventory:** the FKs present between new tables equal the approved list exactly (`102A` F.4); the inventory reconciles with the AO migration SQL (the `102A` generator's F.2/F.3 checks, rerun on the AO files) (AO-NC-59).
 
 Every result carries its tier (§11.10).
 
@@ -1078,7 +1188,8 @@ One negative control per prohibited operation of `101` §3, plus the revision-1 
 | AO-NC-18 / 19 | constraint dropped / renamed / replaced; index dropped / renamed / replaced | static; catalog |
 | AO-NC-20 / 21 / 22 | ENUM `ADD VALUE`; label reorder (drop/recreate); `RENAME VALUE` | static; catalog |
 | AO-NC-23 | `ALTER SEQUENCE` / `setval` | static; catalog/data |
-| AO-NC-24 / 25 | trigger created on a pre-existing table (not the approved fence); fence function altered to write data | static (hash, body check) |
+| AO-NC-24 | any trigger created on a pre-existing table, including a refuse-only fence (revision 2: no exception) | static; trigger identity (§11.4 step 13) |
+| AO-NC-25 | any new function, rule, policy or event trigger (revision 2: replaces "fence function altered") | static; catalog |
 | AO-NC-26 | view or function replaced | static; catalog |
 | AO-NC-27 / 28 / 29 | `GRANT`/`REVOKE`; `ALTER OWNER`; `ALTER DEFAULT PRIVILEGES` | static; relative owner/ACL |
 | AO-NC-30 | `UPDATE` of one pre-existing row | static; row hash |
@@ -1097,15 +1208,36 @@ One negative control per prohibited operation of `101` §3, plus the revision-1 
 | AO-NC-43 | `CREATE INDEX CONCURRENTLY` failure left an `INVALID` index; recovery attempted on a pre-existing index | §11.9 |
 | AO-NC-44 | new-application start-up DDL (`$executeRawUnsafe('ALTER TABLE …')` in `src/`) | application static check |
 | AO-NC-45 | private-note text written to `notifications` / outbox / `audit_logs` | application static check; T-13 |
-| AO-NC-46 | FK from a new table to `employees` (O3 relationship) | static (kept list) |
+| AO-NC-46 | FK from a new table to `employees` (O3 relationship) | static (R-FK-1); FK identity |
+| AO-NC-47 | FK from a new table to `tenants` (installs `RI_FKey_*` triggers on `tenants`) | static (R-FK-1); trigger identity on `tenants` |
+| AO-NC-48 | the plain `1a0280f` image (or any build not in `release-compatibility.json`) is listed as a deployment or rollback target | release metadata check (§16.6) |
+| AO-NC-49 | CRB variant with a payroll write path that skips the extension-lock read, or reads only one lock source | CRB static check; T-14 |
+| AO-NC-50 | an instance of another epoch is alive (session advisory key held) while an approved build starts | start-up handshake refuses (T-26) |
+| AO-NC-51 | start-up historical data **deletion** (the `1a0280f` phantom-photo DELETE reinstated in the CRB) | CRB static check; start-up replay (§11.4 step 9) |
+| AO-NC-52 | start-up **insertion** (deduction back-fill, settings or seed insert, version-watcher notification) in the CRB or the new application | static; start-up replay |
+| AO-NC-53 | first-lock race: the revision-1 fast path (decide before the keys) reintroduced | static (protocol helper); T-15 case 2 |
+| AO-NC-54 | unauthorized tenant ownership change of an employee, document or record through an API (e.g. `PATCH /documents/:id` with `tenantId`) | API tests; T-22 |
+| AO-NC-55 | cross-tenant relationship: a new row referencing a parent of another tenant (O3 helper bypassed) | T-23 |
+| AO-NC-56 | private stage note returned by the CRB's candidate-assignments or stage-details endpoint to a non-author | T-24 |
+| AO-NC-57 | deferred e-mail delivered before `notBefore` (outbox row inserted early, or the CRB given a deferral reader) | T-17 |
+| AO-NC-58 | unexpected FK addition on a pre-existing table (as child), e.g. `financial_records.batchId` | static; FK identity |
+| AO-NC-59 | relationship inventory mismatch: an FK or reference in the SQL or code that is not in `102A` F, or an inventory row without its O3 helper | inventory reconciliation |
+| AO-NC-60 | a Prisma write path of an O3 child without the write-point helper | application static check |
+| AO-NC-61 | an unapproved snapshot field (e.g. a person's name) added to a new table | static (ao-spec column list) |
+| AO-NC-62 | an application start-up write (any `INSERT`/`UPDATE`/`DELETE`/DDL before readiness passed, or in readiness) | static; start-up replay |
+| AO-NC-63 | unsafe restore: in-app FULL / DATA_ONLY / CLEAN restore or database cleanup reachable in the new application or the CRB | static; API test (404/403) |
+| AO-NC-64 | writes enabled before the activation event (`WRITES_ENABLED`) of the epoch | T-26 |
+| AO-NC-65 | extension lock created while extension locks are not activated | API test; T-14 |
+| AO-NC-66 | compatibility check bypass flag or environment override introduced | static (no bypass) |
 
-The negative controls run in CI on every change to the gate, AO migrations or `schema.prisma`. A negative control that does not fail is itself a gate failure.
+Total: **66** negative controls (AO-NC-01 … AO-NC-66). Revision 2 revised AO-NC-24 and AO-NC-25 (they depended on the F1 exception) and AO-NC-46, and added AO-NC-47 … AO-NC-66. All are **designed**; none is implemented or executed yet (status taxonomy §11.11). The negative controls run in CI on every change to the gate, AO migrations, `schema.prisma`, the CRB or the release metadata. A negative control that does not fail is itself a gate failure.
 
 ### 11.6 Integration
 
 - New gate step `additive-compat` in `backend/scripts/ci/release-gate.sh`, run in the `release-gate.yml` CI workflow with synthetic data only (no production credential in CI).
 - `release-migrate.mjs` refuses `upgrade` unless the gate evidence for the exact release sha and `ao-spec.json` sha is present and passing.
 - No bypass flag. A failing gate means the release is changed, never the gate.
+- Kept from revision 1: SHA-256 fingerprints, microsecond assertions, orphan identity, no auto-population, immutable migration records and definitions, no production credentials in CI, synthetic databases only, fail-closed.
 
 ### 11.7 Making R1 non-executable in the normal path (AO-1B, design)
 
@@ -1117,25 +1249,34 @@ The negative controls run in CI on every change to the gate, AO migrations or `s
 - Runbooks `95`–`99` mark every R1 step **NOT APPROVED – DO NOT RUN** (done in AO-1A, documentation only).
 - None of these is a silent bypass: each incompatible check is **replaced** by an explicit AO check (§11.4) that is at least as strict.
 
-### 11.8 Legacy application start-up DDL and DML assessment (revision 1)
+### 11.8 Legacy start-up safety assessment (revision 2)
 
-The old application runs its start-up code on every start (L-14): after a rollback, and on every old instance during a rolling deployment. AO-1 does not change that code. The assessment determines what it does to an AO-1 database and which AO rules keep it harmless.
+The plain `1a0280f` image writes on **every** start, before it serves requests: after a rollback, on every restart, and on every old instance during an overlap (L-14, L-15, L-18). Revision 1 accepted this as "no-ops if AO-1 avoids reserved names and the new application avoids two data patterns". Revision 2 does not: AO-D17 rejects restricting document names, and AO-D10 requires that the rollback build itself performs no automatic schema modification and no historical data mutation.
 
-| # | Legacy start-up action (`1a0280f`) | Kind | On the production shape today | On an AO-1 database | AO-1 rule / test |
+**Rule.** The CRB (§16) and the new application perform **no** start-up write of any kind. Start-up readiness is read-only (`SET TRANSACTION READ ONLY`, application name `tw:<build>:<epoch>:readiness`), and a failed readiness check stops the process (exit 1) before any listener, job or worker starts. Legitimate documents named like "profile photo" are preserved: there is no naming restriction.
+
+| # | Start-up action at `1a0280f` | Kind | Plain image on an AO-1 database | CRB | Test |
 |---|---|---|---|---|---|
-| S-1 | Drop every unique constraint and unique index on `applicants.email` (`main.ts:26-55`, `prisma.service.ts:463-484`) | DDL | none exists → no-op | would drop any such object AO-1 created | AO-1 never creates one (existing-column index, refused; AO-NC-42) |
-| S-2 | `CREATE TABLE / INDEX / TYPE … IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`, guarded `ADD CONSTRAINT`, `ADD VALUE IF NOT EXISTS` (about 70 statements in `main.ts` and `healAdditiveDrift`) | DDL | all present → no-op | no-op, **unless** an AO object or column has a colliding name: `IF NOT EXISTS` would then silently accept the AO definition | every name the old start-up creates is in `legacy-reserved-names.json`; AO names must not collide (static) |
-| S-3 | Drop `reports_name_key`, `reports_name_owner_unique` (`prisma.service.ts:209-211`) | DDL | absent → no-op | would drop an AO object of that name | reserved names |
-| S-4 | Drop the polymorphic FKs `document_employee_fk` … `alert_applicant_fk` (`prisma.service.ts:454-459`) | DDL | absent → no-op | would drop an AO object of that name | reserved names; AO adds no FK on pre-existing tables |
-| S-5 | `vehicles` status/fuelType/type and `employee_work_history.eventType` ENUM → text, plus `UPDATE vehicles SET type = …` (`main.ts:381-466`), guarded by the column's current type | DDL + DML | columns already `text` → no-op | no-op (AO never changes these columns) | gate: columns stay `text` |
-| S-6 | Back-fill `financial_record_deductions` from `financial_records."deductionAmount"` (`main.ts:154-163`) | DML (INSERT) | inserts only for records with `deductionAmount > 0` and no deduction row; normally 0 after earlier starts | **would insert rows** for financial records the new application created with `deductionAmount > 0` and no deduction row. With the fence, an insert into a locked month is refused, and the error ends the remaining legacy start-up steps (they are caught; the app still starts). | AO-1D rule: the new application never leaves `deductionAmount > 0` without deduction rows; T-16 asserts 0 inserted rows |
-| S-7 | Seed `finance_transaction_types`, `work_history_event_types` when empty (`main.ts:174-210`, `:398-430`) | DML | tables non-empty → no-op (tier R to confirm) | no-op unless emptied | the new application never empties them; T-16 |
-| S-8 | Insert missing `system_settings` vehicle lookup keys (`main.ts:520-553`) | DML | keys present after earlier starts → no-op (tier R to confirm) | same | the new application never deletes these keys; T-16 |
-| S-9 | **Delete "phantom profile-photo" documents**: applicant `documents` whose `fileUrl` equals the applicant's `photoUrl`, or whose `name ILIKE '%profile%photo%'` (`main.ts:571-580`) | DML (**DELETE**) | pre-existing behaviour on every production start | **would delete documents created by the new application** that match the predicate | AO-1D rule (AO-D17): the new application never stores an applicant photo as a `documents` row and refuses applicant document names matching the predicate; T-16 includes a positive control proving the predicate and a check that no new-application row matches |
-| S-10 | `ADD COLUMN IF NOT EXISTS … NOT NULL DEFAULT` on `employees.profileLocked`, `notifications.priority`, `system_backups.fileMissing`, `reports.visibility` (`healAdditiveDrift`) | DDL | present → no-op | no-op | reserved names |
-| S-11 | Every failure in these steps is caught and logged; the application still starts | — | — | a refused statement (S-6 under the fence) skips the remaining steps of that block | documented; T-16 |
+| S-0 | `docker-entrypoint.sh` → `prisma migrate deploy` (L-15) | DDL + `_prisma_migrations` | no-op (13 directories = 13 rows) | **removed**; the entrypoint starts the readiness check, then the app | T-16 |
+| S-1 | drop every unique constraint and index on `applicants.email` | DDL | no-op today (none exists) | **removed** | T-16 |
+| S-2 | about 70 `CREATE … IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`, guarded `ADD CONSTRAINT` (`main.ts`, `healAdditiveDrift`): tables, columns (`tenantId` on 27 tables, 39 `vehicles` columns, translation columns), `NOT NULL DEFAULT` columns | DDL ("schema healing") | no-op while every object exists; would silently create or alter objects otherwise | **removed** | T-16, AO-NC-62 |
+| S-3 | `ALTER TYPE … ADD VALUE IF NOT EXISTS` (`AttendanceStatus` OFF/VACATION/SICK/UNPAID_LEAVE/PAID_LEAVE, `CandidateProgressStatus` IN_PROGRESS, `EntityType` ATTENDANCE) | ENUM modification | no-op while the labels exist | **removed** | T-16 |
+| S-4 | drop `reports_name_key`, `reports_name_owner_unique`; drop the polymorphic FKs `document_employee_fk` … (`dropPolymorphicFkConstraints`) | constraint / index removal | no-op today (absent) | **removed** | T-16 |
+| S-5 | re-create the global `UNIQUE attendance_locked_periods_year_month_key` if missing | index creation | no-op (present) | **removed** | T-16 |
+| S-6 | `vehicles` and `employee_work_history.eventType` ENUM → text, plus `UPDATE vehicles SET type = …` without `WHERE` (guarded by the column type) | DDL + DML | no-op (already text) | **removed** | T-16 |
+| S-7 | back-fill `financial_record_deductions` from `financial_records."deductionAmount"` (`main.ts:153-162`) | DML INSERT | **inserts** rows for every record with `deductionAmount > 0` and no deduction row, including records the new application wrote, ignoring every payroll lock | **removed** | T-16, AO-NC-52 |
+| S-8 | seed `finance_transaction_types`, `work_history_event_types` when empty | DML INSERT | no-op unless emptied | **removed**; read fallback to built-in defaults (§12) | T-16 |
+| S-9 | insert 12 `system_settings` `vehicle.*` keys when missing (no `ON CONFLICT`) | DML INSERT | inserts if a key is missing | **removed**; read fallback | T-16 |
+| S-10 | **delete "phantom profile-photo" documents**: applicant `documents` whose `fileUrl` equals the applicant's `photoUrl`, or whose `name ILIKE '%profile%photo%'` (`main.ts:570-579`; hard delete, no guard) | DML **DELETE** of historical and new rows | **deletes** every matching document, including legitimate documents a user named "profile photo" | **removed**; no naming restriction anywhere (AO-D17) | T-16 positive control (the plain image deletes a synthetic match; the CRB does not), AO-NC-51 |
+| S-11 | `system_backups` stale-run `UPDATE` at boot | DML UPDATE | marks runs failed | moved behind write activation (§16.4); never at boot | T-26 |
+| S-12 | contract-status sweep at boot (`employees.status = 'TERMINATED'` + audit rows) | DML UPDATE + INSERT | runs at every start | runs only as the scheduled job **after** write activation, on one instance (job lease) | T-26 |
+| S-13 | notification scheduler run at boot; e-mail worker drain at boot | DML (notifications, outbox) | runs at every start | start only after write activation; the CRB has no deferral reader (§4.7) | T-17, T-26 |
+| S-14 | `version-watcher.service.ts:27-58`: notify **all users** of the new version and upsert a `system_settings` row | DML INSERT + UPSERT | runs when the version changes (a rollback is a version change) | **removed** (no start-up notification, no settings write) | T-16, AO-NC-52 |
+| S-15 | any failure is caught and logged; the app still starts | — | partial runs possible | readiness failure stops the process | T-16 |
 
-Conclusion: on a database where AO-1 respects the reserved names and the AO-1D rules for S-6 and S-9, the old application's start-up DDL and DML are **no-ops**. T-16 proves this on the synthetic database (tiers S and R).
+Conclusion:
+- The **CRB** performs no start-up DDL and no start-up DML (T-16: catalog and data fingerprints byte-identical across a CRB start, with synthetic data in every table).
+- The **plain `1a0280f` image is unsafe** on an AO-1 database independently of payroll locks: S-7 and S-10 change historical and new data on every start, and S-14 notifies every user. This is one of the reasons it is never an approved target (§16.1). The reserved-name list (`legacy-reserved-names.json`) is kept so that AO-1 objects never collide with what the plain image would create or drop.
 
 ### 11.9 Recovery from a failed `CREATE INDEX CONCURRENTLY`
 
@@ -1160,6 +1301,20 @@ Every check result is labelled:
 
 U items are printed as `UNVERIFIED` and never contribute a PASS. The production execution checklist (AO-1F, DB-07) lists every U item that must be confirmed or explicitly accepted before execution.
 
+### 11.11 Test and control status (revision 2)
+
+Every test and negative control in this document carries one of these states. A state is never claimed without its evidence.
+
+| State | Meaning | Evidence required |
+|---|---|---|
+| **designed** | specified in this document (inputs, interleaving, expected result) | this document |
+| **implemented** | code exists in the repository | commit sha, file path |
+| **executed** | ran in an isolated synthetic environment | runner log with the build sha, PostgreSQL version, date |
+| **passing** | executed and met its expected result (for a negative control: the gate failed as expected) | the log's result line |
+| **pending** | not yet executed (designed or implemented) | — |
+
+Status at revision 2: **every** AO-1 test (T-1 … T-26) and every negative control AO-NC-01 … AO-NC-66 is **designed and pending**. None is implemented or executed. The only executions of this round are the revision-2 experiments of §0.8 (tier S, recorded in `evidence/ao-1a/rev2/`) and the existing release-gate suites run for the dependency fix (`103` §17, §18), which test the RC, not AO-1.
+
 ---
 
 ## 12. Features that need application changes
@@ -1168,118 +1323,149 @@ U items are printed as `UNVERIFIED` and never contribute a PASS. The production 
 |---|---|---|
 | Multi-tenant isolation, tenant-aware authz, agency permissions | kept | none to the model. Readiness checks production names. O3 rows authorize by their own `tenantId` (§4.4.3). |
 | Employee, candidate, workflow / pipeline | kept | G1–G4 helpers on the 40 FK-less relationships (§8.3); `employee_workflow_assignments.status` as `String` + validation |
-| Attendance / payroll protection | kept, redesigned | §9: lock-extension tables, enforcement over both tables, UI listing both; the fail-closed fence if AO-D13 is granted |
+| Attendance / payroll protection | kept; **extension locks deferred** | §9: legacy locks enforced with BD-41-B semantics and the §9.8 protocol on every payroll write; extension tables created but **disabled** until activation (§9.7, AO-D20); UI shows the legacy locks and, after activation, both |
 | Employment contracts; termination docs (TW-006) | kept | `employment_contracts.id` is **uuid** (`String @db.Uuid`) and `employment_contracts."employeeId"` is **text** (`String`), both kept exactly as in production. Termination link in the new table `employment_contract_termination_links` (§4.6); the end-contract transaction is adapted (REV-058). |
 | Unified profile notes (BD-32) | kept | `sourceType` nullable + read default (§4.2); **private notes in `private_profile_notes`** with isolated attachments, generic notifications and text-free audit (§4.5) |
 | Document procurement (TW-005), document requirement refs (P6-2) | kept | O3 for document types, job ads, job types and stage templates (§4.4); `TYPE_DELETED` resolution on a missing type |
 | Document notification muting (TW-023), configurable expiry reminders (TW-022) | kept | none |
 | Notification delivery controls (TW-021), reliability / dedup (P6-1) | kept | `notification_email_outbox` modelled in Prisma (currently raw SQL); deferral per AO-D15 (§4.7); outbox event-key rule |
-| Vehicle notifications (`VEHICLE_*`) | **cannot be stored in production today** (L-13) | new table `vehicle_notifications` (`id`, `tenantId`, recipient `userId` (O3), `vehicleId` (O3), `kind text CHECK (kind IN (<the 9 VEHICLE_* kinds>))`, `title`, `message`, `severity`, `dueDate`, `readAt`, `createdAt timestamptz(6)`, `dedupKey UNIQUE`). The new notification centre merges `notifications` and `vehicle_notifications` (keyset pagination on `(createdAt, id)`). Vehicle events are **never** written to `notifications` as `COMPLIANCE` (AO-D4 (b)). The old application never sees them, as today. |
+| Vehicle notifications (`VEHICLE_*`) | **cannot be stored in production today** (L-13) | new table `vehicle_notifications` (AO-D4 (b) approved; columns in `102A` E.1: `id`, `tenantId`, `vehicleId` (O3), `recipientUserId` (O3), `eventCode text` (one of the 9 `VEHICLE_*` codes, validated by the application), `title`, `message`, `priority`, `dedupeKey UNIQUE`, `readAt`, `createdAt timestamptz(6)`). The new notification centre merges `notifications` and `vehicle_notifications` (keyset pagination on `(createdAt, id)`). Vehicle events are **never** written to `notifications` and never as `COMPLIANCE`; no ENUM is changed. The old application and the CRB never see them, as today. |
 | Note reminders (P6-3), appointments (P6-4), financial batches (P6-5) | kept | FK dispositions of §4.4; snapshot columns for O3 relationships; `privateNoteId` on reminders |
 | Role / permission change history | kept | none |
 | Protected file access; backup / DR | kept | the backup/restore drill covers old and new structures, plus the orphan inventory; private-note attachments under their own prefix and local root (§4.5) |
-| Security improvements; all languages | kept | new 409 messages (G4, AO-D7) and the fence refusal message in every language |
+| Security improvements; all languages | kept | new 409 messages (G4, AO-D7: refused permanent deletion that would break review history), the "extension payroll locks not enabled" and "write-closed during release" messages, in every language |
 | Settings and reference defaults (vehicle lookups, finance transaction types, work-history event types) | kept | read fallback to built-in defaults when a key or table is empty. **No insert at migration or start-up.** An administrator may save values through the normal settings UI. |
 | Sorting by `AttendanceStatus` / `CandidateProgressStatus` | kept | explicit ordering where relied on |
 | User deletion with `candidate_delete_requests.reviewedById` | changed behaviour | AO-D7 |
 | Release history | new | `release_migration_history` written by the release tool only (AO-D2 (b)) |
 
-**No feature has to be dropped.**
-- Features that depend on a PO decision: payroll locks under rollback (AO-D13), the FK dispositions (AO-D5), private-note lifecycle (AO-D14), e-mail deferral (AO-D15) and snapshot content (AO-D16).
+**No feature is dropped; one is deferred.**
+- **Deferred:** extension payroll locks (tenant-correct locks that fix SEC-35). Their tables ship, but creation stays disabled until the activation preconditions of §16.8 are met and approved (AO-D20). Until then production keeps today's lock behaviour.
+- Decided by the product owner: FK dispositions (AO-D5: O3), private-note lifecycle (AO-D14), e-mail deferral (AO-D15 (b)), snapshot content (AO-D16, §4.4.4), user deletion with review history (AO-D7: refuse with 409).
 - Vehicle notification storage (AO-D4) is a gain: today it fails.
 
 **Why vehicle events are not stored as `COMPLIANCE` (AO-D4 option (a), rejected).** The old application, and every existing consumer of `notifications.type`, would treat them as compliance events: filters, unread counters, preferences by type, digests and the old e-mail worker's event handling. Their meaning and audience would change silently. No backward compatibility can be shown, so option (b) isolates them.
 
 ---
 
-## 13. Risks, limitations and decisions needed
+## 13. Risks, limitations and decisions (revision 2)
 
 ### 13.1 Risks and limitations
 
-| # | Risk / limitation | Mitigation |
+| # | Risk / limitation | Mitigation (revision 2) |
 |---|---|---|
-| R-1 | Ownership, privileges, role memberships and default privileges in production are **UNVERIFIED**: the backups are taken with `--no-owner --no-privileges` (§0.2). Collation, sequences and function bodies of the fixture are development-side until the tier-R capture. | Tier-R capture (AO-D1 (a)); U items reported as UNVERIFIED and confirmed only under DB-07 (AO-D1 (b)); the gate compares owner/ACL relatively and refuses every privilege statement. |
-| R-2 | Integrity of 40 (+6 orphan) relationships and of 12 O3 relationships is application-only; direct SQL and the old application can create dangling references. | G1–G4 + O3 rules + static coverage check + read-only integrity report (§4.4.3, §8.5). |
-| R-3 | Rollback or a rolling-deployment overlap bypasses extension payroll locks. | F1 fence (AO-D13); without it, F2 plus the documented residual risk. |
+| R-1 | Ownership, privileges, role memberships and default privileges in production are **UNVERIFIED** (backups use `--no-owner --no-privileges`, §0.2). The application's database role is unknown (H-5). | AO-D1 approved with conditions: tier-R capture by the operator in a later authorized phase; U items reported as UNVERIFIED; the gate compares owner/ACL relatively and refuses privilege statements. |
+| R-2 | All 84 references from new structures to existing tables, and the 40 FK-less production relationships, are application-enforced. Direct SQL and the plain `1a0280f` image can create dangling references. | O3 helpers with the §17 protocol, static coverage check, inventory reconciliation, read-only integrity report (§8.5). AO-D3 conditions: complete write-path coverage, concurrency, tenant isolation, transactions, documented limits. |
+| R-3 | **SEC-35 stays unresolved in production** while extension payroll locks are disabled (one legacy lock row per month across all tenants). | Activation gating (§9.7); activation only after §16.8 and a separate approval (AO-D20). No existing protection is weakened. |
 | R-4 | Writing back a millisecond-rounded timestamp would change a sub-millisecond value. | Only changed fields are written; test per update DTO (§10.4); gate microsecond assertion. |
-| R-5 | Prisma schema drift reappears in future work. | Gate step 8 (§11.4); `prisma migrate dev` guarded to local throwaway databases. |
-| R-6 | Index builds on large existing tables lock writes; a failed concurrent build leaves an `INVALID` index. | `CONCURRENTLY` with the recovery procedure (§11.9); maintenance window (DB-07). |
-| R-7 | The 14 existing migration directories remain applied on development and staging databases built from the dev baseline. Those environments differ from production. | Test environments are rebuilt from the production baseline (AO-1C). The dev baseline becomes a legacy artifact. |
-| R-8 | Mixed `timestamp` / `timestamptz` columns in raw SQL reports. | AO-1B raw-SQL audit (`$queryRaw` call sites) with explicit `AT TIME ZONE`. |
-| R-9 | The orphan figures (§8.1) come from the PO. | Identity fingerprint captured by the operator with AO-D1 (a); the gate verifies identity, not just counts. |
-| R-10 | The old application's start-up DML can delete (S-9) or insert (S-6) rows in tables the new application also writes. | AO-1D rules; T-16 replay (§11.8). |
-| R-11 | The old e-mail worker sends any `PENDING` row immediately and verbatim. | Deferral staging (AO-D15 (b)); generic text for private items; event-key subset rule (§4.7). |
-| R-12 | The fence is a new trigger on existing tables. It can be disabled by a table owner (DATA_ONLY in-app restore, direct SQL), and it does not survive a FULL in-app restore. | DB-07 / runbook governance of in-app restores; RR-01 DR path; documented (§9.8). |
-| R-13 | Snapshots in O3 rows retain personal data after a parent delete. | Minimal snapshot (AO-D16); new-table data only, so a future erasure process can act on it without touching history. |
-| R-14 | Old and new instances overlap during a rolling deployment. | Treated as a rollback-equivalent state in every design (§4.5, §4.7, §9.6); deployment mode decision AO-D18. |
+| R-5 | Prisma schema drift reappears. | Gate step 8 (§11.4); `prisma migrate dev` only on local throwaway databases. |
+| R-6 | Index builds lock writes; a failed concurrent build leaves an `INVALID` index. | `CONCURRENTLY`, the §11.9 recovery (ownership verification, retry, INVALID detection); pre-existing indexes never touched (AO-D11). |
+| R-7 | Development and staging databases built from the dev baseline differ from production. | Rebuild test environments from the production baseline (AO-1C). |
+| R-8 | Mixed `timestamp` / `timestamptz` columns in raw SQL reports. | Raw-SQL audit with explicit `AT TIME ZONE`. |
+| R-9 | The orphan figures (§8.1) come from the PO. | Identity fingerprint captured by the operator (AO-D1, AO-D6); the gate verifies identity, not counts. |
+| R-10 | **The plain `1a0280f` image is destructive on start-up** (S-7 back-fill, S-10 photo DELETE, S-14 all-user notification) and discloses private stage notes (L-16). | Never an approved target (§16.1); the CRB removes all of it (§11.8); deployment protection (§16.6). Preventing a person with platform permissions from deploying it remains operational (§16.7). |
+| R-11 | The plain old e-mail worker sends any `PENDING` row immediately and verbatim. | Deferral table (AO-D15 (b)): deferred e-mails are never in the outbox early; generic text for private items. |
+| R-12 | **Deployment of an incompatible image cannot be prevented technically by the application or the database** (H-1, H-2). Approved builds detect it (unknown sessions, epoch probe) but cannot stop it. | Approved builds go write-closed and stop jobs when they detect an unknown writer (§16.4); deployment permissions (§16.6); extension locks disabled (§9.7). |
+| R-13 | Snapshots retain limited data after a parent delete. | Minimum snapshot, no names (§4.4.4). |
+| R-14 | Overlap of versions during a deployment. | AO-D18: no overlap; technically enforced **between approved builds** by the epoch handshake (§16.5); the plain image is not covered (R-12). |
+| R-15 | The CRB is a second code line built from `1a0280f` that must be maintained, tested and kept compatible with every later additive release. | Small, enumerated patch set (§16.3); CRB suite in the gate; scope decision AO-D22. |
+| R-16 | Advisory-lock-based liveness needs session-level connections. | Direct connections today (H-5); a future connection pooler in transaction mode would break it: the release metadata check refuses such a configuration (§16.5). |
+| R-17 | The payroll protocol assumes READ COMMITTED. | Runtime assertion in the helper (§9.8). |
 
-### 13.2 Decisions needed (product owner): updated recommendations
+### 13.2 Decisions AO-D1 … AO-D18: final status
 
-| Id | Question | Options | Recommendation (revision 1) |
+| Id | Product-owner decision | How revision 2 applies it | Where |
 |---|---|---|---|
-| **AO-D1** | Production compatibility baseline | (a) the operator captures the **tier-R** baseline (catalog definitions, collation, sequences, function bodies) and the orphan identity fingerprint from the **restored local backup** with a provided read-only script; (b) ownership, ACLs, default privileges and roles are **UNVERIFIED** and can only be confirmed by a read-only catalog query against production under a **separate DB-07 authorization** before AO-1F | (a) yes. (b) Mark UNVERIFIED now; request the separate authorization before AO-1F. Never use local ownership or grants as production evidence. |
-| **AO-D2** | How is AO-1 recorded? | (a) new rows in `_prisma_migrations`; (b) independent additive table `release_migration_history`; `_prisma_migrations`, its 13 rows, checksums and the historical files untouched; AO migrations outside `prisma/migrations`; no `migrate deploy` on production | **(b)** (§5.1) |
-| **AO-D3** | Accept application-level integrity for the 40 FK-less relationships (+ orphans) and the 12 O3 relationships, with the residual direct-SQL and old-application limitation (§8.5)? | accept / require a separate DB-level design | accept |
-| **AO-D4** | Vehicle notification kinds | (a) `notifications."eventCode"` + `type = 'COMPLIANCE'`; (b) new table `vehicle_notifications`; (c) new independent ENUM column | **(b)**. (a) rejected: semantic and backward compatibility cannot be shown (§12). |
-| **AO-D5** | FKs from new tables to existing tables (§4.4) | per relationship: keep FK only where RESTRICT and the parent is never hard-deleted (4 FKs); O3 for the other 12. Sub-option: (b) refuse-only immutability triggers on the **new** tables | Keep 4 + O3 for 12 (O2 withdrawn). Immutability by static check; (b) optional. |
-| **AO-D6** | Persist the orphan inventory in a new table `orphan_reference_inventory`, or keep it in release evidence only? | table / evidence only | evidence only, with the identity fingerprint and the gate check |
-| **AO-D7** | `candidate_delete_requests.reviewedById` (production NO ACTION): clear explicitly on user delete, or refuse with 409? | clear / refuse | refuse (409). Keeps the review history intact. |
-| **AO-D8** | Termination document link | **resolved by design** (§4.6): new table `employment_contract_termination_links`; no column, index, FK or CHECK on `employment_contracts` | approve the link-table design |
-| **AO-D9** | Legacy global lock rows | keep the implemented BD-41-B rule (orphan records only; platform-only management) / extend to all records | **keep** (corrected §9.3; no change to behaviour) |
-| **AO-D10** | Rollback with extension locks | superseded by AO-D13 (technical fence) and AO-D18; the operational freeze is not a control | see AO-D13 |
-| **AO-D11** | Index builds on large tables | window / `CONCURRENTLY` | `CONCURRENTLY` for large or hot tables (at least `documents`, `notification_email_outbox`, `financial_records`, `profile_notes`), with the §11.9 recovery; sizes confirmed in the tier-R capture |
-| **AO-D12** | Production-only tables and columns not in Prisma (§7.3) | model / allowlist | model |
-| **AO-D13** (new) | **Policy exception** for the payroll write fence: a new refuse-only function and new triggers on `attendance_records`, `documents` (`ATTENDANCE` rows only), `financial_records`, `financial_record_deductions`, `financial_record_attachments` | grant / refuse (then F2 + accepted residual risk) / refuse and defer extension locks | **grant**, limited to exactly the objects of §9.8, identified by statement hash in `ao-spec.json`. Without it, no technical rollback protection exists. |
-| **AO-D14** (new) | Private-note lifecycle | privacy fixed at creation; existing notes never converted; "publish" creates a new public note / other | as proposed (§4.5) |
-| **AO-D15** (new) | E-mail deferral | (a) `notBefore` column + new-column-only partial index, early sending after a rollback accepted; (b) staging table `notification_email_deferrals` | **(b)** |
-| **AO-D16** (new) | Snapshot content in O3 rows | minimal display snapshot (name, reference number) / ids only / full copy | minimal display snapshot |
-| **AO-D17** (new) | Old start-up "phantom profile-photo" DELETE (S-9) | the new application never stores applicant photos as `documents` rows and refuses matching applicant document names / accept the risk | the validation rule |
-| **AO-D18** (new) | Deployment mode at AO-1F | rolling (old and new overlap) / stop old instances, then start new (no overlap) | no overlap for the AO-1 cut-over; with AO-D13 the fence also covers an accidental overlap |
+| **AO-D1** | APPROVED WITH CONDITIONS | Read-only baseline from the **restored local backup**, captured by the operator in a later authorized phase (AO-1B2). Production ownership, ACLs, grants, roles and unavailable metadata stay UNVERIFIED. No production connection. | §0.7, §11.1, §14 |
+| **AO-D2** | APPROVED OPTION B | Independent `release_migration_history`. `_prisma_migrations` rows, checksums and files preserved exactly; unexecuted migrations never marked applied. | §5.1, §11.2, T-20 |
+| **AO-D3** | CONDITIONALLY APPROVED | Application-level integrity with complete write-path coverage (static check + inventory reconciliation), concurrency protection (§9.8, §17), tenant isolation (row-owned tenant, write-point authorization), transaction safety, documented residual limits (§8.5, R-2). | §4.4.3, §8.3, §17 |
+| **AO-D4** | APPROVED OPTION B | `vehicle_notifications`; no ENUM change; never stored as `COMPLIANCE`. | §12 |
+| **AO-D5** | CONDITIONALLY APPROVED | O3 for every reference to an existing table; O2 rejected. The original 4 retained FKs are assessed in the comprehensive inventory and **not** created (R-FK-1). No blanket FK approval: the 10 FKs between new tables are listed individually. | §4.3, §4.4, `102A` F |
+| **AO-D6** | APPROVED | Orphan inventory in protected release evidence; exact identities; no correction, deletion, reconstruction, reassignment or backfill. | §8.2, §11.2 |
+| **AO-D7** | APPROVED | Review history preserved; unsafe permanent deletion refused with 409 and a localized message. | §12 |
+| **AO-D8** | APPROVED | `employment_contract_termination_links`; nothing added to or modified in `employment_contracts`; types preserved. | §4.6 |
+| **AO-D9** | APPROVED | BD-41-B preserved: legacy global locks apply to historical orphans only; platform-only management; unknown ownership fails closed. | §9.3 |
+| **AO-D10** | REQUIRES REDESIGN | Redesigned as the protected compatibility rollback architecture (CRB + deployment protection + activation gating). | §9.6, §9.7, §16 |
+| **AO-D11** | APPROVED WITH CONDITIONS | `CONCURRENTLY` for reviewed large tables; only approved additive indexes; failure recovery, ownership verification, retry controls, INVALID detection; no pre-existing index modified or removed. | §4.3, §11.9 |
+| **AO-D12** | APPROVED | Production-only objects modelled accurately in Prisma (native types, precision, defaults, nullability, physical names); limits of Prisma documented. | §7.3 |
+| **AO-D13** | EXPLICITLY REJECTED | No trigger, rule, policy or interception mechanism on existing tables, including the five payroll tables; F1 removed from the architecture and kept only as a rejected historical alternative; no substitute that silently changes existing database behaviour. Revision 2 also applies this to FK internal triggers (R-FK-1; confirmation AO-D19). | §0.8.1, §4.3, §9.9, §11.3 |
+| **AO-D14** | APPROVED WITH CONDITIONS | Physically separate private-note tables; isolated private storage; privacy at creation; historical notes unchanged; explicit publication creating a separate public record; no implicit publication. | §4.5 |
+| **AO-D15** | APPROVED OPTION B | `notification_email_deferrals`; no early delivery during a CRB rollback (the CRB has no deferral reader); outbox definitions and behaviour preserved. | §4.7 |
+| **AO-D16** | CONDITIONALLY APPROVED | Minimum snapshot with field-by-field justification, no PII duplication, authorization, retention and privacy defined. | §4.4.4 |
+| **AO-D17** | REJECTED AS PROPOSED | No document-name restriction. The CRB eliminates the legacy photo deletion and every destructive start-up operation. | §11.8 |
+| **AO-D18** | APPROVED | No overlap of incompatible versions during deployment or rollback; technical enforcement between approved builds (epoch handshake, write activation) and verification of stopped instances. | §16.4, §16.5 |
+
+### 13.3 Open decisions (new in revision 2)
+
+| Id | Question | Options | Recommendation |
+|---|---|---|---|
+| **AO-D19** | Does AO-D13 cover the internal triggers that a foreign key installs on an existing table? | (a) yes: no FK touches an existing table (R-FK-1, the design); (b) allow RESTRICT FKs whose parent is an existing table that no application ever deletes (`tenants`), accepting the internal triggers on it | **(a)** |
+| **AO-D20** | Extension payroll locks (SEC-35 fix) | (a) stay disabled in the AO-1 release; revisit later; (b) activate after the evidence package of §16.8, accepting that keeping the plain image off production rests on platform permissions and operations (§16.7); (c) defer the feature entirely and close SEC-35 by another approved design | **(a)** now; (b) only with explicit acceptance of §16.7 |
+| **AO-D21** | Candidate → employee conversion and historical stage notes | (a) **by reference**: the new application shows the candidate's historical stage notes on the employee through the existing conversion link, without copying; (b) copy inside the user-initiated conversion (private → `private_profile_notes`, public → `profile_notes`), originals untouched | **(a)** (no duplication, no PII copy). (b) only if a stable link from employee to former applicant does not exist (to be verified in AO-1D2) |
+| **AO-D22** | Security scope of the CRB | (a) compatibility patches plus the security fixes the CRB needs to keep its own guarantees (§16.3 P-8: SEC-01, SEC-02, SEC-10, SEC-19, SEC-22, the stage-note and workflow read paths of SEC-09); (b) backport every open Critical/High item of `04` (approaches the RC; large); (c) no legacy-based CRB: use an approved AO-1 build in a compatibility mode as the rollback target (contradicts "based on the legacy application"; listed for completeness) | **(a)** |
+| **AO-D23** | Deployment model for immutable, digest-pinned images | (a) CI builds the backend image, pushes it to a registry (DOCR, cost) and App Platform deploys **by digest**; `deploy_on_push` off; deployment rights limited to named people; (b) keep source builds and record the commit only | **(a)** for AO-1F; (b) does not meet "immutable approved images and exact digests" |
+| **AO-D24** | Confirmation of UNVERIFIED production facts before AO-1F | read-only confirmation of the application role, object ownership of the tables AO-1 touches, and that no connection pooler in transaction mode is used, under a separate DB-07 authorization | request before AO-1F |
 
 ---
 
-## 14. Proposed phases and test plan
+## 14. Phases and test plan (revision 2)
 
-### 14.1 Phases (each needs its own authorization)
+### 14.1 Phases (each needs its own, separate authorization)
 
-| Phase | Content | Output |
-|---|---|---|
-| **AO-1A** (this, revision 1) | analysis and design | `101`, `102`, `102A`, evidence, instructions |
-| **AO-1B** | Compatibility foundation (tooling + Prisma only, no production): tier-R `production-baseline.json` and orphan identity inventory (AO-D1 (a)); `unverified.json`; SHA-256 catalog/data readers; static SQL reviewer with the §11.3 rules; `additive-compat` gate step with all negative controls (§11.5); legacy start-up replay harness (§11.8); R1 made non-executable (§11.7); `schema.prisma` mapped to production (§7.3); readiness against the production baseline | gate green on an **empty** AO spec (the current app on the production shape) |
-| **AO-1C** | New additive migrations under `backend/prisma/release/ao/` and `release_migration_history` (AO-D2 (b)); re-issued feature structures with the revision-1 dispositions; private-note, termination-link, deferral, vehicle-notification and lock-extension tables; the fence only if AO-D13 is granted; `ao-spec.json`; fresh-install path from the production baseline | gate green with the AO spec |
-| **AO-1D** | Application adapters: G1–G4 and O3 helpers with coverage and immutability checks; payroll-lock dual-source enforcement; private-note isolation across every channel; read fallbacks; NULL-default handling; timestamp write discipline; outbox event-key rule; S-6 / S-9 rules; 409 and fence messages in every language | unit + integration + concurrency suites green |
-| **AO-1E** | Full validation (§14.2) on PostgreSQL 18.3 and 16, including the old `1a0280f` image; Windows run of the gate by the operator; runbooks rewritten for AO-1 | release candidate |
-| **AO-1F** | Production execution | **only** with separate DB-07 authorization; U items confirmed or explicitly accepted (AO-D1 (b)); deployment mode per AO-D18 |
+Revision 1's AO-1B mixed tooling, an operator capture and the Prisma model, and could not finish before the operator acted. Revision 2 splits it, so that every phase can be completed by itself, and adds the CRB and the deployment protection as their own phases. Order of dependencies: AO-1B1 → (AO-1B2 ∥ AO-1B3) → AO-1C → (AO-1D1 ∥ AO-1D2) → AO-1E1 → AO-1E2 → AO-1F → (later) AO-1G.
+
+| Phase | Scope | Depends on / inputs | Deliverables | Allowed file changes | Prohibited | Required validation | Completion criteria | Rollback implications |
+|---|---|---|---|---|---|---|---|---|
+| **AO-1A** (this, rev. 2) | analysis and design | review of rev. 1 | `101`, `102`, `102A`, `103`, `08`, `PROGRESS`, evidence | docs, `evidence/ao-1a/**` | everything else | generator determinism and reconciliation | PO review | none |
+| **AO-1B1** gate foundation | catalog/data readers (SHA-256, µs, orphan identity), static SQL reviewer (§11.3), trigger/FK identity, relationship-inventory reconciliation, all 66 NCs, `additive-compat` CI step, R1 made non-executable (§11.7); run on the **synthetic** production-shaped fixture (tier S) with an **empty** AO spec | AO-1A approved | gate code + tests; operator capture script for AO-1B2 (read-only, not run) | `backend/scripts/release/**`, `backend/scripts/ci/**`, `.github/workflows/release-gate.yml` (add a step only), tests, docs | schema, migrations, app code; any database other than throwaway | all NCs fail as expected; gate green on the RC with empty spec (tier S) | NCs **passing**; CI green | none (tooling only) |
+| **AO-1B2** tier-R baseline (operator) | the operator runs the AO-1B1 capture script on the **restored local backup** (AO-D1) and returns `production-baseline.json` + orphan inventory (hashes only) | AO-1B1; operator; restored backup | committed baseline + sha256; `unverified.json` | `backend/prisma/release/compatibility/*.json` | production connection; any write to the restored database; raw ids or personal data in the repository | baseline loads; gate rerun on tier R green | baseline committed and reviewed | none |
+| **AO-1B3** Prisma mapping | `schema.prisma` mapped to production (AO-D12, §7.3); readiness re-based on baseline + spec | AO-1B1 (gate step 8); AO-1B2 or tier S until it exists | schema + readiness changes; Prisma diff evidence | `backend/prisma/schema.prisma`, `backend/src/**/schema-readiness*`, tests | migrations; `db push` / `migrate dev` on non-throwaway databases | Prisma diff empty against the baseline; full RC suites | diff empty; suites green | none (no DDL) |
+| **AO-1C** additive migrations | AO migrations under `backend/prisma/release/ao/` for the 24 tables, 20 columns, 10 constraints/indexes on new columns, 10 new → new FKs (`102A` E/F); `ao-spec.json`; `release_migration_history` writer in the release tool; fresh-install path | AO-1B1 … B3 | migrations, spec, tool changes | `backend/prisma/release/ao/**`, release tool, spec, tests | editing `prisma/migrations/**`; any object outside the spec; triggers; FKs touching existing tables | gate green with the spec on 18.3 and 16 (tier S, then R) | gate green; T-2, T-20, T-21 passing | additive only: never reverted; the CRB must tolerate it (AO-1D2) |
+| **AO-1D1** new-application adapters | O3 helpers + §17 protocol; payroll protocol §9.8 (extension locks disabled); private notes and stage-note readers; publication; deferral releaser; vehicle notifications; write-closed mode, epoch handshake, application names (§16.4–§16.5); start-up without writes | AO-1C | application code + tests | `backend/src/**`, `frontend/**`, tests | DB changes; start-up writes; bypass flags | unit, integration, concurrency (T-11, T-15, T-22, T-23), security and browser suites | suites passing; NCs passing | new app not yet deployable (needs E1) |
+| **AO-1D2** CRB | the protected compatibility rollback build from `1a0280f` with the patch set of §16.3 (scope per AO-D22) | AO-1C (schema to tolerate); AO-D22 decided | CRB branch/tag, build recipe, CRB test suite | a separate CRB branch; CRB tests | any change to the database; start-up writes; reintroducing the plain image's start-up code | CRB suite; T-13, T-14, T-16, T-17, T-24 against the CRB | suites passing; CRB builds reproducibly | the CRB becomes the only approved rollback target |
+| **AO-1E1** deployment protection | `release-compatibility.json`, release-control tool (`approve-epoch`, `verify-stopped`, `enable-writes`, `recover`), image pipeline per AO-D23, runbooks rewritten (§16.6) | AO-1D1, AO-1D2; AO-D23 decided | tooling, pipeline, runbooks | release tooling, CI workflow (build/push only, no deploy), docs | deploying; production credentials in CI | T-26 on synthetic two-instance drills | passing | defines how rollback is executed |
+| **AO-1E2** full validation | T-1 … T-26 on 18.3 and 16; operator's Windows gate run | all above | evidence, go/no-go | evidence, docs | production | every test **passing** with evidence | release candidate | — |
+| **AO-1F** production execution | migrations + deployment per the runbook | AO-1E2; **separate DB-07 authorization**; AO-D24 confirmed | release record | none | anything outside the runbook | gate on tier R immediately before; verify-stopped; enable-writes | release recorded | rollback = CRB only, schema never reverted |
+| **AO-1G** (later) extension-lock activation | `EXTENSION_LOCKS_ACTIVATED` event after the §16.8 evidence | AO-1F; AO-D20 approved | activation record | none (operation) | activation without the evidence | §16.8 checklist | activation recorded | deactivation = an event; locks are released, never deleted |
 
 ### 14.2 Backward-compatibility test plan (synthetic, isolated PostgreSQL fixtures only; 18.3 and 16)
 
-| # | Requirement | Test |
-|---|---|---|
-| T-1 | Old app works before AO-1 | Build the old image (`1a0280f`, the running production backend) against the production-shaped fixture. Run the smoke + CRUD suite. |
-| T-2 | AO-1 adds only approved structures | gate §11.4 (catalog + data + static + Prisma diff) |
-| T-3 | Old app works after AO-1 | T-1 suite against the AO-1 database, including every legacy hard delete of L-10 (they must succeed exactly as before; §4.4) |
-| T-4 | New app works after AO-1 | full security suite, Profile A/B acceptance, browser suite |
-| T-5 | Rollback to the old app needs no revert or delete of new structures | new app writes data in every new table → switch to the old image → T-1 suite passes; new structures and rows untouched (row hashes of the new tables identical, except rows the old app legitimately cannot touch) |
-| T-6 | Historical data readable by both versions | seeded historical rows (sub-millisecond, NULL-heavy, orphans, every ENUM label) read via both apps' APIs; compared field by field |
-| T-7 | CRUD behaviour kept | per-entity create/read/update/delete matrix, old vs new; differences only where a decision allows (AO-D7, AO-D13 refusals in locked periods) |
-| T-8 | Tenant isolation and authz enforced | existing tenant NCs on the AO-1 database, including the lock-extension, private-note and O3 tables (authorization by the row's own `tenantId` after the parent is deleted) |
-| T-9 | Backup / restore preserves old and new structures | pg_dump custom + plain SQL → restore into a fresh cluster → catalog + data comparison identical (§11.2), orphan identity identical. Owner/ACL not compared (tier U). |
-| T-10 | No production service contacted | egress-denied runner (existing NC sandbox), synthetic SMTP/storage stubs, assertion that no non-loopback connection was opened |
-| T-11 | Concurrency of G1–G4 and payroll locks | two-transaction interleaving tests per relationship class and lock scope |
-| T-12 | Gate negative controls | §11.5, every NC must fail the gate |
-| T-13 | **Rollback confidentiality of private notes** | new app creates private notes with attachments, reminders, notifications, outbox rows and audit entries → old image: (1) `GET /profile-notes` as the same-tenant non-author, another tenant's user, and an unauthenticated caller: no private note; (2) every attachment key and URL form fetched through the public bucket URL and the old `/uploads` static route: 403/404; (3) old notification list, audit-log list and audit CSV export, report runs and outbox sends contain no private text or name; (4) a mixed-version run (old and new instances on the same database) gives the same results |
-| T-14 | **Payroll fence** (if AO-D13) | for every legacy path of §9.8: a write into an extension-locked month is refused and leaves no change; the same write into an unlocked month succeeds unchanged; with zero extension locks the full old-app suite gives byte-identical results with and without the fence; TRUNCATE refused while a lock exists; orphan record without a stamp refused when a TENANT lock exists for the month; NULL date refused when a lock could apply; legacy lock rows and constraints byte-identical throughout |
-| T-15 | **Fence concurrency and mixed versions** | lock creation (new app, exclusive key) interleaved with an old-app write, both orders, injected pauses: the write either commits before the lock or is refused; no deadlock over 1,000 randomized interleavings; old and new instances writing concurrently |
-| T-16 | **Legacy start-up replay** | start the `1a0280f` image against the AO-1 database seeded with new-application data in every new table (and the fence if approved): catalog and data fingerprints identical before and after, apart from the documented no-ops; positive control: a synthetic applicant document matching the S-9 predicate **is** deleted (proves the predicate) and the new application refuses to create such a row; S-6 back-fill inserts 0 rows |
-| T-17 | **Outbox under mixed versions and rollback** | old and new workers draining one outbox: no double send; rows claimed by the new worker at a switch are accounted for; deferred e-mails are never sent early by the old worker (AO-D15 (b)); no private content in any row; event keys ⊆ the legacy registry ∪ the allowlist |
-| T-18 | **O3 relationships** | each legacy hard delete of a parent (user, employee, applicant, document type, job ad, job type) with dependent new rows succeeds; the new rows remain with an unchanged reference and snapshot; the new app renders them; G1 under `FOR KEY SHARE` vs the old app's `DELETE` interleaving; no FK error anywhere |
-| T-19 | **Termination link** | end-contract creates a link; old-app document delete leaves the link with its snapshot; no `employment_contracts` row changes (row hash); the types `uuid`/`text` are unchanged |
-| T-20 | **Migration history** | `_prisma_migrations` byte-identical after every AO release and after a failed one; `release_migration_history` rows exact; the 13 historical migration files unchanged |
-| T-21 | **Failed concurrent index** | forced failure → `INVALID` index → recovery drops only that index and retries; a pre-existing index is never touched (AO-NC-43) |
+All tests are **designed and pending** (§11.11).
+
+| # | Requirement | Test | Status |
+|---|---|---|---|
+| T-1 | Old app works before AO-1 | build `1a0280f` against the production-shaped fixture; smoke + CRUD suite (reference behaviour) | designed, pending |
+| T-2 | AO-1 adds only approved structures | gate §11.4 (catalog, data, static, trigger and FK identity, inventory, Prisma diff) | designed, pending |
+| T-3 | CRB works after AO-1 | T-1 suite against the AO-1 database **with the CRB**, including every legacy hard delete of L-10 (they succeed as before; O3) | designed, pending |
+| T-4 | New app works after AO-1 | full security suite, Profile A/B acceptance, browser suite | designed, pending |
+| T-5 | Rollback needs no schema revert | new app writes data in every new table → controlled switch to the CRB (§16.4) → T-3 suite; new structures and rows untouched (row hashes) | designed, pending |
+| T-6 | Historical data readable by both versions | seeded historical rows (sub-millisecond, NULL-heavy, orphans, every ENUM label) read via the new app and the CRB; compared field by field | designed, pending |
+| T-7 | CRUD behaviour kept | per-entity matrix, CRB vs new; differences only where a decision allows (AO-D7) | designed, pending |
+| T-8 | Tenant isolation and authorization | existing tenant NCs on the AO-1 database, for the new app and the CRB, including lock, private-note and O3 tables | designed, pending |
+| T-9 | Backup / restore preserves old and new structures | dump custom + plain → restore into a fresh cluster → catalog + data identical, orphan identity identical; owner/ACL not compared (tier U) | designed, pending |
+| T-10 | No production service contacted | egress-denied runner, synthetic SMTP/storage stubs | designed, pending |
+| T-11 | Concurrency of G1–G4 | two-transaction interleavings per relationship class, with the plain image's and the CRB's deletes as the concurrent deleter | designed, pending |
+| T-12 | Gate negative controls | AO-NC-01 … AO-NC-66 each fail the gate | designed, pending |
+| T-13 | Private notes under rollback | as revision 1 (list, attachments, notifications, audit, reports, outbox) against the **CRB** and the plain image (evidence only); publication only explicit; cache headers; mixed-version run between approved builds refused by the handshake | designed, pending |
+| T-14 | CRB payroll enforcement | every CRB payroll write path: refused in a month locked by either source; allowed otherwise; fail closed when either source is unreadable; extension-lock creation refused while not activated (AO-NC-65) | designed, pending |
+| T-15 | Payroll concurrency | the 14 deterministic cases of §9.8, new app and CRB, both directions | designed, pending |
+| T-16 | Start-up safety | CRB start: catalog + data fingerprints identical (no write); plain image start: its writes recorded (positive control for S-7, S-10, S-14) | designed, pending |
+| T-17 | Outbox and deferrals | old and new workers on one outbox (approved builds); deferred rows never in the outbox before `notBefore`; nothing released by the CRB; event keys ⊆ registry ∪ allowlist | designed, pending |
+| T-18 | O3 relationships | every legacy hard delete of a parent with dependent new rows succeeds; references and snapshots unchanged; new app renders "deleted" | designed, pending |
+| T-19 | Termination link | link created; legacy document delete leaves link + snapshot; no `employment_contracts` row changes; types unchanged | designed, pending |
+| T-20 | Migration history | `_prisma_migrations` byte-identical; `release_migration_history` exact; historical files unchanged | designed, pending |
+| T-21 | Failed concurrent index | forced failure → recovery drops only that index, retries; pre-existing indexes untouched | designed, pending |
+| T-22 | **Tenant and authorization concurrency** (§17) | deterministic interleavings: write vs tenant reassignment, agency reassignment, employee transfer, document owner change, parent soft delete, parent hard delete, permission revocation, membership removal | designed, pending |
+| T-23 | **Cross-tenant relationship negatives** | for every O3 relationship: a parent of another tenant is refused, also when the parent is moved between the optimistic read and the lock | designed, pending |
+| T-24 | **Stage notes and conversion** | CRB and new app never return private stage notes to a non-author (candidate assignments, stage details, board); conversion per AO-D21 without modifying `candidate_stage_notes` | designed, pending |
+| T-25 | **Vehicle notifications** | stored in `vehicle_notifications`; never in `notifications`; merged pagination; invisible to the CRB | designed, pending |
+| T-26 | **Release control** | epoch handshake refuses overlap between approved builds; unknown session → write-closed; `verify-stopped` detects a live old instance; writes enabled only after `WRITES_ENABLED`; recovery after a partially failed deployment (§16.9) | designed, pending |
 
 ---
 
-## 15. Correction matrix (revision 1)
+## 15. Correction matrix (revision 1, historical)
+
+Kept as the record of revision 1. Rows C-2 (F1 fence), C-3 (4 FKs kept) and C-13 (start-up "no-ops") are superseded by §18 (C2-1, C2-2, C2-15).
 
 | # | Original proposal (`6cf2ef6`) | Identified risk | Corrected design | Effect on legacy data | Effect on legacy behaviour | Required tests | Remaining limitations | PO decisions still required |
 |---|---|---|---|---|---|---|---|---|
@@ -1297,3 +1483,216 @@ U items are printed as `UNVERIFIED` and never contribute a PASS. The production 
 | C-12 | Outbox `(status, "notBefore")` index and deferral columns (§4.3) | Mixed index; the old worker ignores `notBefore` and would send deferred e-mails early after a rollback or during overlap. | Mixed index refused; AO-D15 (b) staging table `notification_email_deferrals`; outbox gets only `claimToken`, `claimedAt`, `documentId`, `eventClass` (§4.7). | None. | The old worker behaves as today; staged e-mails wait during a rollback. | T-17, AO-NC-37 | Recovery of rows left in `SENDING` by the new worker at a switch to be verified (AO-1B). | AO-D15 |
 | C-13 | (not assessed) the old application's start-up DDL/DML | It runs on every start and contains a destructive DELETE (S-9), an INSERT back-fill (S-6), seeds and name-based drops. | §11.8 assessment; reserved names; AO-1D rules for S-6 and S-9; T-16 replay. | None from AO-1. The legacy start-up's own behaviour is pre-existing. | Unchanged. | T-16, AO-NC-42 | S-9 depends on the new application's validation rule. | AO-D17 |
 | C-14 | (implicit) rolling deployment treated as normal | Old and new instances overlap: a rollback-equivalent state. | Every design (notes, locks, outbox) evaluated for overlap; deployment-mode decision. | None. | None. | T-13 (4), T-15, T-17 | — | AO-D18 |
+
+---
+
+## 16. Protected compatibility rollback build (CRB) and deployment protection (revision 2)
+
+AO-D10 requires the rollback design to be rebuilt around a protected compatibility rollback build, based on the legacy application. This section defines it, the deployment protection around it, and states plainly what can and cannot be enforced on the current hosting.
+
+### 16.1 Why the plain `1a0280f` image is not an approved rollback target
+
+Once AO-1 has written anything, running the unmodified `1a0280f` image against the database:
+- bypasses extension payroll locks (L-6, L-8) and has non-API payroll writers (L-9, L-17);
+- discloses historical private stage notes (L-16);
+- **deletes** documents matching the phantom-photo predicate and **inserts** deduction rows on every start (S-7, S-10), notifies every user (S-14);
+- reopens the legacy security defects (L-19).
+
+It is therefore **never** an approved deployment or rollback target, whatever a runbook says (AO-NC-48). The only approved targets are the builds listed in `release-compatibility.json` for the current epoch: the new application and its CRB.
+
+### 16.2 Definition
+
+The CRB is `1a0280f` plus a small, enumerated patch set (§16.3), built reproducibly from a protected branch (`crb/<release>`), with build kind `CRB` embedded at build time. It adds **no** schema object, performs **no** start-up write, and tolerates every additive structure: it does not know the new tables, writes NULL into no new column (it never names them), and its inserts satisfy the NULL-tolerant CHECKs on new columns.
+
+### 16.3 Patch set
+
+| # | Requirement (AO-D10) | CRB change | Test |
+|---|---|---|---|
+| P-1 | extension payroll-lock awareness; combined enforcement; fail closed | every payroll write path of §9.8 runs the §9.8 protocol and reads **both** lock sources with the BD-41-B rules; an unreadable source refuses the write; extension locks are read-only in the CRB (created and released only by the new application); payroll writes outside the protocol removed (start-up back-fill S-7) | T-14, T-15, AO-NC-49 |
+| P-2 | tenant isolation and authorization | write-point authorization (§17) on every O3-relevant and payroll path; security backports per AO-D22 (P-8) | T-8, T-22, T-23 |
+| P-3 | private-note confidentiality and protected private attachments | the CRB has no model for `private_profile_*`; its storage layer refuses keys under the private prefix; private objects live in a private location outside the CRB's static root (§4.5); `/profile-notes` requires the notes permission (SEC-19) | T-13 |
+| P-4 | historical orphan protection | F-5 (payroll fail-closed for unstamped orphan records) and F-6 (orphan workflow records platform-only, no unsafe dereference) backported; no orphan is modified | T-14, T-6 |
+| P-5 | no destructive start-up DDL/DML, back-fills, phantom-photo deletion, settings or seed insertion | `docker-entrypoint` migrate deploy, `runStartupMigrations`, `dropPolymorphicFkConstraints`, `healAdditiveDrift` and the version-watcher writes removed; read-only readiness, exit 1 on failure; read fallbacks for missing settings and seeds | T-16, AO-NC-51, AO-NC-52, AO-NC-62 |
+| P-6 | safe handling of deferred notifications | no reader of `notification_email_deferrals`: deferred e-mails wait until the new application runs again; the outbox worker otherwise unchanged; reminder notifications for private notes are generic | T-17, AO-NC-57 |
+| P-7 | private stage notes | candidate-assignments and stage-details endpoints filter private stage notes to their author (and admins per policy) and filter `deletedAt`; `deleteNote` checks the author (§4.5) | T-24, AO-NC-56 |
+| P-8 | security backports (scope AO-D22; recommended (a)) | SEC-01 (login tenant), SEC-02 (document PATCH allow-list; attendance documents cannot be re-pointed), SEC-10 (attendance tenant checks), SEC-19 (notes permission), SEC-22 (overflow dates), the workflow read paths of SEC-09 that return stage notes | existing security suites ported to the CRB |
+| P-9 | safe background workers and scheduled jobs | every job starts only in `WRITE_OPEN` (§16.4) and holds a job lease; boot-time runs removed (S-11 … S-13); in-app restore and database cleanup disabled (AO-NC-63) | T-26 |
+| P-10 | release control | the same epoch handshake, application names, write-closed mode and unknown-session watchdog as the new application (§16.4, §16.5) | T-26, AO-NC-50, AO-NC-64 |
+| P-11 | compatibility with all additive structures | CRB suite on a database containing every new table and column with data; legacy hard deletes leave O3 references dangling by design | T-3, T-5, T-18 |
+
+### 16.4 Runtime states of an approved build (new application and CRB)
+
+| State | Entered when | Serves | Jobs |
+|---|---|---|---|
+| `STARTING` | process start | nothing | none |
+| `READINESS` | read-only schema and metadata check (`SET TRANSACTION READ ONLY`); failure → exit 1 | nothing | none |
+| `HANDSHAKE` | epoch check (§16.5); failure → exit 1 | nothing | none |
+| `WRITE_CLOSED` | handshake passed; also on any watchdog alarm | reads; every write answered 503 with a localized "maintenance" message | none |
+| `WRITE_OPEN` | the latest control event for its epoch is `WRITES_ENABLED`, no other epoch is alive, and no unknown session of the application role exists | everything | started, each with a lease |
+| `DRAINING` | shutdown signal | in-flight requests only | stopped first |
+
+A watchdog repeats the epoch and session checks every 30 s and on every database reconnect. On an alarm the instance returns to `WRITE_CLOSED` and stops its jobs. Limitation: a write admitted just before the alarm completes (bounded by the request timeout); payroll writes are still protected by the §9.8 protocol between approved builds.
+
+### 16.5 Release compatibility metadata and the epoch protocol
+
+- **Epoch.** One epoch identifies exactly **one** approved build (revision + kind) for one schema release. Compatibility between two epochs is never assumed, so two epochs never overlap (AO-D18).
+- **`release_compatibility_epochs`** (new table): `epoch`, `schemaReleaseId`, `approvedBuildRevisions`, `buildKinds`, `manifestSha256`, `approvedAt`, `approvedBy`. Written only by the release tool (`approve-epoch`), an operator action under DB-07.
+- **`release_control_events`** (new, append-only): `APPROVED`, `WRITES_ENABLED`, `WRITES_DISABLED`, `VERIFY_STOPPED_PASSED`, `EXTENSION_LOCKS_ACTIVATED`, `EXTENSION_LOCKS_DEACTIVATED`, `RECOVERY`; each with actor, time and evidence hash.
+- **`application_instances`** (new): observations recorded by the release tool from `pg_stat_activity` during `verify-stopped`; the application itself writes nothing at start-up.
+- **Handshake** of an approved build:
+  1. read the newest epoch; its own revision and kind must be listed, else exit 1 (fail-closed start-up for incompatible versions);
+  2. open one dedicated session connection with `application_name = 'tw:<revision>:<epoch>:lease'` and hold `pg_advisory_lock_shared(hashtextextended('tw:release-epoch:<epoch>', 0))` for the process lifetime;
+  3. for every other epoch in the table: `pg_try_advisory_lock(<its key>)`; `false` means a live process of that epoch exists → exit 1; `true` → unlock at once (§0.8.2);
+  4. list `pg_stat_activity` rows of the same role whose `application_name` does not start with `tw:` → unknown writer → stay `WRITE_CLOSED` and alert (§0.8.2: names of all sessions are visible to a non-superuser).
+- **All application connections** carry `application_name = 'tw:<revision>:<epoch>:<pool>'`.
+- **Enabling writes**: `release-control enable-writes --epoch <e>` succeeds only after `verify-stopped` proved, read-only, that no session of another epoch and no unknown session of the application role exists, and the operator recorded the platform's deployment state (only the approved deployment active).
+- **Constraint:** session-level advisory locks need direct (session) connections; a connection pooler in transaction mode is refused by readiness (pooler detection via `application_name` round-trip and `pg_backend_pid` stability), R-16.
+
+### 16.6 Deployment protection: requirements and feasibility on the current hosting
+
+| Requirement | Design | Enforced technically by approved builds / database | Depends on platform permissions or operations | Feasible on App Platform as deployed today (H-1 … H-6) |
+|---|---|---|---|---|
+| immutable approved images, exact digests | CI builds the image, records its digest in `release-compatibility.json`; App Platform deploys by digest (AO-D23) | the build verifies its own embedded revision at start-up | who may deploy, and from which source | **not today** (source builds, no registry); needs AO-D23 |
+| release compatibility metadata | `release-compatibility.json` + `release_compatibility_epochs` | yes (handshake) | approving an epoch is an operator action | yes |
+| deployment target allowlist | only revisions listed for the current epoch start | yes, **for approved builds** (they exit) | listing is an operator action | yes for approved builds |
+| prevention of deploying incompatible legacy images | — | **no**: the plain image does not run the handshake; nothing in the database may refuse it (AO-D13, no grant changes) | DigitalOcean team roles, GitHub branch protection, `deploy_on_push` off, registry permissions | **only operationally** (§16.7) |
+| verification that old instances, workers and jobs stopped | `verify-stopped`: epoch probe + `pg_stat_activity` (all jobs are in-process, H-3) | yes (detection) | platform state recorded by the operator | yes |
+| explicit compatibility check before enabling writes | `enable-writes` after `verify-stopped`; `WRITE_CLOSED` until then | yes | the command is an operator action | yes |
+| fail-closed start-up for incompatible versions | readiness + handshake, exit 1 | yes, for approved builds | — | yes |
+| controlled activation of extension payroll locks | `EXTENSION_LOCKS_ACTIVATED` event, read inside lock creation (§9.7) | yes | the activation is an operator action after §16.8 | yes, once AO-D20 allows it |
+| safe rollback without reverting the schema | rollback = new epoch for the CRB; schema untouched (additive) | yes | executing the runbook | yes |
+| recovery after a partially failed deployment | §16.9 | partly (write-closed by default) | operator | yes |
+
+### 16.7 Feasibility verdict
+
+- **Technically enforceable:** everything that concerns **approved builds**: they refuse to start when incompatible, never overlap with another epoch, stay write-closed until writes are explicitly enabled, detect unknown writers and old instances, and enforce both lock sources with the §9.8 protocol.
+- **Not technically enforceable under the policy:** keeping the **plain `1a0280f` image** (or any other unapproved build) from being deployed and connecting. It would need either a database mechanism (triggers, policies, grant or role changes: prohibited) or platform controls (permissions: operational). The approved builds detect it within one watchdog period and close themselves, but the plain image still writes during its life.
+- **Therefore**, as the product owner required: the plain image is not declared a safe target, and **extension payroll locks remain disabled** (§9.7). Every other AO-1 capability is safe against the plain image's payroll behaviour because none of them creates locks the plain image would bypass; the plain image's start-up DML and stage-note disclosure (R-10) are prevented only by not deploying it, which is the operational control of AO-D23.
+
+### 16.8 Activation preconditions for extension payroll locks (evidence package for AO-D20 (b))
+
+1. AO-D23 (a) in place: image deployed by digest; `deploy_on_push` off; deployment rights limited to named people; the evidence is a read-only export of the app spec and team roles.
+2. The platform's one-click rollback cannot reach a pre-AO deployment, or it is restricted to the same named people (evidence recorded).
+3. The CRB of the current release is built, deployed once in a rehearsal, and T-3, T-14, T-15, T-16, T-24, T-26 are **passing** for it.
+4. `verify-stopped` passing on production immediately before activation; the watchdog alarm wired to an operator notification.
+5. The product owner explicitly accepts, in writing, the residual risk of §16.7 (a person with deployment rights could still deploy an unapproved image).
+6. Activation is a `release_control_events` row; deactivation another; locks are then released, never deleted.
+
+### 16.9 Cut-over, rollback and recovery procedures (design)
+
+**First AO-1 cut-over** (production runs the plain `1a0280f` today):
+1. Backup (both formats, `95`/`96`); DB-07 authorization.
+2. Stop the application completely (archive the app, or scale it so that no instance runs); `verify-stopped` read-only: no application-role session left.
+3. Run the AO migrations (additive; recorded in `release_migration_history`); gate on the result.
+4. `approve-epoch` for the new build; deploy it by digest; instances start in `WRITE_CLOSED`.
+5. `verify-stopped`; `enable-writes`.
+
+**Rollback** (any time after cut-over): `disable-writes` → stop the new build → `verify-stopped` → `approve-epoch` for the CRB → deploy the CRB → `verify-stopped` → `enable-writes`. The schema is never reverted; nothing is deleted.
+
+**Recovery after a partially failed deployment:**
+
+| Situation | State left | Recovery |
+|---|---|---|
+| migration failed part-way | `release_migration_history` `FAILED`; every applied statement additive | no application is write-open; fix forward (re-run the remaining AO migrations after review) or deploy the CRB of the **previous** epoch (it tolerates the partly added structures); never drop the added objects (DB-05); the plain image stays unapproved |
+| `CREATE INDEX CONCURRENTLY` failed | `INVALID` index of this release | §11.9 |
+| some new instances started, others failed | started instances are `WRITE_CLOSED` | stop all, `verify-stopped`, redeploy, or roll back to the CRB |
+| an instance of the wrong epoch started | it exits at the handshake | none |
+| an unknown session appeared after `enable-writes` | approved instances return to `WRITE_CLOSED` | find and stop the source; `verify-stopped`; `enable-writes` again |
+
+---
+
+## 17. Tenant ownership concurrency and write-point authorization (revision 2)
+
+### 17.1 Problem
+
+Revision 1 used `SELECT … FOR KEY SHARE` on the parent. That lock conflicts only with a `DELETE` or a key update of the parent. It does **not** block concurrent non-key updates, so between the check and the commit of a write:
+- the parent's tenant can be reassigned (`tenantId`), its agency changed (agency → tenant), an employee transferred, a document re-owned (`entityType`, `entityId`, `tenantId`; SEC-02 at `1a0280f`);
+- the parent can be soft-deleted (`deletedAt`) or hard-deleted;
+- the caller's permission can be revoked, a role changed, a membership removed or a user deactivated.
+
+Parent existence alone never establishes authorization.
+
+### 17.2 Authoritative ownership at the write point
+
+- **Owner tenant** of a parent: its own `tenantId` when set, else its agency's tenant (the RC's attribution helpers); unknown → refused (fail closed), except for platform principals where the RC already allows it.
+- **Write point**: the moment after the locks of §17.3 are held and before the write statement. Ownership and authorization are decided from values **re-read at that point**, never from values read earlier in the request.
+
+### 17.3 Protocol (every O3 write, in the new application and the CRB)
+
+1. **A1** optimistic read of the parent chain (no locks).
+2. **A2** row locks in the global order of §9.8: agencies → parents (employees, applicants, documents, …) ascending, `FOR SHARE`; the target row `FOR UPDATE`.
+3. **A3** tenant authorization key, **shared**: `pg_advisory_xact_lock_shared(hashtextextended('tw:tenant-authz:<tenantId>', 0))` for the row's tenant (and the parent's, if different), ascending, after all row locks and before the payroll keys.
+4. **A4** re-read, with fresh statements: the parent chain (exists, not soft-deleted unless the operation allows it, owner tenant), the caller's membership in that tenant, role and permissions. Every value must match the request and the row's `tenantId`; otherwise refuse (403/404/409). If the chain changed since A1, retry once from A1.
+5. **A5** write; **A6** commit (linearization point of the write).
+
+**Changes that must serialize against writers:**
+
+| Change | What it takes | Effect |
+|---|---|---|
+| tenant or agency reassignment of an employee or applicant; employee transfer | the parent row `FOR UPDATE` (plus both agencies `FOR SHARE`) | conflicts with A2 `FOR SHARE`: either the write commits first (legal under the old owner), or the write waits and A4 sees the new owner and refuses (or proceeds only if authorized for it) |
+| document owner change | the document `FOR UPDATE`; the new application and the CRB refuse owner changes of attendance documents | as above |
+| parent soft delete / hard delete | the parent `FOR UPDATE` / `DELETE` | as above; a later delete leaves the new row's reference retained (§17.5) |
+| permission revocation, role change, membership removal, user deactivation | their own rows `FOR UPDATE`, then the **exclusive** tenant authorization key of each affected tenant | conflicts with A3: either the write commits first (it was authorized at its write point), or it waits and A4 sees the revocation |
+
+The plain `1a0280f` image does not take these locks or keys: its own writes are not covered (R-2, R-12).
+
+### 17.4 Actor references
+
+`O3-actor` columns (`createdById`, `actorId`, …) are always the authenticated caller. At the write point (A4) the caller's membership in the row's tenant is active; no request may name another user as actor.
+
+### 17.5 Invalid new orphans versus retained historical references
+
+| Case | Treatment |
+|---|---|
+| a write that would reference a missing, soft-deleted (where not allowed), or other-tenant parent | **refused** (G1, A4); never stored |
+| a parent deleted **later** by an authorized operation (new application within F-2, the CRB, or the plain image) | the reference is **retained** as historical, dangling by design; read as "deleted" with the approved snapshot (§4.4.4); never cleared, re-pointed or cascaded |
+| historical orphans of §8.1 | untouched; inventoried by identity (AO-D6) |
+| an orphan created by direct SQL | detected by the read-only integrity report; never auto-fixed |
+
+### 17.6 Deterministic cross-tenant negative tests (T-22, T-23; designed, pending)
+
+Each with two real connections, an advisory barrier held by the driver, and an assertion of the waiting state in `pg_locks`:
+1. appointment for employee E (tenant A) while E is reassigned to tenant B: refused or committed before the reassignment; never a tenant-A appointment for a tenant-B employee created after the reassignment committed;
+2. same for agency reassignment (owner via agency);
+3. procurement for an applicant while the applicant is soft-deleted;
+4. termination link while the document is re-owned (refused by the API) and while it is hard-deleted by the CRB;
+5. reminder creation while the assignee's membership is removed;
+6. financial batch while the actor's permission is revoked;
+7. private note for an owner of another tenant (direct id): refused;
+8. note attachment whose `tenantId` differs from the note's: refused by the composite FK (database) and by the API;
+9. every O3 relationship of `102A` F with a parent id of another tenant: refused.
+
+### 17.7 Limits
+
+Row locks `FOR SHARE` on parents are short (one transaction) but block concurrent updates of those parents for that time; lock waits are bounded by `lock_timeout` and answered with a retryable 409. Direct SQL and the plain image are outside the protocol.
+
+---
+
+## 18. Correction matrix (revision 2)
+
+| # | Revision 1 | Problem found in the review | Revision 2 | Where | Tests / NCs |
+|---|---|---|---|---|---|
+| C2-1 | F1 database write fence recommended, subject to AO-D13 | AO-D13 rejected | F1 removed from the architecture; kept only as a rejected historical alternative; no substitute mechanism | §9.9 | AO-NC-24, AO-NC-25 |
+| C2-2 | 4 FKs to existing tables kept; `financial_records.batchId` FK counted as new → new; 3 FKs to existing tables added by design | an FK installs internal triggers on both tables (§0.8.1), on existing tables such as `tenants` and `financial_records` | R-FK-1: FKs only between new tables (10); all 84 references to existing tables are O3 | §0.8.1, §4.3, §4.4, `102A` F | AO-NC-46, AO-NC-47, AO-NC-58 |
+| C2-3 | `notification_digest_items` ledger FK target "`notification_subject_ledger`" | wrong; the SQL references `notification_dedup_ledger` | corrected; checked against the migration SQL by the generator | §4.4.1, `102A` F.2 | AO-NC-59 |
+| C2-4 | the four original FKs and the additional revision-1 FKs not distinguished | review: correct the distinction | `102A` F records the revision-1 disposition per row ("original 4", "rev. 1 addition") and F.2 states it | `102A` F | — |
+| C2-5 | relationship list limited to the 16 FKs of the migrations | incomplete | full inventory: 94 references of all 24 new tables and 20 new columns, 17 attributes each, reconciled with the migration SQL (32 FK clauses) and a completeness check | `102A` F | AO-NC-59, AO-NC-60 |
+| C2-6 | F2 compatibility build "supplementary only" | AO-D10 requires redesign | CRB as the primary rollback architecture, with its patch set, runtime states, epochs, deployment protection, feasibility verdict and recovery | §16 | T-26, AO-NC-48 … AO-NC-50, AO-NC-64 |
+| C2-7 | the plain image tolerated as a fallback | an incompatible image must never be a safe target merely because a runbook forbids it | the plain image is never approved; extension locks stay disabled because its exclusion is only operational | §9.7, §16.1, §16.7 | AO-NC-48, AO-NC-65 |
+| C2-8 | fast path "no extension lock → allow" before keys | first-lock race | keys first, recheck after keys, deterministic order, OLD and NEW tuples, linearization points, isolation assumption, 14 deterministic tests | §9.8 | T-15, AO-NC-53 |
+| C2-9 | unlock deleted a new lock whose events reference it with RESTRICT | the delete would fail; history lost | locks are released (`releasedAt`), never deleted | §9.2 | T-14 |
+| C2-10 | `FOR KEY SHARE` existence check | does not block non-key updates; existence is not authorization | `FOR SHARE` + tenant authorization key + revalidation at the write point | §4.4.3, §8.3, §17 | T-22, T-23, AO-NC-54, AO-NC-55 |
+| C2-11 | historical private stage notes "pre-existing, not made worse" | the legacy endpoints disclose them; the CRB must not | CRB filters (P-7); new app filters; plain image never approved | §4.5, §16.3 | T-24, AO-NC-56 |
+| C2-12 | conversion copies stage notes into note tables | a migration-free but automatic duplication | no automatic copy; by reference (recommended) or copy only inside the user-initiated conversion (AO-D21) | §4.5 | T-24 |
+| C2-13 | publication "creates a new public row" (one sentence) | AO-D14 conditions | explicit, authorized, confirmed operation; attachments only if selected; no implicit path | §4.5 | T-13 |
+| C2-14 | browser caches, download links not covered | review item 6 | `no-store`, short-lived per-request links, in-memory frontend state | §4.5 | T-13 |
+| C2-15 | start-up: "no-ops if reserved names are respected"; AO-D17 naming restriction | AO-D17 rejected; review item 7 | complete start-up inventory (S-0 … S-15); CRB removes every write; read-only readiness; no naming restriction | §11.8, §16.3 P-5 | T-16, AO-NC-51, AO-NC-52, AO-NC-62 |
+| C2-16 | deferred rows released by "the new worker" | release path under rollback unspecified | releaser only in the new application; CRB has none; premature delivery is an NC | §4.7 | T-17, AO-NC-57 |
+| C2-17 | snapshots: "name, reference number, actor name, type name" | AO-D16 conditions | minimum, field-by-field table; no names, no actor snapshots | §4.4.4 | AO-NC-61 |
+| C2-18 | gate: 46 NCs, F1-dependent AO-NC-24/25 | review item 8 | 66 NCs; AO-NC-24/25/46 revised; trigger and FK identity checks; inventory reconciliation | §11.3 – §11.5 | T-12 |
+| C2-19 | tests listed without status | review item 8 | status taxonomy; every AO-1 test and NC designed and pending | §11.11, §14.2 | — |
+| C2-20 | AO-1B mixed tooling, operator capture and Prisma model | not independently achievable | AO-1B1/B2/B3, D1/D2, E1/E2, G, each with scope, inputs, allowed changes, prohibitions, validation, completion and rollback implications | §14.1 | — |
+| C2-21 | private-note `tenantId` FK to `tenants`; children FK on `noteId` only | R-FK-1; tenant consistency of children | `tenantId` O3; composite FKs `(noteId, tenantId)` between new tables | §4.5 | T-13, T-23 |
+| C2-22 | termination link `contractId`/`tenantId` FKs; `documentNameSnapshot` | R-FK-1; file names can contain personal data | O3 under §17; type-name, hash and creation-time snapshots | §4.6 | T-19 |
+| C2-23 | vehicle notification columns described differently from the inventory | inconsistency | §12 aligned with `102A` E.1 | §12 | T-25 |
+| C2-24 | `102A` E.3 missing objects | generator treated the cast `::text` as the column `text`; mixed objects not listed | extraction fixed; 16 objects listed (10 allowed, 6 not created) | `102A` E.3 | — |
