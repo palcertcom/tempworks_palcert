@@ -337,19 +337,25 @@ These items were recorded as release blockers in `76` §4.3. **Phase 7A-RBAC (20
 | R1 / A-1 … A-13 | The R1 reconciliation (`99`) and the decisions A-1 … A-13 as a migration package | **Not approved** 2026-12-16. Superseded by AO-1. Kept for traceability only. |
 | F-1 … F-11 | Historical orphan handling (`100`) | **Kept where compliant.** F-1 withdrawn from the release path; F-8, F-9 redesigned; F-2 … F-7, F-10, F-11 kept (`102` §8.2) |
 
-**Open: decisions requested by the AO-1A analysis** (`102` §13.2). Each one blocks phase AO-1B or later.
+**Open: decisions requested by the AO-1A analysis** (`102` §13.2, revision 1 of 2026-12-16 after the product owner's review of `6cf2ef6`; corrections in `102` §15). Each one blocks phase AO-1B or later. AO-D13 … AO-D18 are new in revision 1.
 
 | ID | Question | Recommendation (proposal only) | Blocks | Status / Decision |
 |---|---|---|---|---|
-| AO-D1 | May the operator capture the full production compatibility baseline (catalog definitions only) and the orphan-inventory fingerprint from the restored local backup with a read-only script? | yes | AO-1B | Open |
-| AO-D2 | How is AO-1 recorded in production's `_prisma_migrations`? | only new `ao_*` rows; the 14 old names are never recorded | AO-1C | Open |
-| AO-D3 | Accept application-level integrity for the 40 relationships without a production FK (and the orphans), with the residual direct-SQL limitation | accept | AO-1D | Open |
-| AO-D4 | Storage of vehicle notification kinds (production `NotificationType` has no `VEHICLE_*` labels) | additive `notifications."eventCode"` + an existing `type` label | AO-1C | Open |
-| AO-D5 | FKs from new tables to existing tables (O1 RESTRICT / O2 SET NULL + snapshot + CASCADE / O3 none) | O2 | AO-1C | Open |
-| AO-D6 | Persist the orphan inventory in a new table, or keep it in release evidence only | evidence only + gate check | AO-1B | Open |
-| AO-D7 | `candidate_delete_requests.reviewedById` (production `NO ACTION`): clear on user delete, or refuse with 409 | refuse (409) | AO-1D | Open |
-| AO-D8 | Termination-document CHECK involving the existing `employment_contracts.documentId` | application-only validation | AO-1C | Open |
-| AO-D9 | Legacy global attendance-lock rows: keep today's rule, and who may remove them | keep; removal platform-only | AO-1D | Open |
-| AO-D10 | Rollback with locks in the new lock-extension table (`102` §9.6) | accept, with a runbook freeze | AO-1E | Open |
-| AO-D11 | Index builds on large existing tables | `CONCURRENTLY` above a reviewed size threshold | AO-1C | Open |
-| AO-D12 | Production-only tables and columns that `schema.prisma` does not model | model them | AO-1B | Open |
+| AO-D1 | Production compatibility baseline. (a) Capture the tier-R baseline (catalog definitions, collation, sequences, function bodies) and the orphan identity fingerprint from the restored local backup with a read-only script. (b) Owners, ACLs, default privileges and roles: the backups are `--no-owner --no-privileges`, so these are **UNVERIFIED**. | (a) yes. (b) Mark UNVERIFIED now; confirm only by a read-only production catalog query under a separate DB-07 authorization before AO-1F. Never use local owners or grants as production evidence. (revision 1) | AO-1B / AO-1F | Open |
+| AO-D2 | How is AO-1 recorded? (a) new rows in `_prisma_migrations`; (b) independent additive table `release_migration_history` | **(b)**: `_prisma_migrations` (13 rows, checksums) and the historical migration files untouched; AO migrations outside `prisma/migrations`; no `migrate deploy` on production (`102` §5.1) (revision 1) | AO-1C | Open |
+| AO-D3 | Accept application-level integrity for the 40 FK-less relationships (+ orphans) and the 12 O3 relationships, with the residual direct-SQL and old-application limitation | accept (revision 1) | AO-1D | Open |
+| AO-D4 | Vehicle notification kinds: (a) `eventCode` + `type = 'COMPLIANCE'`; (b) new table `vehicle_notifications`; (c) new independent ENUM column | **(b)**. (a) rejected: semantic and backward compatibility cannot be shown (`102` §12) (revision 1) | AO-1C | Open |
+| AO-D5 | FKs from new tables to existing tables (`102` §4.4). O2 is **not approved**. | Keep 4 FKs (RESTRICT, parent never hard-deleted: 3 × `tenants`, `profile_notes`); O3 for the other 12 (application integrity, row-owned tenant authorization, `FOR KEY SHARE`, immutable references, snapshots) (revision 1) | AO-1C | Open |
+| AO-D6 | Persist the orphan inventory in a new table, or keep it in release evidence only | evidence only, with the SHA-256 identity fingerprint and the gate check (revision 1) | AO-1B | Open |
+| AO-D7 | `candidate_delete_requests.reviewedById` (production `NO ACTION`): clear on user delete, or refuse with 409 | refuse (409) (revision 1) | AO-1D | Open |
+| AO-D8 | Termination document link | **resolved by design**: new table `employment_contract_termination_links`; nothing added to `employment_contracts` (`102` §4.6). Approve the design. (revision 1) | AO-1C | Open |
+| AO-D9 | Legacy global attendance-lock rows | **keep** the implemented BD-41-B rule: legacy global locks apply to historical orphan records only; fail closed; platform-only management (`102` §9.3, corrected) (revision 1) | AO-1D | Open |
+| AO-D10 | Rollback with locks in the new lock-extension table | **superseded** by AO-D13 and AO-D18; the operational freeze is withdrawn as a control (revision 1) | — | Open |
+| AO-D11 | Index builds on large existing tables | `CONCURRENTLY` for large or hot tables (at least `documents`, `notification_email_outbox`, `financial_records`, `profile_notes`) with the `102` §11.9 recovery (revision 1) | AO-1C | Open |
+| AO-D12 | Production-only tables and columns that `schema.prisma` does not model | model them (revision 1) | AO-1B | Open |
+| AO-D13 | **Policy exception** for the payroll write fence: a new refuse-only function and triggers on `attendance_records`, `documents` (`ATTENDANCE` rows only), `financial_records`, `financial_record_deductions`, `financial_record_attachments` (`102` §9.8). `101` §3 prohibits this unless granted. | grant, limited to exactly those objects, identified by statement hash. Without it no technical rollback protection exists for extension locks. (revision 1) | AO-1C | Open |
+| AO-D14 | Private profile notes (`102` §4.5) | separate new tables; privacy fixed at creation; historical notes never converted (revision 1) | AO-1C | Open |
+| AO-D15 | E-mail deferral: (a) `notBefore` column (early sending after a rollback accepted); (b) staging table `notification_email_deferrals` | **(b)** (revision 1) | AO-1C | Open |
+| AO-D16 | Snapshot content in O3 rows | minimal display snapshot (name, reference number) (revision 1) | AO-1C | Open |
+| AO-D17 | Old start-up "phantom profile-photo" DELETE (S-9) | validation rule in the new application (revision 1) | AO-1D | Open |
+| AO-D18 | Deployment mode at AO-1F | no overlap (stop old, then start new) (revision 1) | AO-1F | Open |

@@ -6,6 +6,7 @@
 | Supersedes | The R1 reconciliation path (`99`) as a release mechanism: **R1 is NOT APPROVED**. Decisions A-1 … A-13 (`99` §5) are **NOT APPROVED** as a migration package. F-1 … F-11 (`100`) stay in force only where they comply with this policy; their redesign is in `102` §8. |
 | Replacement path | **AO-1 — Additive-only release path.** Analysis and design: `102` (phase AO-1A), generated tables: `102A`. Implementation phases AO-1B … are **not authorized** until the AO-1A report is reviewed. |
 | Scope | Every database object and every row that exists in the production database at the time of an upgrade (a "pre-existing object" / "pre-existing row"). |
+| Revision 1 of AO-1A (2026-12-16) | The rules DB-01 … DB-07 and §3/§4 are **unchanged**. §5 (the gate) is made more precise after the product owner's review of `6cf2ef6`: exact SHA-256 data fingerprints, the microsecond check, the orphan identity check, negative controls for every prohibited operation, the legacy start-up assessment, rollback tests and evidence tiers. The AO-1A design proposes **one** exception for a decision (`102` §9.8, AO-D13): a refuse-only write-fence trigger on five pre-existing payroll tables. §3 prohibits triggers on pre-existing objects, so this fence is **not permitted** unless the product owner grants that exception in writing. |
 
 ## 1. Decision
 
@@ -84,7 +85,7 @@ Existing data must stay unchanged during deployment and migration. Normal, autho
 - An index build on a large existing table must be reviewed for locking.
 
 **Foreign keys from a new structure to an existing table**
-These need a **written compatibility assessment** (`102` §4.3). The foreign key must not silently:
+These need a **written compatibility assessment** (`102` §4.4, assessed one by one). The foreign key must not silently:
 - prevent existing permitted deletions;
 - cascade-delete history;
 - modify existing records;
@@ -105,18 +106,31 @@ Every release, and every CI run that touches migrations or the Prisma schema, mu
 1. **Immutable baseline.** The gate compares the database **before and after** the migration, on a synthetic production-shaped database built from the committed compatibility baseline.
    - Every pre-existing object must be identical in name, data type and native type.
    - It must also be identical in length, precision, scale, timestamp precision, time-zone semantics, nullability and default.
-   - It must also be identical in primary key, foreign keys and referential actions, unique and check constraints, and index definitions.
-   - It must also be identical in ENUM labels and order, sequences, triggers, views, functions, ownership and privileges.
+   - It must also be identical in primary key, foreign keys and referential actions, unique and check constraints, and index definitions (`pg_get_indexdef`, validity, partial predicate).
+   - It must also be identical in ENUM labels and order, sequences, triggers, views and functions.
+   - **Ownership and privileges** are compared **relatively** (no change by the migration). The committed baseline cannot establish production owners, ACLs, default privileges or roles: the production backups are taken with `pg_dump --no-owner --no-privileges` and restored with `--no-owner --no-acl`. These items are marked **UNVERIFIED** until confirmed under a separate DB-07 authorization. Local owners and grants are never treated as production evidence.
 2. **Exact data comparison.** Every original column of every original row is compared, in its exact database text representation.
-   - No millisecond truncation. No canonical projection that could hide a change.
+   - **SHA-256** fingerprints with unambiguous framing: `N;` for NULL, `V<octet length>:<text>;` otherwise. One hash per row, keyed by the primary key, plus a per-table digest. Fixed session settings (`DateStyle`, `IntervalStyle`, `TimeZone`, `extra_float_digits`, `bytea_output`).
+   - **Microsecond preservation**: the set of sub-millisecond timestamp values of every table is compared separately. No millisecond truncation. No canonical projection that could hide a change.
+   - **No automatic population**: every new column on a pre-existing table is NULL on every pre-existing row, and row counts of pre-existing tables are unchanged.
+   - **Orphan identity**: each historical orphan keeps its primary key, its dangling reference value and its row hash. No orphan is repaired, fabricated or deleted.
    - No table is excluded because a migration expects to modify it.
-   - Migration-tracking rows (`_prisma_migrations`) are verified separately and documented.
+   - Migration history: `_prisma_migrations` rows and checksums and the historical migration files are byte-identical. AO migrations are recorded only in their own additive history table.
 3. **Static SQL review.** The gate refuses:
    - destructive SQL;
    - statements outside the approved additive specification;
    - dynamic SQL (`EXECUTE`, `format(...)`) that is not individually reviewed;
-   - any drift from the approved additive specification.
-4. **Fail closed.** Any unexpected modification of an existing object, any unexpected data modification, or any unauthorized operation **fails** the gate. There is no bypass switch.
+   - any drift from the approved additive specification;
+   - a new constraint or index that involves a pre-existing column, unless it is individually approved (for example, the `notification_email_outbox (status, "notBefore")` index is refused);
+   - a foreign key from a new table outside the approved list;
+   - object names reserved by the old application's start-up code;
+   - privilege, ownership and role statements;
+   - start-up DDL in the new application's source.
+4. **Negative controls.** Every prohibited operation of §3 has a negative control that must fail the gate. A negative control that does not fail is itself a gate failure.
+5. **Old application and rollback.** The gate replays the old application's start-up DDL and DML against the upgraded database (no changes expected). It runs rollback confidentiality and authorization tests: data created by the new application must not become readable or writable beyond its rules when the old application runs.
+6. **Concurrent index builds.** A failed `CREATE INDEX CONCURRENTLY` is detected (`INVALID` index). Recovery drops and rebuilds only that new index, never a pre-existing one.
+7. **Evidence tiers.** Gate reports state, for every result, whether it rests on synthetic evidence, restored-backup evidence or unverified production metadata. Unverified items are never reported as passed.
+8. **Fail closed.** Any unexpected modification of an existing object, any unexpected data modification, or any unauthorized operation **fails** the gate. There is no bypass switch.
 
 ## 6. Process rules for developers and agents
 
@@ -133,7 +147,7 @@ Every release, and every CI run that touches migrations or the Prisma schema, mu
 |---|---|
 | this document | the binding policy |
 | `102`, `102A` | AO-1A analysis and design (classification, alternatives, gate design, phases) |
-| `08` §4 | decision register: DB-01 … DB-07 (decided), AO-D1 … AO-D12 (open) |
+| `08` §4 | decision register: DB-01 … DB-07 (decided), AO-D1 … AO-D18 (open) |
 | `95`, `96`, `97`, `99`, `100` | status banners: R1 not approved, the 14 migrations not to be executed, AO-1 replaces R1 |
 | `/CLAUDE.md`, `/AGENTS.md` | development instructions for people and coding agents |
 | `PROGRESS.md` | §6.16 and change log |
