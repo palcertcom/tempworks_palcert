@@ -275,11 +275,15 @@ export class EmployeesService {
     const where = await this.listWhere(query, actor);
     const allowedSorts = ['createdAt', 'updatedAt', 'firstName', 'lastName', 'email', 'status', 'employeeNumber', 'nationality'];
     const orderField = allowedSorts.includes(String(sortBy)) ? String(sortBy) : 'createdAt';
+    const orderDir = sortOrder === 'asc' ? 'asc' : 'desc';
 
     const [data, total] = await Promise.all([
       this.prisma.employee.findMany({ // @tenant-reviewed: phase233-pilot-scope
         where, skip, take: Number(limit),
-        orderBy: { [orderField]: sortOrder === 'asc' ? 'asc' : 'desc' },
+        // `id` breaks ties: without a unique last key, rows with equal sort
+        // values have no defined order, and OFFSET pages can repeat or skip
+        // a row (AGG-PAGINATION-01; doc 100 §18 item 9). Query-only change.
+        orderBy: [{ [orderField]: orderDir }, { id: orderDir }],
         include: {
           agency:   { select: { id: true, name: true, tenantId: true } },
           jobType:  { select: { id: true, name: true } },

@@ -227,6 +227,8 @@ Workflow `release-gate` (16 gate steps; PostgreSQL 16.16 in CI). Actual results:
 - It is unrelated to Task A. `semver` is used only by `jsonwebtoken` (Node-version checks) and the dev-time type-checker plugin, not by pagination. The same commit passed the suite in the `pull_request` run and in the local gate (852 / 0).
 - **Decision requested (not done, outside the authorized scope):** approve a separate, narrowly scoped fix adding a unique tie-breaker (`id`) to the employee list ordering (and any other `OFFSET`-paged list with a non-unique sort key), or accept the flake as documented. Until then, a gate run can intermittently fail on this test.
 
+**Decision and follow-up (2026-12-16).** The product owner approved the paging fix. Separate commit `fix(employees): deterministic list paging with id tie-breaker`: `employees.service.ts` `findAll` orders by `[{ <sortBy>: dir }, { id: dir }]`. This is a query-only change, with no schema, index or migration change (additive-only policy unaffected), and the API contract is unchanged. Reproduced deterministically on PostgreSQL 18.3 and 16.15 (`evidence/paging-tiebreak/`): with ties, `createdAt` alone yields 8 distinct rows of 9 (one repeated, one skipped); with `id` all 9. A heuristic scan finds 42 other `OFFSET`-paged queries without a unique last sort key (documents, applicants, users, finance, recycle bin, logs and others: `evidence/paging-tiebreak/other-offset-paged-queries.txt`). They were **not changed**: they are outside the approved scope and need a separate decision.
+
 The runs of the documentation commit of this revision are reported in the PR description and in the final report (this file cannot record the result of its own commit).
 
 ## 19. Changed files and commit SHAs

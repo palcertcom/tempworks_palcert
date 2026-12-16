@@ -1,0 +1,21 @@
+Experiment: offset-paging-ties.sql (synthetic table, 9 rows, 6 with an identical createdAt).
+Each "page" is SELECT ... ORDER BY ... LIMIT 1 OFFSET k, k = 0..8, exactly the query shape
+of GET /employees?limit=1&page=k+1&sortBy=createdAt&sortOrder=asc. Throwaway local clusters,
+no application or production data.
+
+PostgreSQL 18.3 (Ubuntu 18.3-1.pgdg24.04+1)
+    ordering    | distinct_rows | total |          sequence
+----------------+---------------+-------+----------------------------
+ createdAt only |             8 |     9 | e1,e2,e3,e3,e5,e6,e7,e8,e9
+ createdAt, id  |             9 |     9 | e1,e2,e3,e4,e5,e6,e7,e8,e9
+
+PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
+    ordering    | distinct_rows | total |          sequence
+----------------+---------------+-------+----------------------------
+ createdAt only |             8 |     9 | e1,e2,e3,e3,e5,e6,e7,e8,e9
+ createdAt, id  |             9 |     9 | e1,e2,e3,e4,e5,e6,e7,e8,e9
+
+Reading: with a non-unique sort key, LIMIT n uses a top-N sort whose order among tied rows
+depends on n, so consecutive OFFSET pages can repeat one row (e3) and skip another (e4).
+This is the exact CI failure of AGG-PAGINATION-01 ("pages yielded 8 distinct rows, total 9").
+With id as the last sort key the order is total and every row appears once.
