@@ -24,6 +24,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { noPrompt, pgClientEnv } from '../lib/pg-client-env.mjs';
 import { qi, ql } from '../lib/reconciliation.mjs';
 import { readinessModule } from '../lib/readiness-check.mjs';
 import { canon } from '../reconcile-production-schema.mjs';
@@ -359,12 +360,15 @@ export async function runOrphanExceptionTests(x) {
   check('X-13b', 'after every set is resolved (synthetic) and validated: 0 NOT VALID, no exception comment, no open audit row; readiness fullyValidated; verify without a count → plain OK; with a count → refused', ve3.outcome === 'VALIDATED' && left.notValid === 0 && left.comments === 0 && left.open === 0 && rd13.ready && rd13.fullyValidated && v13c.outcome === 'OK' && v13d.outcome === 'REFUSED', { left, verify: [v13c.outcome, v13d.outcome] });
 }
 
+const NOT_CONNECTED = /fe_sendauth|no password supplied|password authentication failed|connection to server .* failed|could not connect to server|Password( for user [^:]*)?:/i;
+
 /** X-12: the database backup formats TempWorks produces, restored and compared with the source. */
 async function backupRoundTrips({ x, XM, d0Cols, readiness, rdBrief, dbState, codes, sqlState, injectOne }) {
   const { PREFIX, createDb, withDb, dbUrl, R, serverUrl, pgBin } = x;
-  const u = new URL(serverUrl);
-  const env = { PATH: process.env.PATH ?? '/usr/bin:/bin', ...(process.env.LD_LIBRARY_PATH ? { LD_LIBRARY_PATH: process.env.LD_LIBRARY_PATH } : {}), PGHOST: u.hostname, PGPORT: u.port || '5432', PGUSER: decodeURIComponent(u.username || 'postgres'), PGSSLMODE: 'disable', LANG: 'C.UTF-8', ...(u.password ? { PGPASSWORD: decodeURIComponent(u.password) } : {}) };
-  const tool = (name, args) => { const r = spawnSync(pgBin ? join(pgBin, name) : name, args, { env, encoding: 'utf8', maxBuffer: 1 << 28 }); return { status: r.status, err: String(r.stderr ?? r.error?.message ?? '').split(u.password || '\u0000').join('***').slice(-600) }; };
+  // Password: the URL's, else PGPASSWORD of this process (doc 99 §8.2: passwordless URL + PGPASSWORD), else
+  // PGPASSFILE / the default pgpass file. Only in the child's environment; every call passes --no-password.
+  const { env, redact } = pgClientEnv(serverUrl);
+  const tool = (name, args) => { const r = spawnSync(pgBin ? join(pgBin, name) : name, [noPrompt[name], ...args], { env, encoding: 'utf8', maxBuffer: 1 << 28, timeout: 30 * 60 * 1000 }); return { status: r.status, err: redact(String(r.stderr ?? '') + (r.error ? ` ${r.error.message}` : '')).slice(-600) }; };
   const ver = spawnSync(pgBin ? join(pgBin, 'pg_dump') : 'pg_dump', ['--version'], { encoding: 'utf8' });
   const serverMajor = await withDb(XM, async (c) => Math.floor(Number((await c.query(`SHOW server_version_num`)).rows[0].server_version_num) / 10000));
   const clientMajor = Number(/(\d+)\.\d+/.exec(ver.stdout ?? '')?.[1] ?? 0);
@@ -376,30 +380,33 @@ async function backupRoundTrips({ x, XM, d0Cols, readiness, rdBrief, dbState, co
     const src = { state: await dbState(XM), rd: rdBrief(await readiness(XM)), fp: await R.fingerprint({ url: dbUrl(XM), localOnly: true }) };
     const srcRows = await withDb(XM, (c) => rowDigests(c, d0Cols));
     // scripts/dr/backup.sh: pg_dump --format=custom.  Direct ZIP export: pg_dump --format=plain --no-owner --no-privileges.
-    const dumps = { custom: tool('pg_dump', ['--format=custom', `--file=${custom}`, '--dbname', XM]), plain: tool('pg_dump', ['--format=plain', '--no-owner', '--no-privileges', '--no-password', `--file=${plain}`, '--dbname', XM]) };
+    const dumps = { custom: tool('pg_dump', ['--format=custom', `--file=${custom}`, '--dbname', XM]), plain: tool('pg_dump', ['--format=plain', '--no-owner', '--no-privileges', `--file=${plain}`, '--dbname', XM]) };
     const variants = {
-      'custom→pg_restore (scripts/dr/restore.sh)': { db: `${PREFIX}x_12a`, run: (db) => tool('pg_restore', ['--dbname', db, '--no-password', '--exit-on-error', '--single-transaction', custom]) },
-      'custom→pg_restore --no-owner --no-acl (restore.sh --no-owner; in-app FULL into an empty database)': { db: `${PREFIX}x_12b`, run: (db) => tool('pg_restore', ['--dbname', db, '--no-password', '--exit-on-error', '--single-transaction', '--no-owner', '--no-acl', custom]) },
-      'in-app Full Restore over the live database (pg_restore --clean --if-exists --no-owner --no-acl)': { db: `${PREFIX}x_12e`, template: XM, run: (db) => tool('pg_restore', ['--dbname', db, '--no-password', '--no-owner', '--no-acl', '--clean', '--if-exists', custom]), tolerated: [0, 1] },
+      'custom→pg_restore (scripts/dr/restore.sh)': { db: `${PREFIX}x_12a`, run: (db) => tool('pg_restore', ['--dbname', db, '--exit-on-error', '--single-transaction', custom]) },
+      'custom→pg_restore --no-owner --no-acl (restore.sh --no-owner; in-app FULL into an empty database)': { db: `${PREFIX}x_12b`, run: (db) => tool('pg_restore', ['--dbname', db, '--exit-on-error', '--single-transaction', '--no-owner', '--no-acl', custom]) },
+      'in-app Full Restore over the live database (pg_restore --clean --if-exists --no-owner --no-acl)': { db: `${PREFIX}x_12e`, template: XM, run: (db) => tool('pg_restore', ['--dbname', db, '--no-owner', '--no-acl', '--clean', '--if-exists', custom]), tolerated: [0, 1] },
       // Negative control: the former truncation (public only) duplicates the precision archive — X-12 must detect it.
-      'NEGATIVE CONTROL: former Clean Data Restore (public tables only)': { db: `${PREFIX}x_12n`, template: XM, negative: true, prepare: (c) => c.query(`DO $$ DECLARE l text; BEGIN SELECT string_agg(format('%I.%I', schemaname, tablename), ', ' ORDER BY schemaname, tablename) INTO l FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'system_backups'; EXECUTE 'TRUNCATE TABLE ' || l || ' RESTART IDENTITY CASCADE'; END $$`), run: (db) => tool('pg_restore', ['--dbname', db, '--no-password', '--no-owner', '--no-acl', '--data-only', '--disable-triggers', custom]), tolerated: [0, 1] },
+      'NEGATIVE CONTROL: former Clean Data Restore (public tables only)': { db: `${PREFIX}x_12n`, template: XM, negative: true, prepare: (c) => c.query(`DO $$ DECLARE l text; BEGIN SELECT string_agg(format('%I.%I', schemaname, tablename), ', ' ORDER BY schemaname, tablename) INTO l FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'system_backups'; EXECUTE 'TRUNCATE TABLE ' || l || ' RESTART IDENTITY CASCADE'; END $$`), run: (db) => tool('pg_restore', ['--dbname', db, '--no-owner', '--no-acl', '--data-only', '--disable-triggers', custom]), tolerated: [0, 1] },
       'plain SQL export (direct ZIP database.sql)→psql': { db: `${PREFIX}x_12c`, run: (db) => tool('psql', ['-X', '-q', '-v', 'ON_ERROR_STOP=1', '--single-transaction', '-d', db, '-f', plain]) },
-      'in-app Clean Data Restore (BackupService.truncateAllTables: public + tempworks_reconciliation, then pg_restore --data-only --disable-triggers --no-owner --no-acl)': { db: `${PREFIX}x_12d`, template: XM, prepare: (c) => c.query(`DO $$ DECLARE l text; BEGIN SELECT string_agg(format('%I.%I', schemaname, tablename), ', ' ORDER BY schemaname, tablename) INTO l FROM pg_tables WHERE (schemaname = 'public' AND tablename <> 'system_backups') OR schemaname = 'tempworks_reconciliation'; EXECUTE 'TRUNCATE TABLE ' || l || ' RESTART IDENTITY CASCADE'; END $$`), run: (db) => tool('pg_restore', ['--dbname', db, '--no-password', '--no-owner', '--no-acl', '--data-only', '--disable-triggers', custom]), tolerated: [0, 1] },
+      'in-app Clean Data Restore (BackupService.truncateAllTables: public + tempworks_reconciliation, then pg_restore --data-only --disable-triggers --no-owner --no-acl)': { db: `${PREFIX}x_12d`, template: XM, prepare: (c) => c.query(`DO $$ DECLARE l text; BEGIN SELECT string_agg(format('%I.%I', schemaname, tablename), ', ' ORDER BY schemaname, tablename) INTO l FROM pg_tables WHERE (schemaname = 'public' AND tablename <> 'system_backups') OR schemaname = 'tempworks_reconciliation'; EXECUTE 'TRUNCATE TABLE ' || l || ' RESTART IDENTITY CASCADE'; END $$`), run: (db) => tool('pg_restore', ['--dbname', db, '--no-owner', '--no-acl', '--data-only', '--disable-triggers', custom]), tolerated: [0, 1] },
     };
-    let ok = dumps.custom.status === 0 && dumps.plain.status === 0;
+    let ok = dumps.custom.status === 0 && dumps.plain.status === 0 && !NOT_CONNECTED.test(dumps.custom.err) && !NOT_CONNECTED.test(dumps.plain.err);
     res.dumps = Object.fromEntries(Object.entries(dumps).map(([k, v]) => [k, v.status === 0 ? 'OK' : v.err]));
     for (const [name, v] of Object.entries(variants)) {
       await createDb(v.db, v.template ?? null);
       if (v.prepare) await withDb(v.db, v.prepare);
       const r = v.run(v.db);
-      const statusOk = (v.tolerated ?? [0]).includes(r.status);
+      // The client must have reached the server: a variant built from a template copy of the source would otherwise
+      // compare as identical even when pg_restore never connected (exit 1 is tolerated for --clean / --data-only).
+      const connected = !NOT_CONNECTED.test(r.err);
+      const statusOk = connected && (v.tolerated ?? [0]).includes(r.status);
       const state = await dbState(v.db); const rd = rdBrief(await readiness(v.db));
       const rows = compareDigests(srcRows, await withDb(v.db, (c) => rowDigests(c, d0Cols)));
       const fp = R.compareFingerprints(src.fp, await R.fingerprint({ url: dbUrl(v.db), localOnly: true }));
       const newOrphan = await withDb(v.db, (c) => sqlState(() => injectOne(c)));
       const same = { state: JSON.stringify(state) === JSON.stringify(src.state), readiness: JSON.stringify(rd) === JSON.stringify(src.rd), rows: rows.identical && rows.rowsCompared > 0, fingerprint: fp.outcome === 'IDENTICAL', enforcing: newOrphan === '23503' };
       const vok = v.negative ? statusOk && !same.state : statusOk && Object.values(same).every(Boolean) && rd.ready && rd.pending.length === 6;
-      res.variants[name] = { restoreExit: r.status, ...(statusOk ? {} : { error: r.err }), same, rowsCompared: rows.rowsCompared, notValid: state.notValid?.length, exceptionComments: state.comments?.length, auditRows: state.audit?.length, ready: rd.ready, pending: rd.pending.length, ...(v.negative ? { negativeControlDetected: vok, archiveRows: state.archive?.n, sourceArchiveRows: src.state.archive?.n } : {}), ok: vok };
+      res.variants[name] = { restoreExit: r.status, connected, ...(statusOk ? {} : { error: r.err }), same, rowsCompared: rows.rowsCompared, notValid: state.notValid?.length, exceptionComments: state.comments?.length, auditRows: state.audit?.length, ready: rd.ready, pending: rd.pending.length, ...(v.negative ? { negativeControlDetected: vok, archiveRows: state.archive?.n, sourceArchiveRows: src.state.archive?.n } : {}), ok: vok };
       ok = ok && vok;
     }
     res.ok = ok;

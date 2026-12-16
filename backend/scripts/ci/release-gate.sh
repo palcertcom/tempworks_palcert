@@ -75,6 +75,9 @@ migrations() {
   node --test --test-reporter=spec scripts/release/tests/check-canonical.test.mjs || return 1
   # doc 99: production schema reconciliation (synthetic drift fixture →
   # reconcile → the 14 release migrations → readiness; negative controls).
+  # doc 100 X-12 correction: client-program environment (passwordless URL + PGPASSWORD, no prompt, redaction)
+  # on a password-protected throwaway cluster.
+  node --test --test-reporter=spec scripts/release/tests/pg-client-env.test.mjs || return 1
   R1_EVIDENCE="$EVID/reconciliation-r1.json" node --test --test-reporter=spec scripts/release/tests/reconciliation.test.mjs || return 1
   # Phase 7A-RBAC (D-07 / REV-078): safe permission management, A7 tests 1–16
   # + negative control, on a throwaway local cluster.
