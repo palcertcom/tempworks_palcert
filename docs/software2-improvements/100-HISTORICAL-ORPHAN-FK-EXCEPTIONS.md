@@ -1,5 +1,12 @@
 # 100 — Historical orphan records: six `NOT VALID` foreign keys (F-1 – F-11 approved, implemented)
 
+> **2026-12-16 — BINDING ADDITIVE-ONLY DATABASE POLICY (`101`).** The product owner decided that the existing production database is authoritative (DB-01 … DB-07).
+> - **R1 reconciliation (`99`) is NOT APPROVED. A-1 … A-13 are NOT APPROVED** as a migration package.
+> - **Do not run** any R1 step (`reconcile-production-schema.mjs plan|apply|validate-exceptions`). Do not run `release-migrate upgrade` with the 14 pending migrations against production or a restored production copy.
+> - The additive-only release path **AO-1** replaces R1. Analysis and design: `102` / `102A` (phase AO-1A, for review). Implementation phases are not yet authorized.
+> - Every R1, reconciliation, NOT VALID-exception or 14-migration step below is **historical, kept for traceability only: NOT APPROVED – DO NOT RUN**.
+> - **F-decisions under AO-1 (`102` §8.2):** F-1 (six `NOT VALID` FKs on existing fields) is **withdrawn** from the release path. F-8 and F-9 are **redesigned** (read-only orphan inventory; readiness `OK` for application-enforced relationships). F-2 … F-7, F-10 and F-11 are **kept**. Actual missing parents on the restored backup are 3 / 4 / 3 / 3 / 1 / 1 (167 references).
+
 **Status: APPROVED 2026-12-13 with binding modifications, and IMPLEMENTED on the branch (not deployed).** The product owner approved F-1 to F-11 with the modifications in §0. They are implemented, tested and documented. The current release candidate is **`ff368fc3991983db1a12d9faf2803ce1fb677dd3`** (2026-12-16, §13.8: X-12 self-test password handling, test tooling only), on top of **`8a130bc51a9e313abdc603863d455528ae0f158b`** (R1 spec sha256 **`25fe37795e06bb1db1807c13ed7b98cb29fbbefdbe000a3255727150be8181d2`**, 173 checks, 172 operations).
 
 - **Not done, by instruction:**

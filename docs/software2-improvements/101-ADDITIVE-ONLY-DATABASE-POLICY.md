@@ -1,0 +1,139 @@
+# 101 — Additive-only database development policy (production database preservation)
+
+| | |
+|---|---|
+| Status | **BINDING. Mandatory architectural decision of the product owner, 2026-12-16.** Applies to the current release and to all future development. Permanent: it can only be changed by a new, explicit written decision of the product owner. |
+| Supersedes | The R1 reconciliation path (`99`) as a release mechanism: **R1 is NOT APPROVED**. Decisions A-1 … A-13 (`99` §5) are **NOT APPROVED** as a migration package. F-1 … F-11 (`100`) stay in force only where they comply with this policy; their redesign is in `102` §8. |
+| Replacement path | **AO-1 — Additive-only release path.** Analysis and design: `102` (phase AO-1A), generated tables: `102A`. Implementation phases AO-1B … are **not authorized** until the AO-1A report is reviewed. |
+| Scope | Every database object and every row that exists in the production database at the time of an upgrade (a "pre-existing object" / "pre-existing row"). |
+
+## 1. Decision
+
+The existing production database is **authoritative**. The application, the Prisma schema, the backend, the release tooling and all future work **adapt to the production database**, never the other way round.
+
+- Every existing field stays exactly as it is.
+- New fields and new tables are allowed when they do not change existing data, existing definitions, existing relationships or existing behaviour.
+
+## 2. Rules DB-01 … DB-07
+
+| Id | Rule |
+|---|---|
+| **DB-01** | Existing production fields are **immutable** during upgrades. |
+| **DB-02** | Existing production data must be **preserved exactly** during upgrades. |
+| **DB-03** | New functionality must use **additive structures** or **application-level compatibility adapters**. |
+| **DB-04** | Existing constraints, relationships, indexes and ENUM definitions must be **preserved**. |
+| **DB-05** | **No** automatic data cleanup, backfill or destructive schema synchronization. |
+| **DB-06** | Every future release must pass an **automated additive-only compatibility gate** (§5). |
+| **DB-07** | Production execution always requires a **separate, explicit operational authorization**. |
+
+## 3. Permanently prohibited for every pre-existing object
+
+**Tables and columns**
+- `DROP TABLE`, `DROP COLUMN`, `RENAME TABLE`, `RENAME COLUMN`.
+
+**Column definitions**
+- Changing a data type.
+- Changing a `VARCHAR` length.
+- Changing numeric precision or scale.
+- Changing timestamp precision.
+- Converting `timestamptz` ↔ `timestamp`.
+- Converting `uuid` ↔ `text`.
+- Changing nullability, defaults or generated expressions.
+
+**Keys, constraints, indexes**
+- Changing primary keys or foreign keys, including `ON DELETE` / `ON UPDATE`.
+- Removing, renaming or replacing constraints or indexes.
+- Adding a constraint or index whose rule applies to existing columns, existing rows or existing behaviour (§4).
+
+**ENUM types**
+- Changing an ENUM definition.
+- Reordering ENUM values.
+- Adding new labels to an existing ENUM type.
+
+**Other objects**
+- Changing sequences or identity.
+- Modifying triggers, views or functions.
+- Introducing triggers that change existing data or behaviour.
+- Modifying roles, grants or ownership.
+
+**Data**
+- Automatic data cleanup or historical backfills.
+- Reassigning historical tenant ownership or normalizing historical data.
+- Deleting, overwriting or reconstructing historical records.
+- Automatically inserting "missing" historical rows (for example settings or reference rows).
+
+**Process**
+- Modifying migration history: changing historical migration files or checksums, falsely marking migrations as applied, or `prisma migrate resolve` against a real database.
+- Destructive database synchronization: `prisma db push`, `prisma migrate reset`, `prisma migrate dev` against anything but a local throwaway database.
+- Automatic schema modification at application start-up.
+
+Existing data must stay unchanged during deployment and migration. Normal, authorized application operations after deployment keep working according to the existing business rules. For example, a user may still edit a record through the application.
+
+## 4. Permitted (subject to review and compatibility testing)
+
+**Allowed structures**
+- Adding new columns to existing tables: preferably **nullable without a default**.
+- Creating new tables, new independent ENUM types, and new sequences for new objects.
+- New indexes for new functionality.
+- Constraints only on new structures: new tables, or new columns whose rule involves only the new columns.
+- Relationships between new tables.
+
+**Conditions**
+- A new default must not change the interpretation of existing records.
+- New fields are **never auto-populated** on historical records. A `NOT NULL DEFAULT` on an existing table fills every historical row, so it is not used. The application supplies the default when it reads a NULL.
+- An index build on a large existing table must be reviewed for locking.
+
+**Foreign keys from a new structure to an existing table**
+These need a **written compatibility assessment** (`102` §4.3). The foreign key must not silently:
+- prevent existing permitted deletions;
+- cascade-delete history;
+- modify existing records;
+- change update behaviour;
+- break the old application version.
+
+If an additive design cannot meet a requirement:
+1. Stop that change.
+2. Present the alternatives.
+3. Request a separate decision.
+
+Tenant isolation, authorization, integrity and security must never be weakened.
+
+## 5. Mandatory compatibility gate (DB-06)
+
+Every release, and every CI run that touches migrations or the Prisma schema, must pass the automated **additive-only compatibility gate**. Its design is in `102` §11.
+
+1. **Immutable baseline.** The gate compares the database **before and after** the migration, on a synthetic production-shaped database built from the committed compatibility baseline.
+   - Every pre-existing object must be identical in name, data type and native type.
+   - It must also be identical in length, precision, scale, timestamp precision, time-zone semantics, nullability and default.
+   - It must also be identical in primary key, foreign keys and referential actions, unique and check constraints, and index definitions.
+   - It must also be identical in ENUM labels and order, sequences, triggers, views, functions, ownership and privileges.
+2. **Exact data comparison.** Every original column of every original row is compared, in its exact database text representation.
+   - No millisecond truncation. No canonical projection that could hide a change.
+   - No table is excluded because a migration expects to modify it.
+   - Migration-tracking rows (`_prisma_migrations`) are verified separately and documented.
+3. **Static SQL review.** The gate refuses:
+   - destructive SQL;
+   - statements outside the approved additive specification;
+   - dynamic SQL (`EXECUTE`, `format(...)`) that is not individually reviewed;
+   - any drift from the approved additive specification.
+4. **Fail closed.** Any unexpected modification of an existing object, any unexpected data modification, or any unauthorized operation **fails** the gate. There is no bypass switch.
+
+## 6. Process rules for developers and agents
+
+- Start from the **production-shaped compatibility baseline**, never from the development baseline, when designing schema changes.
+- Write every new migration as a plain additive SQL file. Never generate it with `prisma migrate dev` / `migrate diff` against production-shaped definitions without reviewing every statement. The Prisma diff of the current schema against production contains destructive statements (`102` §7.2).
+- A historical migration file is never changed.
+- The 14 pending migrations of the Software 2 branch are **not** an approved AO-1 package. AO-1 needs a new, reviewed set of additive migrations (`102` §5, §14).
+- Never connect to production, request production credentials or use production data. Production execution needs DB-07 authorization.
+- Document every new structure, its compatibility assessment and its gate evidence in the release documents.
+
+## 7. Where this policy is recorded
+
+| Place | What |
+|---|---|
+| this document | the binding policy |
+| `102`, `102A` | AO-1A analysis and design (classification, alternatives, gate design, phases) |
+| `08` §4 | decision register: DB-01 … DB-07 (decided), AO-D1 … AO-D12 (open) |
+| `95`, `96`, `97`, `99`, `100` | status banners: R1 not approved, the 14 migrations not to be executed, AO-1 replaces R1 |
+| `/CLAUDE.md`, `/AGENTS.md` | development instructions for people and coding agents |
+| `PROGRESS.md` | §6.16 and change log |

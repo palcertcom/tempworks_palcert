@@ -1,0 +1,252 @@
+{
+ "version": "18.3 (Ubuntu 18.3-1.pgdg24.04+1)",
+ "seed": {
+  "failures": [],
+  "rows": 259,
+  "tablesSeeded": 87,
+  "tables": 87,
+  "infinity": 1
+ },
+ "sparse": {
+  "ok": [
+   "agencies",
+   "applicant_agency_history",
+   "applicants",
+   "audit_logs",
+   "candidate_delete_requests",
+   "candidate_stage_approvals",
+   "candidate_stage_notes",
+   "candidate_stage_progress",
+   "candidate_workflow_assignments",
+   "company_export_profiles",
+   "compliance_alerts",
+   "documents",
+   "employee_work_history",
+   "employee_work_history_attachments",
+   "employees",
+   "employment_contracts",
+   "financial_record_attachments",
+   "financial_record_deductions",
+   "financial_records",
+   "maintenance_record_attachments",
+   "maintenance_record_spare_parts",
+   "maintenance_records",
+   "maintenance_type",
+   "maintenance_types",
+   "notification_email_outbox",
+   "notification_rules",
+   "notifications",
+   "profile_note_attachments",
+   "profile_notes",
+   "report_columns",
+   "report_filters",
+   "report_sorting",
+   "reports",
+   "storage_purge_queue",
+   "system_backups",
+   "vehicle_documents",
+   "vehicle_driver_assignments",
+   "visas",
+   "work_permits",
+   "workflows",
+   "workshops"
+  ],
+  "failed": [
+   {
+    "t": "activation_tokens",
+    "e": "duplicate key value violates unique constraint \"activation_tokens_token_key\""
+   },
+   {
+    "t": "agency_memberships",
+    "e": "duplicate key value violates unique constraint \"agency_memberships_membershipId_agencyId_key\""
+   },
+   {
+    "t": "agency_permission_overrides",
+    "e": "duplicate key value violates unique constraint \"agency_permission_overrides_agencyId_permission_key\""
+   },
+   {
+    "t": "agency_user_permissions",
+    "e": "duplicate key value violates unique constraint \"agency_user_permissions_userId_permission_key\""
+   },
+   {
+    "t": "applicant_financial_profiles",
+    "e": "duplicate key value violates unique constraint \"applicant_financial_profiles_applicantId_key\""
+   },
+   {
+    "t": "application_drafts",
+    "e": "duplicate key value violates unique constraint \"application_drafts_createdById_key\""
+   },
+   {
+    "t": "attendance_locked_periods",
+    "e": "duplicate key value violates unique constraint \"attendance_locked_periods_year_month_key\""
+   },
+   {
+    "t": "attendance_records",
+    "e": "duplicate key value violates unique constraint \"attendance_records_employeeId_date_key\""
+   },
+   {
+    "t": "document_type_permissions",
+    "e": "duplicate key value violates unique constraint \"document_type_permissions_documentTypeId_roleId_key\""
+   },
+   {
+    "t": "document_types",
+    "e": "duplicate key value violates unique constraint \"document_types_name_key\""
+   },
+   {
+    "t": "employee_agency_access",
+    "e": "duplicate key value violates unique constraint \"employee_agency_access_employeeId_agencyId_key\""
+   },
+   {
+    "t": "employee_stage_approvals",
+    "e": "duplicate key value violates unique constraint \"employee_stage_approvals_employeeId_stageId_key\""
+   },
+   {
+    "t": "employee_stages",
+    "e": "duplicate key value violates unique constraint \"employee_stages_employeeId_stageId_key\""
+   },
+   {
+    "t": "employee_workflow_assignments",
+    "e": "duplicate key value violates unique constraint \"employee_workflow_assignments_employeeId_key\""
+   },
+   {
+    "t": "finance_transaction_types",
+    "e": "duplicate key value violates unique constraint \"finance_transaction_types_name_key\""
+   },
+   {
+    "t": "identifier_sequences",
+    "e": "duplicate key value violates unique constraint \"identifier_sequences_prefix_year_month_key\""
+   },
+   {
+    "t": "job_ads",
+    "e": "duplicate key value violates unique constraint \"job_ads_slug_key\""
+   },
+   {
+    "t": "job_types",
+    "e": "duplicate key value violates unique constraint \"job_types_name_key\""
+   },
+   {
+    "t": "membership_permission_overrides",
+    "e": "duplicate key value violates unique constraint \"mem_perm_overrides_unique\""
+   },
+   {
+    "t": "notification_preferences",
+    "e": "duplicate key value violates unique constraint \"notification_preferences_userId_key\""
+   },
+   {
+    "t": "password_reset_tokens",
+    "e": "duplicate key value violates unique constraint \"password_reset_tokens_token_key\""
+   },
+   {
+    "t": "permissions",
+    "e": "duplicate key value violates unique constraint \"permissions_name_key\""
+   },
+   {
+    "t": "platform_admins",
+    "e": "duplicate key value violates unique constraint \"platform_admins_userId_key\""
+   },
+   {
+    "t": "platform_audit_logs",
+    "e": "column \"id\" is of type bigint but expression is of type text"
+   },
+   {
+    "t": "roles",
+    "e": "duplicate key value violates unique constraint \"roles_name_key\""
+   },
+   {
+    "t": "saas_phase1_seq_snapshot",
+    "e": "column \"id\" is of type bigint but expression is of type text"
+   },
+   {
+    "t": "saas_reconciliation_queue",
+    "e": "column \"id\" is of type bigint but expression is of type text"
+   },
+   {
+    "t": "stage_templates",
+    "e": "duplicate key value violates unique constraint \"workflow_stages_name_key\""
+   },
+   {
+    "t": "system_settings",
+    "e": "duplicate key value violates unique constraint \"system_settings_key_key\""
+   },
+   {
+    "t": "tenant_domains",
+    "e": "duplicate key value violates unique constraint \"tenant_domains_host_key\""
+   },
+   {
+    "t": "tenant_memberships",
+    "e": "duplicate key value violates unique constraint \"tenant_memberships_userId_tenantId_key\""
+   },
+   {
+    "t": "tenants",
+    "e": "duplicate key value violates unique constraint \"tenants_slug_key\""
+   },
+   {
+    "t": "two_factor_challenges",
+    "e": "duplicate key value violates unique constraint \"two_factor_challenges_challenge_key\""
+   },
+   {
+    "t": "user_number_sequences",
+    "e": "column \"id\" is of type integer but expression is of type text"
+   },
+   {
+    "t": "users",
+    "e": "duplicate key value violates unique constraint \"users_email_key\""
+   },
+   {
+    "t": "vehicles",
+    "e": "duplicate key value violates unique constraint \"vehicles_registrationNumber_key\""
+   },
+   {
+    "t": "work_history_event_types",
+    "e": "duplicate key value violates unique constraint \"work_history_event_types_value_key\""
+   },
+   {
+    "t": "workflow_stage_required_docs",
+    "e": "duplicate key value violates unique constraint \"pipeline_stage_required_docs_stageId_documentTypeId_key\""
+   },
+   {
+    "t": "workflow_stages",
+    "e": "duplicate key value violates unique constraint \"workflow_stages_workflowId_order_key\""
+   }
+  ]
+ },
+ "orphans": [
+  {
+   "table": "attendance_records",
+   "column": "employeeId",
+   "inserted": 3,
+   "errors": []
+  },
+  {
+   "table": "candidate_workflow_assignments",
+   "column": "candidateId",
+   "inserted": 4,
+   "errors": []
+  },
+  {
+   "table": "employee_stage_approvals",
+   "column": "employeeId",
+   "inserted": 3,
+   "errors": []
+  },
+  {
+   "table": "employee_workflow_assignments",
+   "column": "employeeId",
+   "inserted": 3,
+   "errors": []
+  },
+  {
+   "table": "employment_contracts",
+   "column": "documentId",
+   "inserted": 1,
+   "errors": []
+  },
+  {
+   "table": "employment_contracts",
+   "column": "employeeId",
+   "inserted": 1,
+   "errors": []
+  }
+ ],
+ "tables": 87
+}

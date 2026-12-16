@@ -320,3 +320,36 @@ These items were recorded as release blockers in `76` §4.3. **Phase 7A-RBAC (20
 
 
 **PD-REV082-01 and P7B-READ-ONLY (2026-12-07).** Both approved (verbatim in `87`). PD-REV082-01 is implemented and verified locally (`88`). The Phase 7B assessment was started after the engineering gate and is BLOCKED by missing read-only access (`89` §2, §4); no operational fact was established. Still pending: BD-02, BD-09, BD-44, D-04, recovery of companies without an administrator, REV-080 precedence and activation, tenant-specific role grants, production grants and revocations, historical account assignments, historical global payroll-lock semantics, the HR contract document-type mapping, the submitter's deletion-request status read, retention and destruction, procurement rules, workflow reopening, appointment catalogue changes, bonus-payment semantics, payroll-exempt finance types, production-derived data handling, staging and deployment, production migrations and backfills, SEC-16 conversion, CDN invalidation and cutover (`87` §4).
+
+## 4. Additive-only database policy and the AO-1 release path (2026-12-16)
+
+**Decided (binding, permanent): the strict additive-only database policy** (`101`). The existing production database is authoritative. Decided by the product owner, 2026-12-16.
+
+| ID | Rule | Status / Decision |
+|---|---|---|
+| DB-01 | Existing production fields are immutable during upgrades. | **Decided** 2026-12-16 |
+| DB-02 | Existing production data must be preserved exactly during upgrades. | **Decided** 2026-12-16 |
+| DB-03 | New functionality must use additive structures or application-level compatibility adapters. | **Decided** 2026-12-16 |
+| DB-04 | Existing constraints, relationships, indexes and ENUM definitions must be preserved. | **Decided** 2026-12-16 |
+| DB-05 | No automatic data cleanup, backfill or destructive schema synchronization. | **Decided** 2026-12-16 |
+| DB-06 | Every future release must pass an automated additive-only compatibility gate. | **Decided** 2026-12-16 |
+| DB-07 | Production execution always requires a separate explicit operational authorization. | **Decided** 2026-12-16 |
+| R1 / A-1 … A-13 | The R1 reconciliation (`99`) and the decisions A-1 … A-13 as a migration package | **Not approved** 2026-12-16. Superseded by AO-1. Kept for traceability only. |
+| F-1 … F-11 | Historical orphan handling (`100`) | **Kept where compliant.** F-1 withdrawn from the release path; F-8, F-9 redesigned; F-2 … F-7, F-10, F-11 kept (`102` §8.2) |
+
+**Open: decisions requested by the AO-1A analysis** (`102` §13.2). Each one blocks phase AO-1B or later.
+
+| ID | Question | Recommendation (proposal only) | Blocks | Status / Decision |
+|---|---|---|---|---|
+| AO-D1 | May the operator capture the full production compatibility baseline (catalog definitions only) and the orphan-inventory fingerprint from the restored local backup with a read-only script? | yes | AO-1B | Open |
+| AO-D2 | How is AO-1 recorded in production's `_prisma_migrations`? | only new `ao_*` rows; the 14 old names are never recorded | AO-1C | Open |
+| AO-D3 | Accept application-level integrity for the 40 relationships without a production FK (and the orphans), with the residual direct-SQL limitation | accept | AO-1D | Open |
+| AO-D4 | Storage of vehicle notification kinds (production `NotificationType` has no `VEHICLE_*` labels) | additive `notifications."eventCode"` + an existing `type` label | AO-1C | Open |
+| AO-D5 | FKs from new tables to existing tables (O1 RESTRICT / O2 SET NULL + snapshot + CASCADE / O3 none) | O2 | AO-1C | Open |
+| AO-D6 | Persist the orphan inventory in a new table, or keep it in release evidence only | evidence only + gate check | AO-1B | Open |
+| AO-D7 | `candidate_delete_requests.reviewedById` (production `NO ACTION`): clear on user delete, or refuse with 409 | refuse (409) | AO-1D | Open |
+| AO-D8 | Termination-document CHECK involving the existing `employment_contracts.documentId` | application-only validation | AO-1C | Open |
+| AO-D9 | Legacy global attendance-lock rows: keep today's rule, and who may remove them | keep; removal platform-only | AO-1D | Open |
+| AO-D10 | Rollback with locks in the new lock-extension table (`102` §9.6) | accept, with a runbook freeze | AO-1E | Open |
+| AO-D11 | Index builds on large existing tables | `CONCURRENTLY` above a reviewed size threshold | AO-1C | Open |
+| AO-D12 | Production-only tables and columns that `schema.prisma` does not model | model them | AO-1B | Open |

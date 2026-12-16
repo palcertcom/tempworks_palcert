@@ -1,5 +1,11 @@
 # 95 — Final Production Deployment Runbook (preparation only)
 
+> **2026-12-16 — BINDING ADDITIVE-ONLY DATABASE POLICY (`101`).** The product owner decided that the existing production database is authoritative (DB-01 … DB-07).
+> - **R1 reconciliation (`99`) is NOT APPROVED. A-1 … A-13 are NOT APPROVED** as a migration package.
+> - **Do not run** any R1 step (`reconcile-production-schema.mjs plan|apply|validate-exceptions`). Do not run `release-migrate upgrade` with the 14 pending migrations against production or a restored production copy.
+> - The additive-only release path **AO-1** replaces R1. Analysis and design: `102` / `102A` (phase AO-1A, for review). Implementation phases are not yet authorized.
+> - Every R1, reconciliation, NOT VALID-exception or 14-migration step below is **historical, kept for traceability only: NOT APPROVED – DO NOT RUN**.
+
 **Date:** 2026-12-07. **Branch:** `claude/tempworks-software2-improvements` (PR #1: open, draft, unmerged).
 **Authority:** deployment **preparation only**. The P7B-READ-ONLY authorization stays valid within its original boundaries. Every other pending decision stays pending.
 **Nothing in this document has been executed against production.** No setting, credential, grant, migration, backup, restore, storage ACL or CDN was touched. No production credential reached this repository, this session or CI.

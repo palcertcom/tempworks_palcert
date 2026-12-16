@@ -1,0 +1,2810 @@
+[
+ {
+  "path": "enums.AttendanceStatus",
+  "a": [
+   "PRESENT",
+   "ABSENT",
+   "LATE",
+   "ON_LEAVE",
+   "HALF_DAY",
+   "HOLIDAY",
+   "OFF",
+   "VACATION",
+   "SICK",
+   "UNPAID_LEAVE",
+   "PAID_LEAVE"
+  ],
+  "b": [
+   "PRESENT",
+   "ABSENT",
+   "OFF",
+   "VACATION",
+   "SICK",
+   "UNPAID_LEAVE",
+   "PAID_LEAVE",
+   "LATE",
+   "ON_LEAVE",
+   "HALF_DAY",
+   "HOLIDAY"
+  ]
+ },
+ {
+  "path": "enums.CandidateProgressStatus",
+  "a": [
+   "ACTIVE",
+   "COMPLETED",
+   "SKIPPED",
+   "BLOCKED",
+   "IN_PROGRESS"
+  ],
+  "b": [
+   "ACTIVE",
+   "IN_PROGRESS",
+   "COMPLETED",
+   "SKIPPED",
+   "BLOCKED"
+  ]
+ },
+ {
+  "path": "enums.NotificationType",
+  "a": [
+   "INFO",
+   "WARNING",
+   "ERROR",
+   "SUCCESS",
+   "COMPLIANCE",
+   "DOCUMENT_EXPIRY",
+   "WORKFLOW",
+   "SYSTEM",
+   "FINANCIAL"
+  ],
+  "b": [
+   "INFO",
+   "WARNING",
+   "ERROR",
+   "SUCCESS",
+   "COMPLIANCE",
+   "DOCUMENT_EXPIRY",
+   "WORKFLOW",
+   "SYSTEM",
+   "FINANCIAL",
+   "VEHICLE_MOT_EXPIRING",
+   "VEHICLE_TAX_EXPIRING",
+   "VEHICLE_INSURANCE_EXPIRING",
+   "VEHICLE_REGISTRATION_EXPIRING",
+   "VEHICLE_TACHOGRAPH_EXPIRING",
+   "VEHICLE_ATP_EXPIRING",
+   "VEHICLE_PRESSURE_TEST_DUE",
+   "VEHICLE_SERVICE_DUE",
+   "VEHICLE_SERVICE_OVERDUE"
+  ]
+ },
+ {
+  "path": "enums.VehicleStatus",
+  "a": [
+   "ACTIVE",
+   "INACTIVE",
+   "IN_MAINTENANCE",
+   "SCRAPPED"
+  ],
+  "b": null
+ },
+ {
+  "path": "enums.VehicleType",
+  "a": [
+   "TRUCK",
+   "CAR",
+   "VAN",
+   "TANKER",
+   "TRAILER",
+   "REFRIGERATED_TRAILER",
+   "SPECIALTY"
+  ],
+  "b": null
+ },
+ {
+  "path": "enums.DocumentProcurementStatus",
+  "a": null,
+  "b": [
+   "REQUESTED",
+   "APPLIED",
+   "IN_PROGRESS",
+   "RECEIVED",
+   "CANCELLED"
+  ]
+ },
+ {
+  "path": "tables.activation_tokens.constraints.activation_tokens_token_key",
+  "a": "u:UNIQUE (token)",
+  "b": null
+ },
+ {
+  "path": "tables.activation_tokens.constraints.activation_tokens_userId_fkey",
+  "a": "f:FOREIGN KEY (\"userId\") REFERENCES users(id) ON DELETE CASCADE",
+  "b": "f:FOREIGN KEY (\"userId\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.activation_tokens.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.activation_tokens.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.agencies.constraints.agencies_managerId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"managerId\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.agencies.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.agencies.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.agency_memberships.constraints.agency_memberships_membershipId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"membershipId\") REFERENCES tenant_memberships(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.agency_memberships.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.agency_memberships.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.agency_permission_overrides.columns.createdAt",
+  "a": "timestamp without time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP"
+ },
+ {
+  "path": "tables.agency_permission_overrides.columns.updatedAt",
+  "a": "timestamp without time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL"
+ },
+ {
+  "path": "tables.agency_permission_overrides.constraints.agency_permission_overrides_agencyId_fkey",
+  "a": "f:FOREIGN KEY (\"agencyId\") REFERENCES agencies(id) ON DELETE CASCADE",
+  "b": "f:FOREIGN KEY (\"agencyId\") REFERENCES agencies(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.agency_permission_overrides.constraints.agency_permission_overrides_agencyId_permission_key",
+  "a": "u:UNIQUE (\"agencyId\", permission)",
+  "b": null
+ },
+ {
+  "path": "tables.agency_permission_overrides.indexes.agency_permission_overrides_agencyId_idx",
+  "a": null,
+  "b": "CREATE INDEX \"agency_permission_overrides_agencyId_idx\" ON agency_permission_overrides USING btree (\"agencyId\")"
+ },
+ {
+  "path": "tables.agency_permission_overrides.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.agency_permission_overrides.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.agency_split_progress.columns.started_at",
+  "a": "timestamp(3) without time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP"
+ },
+ {
+  "path": "tables.agency_split_progress.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.agency_split_progress.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.agency_user_permissions.columns.updatedAt",
+  "a": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP",
+  "b": "timestamp(3) without time zone NOT NULL"
+ },
+ {
+  "path": "tables.agency_user_permissions.constraints.agency_user_permissions_userId_fkey",
+  "a": "f:FOREIGN KEY (\"userId\") REFERENCES users(id) ON DELETE CASCADE",
+  "b": "f:FOREIGN KEY (\"userId\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.agency_user_permissions.constraints.agency_user_permissions_userId_permission_key",
+  "a": "u:UNIQUE (\"userId\", permission)",
+  "b": null
+ },
+ {
+  "path": "tables.agency_user_permissions.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.agency_user_permissions.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.applicant_agency_history.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.applicant_agency_history.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.applicant_financial_profiles.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.applicant_financial_profiles.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.applicants.columns.approvedAt",
+  "a": "timestamp without time zone",
+  "b": "timestamp(3) without time zone"
+ },
+ {
+  "path": "tables.applicants.constraints.applicants_createdById_fkey",
+  "a": "f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON DELETE SET NULL",
+  "b": "f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.applicants.constraints.applicants_ownerUserId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"ownerUserId\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.applicants.indexes.applicants_jobAdId_idx",
+  "a": null,
+  "b": "CREATE INDEX \"applicants_jobAdId_idx\" ON applicants USING btree (\"jobAdId\")"
+ },
+ {
+  "path": "tables.applicants.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.applicants.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.application_drafts.columns.createdAt",
+  "a": "timestamp with time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP"
+ },
+ {
+  "path": "tables.application_drafts.columns.updatedAt",
+  "a": "timestamp with time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL"
+ },
+ {
+  "path": "tables.application_drafts.constraints.application_drafts_createdById_key",
+  "a": "u:UNIQUE (\"createdById\")",
+  "b": null
+ },
+ {
+  "path": "tables.application_drafts.constraints.application_drafts_createdbyid_fkey",
+  "a": "f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON DELETE CASCADE",
+  "b": null
+ },
+ {
+  "path": "tables.application_drafts.constraints.application_drafts_createdById_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.application_drafts.indexes.application_drafts_jobAdId_idx",
+  "a": null,
+  "b": "CREATE INDEX \"application_drafts_jobAdId_idx\" ON application_drafts USING btree (\"jobAdId\")"
+ },
+ {
+  "path": "tables.application_drafts.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.application_drafts.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.attendance_locked_periods.columns.lockedAt",
+  "a": "timestamp with time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP"
+ },
+ {
+  "path": "tables.attendance_locked_periods.constraints.attendance_locked_periods_lockedById_fkey",
+  "a": "f:FOREIGN KEY (\"lockedById\") REFERENCES users(id) ON DELETE SET NULL",
+  "b": "f:FOREIGN KEY (\"lockedById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.attendance_locked_periods.constraints.attendance_locked_periods_tenant_year_month_key",
+  "a": "u:UNIQUE (\"tenantId\", year, month)",
+  "b": null
+ },
+ {
+  "path": "tables.attendance_locked_periods.indexes.attendance_locked_periods_global_year_month_uq",
+  "a": "CREATE UNIQUE INDEX attendance_locked_periods_global_year_month_uq ON attendance_locked_periods USING btree (year, month) WHERE (\"tenantId\" IS NULL)",
+  "b": null
+ },
+ {
+  "path": "tables.attendance_locked_periods.indexes.attendance_locked_periods_tenant_year_month_key",
+  "a": "CREATE UNIQUE INDEX attendance_locked_periods_tenant_year_month_key ON attendance_locked_periods USING btree (\"tenantId\", year, month)",
+  "b": null
+ },
+ {
+  "path": "tables.attendance_locked_periods.indexes.attendance_locked_periods_year_month_key",
+  "a": "CREATE UNIQUE INDEX attendance_locked_periods_year_month_key ON attendance_locked_periods USING btree (year, month)",
+  "b": null
+ },
+ {
+  "path": "tables.attendance_locked_periods.indexes.attendance_locked_periods_employee_month_uq",
+  "a": null,
+  "b": "CREATE UNIQUE INDEX attendance_locked_periods_employee_month_uq ON attendance_locked_periods USING btree (\"employeeId\", year, month) WHERE (\"employeeId\" IS NOT NULL)"
+ },
+ {
+  "path": "tables.attendance_locked_periods.indexes.attendance_locked_periods_legacy_global_month_uq",
+  "a": null,
+  "b": "CREATE UNIQUE INDEX attendance_locked_periods_legacy_global_month_uq ON attendance_locked_periods USING btree (year, month) WHERE ((\"employeeId\" IS NULL) AND (\"tenantId\" IS NULL))"
+ },
+ {
+  "path": "tables.attendance_locked_periods.indexes.attendance_locked_periods_tenant_month_uq",
+  "a": null,
+  "b": "CREATE UNIQUE INDEX attendance_locked_periods_tenant_month_uq ON attendance_locked_periods USING btree (\"tenantId\", year, month) WHERE ((\"employeeId\" IS NULL) AND (\"tenantId\" IS NOT NULL))"
+ },
+ {
+  "path": "tables.attendance_locked_periods.indexes.attendance_locked_periods_tenant_year_month_idx",
+  "a": null,
+  "b": "CREATE INDEX attendance_locked_periods_tenant_year_month_idx ON attendance_locked_periods USING btree (\"tenantId\", year, month)"
+ },
+ {
+  "path": "tables.attendance_locked_periods.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.attendance_locked_periods.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.attendance_records.constraints.attendance_records_employeeId_date_key",
+  "a": "u:UNIQUE (\"employeeId\", date)",
+  "b": null
+ },
+ {
+  "path": "tables.attendance_records.constraints.attendance_records_createdById_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.attendance_records.constraints.attendance_records_employeeId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"employeeId\") REFERENCES employees(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.attendance_records.constraints.attendance_records_updatedById_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"updatedById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.attendance_records.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.attendance_records.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.audit_logs.indexes.audit_logs_tenantId_createdAt_idx",
+  "a": null,
+  "b": "CREATE INDEX \"audit_logs_tenantId_createdAt_idx\" ON audit_logs USING btree (\"tenantId\", \"createdAt\")"
+ },
+ {
+  "path": "tables.audit_logs.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.audit_logs.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.backup_schedule_claims.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.backup_schedule_claims.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.candidate_delete_requests.columns.updatedAt",
+  "a": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP",
+  "b": "timestamp(3) without time zone NOT NULL"
+ },
+ {
+  "path": "tables.candidate_delete_requests.constraints.candidate_delete_requests_candidateId_fkey",
+  "a": "f:FOREIGN KEY (\"candidateId\") REFERENCES applicants(id)",
+  "b": "f:FOREIGN KEY (\"candidateId\") REFERENCES applicants(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+ },
+ {
+  "path": "tables.candidate_delete_requests.constraints.candidate_delete_requests_requestedById_fkey",
+  "a": "f:FOREIGN KEY (\"requestedById\") REFERENCES users(id)",
+  "b": "f:FOREIGN KEY (\"requestedById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+ },
+ {
+  "path": "tables.candidate_delete_requests.constraints.candidate_delete_requests_reviewedById_fkey",
+  "a": "f:FOREIGN KEY (\"reviewedById\") REFERENCES users(id)",
+  "b": "f:FOREIGN KEY (\"reviewedById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.candidate_delete_requests.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.candidate_delete_requests.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.candidate_stage_approvals.columns.createdAt",
+  "a": "timestamp(3) without time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP"
+ },
+ {
+  "path": "tables.candidate_stage_approvals.constraints.candidate_stage_approvals_approvedById_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"approvedById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.candidate_stage_approvals.constraints.candidate_stage_approvals_progressId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"progressId\") REFERENCES candidate_stage_progress(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.candidate_stage_approvals.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.candidate_stage_approvals.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.candidate_stage_notes.columns.createdAt",
+  "a": "timestamp(3) without time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP"
+ },
+ {
+  "path": "tables.candidate_stage_notes.constraints.candidate_stage_notes_authorId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"authorId\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.candidate_stage_notes.constraints.candidate_stage_notes_progressId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"progressId\") REFERENCES candidate_stage_progress(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.candidate_stage_notes.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.candidate_stage_notes.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.candidate_stage_progress.columns.createdAt",
+  "a": "timestamp(3) without time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP"
+ },
+ {
+  "path": "tables.candidate_stage_progress.columns.enteredAt",
+  "a": "timestamp(3) without time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP"
+ },
+ {
+  "path": "tables.candidate_stage_progress.constraints.candidate_stage_progress_assignmentId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"assignmentId\") REFERENCES candidate_workflow_assignments(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.candidate_stage_progress.constraints.candidate_stage_progress_stageId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"stageId\") REFERENCES workflow_stages(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+ },
+ {
+  "path": "tables.candidate_stage_progress.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.candidate_stage_progress.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.candidate_workflow_assignments.columns.assignedAt",
+  "a": "timestamp with time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP"
+ },
+ {
+  "path": "tables.candidate_workflow_assignments.columns.completedAt",
+  "a": "timestamp with time zone",
+  "b": "timestamp(3) without time zone"
+ },
+ {
+  "path": "tables.candidate_workflow_assignments.constraints.candidate_pipeline_assignments_pkey",
+  "a": "p:PRIMARY KEY (id)",
+  "b": null
+ },
+ {
+  "path": "tables.candidate_workflow_assignments.constraints.candidate_workflow_assignments_assignedById_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"assignedById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.candidate_workflow_assignments.constraints.candidate_workflow_assignments_candidateId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"candidateId\") REFERENCES applicants(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.candidate_workflow_assignments.constraints.candidate_workflow_assignments_pkey",
+  "a": null,
+  "b": "p:PRIMARY KEY (id)"
+ },
+ {
+  "path": "tables.candidate_workflow_assignments.constraints.candidate_workflow_assignments_workflowId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"workflowId\") REFERENCES workflows(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+ },
+ {
+  "path": "tables.candidate_workflow_assignments.indexes.candidate_pipeline_assignments_candidateId_idx",
+  "a": "CREATE INDEX \"candidate_pipeline_assignments_candidateId_idx\" ON candidate_workflow_assignments USING btree (\"candidateId\")",
+  "b": null
+ },
+ {
+  "path": "tables.candidate_workflow_assignments.indexes.candidate_pipeline_assignments_pipelineId_idx",
+  "a": "CREATE INDEX \"candidate_pipeline_assignments_pipelineId_idx\" ON candidate_workflow_assignments USING btree (\"workflowId\")",
+  "b": null
+ },
+ {
+  "path": "tables.candidate_workflow_assignments.indexes.candidate_pipeline_assignments_pkey",
+  "a": "CREATE UNIQUE INDEX candidate_pipeline_assignments_pkey ON candidate_workflow_assignments USING btree (id)",
+  "b": null
+ },
+ {
+  "path": "tables.candidate_workflow_assignments.indexes.candidate_workflow_assignments_candidateId_idx",
+  "a": null,
+  "b": "CREATE INDEX \"candidate_workflow_assignments_candidateId_idx\" ON candidate_workflow_assignments USING btree (\"candidateId\")"
+ },
+ {
+  "path": "tables.candidate_workflow_assignments.indexes.candidate_workflow_assignments_pkey",
+  "a": null,
+  "b": "CREATE UNIQUE INDEX candidate_workflow_assignments_pkey ON candidate_workflow_assignments USING btree (id)"
+ },
+ {
+  "path": "tables.candidate_workflow_assignments.indexes.candidate_workflow_assignments_workflowId_idx",
+  "a": null,
+  "b": "CREATE INDEX \"candidate_workflow_assignments_workflowId_idx\" ON candidate_workflow_assignments USING btree (\"workflowId\")"
+ },
+ {
+  "path": "tables.candidate_workflow_assignments.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.candidate_workflow_assignments.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.company_export_profiles.columns.updatedAt",
+  "a": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP",
+  "b": "timestamp(3) without time zone NOT NULL"
+ },
+ {
+  "path": "tables.company_export_profiles.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.company_export_profiles.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.compliance_alerts.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.compliance_alerts.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.document_type_permissions.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.document_type_permissions.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.document_types.columns.expiryReminderDays",
+  "a": null,
+  "b": "integer[]"
+ },
+ {
+  "path": "tables.document_types.constraints.document_types_expiry_reminder_days_chk",
+  "a": null,
+  "b": "c:CHECK (((\"expiryReminderDays\" IS NULL) OR (cardinality(\"expiryReminderDays\") = 0) OR ((array_ndims(\"expiryReminderDays\") = 1) AND (array_lower(\"expiryReminderDays\", 1) = 1) AND (cardinality(\"expiryReminderDays\") <= 6) AND (array_position(\"expiryReminderDays\", NULL::integer) IS NULL) AND (1 <= ALL (\"expiryReminderDays\")) AND (365 >= ALL (\"expiryReminderDays\")) AND ((cardinality(\"expiryReminderDays\") < 2) OR (\"expiryReminderDays\"[1] > \"expiryReminderDays\"[2])) AND ((cardinality(\"expiryReminderDays\") < 3) OR (\"expiryReminderDays\"[2] > \"expiryReminderDays\"[3])) AND ((cardinality(\"expiryReminderDays\") < 4) OR (\"expiryReminderDays\"[3] > \"expiryReminderDays\"[4])) AND ((cardinality(\"expiryReminderDays\") < 5) OR (\"expiryReminderDays\"[4] > \"expiryReminderDays\"[5])) AND ((cardinality(\"expiryReminderDays\") < 6) OR (\"expiryReminderDays\"[5] > \"expiryReminderDays\"[6])))))"
+ },
+ {
+  "path": "tables.document_types.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.document_types.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.documents.columns.notificationsMuteReason",
+  "a": null,
+  "b": "text"
+ },
+ {
+  "path": "tables.documents.columns.notificationsMutedAt",
+  "a": null,
+  "b": "timestamp(3) without time zone"
+ },
+ {
+  "path": "tables.documents.columns.notificationsMutedById",
+  "a": null,
+  "b": "text"
+ },
+ {
+  "path": "tables.documents.constraints.documents_notification_mute_chk",
+  "a": null,
+  "b": "c:CHECK ((((\"notificationsMutedAt\" IS NULL) AND (\"notificationsMutedById\" IS NULL) AND (\"notificationsMuteReason\" IS NULL)) OR ((\"notificationsMutedAt\" IS NOT NULL) AND (\"notificationsMutedById\" IS NOT NULL) AND (\"notificationsMuteReason\" IS NOT NULL) AND ((char_length(btrim(\"notificationsMuteReason\")) >= 1) AND (char_length(btrim(\"notificationsMuteReason\")) <= 500)))))"
+ },
+ {
+  "path": "tables.documents.indexes.documents_notificationsMutedAt_idx",
+  "a": null,
+  "b": "CREATE INDEX \"documents_notificationsMutedAt_idx\" ON documents USING btree (\"notificationsMutedAt\")"
+ },
+ {
+  "path": "tables.documents.indexes.idx_documents_created",
+  "a": null,
+  "b": "CREATE INDEX idx_documents_created ON documents USING btree (\"createdAt\")"
+ },
+ {
+  "path": "tables.documents.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.documents.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.employee_agency_access.columns.grantedAt",
+  "a": "timestamp without time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP"
+ },
+ {
+  "path": "tables.employee_agency_access.constraints.employee_agency_access_agencyId_fkey",
+  "a": "f:FOREIGN KEY (\"agencyId\") REFERENCES agencies(id) ON DELETE CASCADE",
+  "b": "f:FOREIGN KEY (\"agencyId\") REFERENCES agencies(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.employee_agency_access.constraints.employee_agency_access_employeeId_agencyId_key",
+  "a": "u:UNIQUE (\"employeeId\", \"agencyId\")",
+  "b": null
+ },
+ {
+  "path": "tables.employee_agency_access.constraints.employee_agency_access_employeeId_fkey",
+  "a": "f:FOREIGN KEY (\"employeeId\") REFERENCES employees(id) ON DELETE CASCADE",
+  "b": "f:FOREIGN KEY (\"employeeId\") REFERENCES employees(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.employee_agency_access.constraints.employee_agency_access_grantedById_fkey",
+  "a": "f:FOREIGN KEY (\"grantedById\") REFERENCES users(id) ON DELETE SET NULL",
+  "b": null
+ },
+ {
+  "path": "tables.employee_agency_access.indexes.employee_agency_access_agencyId_idx",
+  "a": null,
+  "b": "CREATE INDEX \"employee_agency_access_agencyId_idx\" ON employee_agency_access USING btree (\"agencyId\")"
+ },
+ {
+  "path": "tables.employee_agency_access.indexes.employee_agency_access_employeeId_idx",
+  "a": null,
+  "b": "CREATE INDEX \"employee_agency_access_employeeId_idx\" ON employee_agency_access USING btree (\"employeeId\")"
+ },
+ {
+  "path": "tables.employee_agency_access.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.employee_agency_access.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.employee_stage_approvals.constraints.employee_stage_approvals_employeeId_stageId_key",
+  "a": "u:UNIQUE (\"employeeId\", \"stageId\")",
+  "b": null
+ },
+ {
+  "path": "tables.employee_stage_approvals.constraints.employee_stage_approvals_approvedById_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"approvedById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+ },
+ {
+  "path": "tables.employee_stage_approvals.constraints.employee_stage_approvals_employeeId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"employeeId\") REFERENCES employees(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.employee_stage_approvals.constraints.employee_stage_approvals_stageId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"stageId\") REFERENCES workflow_stages(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.employee_stage_approvals.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.employee_stage_approvals.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.employee_stages.constraints.employee_workflow_stages_assignedToId_fkey",
+  "a": "f:FOREIGN KEY (\"assignedToId\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL",
+  "b": null
+ },
+ {
+  "path": "tables.employee_stages.constraints.employee_workflow_stages_employeeId_fkey",
+  "a": "f:FOREIGN KEY (\"employeeId\") REFERENCES employees(id) ON UPDATE CASCADE ON DELETE CASCADE",
+  "b": null
+ },
+ {
+  "path": "tables.employee_stages.constraints.employee_workflow_stages_stageId_fkey",
+  "a": "f:FOREIGN KEY (\"stageId\") REFERENCES stage_templates(id) ON UPDATE CASCADE ON DELETE RESTRICT",
+  "b": null
+ },
+ {
+  "path": "tables.employee_stages.constraints.employee_stages_assignedToId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"assignedToId\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.employee_stages.constraints.employee_stages_employeeId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"employeeId\") REFERENCES employees(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.employee_stages.constraints.employee_stages_stageId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"stageId\") REFERENCES stage_templates(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+ },
+ {
+  "path": "tables.employee_stages.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.employee_stages.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.employee_work_history.columns.createdAt",
+  "a": "timestamp with time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP"
+ },
+ {
+  "path": "tables.employee_work_history.columns.deletedAt",
+  "a": "timestamp with time zone",
+  "b": "timestamp(3) without time zone"
+ },
+ {
+  "path": "tables.employee_work_history.columns.updatedAt",
+  "a": "timestamp with time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL"
+ },
+ {
+  "path": "tables.employee_work_history.constraints.employee_work_history_approvedById_fkey",
+  "a": "f:FOREIGN KEY (\"approvedById\") REFERENCES users(id) ON DELETE SET NULL",
+  "b": "f:FOREIGN KEY (\"approvedById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.employee_work_history.constraints.employee_work_history_createdById_fkey",
+  "a": "f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON DELETE SET NULL",
+  "b": "f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.employee_work_history.constraints.employee_work_history_employeeId_fkey",
+  "a": "f:FOREIGN KEY (\"employeeId\") REFERENCES employees(id) ON DELETE CASCADE",
+  "b": "f:FOREIGN KEY (\"employeeId\") REFERENCES employees(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.employee_work_history.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.employee_work_history.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.employee_work_history_attachments.columns.createdAt",
+  "a": "timestamp with time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP"
+ },
+ {
+  "path": "tables.employee_work_history_attachments.columns.deletedAt",
+  "a": "timestamp with time zone",
+  "b": "timestamp(3) without time zone"
+ },
+ {
+  "path": "tables.employee_work_history_attachments.constraints.employee_work_history_attachments_uploadedById_fkey",
+  "a": "f:FOREIGN KEY (\"uploadedById\") REFERENCES users(id) ON DELETE SET NULL",
+  "b": "f:FOREIGN KEY (\"uploadedById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.employee_work_history_attachments.constraints.employee_work_history_attachments_workHistoryId_fkey",
+  "a": "f:FOREIGN KEY (\"workHistoryId\") REFERENCES employee_work_history(id) ON DELETE CASCADE",
+  "b": "f:FOREIGN KEY (\"workHistoryId\") REFERENCES employee_work_history(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.employee_work_history_attachments.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.employee_work_history_attachments.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.employee_workflow_assignments.columns.assignedAt",
+  "a": "timestamp with time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP"
+ },
+ {
+  "path": "tables.employee_workflow_assignments.columns.completedAt",
+  "a": "timestamp with time zone",
+  "b": "timestamp(3) without time zone"
+ },
+ {
+  "path": "tables.employee_workflow_assignments.columns.status",
+  "a": "text NOT NULL DEFAULT 'ACTIVE'::text",
+  "b": "\"WorkflowAssignmentStatus\" NOT NULL DEFAULT 'ACTIVE'::\"WorkflowAssignmentStatus\""
+ },
+ {
+  "path": "tables.employee_workflow_assignments.constraints.employee_workflow_assignments_employeeId_key",
+  "a": "u:UNIQUE (\"employeeId\")",
+  "b": null
+ },
+ {
+  "path": "tables.employee_workflow_assignments.constraints.employee_workflow_assignments_assignedById_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"assignedById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.employee_workflow_assignments.constraints.employee_workflow_assignments_currentStageId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"currentStageId\") REFERENCES workflow_stages(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.employee_workflow_assignments.constraints.employee_workflow_assignments_employeeId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"employeeId\") REFERENCES employees(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.employee_workflow_assignments.constraints.employee_workflow_assignments_workflowId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"workflowId\") REFERENCES workflows(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.employee_workflow_assignments.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.employee_workflow_assignments.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.employees.constraints.employees_createdById_fkey",
+  "a": "f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON DELETE SET NULL",
+  "b": "f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.employees.constraints.employees_jobTypeId_fkey",
+  "a": "f:FOREIGN KEY (\"jobTypeId\") REFERENCES job_types(id) ON DELETE SET NULL",
+  "b": "f:FOREIGN KEY (\"jobTypeId\") REFERENCES job_types(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.employees.constraints.employees_profileLockedBy_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"profileLockedBy\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.employees.indexes.employees_jobTypeId_idx",
+  "a": "CREATE INDEX \"employees_jobTypeId_idx\" ON employees USING btree (\"jobTypeId\")",
+  "b": null
+ },
+ {
+  "path": "tables.employees.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.employees.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.employment_contracts.columns.createdAt",
+  "a": "timestamp(3) without time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP"
+ },
+ {
+  "path": "tables.employment_contracts.columns.id",
+  "a": "uuid NOT NULL DEFAULT gen_random_uuid()",
+  "b": "text NOT NULL"
+ },
+ {
+  "path": "tables.employment_contracts.columns.updatedAt",
+  "a": "timestamp(3) without time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL"
+ },
+ {
+  "path": "tables.employment_contracts.columns.terminationDocumentId",
+  "a": null,
+  "b": "text"
+ },
+ {
+  "path": "tables.employment_contracts.constraints.employment_contracts_documentId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"documentId\") REFERENCES documents(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.employment_contracts.constraints.employment_contracts_employeeId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"employeeId\") REFERENCES employees(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+ },
+ {
+  "path": "tables.employment_contracts.constraints.employment_contracts_terminationDocumentId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"terminationDocumentId\") REFERENCES documents(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.employment_contracts.constraints.employment_contracts_termination_not_contract_doc_chk",
+  "a": null,
+  "b": "c:CHECK (((\"terminationDocumentId\" IS NULL) OR (\"documentId\" IS NULL) OR (\"terminationDocumentId\" <> \"documentId\")))"
+ },
+ {
+  "path": "tables.employment_contracts.indexes.employment_contracts_terminationDocumentId_key",
+  "a": null,
+  "b": "CREATE UNIQUE INDEX \"employment_contracts_terminationDocumentId_key\" ON employment_contracts USING btree (\"terminationDocumentId\")"
+ },
+ {
+  "path": "tables.employment_contracts.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.employment_contracts.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.finance_transaction_types.columns.createdAt",
+  "a": "timestamp with time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP"
+ },
+ {
+  "path": "tables.finance_transaction_types.columns.updatedAt",
+  "a": "timestamp with time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL"
+ },
+ {
+  "path": "tables.finance_transaction_types.constraints.finance_transaction_types_name_key",
+  "a": "u:UNIQUE (name)",
+  "b": null
+ },
+ {
+  "path": "tables.finance_transaction_types.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.finance_transaction_types.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.financial_record_attachments.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.financial_record_attachments.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.financial_record_deductions.columns.createdAt",
+  "a": "timestamp with time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP"
+ },
+ {
+  "path": "tables.financial_record_deductions.columns.deductionDate",
+  "a": "timestamp with time zone NOT NULL",
+  "b": "timestamp(3) without time zone NOT NULL"
+ },
+ {
+  "path": "tables.financial_record_deductions.constraints.financial_record_deductions_financialRecordId_fkey",
+  "a": "f:FOREIGN KEY (\"financialRecordId\") REFERENCES financial_records(id) ON DELETE CASCADE",
+  "b": "f:FOREIGN KEY (\"financialRecordId\") REFERENCES financial_records(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.financial_record_deductions.constraints.financial_record_deductions_createdById_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.financial_record_deductions.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.financial_record_deductions.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.financial_records.columns.batchId",
+  "a": null,
+  "b": "text"
+ },
+ {
+  "path": "tables.financial_records.constraints.financial_records_batchId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"batchId\") REFERENCES financial_batches(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+ },
+ {
+  "path": "tables.financial_records.indexes.financial_records_batchId_idx",
+  "a": null,
+  "b": "CREATE INDEX \"financial_records_batchId_idx\" ON financial_records USING btree (\"batchId\")"
+ },
+ {
+  "path": "tables.financial_records.indexes.financial_records_tenantId_transactionDate_idx",
+  "a": null,
+  "b": "CREATE INDEX \"financial_records_tenantId_transactionDate_idx\" ON financial_records USING btree (\"tenantId\", \"transactionDate\")"
+ },
+ {
+  "path": "tables.financial_records.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.financial_records.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.identifier_sequences.constraints.identifier_sequences_prefix_year_month_key",
+  "a": "u:UNIQUE (prefix, year, month)",
+  "b": null
+ },
+ {
+  "path": "tables.identifier_sequences.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.identifier_sequences.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.job_ads.constraints.job_ads_slug_key",
+  "a": "u:UNIQUE (slug)",
+  "b": null
+ },
+ {
+  "path": "tables.job_ads.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.job_ads.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.job_types.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.job_types.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.maintenance_record_attachments.columns.id",
+  "a": "uuid NOT NULL",
+  "b": "text NOT NULL DEFAULT (gen_random_uuid())::text"
+ },
+ {
+  "path": "tables.maintenance_record_attachments.indexes.maintenance_record_attachments_uploadedById_idx",
+  "a": "CREATE INDEX \"maintenance_record_attachments_uploadedById_idx\" ON maintenance_record_attachments USING btree (\"uploadedById\")",
+  "b": null
+ },
+ {
+  "path": "tables.maintenance_record_attachments.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.maintenance_record_attachments.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.maintenance_record_spare_parts.constraints.maintenance_spare_parts_record_fkey",
+  "a": "f:FOREIGN KEY (\"maintenanceRecordId\") REFERENCES maintenance_records(id) ON DELETE CASCADE",
+  "b": null
+ },
+ {
+  "path": "tables.maintenance_record_spare_parts.constraints.maintenance_record_spare_parts_maintenanceRecordId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"maintenanceRecordId\") REFERENCES maintenance_records(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.maintenance_record_spare_parts.indexes.maintenance_record_spare_parts_recordId_idx",
+  "a": "CREATE INDEX \"maintenance_record_spare_parts_recordId_idx\" ON maintenance_record_spare_parts USING btree (\"maintenanceRecordId\")",
+  "b": null
+ },
+ {
+  "path": "tables.maintenance_record_spare_parts.indexes.maintenance_record_spare_parts_maintenanceRecordId_idx",
+  "a": null,
+  "b": "CREATE INDEX \"maintenance_record_spare_parts_maintenanceRecordId_idx\" ON maintenance_record_spare_parts USING btree (\"maintenanceRecordId\")"
+ },
+ {
+  "path": "tables.maintenance_record_spare_parts.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.maintenance_record_spare_parts.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.maintenance_records.columns.updatedAt",
+  "a": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP",
+  "b": "timestamp(3) without time zone NOT NULL"
+ },
+ {
+  "path": "tables.maintenance_records.constraints.maintenance_records_createdBy_fkey",
+  "a": "f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON DELETE SET NULL",
+  "b": null
+ },
+ {
+  "path": "tables.maintenance_records.constraints.maintenance_records_type_fkey",
+  "a": "f:FOREIGN KEY (\"maintenanceTypeId\") REFERENCES maintenance_types(id) ON DELETE SET NULL",
+  "b": null
+ },
+ {
+  "path": "tables.maintenance_records.constraints.maintenance_records_updatedBy_fkey",
+  "a": "f:FOREIGN KEY (\"updatedById\") REFERENCES users(id) ON DELETE SET NULL",
+  "b": null
+ },
+ {
+  "path": "tables.maintenance_records.constraints.maintenance_records_vehicle_fkey",
+  "a": "f:FOREIGN KEY (\"vehicleId\") REFERENCES vehicles(id) ON DELETE CASCADE",
+  "b": null
+ },
+ {
+  "path": "tables.maintenance_records.constraints.maintenance_records_workshop_fkey",
+  "a": "f:FOREIGN KEY (\"workshopId\") REFERENCES workshops(id) ON DELETE SET NULL",
+  "b": null
+ },
+ {
+  "path": "tables.maintenance_records.constraints.maintenance_records_createdById_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.maintenance_records.constraints.maintenance_records_maintenanceTypeId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"maintenanceTypeId\") REFERENCES maintenance_types(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.maintenance_records.constraints.maintenance_records_updatedById_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"updatedById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.maintenance_records.constraints.maintenance_records_vehicleId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"vehicleId\") REFERENCES vehicles(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.maintenance_records.constraints.maintenance_records_workshopId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"workshopId\") REFERENCES workshops(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.maintenance_records.indexes.maintenance_records_deletedAt_idx",
+  "a": "CREATE INDEX \"maintenance_records_deletedAt_idx\" ON maintenance_records USING btree (\"deletedAt\")",
+  "b": null
+ },
+ {
+  "path": "tables.maintenance_records.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.maintenance_records.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.maintenance_type.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.maintenance_type.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.maintenance_types.columns.updatedAt",
+  "a": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP",
+  "b": "timestamp(3) without time zone NOT NULL"
+ },
+ {
+  "path": "tables.maintenance_types.indexes.maintenance_types_deletedAt_idx",
+  "a": "CREATE INDEX \"maintenance_types_deletedAt_idx\" ON maintenance_types USING btree (\"deletedAt\")",
+  "b": null
+ },
+ {
+  "path": "tables.maintenance_types.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.maintenance_types.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.membership_permission_overrides.constraints.membership_permission_overrides_membershipId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"membershipId\") REFERENCES tenant_memberships(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.membership_permission_overrides.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.membership_permission_overrides.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.membership_roles.constraints.membership_roles_membershipId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"membershipId\") REFERENCES tenant_memberships(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.membership_roles.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.membership_roles.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.notification_email_outbox.columns.claimToken",
+  "a": null,
+  "b": "text"
+ },
+ {
+  "path": "tables.notification_email_outbox.columns.claimedAt",
+  "a": null,
+  "b": "timestamp(3) without time zone"
+ },
+ {
+  "path": "tables.notification_email_outbox.columns.deferredReason",
+  "a": null,
+  "b": "text"
+ },
+ {
+  "path": "tables.notification_email_outbox.columns.documentId",
+  "a": null,
+  "b": "text"
+ },
+ {
+  "path": "tables.notification_email_outbox.columns.eventClass",
+  "a": null,
+  "b": "text"
+ },
+ {
+  "path": "tables.notification_email_outbox.columns.notBefore",
+  "a": null,
+  "b": "timestamp(3) without time zone"
+ },
+ {
+  "path": "tables.notification_email_outbox.constraints.notification_email_outbox_deferral_chk",
+  "a": null,
+  "b": "c:CHECK ((((\"deferredReason\" IS NULL) OR ((\"deferredReason\" = 'WEEKEND'::text) AND (\"notBefore\" IS NOT NULL))) AND ((\"eventClass\" IS NULL) OR (\"eventClass\" = ANY (ARRAY['SECURITY'::text, 'TRANSACTIONAL'::text, 'SCHEDULED'::text, 'EXPIRY'::text, 'INFORMATIONAL'::text]))) AND ((\"claimedAt\" IS NULL) = (\"claimToken\" IS NULL))))"
+ },
+ {
+  "path": "tables.notification_email_outbox.indexes.notification_email_outbox_status_notBefore_idx",
+  "a": null,
+  "b": "CREATE INDEX \"notification_email_outbox_status_notBefore_idx\" ON notification_email_outbox USING btree (status, \"notBefore\")"
+ },
+ {
+  "path": "tables.notification_email_outbox.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.notification_email_outbox.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.notification_preferences.columns.updatedAt",
+  "a": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP",
+  "b": "timestamp(3) without time zone NOT NULL"
+ },
+ {
+  "path": "tables.notification_preferences.constraints.notification_preferences_userId_fkey",
+  "a": "f:FOREIGN KEY (\"userId\") REFERENCES users(id) ON DELETE CASCADE",
+  "b": "f:FOREIGN KEY (\"userId\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.notification_preferences.constraints.notification_preferences_userId_key",
+  "a": "u:UNIQUE (\"userId\")",
+  "b": null
+ },
+ {
+  "path": "tables.notification_preferences.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.notification_preferences.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.notification_rules.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.notification_rules.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.notifications.columns.severity",
+  "a": "text DEFAULT 'MEDIUM'::text",
+  "b": "text"
+ },
+ {
+  "path": "tables.notifications.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.notifications.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.password_reset_tokens.constraints.password_reset_tokens_token_key",
+  "a": "u:UNIQUE (token)",
+  "b": null
+ },
+ {
+  "path": "tables.password_reset_tokens.constraints.password_reset_tokens_userId_fkey",
+  "a": "f:FOREIGN KEY (\"userId\") REFERENCES users(id) ON DELETE CASCADE",
+  "b": "f:FOREIGN KEY (\"userId\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.password_reset_tokens.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.password_reset_tokens.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.permissions.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.permissions.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.platform_admins.columns.grantedAt",
+  "a": "timestamp(3) with time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP"
+ },
+ {
+  "path": "tables.platform_admins.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.platform_admins.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.platform_audit_logs.columns.createdAt",
+  "a": "timestamp(3) with time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP"
+ },
+ {
+  "path": "tables.platform_audit_logs.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.platform_audit_logs.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.profile_note_attachments.columns.deletedAt",
+  "a": null,
+  "b": "timestamp(3) without time zone"
+ },
+ {
+  "path": "tables.profile_note_attachments.columns.deletedById",
+  "a": null,
+  "b": "text"
+ },
+ {
+  "path": "tables.profile_note_attachments.constraints.profile_note_attachments_noteId_fkey",
+  "a": "f:FOREIGN KEY (\"noteId\") REFERENCES profile_notes(id) ON DELETE CASCADE",
+  "b": "f:FOREIGN KEY (\"noteId\") REFERENCES profile_notes(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.profile_note_attachments.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.profile_note_attachments.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.profile_notes.columns.deletedById",
+  "a": null,
+  "b": "text"
+ },
+ {
+  "path": "tables.profile_notes.columns.isPrivate",
+  "a": null,
+  "b": "boolean NOT NULL DEFAULT false"
+ },
+ {
+  "path": "tables.profile_notes.columns.originalOwnerId",
+  "a": null,
+  "b": "text"
+ },
+ {
+  "path": "tables.profile_notes.columns.originalOwnerType",
+  "a": null,
+  "b": "\"ProfileNoteOwner\""
+ },
+ {
+  "path": "tables.profile_notes.columns.sourceStageNoteId",
+  "a": null,
+  "b": "text"
+ },
+ {
+  "path": "tables.profile_notes.columns.sourceType",
+  "a": null,
+  "b": "text NOT NULL DEFAULT 'PROFILE'::text"
+ },
+ {
+  "path": "tables.profile_notes.columns.workflowAssignmentId",
+  "a": null,
+  "b": "text"
+ },
+ {
+  "path": "tables.profile_notes.columns.workflowProgressId",
+  "a": null,
+  "b": "text"
+ },
+ {
+  "path": "tables.profile_notes.columns.workflowStageId",
+  "a": null,
+  "b": "text"
+ },
+ {
+  "path": "tables.profile_notes.columns.workflowStageName",
+  "a": null,
+  "b": "text"
+ },
+ {
+  "path": "tables.profile_notes.constraints.profile_notes_createdById_fkey",
+  "a": "f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON DELETE RESTRICT",
+  "b": "f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+ },
+ {
+  "path": "tables.profile_notes.constraints.profile_notes_updatedById_fkey",
+  "a": "f:FOREIGN KEY (\"updatedById\") REFERENCES users(id) ON DELETE SET NULL",
+  "b": "f:FOREIGN KEY (\"updatedById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.profile_notes.constraints.profile_notes_original_owner_chk",
+  "a": null,
+  "b": "c:CHECK (((\"originalOwnerType\" IS NULL) = (\"originalOwnerId\" IS NULL)))"
+ },
+ {
+  "path": "tables.profile_notes.constraints.profile_notes_source_type_chk",
+  "a": null,
+  "b": "c:CHECK ((\"sourceType\" = ANY (ARRAY['PROFILE'::text, 'WORKFLOW_STAGE'::text])))"
+ },
+ {
+  "path": "tables.profile_notes.constraints.profile_notes_stage_source_chk",
+  "a": null,
+  "b": "c:CHECK (((\"sourceType\" <> 'WORKFLOW_STAGE'::text) OR (\"workflowProgressId\" IS NOT NULL)))"
+ },
+ {
+  "path": "tables.profile_notes.indexes.profile_notes_originalOwnerType_originalOwnerId_idx",
+  "a": null,
+  "b": "CREATE INDEX \"profile_notes_originalOwnerType_originalOwnerId_idx\" ON profile_notes USING btree (\"originalOwnerType\", \"originalOwnerId\")"
+ },
+ {
+  "path": "tables.profile_notes.indexes.profile_notes_sourceStageNoteId_key",
+  "a": null,
+  "b": "CREATE UNIQUE INDEX \"profile_notes_sourceStageNoteId_key\" ON profile_notes USING btree (\"sourceStageNoteId\")"
+ },
+ {
+  "path": "tables.profile_notes.indexes.profile_notes_workflowProgressId_idx",
+  "a": null,
+  "b": "CREATE INDEX \"profile_notes_workflowProgressId_idx\" ON profile_notes USING btree (\"workflowProgressId\")"
+ },
+ {
+  "path": "tables.profile_notes.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.profile_notes.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.report_columns.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.report_columns.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.report_filters.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.report_filters.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.report_shares.constraints.report_shares_reportId_fkey",
+  "a": "f:FOREIGN KEY (\"reportId\") REFERENCES reports(id) ON DELETE CASCADE",
+  "b": "f:FOREIGN KEY (\"reportId\") REFERENCES reports(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.report_shares.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.report_shares.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.report_sorting.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.report_sorting.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.reports.constraints.reports_createdById_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.reports.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.reports.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.role_permissions.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.role_permissions.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.roles.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.roles.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.saas_phase1_seq_snapshot.columns.computed_at",
+  "a": "timestamp(3) with time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP"
+ },
+ {
+  "path": "tables.saas_phase1_seq_snapshot.indexes.saas_phase1_seq_snapshot_tenant_id_prefix_year_month_key",
+  "a": null,
+  "b": "CREATE UNIQUE INDEX saas_phase1_seq_snapshot_tenant_id_prefix_year_month_key ON saas_phase1_seq_snapshot USING btree (tenant_id, prefix, year, month)"
+ },
+ {
+  "path": "tables.saas_phase1_seq_snapshot.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.saas_phase1_seq_snapshot.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.saas_reconciliation_queue.columns.createdAt",
+  "a": "timestamp(3) with time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP"
+ },
+ {
+  "path": "tables.saas_reconciliation_queue.columns.decided_at",
+  "a": "timestamp(3) with time zone",
+  "b": "timestamp(3) without time zone"
+ },
+ {
+  "path": "tables.saas_reconciliation_queue.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.saas_reconciliation_queue.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.stage_templates.indexes.workflow_stages_name_key",
+  "a": "CREATE UNIQUE INDEX workflow_stages_name_key ON stage_templates USING btree (name)",
+  "b": null
+ },
+ {
+  "path": "tables.stage_templates.indexes.stage_templates_name_key",
+  "a": null,
+  "b": "CREATE UNIQUE INDEX stage_templates_name_key ON stage_templates USING btree (name)"
+ },
+ {
+  "path": "tables.stage_templates.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.stage_templates.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.storage_purge_queue.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.storage_purge_queue.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.system_backups.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.system_backups.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.system_settings.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.system_settings.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.tenant_domains.columns.createdAt",
+  "a": "timestamp(3) with time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP"
+ },
+ {
+  "path": "tables.tenant_domains.columns.verifiedAt",
+  "a": "timestamp(3) with time zone",
+  "b": "timestamp(3) without time zone"
+ },
+ {
+  "path": "tables.tenant_domains.constraints.tenant_domains_tenantId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"tenantId\") REFERENCES tenants(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.tenant_domains.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.tenant_domains.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.tenant_memberships.columns.createdAt",
+  "a": "timestamp(3) with time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP"
+ },
+ {
+  "path": "tables.tenant_memberships.columns.invitedAt",
+  "a": "timestamp(3) with time zone",
+  "b": "timestamp(3) without time zone"
+ },
+ {
+  "path": "tables.tenant_memberships.columns.joinedAt",
+  "a": "timestamp(3) with time zone",
+  "b": "timestamp(3) without time zone"
+ },
+ {
+  "path": "tables.tenant_memberships.columns.updatedAt",
+  "a": "timestamp(3) with time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL"
+ },
+ {
+  "path": "tables.tenant_memberships.constraints.tenant_memberships_tenantId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"tenantId\") REFERENCES tenants(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.tenant_memberships.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.tenant_memberships.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.tenants.columns.createdAt",
+  "a": "timestamp(3) with time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP"
+ },
+ {
+  "path": "tables.tenants.columns.updatedAt",
+  "a": "timestamp(3) with time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL"
+ },
+ {
+  "path": "tables.tenants.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.tenants.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.two_factor_challenges.constraints.two_factor_challenges_challenge_key",
+  "a": "u:UNIQUE (challenge)",
+  "b": null
+ },
+ {
+  "path": "tables.two_factor_challenges.constraints.two_factor_challenges_userId_fkey",
+  "a": "f:FOREIGN KEY (\"userId\") REFERENCES users(id) ON DELETE CASCADE",
+  "b": "f:FOREIGN KEY (\"userId\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.two_factor_challenges.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.two_factor_challenges.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.user_number_sequences.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.user_number_sequences.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.users.columns.approvedAt",
+  "a": "timestamp without time zone",
+  "b": "timestamp(3) without time zone"
+ },
+ {
+  "path": "tables.users.columns.preferredLanguage",
+  "a": "text NOT NULL DEFAULT 'en'::text",
+  "b": "text DEFAULT 'en'::text"
+ },
+ {
+  "path": "tables.users.columns.timeZone",
+  "a": "text NOT NULL DEFAULT 'UTC'::text",
+  "b": "text DEFAULT 'UTC'::text"
+ },
+ {
+  "path": "tables.users.constraints.users_userNumber_key",
+  "a": "u:UNIQUE (\"userNumber\")",
+  "b": null
+ },
+ {
+  "path": "tables.users.constraints.users_createdById_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.users.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.users.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.vehicle_documents.columns.updatedAt",
+  "a": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP",
+  "b": "timestamp(3) without time zone NOT NULL"
+ },
+ {
+  "path": "tables.vehicle_documents.constraints.vehicle_documents_uploader_fkey",
+  "a": "f:FOREIGN KEY (\"uploadedById\") REFERENCES users(id) ON DELETE SET NULL",
+  "b": null
+ },
+ {
+  "path": "tables.vehicle_documents.constraints.vehicle_documents_vehicle_fkey",
+  "a": "f:FOREIGN KEY (\"vehicleId\") REFERENCES vehicles(id) ON DELETE CASCADE",
+  "b": null
+ },
+ {
+  "path": "tables.vehicle_documents.constraints.vehicle_documents_uploadedById_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"uploadedById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.vehicle_documents.constraints.vehicle_documents_vehicleId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"vehicleId\") REFERENCES vehicles(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.vehicle_documents.indexes.vehicle_documents_deletedAt_idx",
+  "a": "CREATE INDEX \"vehicle_documents_deletedAt_idx\" ON vehicle_documents USING btree (\"deletedAt\")",
+  "b": null
+ },
+ {
+  "path": "tables.vehicle_documents.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.vehicle_documents.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.vehicle_driver_assignments.constraints.vehicle_driver_assignments_employee_fkey",
+  "a": "f:FOREIGN KEY (\"employeeId\") REFERENCES employees(id) ON DELETE CASCADE",
+  "b": null
+ },
+ {
+  "path": "tables.vehicle_driver_assignments.constraints.vehicle_driver_assignments_vehicle_fkey",
+  "a": "f:FOREIGN KEY (\"vehicleId\") REFERENCES vehicles(id) ON DELETE CASCADE",
+  "b": null
+ },
+ {
+  "path": "tables.vehicle_driver_assignments.constraints.vehicle_driver_assignments_employeeId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"employeeId\") REFERENCES employees(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.vehicle_driver_assignments.constraints.vehicle_driver_assignments_vehicleId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"vehicleId\") REFERENCES vehicles(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.vehicle_driver_assignments.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.vehicle_driver_assignments.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.vehicles.columns.updatedAt",
+  "a": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP",
+  "b": "timestamp(3) without time zone NOT NULL"
+ },
+ {
+  "path": "tables.vehicles.constraints.vehicles_agencyId_fkey",
+  "a": "f:FOREIGN KEY (\"agencyId\") REFERENCES agencies(id) ON DELETE SET NULL",
+  "b": "f:FOREIGN KEY (\"agencyId\") REFERENCES agencies(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.vehicles.constraints.vehicles_createdById_fkey",
+  "a": "f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON DELETE SET NULL",
+  "b": "f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.vehicles.constraints.vehicles_registrationNumber_key",
+  "a": "u:UNIQUE (\"registrationNumber\")",
+  "b": null
+ },
+ {
+  "path": "tables.vehicles.constraints.vehicles_updatedById_fkey",
+  "a": "f:FOREIGN KEY (\"updatedById\") REFERENCES users(id) ON DELETE SET NULL",
+  "b": "f:FOREIGN KEY (\"updatedById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.vehicles.constraints.vehicles_vin_key",
+  "a": "u:UNIQUE (vin)",
+  "b": null
+ },
+ {
+  "path": "tables.vehicles.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.vehicles.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.visas.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.visas.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.work_history_event_types.columns.createdAt",
+  "a": "timestamp with time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP"
+ },
+ {
+  "path": "tables.work_history_event_types.columns.updatedAt",
+  "a": "timestamp with time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL"
+ },
+ {
+  "path": "tables.work_history_event_types.constraints.work_history_event_types_value_key",
+  "a": "u:UNIQUE (value)",
+  "b": null
+ },
+ {
+  "path": "tables.work_history_event_types.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.work_history_event_types.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.work_permits.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.work_permits.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.workflow_access_users.columns.grantedAt",
+  "a": "timestamp with time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP"
+ },
+ {
+  "path": "tables.workflow_access_users.constraints.pipeline_access_users_pkey",
+  "a": "p:PRIMARY KEY (\"workflowId\", \"userId\")",
+  "b": null
+ },
+ {
+  "path": "tables.workflow_access_users.constraints.workflow_access_users_pkey",
+  "a": null,
+  "b": "p:PRIMARY KEY (\"workflowId\", \"userId\")"
+ },
+ {
+  "path": "tables.workflow_access_users.constraints.workflow_access_users_userId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"userId\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.workflow_access_users.constraints.workflow_access_users_workflowId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"workflowId\") REFERENCES workflows(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.workflow_access_users.indexes.pipeline_access_users_pkey",
+  "a": "CREATE UNIQUE INDEX pipeline_access_users_pkey ON workflow_access_users USING btree (\"workflowId\", \"userId\")",
+  "b": null
+ },
+ {
+  "path": "tables.workflow_access_users.indexes.workflow_access_users_pkey",
+  "a": null,
+  "b": "CREATE UNIQUE INDEX workflow_access_users_pkey ON workflow_access_users USING btree (\"workflowId\", \"userId\")"
+ },
+ {
+  "path": "tables.workflow_access_users.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.workflow_access_users.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.workflow_stage_required_docs.constraints.pipeline_stage_required_docs_pkey",
+  "a": "p:PRIMARY KEY (id)",
+  "b": null
+ },
+ {
+  "path": "tables.workflow_stage_required_docs.constraints.pipeline_stage_required_docs_stageId_documentTypeId_key",
+  "a": "u:UNIQUE (\"stageId\", \"documentTypeId\")",
+  "b": null
+ },
+ {
+  "path": "tables.workflow_stage_required_docs.constraints.workflow_stage_required_docs_documentTypeId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"documentTypeId\") REFERENCES document_types(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.workflow_stage_required_docs.constraints.workflow_stage_required_docs_pkey",
+  "a": null,
+  "b": "p:PRIMARY KEY (id)"
+ },
+ {
+  "path": "tables.workflow_stage_required_docs.constraints.workflow_stage_required_docs_stageId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"stageId\") REFERENCES workflow_stages(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.workflow_stage_required_docs.indexes.pipeline_stage_required_docs_pkey",
+  "a": "CREATE UNIQUE INDEX pipeline_stage_required_docs_pkey ON workflow_stage_required_docs USING btree (id)",
+  "b": null
+ },
+ {
+  "path": "tables.workflow_stage_required_docs.indexes.pipeline_stage_required_docs_stageId_documentTypeId_key",
+  "a": "CREATE UNIQUE INDEX \"pipeline_stage_required_docs_stageId_documentTypeId_key\" ON workflow_stage_required_docs USING btree (\"stageId\", \"documentTypeId\")",
+  "b": null
+ },
+ {
+  "path": "tables.workflow_stage_required_docs.indexes.workflow_stage_required_docs_pkey",
+  "a": null,
+  "b": "CREATE UNIQUE INDEX workflow_stage_required_docs_pkey ON workflow_stage_required_docs USING btree (id)"
+ },
+ {
+  "path": "tables.workflow_stage_required_docs.indexes.workflow_stage_required_docs_stageId_documentTypeId_key",
+  "a": null,
+  "b": "CREATE UNIQUE INDEX \"workflow_stage_required_docs_stageId_documentTypeId_key\" ON workflow_stage_required_docs USING btree (\"stageId\", \"documentTypeId\")"
+ },
+ {
+  "path": "tables.workflow_stage_required_docs.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.workflow_stage_required_docs.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.workflow_stage_users.constraints.pipeline_stage_users_pkey",
+  "a": "p:PRIMARY KEY (\"stageId\", \"userId\")",
+  "b": null
+ },
+ {
+  "path": "tables.workflow_stage_users.constraints.workflow_stage_users_pkey",
+  "a": null,
+  "b": "p:PRIMARY KEY (\"stageId\", \"userId\")"
+ },
+ {
+  "path": "tables.workflow_stage_users.constraints.workflow_stage_users_stageId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"stageId\") REFERENCES workflow_stages(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.workflow_stage_users.constraints.workflow_stage_users_userId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"userId\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.workflow_stage_users.indexes.pipeline_stage_users_pkey",
+  "a": "CREATE UNIQUE INDEX pipeline_stage_users_pkey ON workflow_stage_users USING btree (\"stageId\", \"userId\")",
+  "b": null
+ },
+ {
+  "path": "tables.workflow_stage_users.indexes.workflow_stage_users_pkey",
+  "a": null,
+  "b": "CREATE UNIQUE INDEX workflow_stage_users_pkey ON workflow_stage_users USING btree (\"stageId\", \"userId\")"
+ },
+ {
+  "path": "tables.workflow_stage_users.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.workflow_stage_users.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.workflow_stages.columns.createdAt",
+  "a": "timestamp with time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP"
+ },
+ {
+  "path": "tables.workflow_stages.columns.updatedAt",
+  "a": "timestamp with time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL"
+ },
+ {
+  "path": "tables.workflow_stages.constraints.pipeline_stages_pkey",
+  "a": "p:PRIMARY KEY (id)",
+  "b": null
+ },
+ {
+  "path": "tables.workflow_stages.constraints.workflow_stages_workflowId_order_key",
+  "a": "u:UNIQUE (\"workflowId\", \"order\")",
+  "b": null
+ },
+ {
+  "path": "tables.workflow_stages.constraints.workflow_stages_pkey",
+  "a": null,
+  "b": "p:PRIMARY KEY (id)"
+ },
+ {
+  "path": "tables.workflow_stages.constraints.workflow_stages_workflowId_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"workflowId\") REFERENCES workflows(id) ON UPDATE CASCADE ON DELETE CASCADE"
+ },
+ {
+  "path": "tables.workflow_stages.indexes.pipeline_stages_pipelineId_idx",
+  "a": "CREATE INDEX \"pipeline_stages_pipelineId_idx\" ON workflow_stages USING btree (\"workflowId\")",
+  "b": null
+ },
+ {
+  "path": "tables.workflow_stages.indexes.pipeline_stages_pkey",
+  "a": "CREATE UNIQUE INDEX pipeline_stages_pkey ON workflow_stages USING btree (id)",
+  "b": null
+ },
+ {
+  "path": "tables.workflow_stages.indexes.workflow_stages_pkey",
+  "a": null,
+  "b": "CREATE UNIQUE INDEX workflow_stages_pkey ON workflow_stages USING btree (id)"
+ },
+ {
+  "path": "tables.workflow_stages.indexes.workflow_stages_workflowId_idx",
+  "a": null,
+  "b": "CREATE INDEX \"workflow_stages_workflowId_idx\" ON workflow_stages USING btree (\"workflowId\")"
+ },
+ {
+  "path": "tables.workflow_stages.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.workflow_stages.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.workflows.columns.createdAt",
+  "a": "timestamp with time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP"
+ },
+ {
+  "path": "tables.workflows.columns.deletedAt",
+  "a": "timestamp with time zone",
+  "b": "timestamp(3) without time zone"
+ },
+ {
+  "path": "tables.workflows.columns.updatedAt",
+  "a": "timestamp with time zone NOT NULL DEFAULT now()",
+  "b": "timestamp(3) without time zone NOT NULL"
+ },
+ {
+  "path": "tables.workflows.constraints.pipelines_pkey",
+  "a": "p:PRIMARY KEY (id)",
+  "b": null
+ },
+ {
+  "path": "tables.workflows.constraints.workflows_createdById_fkey",
+  "a": null,
+  "b": "f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+ },
+ {
+  "path": "tables.workflows.constraints.workflows_pkey",
+  "a": null,
+  "b": "p:PRIMARY KEY (id)"
+ },
+ {
+  "path": "tables.workflows.indexes.pipelines_pkey",
+  "a": "CREATE UNIQUE INDEX pipelines_pkey ON workflows USING btree (id)",
+  "b": null
+ },
+ {
+  "path": "tables.workflows.indexes.pipelines_status_idx",
+  "a": "CREATE INDEX pipelines_status_idx ON workflows USING btree (status)",
+  "b": null
+ },
+ {
+  "path": "tables.workflows.indexes.workflows_pkey",
+  "a": null,
+  "b": "CREATE UNIQUE INDEX workflows_pkey ON workflows USING btree (id)"
+ },
+ {
+  "path": "tables.workflows.indexes.workflows_status_idx",
+  "a": null,
+  "b": "CREATE INDEX workflows_status_idx ON workflows USING btree (status)"
+ },
+ {
+  "path": "tables.workflows.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.workflows.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.workshops.columns.status",
+  "a": "text DEFAULT 'ACTIVE'::text",
+  "b": "text NOT NULL DEFAULT 'ACTIVE'::text"
+ },
+ {
+  "path": "tables.workshops.columns.updatedAt",
+  "a": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP",
+  "b": "timestamp(3) without time zone NOT NULL"
+ },
+ {
+  "path": "tables.workshops.indexes.workshops_deletedAt_idx",
+  "a": "CREATE INDEX \"workshops_deletedAt_idx\" ON workshops USING btree (\"deletedAt\")",
+  "b": null
+ },
+ {
+  "path": "tables.workshops.triggers",
+  "a": {},
+  "b": null
+ },
+ {
+  "path": "tables.workshops.rls",
+  "a": "off",
+  "b": null
+ },
+ {
+  "path": "tables.appointment_events",
+  "a": null,
+  "b": {
+   "columns": {
+    "action": "text NOT NULL",
+    "actorId": "text",
+    "appointmentId": "text NOT NULL",
+    "createdAt": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP",
+    "details": "jsonb",
+    "id": "text NOT NULL",
+    "version": "integer NOT NULL"
+   },
+   "constraints": {
+    "appointment_events_appointmentId_fkey": "f:FOREIGN KEY (\"appointmentId\") REFERENCES appointments(id) ON UPDATE CASCADE ON DELETE RESTRICT",
+    "appointment_events_chk": "c:CHECK (((action = ANY (ARRAY['CREATED'::text, 'UPDATED'::text, 'RESCHEDULED'::text, 'REASSIGNED'::text, 'COMPLETED'::text, 'CANCELLED'::text, 'CONVERTED'::text, 'REMINDER_DISPATCHED'::text, 'REMINDER_SUPPRESSED'::text])) AND (version >= 1)))",
+    "appointment_events_pkey": "p:PRIMARY KEY (id)"
+   },
+   "indexes": {
+    "appointment_events_appointmentId_createdAt_idx": "CREATE INDEX \"appointment_events_appointmentId_createdAt_idx\" ON appointment_events USING btree (\"appointmentId\", \"createdAt\")",
+    "appointment_events_pkey": "CREATE UNIQUE INDEX appointment_events_pkey ON appointment_events USING btree (id)"
+   }
+  }
+ },
+ {
+  "path": "tables.appointments",
+  "a": null,
+  "b": {
+   "columns": {
+    "applicantId": "text",
+    "cancelReason": "text",
+    "cancelledAt": "timestamp(3) without time zone",
+    "cancelledById": "text",
+    "completedAt": "timestamp(3) without time zone",
+    "completedById": "text",
+    "convertedAt": "timestamp(3) without time zone",
+    "createdAt": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP",
+    "createdById": "text NOT NULL",
+    "employeeId": "text",
+    "id": "text NOT NULL",
+    "idempotencyKey": "text",
+    "localDate": "text NOT NULL",
+    "localTime": "text NOT NULL",
+    "location": "text",
+    "notes": "text",
+    "ownerType": "text NOT NULL",
+    "reminderAt": "timestamp(3) without time zone",
+    "reminderDeliveredAt": "timestamp(3) without time zone",
+    "reminderDispatchedVersion": "integer",
+    "reminderLocalDate": "text",
+    "reminderLocalTime": "text",
+    "reminderSuppressedAt": "timestamp(3) without time zone",
+    "reminderSuppressedReason": "text",
+    "reminderVersion": "integer NOT NULL DEFAULT 1",
+    "responsibleUserId": "text NOT NULL",
+    "startsAt": "timestamp(3) without time zone NOT NULL",
+    "status": "text NOT NULL DEFAULT 'SCHEDULED'::text",
+    "tenantId": "text NOT NULL",
+    "timeZone": "text NOT NULL DEFAULT 'Europe/Bratislava'::text",
+    "type": "text NOT NULL",
+    "typeDetail": "text",
+    "updatedAt": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP",
+    "updatedById": "text",
+    "version": "integer NOT NULL DEFAULT 1"
+   },
+   "constraints": {
+    "appointments_applicantId_fkey": "f:FOREIGN KEY (\"applicantId\") REFERENCES applicants(id) ON UPDATE CASCADE ON DELETE RESTRICT",
+    "appointments_chk": "c:CHECK (((((\"ownerType\" = 'APPLICANT'::text) AND (\"applicantId\" IS NOT NULL) AND (\"employeeId\" IS NULL) AND (\"convertedAt\" IS NULL)) OR ((\"ownerType\" = 'EMPLOYEE'::text) AND (\"employeeId\" IS NOT NULL) AND ((\"convertedAt\" IS NULL) OR (\"applicantId\" IS NOT NULL)))) AND (type ~ '^[A-Z][A-Z_]{1,39}$'::text) AND ((\"typeDetail\" IS NULL) OR (length(\"typeDetail\") <= 120)) AND ((location IS NULL) OR (length(location) <= 200)) AND ((notes IS NULL) OR (length(notes) <= 2000)) AND (status = ANY (ARRAY['SCHEDULED'::text, 'COMPLETED'::text, 'CANCELLED'::text])) AND (version >= 1) AND ((status = 'COMPLETED'::text) = ((\"completedAt\" IS NOT NULL) AND (\"completedById\" IS NOT NULL))) AND ((status = 'CANCELLED'::text) = ((\"cancelledAt\" IS NOT NULL) AND (\"cancelledById\" IS NOT NULL))) AND ((status = 'CANCELLED'::text) OR (\"cancelReason\" IS NULL)) AND ((\"cancelReason\" IS NULL) OR (length(\"cancelReason\") <= 500)) AND (\"localDate\" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'::text) AND (\"localTime\" ~ '^[0-9]{2}:[0-9]{2}$'::text) AND (\"timeZone\" = 'Europe/Bratislava'::text) AND (((\"reminderAt\" IS NULL) = (\"reminderLocalDate\" IS NULL)) AND ((\"reminderAt\" IS NULL) = (\"reminderLocalTime\" IS NULL))) AND ((\"reminderLocalDate\" IS NULL) OR (\"reminderLocalDate\" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'::text)) AND ((\"reminderLocalTime\" IS NULL) OR (\"reminderLocalTime\" ~ '^[0-9]{2}:[0-9]{2}$'::text)) AND ((\"reminderAt\" IS NULL) OR (\"reminderAt\" <= \"startsAt\")) AND (\"reminderVersion\" >= 1) AND ((\"reminderDispatchedVersion\" IS NULL) OR ((\"reminderDispatchedVersion\" >= 1) AND (\"reminderDispatchedVersion\" <= \"reminderVersion\"))) AND ((\"reminderSuppressedAt\" IS NULL) = (\"reminderSuppressedReason\" IS NULL)) AND ((\"idempotencyKey\" IS NULL) OR ((length(\"idempotencyKey\") >= 8) AND (length(\"idempotencyKey\") <= 100)))))",
+    "appointments_createdById_fkey": "f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT",
+    "appointments_employeeId_fkey": "f:FOREIGN KEY (\"employeeId\") REFERENCES employees(id) ON UPDATE CASCADE ON DELETE RESTRICT",
+    "appointments_pkey": "p:PRIMARY KEY (id)",
+    "appointments_responsibleUserId_fkey": "f:FOREIGN KEY (\"responsibleUserId\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT",
+    "appointments_tenantId_fkey": "f:FOREIGN KEY (\"tenantId\") REFERENCES tenants(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+   },
+   "indexes": {
+    "appointments_applicantId_idx": "CREATE INDEX \"appointments_applicantId_idx\" ON appointments USING btree (\"applicantId\")",
+    "appointments_employeeId_idx": "CREATE INDEX \"appointments_employeeId_idx\" ON appointments USING btree (\"employeeId\")",
+    "appointments_idempotency_key": "CREATE UNIQUE INDEX appointments_idempotency_key ON appointments USING btree (\"tenantId\", \"createdById\", \"idempotencyKey\") WHERE (\"idempotencyKey\" IS NOT NULL)",
+    "appointments_pkey": "CREATE UNIQUE INDEX appointments_pkey ON appointments USING btree (id)",
+    "appointments_responsibleUserId_status_idx": "CREATE INDEX \"appointments_responsibleUserId_status_idx\" ON appointments USING btree (\"responsibleUserId\", status)",
+    "appointments_status_reminderAt_idx": "CREATE INDEX \"appointments_status_reminderAt_idx\" ON appointments USING btree (status, \"reminderAt\")",
+    "appointments_tenantId_startsAt_idx": "CREATE INDEX \"appointments_tenantId_startsAt_idx\" ON appointments USING btree (\"tenantId\", \"startsAt\")"
+   }
+  }
+ },
+ {
+  "path": "tables.document_procurements",
+  "a": null,
+  "b": {
+   "columns": {
+    "createdAt": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP",
+    "createdById": "text NOT NULL",
+    "documentTypeId": "text NOT NULL",
+    "id": "text NOT NULL",
+    "note": "text",
+    "ownerId": "text NOT NULL",
+    "ownerType": "\"EntityType\" NOT NULL",
+    "status": "\"DocumentProcurementStatus\" NOT NULL",
+    "tenantId": "text NOT NULL",
+    "updatedAt": "timestamp(3) without time zone NOT NULL",
+    "updatedById": "text"
+   },
+   "constraints": {
+    "document_procurements_documentTypeId_fkey": "f:FOREIGN KEY (\"documentTypeId\") REFERENCES document_types(id) ON UPDATE CASCADE ON DELETE RESTRICT",
+    "document_procurements_owner_type_chk": "c:CHECK ((\"ownerType\" = ANY (ARRAY['APPLICANT'::\"EntityType\", 'EMPLOYEE'::\"EntityType\"])))",
+    "document_procurements_pkey": "p:PRIMARY KEY (id)"
+   },
+   "indexes": {
+    "document_procurements_ownerType_ownerId_documentTypeId_key": "CREATE UNIQUE INDEX \"document_procurements_ownerType_ownerId_documentTypeId_key\" ON document_procurements USING btree (\"ownerType\", \"ownerId\", \"documentTypeId\")",
+    "document_procurements_pkey": "CREATE UNIQUE INDEX document_procurements_pkey ON document_procurements USING btree (id)",
+    "document_procurements_tenantId_idx": "CREATE INDEX \"document_procurements_tenantId_idx\" ON document_procurements USING btree (\"tenantId\")"
+   }
+  }
+ },
+ {
+  "path": "tables.document_requirement_refs",
+  "a": null,
+  "b": {
+   "columns": {
+    "createdAt": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP",
+    "createdById": "text",
+    "documentTypeId": "text",
+    "id": "text NOT NULL",
+    "jobAdId": "text",
+    "jobTypeId": "text",
+    "legacyValue": "text",
+    "origin": "text NOT NULL",
+    "position": "integer NOT NULL DEFAULT 0",
+    "resolution": "text NOT NULL",
+    "sourceId": "text NOT NULL",
+    "sourceKind": "text NOT NULL",
+    "stageTemplateId": "text",
+    "unresolvedKey": "text"
+   },
+   "constraints": {
+    "document_requirement_refs_chk": "c:CHECK (((\"sourceKind\" = ANY (ARRAY['JOB_TYPE'::text, 'JOB_AD'::text, 'STAGE_TEMPLATE'::text])) AND (num_nonnulls(\"jobTypeId\", \"jobAdId\", \"stageTemplateId\") = 1) AND ((\"sourceKind\" = 'JOB_TYPE'::text) = (\"jobTypeId\" IS NOT NULL)) AND ((\"sourceKind\" = 'JOB_AD'::text) = (\"jobAdId\" IS NOT NULL)) AND ((\"sourceKind\" = 'STAGE_TEMPLATE'::text) = (\"stageTemplateId\" IS NOT NULL)) AND (\"sourceId\" = COALESCE(\"jobTypeId\", \"jobAdId\", \"stageTemplateId\")) AND (resolution = ANY (ARRAY['RESOLVED'::text, 'TYPE_DELETED'::text, 'UNRESOLVED'::text, 'AMBIGUOUS'::text, 'MALFORMED'::text])) AND ((resolution = ANY (ARRAY['RESOLVED'::text, 'TYPE_DELETED'::text])) = (\"documentTypeId\" IS NOT NULL)) AND ((\"documentTypeId\" IS NULL) = (\"unresolvedKey\" IS NOT NULL)) AND ((\"unresolvedKey\" IS NULL) OR (length(\"unresolvedKey\") > 0)) AND (origin = ANY (ARRAY['RECONCILIATION'::text, 'CONFIGURATION'::text])) AND ((origin = 'RECONCILIATION'::text) OR ((resolution = 'RESOLVED'::text) AND (\"legacyValue\" IS NULL))) AND ((origin = 'CONFIGURATION'::text) OR (\"legacyValue\" IS NOT NULL)) AND (\"position\" >= 0)))",
+    "document_requirement_refs_documentTypeId_fkey": "f:FOREIGN KEY (\"documentTypeId\") REFERENCES document_types(id) ON UPDATE CASCADE ON DELETE RESTRICT",
+    "document_requirement_refs_jobAdId_fkey": "f:FOREIGN KEY (\"jobAdId\") REFERENCES job_ads(id) ON UPDATE CASCADE ON DELETE CASCADE",
+    "document_requirement_refs_jobTypeId_fkey": "f:FOREIGN KEY (\"jobTypeId\") REFERENCES job_types(id) ON UPDATE CASCADE ON DELETE CASCADE",
+    "document_requirement_refs_pkey": "p:PRIMARY KEY (id)",
+    "document_requirement_refs_stageTemplateId_fkey": "f:FOREIGN KEY (\"stageTemplateId\") REFERENCES stage_templates(id) ON UPDATE CASCADE ON DELETE CASCADE"
+   },
+   "indexes": {
+    "document_requirement_refs_documentTypeId_idx": "CREATE INDEX \"document_requirement_refs_documentTypeId_idx\" ON document_requirement_refs USING btree (\"documentTypeId\")",
+    "document_requirement_refs_pkey": "CREATE UNIQUE INDEX document_requirement_refs_pkey ON document_requirement_refs USING btree (id)",
+    "document_requirement_refs_source_type_key": "CREATE UNIQUE INDEX document_requirement_refs_source_type_key ON document_requirement_refs USING btree (\"sourceKind\", \"sourceId\", \"documentTypeId\")",
+    "document_requirement_refs_source_unresolved_key": "CREATE UNIQUE INDEX document_requirement_refs_source_unresolved_key ON document_requirement_refs USING btree (\"sourceKind\", \"sourceId\", \"unresolvedKey\")"
+   }
+  }
+ },
+ {
+  "path": "tables.financial_batches",
+  "a": null,
+  "b": {
+   "columns": {
+    "actorId": "text NOT NULL",
+    "amountPerEmployee": "numeric(10,2) NOT NULL",
+    "createdAt": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP",
+    "currency": "text NOT NULL",
+    "description": "text",
+    "employeeCount": "integer NOT NULL",
+    "id": "text NOT NULL",
+    "idempotencyKey": "text NOT NULL",
+    "requestHash": "text NOT NULL",
+    "tenantId": "text NOT NULL",
+    "totalAmount": "numeric(14,2) NOT NULL",
+    "transactionDate": "timestamp(3) without time zone NOT NULL",
+    "transactionType": "text NOT NULL"
+   },
+   "constraints": {
+    "financial_batches_actorId_fkey": "f:FOREIGN KEY (\"actorId\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT",
+    "financial_batches_chk": "c:CHECK ((((length(\"idempotencyKey\") >= 8) AND (length(\"idempotencyKey\") <= 100)) AND (\"requestHash\" ~ '^[0-9a-f]{64}$'::text) AND ((length(\"transactionType\") >= 1) AND (length(\"transactionType\") <= 200)) AND (currency ~ '^[A-Z]{3}$'::text) AND (\"amountPerEmployee\" > (0)::numeric) AND (\"employeeCount\" >= 1) AND (\"totalAmount\" = (\"amountPerEmployee\" * (\"employeeCount\")::numeric)) AND ((description IS NULL) OR (length(description) <= 500))))",
+    "financial_batches_pkey": "p:PRIMARY KEY (id)",
+    "financial_batches_tenantId_fkey": "f:FOREIGN KEY (\"tenantId\") REFERENCES tenants(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+   },
+   "indexes": {
+    "financial_batches_idempotency_key": "CREATE UNIQUE INDEX financial_batches_idempotency_key ON financial_batches USING btree (\"actorId\", \"idempotencyKey\")",
+    "financial_batches_pkey": "CREATE UNIQUE INDEX financial_batches_pkey ON financial_batches USING btree (id)",
+    "financial_batches_tenantId_createdAt_idx": "CREATE INDEX \"financial_batches_tenantId_createdAt_idx\" ON financial_batches USING btree (\"tenantId\", \"createdAt\")"
+   }
+  }
+ },
+ {
+  "path": "tables.notification_dedup_ledger",
+  "a": null,
+  "b": {
+   "columns": {
+    "channel": "text NOT NULL",
+    "createdAt": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP",
+    "documentId": "text NOT NULL",
+    "eventType": "text NOT NULL",
+    "expiryLifecycle": "text NOT NULL",
+    "id": "text NOT NULL",
+    "intervalDays": "integer NOT NULL",
+    "recipientUserId": "text NOT NULL",
+    "tenantKey": "text NOT NULL"
+   },
+   "constraints": {
+    "notification_dedup_ledger_channel_chk": "c:CHECK ((channel = ANY (ARRAY['IN_APP'::text, 'EMAIL'::text])))",
+    "notification_dedup_ledger_pkey": "p:PRIMARY KEY (id)"
+   },
+   "indexes": {
+    "notification_dedup_ledger_documentId_idx": "CREATE INDEX \"notification_dedup_ledger_documentId_idx\" ON notification_dedup_ledger USING btree (\"documentId\")",
+    "notification_dedup_ledger_key": "CREATE UNIQUE INDEX notification_dedup_ledger_key ON notification_dedup_ledger USING btree (\"tenantKey\", \"recipientUserId\", \"documentId\", \"expiryLifecycle\", \"eventType\", \"intervalDays\", channel)",
+    "notification_dedup_ledger_pkey": "CREATE UNIQUE INDEX notification_dedup_ledger_pkey ON notification_dedup_ledger USING btree (id)"
+   }
+  }
+ },
+ {
+  "path": "tables.notification_digest_items",
+  "a": null,
+  "b": {
+   "columns": {
+    "cancelReason": "text",
+    "createdAt": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP",
+    "documentId": "text NOT NULL",
+    "eventType": "text NOT NULL",
+    "expiryLifecycle": "text NOT NULL",
+    "id": "text NOT NULL",
+    "intervalDays": "integer NOT NULL",
+    "ledgerId": "text NOT NULL",
+    "outboxId": "text",
+    "recipientUserId": "text NOT NULL",
+    "runId": "text NOT NULL",
+    "settledAt": "timestamp(3) without time zone",
+    "status": "text NOT NULL DEFAULT 'PENDING'::text",
+    "tenantId": "text NOT NULL"
+   },
+   "constraints": {
+    "notification_digest_items_ledgerId_fkey": "f:FOREIGN KEY (\"ledgerId\") REFERENCES notification_dedup_ledger(id) ON UPDATE CASCADE ON DELETE RESTRICT",
+    "notification_digest_items_pkey": "p:PRIMARY KEY (id)",
+    "notification_digest_items_runId_fkey": "f:FOREIGN KEY (\"runId\") REFERENCES notification_digest_runs(id) ON UPDATE CASCADE ON DELETE RESTRICT",
+    "notification_digest_items_state_chk": "c:CHECK (((status = ANY (ARRAY['PENDING'::text, 'QUEUED'::text, 'SENT'::text, 'CANCELLED'::text, 'FAILED'::text])) AND (\"eventType\" = ANY (ARRAY['DOCUMENT_EXPIRING_SOON'::text, 'DOCUMENT_EXPIRED'::text, 'DOCUMENT_REJECTED'::text])) AND (\"intervalDays\" >= 0) AND ((status <> ALL (ARRAY['QUEUED'::text, 'SENT'::text])) OR (\"outboxId\" IS NOT NULL)) AND ((status = ANY (ARRAY['SENT'::text, 'CANCELLED'::text, 'FAILED'::text])) = (\"settledAt\" IS NOT NULL)) AND ((status <> 'CANCELLED'::text) OR (\"cancelReason\" IS NOT NULL))))"
+   },
+   "indexes": {
+    "notification_digest_items_ledgerId_key": "CREATE UNIQUE INDEX \"notification_digest_items_ledgerId_key\" ON notification_digest_items USING btree (\"ledgerId\")",
+    "notification_digest_items_outboxId_idx": "CREATE INDEX \"notification_digest_items_outboxId_idx\" ON notification_digest_items USING btree (\"outboxId\")",
+    "notification_digest_items_pkey": "CREATE UNIQUE INDEX notification_digest_items_pkey ON notification_digest_items USING btree (id)",
+    "notification_digest_items_runId_idx": "CREATE INDEX \"notification_digest_items_runId_idx\" ON notification_digest_items USING btree (\"runId\")",
+    "notification_digest_items_status_recipientUserId_idx": "CREATE INDEX \"notification_digest_items_status_recipientUserId_idx\" ON notification_digest_items USING btree (status, \"recipientUserId\")"
+   }
+  }
+ },
+ {
+  "path": "tables.notification_digest_runs",
+  "a": null,
+  "b": {
+   "columns": {
+    "attemptCount": "integer NOT NULL DEFAULT 0",
+    "claimToken": "text",
+    "claimedAt": "timestamp(3) without time zone",
+    "completedAt": "timestamp(3) without time zone",
+    "counters": "jsonb NOT NULL DEFAULT '{}'::jsonb",
+    "createdAt": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP",
+    "eligibleAt": "timestamp(3) without time zone NOT NULL",
+    "flushCursor": "text",
+    "id": "text NOT NULL",
+    "lastError": "text",
+    "leaseUntil": "timestamp(3) without time zone",
+    "phase": "text NOT NULL DEFAULT 'SCAN'::text",
+    "scanCursor": "text",
+    "scheduledFor": "timestamp(3) without time zone NOT NULL",
+    "slotKey": "text NOT NULL",
+    "startedAt": "timestamp(3) without time zone",
+    "status": "text NOT NULL DEFAULT 'PENDING'::text"
+   },
+   "constraints": {
+    "notification_digest_runs_pkey": "p:PRIMARY KEY (id)",
+    "notification_digest_runs_state_chk": "c:CHECK (((status = ANY (ARRAY['PENDING'::text, 'RUNNING'::text, 'COMPLETED'::text, 'FAILED'::text])) AND (phase = ANY (ARRAY['SCAN'::text, 'FLUSH'::text, 'DONE'::text])) AND (\"slotKey\" ~ '^SCHEDULED:[0-9]{4}-[0-9]{2}-[0-9]{2}$'::text) AND (\"eligibleAt\" >= \"scheduledFor\") AND (\"attemptCount\" >= 0) AND ((status = 'RUNNING'::text) = (\"claimToken\" IS NOT NULL)) AND ((\"claimToken\" IS NULL) = (\"claimedAt\" IS NULL)) AND ((\"claimToken\" IS NULL) = (\"leaseUntil\" IS NULL)) AND ((status = 'COMPLETED'::text) = ((phase = 'DONE'::text) AND (\"completedAt\" IS NOT NULL)))))"
+   },
+   "indexes": {
+    "notification_digest_runs_one_running": "CREATE UNIQUE INDEX notification_digest_runs_one_running ON notification_digest_runs USING btree (status) WHERE (status = 'RUNNING'::text)",
+    "notification_digest_runs_pkey": "CREATE UNIQUE INDEX notification_digest_runs_pkey ON notification_digest_runs USING btree (id)",
+    "notification_digest_runs_slotKey_key": "CREATE UNIQUE INDEX \"notification_digest_runs_slotKey_key\" ON notification_digest_runs USING btree (\"slotKey\")",
+    "notification_digest_runs_status_eligibleAt_idx": "CREATE INDEX \"notification_digest_runs_status_eligibleAt_idx\" ON notification_digest_runs USING btree (status, \"eligibleAt\")"
+   }
+  }
+ },
+ {
+  "path": "tables.notification_subject_ledger",
+  "a": null,
+  "b": {
+   "columns": {
+    "channel": "text NOT NULL",
+    "createdAt": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP",
+    "eventType": "text NOT NULL",
+    "id": "text NOT NULL",
+    "interval": "integer NOT NULL",
+    "lifecycle": "text NOT NULL",
+    "outboxId": "text",
+    "recipientUserId": "text NOT NULL",
+    "subjectId": "text NOT NULL",
+    "subjectType": "text NOT NULL",
+    "tenantKey": "text NOT NULL"
+   },
+   "constraints": {
+    "notification_subject_ledger_chk": "c:CHECK (((channel = ANY (ARRAY['IN_APP'::text, 'EMAIL'::text])) AND (\"subjectType\" = ANY (ARRAY['CONTRACT'::text, 'WORKFLOW_PROGRESS'::text, 'NOTE_REMINDER'::text, 'APPOINTMENT_REMINDER'::text])) AND (\"interval\" >= 0) AND (length(\"subjectId\") > 0) AND (length(lifecycle) > 0) AND ((\"outboxId\" IS NULL) OR (channel = 'EMAIL'::text))))",
+    "notification_subject_ledger_pkey": "p:PRIMARY KEY (id)"
+   },
+   "indexes": {
+    "notification_subject_ledger_key": "CREATE UNIQUE INDEX notification_subject_ledger_key ON notification_subject_ledger USING btree (\"tenantKey\", \"recipientUserId\", \"subjectType\", \"subjectId\", lifecycle, \"eventType\", \"interval\", channel)",
+    "notification_subject_ledger_pkey": "CREATE UNIQUE INDEX notification_subject_ledger_pkey ON notification_subject_ledger USING btree (id)",
+    "notification_subject_ledger_subjectType_subjectId_idx": "CREATE INDEX \"notification_subject_ledger_subjectType_subjectId_idx\" ON notification_subject_ledger USING btree (\"subjectType\", \"subjectId\")"
+   }
+  }
+ },
+ {
+  "path": "tables.profile_note_reminder_events",
+  "a": null,
+  "b": {
+   "columns": {
+    "action": "text NOT NULL",
+    "actorId": "text",
+    "createdAt": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP",
+    "details": "jsonb",
+    "id": "text NOT NULL",
+    "reminderId": "text NOT NULL",
+    "version": "integer NOT NULL"
+   },
+   "constraints": {
+    "profile_note_reminder_events_chk": "c:CHECK (((action = ANY (ARRAY['CREATED'::text, 'RESCHEDULED'::text, 'REASSIGNED'::text, 'COMPLETED'::text, 'CANCELLED'::text, 'DISPATCHED'::text, 'SUPPRESSED'::text])) AND (version >= 1)))",
+    "profile_note_reminder_events_pkey": "p:PRIMARY KEY (id)",
+    "profile_note_reminder_events_reminderId_fkey": "f:FOREIGN KEY (\"reminderId\") REFERENCES profile_note_reminders(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+   },
+   "indexes": {
+    "profile_note_reminder_events_pkey": "CREATE UNIQUE INDEX profile_note_reminder_events_pkey ON profile_note_reminder_events USING btree (id)",
+    "profile_note_reminder_events_reminderId_createdAt_idx": "CREATE INDEX \"profile_note_reminder_events_reminderId_createdAt_idx\" ON profile_note_reminder_events USING btree (\"reminderId\", \"createdAt\")"
+   }
+  }
+ },
+ {
+  "path": "tables.profile_note_reminders",
+  "a": null,
+  "b": {
+   "columns": {
+    "assigneeId": "text NOT NULL",
+    "cancelReason": "text",
+    "cancelledAt": "timestamp(3) without time zone",
+    "cancelledById": "text",
+    "completedAt": "timestamp(3) without time zone",
+    "completedById": "text",
+    "createdAt": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP",
+    "createdById": "text NOT NULL",
+    "deliveredAt": "timestamp(3) without time zone",
+    "dispatchedVersion": "integer",
+    "id": "text NOT NULL",
+    "localDate": "text NOT NULL",
+    "localTime": "text NOT NULL",
+    "noteId": "text NOT NULL",
+    "remindAt": "timestamp(3) without time zone NOT NULL",
+    "status": "text NOT NULL DEFAULT 'SCHEDULED'::text",
+    "suppressedAt": "timestamp(3) without time zone",
+    "suppressedReason": "text",
+    "tenantId": "text NOT NULL",
+    "timeZone": "text NOT NULL DEFAULT 'Europe/Bratislava'::text",
+    "updatedAt": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP",
+    "updatedById": "text",
+    "version": "integer NOT NULL DEFAULT 1"
+   },
+   "constraints": {
+    "profile_note_reminders_assigneeId_fkey": "f:FOREIGN KEY (\"assigneeId\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT",
+    "profile_note_reminders_chk": "c:CHECK (((status = ANY (ARRAY['SCHEDULED'::text, 'COMPLETED'::text, 'CANCELLED'::text])) AND (version >= 1) AND ((\"dispatchedVersion\" IS NULL) OR ((\"dispatchedVersion\" >= 1) AND (\"dispatchedVersion\" <= version))) AND ((status = 'COMPLETED'::text) = ((\"completedAt\" IS NOT NULL) AND (\"completedById\" IS NOT NULL))) AND ((status = 'CANCELLED'::text) = ((\"cancelledAt\" IS NOT NULL) AND (\"cancelledById\" IS NOT NULL))) AND ((status = 'CANCELLED'::text) OR (\"cancelReason\" IS NULL)) AND ((\"cancelReason\" IS NULL) OR (length(\"cancelReason\") <= 500)) AND ((\"suppressedAt\" IS NULL) = (\"suppressedReason\" IS NULL)) AND (\"localDate\" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'::text) AND (\"localTime\" ~ '^[0-9]{2}:[0-9]{2}$'::text) AND (\"timeZone\" = 'Europe/Bratislava'::text)))",
+    "profile_note_reminders_createdById_fkey": "f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT",
+    "profile_note_reminders_noteId_fkey": "f:FOREIGN KEY (\"noteId\") REFERENCES profile_notes(id) ON UPDATE CASCADE ON DELETE RESTRICT",
+    "profile_note_reminders_pkey": "p:PRIMARY KEY (id)",
+    "profile_note_reminders_tenantId_fkey": "f:FOREIGN KEY (\"tenantId\") REFERENCES tenants(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+   },
+   "indexes": {
+    "profile_note_reminders_assigneeId_status_idx": "CREATE INDEX \"profile_note_reminders_assigneeId_status_idx\" ON profile_note_reminders USING btree (\"assigneeId\", status)",
+    "profile_note_reminders_noteId_idx": "CREATE INDEX \"profile_note_reminders_noteId_idx\" ON profile_note_reminders USING btree (\"noteId\")",
+    "profile_note_reminders_pkey": "CREATE UNIQUE INDEX profile_note_reminders_pkey ON profile_note_reminders USING btree (id)",
+    "profile_note_reminders_status_remindAt_idx": "CREATE INDEX \"profile_note_reminders_status_remindAt_idx\" ON profile_note_reminders USING btree (status, \"remindAt\")",
+    "profile_note_reminders_tenantId_idx": "CREATE INDEX \"profile_note_reminders_tenantId_idx\" ON profile_note_reminders USING btree (\"tenantId\")"
+   }
+  }
+ },
+ {
+  "path": "tables.role_permission_changes",
+  "a": null,
+  "b": {
+   "columns": {
+    "actorId": "text",
+    "approvalRef": "text",
+    "changeSetChecksum": "text",
+    "changeSetId": "text",
+    "createdAt": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP",
+    "id": "text NOT NULL",
+    "newState": "text NOT NULL",
+    "operation": "text NOT NULL",
+    "permissionId": "text NOT NULL",
+    "permissionName": "text NOT NULL",
+    "previousState": "text NOT NULL",
+    "releaseSha": "text",
+    "roleId": "text NOT NULL",
+    "roleName": "text NOT NULL",
+    "scope": "text NOT NULL DEFAULT 'GLOBAL_ROLE'::text",
+    "source": "text NOT NULL"
+   },
+   "constraints": {
+    "role_permission_changes_chk": "c:CHECK (((((operation = 'GRANT'::text) AND (\"previousState\" = 'ABSENT'::text) AND (\"newState\" = 'GRANTED'::text)) OR ((operation = 'REVOKE'::text) AND (\"previousState\" = 'GRANTED'::text) AND (\"newState\" = 'ABSENT'::text))) AND (source = ANY (ARRAY['FRESH_INSTALL'::text, 'ROLE_INIT'::text, 'ROLE_CREATE'::text, 'ROLES_UI'::text, 'CHANGE_SET'::text, 'ROLE_HARD_DELETE'::text])) AND (scope = 'GLOBAL_ROLE'::text) AND ((length(\"roleName\") >= 1) AND (length(\"roleName\") <= 200)) AND ((length(\"permissionName\") >= 1) AND (length(\"permissionName\") <= 200)) AND ((source <> 'CHANGE_SET'::text) OR ((\"approvalRef\" IS NOT NULL) AND (\"changeSetId\" IS NOT NULL) AND (\"changeSetChecksum\" ~ '^[0-9a-f]{64}$'::text) AND (\"releaseSha\" ~ '^[0-9a-f]{40}$'::text))) AND ((\"approvalRef\" IS NULL) OR ((length(\"approvalRef\") >= 1) AND (length(\"approvalRef\") <= 200))) AND ((\"changeSetId\" IS NULL) OR ((length(\"changeSetId\") >= 1) AND (length(\"changeSetId\") <= 200)))))",
+    "role_permission_changes_pkey": "p:PRIMARY KEY (id)"
+   },
+   "indexes": {
+    "role_permission_changes_changeSetId_idx": "CREATE INDEX \"role_permission_changes_changeSetId_idx\" ON role_permission_changes USING btree (\"changeSetId\")",
+    "role_permission_changes_pkey": "CREATE UNIQUE INDEX role_permission_changes_pkey ON role_permission_changes USING btree (id)",
+    "role_permission_changes_role_permission_idx": "CREATE INDEX role_permission_changes_role_permission_idx ON role_permission_changes USING btree (\"roleId\", \"permissionId\", \"createdAt\")"
+   }
+  }
+ }
+]

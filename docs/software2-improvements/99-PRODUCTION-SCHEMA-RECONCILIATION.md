@@ -1,5 +1,11 @@
 # 99 — Production schema drift: guarded reconciliation (R1)
 
+> **2026-12-16 — BINDING ADDITIVE-ONLY DATABASE POLICY (`101`).** The product owner decided that the existing production database is authoritative (DB-01 … DB-07).
+> - **R1 reconciliation (`99`) is NOT APPROVED. A-1 … A-13 are NOT APPROVED** as a migration package.
+> - **Do not run** any R1 step (`reconcile-production-schema.mjs plan|apply|validate-exceptions`). Do not run `release-migrate upgrade` with the 14 pending migrations against production or a restored production copy.
+> - The additive-only release path **AO-1** replaces R1. Analysis and design: `102` / `102A` (phase AO-1A, for review). Implementation phases are not yet authorized.
+> - Every R1, reconciliation, NOT VALID-exception or 14-migration step below is **historical, kept for traceability only: NOT APPROVED – DO NOT RUN**.
+
 | | |
 |---|---|
 | Status | **Proposed, for approval (A-1 … A-13 still pending).** The correction is implemented and validated locally. It has not been run against any production system and does not run automatically. **Revision 3 (2026-12-13):** the six historical orphan sets that blocked the plan on the restored production data are now handled by the approved and implemented doc 100 (F-1 … F-11): scoped `NOT VALID` exceptions bound to the plan, recorded and fingerprinted, readiness `OK_PENDING_VALIDATION` with an operator-acknowledged count of 6. The procedure in §8 is revision 3. |

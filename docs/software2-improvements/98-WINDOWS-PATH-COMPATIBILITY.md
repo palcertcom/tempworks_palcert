@@ -1,5 +1,11 @@
 # 98 — Windows path compatibility correction
 
+> **2026-12-16 — BINDING ADDITIVE-ONLY DATABASE POLICY (`101`).** The product owner decided that the existing production database is authoritative (DB-01 … DB-07).
+> - **R1 reconciliation (`99`) is NOT APPROVED. A-1 … A-13 are NOT APPROVED** as a migration package.
+> - **Do not run** any R1 step (`reconcile-production-schema.mjs plan|apply|validate-exceptions`). Do not run `release-migrate upgrade` with the 14 pending migrations against production or a restored production copy.
+> - The additive-only release path **AO-1** replaces R1. Analysis and design: `102` / `102A` (phase AO-1A, for review). Implementation phases are not yet authorized.
+> - Every R1, reconciliation, NOT VALID-exception or 14-migration step below is **historical, kept for traceability only: NOT APPROVED – DO NOT RUN**.
+
 | | |
 |---|---|
 | Superseded RC | The release candidate is now `ff368fc3991983db1a12d9faf2803ce1fb677dd3` (`100` §13.8: X-12 self-test password handling); before it `8a130bc51a9e313abdc603863d455528ae0f158b` (`100`: approved historical-orphan handling; before it `b73df95a30ca579df47f218d8dd901dcfe1adaee`, `99`: production schema reconciliation R1). The Windows checkout procedure below is unchanged; use that SHA (`99` §8.1). |
