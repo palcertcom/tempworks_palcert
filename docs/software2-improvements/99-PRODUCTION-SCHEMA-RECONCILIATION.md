@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | **Proposed, for approval (A-1 … A-13 still pending).** The correction is implemented and validated locally. It has not been run against any production system and does not run automatically. **Revision 3 (2026-12-13):** the six historical orphan sets that blocked the plan on the restored production data are now handled by the approved and implemented doc 100 (F-1 … F-11): scoped `NOT VALID` exceptions bound to the plan, recorded and fingerprinted, readiness `OK_PENDING_VALIDATION` with an operator-acknowledged count of 6. The procedure in §8 is revision 3. |
-| Release candidate | **`8a130bc51a9e313abdc603863d455528ae0f158b`** (revision 3, doc 100 implemented; changed files in doc 100 §13.7, which also lists the migration-free application changes F-2 … F-6). Revision 2 was **`b73df95a30ca579df47f218d8dd901dcfe1adaee`** (§6.1: the plan failed on the restored production data with `field name must not be null`; fixed). Revision 1 was `9dc3a29`; the candidate before R1 was `81878e7`. Revisions 1 – 2 changed release tooling only (§6). Revision 3 adds the approved exception list, its hash in `release-manifest.json`, and the doc 100 application changes. No migration, expected catalog or Prisma schema changed in any revision; the release still has 14 migrations. |
+| Release candidate | **`ff368fc3991983db1a12d9faf2803ce1fb677dd3`** (2026-12-16, `100` §13.8: the X-12 self-test passes `PGPASSWORD` to pg_dump / pg_restore / psql when the server URL has no password; release-test tooling only, no application, migration, schema or exception-list change). Before it: **`8a130bc51a9e313abdc603863d455528ae0f158b`** (revision 3, doc 100 implemented; changed files in doc 100 §13.7, which also lists the migration-free application changes F-2 … F-6). Revision 2 was **`b73df95a30ca579df47f218d8dd901dcfe1adaee`** (§6.1: the plan failed on the restored production data with `field name must not be null`; fixed). Revision 1 was `9dc3a29`; the candidate before R1 was `81878e7`. Revisions 1 – 2 changed release tooling only (§6). Revision 3 adds the approved exception list, its hash in `release-manifest.json`, and the doc 100 application changes. No migration, expected catalog or Prisma schema changed in any revision; the release still has 14 migrations. |
 | Problem | On the restored 2026-12-13 production backup (PostgreSQL 18.3), `release-migrate status` reports two failures. **VERIFY** fails with `PREFLIGHT_BLOCKED` on `saas_p7a_1_startup_schema_consolidation` (29 × `OBJECT_EXISTS_WITH_OTHER_DEFINITION`). **READINESS** fails with 249 findings. |
 | Evidence received | `migration-status.json` (sha256 `6f37e8ae…fd2a`) and `production-schema-only.sql`, a pg_dump 18.3 schema-only dump (sha256 `b3f18b66…1e3f`). Neither is stored in the repository. Only definitions derived from the dump are committed. |
 | Correction | A committed, reviewed spec (`backend/prisma/release/reconciliation/production-r1.json`, sha256 **`25fe37795e06bb1db1807c13ed7b98cb29fbbefdbe000a3255727150be8181d2`** in revision 3, 173 checks / 172 operations, with the approved exception list `backend/prisma/release/fk-validation-exceptions.json`, sha256 `4cfefe375227f5c789d6d7d501e4c284d8e025aaa119e27a1468e43550865c3b`; revision 2: `60de9121…b25b`; revision 1: `882d05f3…4fba`). It is applied by a guarded local-only tool (`backend/scripts/release/reconcile-production-schema.mjs`) in **one transaction**, **before** the unchanged `release-migrate upgrade`. |
@@ -246,7 +246,7 @@ Evidence is in `docs/software2-improvements/evidence/phase7a/reconciliation-r1/`
 
 ## 8. Windows procedure (PowerShell, Node.js, PostgreSQL 18; restored local copy only)
 
-**Revision 3 (doc 100 implemented, RC `8a130bc51a9e313abdc603863d455528ae0f158b`).**
+**Revision 3.1 (2026-12-16, RC `ff368fc3991983db1a12d9faf2803ce1fb677dd3`).** Revision 3 (RC `8a130bc`) failed on Windows at 8.3 with `{"pass":69,"fail":1}`: X-12 started pg_dump / pg_restore / psql without the `PGPASSWORD` of 8.2 (`fe_sendauth: no password supplied`). Fixed in `ff368fc` (doc 100 §13.8). Only the RC changes in the commands below; the spec and exception-list hashes are unchanged.
 
 **What may be run when:**
 - **Now:** 8.1 – 8.3, plus the read-only 8.5 – 8.6, which change nothing.
@@ -270,7 +270,7 @@ Adjust the first block of 8.2 if any of these differ.
 ```powershell
 cd D:\c\tempworks\release-81878e7\backend
 git fetch release claude/tempworks-software2-improvements
-git checkout --detach 8a130bc51a9e313abdc603863d455528ae0f158b
+git checkout --detach ff368fc3991983db1a12d9faf2803ce1fb677dd3
 git rev-parse HEAD
 git status --porcelain
 (Get-FileHash prisma\release\reconciliation\production-r1.json -Algorithm SHA256).Hash.ToLower()
@@ -279,7 +279,7 @@ node --input-type=module -e 'const m = await import(`./scripts/release/release-m
 ```
 
 **Expected:**
-- HEAD is `8a130bc51a9e313abdc603863d455528ae0f158b`;
+- HEAD is `ff368fc3991983db1a12d9faf2803ce1fb677dd3`;
 - `git status --porcelain` prints nothing;
 - the spec hash is `25fe37795e06bb1db1807c13ed7b98cb29fbbefdbe000a3255727150be8181d2`;
 - the exception-list hash is `4cfefe375227f5c789d6d7d501e4c284d8e025aaa119e27a1468e43550865c3b`;
@@ -290,7 +290,7 @@ node --input-type=module -e 'const m = await import(`./scripts/release/release-m
 **8.2 Session variables.** The password is asked once, kept only in this PowerShell session, and never written to a file or the command line.
 
 ```powershell
-$RC    = '8a130bc51a9e313abdc603863d455528ae0f158b'
+$RC    = 'ff368fc3991983db1a12d9faf2803ce1fb677dd3'
 $PgBin = 'C:\Program Files\PostgreSQL\18\bin'
 $env:Path = "$PgBin;$env:Path"
 $Port  = 55432
@@ -318,6 +318,12 @@ Expected last line: `{"pass":70,"fail":0}`. This covers:
 - the 48 original checks, including Q-1 – Q-11 and the 4,911 / 8 distribution;
 - X-1 – X-15 with negative controls, on the six approved orphan distributions at their maxima;
 - the backup / restore round trips: custom, `--no-owner`, plain SQL, in-app.
+
+**Password handling (revision 3.1).** Keep the URL without a password. The self-test and every `pg_dump`, `pg_restore` and `psql` it starts use the `PGPASSWORD` of 8.2. A pgpass file (`%APPDATA%\postgresql\pgpass.conf` or `PGPASSFILE`) also works. The client programs never prompt: each runs with `--no-password`. The password is never a command-line argument, and it never appears in the output or in `00-selftest.json`.
+
+**If 8.3 fails:** send `00-selftest.json` (check ids and outcomes only).
+- In X-12, each variant reports `connected`. `false` means a client program could not log in: check that 8.2 ran in the same PowerShell window (`[bool]$env:PGPASSWORD` must print `True`).
+- `fe_sendauth: no password supplied` on RC `8a130bc` is the defect fixed in `ff368fc`. Check `git rev-parse HEAD`.
 
 **8.4 Local safety copy (rollback point)** (only once A-1 – A-13 are approved). Close every other connection to `$Db` first.
 

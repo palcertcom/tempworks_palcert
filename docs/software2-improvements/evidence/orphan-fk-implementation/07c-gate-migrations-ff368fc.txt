@@ -1,0 +1,174 @@
+::group::11-migrations
+✔ CHECK-CANON-01 flattened nested AND (dump/restore form) is the same constraint (1.22747ms)
+✔ CHECK-CANON-02 a changed literal is still a different constraint (0.389792ms)
+✔ CHECK-CANON-03 AND vs OR, operand order and mixed grouping still differ (0.268068ms)
+✔ CHECK-CANON-04 AND inside a quoted literal is not an operator (0.113125ms)
+✔ CHECK-CANON-05 NOT VALID is preserved (0.078403ms)
+✔ CHECK-CANON-06 canonical form is idempotent for every expected CHECK (5.912408ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 365.595798
+✔ PGENV-01 a passwordless URL takes PGPASSWORD from the environment (the Windows procedure) (1.558379ms)
+✔ PGENV-02 a password in the URL wins over PGPASSWORD and is percent-decoded (0.282484ms)
+✔ PGENV-03 no password anywhere: no PGPASSWORD key; PGPASSFILE and the default pgpass locations are passed through (0.306546ms)
+✔ PGENV-04 an empty PGPASSWORD is treated as absent (0.132184ms)
+✔ PGENV-05 Windows: SystemRoot, TEMP and the Path spelling are passed through; nothing else leaks (0.200252ms)
+✔ PGENV-06 redaction removes the raw and the percent-encoded password (0.157361ms)
+✔ PGENV-07 every client program has a no-prompt flag (0.11684ms)
+✔ PGENV-08 live, scram-sha-256 server: passwordless URL + PGPASSWORD → pg_dump, pg_restore and psql succeed; without a password they fail at once (no prompt) and never print a password (1327.899917ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1395.208409
+fixture (drift) …
+  [PASS] F-1 fixture catalog is the spec BEFORE state (all observed production differences reproduced exactly)
+  [PASS] F-2 without reconciliation: status VERIFY blocked on the consolidation preflight (OBJECT_EXISTS_WITH_OTHER_DEFINITION)
+  [PASS] F-3 without reconciliation: upgrade refused, nothing applied
+seeding synthetic rows …
+  [PASS] F-4 synthetic rows seeded into every table
+  [PASS] F-6 attendance_records.interruptionStatus has the confirmed production distribution (4,919 rows: 4,911 NULL, 8 non-NULL)
+  [PASS] F-5 fixture still in the BEFORE state after seeding
+  [PASS] P-1 plan: PLANNED, no blocking data check
+  [PASS] P-1b plan reports attendance_records.interruptionStatus as 8 labelled rows + 4,911 NULL (NULL counted separately, not as a label)
+  [PASS] P-1c every data check has a unique id and names its table and column(s); the plan reports each id once
+  [PASS] P-2 plan reports the sub-millisecond values that will be archived
+  [PASS] P-3 apply (approved plan): RECONCILED in one transaction
+  [PASS] P-4 fingerprint before = after reconciliation (every table, row and column; canonical projection)
+  [PASS] P-5 every exact-timestamp change is a sub-millisecond truncation with the original archived
+  [PASS] P-6 archived originals: each converted value = original truncated to the millisecond (UTC)
+  [PASS] P-7 23:59:59.9996 stays on its day (truncation, never rounded forward)
+  [PASS] P-8 AttendanceStatus label order = baseline (values per row unchanged: P-4)
+  [PASS] P-9 repeatable: apply again → ALREADY_RECONCILED, plan → ALREADY_RECONCILED, nothing changed
+  [PASS] P-10 one run recorded in tempworks_reconciliation.r1_runs; _prisma_migrations untouched
+  [PASS] P-11 release-migrate upgrade: all 14 release migrations APPLIED_VERIFIED through the guarded executor
+  [PASS] P-12 release-migrate verify: OK, readiness 0 findings
+  [PASS] P-13 after the 14 migrations: no table, column or row of the original data lost
+  [PASS] P-14 memberships, custom permissions, identifiers, financial values and document references unchanged by reconciliation + migrations
+  [PASS] P-15 after the 14 migrations: every table except system_settings identical; every pre-existing system_settings row kept unchanged (only missing keys added)
+  [PASS] NC-10b apply after the release migrations → refused (RELEASE_MIGRATIONS_ALREADY_APPLIED)
+  [PASS] Q-1 rows checks, empty table: labels counted per label, NULLs counted separately, total = all rows (3 checks)
+  [PASS] Q-2 rows checks, all values NULL: labels counted per label, NULLs counted separately, total = all rows (3 checks)
+  [PASS] Q-3 rows checks, mixed NULL and non-NULL: labels counted per label, NULLs counted separately, total = all rows (3 checks)
+  [PASS] Q-4 rows checks, all values non-NULL: labels counted per label, NULLs counted separately, total = all rows (3 checks)
+  [PASS] Q-5 rows checks, confirmed production distribution (4,911 NULL + 8 non-NULL): labels counted per label, NULLs counted separately, total = all rows (3 checks)
+  [PASS] Q-6 control: the pre-correction query fails on the production distribution ("field name must not be null") and passes when no value is NULL (why the earlier fixture missed it)
+  [PASS] Q-7 every data check runs on empty tables: plan PLANNED, no NULL result
+  [PASS] Q-8 every data check runs with every nullable column NULL: plan PLANNED or BLOCKED (never refused), no NULL result; label counts + NULLs = total; interruptionStatus reported as NULLs only
+  [PASS] Q-9 diagnostics: a failing check query → CHECK_FAILED with check id, kind, operation, table, column and SQLSTATE; no row value in the refusal
+  [PASS] Q-10 error messages are redacted: quoted fragments (which can hold row values) are never printed
+  [PASS] Q-11 a spec with duplicate check ids is refused (SPEC_INVALID)
+  [PASS] NC-1 orphaned reference outside the approved exceptions (employee_workflow_assignments.workflowId → missing workflow) → plan BLOCKED, apply refused, nothing changed
+  [PASS] NC-2 NULL in workshops.status (SET NOT NULL) → BLOCKED, no backfill
+  [PASS] NC-3 text that is not a WorkflowAssignmentStatus label → BLOCKED
+  [PASS] NC-4 unexpected catalog drift (extra index) → CATALOG_STATE_UNRECOGNISED
+  [PASS] NC-4b unexpected definition drift (a reconciled column default changed) → CATALOG_STATE_UNRECOGNISED
+  [PASS] NC-5 wrong approval hash → PLAN_NOT_APPROVED
+  [PASS] NC-6 data changed after the plan was approved → PLAN_NOT_APPROVED
+  [PASS] NC-7 failure in the middle of the transaction → full rollback (STATEMENT_FAILED; catalog, rows and archive unchanged)
+  [PASS] NC-7b after the injected failure the database is still in the BEFORE state
+  [PASS] NC-8 release lock held by another session → RELEASE_LOCKED
+  [PASS] NC-9 guards: no --local-only / non-loopback host / non-local database name / NODE_ENV=production → refused
+  [PASS] NC-10 historical history row missing → UNKNOWN_BASE_HISTORY
+  [PASS] NC-11 CLI without --release-sha → refused (the self-test token is not reachable from the CLI)
+historical orphan exceptions (doc 100) …
+  [PASS] X-1 plan with the six approved orphan sets at their maxima (152/5, 4/4, 6/5, 3/3, 1/1, 1/1): PLANNED, six NOT VALID exceptions, no row id or parent key in the output
+  [PASS] X-1b a relationship without violations gets a fully validated constraint (plan action ADD (validated); no exception record)
+  [PASS] X-2 a seventh orphaned relationship (employee_stage_approvals.stageId, not approved) → plan BLOCKED on exactly that check, apply refused, nothing changed
+  [PASS] X-3 one orphan row above the approved maximum (153 attendance rows, existing missing parent) → BLOCKED (EXCEEDS_APPROVED_MAXIMUM), apply refused, nothing changed
+  [PASS] X-3b a sixth missing parent (152 rows, 6 missing employees) → BLOCKED (EXCEEDS_APPROVED_MAXIMUM on the violation set), nothing changed
+  [PASS] X-4 apply: RECONCILED; exactly the six approved constraints NOT VALID, each with its constraint-comment record and audit row; every other foreign key validated; fingerprint IDENTICAL; every row (all tables) and each of the 167 orphan rows unchanged
+  [PASS] X-15 apply again → ALREADY_RECONCILED; plan → ALREADY_RECONCILED with the six exception records intact; nothing changed
+  [PASS] X-6 upgrade without --expect-pending-validation, or with 5 or 7 → refused (UNEXPECTED_PENDING_VALIDATION) before any migration is applied
+  [PASS] X-5 14 release migrations with --expect-pending-validation=6 → all APPLIED_VERIFIED, readiness ready, fullyValidated false, outcome OK_PENDING_VALIDATION; six pending with live = recorded rows
+  [PASS] X-5b after reconciliation + 14 migrations: every pre-existing row of every table (system_settings included) unchanged row by row; the orphan rows unchanged; only missing system_settings keys added
+  [PASS] X-6b verify: no acknowledgement / 5 / 7 → REFUSED (UNEXPECTED_PENDING_VALIDATION); exactly 6 → OK_PENDING_VALIDATION
+  [PASS] X-14 start-up readiness: ready, fullyValidated false, exactly one structured warning event (schema.validation-pending, count 6, every constraint validated:false), no row id or key in it
+  [PASS] X-7 new orphan: refused by the NOT VALID constraint (23503); inserted in replica mode → readiness NOT ready (CONSTRAINT_EXCEEDED for attendance only, counts but no ids), verify NOT_READY even with the count acknowledged → the server refuses to start
+  [PASS] X-8 a recorded orphan row changed → CONSTRAINT_EXCEPTION_EXCEEDED: parent key swapped for another recorded missing id (counts unchanged), tenant stamp added, tenant stamp removed, row identity changed
+  [PASS] X-9 one recorded orphan row removed → still ready; that relationship reports 151 live of 152 recorded; six still pending (NOT VALID until validated); verify 6 → OK_PENDING_VALIDATION
+  [PASS] X-10 exception-record tampering → not ready: comment altered / not canonical → RECORD_INVALID; comment removed → RECORD_MISSING; audit row altered, deleted or closed, or its run altered → AUDIT_MISMATCH; approval forged in both → RECORD_INVALID; consistent forgery admitting a new row → RECORD_INVALID (above the approved maximum); definition changed → CONSTRAINT_INCOMPATIBLE
+  [PASS] X-10b validate-exceptions on a tampered record → refused (EXCEPTION_RECORD_INVALID), nothing validated
+  [PASS] X-10r F-8: a restricted application role — readiness ready and reports modifiable {constraintAndComment:false, auditRecord:false}; COMMENT, audit/run UPDATE/INSERT/DELETE, VALIDATE, DROP CONSTRAINT and replica mode all denied (42501); a new orphan refused (23503); without SELECT on the audit table readiness fails closed (AUDIT_UNREADABLE)
+  [PASS] X-11 NOT VALID on a foreign key outside the approved list → CONSTRAINT_NOT_VALIDATED; verify NOT_READY with 6 or 7 acknowledged (no acknowledgement can admit it)
+  [PASS] X-12 backup/restore (custom pg_dump → pg_restore --exit-on-error --single-transaction; custom → --no-owner --no-acl; plain SQL export --no-owner --no-privileges → psql; in-app data-only restore): every row identical row by row, the same NOT VALID constraints, comments, exception audit rows, runs, precision archive and migration history, the same readiness and pending sets, the constraint still refuses a new orphan
+  [PASS] X-13 validate-exceptions: with rows left every constraint stays PENDING even when approved (NO_CHANGE); unknown name refused; after the synthetic resolution of one set → READY_TO_VALIDATE, then with approval VALIDATED (constraint validated, comment removed, audit row closed); verify 6 refused, 5 → OK_PENDING_VALIDATION
+  [PASS] X-13b after every set is resolved (synthetic) and validated: 0 NOT VALID, no exception comment, no open audit row; readiness fullyValidated; verify without a count → plain OK; with a count → refused
+{"pass":70,"fail":0}
+
+✔ production schema reconciliation R1: reproduce, reconcile, 14 release migrations, readiness, negative controls (75993.838581ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 76052.166727
+✔ A7-13 fresh installation creates exactly the approved defaults, with history and one audit entry (5428.929803ms)
+✔ A7-14 fresh initialization refuses an existing installation (and a database with only roles) (254.562402ms)
+✔ A7-1/2/3 registering a new permission grants it to nobody — System Admin and Read Only included (94.931452ms)
+✔ A7-4/5/6/7 reconciliation is read-only: custom grants and revocations survive; unknown absences are reported, never restored (1862.758277ms)
+✔ A7-8 an apply without an approved, checksummed change set is refused (177.443757ms)
+✔ A7-9 stale, repeated or foreign change sets are refused (551.126704ms)
+✔ A7-10 an injected failure mid-apply rolls back the complete change set (209.553274ms)
+✔ A7-11 an audit-write failure rolls back the permission changes (162.552944ms)
+✔ A7-12 concurrent Roles UI edits (real RolesService) and change sets stay consistent; no request sees an empty role (767.740262ms)
+✔ A7-15 legacy unsafe commands cannot reset established grants (2850.750525ms)
+✔ A7-16 non-local targets and unsafe environments are refused before connecting (315.3478ms)
+✔ A7-P3 new-role initialization creates absent catalog roles only and never touches existing ones (151.728853ms)
+✔ A7-history the history table rejects inconsistent rows and is never a tenant grant model (13.760549ms)
+✔ A7-NC negative control: the pre-D-07 sync (git 9779e19) DOES reset grants — the checks above would catch a regression (507.114496ms)
+✔ A7-17 PD-REV082-01 a change set that would leave an administered company without an administrator is refused on its FINAL state and rolled back completely (no grant, history, audit or applied mark); a pre-existing deficiency is reported, never remediated; the same change set stays eligible and applies once safe (1685.600487ms)
+✔ A7-18 PD-REV082-01 a change set that does not revoke the administrator capability is not refused; one that revokes it from a non-administrator role is evaluated and allowed (274.24293ms)
+✔ A7-19 PD-REV082-01 a change set waits for a concurrent tenant-local removal (shared administration lock) and is then judged on the committed state; a tenant-local change waits for a running change set (347.072582ms)
+✔ A7-20 PD-REV082-01 concurrent change sets are serialized by the exclusive administration lock; history replays to the final state (280.268135ms)
+✔ A7-21 PD-REV082-01 apply without the administration guard is refused (fail closed) and changes nothing (121.395371ms)
+✔ R-11 Read Only defaults are exactly the reviewed allowlist; excluded modules and non-read permissions are refused (3.625795ms)
+✔ D-02 final matrix: explicit-only permissions are in no default role; every non-legacy default grant carries an approval reference (0.591833ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 21
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 21951.912152
+✔ T01 effective-privilege preflight refuses every write-capable or administrative role before any operational query (6203.710034ms)
+✔ T02 refuses an unexpected target, an unconfirmed or wrong fingerprint and credential-bearing input (959.405432ms)
+✔ T03 full pack on the baseline database: read-only, state preserved, correct sanitized results, valid bundle (1587.900028ms)
+✔ T07 bundle: observed vs projected results, determination stays BLOCKED for synthetic evidence; sample bundle valid (455.802215ms)
+✔ T04 older schema: absent tables / columns give controlled statuses; nothing is created (649.878016ms)
+✔ T05 lock and statement timeouts are reported as TIMEOUT and the run as incomplete (8016.27143ms)
+✔ T08 administrator availability: membership precedence, home fallback, overrides, both semantics (1.691616ms)
+✔ T09 the validator rejects tampered and leaking bundles (190.050578ms)
+✔ T10 storage: only metadata commands are sent; classification counts; no key leaves memory (1.326125ms)
+✔ T11 provider export reduction keeps no secret value (0.751659ms)
+✔ T12 refuses an evidence folder inside the repository (and creates nothing there) (54.386539ms)
+✔ T13 the statement guard admits only read-only statements (3.519951ms)
+✔ T15 QUERIES.md and ITEM-MAP.md match the code (gen-docs.mjs --check) (59.403868ms)
+✔ T14 the toolkit imports no application module and no local-only tool (3.145488ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 18941.477256
+== disposable cluster on 127.0.0.1:32829
+== schema: release-migrate install (supported path)
+== release-migrate verify / status (read-only)
+== a second install on the installed database must be refused
+PASS | migrations | install + verify + status; re-install refused
+::endgroup::
+11-migrations exit=0 seconds=129
+release gate: all requested steps passed (migrations)

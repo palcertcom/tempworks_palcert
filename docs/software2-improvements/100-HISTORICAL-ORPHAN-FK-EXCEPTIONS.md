@@ -1,6 +1,6 @@
 # 100 — Historical orphan records: six `NOT VALID` foreign keys (F-1 – F-11 approved, implemented)
 
-**Status: APPROVED 2026-12-13 with binding modifications, and IMPLEMENTED on the branch (not deployed).** The product owner approved F-1 to F-11 with the modifications in §0. They are implemented, tested and documented in release candidate **`8a130bc51a9e313abdc603863d455528ae0f158b`** (R1 spec sha256 **`25fe37795e06bb1db1807c13ed7b98cb29fbbefdbe000a3255727150be8181d2`**, 173 checks, 172 operations).
+**Status: APPROVED 2026-12-13 with binding modifications, and IMPLEMENTED on the branch (not deployed).** The product owner approved F-1 to F-11 with the modifications in §0. They are implemented, tested and documented. The current release candidate is **`ff368fc3991983db1a12d9faf2803ce1fb677dd3`** (2026-12-16, §13.8: X-12 self-test password handling, test tooling only), on top of **`8a130bc51a9e313abdc603863d455528ae0f158b`** (R1 spec sha256 **`25fe37795e06bb1db1807c13ed7b98cb29fbbefdbe000a3255727150be8181d2`**, 173 checks, 172 operations).
 
 - **Not done, by instruction:**
   - no production system was touched and no production data, dump or credential was used;
@@ -535,6 +535,37 @@ For a live employee, a record stamp that differs from the employee's tenant now 
 
 **Not changed:** `schema.prisma`, every migration, the guarded executor, any `ON DELETE` rule, permissions and roles, `package-lock.json` and dependencies.
 
+### 13.8 Correction 2026-12-16: X-12 password handling (RC `ff368fc3991983db1a12d9faf2803ce1fb677dd3`)
+
+**Report.** The product owner ran doc 99 §8.3 on Windows (PostgreSQL 18.3, password-protected local server) against RC `8a130bc`. The result was `{"pass":69,"fail":1}`, exit 1. Only X-12 failed: `pg_restore: error: connection to server at "127.0.0.1", port 55432 failed: fe_sendauth: no password supplied`.
+
+**Cause.** `backupRoundTrips()` built the environment of `pg_dump`, `pg_restore` and `psql` from the password in the `--server` URL only. The documented procedure uses a URL without a password and `PGPASSWORD` (doc 99 §8.2). The self-test's own connections (node-postgres) read `PGPASSWORD`, which is why the other 69 checks passed. Two calls also lacked `--no-password`, so a missing password could produce a prompt. CI did not catch this because its wrapper put the password in the URL.
+
+**Reproduced here exactly.** The old X-12 was run in the Windows configuration (passwordless URL and `PGPASSWORD`, scram-sha-256 throwaway cluster, PG 18.3). It gave `{"pass":69,"fail":1}`, X-12 only, `fe_sendauth: no password supplied` (`07a-*`).
+
+**Fix (release-test tooling only).**
+
+| File | Change |
+|---|---|
+| `backend/scripts/release/lib/pg-client-env.mjs` (new) | One environment for the client programs on Linux and Windows. The password comes from the URL, else `PGPASSWORD`, else `PGPASSFILE` or the default pgpass file. It is placed only in the child's environment, never in an argument. Redaction covers the raw and percent-encoded value. The Windows system variables libpq needs are passed through; nothing else is. |
+| `backend/scripts/release/tests/orphan-exception-selftest.mjs` | X-12 uses that environment. Every `pg_dump`, `pg_restore` and `psql` call is non-interactive (`--no-password`, placed before positional arguments for the Windows option parser) and has its errors redacted. **Every existing X-12 assertion and the negative control are unchanged.** One assertion is added: each variant must show that its client program reached the server (`connected`). Before, the template-based variants (in-app Full Restore, the negative control) could pass when the restore never connected; `07a` shows exactly that. |
+| `backend/scripts/release/tests/reconciliation.test.mjs` | The CI wrapper now runs the full self-test exactly like the Windows procedure: a passwordless URL and `PGPASSWORD` on a scram-sha-256 cluster. The password is no longer a command-line argument, and the test asserts it is absent from the output and the evidence file. |
+| `backend/scripts/release/tests/pg-client-env.test.mjs` (new) | PGENV-01 … 08: password resolution order, an empty `PGPASSWORD`, pgpass pass-through, the Windows variables, nothing else leaking, redaction, the no-prompt flags. One live test on a password-protected cluster: dump, restore and psql succeed; without a password they fail at once with no prompt; no password is printed. |
+| `backend/scripts/ci/release-gate.sh` | runs `pg-client-env.test.mjs` in the `migrations` step |
+
+**Not changed:** migrations, the Prisma schema, `expected-schema.json`, the R1 spec (`25fe3779…8181d2`), the exception list (`4cfefe37…c865c3b`), application code, and data. `release-manifest.json` was regenerated (`--write`) byte-identical; `verifyManifest()` gives `MANIFEST OK`.
+
+**Validation on `ff368fc` (PostgreSQL 18.3, synthetic):**
+
+| Run | Result |
+|---|---|
+| Full self-test, Windows configuration (passwordless URL + `PGPASSWORD`, scram-sha-256) | **`{"pass":70,"fail":0}`**. X-12: all six variants `connected`, five identical row by row (5,367 rows), negative control detected (`07b-*`) |
+| Full self-test, password only in a pgpass file (`PGPASSFILE`, no `PGPASSWORD`) | **`{"pass":70,"fail":0}`**; password in output or evidence: no (`07e`) |
+| `pg-client-env.test.mjs` | 8 / 8 (`07d`) |
+| Release-gate steps `static-checks`, `selftests`, `migrations` (check-canonical 6/6, PGENV 8/8, R1 70/70, permission safety 21/21, toolkit 14/14, legacy schema-only), `backup-restore` (drill 11/11) | all pass (`07c-*`) |
+
+`release-migrate` correctly refused the `migrations` step while the fix was uncommitted (`RELEASE_FILES_MODIFIED`); the step passed once committed.
+
 ## 14. Validation evidence (synthetic only)
 
 **Where it ran:**
@@ -599,10 +630,13 @@ WARN [SchemaReadiness] {"event":"schema.validation-pending","count":6,"fullyVali
 | `04-doc100-acceptance-tests.md` | the 15 D100 tests with their requests and outcomes |
 | `05a-dr-drill-pg16.*`, `05b-dr-drill-pg18.3.*` | DR drill 11 / 11 |
 | `06-gate-*.txt` | local release-gate steps (absolute paths replaced by `<repo>`; console logs are stored as `.txt` because the repository ignores `*.log`) |
+| `07a-x12-before-fix-windows-config.*` | §13.8: the reported failure reproduced on `8a130bc` code (69 / 1, X-12, `fe_sendauth`) |
+| `07b-x12-after-fix-windows-config.*` | §13.8: the same configuration on `ff368fc`, 70 / 0 |
+| `07c-gate-*-ff368fc.txt`, `07d-pg-client-env-tests.txt`, `07e-selftest-pgpass-only.txt` | §13.8: gate steps, PGENV tests, pgpass-only run |
 
 ### 14.5 GitHub Actions
 
-The workflow `release-gate.yml` runs on the pushed head of `claude/tempworks-software2-improvements`. Its tree equals RC `8a130bc` except for `docs/` (`git diff --quiet 8a130bc <head> -- . ':(exclude)docs'`). The run ids and results are recorded in the description of PR #1. They are not written back into this file, because pushing again would cancel the run (`cancel-in-progress`).
+The workflow `release-gate.yml` runs on the pushed head of `claude/tempworks-software2-improvements`. On 2026-12-13, head `e890b9a` (RC `8a130bc` plus docs) passed every gate step 1 – 16 (runs 49158146433 / 49158152859; only the evidence upload was refused by the artifact storage quota). For RC `ff368fc` the head's tree equals the RC except for `docs/` (`git diff --quiet ff368fc <head> -- . ':(exclude)docs'`). The run ids and results are recorded in the description of PR #1. They are not written back into this file, because pushing again would cancel the run (`cancel-in-progress`).
 
 ## 15. F-8: proposed database grants (for separate approval; NOT applied)
 
