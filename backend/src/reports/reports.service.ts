@@ -1326,6 +1326,7 @@ export class ReportsService {
     // disabling the flag literally executes zero new code.
     const { TENANT_SAFE_SOURCES: SOURCES } = require('../saas/reports/runtime/report-sources');
     const { composeReportSql } = require('../saas/reports/runtime/compose-sql');
+    const { safeFiltersOf } = require('./safe-report-filters');
     const { TenantContext, UserContext } = require('../saas/context/als');
     /* eslint-enable @typescript-eslint/no-require-imports */
 
@@ -1374,12 +1375,10 @@ export class ReportsService {
       });
     }
 
-    const filters: any[] = (report.filters ?? []).map((f: any) => ({
-      field: f.columnName ?? f.field,
-      op: f.operator ?? f.op ?? '=',
-      value: f.value,
-      values: f.values,
-    }));
+    // Doc 104 RP-D9 (a): the stored filter format (fieldName / operator /
+    // value / value2 / valueType), read as the legacy engine reads it. A filter
+    // the composer cannot apply is refused with a 400, never dropped.
+    const filters = safeFiltersOf(report.filters ?? [], m.def.fields);
     const cols: string[] = (report.columns ?? []).map((c: any) => c.columnName ?? c).filter(Boolean);
     // Doc 104 RP-D5: the saved sort keys, in their stored order. As in the
     // legacy engine, a key whose field the source does not know is skipped and

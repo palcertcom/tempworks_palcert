@@ -878,6 +878,8 @@ export const MANIFEST = Object.freeze([
   { id: 'D104-RPD5-COMPOSER-ALL-SOURCES-01', file: '75-doc104-safe-runtime-paging.test.mjs', kind: 'security' },
   { id: 'D104-RPD6-SAFE-GROUPED-REFUSED-01', file: '75-doc104-safe-runtime-paging.test.mjs', kind: 'security' },
   { id: 'D104-RPD7-SERVICE-DELEGATES-01', file: '75-doc104-safe-runtime-paging.test.mjs', kind: 'security' },
+  { id: 'D104-RPD9-SAFE-STORED-FILTERS-01', file: '75-doc104-safe-runtime-paging.test.mjs', kind: 'security' },
+  { id: 'D104-RPD9-SAFE-FILTER-REFUSED-01', file: '75-doc104-safe-runtime-paging.test.mjs', kind: 'security' },
   { id: 'AUTH-JWT-BOOT-01', file: '90-jwt-secrets.test.mjs', kind: 'security' },
   { id: 'AUTH-JWT-DEFAULT-FORGE-01', file: '90-jwt-secrets.test.mjs', kind: 'security' },
   { id: 'AUTH-CFG-MISSING-DIGEST-01', file: '90-jwt-secrets.test.mjs', kind: 'security' },

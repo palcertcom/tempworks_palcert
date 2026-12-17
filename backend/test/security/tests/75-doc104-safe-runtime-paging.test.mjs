@@ -1,5 +1,5 @@
-// Doc 104 step 4 (RP-D5, RP-D6, RP-D7, approved 2026-12-17): the tenant-safe
-// report runtime (`TENANT_SAFE_REPORTS_ENABLED`, off by default).
+// Doc 104 step 4 (RP-D5, RP-D6, RP-D7) and RP-D9 (a), approved 2026-12-17:
+// the tenant-safe report runtime (`TENANT_SAFE_REPORTS_ENABLED`, off by default).
 //
 //   RP-D5  the composer orders by the report's saved sort keys (they used to be
 //          dropped), else the source's default sort, else the legacy engine's
@@ -12,6 +12,11 @@
 //          (it used to come back as ungrouped rows).
 //   RP-D7  the unwired TenantSafeReportsService builds its statement with the
 //          same composer (it used to build its own, with no row key).
+//   RP-D9  a stored report filter (fieldName / operator / value / value2 /
+//          valueType) is read as the legacy engine reads it, and selects the
+//          same rows; a filter it cannot apply is refused with a 400
+//          (unknown field, unsupported operator, invalid value), never
+//          dropped and never a 500 (finding RP-8).
 //
 // The security suite's server refuses to start with the safe-runtime flag set
 // (lib/server.mjs), so these tests drive the compiled services in-process with
@@ -42,7 +47,10 @@ const dist = (p) => import(pathToFileURL(join(DIST_DIR, 'src', p)).href);
 
 before(async () => {
   for (let i = 1; i <= N_A; i++) {
-    S.emp.push(await employee(`RPS104-E${i}`, { tenant: 'A', agency: 'AG_A1', firstName: `F${i}`, lastName: MARK, extra: { createdAt: TIE } }));
+    // Filter fixtures (RP-D9): years of experience i, date of birth 1980-01-0i,
+    // a license category for E1..E3 only.
+    S.emp.push(await employee(`RPS104-E${i}`, { tenant: 'A', agency: 'AG_A1', firstName: `F${i}`, lastName: MARK,
+      extra: { createdAt: TIE, yearsExperience: i, dateOfBirth: new Date(`1980-01-0${i}T00:00:00.000Z`), licenseCategory: i <= 3 ? 'Rps104-L' : null } }));
   }
   S.extra.push(await employee('RPS104-EB', { tenant: 'B', agency: 'AG_B1', firstName: 'FB', lastName: MARK, extra: { createdAt: TIE } }));
   S.extra.push(await employee('RPS104-EDEL', { tenant: 'A', agency: 'AG_A1', firstName: 'FD', lastName: MARK, deleted: true, extra: { createdAt: TIE } }));
@@ -121,10 +129,11 @@ const dupes = (xs) => xs.filter((x, i) => xs.indexOf(x) !== i);
 const sameSet = (xs, ys) => xs.length === ys.length && [...xs].sort().join() === [...ys].sort().join();
 const sorted = (xs, dir) => [...xs].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0) * (dir === 'DESC' ? -1 : 1));
 
-// The stored-report filter format (fieldName/operator) is not mapped by the
-// safe adapter (doc 104 §16, finding RP-8, not part of step 4), so the report
-// objects here carry the composer's own filter format.
-const BY_MARK = [{ field: 'lastName', op: '=', value: MARK }];
+// Report objects carry filters in the stored format (report_filters / the
+// save and preview DTO), as the adapter receives them. The composer and the
+// unwired service take the composer's own format (BY_MARK_SAFE).
+const BY_MARK = [{ fieldName: 'lastName', operator: 'eq', value: MARK, valueType: 'string' }];
+const BY_MARK_SAFE = [{ field: 'lastName', op: '=', value: MARK }];
 const EMP = (sorting) => ({ dataSource: 'employees', columns: [{ columnName: 'id' }, { columnName: 'firstName' }, { columnName: 'lastName' }], filters: BY_MARK, sorting });
 
 // ── RP-D5 ────────────────────────────────────────────────────────────────────
@@ -173,7 +182,7 @@ secTest('D104-RPD5-SAFE-EDIT-BETWEEN-PAGES-01', { area: 'reports', sec: ['DOC104
 });
 
 secTest('D104-RPD5-SAFE-JOIN-TOTAL-01', { area: 'reports', sec: ['DOC104-RP-D5'], title: 'safe runtime, one-to-many source (employees_documents): total = parent/child rows, primaryTotal = parents, every page size 1..5 reaches every pair exactly once' }, async () => {
-  const report = { dataSource: 'employees_documents', columns: [{ columnName: 'empId' }, { columnName: 'docName' }], filters: [{ field: 'empLastName', op: '=', value: MARK }], sorting: [] };
+  const report = { dataSource: 'employees_documents', columns: [{ columnName: 'empId' }, { columnName: 'docName' }], filters: [{ fieldName: 'empLastName', operator: 'eq', value: MARK, valueType: 'string' }], sorting: [] };
   const keyOf = (r) => (r.docName ? r.docName : `${r.empId}/-`);
   const docNames = [];
   for (const [emp, n] of [[1, 3], [2, 3], [3, 1]]) for (let k = 1; k <= n; k++) docNames.push(`P2DOC RPS104-D${emp}-${k}`);
@@ -261,20 +270,97 @@ secTest('D104-RPD7-SERVICE-DELEGATES-01', { area: 'reports', sec: ['DOC104-RP-D7
   // 1. Default order, paged by offset.
   const keys = [];
   for (let offset = 0; offset < N_A; offset += 4) {
-    const r = await runReport({ source: 'employees', columns: ['id', 'firstName'], filters: BY_MARK, limit: 4, offset });
+    const r = await runReport({ source: 'employees', columns: ['id', 'firstName'], filters: BY_MARK_SAFE, limit: 4, offset });
     violation('TOTAL', r.total === N_A, `offset ${offset}: total ${r.total}`);
     keys.push(...r.rows.map((x) => x.id));
-    const want = M.compose({ def: M.SOURCES.employees.def, columns: ['id', 'firstName'], filters: BY_MARK, sorts: [], limit: 4, offset }, ctx);
+    const want = M.compose({ def: M.SOURCES.employees.def, columns: ['id', 'firstName'], filters: BY_MARK_SAFE, sorts: [], limit: 4, offset }, ctx);
     violation('ONE_BUILDER', seen.at(-1).sql === want.sql && seen.at(-1).countSql === want.countSql, `offset ${offset}: service SQL differs from the composer\n${seen.at(-1).sql}\n${want.sql}`);
   }
   violation('NO_REPEAT_NO_SKIP', dupes(keys).length === 0 && keys.join() === sorted(S.emp, 'DESC').join(), `offset paging: ${keys.join(',')}`);
 
   // 2. Caller order, lower case directions as the service accepts them.
-  const r2 = await runReport({ source: 'employees', columns: ['id', 'firstName'], filters: BY_MARK, orderBy: [{ field: 'firstName', direction: 'desc' }], limit: 20 });
+  const r2 = await runReport({ source: 'employees', columns: ['id', 'firstName'], filters: BY_MARK_SAFE, orderBy: [{ field: 'firstName', direction: 'desc' }], limit: 20 });
   violation('ORDER_BY_PASSED', r2.rows.map((x) => x.firstName).join() === sorted(r2.rows.map((x) => x.firstName), 'DESC').join() && / ORDER BY "e"."firstName" DESC, "e"."id" DESC LIMIT /.test(seen.at(-1).sql), `orderBy: ${seen.at(-1).sql}`);
 
   // 3. A two-join source renders the structured joins and the full row key.
   await runReport({ source: 'employees_documents_type', columns: [], filters: [{ field: 'empLastName', op: '=', value: MARK }], limit: 50 });
   const last = seen.at(-1).sql;
   violation('ROW_KEY_ALL_JOINS', /"e"\."id" (ASC|DESC), "d"\."id" \1, "dt"\."id" \1 LIMIT /.test(last), `employees_documents_type: ${last.slice(last.indexOf(' ORDER BY'))}`);
+});
+
+// ── RP-D9 ────────────────────────────────────────────────────────────────────
+
+const FLAGS_OFF = { tenantSafeReportsEnabled: () => false, tenantContextRequiredForSafeReports: () => true };
+/** The legacy engine, in-process, for the same report object (the reference the safe runtime must match). */
+async function runLegacy(report) {
+  const calls = [];
+  const recording = new Proxy(prisma, {
+    get(target, prop) {
+      if (prop === '$queryRaw') return (...a) => { calls.push('tagged'); return target.$queryRaw(...a); };
+      if (prop === '$queryRawUnsafe') return (...a) => { calls.push('unsafe'); return target.$queryRawUnsafe(...a); };
+      const v = Reflect.get(target, prop);
+      return typeof v === 'function' ? v.bind(target) : v;
+    },
+  });
+  const out = await new M.ReportsService(recording, FLAGS_OFF).executeReport(report, { page: 1, limit: 100 }, { id: ids.U_A_SYSADMIN, tenantId: ids.T_A });
+  violation('LEGACY_ENGINE_USED', calls.length > 0 && calls.every((c) => c === 'tagged'), `reference run did not use the legacy engine (${calls.join(',')})`);
+  return out;
+}
+const E = (...ns) => ns.map((n) => S.emp[n - 1]);
+const F = (fieldName, operator, value, valueType = 'string', value2) => ({ fieldName, operator, value, valueType, ...(value2 !== undefined ? { value2 } : {}) });
+
+secTest('D104-RPD9-SAFE-STORED-FILTERS-01', { area: 'reports', sec: ['DOC104-RP-D9'], title: 'safe runtime reads stored report filters (a 500 before): every legacy operator over text, number, date and enum fields selects exactly the rows the legacy engine selects for the same report' }, async () => {
+  const cases = [
+    ['eq', [F('firstName', 'eq', 'F3')], E(3)],
+    ['ne', [F('firstName', 'ne', 'F3')], E(1, 2, 4, 5, 6, 7, 8, 9)],
+    ['gt', [F('firstName', 'gt', 'F7')], E(8, 9)],
+    ['gte', [F('firstName', 'gte', 'F7')], E(7, 8, 9)],
+    ['lt', [F('firstName', 'lt', 'F3')], E(1, 2)],
+    ['lte', [F('firstName', 'lte', 'F3')], E(1, 2, 3)],
+    ['like (substring)', [F('firstName', 'like', '5')], E(5)],
+    ['like (case-insensitive)', [F('firstName', 'like', 'f')], E(1, 2, 3, 4, 5, 6, 7, 8, 9)],
+    ['in (trimmed list)', [F('firstName', 'in', 'F1, F4 ,F9')], E(1, 4, 9)],
+    ['between', [F('firstName', 'between', 'F2', 'string', 'F4')], E(2, 3, 4)],
+    ['is_null', [F('licenseCategory', 'is_null', '')], E(4, 5, 6, 7, 8, 9)],
+    ['is_not_null', [F('licenseCategory', 'is_not_null', '')], E(1, 2, 3)],
+    ['number gt', [F('yearsExperience', 'gt', '5', 'number')], E(6, 7, 8, 9)],
+    ['number between', [F('yearsExperience', 'between', '2', 'number', '4')], E(2, 3, 4)],
+    ['number in', [F('yearsExperience', 'in', '1,9', 'number')], E(1, 9)],
+    ['date gte', [F('dateOfBirth', 'gte', '1980-01-05', 'date')], E(5, 6, 7, 8, 9)],
+    ['date between', [F('dateOfBirth', 'between', '1980-01-02', 'date', '1980-01-03')], E(2, 3)],
+    ['enum eq', [F('status', 'eq', 'ACTIVE')], E(1, 2, 3, 4, 5, 6, 7, 8, 9)],
+    ['two filters (AND)', [F('yearsExperience', 'gte', '3', 'number'), F('licenseCategory', 'is_not_null', '')], E(3)],
+  ];
+  for (const [what, filters, want] of cases) {
+    const report = { dataSource: 'employees', columns: [{ columnName: 'id' }], filters: [...BY_MARK, ...filters], sorting: [] };
+    const safe = await runSafe(report, 1, 100);
+    const legacy = await runLegacy(report);
+    const got = safe.rows.map((r) => r.id); const ref = legacy.rows.map((r) => r.id);
+    violation('FILTER_APPLIED', sameSet(got, want) && safe.total === want.length, `${what}: safe runtime returned ${got.length} rows (total ${safe.total}), expected ${want.length}`);
+    violation('LEGACY_PARITY', sameSet(got, ref), `${what}: safe ${got.length} rows, legacy ${ref.length} rows`);
+  }
+});
+
+secTest('D104-RPD9-SAFE-FILTER-REFUSED-01', { area: 'reports', sec: ['DOC104-RP-D9'], title: 'safe runtime: a stored filter it cannot apply (unknown field, unsupported operator, unparseable number or date, between without value2, a value the composer guard refuses) is a localized 400 with no SQL run, never a 500 and never dropped' }, async () => {
+  const cases = [
+    ['unknown field', F('noSuchField', 'eq', 'x'), 'REPORT.FILTER_FIELD_UNKNOWN', { field: 'noSuchField' }],
+    ['unsupported operator', F('firstName', 'regex', 'F.*'), 'REPORT.FILTER_OPERATOR_UNSUPPORTED', { field: 'firstName', operator: 'regex' }],
+    ['missing operator', { fieldName: 'firstName', value: 'F1', valueType: 'string' }, 'REPORT.FILTER_OPERATOR_UNSUPPORTED', { field: 'firstName' }],
+    ['number that does not parse', F('yearsExperience', 'gt', 'abc', 'number'), 'REPORT.FILTER_VALUE_INVALID', { field: 'yearsExperience' }],
+    ['empty number', F('yearsExperience', 'eq', '', 'number'), 'REPORT.FILTER_VALUE_INVALID', { field: 'yearsExperience' }],
+    ['date that does not parse', F('dateOfBirth', 'gte', 'not-a-date', 'date'), 'REPORT.FILTER_VALUE_INVALID', { field: 'dateOfBirth' }],
+    ['between without value2', F('firstName', 'between', 'F1'), 'REPORT.FILTER_VALUE_INVALID', { field: 'firstName' }],
+    ['value refused by the composer guard', F('firstName', 'eq', 'F1 /* x */'), 'REPORT.FILTER_VALUE_INVALID', { field: 'firstName' }],
+    ['in-list value refused by the guard', F('firstName', 'in', "F1,x; DROP TABLE employees"), 'REPORT.FILTER_VALUE_INVALID', { field: 'firstName' }],
+  ];
+  for (const [what, filter, code, params] of cases) {
+    const { svc, calls } = safeService();
+    let err;
+    try { await inTenantA(() => svc.executeReport({ dataSource: 'employees', columns: [{ columnName: 'id' }], filters: [...BY_MARK, filter], sorting: [] }, { page: 1, limit: 10 }, { id: ids.U_A_SYSADMIN, tenantId: ids.T_A })); } catch (e) { err = e; }
+    violation('REFUSED_400', err?.getStatus?.() === 400, `${what}: ${err ? `${err.getStatus?.() ? `HTTP ${err.getStatus()}` : 'no HTTP status (a 500)'} ${err.message}` : 'ran without error (the filter was dropped)'}`);
+    const body = err?.getResponse?.() ?? {};
+    violation('CODE', body.code === code, `${what}: code ${body.code}, expected ${code}`);
+    violation('PARAMS', Object.entries(params).every(([k, v]) => body.params?.[k] === v), `${what}: params ${JSON.stringify(body.params)}`);
+    violation('NO_SQL', calls.length === 0, `${what}: ${calls.length} statement(s) ran before the refusal`);
+  }
 });

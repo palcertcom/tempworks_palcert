@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Design for product-owner review. **Step 1 (RP-D1, RP-D2) and step 2 (RP-D3) approved 2026-12-17 and implemented (§12, §13). Step 3 (RP-D4) approved the same day: the truncation marker is implemented (§14); the export cap stayed unchanged because option (b) failed its measurement (§14.1). RP-D4b (the cap per format) decided the same day: Excel and PDF 10,000 rows, Word 1,000, implemented (§15). Step 4 (RP-D5, RP-D6 (a), RP-D7 (a), the safe runtime) approved the same day and implemented (§16).** RP-D8 remains open. Step 4 found RP-8: the safe runtime cannot read a stored report filter, so its flag must stay off (decision RP-D9, §16). No step changes a schema, migration or index. |
+| Status | Design for product-owner review. **Step 1 (RP-D1, RP-D2) and step 2 (RP-D3) approved 2026-12-17 and implemented (§12, §13). Step 3 (RP-D4) approved the same day: the truncation marker is implemented (§14); the export cap stayed unchanged because option (b) failed its measurement (§14.1). RP-D4b (the cap per format) decided the same day: Excel and PDF 10,000 rows, Word 1,000, implemented (§15). Step 4 (RP-D5, RP-D6 (a), RP-D7 (a), the safe runtime) approved the same day and implemented (§16). Step 4 found RP-8: the safe runtime could not read a stored report filter (§16.5). RP-D9 (a), the fix, was approved the same day and is implemented (§17).** RP-D8 remains open. The safe runtime's flag stays off until a parity review of both engines (§17.5). No step changes a schema, migration or index. |
 | Requested | "Draft pager design", 2026-12-17, after `3a01a22` left the three report-engine pagers unchanged (`103` §18, `100` §18 item 9). |
 | Code reviewed at | `3a01a22` |
 | Database policy | Every proposal is a change to the SQL the application sends: ORDER BY, the count query and request validation. Nothing touches a database object or a stored report definition (DB-01 … DB-07, §7). |
@@ -269,7 +269,7 @@ No new index is needed (§8).
 | RP-D6 | Safe runtime with grouped or aggregated reports (§5.6 item 6) | **(a) approved 2026-12-17, implemented (§16)** |
 | RP-D7 | Unwired `TenantSafeReportsService` (§5.7) | **(a) approved 2026-12-17, implemented (§16)** |
 | RP-D8 | Count and rows in one snapshot (§5.8) | Include |
-| RP-D9 | Safe runtime: read the stored filter format (finding RP-8, §16.5) | (a) map the stored format in the adapter |
+| RP-D9 | Safe runtime: read the stored filter format (finding RP-8, §16.5) | **(a) approved 2026-12-17, implemented (§17)** |
 
 **Suggested implementation order,** each part approvable on its own:
 
@@ -664,9 +664,9 @@ What the tests saw:
 - `primaryTotal` is now returned.
 - A grouped or summary report gets a clear 400 message instead of ungrouped rows.
 
-### 16.5 Finding RP-8: the safe runtime cannot read a stored filter (not changed)
+### 16.5 Finding RP-8: the safe runtime cannot read a stored filter (fixed by RP-D9, §17)
 
-While building the step 4 tests I found a defect that step 4 does not cover.
+While building the step 4 tests I found a defect that step 4 does not cover. **Fixed:** RP-D9 (a) was approved the same day and is implemented in §17. The text below is the finding as it was recorded.
 
 **The defect.** Stored report filters have the shape `fieldName` / `operator` (`eq`, `like`, `in`, `between`, …) / `value` / `value2` / `valueType` (`report_filters`). The adapter maps them as `field: f.columnName ?? f.field` and `op: f.operator ?? f.op ?? '='`.
 
@@ -693,3 +693,112 @@ So for a stored filter the field is `undefined`, and the composer throws `unknow
 - **(b)** Leave it, and record that the flag must not be enabled.
 
 Before the flag is enabled anywhere, a parity review of both engines over every source and filter would also be worth doing. One difference is already known: the safe `agencies` source has no `contactPerson` field. That is outside this step and is not changed.
+
+## 17. RP-D9 implementation: the safe runtime reads stored report filters
+
+Approved by the product owner on 2026-12-17 ("Fix safe filters"), option (a) of §16.5. This fixes finding RP-8.
+
+The safe runtime still runs only with `TENANT_SAFE_REPORTS_ENABLED=true`, which is off by default and in production. Nothing a user can see changes with this step.
+
+### 17.1 Change
+
+**New module** `backend/src/reports/safe-report-filters.ts`. Its `safeFiltersOf` reads a stored filter (`fieldName`, `operator`, `value`, `value2`, `valueType`) the way the legacy engine reads it, and returns the composer's format (`field`, `op`, `value` or `values`). It is pure: no database access.
+
+| Stored operator | Composer | Value |
+|---|---|---|
+| `eq` `ne` `gt` `gte` `lt` `lte` | `=` `!=` `>` `>=` `<` `<=` | `value`, cast by `valueType` |
+| `like` | `ILIKE` | `%value%` |
+| `in` | `IN` | `value` split on `,`, each trimmed and cast |
+| `between` | `BETWEEN` | `value` and `value2`, each cast |
+| `is_null`, `is_not_null` | `IS NULL`, `IS NOT NULL` | none |
+
+The cast is the legacy engine's (`castValue`): `number` with `Number`, `boolean` as `=== 'true'`, `date` with `new Date`, otherwise text.
+
+**The adapter** (`executeReportTenantSafe` in `reports.service.ts`) now calls `safeFiltersOf(report.filters, def.fields)`. It used to read `columnName`/`field` and pass the operator through unchanged, so every stored filter failed (§16.5).
+
+**Refusals.** A filter the safe runtime cannot apply refuses the whole report with a 400, before any SQL runs. It is never dropped, because dropping a filter would widen the result. Each code is localized in all six error catalogs.
+
+| Code | When | Params |
+|---|---|---|
+| `REPORT.FILTER_FIELD_UNKNOWN` | The source has no such field, or the field is empty | `field` |
+| `REPORT.FILTER_OPERATOR_UNSUPPORTED` | The operator is not in the table above, or is missing | `field`, `operator` |
+| `REPORT.FILTER_VALUE_INVALID` | A `number` or `date` value that is blank or does not parse; `between` without `value2`; or a value the composer's SQL guard (`looksLikeUnsafeSql`) would refuse | `field` |
+
+The composer's own checks stay in place behind this: the field allow-list, the operator allow-list, the value guard and bound parameters. Before this step the guard's refusal was a plain `Error`, so it surfaced as a 500; the adapter now checks first and returns the 400.
+
+**Unchanged:**
+- The legacy engine and how it reads filters.
+- The composer, the tenant term, the REV-045 consistency terms and the F-4 orphan exclusion.
+- The source registry, the caps and the flag defaults.
+- No schema, migration, index or stored-report change.
+
+### 17.2 Where the safe runtime now differs from the legacy engine
+
+For the filters both engines can apply, they select the same rows; the tests in §17.3 compare them directly. Where the legacy engine cannot apply a filter, it skips the filter silently or lets the database decide. The safe runtime refuses instead:
+
+| Stored filter | Legacy engine | Safe runtime |
+|---|---|---|
+| Field the source does not know | Filter skipped: the report shows more rows | 400 `FILTER_FIELD_UNKNOWN` |
+| Operator not in the list | Filter skipped | 400 `FILTER_OPERATOR_UNSUPPORTED` |
+| `between` without `value2` | Filter skipped | 400 `FILTER_VALUE_INVALID` |
+| `number` value that does not parse | `NaN` is sent to the database. For `gt` the report returns no rows (NC-77 showed this) | 400 `FILTER_VALUE_INVALID` |
+| `date` value that does not parse | An invalid `Date` is passed to the query; it cannot be serialized, so the run fails (not covered by a test) | 400 `FILTER_VALUE_INVALID` |
+| Value with SQL comment or statement markers | Bound as a parameter and run | 400 `FILTER_VALUE_INVALID` (the composer's guard) |
+
+These are deliberate: they are failures that would otherwise give a wrong or wider result without saying so. A stored report that the legacy engine runs with a skipped filter will get a 400 once the flag is on. The parity review (§17.5) should count how many stored reports that affects.
+
+**Probe.** The probe from §16.5 was rerun on this build (`evidence/report-paging/safe-filter-format-result.txt`, before and after):
+- A stored `eq` filter now produces `"e"."lastName" = $2`, and a stored `like` filter `"e"."lastName" ILIKE $2`.
+- The composer's own format (`field`/`op`), which a stored report never has, now gets a 400 `FILTER_FIELD_UNKNOWN`: it has no `fieldName`.
+
+### 17.3 Tests
+
+These are in `75-doc104-safe-runtime-paging`, now 9 tests (manifest 887). They run in-process, as in §16.2.
+
+The step 4 tests now use the stored filter format too, so the paging, sort and join tests also run through `safeFiltersOf`. The RP-D7 test keeps the composer's format, because the unwired service takes that format.
+
+The data gains, per employee `E1` … `E9`:
+- `yearsExperience` = i;
+- `dateOfBirth` = 1980-01-0i;
+- `licenseCategory` set for i ≤ 3, null otherwise.
+
+| Test | Asserts |
+|---|---|
+| `D104-RPD9-SAFE-STORED-FILTERS-01` | 19 stored filters: `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `like` (substring and case-insensitive), `in` (with spaces around the values), `between`, `is_null`, `is_not_null`; number `gt`/`between`/`in`; date `gte`/`between`; the enum `status` with `eq`; and two filters together. Each case must select exactly the expected employees. It must also select exactly what the legacy engine selects for the same report, run in-process with the flag off (only legacy tagged queries ran). |
+| `D104-RPD9-SAFE-FILTER-REFUSED-01` | 9 filters the safe runtime cannot apply: unknown field, unsupported operator, missing operator, a number that does not parse, an empty number, a date that does not parse, `between` without `value2`, `/* */` in a value, `; DROP TABLE` in an `in` list. Each is a 400 with the expected code and params, and no SQL statement ran. |
+
+### 17.4 Negative controls
+
+Each control mutates a disposable copy of the build (`evidence/report-paging/rpd9-negative-controls-result.txt`):
+
+| Control | Mutation | Expected to fail |
+|---|---|---|
+| NC-72 | The adapter drops every stored filter | `…STORED-FILTERS-01`, `…FILTER-REFUSED-01` |
+| NC-73 | `ne` maps to `=` | `…STORED-FILTERS-01` |
+| NC-74 | The `like` value is no longer wrapped in `%` | `…STORED-FILTERS-01` |
+| NC-75 | The adapter no longer checks the value before the composer | `…FILTER-REFUSED-01` |
+| NC-76 | The unknown-field refusal is removed | `…FILTER-REFUSED-01` |
+| NC-77 | The number parse check is removed | `…FILTER-REFUSED-01` |
+
+Results:
+- All 6 controls are **CAUGHT** as assertion failures.
+- The unmutated build passed 9/9, and the authoritative `dist` was unchanged.
+
+What the tests saw:
+
+| Control | Observation |
+|---|---|
+| NC-72 | `eq` returned all 18 tenant-A employees instead of 1, and an unknown field ran without error. The step 4 paging tests failed too, because their filter is now in the stored format. |
+| NC-73 | `ne` returned 1 row instead of 8. |
+| NC-74 | `like '5'` returned no rows instead of 1. |
+| NC-75 | A value with `/* */` reached the composer's guard, which threw a plain `Error`: a 500 instead of a 400. |
+| NC-76 | An unknown field reached the composer, which threw `unknown field`: a 500 instead of a 400. |
+| NC-77 | `gt 'abc'` on a number ran with `NaN` and no error. That is the legacy behaviour, and it returns a wrong result without saying so. |
+
+### 17.5 What remains
+
+- **RP-D8** (count and rows in one snapshot) is open.
+- **The flag stays off.** Before `TENANT_SAFE_REPORTS_ENABLED` is enabled anywhere, a parity review of both engines over every source, field and stored report is still recommended:
+  - Known so far: the safe `agencies` source has no `contactPerson` field.
+  - The stored reports that the stricter filter rules in §17.2 would refuse.
+  - Enabling the flag is a separate decision; no step here enables it.

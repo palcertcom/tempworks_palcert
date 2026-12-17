@@ -1,4 +1,11 @@
-stored format (fieldName/operator eq): Error (no HTTP status: surfaces as 500): unknown field: undefined
-stored format (fieldName/operator like): Error (no HTTP status: surfaces as 500): unknown field: undefined
-composer format (field/op =): ran; 2 statement(s); lastName filter in WHERE: "e"."lastName" = $2
-no filter: ran; 2 statement(s); lastName filter in WHERE: none
+Before RP-D9 (build of 7df0533):
+  stored format (fieldName/operator eq): Error (no HTTP status: surfaces as 500): unknown field: undefined
+  stored format (fieldName/operator like): Error (no HTTP status: surfaces as 500): unknown field: undefined
+  composer format (field/op =): ran; 2 statement(s); lastName filter in WHERE: "e"."lastName" = $2
+  no filter: ran; 2 statement(s); lastName filter in WHERE: none
+
+After RP-D9 (a) (this change):
+  stored format (fieldName/operator eq): ran; 2 statement(s); lastName filter in WHERE: "e"."lastName" = $2
+  stored format (fieldName/operator like): ran; 2 statement(s); lastName filter in WHERE: "e"."lastName" ILIKE $2
+  composer format (field/op =): BadRequestException HTTP 400: The filter field "" is not available for this data source.
+  no filter: ran; 2 statement(s); lastName filter in WHERE: none

@@ -354,7 +354,10 @@
     "GROUPING_INVALID": "In a grouped or summary report every column must be grouped or aggregated. Change the column \"{{column}}\".",
     "SORT_NOT_GROUPED": "A grouped or summary report can only be sorted by a grouped or aggregated column. Change the sort on \"{{column}}\".",
     "AGGREGATION_INVALID": "The column \"{{column}}\" has an aggregation that is not supported.",
-    "TENANT_SAFE_GROUPING_UNSUPPORTED": "Grouped and summary reports cannot be run in this mode. Remove the grouping and aggregation, or ask an administrator."
+    "TENANT_SAFE_GROUPING_UNSUPPORTED": "Grouped and summary reports cannot be run in this mode. Remove the grouping and aggregation, or ask an administrator.",
+    "FILTER_FIELD_UNKNOWN": "The filter field \"{{field}}\" is not available for this data source. Remove or change the filter.",
+    "FILTER_OPERATOR_UNSUPPORTED": "The filter on \"{{field}}\" uses an operator that is not supported. Change the filter.",
+    "FILTER_VALUE_INVALID": "The filter on \"{{field}}\" has an invalid value. Change the filter."
   },
   "procurement": {
     "OWNER_TYPE_INVALID": "Procurement can only be tracked for a candidate or an employee.",

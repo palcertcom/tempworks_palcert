@@ -697,6 +697,55 @@ export const CONTROLS = [
     files: ['75-doc104-safe-runtime-paging.test.mjs'],
     expect: ['D104-RPD5-SAFE-SAVED-SORTS-01', 'D104-RPD5-COMPOSER-ALL-SOURCES-01'],
   },
+  // Doc 104 RP-D9 (a): the safe runtime reads stored report filters.
+  {
+    id: 'NC-72', priority: "safe runtime stored filters",
+    gate: "a stored report filter selects the same rows in the safe runtime as in the legacy engine (doc 104 RP-D9)",
+    mutation: "the adapter drops every stored filter",
+    edits: [{ file: 'reports/reports.service.js', find: "const filters = safeFiltersOf(report.filters ?? [], m.def.fields);", replace: "const filters = [];" }],
+    files: ['75-doc104-safe-runtime-paging.test.mjs'],
+    expect: ['D104-RPD9-SAFE-STORED-FILTERS-01', 'D104-RPD9-SAFE-FILTER-REFUSED-01'],
+  },
+  {
+    id: 'NC-73', priority: "safe filter operator map",
+    gate: "each legacy operator maps to its SQL operator (doc 104 RP-D9)",
+    mutation: "ne maps to = instead of !=",
+    edits: [{ file: 'reports/safe-report-filters.js', find: "eq: '=', ne: '!=',", replace: "eq: '=', ne: '='," }],
+    files: ['75-doc104-safe-runtime-paging.test.mjs'],
+    expect: ['D104-RPD9-SAFE-STORED-FILTERS-01'],
+  },
+  {
+    id: 'NC-74', priority: "safe filter like",
+    gate: "like is a case-insensitive substring match, %value% (doc 104 RP-D9)",
+    mutation: "the value is no longer wrapped in %",
+    edits: [{ file: 'reports/safe-report-filters.js', find: "return { field, op, value: `%${text}%` };", replace: "return { field, op, value: text };" }],
+    files: ['75-doc104-safe-runtime-paging.test.mjs'],
+    expect: ['D104-RPD9-SAFE-STORED-FILTERS-01'],
+  },
+  {
+    id: 'NC-75', priority: "safe filter value guard",
+    gate: "a value the composer guard refuses is a 400, not a 500 (doc 104 RP-D9)",
+    mutation: "the adapter no longer checks the value before the composer",
+    edits: [{ file: 'reports/safe-report-filters.js', find: "    if (typeof out === 'string' && (0, sql_guards_1.looksLikeUnsafeSql)(out))\n        throw invalidValue(field);\n", replace: "" }],
+    files: ['75-doc104-safe-runtime-paging.test.mjs'],
+    expect: ['D104-RPD9-SAFE-FILTER-REFUSED-01'],
+  },
+  {
+    id: 'NC-76', priority: "safe filter unknown field",
+    gate: "a filter on a field the source does not have is a 400, not a 500 (doc 104 RP-D9)",
+    mutation: "the unknown-field refusal is removed",
+    edits: [{ file: 'reports/safe-report-filters.js', find: "if (!field || !Object.prototype.hasOwnProperty.call(fields, field)) {", replace: "if (false) {" }],
+    files: ['75-doc104-safe-runtime-paging.test.mjs'],
+    expect: ['D104-RPD9-SAFE-FILTER-REFUSED-01'],
+  },
+  {
+    id: 'NC-77', priority: "safe filter number parse",
+    gate: "a number that does not parse is a 400, not a 500 (doc 104 RP-D9)",
+    mutation: "the number parse check is removed",
+    edits: [{ file: 'reports/safe-report-filters.js', find: "if (text.trim() === '' || !Number.isFinite(out))\n            throw invalidValue(field);", replace: "if (false)\n            throw invalidValue(field);" }],
+    files: ['75-doc104-safe-runtime-paging.test.mjs'],
+    expect: ['D104-RPD9-SAFE-FILTER-REFUSED-01'],
+  },
 ];
 
 const summarize = (res) => {
