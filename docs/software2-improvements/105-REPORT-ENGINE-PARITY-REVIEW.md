@@ -1,0 +1,235 @@
+# 105 — Report engine parity review: tenant-safe runtime vs legacy engine
+
+| | |
+|---|---|
+| Status | Review for product-owner decision. **No engine behaviour was changed.** The flag `TENANT_SAFE_REPORTS_ENABLED` stays off. Each finding below needs a decision (§5) before it is fixed. |
+| Requested | "Start parity review", 2026-12-17: the review recommended by `104` §17.5 before the safe runtime is enabled anywhere. |
+| Code reviewed at | `4738f2e` (doc 104 RP-D8) |
+| Database policy | A review only. It reads code and runs both engines on the synthetic fixture. No schema, migration, stored report or production data is touched (DB-01 … DB-07). The options in §5 are all application code. Where an option would need data changes (the BD-09 backfill), it is marked as excluded by the additive-only policy. |
+| Evidence | `evidence/report-parity/`: `registry-diff.cjs` and its output `registry-diff-result.txt` (static comparison of the two source registries); `engine-differential-result.txt` (test 77 on a fresh fixture); `nc83-negative-control-result.txt`. Synthetic data only. |
+
+## 1. Summary
+
+The two engines agree on what matters most:
+- Both keep every report inside the caller's tenant. Test 77 runs all 24 READY sources in both engines and finds no row of another tenant. NC-83 shows the check catches a legacy engine without its tenant predicate.
+- They expose the same 24 sources with the same joins.
+- Every field of the safe registry exists in the legacy registry.
+
+They differ in eight places. Three of them change **which rows** a user sees, and must be decided before the flag is enabled:
+
+| ID | Finding | Severity | Effect if the flag were enabled today |
+|---|---|---|---|
+| PR-01 | The safe `agencies` source does not exclude soft-deleted agencies | High | Deleted agencies reappear in agency reports |
+| PR-02 | Rows whose stored `tenantId` is NULL are hidden by the safe runtime, primary and joined | High | Historical rows disappear from reports; under the additive-only policy they can never be stamped by a release |
+| PR-03 | The safe runtime restricts every user with an agency to that agency's rows, on 14 sources | High | Reports shrink, for platform users too; differs from both the legacy reports and the list pages |
+| PR-04 | A stored column the safe registry does not know fails with HTTP 500 | Medium | Stored `agencies` reports with `contactPerson` fail |
+| PR-05 | Column headings come from the registry, not from the report | Medium | Custom headings are lost on screen and in every export |
+| PR-06 | Column types differ (`uuid`/`string`, `decimal`/`number`) | Low | None visible today: the screen formats only `date` specially |
+| PR-07 | `employees_documents` has a safe-only default sort | Low | Unsorted reports of that source come back in another order |
+| PR-08 | `agencies` and `compliance_alerts` default columns and one `hideByDefault` differ | Low | None: the report builder reads the legacy registry |
+
+Two differences were already known and are decided (`104` §17.2, RP-D6): stricter filter validation (400 instead of a silently skipped filter) and the refusal of grouped reports in the safe runtime.
+
+## 2. Method
+
+1. **Static comparison** (`registry-diff.cjs`). The legacy registry `SOURCE_DEFS` is read from `src/reports/reports.service.ts` (it is not exported, so the script transpiles that object literal). The safe registry `TENANT_SAFE_SOURCES` is loaded from the build. For every source, the script compares structure, joins, fields, columns, types, labels, `hideByDefault`, `defaultColumns`, the safe-only restrictions and the scope.
+2. **Code reading** of both execution paths:
+   - `executeReport` and `report-tenant-scope.ts` (legacy);
+   - `executeReportTenantSafe`, `compose-sql.ts` and `where-builder.ts` (safe);
+   - the auth bridge that builds the safe runtime's `UserContext`;
+   - the list services the reports should agree with: employees, applicants, agencies and vehicles.
+3. **Behavioural differential**: new test 77, `77-doc105-engine-parity.test.mjs`. Both engines run in-process, as in tests 75 and 76, against the fixture database, with planted rows:
+   - an employee per agency of tenant A;
+   - an employee whose stored `tenantId` is NULL (its agency is in tenant A);
+   - an employee of agency A1 granted to agency A2 with `canView`;
+   - a document whose stored `tenantId` is NULL;
+   - a live and a soft-deleted agency;
+   - an employee of tenant B.
+
+   One security test checks what must hold in both engines. Eight decision probes record each difference as OBSERVED, without passing or failing.
+
+**Why the earlier equivalence run did not find these.** The Phase 2 equivalence harness (`SAAS_PHASE2_REPORTS_EQUIVALENCE_RESULTS.md`, PASS 17 of 17) compared id sets after wrapping the legacy query in the safe engine's own predicate (`tenantId = $tenant`, `deletedAt IS NULL`). It also ran without a `UserContext`. By construction it could not see PR-01, PR-02 or PR-03.
+
+## 3. What holds in both engines
+
+`D105-PARITY-SOURCES-01` (security test, PASS):
+- Every READY source runs in both engines with every field the safe registry declares.
+- The legacy engine returns all of those columns, which shows it knows every one of them.
+- No row of either engine carries the id of a tenant-B employee, applicant, agency or document.
+
+NC-83 removes the legacy engine's tenant predicate (every caller treated as cross-tenant). The test fails with `NO_CROSS_TENANT_ROW` (CAUGHT); unmutated it is green, and the authoritative build is unchanged.
+
+The safe runtime keeps its tenant scope even without its first term: the REV-045 consistency terms (`TENANT_EXPR(...) = $1`) restrict the same rows a second time. That is why NC-83 mutates the legacy side.
+
+Totals over the fixture, legacy/safe, as tenant A without a `UserContext` (from the test's notes):
+
+| Sources | Legacy/safe | Explained by |
+|---|---|---|
+| `employees` and the six joined employee sources | 13/12 (`employees_documents`, `employees_documents_type`: 38/37) | The NULL-stamped employee (PR-02) |
+| `documents`, `documents_with_type` | 36/35 | The NULL-stamped document (PR-02) |
+| `agencies` | 3/4 | The soft-deleted agency (PR-01) |
+| All other sources | Equal | — |
+
+Every difference in the totals traces back to a planted row.
+
+## 4. Findings
+
+### PR-01 — Soft-deleted agencies (High)
+
+The legacy `agencies` source excludes rows with `deletedAt` set. The safe registry sets `softDelete: false` for `agencies`, although the table has `deletedAt` (Prisma model `Agency`). Every other source has the same setting in both registries.
+
+Observed (`D105-PARITY-SOFT-DELETED-AGENCY`): legacy `["… AG-LIVE"]`; safe `["… AG-DELETED", "… AG-LIVE"]`.
+
+This looks like a registry mistake rather than a design choice. The joined source `employees_agencies` already excludes deleted agencies in both engines.
+
+### PR-02 — Rows whose stored `tenantId` is NULL (High)
+
+**Legacy** (`report-tenant-scope.ts`):
+- The primary table's tenant is `consistent(stamp, owner)`.
+- A row whose stamp disagrees with its owner is excluded. Otherwise the tenant is `COALESCE(stamp, owner)`.
+- So a NULL-stamped row counts as its owner's tenant: an employee's agency, a document's owner, a work permit's employee, and so on.
+- Joined tables are scoped the same way.
+- This is the read-time attribution recorded for BD-09 (`08`: "NULL-stamped legacy rows are attributed to their owner's tenant at read time").
+
+**Safe:**
+- The first WHERE term is `<primary>.tenantId = $1`, on the stored column only. Every tenant-aware join adds `joined.tenantId = primary.tenantId` to its ON clause.
+- A NULL-stamped primary row is therefore excluded.
+- A NULL-stamped joined row is not joined: the parent row comes back with empty columns.
+
+Observed:
+
+| Probe | Legacy | Safe |
+|---|---|---|
+| `D105-PARITY-NULL-STAMPED-ROW` | `PA1, PA2, PGRANT, PNULL` | `PNULL` missing |
+| `D105-PARITY-NULL-STAMPED-JOINED-ROW` | The document is joined | `[null]` |
+
+**Why this matters more now.** BD-09 proposed a backfill of these stamps. Under the additive-only policy, DB-02 (data preserved exactly) and DB-05 (no backfill) exclude that from any release. So NULL-stamped rows stay NULL, and the safe runtime would hide them permanently. How many exist in production is unknown (§6).
+
+### PR-03 — Agency restriction (High; an authorization decision)
+
+**Safe runtime.** The auth bridge (`auth-bridge.interceptor.ts`, active when `MULTI_TENANT_ENABLED` is on) sets `UserContext.agencyIds = [user.agencyId]` for every user that has an agency. It sets `platformAdmin` from platform authority, but the agency list does not depend on it. `where-builder.ts` then adds `<agencyColumn> IN (agencyIds)` on the 14 sources with an `agencyColumn`:
+- the seven `employees*` sources;
+- the four `applicants*` sources;
+- `vehicles`;
+- `employees_agencies`;
+- `agencies`, where the column is `ag.id`, so the source shows only the user's own agency.
+
+**Legacy reports** have no agency restriction: a report covers the whole tenant.
+
+**The list pages.** Since Phase 3.9, `agencyIsSystem` means platform authority, so every non-platform user with an agency is an "external actor" there:
+
+| List | Non-platform user of agency X sees |
+|---|---|
+| Employees (`employees.service` `listWhere`) | Agency X plus employees granted to X with `canView` |
+| Applicants (`applicants.service` `findAll`) | Agency X only |
+| Agencies (`agencies.service`) | Agency X only for the agency-bound roles (Agency Manager, Agency User); every agency of the tenant for tenant-level roles |
+| Vehicles | No agency restriction |
+| Platform users | No agency restriction in any list |
+
+Observed, employees report filtered to the planted rows (`D105-PARITY-AGENCY-SCOPE`):
+
+| Engine | Caller | Rows |
+|---|---|---|
+| Legacy | Tenant A | `PA1, PA2, PGRANT, PNULL` |
+| Safe | Agency A2 | `PA2` (the employees list shows `PA2, PGRANT`) |
+| Safe | Agency A1 | `PA1, PGRANT` |
+| Safe | No `UserContext` | `PA1, PA2, PGRANT` |
+
+The `agencies` source for an agency-A1 user (`D105-PARITY-AGENCIES-SOURCE-AGENCY-SCOPE`) returns 3 rows in legacy and 1 in safe.
+
+So the three behaviours all differ. The legacy report is wider than the lists for the same user: a tenant user of agency A1 can read agency A2's employees in a report but not in the employees list. That is a pre-existing inconsistency of the legacy engine, not something the safe runtime introduced.
+
+The safe runtime is narrower than the lists in four ways:
+- it ignores `canView` grants;
+- it restricts vehicles;
+- it restricts the agencies source for tenant-level roles;
+- it restricts platform users.
+
+By default only the tenant-level roles hold `reports:read` (System Admin, HR Manager, Compliance Officer, Recruiter, Finance, Read Only; `prisma/permissions/permission-catalog.json`). Agency Manager and Agency User do not.
+
+### PR-04 — A stored column the safe registry does not know (Medium)
+
+- **Legacy** leaves such a column out and runs the report.
+- **Safe:** the composer throws a plain `Error("unknown column: …")`, which reaches the client as HTTP 500 with no code.
+
+Observed (`D105-PARITY-COLUMN-UNKNOWN-TO-SAFE`):
+- `agencies` with `contactPerson`: legacy returns `name, contactPerson`; safe returns 500.
+- A column neither registry knows: legacy runs without it; safe returns 500.
+
+`contactPerson` is the only field missing from the safe registry (registry diff: `missingInSafe (1)`). The report builder offers it, because it reads the legacy registry. So any stored `agencies` report that includes it, including one built from that source's default columns, would fail once the flag is on.
+
+### PR-05 — Column headings (Medium)
+
+- **Legacy** returns each column's stored `displayName`, which the user can edit in the builder.
+- **Safe** returns the registry label.
+
+The screen (`ReportsDashboard.tsx`) and the Excel, PDF and Word exports (`col.label`) print that heading.
+
+Observed (`D105-PARITY-COLUMN-LABELS`): legacy `"Given name (custom)"`, safe `"First Name"`.
+
+### PR-06 — Column types (Low)
+
+The registry diff finds 25 type differences, all of two kinds:
+- id-like fields are `string` in legacy and `uuid` in safe;
+- money fields (finance amounts, job-ad salaries) are `number` in legacy and `decimal` in safe.
+
+They change only `columns[].type` in the response. The screen formats `date` specially and nothing else, and neither kind is a date. So nothing visible changes today, but a later formatter could.
+
+`D105-PARITY-EMPTY-COLUMNS`: a report with no stored columns returns the same 17 keys in both engines; only `id`'s type differs.
+
+### PR-07 — Default sort of `employees_documents` (Low)
+
+The safe source declares `defaultSort: empLastName ASC`. Legacy (and every other safe source) falls back to `createdAt DESC`, then the row key (RP-D5). A stored report of this source without sort keys would come back in another order.
+
+### PR-08 — Builder metadata (Low)
+
+`defaultColumns` differ for `agencies` and `compliance_alerts`, and `compliance_alerts.id` has `hideByDefault` only in legacy. The builder reads the legacy registry (`getDataSources`), so nothing changes for users. It only matters if the builder is ever switched to the safe registry.
+
+## 5. Decisions requested
+
+All options are application code. None touches the database.
+
+| ID | Options | Recommendation |
+|---|---|---|
+| PR-01 | (a) set `softDelete: true` on the safe `agencies` source; (b) keep | **(a)**: it matches legacy and the joined source |
+| PR-02 | (a) the safe runtime attributes NULL stamps to the owner, as legacy does. The first term becomes `(<primary>.tenantId = $1 OR <primary>.tenantId IS NULL)`; the existing consistency term `TENANT_EXPR(...) = $1` (already in every safe query) then admits a NULL-stamped row only if its owner is in the tenant. Joins get the same treatment. Never wider than legacy. (b) Keep stamp-only and accept that these rows are hidden, perhaps with a count of hidden rows like the F-4 orphan summary. (c) Keep the flag off until BD-09 is settled operationally. A backfill is not an option for a release (DB-02, DB-05). | **(a)**: the additive-only policy keeps these rows NULL, and (a) reproduces the attribution BD-09 already records |
+| PR-03 | (a) **list parity**: platform users get no agency restriction. Employees: own agency plus `canView` grants. Applicants: own agency. Agencies: tenant-wide for tenant-level roles, own agency for agency-bound roles. Vehicles: tenant-wide. (b) **Tenant-wide** for every report user (legacy behaviour, wider than the lists). (c) **Own agency only** (safe today). | A product decision, tied to BD-05. (a) is the only option where a report never shows a row the same user cannot open in the corresponding list. It would also narrow reports compared with today's legacy engine, so users would notice. |
+| PR-04 | (a) add `contactPerson` to the safe `agencies` source, and make an unknown column a 400 `REPORT.COLUMN_UNKNOWN` instead of a 500; (b) skip unknown columns silently, as legacy does; (c) keep the 500 | **(a)**: no stored report silently loses a column, and the one real case (`contactPerson`) works |
+| PR-05 | (a) the safe runtime returns the stored `displayName` when there is one, else the registry label; (b) keep registry labels | **(a)** |
+| PR-06 | (a) align the safe types to the legacy ones in the response; (b) keep; (c) align legacy to safe | **(a)** or (b): no visible effect today |
+| PR-07 | (a) drop the safe-only default sort; (b) keep it | **(a)**: same order in both engines |
+| PR-08 | No change while the builder reads the legacy registry | Record only |
+
+Enabling the flag remains a separate decision after these.
+
+## 6. What cannot be checked without production data
+
+These counts decide how much PR-02 and PR-04 matter, and how many stored reports the stricter filter rules of `104` §17.2 would refuse. They need a **separate authorization** and the read-only Phase 7B tooling (`89`). Nothing here connects to production.
+1. Rows whose stored `tenantId` is NULL, per report table (employees, applicants, documents, compliance alerts, visas, financial records, work permits, attendance, vehicles, maintenance records), and how many of them have an owner in a tenant.
+2. Stored reports by data source, and among them:
+   - reports with an `agencies` column `contactPerson`;
+   - reports with a column, filter field or operator the safe registry does not know;
+   - `between` filters without `value2`;
+   - number or date filter values that do not parse;
+   - grouped or aggregate reports (refused by RP-D6).
+3. Users with an agency and `reports:read`, by role. This sizes PR-03.
+
+## 7. Tests and negative control
+
+| Test | Kind | Result |
+|---|---|---|
+| `D105-PARITY-SOURCES-01` | Security test | PASS |
+| `D105-PARITY-SOFT-DELETED-AGENCY` | Decision probe (DOC105-PR-01) | OBSERVED |
+| `D105-PARITY-NULL-STAMPED-ROW` | Decision probe (DOC105-PR-02) | OBSERVED |
+| `D105-PARITY-NULL-STAMPED-JOINED-ROW` | Decision probe (DOC105-PR-02) | OBSERVED |
+| `D105-PARITY-AGENCY-SCOPE` | Decision probe (DOC105-PR-03) | OBSERVED |
+| `D105-PARITY-AGENCIES-SOURCE-AGENCY-SCOPE` | Decision probe (DOC105-PR-03) | OBSERVED |
+| `D105-PARITY-COLUMN-UNKNOWN-TO-SAFE` | Decision probe (DOC105-PR-04) | OBSERVED |
+| `D105-PARITY-COLUMN-LABELS` | Decision probe (DOC105-PR-05) | OBSERVED |
+| `D105-PARITY-EMPTY-COLUMNS` | Decision probe (DOC105-PR-06) | OBSERVED |
+
+**NC-83:** the legacy engine without its tenant predicate. CAUGHT by `D105-PARITY-SOURCES-01` (`NO_CROSS_TENANT_ROW`); unmutated green; build unchanged.
+
+The manifest has 898 tests: 889 plus this file's 9.
+
+When a decision in §5 is implemented, its probe becomes a security test for the decided behaviour.

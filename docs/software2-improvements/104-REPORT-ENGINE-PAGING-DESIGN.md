@@ -802,6 +802,7 @@ What the tests saw:
   - Known so far: the safe `agencies` source has no `contactPerson` field.
   - The stored reports that the stricter filter rules in §17.2 would refuse.
   - Enabling the flag is a separate decision; no step here enables it.
+  - *Done since: the parity review is `105` (2026-12-17). It found eight differences, three of which change which rows a user sees (PR-01 soft-deleted agencies, PR-02 NULL-stamped rows, PR-03 the agency restriction); each needs a decision before the flag is enabled.*
 
 ## 18. RP-D8 implementation: count and rows in one snapshot
 
@@ -889,4 +890,4 @@ Nothing, unless another request writes while a report runs. When it does:
 ### 18.5 What remains
 
 - No open decision in §10.
-- **The safe runtime's flag stays off** until the parity review of both engines (§17.5).
+- **The safe runtime's flag stays off** until the parity review of both engines (§17.5). *The review is `105`; its decisions (§5 there) are open.*

@@ -786,6 +786,14 @@ export const CONTROLS = [
     files: ['76-doc104-report-snapshot.test.mjs'],
     expect: ['D104-RPD8-ONE-SNAPSHOT-01', 'D104-RPD8-WRITE-BETWEEN-STATEMENTS-01'],
   },
+  {
+    id: 'NC-83', priority: "report engine parity: tenant scope",
+    gate: "neither report engine returns a row of another tenant, over every READY source (doc 105)",
+    mutation: "the legacy engine treats every caller as cross-tenant (no tenant predicate)",
+    edits: [{ file: 'reports/reports.service.js', find: "const reportTenant = (0, report_tenant_scope_1.reportTenantOf)(caller);", replace: "const reportTenant = null;" }],
+    files: ['77-doc105-engine-parity.test.mjs'],
+    expect: ['D105-PARITY-SOURCES-01'],
+  },
 ];
 
 const summarize = (res) => {
