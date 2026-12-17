@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Design only. For product-owner review.** No application code, schema, migration or index is changed by this document. Implementation needs a separate approval per decision in §10. |
+| Status | Design for product-owner review. **Step 1 (RP-D1, RP-D2) approved 2026-12-17 and implemented (§12).** RP-D3 … RP-D8 remain open and unimplemented. No schema, migration or index is changed by any step. |
 | Requested | "Draft pager design", 2026-12-17, after `3a01a22` left the three report-engine pagers unchanged (`103` §18, `100` §18 item 9). |
 | Code reviewed at | `3a01a22` |
 | Database policy | Every proposal is a change to the SQL the application sends: ORDER BY, the count query and request validation. Nothing touches a database object or a stored report definition (DB-01 … DB-07, §7). |
@@ -258,8 +258,8 @@ No new index is needed (§8).
 
 | Id | Decision | Recommendation |
 |---|---|---|
-| RP-D1 | Approve the total order for the legacy engine's ungrouped reports (§5.1, §5.2). | Approve |
-| RP-D2 | `total` for one-to-many sources (§5.3) | (a) `total` = rows, plus additive `primaryTotal` |
+| RP-D1 | Approve the total order for the legacy engine's ungrouped reports (§5.1, §5.2). | **Approved 2026-12-17, implemented (§12)** |
+| RP-D2 | `total` for one-to-many sources (§5.3) | **(a) approved 2026-12-17, implemented (§12)** |
 | RP-D3 | Grouped and aggregated reports: validation, sort expressions, group key, group-count total; stored invalid reports refused with 400 (§5.4) | Approve |
 | RP-D4 | Export cap and truncation marker (§5.5) | (b) 10,000 for export only, with marker, subject to measurement |
 | RP-D5 | Safe runtime: pass the saved sorts, use the legacy default sort, add the row key (§5.6 items 1–5) | Approve |
@@ -283,3 +283,39 @@ No new index is needed (§8).
 | `evidence/report-paging/report-pagers-repro-result.txt` | Output on PostgreSQL 16.15. The 18.3 output is identical apart from the version line. |
 | `evidence/report-paging/compose-order-probe.cts` | Calls `composeReportSql` the way `executeReportTenantSafe` does, for every source |
 | `evidence/report-paging/compose-order-probe-result.txt` | 24 READY sources, 23 without ORDER BY |
+
+## 12. Step 1 implementation (RP-D1, RP-D2)
+
+Approved by the product owner on 2026-12-17 ("Implement step 1"). RP-D8 was suggested as able to go with step 1 but was not part of the approval, so it is **not** implemented.
+
+**Change,** in `backend/src/reports/reports.service.ts` `executeReport` (the legacy engine) only:
+
+- A report is *plain* when it has no grouped and no aggregated column.
+- **Plain reports (RP-D1):** ORDER BY is the report's sort keys, or `<primary>."createdAt" DESC` when it has none, followed by the row key of §5.1: `<primary>."id"`, then the `id` of each joined table in join order. The row key uses the direction of the first ORDER BY key. Identifiers come from `SOURCE_DEFS` only.
+- **Count (RP-D2):** one statement now returns `COUNT(*)` and the distinct primary count, over the same FROM, JOINs and WHERE as the data query (tenant predicates and the F-4 orphan exclusion included).
+  - A plain report's `total` is `COUNT(*)`.
+  - The additive response field `primaryTotal` carries the distinct primary count; for single-table sources it equals `total`.
+- **Grouped and aggregate-only reports are unchanged:** same ORDER BY, the same `total` as before, and no `primaryTotal`. They wait for RP-D3.
+- The safe runtime (`compose-sql.ts`) and the unwired `TenantSafeReportsService` are unchanged. They wait for RP-D5 to RP-D7; the safe runtime's flag defaults to off.
+- No schema, migration, index, stored-report or frontend change. The UI's "rows of total" line now uses the corrected `total`.
+
+**Tests,** `backend/test/security/tests/74-doc104-report-paging.test.mjs` (4 tests, added to the manifest; the suite now lists 872). They run through the real API on the synthetic fixture.
+
+The seed: 9 tenant-A employees sharing one `createdAt` millisecond and one last name, a tenant-B employee and a soft-deleted employee with the same marker, and 7 documents on 3 of the employees.
+
+| Test | Asserts |
+|---|---|
+| `D104-RPD1-PAGES-DEFAULT-01` | No report sort. For every page size from 1 to 8, walking all pages returns each own-tenant row exactly once and nothing else. `total` = 9, and the order is `id DESC`. |
+| `D104-RPD1-PAGES-SORTED-01` | Sorted by the tied last name ASC. No repeat, and the order is `id ASC`. |
+| `D104-RPD2-JOIN-TOTAL-01` | `employees_documents`. `total` = 13 (7 document rows plus 6 NULL-extended rows) and `primaryTotal` = 9. For every page size from 1 to 5, paging up to `total` reaches all 13 rows exactly once. |
+| `D104-RPD1-GROUPED-UNCHANGED-01` | A grouped report sorted on its grouped column still runs: one row, COUNT 9, `total` = rows on the page, no `primaryTotal`. |
+
+**Negative controls,** `negative-controls.mjs` (`evidence/report-paging/step1-negative-controls-result.txt`):
+
+| Control | Mutation | Result |
+|---|---|---|
+| NC-51 | Remove the row key | **CAUGHT.** On the real app, page size 1 returned the same employee, and the same document row, on several pages. |
+| NC-52 | `total` back to the distinct primary count | **CAUGHT.** `total` 9, expected 13. |
+
+The unmutated build passed 4/4, and the authoritative `dist` was unchanged.
+

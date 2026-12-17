@@ -521,6 +521,23 @@ export const CONTROLS = [
     files: ['72-pd-rev082-01-global-admin.test.mjs'],
     expect: ['P7AR-PD082-CONCURRENT-DEACTIVATION-01', 'P7AR-PD082-CONCURRENT-MEMBERSHIP-01', 'P7AR-PD082-CONCURRENT-OVERRIDE-01'],
   },
+  // Doc 104 step 1 (RP-D1, RP-D2, approved 2026-12-17).
+  {
+    id: 'NC-51', priority: 'report paging order',
+    gate: 'a plain report orders by its sort keys and then by the row key (primary id, then each joined id), so LIMIT/OFFSET pages neither repeat nor skip a row (doc 104 RP-D1)',
+    mutation: 'the legacy report engine no longer appends the row key',
+    edits: [{ file: 'reports/reports.service.js', find: 'if (plainReport) {', replace: 'if (false) {' }],
+    files: ['74-doc104-report-paging.test.mjs'],
+    expect: ['D104-RPD1-PAGES-DEFAULT-01', 'D104-RPD1-PAGES-SORTED-01'],
+  },
+  {
+    id: 'NC-52', priority: 'report total for one-to-many sources',
+    gate: 'a plain report\'s total counts the rows the data query returns, so a client paging up to total reaches every parent/child row (doc 104 RP-D2)',
+    mutation: 'total reverts to the distinct primary-row count',
+    edits: [{ file: 'reports/reports.service.js', find: '(plainReport ? rowTotal : primaryTotal)', replace: '(primaryTotal)' }],
+    files: ['74-doc104-report-paging.test.mjs'],
+    expect: ['D104-RPD2-JOIN-TOTAL-01'],
+  },
 ];
 
 const summarize = (res) => {

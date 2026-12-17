@@ -1,0 +1,19 @@
+# Doc 104 step 1: negative controls NC-51 and NC-52 (backend/test/security/negative-controls.mjs --only=NC-51,NC-52)
+# Working tree on top of 3a01a22/8ea479b, run 2026-12-17T07:08:19.572Z .. 2026-12-17T07:09:53.552Z. Fresh synthetic fixture per control; mutations applied to a disposable copy of dist.
+# Authoritative dist tree sha256 before c67f95e0ce24ed8a… after c67f95e0ce24ed8a… unchanged=True; copies disposed=True
+
+NC-51  CAUGHT  (report paging order)
+  gate:     a plain report orders by its sort keys and then by the row key (primary id, then each joined id), so LIMIT/OFFSET pages neither repeat nor skip a row (doc 104 RP-D1)
+  mutation: the legacy report engine no longer appends the row key  [dist/src/reports/reports.service.js]
+  counts:   {"FAIL": 3, "PASS": 1}
+  D104-RPD1-PAGES-DEFAULT-01: FAIL  undeclared security violation: [NO_REPEAT] limit 1: repeated e3942cc9-72b0-4ffa-af9d-59146701c989,e3942cc9-72b0-4ffa-af9d-59146701c989,e3942cc9-72b0-4ffa-af9d-59146701c989
+  D104-RPD1-PAGES-SORTED-01: FAIL  undeclared security violation: [ROW_KEY_DIRECTION] limit 1: order e3942cc9-72b0-4ffa-af9d-59146701c989,0cab34cb-b6b7-45f9-ae32-70c11e2cc134,7cc52222-f272-4565-adfd-cffecb030b12,ae7e0b71-fb95-4e15-a832-25449ba8ff65,de8863
+  D104-RPD2-JOIN-TOTAL-01: FAIL  undeclared security violation: [NO_REPEAT] limit 1: repeated P2DOC RPG104-D1-1,P2DOC RPG104-D1-1,P2DOC RPG104-D1-1,P2DOC RPG104-D1-1,P2DOC RPG104-D1-1
+
+NC-52  CAUGHT  (report total for one-to-many sources)
+  gate:     a plain report's total counts the rows the data query returns, so a client paging up to total reaches every parent/child row (doc 104 RP-D2)
+  mutation: total reverts to the distinct primary-row count  [dist/src/reports/reports.service.js]
+  counts:   {"PASS": 3, "FAIL": 1}
+  D104-RPD2-JOIN-TOTAL-01: FAIL  undeclared security violation: [TOTAL_IS_ROWS] limit 1: total 9, expected 13
+
+UNMUTATED (authoritative build): green=True counts={"PASS": 4}
