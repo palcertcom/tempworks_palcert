@@ -350,7 +350,10 @@
     "SHARE_USER_REQUIRED": "Paylaşılacak bir kullanıcı seçin.",
     "SOURCE_FORBIDDEN": "Bu veri kaynağına erişiminiz yok.",
     "TENANT_CONTEXT_REQUIRED": "Bu raporu çalıştırmadan önce bir kuruluş seçin.",
-    "TENANT_SAFE_SOURCE_DISABLED": "Bu veri kaynağı raporlar için kullanılamıyor."
+    "TENANT_SAFE_SOURCE_DISABLED": "Bu veri kaynağı raporlar için kullanılamıyor.",
+    "GROUPING_INVALID": "Gruplanmış veya özet bir raporda her sütun gruplanmış ya da toplanmış olmalıdır. \"{{column}}\" sütununu değiştirin.",
+    "SORT_NOT_GROUPED": "Gruplanmış veya özet bir rapor yalnızca gruplanmış ya da toplanmış bir sütuna göre sıralanabilir. \"{{column}}\" sıralamasını değiştirin.",
+    "AGGREGATION_INVALID": "\"{{column}}\" sütununda desteklenmeyen bir toplama işlevi var."
   },
   "procurement": {
     "OWNER_TYPE_INVALID": "Belge temini yalnızca bir aday veya çalışan için takip edilebilir.",

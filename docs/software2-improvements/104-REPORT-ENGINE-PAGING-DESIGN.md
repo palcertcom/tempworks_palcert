@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Design for product-owner review. **Step 1 (RP-D1, RP-D2) approved 2026-12-17 and implemented (§12).** RP-D3 … RP-D8 remain open and unimplemented. No schema, migration or index is changed by any step. |
+| Status | Design for product-owner review. **Step 1 (RP-D1, RP-D2) and step 2 (RP-D3) approved 2026-12-17 and implemented (§12, §13).** RP-D4 … RP-D8 remain open and unimplemented. No schema, migration or index is changed by any step. |
 | Requested | "Draft pager design", 2026-12-17, after `3a01a22` left the three report-engine pagers unchanged (`103` §18, `100` §18 item 9). |
 | Code reviewed at | `3a01a22` |
 | Database policy | Every proposal is a change to the SQL the application sends: ORDER BY, the count query and request validation. Nothing touches a database object or a stored report definition (DB-01 … DB-07, §7). |
@@ -260,7 +260,7 @@ No new index is needed (§8).
 |---|---|---|
 | RP-D1 | Approve the total order for the legacy engine's ungrouped reports (§5.1, §5.2). | **Approved 2026-12-17, implemented (§12)** |
 | RP-D2 | `total` for one-to-many sources (§5.3) | **(a) approved 2026-12-17, implemented (§12)** |
-| RP-D3 | Grouped and aggregated reports: validation, sort expressions, group key, group-count total; stored invalid reports refused with 400 (§5.4) | Approve |
+| RP-D3 | Grouped and aggregated reports: validation, sort expressions, group key, group-count total; stored invalid reports refused with 400 (§5.4) | **Approved 2026-12-17, implemented (§13)** |
 | RP-D4 | Export cap and truncation marker (§5.5) | (b) 10,000 for export only, with marker, subject to measurement |
 | RP-D5 | Safe runtime: pass the saved sorts, use the legacy default sort, add the row key (§5.6 items 1–5) | Approve |
 | RP-D6 | Safe runtime with grouped or aggregated reports (§5.6 item 6) | (a) refuse with 400 |
@@ -295,7 +295,7 @@ Approved by the product owner on 2026-12-17 ("Implement step 1"). RP-D8 was sugg
 - **Count (RP-D2):** one statement now returns `COUNT(*)` and the distinct primary count, over the same FROM, JOINs and WHERE as the data query (tenant predicates and the F-4 orphan exclusion included).
   - A plain report's `total` is `COUNT(*)`.
   - The additive response field `primaryTotal` carries the distinct primary count; for single-table sources it equals `total`.
-- **Grouped and aggregate-only reports are unchanged:** same ORDER BY, the same `total` as before, and no `primaryTotal`. They wait for RP-D3.
+- **Grouped and aggregate-only reports are unchanged:** same ORDER BY, the same `total` as before, and no `primaryTotal`. They wait for RP-D3. *(Superseded by step 2, §13.)*
 - The safe runtime (`compose-sql.ts`) and the unwired `TenantSafeReportsService` are unchanged. They wait for RP-D5 to RP-D7; the safe runtime's flag defaults to off.
 - No schema, migration, index, stored-report or frontend change. The UI's "rows of total" line now uses the corrected `total`.
 
@@ -308,7 +308,7 @@ The seed: 9 tenant-A employees sharing one `createdAt` millisecond and one last 
 | `D104-RPD1-PAGES-DEFAULT-01` | No report sort. For every page size from 1 to 8, walking all pages returns each own-tenant row exactly once and nothing else. `total` = 9, and the order is `id DESC`. |
 | `D104-RPD1-PAGES-SORTED-01` | Sorted by the tied last name ASC. No repeat, and the order is `id ASC`. |
 | `D104-RPD2-JOIN-TOTAL-01` | `employees_documents`. `total` = 13 (7 document rows plus 6 NULL-extended rows) and `primaryTotal` = 9. For every page size from 1 to 5, paging up to `total` reaches all 13 rows exactly once. |
-| `D104-RPD1-GROUPED-UNCHANGED-01` | A grouped report sorted on its grouped column still runs: one row, COUNT 9, `total` = rows on the page, no `primaryTotal`. |
+| `D104-RPD1-GROUPED-UNCHANGED-01` | A grouped report sorted on its grouped column still runs: one row, COUNT 9, `total` = rows on the page, no `primaryTotal`. *Replaced in step 2 by the RP-D3 tests (§13).* |
 
 **Negative controls,** `negative-controls.mjs` (`evidence/report-paging/step1-negative-controls-result.txt`):
 
@@ -319,3 +319,70 @@ The seed: 9 tenant-A employees sharing one `createdAt` millisecond and one last 
 
 The unmutated build passed 4/4, and the authoritative `dist` was unchanged.
 
+
+## 13. Step 2 implementation (RP-D3)
+
+Approved by the product owner on 2026-12-17 ("Start step 2"). RP-D4 … RP-D8 are **not** implemented.
+
+**Change,** in the legacy engine (`reports.service.ts` `executeReport`), plus a new module `backend/src/reports/report-shape.ts`:
+
+- **Shape.** A report is *grouped* when a known column is grouped, *aggregate-only* when none is grouped but one is aggregated (`isAggregated` and an aggregation type, exactly as the engine has always built its SELECT), and *plain* otherwise. Columns and sort keys whose field is not in `SOURCE_DEFS` are skipped, as before.
+- **Validation (§5.4 item 1).** In a grouped or aggregate-only report:
+  - every known column must be grouped or aggregated, else `400 REPORT.GROUPING_INVALID`;
+  - every known sort key must be a selected column that is grouped or aggregated, else `400 REPORT.SORT_NOT_GROUPED`.
+  - `params.column` names the column: its display name, or the field key for an unselected sort key.
+- **Aggregation allow-list.** Wherever a column counts as aggregated, its function must be `COUNT`, `SUM`, `AVG`, `MIN` or `MAX`, else `400 REPORT.AGGREGATION_INVALID`.
+  - Matching is case-insensitive, and the function is emitted in upper case.
+  - Why it was added: the API DTO already restricted the value, but a stored value was interpolated into SQL as it was. This follows design rule 2 (no stored or user value in SQL text).
+  - A stored lower-case `count`, which was valid SQL before, keeps working.
+- **Where validation runs.**
+  - At save (`create`, `update`) and preview (`previewInline`), whichever engine is enabled.
+  - At run and export, it runs inside the legacy engine before any SQL.
+  - A stored report that breaks a rule is refused there with the 400 (before step 2 it was an HTTP 500). Its rows are **not** rewritten.
+- **ORDER BY.**
+  - **Plain:** unchanged from step 1.
+  - **Grouped:** the report's sort keys come first. A grouped column sorts by its column reference, and an aggregated column by its aggregate expression, e.g. `COUNT(e."id")`. The output alias is never used.
+    - Then come all grouped columns, in GROUP BY order: the group key.
+    - The key direction follows the first sort key, or `ASC` when the report has none, so the NULL group comes last.
+    - There is no `createdAt` fallback.
+  - **Aggregate-only:** no ORDER BY.
+- **`total`.**
+  - **Plain:** unchanged (`COUNT(*)`, plus `primaryTotal`).
+  - **Grouped:** the number of groups, `SELECT COUNT(*) FROM (SELECT 1 FROM … WHERE … GROUP BY …)`, over the same FROM, JOINs, tenant predicates, F-4 orphan exclusion and filters as the data query. It was the number of rows on the page.
+  - **Aggregate-only:** 1.
+  - Grouped and aggregate-only reports return no `primaryTotal`.
+- **Localized messages.** The three codes were added to `src/i18n/locales/{en,ar,de,ru,sk,tr}/errors.json`. The builder already shows API errors through `apiError()`.
+- **Unchanged:**
+  - The tenant-safe runtime and the unwired `TenantSafeReportsService` (RP-D5 … RP-D7). With `TENANT_SAFE_REPORTS_ENABLED=true`, save and preview validation still applies, but running a stored grouped report still goes to the safe runtime, which ignores grouping (RP-6, decision RP-D6).
+  - Exports (RP-D4).
+  - The builder UI.
+  - No schema, migration, index or stored-report change.
+- **Not addressed (outside §5.4):** `SUM` or `AVG` on a non-numeric column is still a database error (HTTP 500). The column's type is not checked against the function. I have not driven this case through the API.
+
+**Tests,** in `backend/test/security/tests/74-doc104-report-paging.test.mjs`:
+- The step-1 test `D104-RPD1-GROUPED-UNCHANGED-01` is replaced by 5 RP-D3 tests, so the file has 8 tests and the manifest lists 876.
+- The seed gives the 9 tied employees license categories that form 7 groups: C1 with 2 rows, C2 … C6 with 1 row each, and NULL with 2 rows. The group counts therefore tie, and only the group key orders them. A tenant-B employee and a soft-deleted employee carry category C1 and must never be counted.
+- Requests that expect an answer from the application treat `GENERIC.UNEXPECTED` (an unhandled database error) as the answer under test, the convention of tests 40 and 41. A regression to the former HTTP 500 is therefore an assertion failure, not an infrastructure error.
+
+| Test | Asserts |
+|---|---|
+| `D104-RPD3-GROUPED-SORTED-AGG-01` | Grouped by category with `COUNT(id)`, sorted by the count `DESC`: a database error before step 2. `total` = 7 and no `primaryTotal`. For every page size from 1 to 6, the groups come exactly once, in the order `NULL:2, C1:2, C6:1 … C2:1`. |
+| `D104-RPD3-GROUPED-DEFAULT-01` | The same report with no sort, also a database error before step 2. Ordered by the group key `ASC`, with the NULL group last. `total` = 7 for every page size from 1 to 6. |
+| `D104-RPD3-AGGREGATE-ONLY-01` | `COUNT(id)` only, with no sort and with a sort on the count: one row, count 9 (own tenant, live rows), `total` 1. |
+| `D104-RPD3-INVALID-DEFINITION-01` | Four invalid definitions are refused at both save and preview with 400 and the code and column named: grouped with a plain column; aggregate-only with a plain column; grouped and sorted on an unselected column; aggregate-only and sorted on `createdAt`. No report is saved. |
+| `D104-RPD3-STORED-INVALID-01` | A saved report is changed in the database to break the rules. With the category ungrouped, run and export return `400 REPORT.GROUPING_INVALID`. With the aggregations `MEDIAN` and `COUNT(*) FROM employees --`, run returns `400 REPORT.AGGREGATION_INVALID`. The stored columns are unchanged after each refused run. A stored lower-case `count` runs and returns 7 groups. |
+
+**Negative controls,** `negative-controls.mjs` (`evidence/report-paging/step2-negative-controls-result.txt`). NC-51 and NC-52 keep their step-1 mutations but now anchor on the step-2 code.
+
+| Control | Mutation | Result |
+|---|---|---|
+| NC-51 | Remove the row key of plain reports | **CAUGHT** (both plain-report paging tests) |
+| NC-52 | Plain `total` back to the distinct primary count | **CAUGHT** (`total` 9, expected 13) |
+| NC-53 | Skip the grouped and aggregate-only validation | **CAUGHT**. The invalid definition was saved (HTTP 201), and the stored invalid report failed with HTTP 500 `GENERIC.UNEXPECTED`: the RP-3 defect, now reproduced through the API. |
+| NC-54 | Remove the group key | **CAUGHT**. Tied groups came back as `C1, NULL, C3, C5, C6, C4, C2` instead of the key order. The unsorted grouped report failed with HTTP 500, because its ORDER BY was left empty. |
+| NC-55 | Grouped `total` capped at the page | **CAUGHT** (`total` 1, expected 7) |
+| NC-56 | Accept any stored aggregation | **CAUGHT** (`MEDIAN` reached the database: HTTP 500) |
+
+The unmutated build passed 8/8, and the authoritative `dist` was unchanged.
+
+A first run of these controls reported NC-56 as NOT CAUGHT. The tests sent their requests without `app5xxCode`, so the harness classified the HTTP 500 as an infrastructure error. With the convention above, all six controls are caught as assertion failures.

@@ -18,6 +18,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { FeatureFlagsService } from '../saas/feature-flags/feature-flags.service';
 import { TENANT_SAFE_SOURCES } from '../saas/reports/runtime/report-sources';
 import { ReportCaller, consistencyTerms, reportTenantOf, tableTenantPredicate } from './report-tenant-scope';
+import { aggregateOf, assertReportShapeValid, groupedOrderTerms } from './report-shape';
 import { tServer, ServerLocale } from '../common/i18n/server-translate';
 import { HistoricalOrphanSummary, orphanRuleFor, orphanSummaryOf, orphanSummarySelect, parentExistsSql, parentMissingSql } from './historical-orphans';
 import { formatDisplayDate, formatDisplayDateTime } from '../common/i18n/date-format';
@@ -893,6 +894,15 @@ export class ReportsService {
     }
   }
 
+  /** Doc 104 RP-D3: refuse a grouped or aggregate-only definition at save
+   *  time with the same 400 the engine gives at preview and run. Unknown
+   *  sources are left to the existing checks. */
+  private assertDefinitionShape(dataSource: string | undefined, columns?: ReportColumnDto[], sorting?: ReportSortingDto[]) {
+    const def = dataSource ? SOURCE_DEFS[dataSource] : undefined;
+    if (!def) return;
+    assertReportShapeValid((columns ?? []).map(this.mapColumn), (sorting ?? []).map(this.mapSorting), def.fields);
+  }
+
   /** Clamp an arbitrary client limit into the safe window. */
   private clampRunLimit(raw?: number | string): number {
     const n = Number(raw ?? 100);
@@ -1021,6 +1031,7 @@ export class ReportsService {
   async create(dto: CreateReportDto, userId?: string, caller?: PermissionCaller & { tenantId?: string | null }) {
     await this.assertSourcePermitted(dto.dataSource, { ...caller, id: userId });
     this.assertColumnsNotEmpty(dto.columns);
+    this.assertDefinitionShape(dto.dataSource, dto.columns, dto.sorting);
 
     return this.prisma.report.create({
       data: {
@@ -1082,6 +1093,7 @@ export class ReportsService {
     if (caller) await this.assertReportAccessOrThrow(report, caller, 'EDIT');
     if (dto.dataSource) await this.assertSourcePermitted(dto.dataSource, caller);
     this.assertColumnsNotEmpty(dto.columns);
+    this.assertDefinitionShape(dto.dataSource ?? report.dataSource, dto.columns, dto.sorting);
     await this.prisma.$transaction([
       this.prisma.reportFilter.deleteMany({ where: { reportId: id } }),
       this.prisma.reportColumn.deleteMany({ where: { reportId: id } }),
@@ -1242,6 +1254,7 @@ export class ReportsService {
     }
     await this.assertSourcePermitted(dto.dataSource, caller);
     this.assertColumnsNotEmpty(dto.columns);
+    this.assertDefinitionShape(dto.dataSource, dto.columns, dto.sorting);
 
     const ephemeral = {
       id: '__preview__',
@@ -1413,13 +1426,19 @@ export class ReportsService {
           isAggregated: false, aggregationType: null, isGrouped: false,
         }));
 
+    // Doc 104 RP-D3: a grouped or aggregate-only report whose columns or sort
+    // keys cannot be expressed correctly is refused with a 400 before any SQL
+    // runs (it used to fail in the database with a 500). Stored reports are
+    // not rewritten.
+    const shape = assertReportShapeValid(cols, report.sorting as any[], fields);
+
     const selectParts: string[] = [];
     for (const col of cols) {
       const f = fields[col.columnName];
       if (!f) continue;
       const colRef = `${f.alias}."${f.dbCol}"`;
       if (col.isAggregated && col.aggregationType) {
-        selectParts.push(`${col.aggregationType}(${colRef}) AS "${col.columnName}"`);
+        selectParts.push(`${aggregateOf(col)}(${colRef}) AS "${col.columnName}"`);
       } else {
         selectParts.push(`${colRef} AS "${col.columnName}"`);
       }
@@ -1496,55 +1515,72 @@ export class ReportsService {
       : Prisma.empty;
 
     // A "plain" report has no grouped and no aggregated column: one output row
-    // per row of FROM … WHERE. Doc 104 step 1 (RP-D1, RP-D2) applies to plain
-    // reports only; grouped and aggregate-only reports keep their current SQL
-    // until RP-D3 is decided.
-    const aggregatedCols = cols.filter((c: any) => c.isAggregated && c.aggregationType && fields[c.columnName]);
-    const plainReport = groupedCols.length === 0 && aggregatedCols.length === 0;
+    // per row of FROM … WHERE (doc 104 step 1, RP-D1 and RP-D2). Grouped and
+    // aggregate-only reports follow RP-D3 (step 2).
+    const plainReport = shape === 'plain';
 
     // ── ORDER BY ──────────────────────────────────────────────────────────
-    const validSorts = (report.sorting as any[]).filter((s: any) => fields[s.columnName]);
-    const sortParts = validSorts
-      .map((s: any) => Prisma.raw(
-        `${fields[s.columnName].alias}."${fields[s.columnName].dbCol}" ${s.direction === 'DESC' ? 'DESC' : 'ASC'}`,
-      ));
-    const fallbackOrder = `${primaryAlias}."createdAt" DESC`;
-    const orderParts = sortParts.length ? sortParts : [Prisma.raw(fallbackOrder)];
-    // Doc 104 RP-D1: the sort keys above are not unique (ties on createdAt or on
-    // any report column), so LIMIT/OFFSET pages could repeat one row and skip
-    // another. The row key (the primary table's id, then the id of each joined
-    // table in join order) makes the order total: for these LEFT JOIN chains
-    // each output row is one distinct combination of matched ids, or the single
-    // NULL-extended row of an unmatched parent. Identifiers come from SOURCE_DEFS
-    // only. Direction follows the first ORDER BY key.
+    let orderByClause: Prisma.Sql = Prisma.empty;
     if (plainReport) {
+      const validSorts = (report.sorting as any[]).filter((s: any) => fields[s.columnName]);
+      const sortParts = validSorts
+        .map((s: any) => Prisma.raw(
+          `${fields[s.columnName].alias}."${fields[s.columnName].dbCol}" ${s.direction === 'DESC' ? 'DESC' : 'ASC'}`,
+        ));
+      const fallbackOrder = `${primaryAlias}."createdAt" DESC`;
+      const orderParts = sortParts.length ? sortParts : [Prisma.raw(fallbackOrder)];
+      // Doc 104 RP-D1: the sort keys above are not unique (ties on createdAt or on
+      // any report column), so LIMIT/OFFSET pages could repeat one row and skip
+      // another. The row key (the primary table's id, then the id of each joined
+      // table in join order) makes the order total: for these LEFT JOIN chains
+      // each output row is one distinct combination of matched ids, or the single
+      // NULL-extended row of an unmatched parent. Identifiers come from SOURCE_DEFS
+      // only. Direction follows the first ORDER BY key.
       const keyDir = sortParts.length ? (validSorts[0].direction === 'DESC' ? 'DESC' : 'ASC') : 'DESC';
       for (const alias of [primaryAlias, ...joins.map(j => j.alias)]) {
         orderParts.push(Prisma.raw(`${alias}."id" ${keyDir}`));
       }
+      orderByClause = Prisma.sql`ORDER BY ${Prisma.join(orderParts, ', ')}`;
+    } else if (shape === 'grouped') {
+      // Doc 104 RP-D3: sort keys as grouped column references or aggregate
+      // expressions, then every grouped column (the group key). There is no
+      // createdAt fallback: it is neither grouped nor aggregated.
+      orderByClause = Prisma.sql`ORDER BY ${Prisma.raw(groupedOrderTerms(cols, report.sorting as any[], fields).join(', '))}`;
     }
-    const orderByClause = Prisma.sql`ORDER BY ${Prisma.join(orderParts, ', ')}`;
+    // Aggregate-only: exactly one row, so no ORDER BY at all.
 
     // ── Count ─────────────────────────────────────────────────────────────
     const offset = (Number(page) - 1) * Number(limit);
-    // Doc 104 RP-D2: `total` counts the rows the data query returns. A
-    // one-to-many joined source returns one row per parent/child pair, so the
-    // former COUNT(DISTINCT primary id) hid rows from any client paging up to
-    // `total`. That figure is kept as the additive `primaryTotal`.
-    const distinctPrimaryExpr = joins.length
-      ? `COUNT(DISTINCT ${primaryAlias}."id")`
-      : 'COUNT(*)';
-    const countSql = Prisma.sql`
-      SELECT COUNT(*) AS "rowTotal", ${Prisma.raw(distinctPrimaryExpr)} AS "primaryTotal"
-      FROM ${fromSql}
-      WHERE ${whereClause}
-    `;
-    const countResult: any[] = await this.prisma.$queryRaw(countSql);
-    const rowTotal = Number(countResult[0]?.rowTotal ?? 0);
-    const primaryTotal = Number(countResult[0]?.primaryTotal ?? 0);
-    // Grouped: unchanged (rows on the page, RP-D3). Aggregate-only: unchanged
-    // (the former distinct-primary count, RP-D3). Plain: the row count.
-    const total = groupedCols.length ? 0 : (plainReport ? rowTotal : primaryTotal);
+    let total: number;
+    let primaryTotal = 0;
+    if (plainReport) {
+      // Doc 104 RP-D2: `total` counts the rows the data query returns. A
+      // one-to-many joined source returns one row per parent/child pair, so the
+      // former COUNT(DISTINCT primary id) hid rows from any client paging up to
+      // `total`. That figure is kept as the additive `primaryTotal`.
+      const distinctPrimaryExpr = joins.length
+        ? `COUNT(DISTINCT ${primaryAlias}."id")`
+        : 'COUNT(*)';
+      const countSql = Prisma.sql`
+        SELECT COUNT(*) AS "rowTotal", ${Prisma.raw(distinctPrimaryExpr)} AS "primaryTotal"
+        FROM ${fromSql}
+        WHERE ${whereClause}
+      `;
+      const countResult: any[] = await this.prisma.$queryRaw(countSql);
+      total = Number(countResult[0]?.rowTotal ?? 0);
+      primaryTotal = Number(countResult[0]?.primaryTotal ?? 0);
+    } else if (shape === 'grouped') {
+      // Doc 104 RP-D3: the number of groups, over the same FROM, JOINs, WHERE
+      // and GROUP BY as the data query.
+      const countResult: any[] = await this.prisma.$queryRaw(Prisma.sql`
+        SELECT COUNT(*) AS "groupTotal"
+        FROM (SELECT 1 FROM ${fromSql} WHERE ${whereClause} ${groupByClause}) AS report_groups
+      `);
+      total = Number(countResult[0]?.groupTotal ?? 0);
+    } else {
+      // Aggregate-only: an aggregate without GROUP BY always returns one row.
+      total = 1;
+    }
 
     // ── Data ──────────────────────────────────────────────────────────────
     const dataSql = Prisma.sql`
@@ -1582,7 +1618,7 @@ export class ReportsService {
         .filter((c: any) => fields[c.columnName])
         .map((c: any) => ({ key: c.columnName, label: c.displayName, type: fields[c.columnName]?.type ?? 'string' })),
       rows: safeRows,
-      total: groupedCols.length ? safeRows.length : total,
+      total,
       ...(plainReport ? { primaryTotal } : {}),
       page:  Number(page),
       limit: Number(limit),

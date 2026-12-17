@@ -350,7 +350,10 @@
     "SHARE_USER_REQUIRED": "Vyberte používateľa, s ktorým chcete zdieľať.",
     "SOURCE_FORBIDDEN": "K tomuto zdroju údajov nemáte prístup.",
     "TENANT_CONTEXT_REQUIRED": "Pred spustením tohto prehľadu vyberte organizáciu.",
-    "TENANT_SAFE_SOURCE_DISABLED": "Tento zdroj údajov nie je pre prehľady dostupný."
+    "TENANT_SAFE_SOURCE_DISABLED": "Tento zdroj údajov nie je pre prehľady dostupný.",
+    "GROUPING_INVALID": "V zoskupenom alebo súhrnnom prehľade musí byť každý stĺpec zoskupený alebo agregovaný. Zmeňte stĺpec „{{column}}“.",
+    "SORT_NOT_GROUPED": "Zoskupený alebo súhrnný prehľad možno zoradiť iba podľa zoskupeného alebo agregovaného stĺpca. Zmeňte zoradenie podľa „{{column}}“.",
+    "AGGREGATION_INVALID": "Stĺpec „{{column}}“ má nepodporovanú agregáciu."
   },
   "procurement": {
     "OWNER_TYPE_INVALID": "Zabezpečenie dokumentu možno sledovať len pre kandidáta alebo zamestnanca.",

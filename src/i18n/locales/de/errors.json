@@ -350,7 +350,10 @@
     "SHARE_USER_REQUIRED": "Wählen Sie einen Benutzer zum Teilen aus.",
     "SOURCE_FORBIDDEN": "Sie haben keinen Zugriff auf diese Datenquelle.",
     "TENANT_CONTEXT_REQUIRED": "Wählen Sie eine Organisation aus, bevor Sie diesen Bericht ausführen.",
-    "TENANT_SAFE_SOURCE_DISABLED": "Diese Datenquelle ist für Berichte nicht verfügbar."
+    "TENANT_SAFE_SOURCE_DISABLED": "Diese Datenquelle ist für Berichte nicht verfügbar.",
+    "GROUPING_INVALID": "In einem gruppierten Bericht oder einer Zusammenfassung muss jede Spalte gruppiert oder aggregiert sein. Ändern Sie die Spalte „{{column}}“.",
+    "SORT_NOT_GROUPED": "Ein gruppierter Bericht oder eine Zusammenfassung kann nur nach einer gruppierten oder aggregierten Spalte sortiert werden. Ändern Sie die Sortierung nach „{{column}}“.",
+    "AGGREGATION_INVALID": "Die Spalte „{{column}}“ hat eine nicht unterstützte Aggregation."
   },
   "procurement": {
     "OWNER_TYPE_INVALID": "Die Beschaffung kann nur für einen Kandidaten oder einen Mitarbeiter verfolgt werden.",

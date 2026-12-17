@@ -1,4 +1,4 @@
-// Doc 104 step 1 (RP-D1, RP-D2, approved 2026-12-17) — report-engine paging.
+// Doc 104 steps 1 and 2 (RP-D1, RP-D2, RP-D3, approved 2026-12-17) — report-engine paging.
 //
 //   RP-D1  a plain report (no grouped, no aggregated column) is ordered by its
 //          sort keys (or createdAt DESC) and then by the row key: the primary
@@ -7,30 +7,42 @@
 //   RP-D2  `total` counts the rows the data query returns (one row per
 //          parent/child pair for a one-to-many source); the former distinct
 //          parent count is the additive `primaryTotal`.
-//   Grouped reports keep their current SQL until RP-D3 is decided.
+//   RP-D3  a grouped report is ordered by its sort keys (a grouped column by
+//          its reference, an aggregated column by its aggregate expression)
+//          and then by every grouped column; `total` is the number of groups.
+//          An aggregate-only report has no ORDER BY and `total` 1. A grouped
+//          or aggregate-only definition with a column or sort key that is
+//          neither grouped nor aggregated, or with an aggregation outside the
+//          allow-list, is refused with a 400 at save, preview, run and export;
+//          a stored invalid report is not rewritten.
 //
 // The rows share one createdAt millisecond and one last name, so every sort
-// key ties and only the row key orders them. Tenant B and soft-deleted rows
-// with the same marker must never appear. Synthetic data only.
+// key ties and only the row key orders them. The license categories make 7 groups whose
+// counts tie (2, 2 and five times 1), so only the group key orders them.
+// Tenant B and soft-deleted rows with the same marker must never appear.
+// Synthetic data only.
 import { after, before } from 'node:test';
 import { secTest, violation, need, assertOk } from '../lib/harness.mjs';
 import { api, ids, tokenFor, payloadOf } from '../lib/http.mjs';
 import { q, one, closeDb } from '../lib/db.mjs';
-import { employee, document, p2id } from '../lib/phase2.mjs';
+import { employee, document, p2id, codeOf } from '../lib/phase2.mjs';
 
 const A = () => tokenFor('U_A_SYSADMIN');
 const MARK = 'Rpg104tie';
 const TIE = new Date('2043-01-01T00:00:00.003Z');
 const N_A = 9;                       // live tenant-A employees, all tied
 const S = { emp: [], extra: [], docs: [], reports: [] };
+// License category of E1..E9: groups C1 (2 rows), C2..C6 (1 row each) and NULL (2 rows).
+const C = (n) => `Rpg104-C${n}`;
+const CAT = [C(1), C(1), C(2), C(3), C(4), C(5), C(6), null, null];
 
 before(async () => {
   for (let i = 1; i <= N_A; i++) {
-    S.emp.push(await employee(`RPG104-E${i}`, { tenant: 'A', agency: 'AG_A1', firstName: `F${i}`, lastName: MARK, extra: { createdAt: TIE } }));
+    S.emp.push(await employee(`RPG104-E${i}`, { tenant: 'A', agency: 'AG_A1', firstName: `F${i}`, lastName: MARK, extra: { createdAt: TIE, licenseCategory: CAT[i - 1] } }));
   }
   // Same marker, never reportable for tenant A: another tenant, and soft-deleted.
-  S.extra.push(await employee('RPG104-EB', { tenant: 'B', agency: 'AG_B1', firstName: 'FB', lastName: MARK, extra: { createdAt: TIE } }));
-  S.extra.push(await employee('RPG104-EDEL', { tenant: 'A', agency: 'AG_A1', firstName: 'FD', lastName: MARK, deleted: true, extra: { createdAt: TIE } }));
+  S.extra.push(await employee('RPG104-EB', { tenant: 'B', agency: 'AG_B1', firstName: 'FB', lastName: MARK, extra: { createdAt: TIE, licenseCategory: C(1) } }));
+  S.extra.push(await employee('RPG104-EDEL', { tenant: 'A', agency: 'AG_A1', firstName: 'FD', lastName: MARK, deleted: true, extra: { createdAt: TIE, licenseCategory: C(1) } }));
   // One-to-many: E1 and E2 three documents each, E3 one, the rest none.
   const typeId = (await one('SELECT "documentTypeId" AS t FROM documents WHERE id = $1', [ids.D_A1]))?.t;
   need(typeId, 'fixture document D_A1 has a document type');
@@ -57,8 +69,13 @@ async function saveReport(name, body) {
   S.reports.push(id);
   return id;
 }
+// A report the engine cannot run used to fail in the database (HTTP 500,
+// GENERIC.UNEXPECTED). That answer is the defect under test, not an
+// infrastructure fault, so it is reported as an assertion failure (the same
+// convention as tests 40 and 41).
+const DB_ERROR = { app5xxCode: 'GENERIC.UNEXPECTED' };
 const run = async (id, page, limit) => {
-  const r = await api('POST', `/reports/${id}/run`, { token: await A(), body: { page, limit } });
+  const r = await api('POST', `/reports/${id}/run`, { token: await A(), body: { page, limit }, ...DB_ERROR });
   assertOk(r, `run report page ${page} limit ${limit}`);
   return payloadOf(r);
 };
@@ -117,13 +134,90 @@ secTest('D104-RPD2-JOIN-TOTAL-01', { area: 'reports', sec: ['DOC104-RP-D2', 'DOC
   }
 });
 
-secTest('D104-RPD1-GROUPED-UNCHANGED-01', { area: 'reports', sec: ['DOC104-RP-D1'], title: 'grouped report sorted on its grouped column is unchanged by step 1: it runs, one row per group, total = rows on the page, no primaryTotal' }, async () => {
-  const id = await saveReport('D104 grouped', {
-    dataSource: 'employees',
-    columns: [{ columnName: 'lastName', displayName: 'Last', isGrouped: true }, { columnName: 'id', displayName: 'Count', isAggregated: true, aggregationType: 'COUNT' }],
-    filters: BY_MARK, sorting: [{ columnName: 'lastName', direction: 'ASC' }],
-  });
+// ── RP-D3: grouped and aggregate-only reports ────────────────────────────────
+
+const GROUP_COLS = [{ columnName: 'licenseCategory', displayName: 'Category', isGrouped: true }, { columnName: 'id', displayName: 'Count', isAggregated: true, aggregationType: 'COUNT' }];
+const groupKey = (r) => `${r.licenseCategory ?? '-'}:${Number(r.id)}`;
+const NULLS = '-';
+
+secTest('D104-RPD3-GROUPED-SORTED-AGG-01', { area: 'reports', sec: ['DOC104-RP-D3'], title: 'grouped report sorted on its aggregated column (a database error before step 2): it runs, total = number of groups, and every page size 1..6 returns each group exactly once in a fixed order (count DESC, then the group key DESC)' }, async () => {
+  const id = await saveReport('D104 grouped by count', { dataSource: 'employees', columns: GROUP_COLS, filters: BY_MARK, sorting: [{ columnName: 'id', direction: 'DESC' }] });
+  const want = [`${NULLS}:2`, `${C(1)}:2`, `${C(6)}:1`, `${C(5)}:1`, `${C(4)}:1`, `${C(3)}:1`, `${C(2)}:1`];
+  for (let limit = 1; limit <= 6; limit++) {
+    const { first, keys } = await walk(id, limit, groupKey);
+    violation('GROUP_TOTAL', first.total === want.length, `limit ${limit}: total ${first.total}, expected ${want.length} groups`);
+    violation('NO_PRIMARY_TOTAL', first.primaryTotal === undefined, `limit ${limit}: primaryTotal ${first.primaryTotal}`);
+    violation('NO_REPEAT', dupes(keys).length === 0, `limit ${limit}: repeated ${dupes(keys).join(',')}`);
+    violation('GROUP_ORDER', keys.join() === want.join(), `limit ${limit}: got ${keys.join(',')}, expected ${want.join(',')}`);
+  }
+});
+
+secTest('D104-RPD3-GROUPED-DEFAULT-01', { area: 'reports', sec: ['DOC104-RP-D3'], title: 'grouped report without a sort (a database error before step 2): it runs ordered by the group key ASC (NULL group last), total = number of groups, pages neither repeat nor skip' }, async () => {
+  const id = await saveReport('D104 grouped default', { dataSource: 'employees', columns: GROUP_COLS, filters: BY_MARK, sorting: [] });
+  const want = [`${C(1)}:2`, `${C(2)}:1`, `${C(3)}:1`, `${C(4)}:1`, `${C(5)}:1`, `${C(6)}:1`, `${NULLS}:2`];
+  for (let limit = 1; limit <= 6; limit++) {
+    const { first, keys } = await walk(id, limit, groupKey);
+    violation('GROUP_TOTAL', first.total === want.length, `limit ${limit}: total ${first.total}, expected ${want.length}`);
+    violation('GROUP_ORDER', keys.join() === want.join(), `limit ${limit}: got ${keys.join(',')}, expected ${want.join(',')}`);
+  }
+});
+
+secTest('D104-RPD3-AGGREGATE-ONLY-01', { area: 'reports', sec: ['DOC104-RP-D3'], title: 'aggregate-only report (a database error before step 2): one row with the own-tenant count, total 1, with or without a sort on the aggregated column' }, async () => {
+  const cols = [{ columnName: 'id', displayName: 'Count', isAggregated: true, aggregationType: 'COUNT' }];
+  for (const sorting of [[], [{ columnName: 'id', direction: 'DESC' }]]) {
+    const id = await saveReport(`D104 aggregate only ${sorting.length}`, { dataSource: 'employees', columns: cols, filters: BY_MARK, sorting });
+    const p = await run(id, 1, 100);
+    violation('ONE_ROW', p.rows.length === 1 && Number(p.rows[0].id) === N_A, `sorts ${sorting.length}: rows ${JSON.stringify(p.rows)}`);
+    violation('TOTAL_ONE', p.total === 1 && p.primaryTotal === undefined, `sorts ${sorting.length}: total ${p.total}, primaryTotal ${p.primaryTotal}`);
+  }
+});
+
+const expect400 = (r, code, column, what) => {
+  violation('STATUS_400', r.status === 400, `${what}: status ${r.status} ${JSON.stringify(r.body)?.slice(0, 200)}`);
+  violation('CODE', codeOf(r) === code, `${what}: code ${codeOf(r)}, expected ${code}`);
+  if (column !== undefined) violation('PARAM_COLUMN', r.body?.params?.column === column, `${what}: params ${JSON.stringify(r.body?.params)}`);
+};
+
+secTest('D104-RPD3-INVALID-DEFINITION-01', { area: 'reports', sec: ['DOC104-RP-D3'], title: 'a grouped or aggregate-only definition with a plain column, or sorted on a column that is neither grouped nor aggregated, is refused with a localized 400 at save and preview, and nothing is saved' }, async () => {
+  const n0 = Number((await one('SELECT count(*) AS n FROM reports WHERE name LIKE $1', ['D104 invalid%']))?.n);
+  const cases = [
+    ['grouped + plain column', { columns: [GROUP_COLS[0], { columnName: 'firstName', displayName: 'First' }], sorting: [] }, 'REPORT.GROUPING_INVALID', 'First'],
+    ['aggregate-only + plain column', { columns: [GROUP_COLS[1], { columnName: 'firstName', displayName: 'First' }], sorting: [] }, 'REPORT.GROUPING_INVALID', 'First'],
+    ['grouped, sort on an unselected column', { columns: GROUP_COLS, sorting: [{ columnName: 'lastName', direction: 'ASC' }] }, 'REPORT.SORT_NOT_GROUPED', 'lastName'],
+    ['aggregate-only, sort on createdAt (the former fallback)', { columns: [GROUP_COLS[1]], sorting: [{ columnName: 'createdAt', direction: 'DESC' }] }, 'REPORT.SORT_NOT_GROUPED', 'createdAt'],
+  ];
+  for (const [what, def, code, column] of cases) {
+    const body = { dataSource: 'employees', filters: BY_MARK, ...def };
+    expect400(await api('POST', '/reports', { token: await A(), body: { name: `D104 invalid ${what}`, ...body }, ...DB_ERROR }), code, column, `save ${what}`);
+    expect400(await api('POST', '/reports/preview', { token: await A(), body, ...DB_ERROR }), code, column, `preview ${what}`);
+  }
+  const n1 = Number((await one('SELECT count(*) AS n FROM reports WHERE name LIKE $1', ['D104 invalid%']))?.n);
+  violation('NOTHING_SAVED', n1 === n0, `reports named "D104 invalid…": ${n0} before, ${n1} after`);
+});
+
+secTest('D104-RPD3-STORED-INVALID-01', { area: 'reports', sec: ['DOC104-RP-D3'], title: 'a stored report that is invalid under RP-D3 (a plain column, or an aggregation outside the allow-list) is refused with a 400 at run and export instead of a server error, and its stored rows are not rewritten; a stored lower-case aggregation still runs' }, async () => {
+  const id = await saveReport('D104 stored', { dataSource: 'employees', columns: GROUP_COLS, filters: BY_MARK, sorting: [] });
+  const snapshot = async () => JSON.stringify(await q('SELECT "columnName", "isGrouped", "isAggregated", "aggregationType", position FROM report_columns WHERE "reportId" = $1 ORDER BY "columnName"', [id]).then((r) => r.rows ?? r));
+  const exportOf = async () => api('POST', `/reports/${id}/export`, { token: await A(), body: { format: 'excel' }, ...DB_ERROR });
+
+  // A stored definition the builder no longer accepts: the category column ungrouped (aggregate-only + plain column).
+  await q('UPDATE report_columns SET "isGrouped" = false WHERE "reportId" = $1 AND "columnName" = $2', [id, 'licenseCategory']);
+  let s0 = await snapshot();
+  expect400(await api('POST', `/reports/${id}/run`, { token: await A(), body: { page: 1, limit: 10 }, ...DB_ERROR }), 'REPORT.GROUPING_INVALID', 'Category', 'run, plain column');
+  expect400(await exportOf(), 'REPORT.GROUPING_INVALID', 'Category', 'export, plain column');
+  violation('NOT_REWRITTEN', (await snapshot()) === s0, 'stored columns changed by a refused run');
+
+  // Aggregations outside the allow-list are refused, never interpolated.
+  await q('UPDATE report_columns SET "isGrouped" = true WHERE "reportId" = $1 AND "columnName" = $2', [id, 'licenseCategory']);
+  for (const bad of ['MEDIAN', 'COUNT(*) FROM employees --']) {
+    await q('UPDATE report_columns SET "aggregationType" = $2 WHERE "reportId" = $1 AND "columnName" = $3', [id, bad, 'id']);
+    s0 = await snapshot();
+    expect400(await api('POST', `/reports/${id}/run`, { token: await A(), body: { page: 1, limit: 10 }, ...DB_ERROR }), 'REPORT.AGGREGATION_INVALID', 'Count', `run, aggregation ${bad}`);
+    violation('NOT_REWRITTEN', (await snapshot()) === s0, `stored columns changed by a refused run (${bad})`);
+  }
+
+  // A stored lower-case function, valid SQL before step 2, keeps working.
+  await q('UPDATE report_columns SET "aggregationType" = $2 WHERE "reportId" = $1 AND "columnName" = $3', [id, 'count', 'id']);
   const p = await run(id, 1, 100);
-  violation('GROUPED_RUNS', p.rows.length === 1 && Number(p.rows[0].id) === N_A && p.rows[0].lastName === MARK, `rows ${JSON.stringify(p.rows)}`);
-  violation('GROUPED_TOTAL_UNCHANGED', p.total === p.rows.length && p.primaryTotal === undefined, `total ${p.total}, primaryTotal ${p.primaryTotal}`);
+  violation('LOWER_CASE_RUNS', p.total === 7 && p.rows.length === 7, `total ${p.total}, rows ${p.rows.length}`);
 });
