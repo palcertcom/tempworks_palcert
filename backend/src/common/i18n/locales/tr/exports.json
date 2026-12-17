@@ -210,6 +210,7 @@
       "detail": "{{count}} devam kaydı, {{hours}} çalışma saati, artık mevcut olmayan çalışanlara ait.",
       "explanation": "Bu geçmiş kayıtlar değiştirilmeden saklanır. Hiçbir çalışana atanmadıkları için yukarıdaki satır ve toplamlara dahil edilmez ve bordroda asla kullanılmaz.",
       "withoutTenant": "Bunlardan {{count}} tanesi hiçbir kuruluşa ait değildir ve yalnızca platform yöneticileri tarafından görülebilir."
-    }
+    },
+    "truncated": "Yalnızca {{total}} satırın ilk {{returned}} satırı dahildir. Kalan satırları dışa aktarmak için raporun filtrelerini daraltın."
   }
 }

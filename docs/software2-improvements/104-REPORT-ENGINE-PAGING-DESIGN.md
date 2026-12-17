@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Design for product-owner review. **Step 1 (RP-D1, RP-D2) and step 2 (RP-D3) approved 2026-12-17 and implemented (§12, §13).** RP-D4 … RP-D8 remain open and unimplemented. No schema, migration or index is changed by any step. |
+| Status | Design for product-owner review. **Step 1 (RP-D1, RP-D2) and step 2 (RP-D3) approved 2026-12-17 and implemented (§12, §13). Step 3 (RP-D4) approved the same day: the truncation marker is implemented (§14); the export cap stays unchanged because option (b) failed its measurement (§14.1, new decision RP-D4b).** RP-D5 … RP-D8 remain open and unimplemented. No schema, migration or index is changed by any step. |
 | Requested | "Draft pager design", 2026-12-17, after `3a01a22` left the three report-engine pagers unchanged (`103` §18, `100` §18 item 9). |
 | Code reviewed at | `3a01a22` |
 | Database policy | Every proposal is a change to the SQL the application sends: ORDER BY, the count query and request validation. Nothing touches a database object or a stored report definition (DB-01 … DB-07, §7). |
@@ -177,6 +177,8 @@ All options read the rows in one statement, so the export is a consistent snapsh
 
 Decision **RP-D4**: pick (a), (b) or (c), and the cap value.
 
+**Step 3 result (§14):** the measurement that (b) required was made. Word at 10,000 rows needs 1.7–4.1 GB of extra memory on one 1 GiB production instance, so (b) is not implemented. The marker, common to all three options, is implemented with today's caps (that is option (a)). The cap is a new decision, RP-D4b (§14.1).
+
 ### 5.6 Safe runtime (RP-5, RP-6)
 
 1. `ComposeRequest` gains `sorts?: { field, direction }[]`. This is additive; the existing `sort` field keeps working. Every field is validated against `def.fields` and `def.sortFields`, as today.
@@ -261,7 +263,8 @@ No new index is needed (§8).
 | RP-D1 | Approve the total order for the legacy engine's ungrouped reports (§5.1, §5.2). | **Approved 2026-12-17, implemented (§12)** |
 | RP-D2 | `total` for one-to-many sources (§5.3) | **(a) approved 2026-12-17, implemented (§12)** |
 | RP-D3 | Grouped and aggregated reports: validation, sort expressions, group key, group-count total; stored invalid reports refused with 400 (§5.4) | **Approved 2026-12-17, implemented (§13)** |
-| RP-D4 | Export cap and truncation marker (§5.5) | (b) 10,000 for export only, with marker, subject to measurement |
+| RP-D4 | Export cap and truncation marker (§5.5) | **Approved 2026-12-17. Marker implemented (§14); (b) failed its measurement, caps unchanged** |
+| RP-D4b | Export cap per format, given the measurement (§14.1) | Open: see §14.1 |
 | RP-D5 | Safe runtime: pass the saved sorts, use the legacy default sort, add the row key (§5.6 items 1–5) | Approve |
 | RP-D6 | Safe runtime with grouped or aggregated reports (§5.6 item 6) | (a) refuse with 400 |
 | RP-D7 | Unwired `TenantSafeReportsService` (§5.7) | (a) delegate to `composeReportSql` |
@@ -386,3 +389,107 @@ Approved by the product owner on 2026-12-17 ("Start step 2"). RP-D4 … RP-D8 ar
 The unmutated build passed 8/8, and the authoritative `dist` was unchanged.
 
 A first run of these controls reported NC-56 as NOT CAUGHT. The tests sent their requests without `app5xxCode`, so the harness classified the HTTP 500 as an infrastructure error. With the convention above, all six controls are caught as assertion failures.
+
+## 14. Step 3 implementation (RP-D4)
+
+Approved by the product owner on 2026-12-17 ("Start step 3"). The recommendation was option (b), "subject to measurement". The measurement came first, and it failed for Word (§14.1), so the cap is **not** raised. What all three options share, the truncation marker, is implemented with today's caps; that is option (a). RP-D4b (the cap) and RP-D5 … RP-D8 are **not** implemented.
+
+### 14.1 Measurement (§5.5, §8)
+
+Probe: `evidence/report-paging/export-cost-probe.cjs`. Result: `evidence/report-paging/export-cost-result.txt`.
+
+- The probe calls the built Excel, PDF and Word writers on synthetic rows: no database, no server.
+- Each case ran twice, each run in its own process, pinned to one CPU.
+- For comparison, production is 2 instances of `apps-s-1vcpu-1gb`, each with 1 vCPU and 1 GiB of memory (`docs/APP_PLATFORM_DEPLOYMENT.md`).
+
+"Added" is the peak memory of the process minus its memory just before the export. The loaded backend modules alone take about 135–170 MB before any export.
+
+| Format | Rows | Columns | Time | Added memory | File |
+|---|---|---|---|---|---|
+| Excel | 1,000 | 10 / 25 | 0.4 / 0.6 s | 35 / 50 MB | 75 / 150 KB |
+| Excel | 10,000 | 10 / 25 | 1.4 / 3.2 s | 229 / 421 MB | 0.7 / 1.4 MB |
+| PDF | 1,000 | 10 / 25 | 0.3 / 0.7 s | 15 / 23 MB | 117 / 549 KB |
+| PDF | 10,000 | 10 / 25 | 2.0 / 5.4 s | 32 / 138 MB | 1.2 / 5.5 MB |
+| Word | 1,000 | 10 / 25 | 1.1 / 2.4 s | 179 / 409 MB | 63 / 126 KB |
+| Word | 10,000 | 10 / 25 | 10.5 / 24.2 s | **1,716 / 4,086 MB** | 0.6 / 1.2 MB |
+
+What this means:
+- **Word at 10,000 rows cannot run on a 1 GiB instance.** One such export would exhaust the instance's memory and stop it.
+- **Excel at 10,000 rows** adds up to 421 MB with 25 columns. One export fits, but two at once on the same instance may not.
+- **PDF at 10,000 rows** adds at most 138 MB and takes up to 5.4 s. It is the only format that fits comfortably.
+- **The event loop was never blocked** for more than 42 ms, so other requests are still served during an export. They share the one CPU, though.
+
+**Two existing risks the measurement shows** (both outside RP-D4; neither is changed):
+1. **Word at today's cap.** 1,000 rows with 25 columns already adds 409 MB. Two such exports at once on one instance come close to its 1 GiB.
+2. **Word in the safe runtime.** The safe runtime caps exports at 10,000 rows, not 1,000. If `TENANT_SAFE_REPORTS_ENABLED` were turned on, one Word export of 10,000 rows would exhaust an instance's memory. That flag must not be enabled before the safe-runtime step (RP-D5 … RP-D7) sets an export cap that suits the format.
+
+**Decision RP-D4b: the export cap per format.** The options:
+
+| Option | Excel | PDF | Word | Notes |
+|---|---|---|---|---|
+| (a) Keep the cap (implemented) | 1,000 | 1,000 | 1,000 | No change in memory. The marker says when rows were left out. |
+| (b′) Raise the cap per format | 10,000 | 10,000 | 1,000 | Takes the measured cost per format into account. Excel at 10,000 × 25 still adds about 420 MB per export. |
+| (b″) A cell budget | rows × columns ≤ e.g. 100,000 | the same | 1,000 rows | A wide report gets fewer rows. That keeps memory close to the 10 × 10,000 case. |
+| (c) Stream the files | Excel: the ExcelJS streaming writer. PDF: already streams. | — | The `docx` library cannot stream. | The largest change. Word would still need a low cap. |
+
+Recommendation: keep (a) until there is a need for longer exports, then choose (b′) or (b″). Whichever is chosen, the safe runtime needs the same per-format cap before its flag is enabled.
+
+### 14.2 Change
+
+- **Detection.** `export()` (`reports.service.ts`) reads page 1 under the engine's cap, exactly as before. It now also keeps `total`.
+  - `exportTruncationOf(returned, total)` reports a truncation when `total > returned`.
+  - In the legacy engine, `total` counts rows for plain reports (RP-D2) and groups for grouped reports (RP-D3). An aggregate-only report always has total 1.
+  - The safe runtime's `total` is its `count(*)` over the same query. It has no tests in this step, because its flag is off in the suite.
+- **Marker in the file.** The line "Only the first N of M rows are included. Narrow the report's filters to export the remaining rows." is localized in the six server export catalogs (`backend/src/common/i18n/locales/*/exports.json`, key `reports.truncated`).
+  - **Excel:** row 4, directly above the table header. Row 1 holds the title, so the marker is on the line above the table, not the first line of the sheet.
+  - **PDF and Word:** a header line under the title and description.
+  - Like the existing historical-orphan note, PDF prints with Helvetica, so Arabic and Cyrillic text does not render in a PDF.
+- **Response header.** `X-Report-Truncated: <returned>/<total>` (`reports.controller.ts`).
+  - It is not added to the CORS `exposedHeaders`. The builder UI does not read it, and the file carries the marker anyway.
+- **Repeatable cut-off.** The rows are the first page of the total order (§12, §13), so two exports of unchanged data hold the same rows.
+- **Known limit.** `total` and the rows are read in two statements (RP-D8, not implemented). A write between the two can make the marker's M differ from the rows at that moment by the rows written in between.
+- **Unchanged:**
+  - The caps: 1,000 rows in the legacy engine, 10,000 in the safe runtime.
+  - Run, preview, the safe runtime, the builder UI, and plain, grouped and aggregate-only reports.
+  - No schema, migration, index or stored-report change.
+
+### 14.3 Tests
+
+In `backend/test/security/tests/74-doc104-report-paging.test.mjs`. The file now has 10 tests, and the manifest lists 878.
+
+| Test | Asserts |
+|---|---|
+| `D104-RPD4-EXPORT-TRUNCATED-01` | 1,003 tied tenant-A employees, more than the 1,000-row cap. Run page 1 returns 1,000 rows with `total` 1,003. In each of Excel, PDF and Word, the export has the header `X-Report-Truncated: 1000/1003` and the line "Only the first 1000 of 1003 rows…" in the file. The text is read from the file: cells in Excel, `document.xml` in Word, and the inflated content streams in PDF. The Excel ID column equals the run's 1,000 IDs, in order. |
+| `D104-RPD4-EXPORT-COMPLETE-01` | The 9-row report in each format: no header, no marker, and the Excel ID column holds exactly the 9 own-tenant rows. |
+
+The 1,003 rows are inserted by the test and removed in `after()`. Test files run one at a time (`--test-concurrency=1`), so no other file sees them.
+
+### 14.4 Negative controls
+
+Evidence: `evidence/report-paging/step3-negative-controls-result.txt`. NC-51 … NC-56 were re-run against the 10-test file.
+
+| Control | Mutation | Expected to fail |
+|---|---|---|
+| NC-57 | The export never reports a truncation: the silent cut-off from before step 3 | `D104-RPD4-EXPORT-TRUNCATED-01` |
+| NC-58 | A complete export is also marked (`>=`) | `D104-RPD4-EXPORT-COMPLETE-01` |
+| NC-59 | The Excel writer drops the marker line | `D104-RPD4-EXPORT-TRUNCATED-01` |
+| NC-60 | The header reports the returned count as the total | `D104-RPD4-EXPORT-TRUNCATED-01` |
+
+Results:
+- All ten controls are **CAUGHT**, each as an assertion failure.
+- The unmutated build passed 10/10, and the authoritative `dist` was unchanged.
+
+What each new control showed:
+
+| Control | What the test saw |
+|---|---|
+| NC-57 | No header on the capped export |
+| NC-58 | A complete export marked `9/9` |
+| NC-59 | No marker line in the Excel file |
+| NC-60 | The header said `1000/1000` |
+
+NC-51 … NC-56 were caught as in step 2. Two of them also failed one more test, for an expected reason:
+- **NC-51** also failed the one-to-many paging test, which needs the row key too.
+- **NC-54** also failed the stored-invalid test. Its final lower-case `count` run is a grouped report, and with no group key it was left with an empty ORDER BY, which gave HTTP 500.
+
+Under NC-51, `D104-RPD4-EXPORT-TRUNCATED-01` still passed. Without the row key, the export happened to return the same rows as the run, because both use the same plan. So that test's order check does not protect the row key; NC-51's paging tests do.

@@ -204,13 +204,15 @@ export class ReportsController {
     @Res() res: Response,
     @Headers('accept-language') acceptLanguage?: string,
   ) {
-    const { buffer, mimeType, filename } = await this.reportsService.export(
+    const { buffer, mimeType, filename, truncated } = await this.reportsService.export(
       id, dto.format, resolveAcceptLanguage(acceptLanguage),
       { id: (res.req as any)?.user?.id, agencyId: (res.req as any)?.user?.agencyId, tenantId: (res.req as any)?.user?.tenantId, agencyIsSystem: (res.req as any)?.user?.agencyIsSystem, roleId: (res.req as any)?.user?.roleId, roleSource: (res.req as any)?.user?.roleSource },
     );
     res.setHeader('Content-Type', mimeType);
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.setHeader('Content-Length', buffer.length);
+    // Doc 104 RP-D4: an export that left rows out says so: `<returned>/<total>`.
+    if (truncated) res.setHeader('X-Report-Truncated', `${truncated.returned}/${truncated.total}`);
     res.end(buffer);
   }
 }

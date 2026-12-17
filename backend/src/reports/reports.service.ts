@@ -40,6 +40,20 @@ export const REPORTS_RUN_MAX_LIMIT = 1000;
 /** Fixed window for Preview — never tunable from the client. */
 export const REPORTS_PREVIEW_LIMIT = 50;
 
+/** Doc 104 RP-D4: an export that holds only the first `returned` of `total` rows. */
+export type ExportTruncation = { returned: number; total: number };
+
+/**
+ * Doc 104 RP-D4: an export reads page 1 of the report under the engine's row
+ * cap. It left rows out when the report has more rows (groups, for a grouped
+ * report) than the export holds. `total` and the rows come from two statements
+ * (RP-D8, not implemented), so a concurrent write can make them disagree by
+ * the rows written in between.
+ */
+export function exportTruncationOf(returned: number, total: number): ExportTruncation | undefined {
+  return Number(total) > returned ? { returned, total: Number(total) } : undefined;
+}
+
 /**
  * Map each data-source key to the parent module permission required to
  * build, preview, run, or export reports off it. Reading
@@ -1633,20 +1647,27 @@ export class ReportsService {
     format: ExportFormat,
     locale: ServerLocale = 'en',
     caller?: ReportCaller,
-  ): Promise<{ buffer: Buffer; mimeType: string; filename: string }> {
+  ): Promise<{ buffer: Buffer; mimeType: string; filename: string; truncated?: ExportTruncation }> {
     const report = await this.loadReportRaw(id);
     if (caller) await this.assertReportAccessOrThrow(report, caller, 'RUN');
     await this.assertSourcePermitted(report.dataSource, caller); // Phase 1.3 (SEC-08): same source gate as run
-    const { columns, rows: rawRows, historicalOrphans } = await this.executeReport(report, { page: 1, limit: 50000 }, caller);
+    // Doc 104 RP-D4: the row cap is unchanged (the engine clamps this request:
+    // 1,000 rows in the legacy engine, 10,000 in the safe runtime). The rows
+    // are page 1 of the report's total order (RP-D1, RP-D3), so the cut-off is
+    // repeatable, and an export that leaves rows out now says so.
+    const { columns, rows: rawRows, total, historicalOrphans } = await this.executeReport(report, { page: 1, limit: 50000 }, caller);
+    const truncated = exportTruncationOf(rawRows.length, total);
     // Phase 1.3 (REV-040): export cells follow the JSON response rule — no
     // confidential storage locator in an Excel / PDF / Word export.
     const rows = sanitizeExportRows(rawRows);
+    let file: { buffer: Buffer; mimeType: string; filename: string };
     switch (format) {
-      case ExportFormat.EXCEL: return this.toExcel(report, columns, rows, locale, historicalOrphans);
-      case ExportFormat.PDF:   return this.toPdf(report, columns, rows, locale, historicalOrphans);
-      case ExportFormat.WORD:  return this.toWord(report, columns, rows, locale, historicalOrphans);
+      case ExportFormat.EXCEL: file = await this.toExcel(report, columns, rows, locale, historicalOrphans, truncated); break;
+      case ExportFormat.PDF:   file = await this.toPdf(report, columns, rows, locale, historicalOrphans, truncated); break;
+      case ExportFormat.WORD:  file = await this.toWord(report, columns, rows, locale, historicalOrphans, truncated); break;
       default: throw new BadRequestException(`Unsupported format: ${format}`);
     }
+    return truncated ? { ...file, truncated } : file;
   }
 
   // ── Dashboard ─────────────────────────────────────────────────────────────
@@ -2001,7 +2022,12 @@ export class ReportsService {
     return lines;
   }
 
-  private async toExcel(report: any, columns: any[], rows: any[], locale: ServerLocale = 'en', orphans?: HistoricalOrphanSummary): Promise<{ buffer: Buffer; mimeType: string; filename: string }> {
+  /** Doc 104 RP-D4: the line that says an export left rows out (none when it holds every row). */
+  private truncationNote(t: ExportTruncation | undefined, locale: ServerLocale): string | undefined {
+    return t ? tServer('reports.truncated', { returned: t.returned, total: t.total }, locale, 'exports') : undefined;
+  }
+
+  private async toExcel(report: any, columns: any[], rows: any[], locale: ServerLocale = 'en', orphans?: HistoricalOrphanSummary, truncated?: ExportTruncation): Promise<{ buffer: Buffer; mimeType: string; filename: string }> {
     const wb = new ExcelJS.Workbook();
     wb.creator = 'TempWorks';
     wb.created = new Date();
@@ -2024,6 +2050,12 @@ export class ReportsService {
     if (report.description) {
       ws.getCell('A3').value = report.description;
       ws.getCell('A3').font  = { size: 9, color: { argb: 'FF94A3B8' } };
+    }
+    // Doc 104 RP-D4: the truncation marker, on the line right above the table.
+    const truncationLine = this.truncationNote(truncated, locale);
+    if (truncationLine) {
+      ws.getCell('A4').value = truncationLine;
+      ws.getCell('A4').font  = { bold: true, size: 10, color: { argb: 'FF92400E' } };
     }
 
     // Header — first column is serial number
@@ -2080,7 +2112,7 @@ export class ReportsService {
 
   // ── PDF ───────────────────────────────────────────────────────────────────
 
-  private toPdf(report: any, columns: any[], rows: any[], locale: ServerLocale = 'en', orphans?: HistoricalOrphanSummary): Promise<{ buffer: Buffer; mimeType: string; filename: string }> {
+  private toPdf(report: any, columns: any[], rows: any[], locale: ServerLocale = 'en', orphans?: HistoricalOrphanSummary, truncated?: ExportTruncation): Promise<{ buffer: Buffer; mimeType: string; filename: string }> {
     return new Promise((resolve, reject) => {
       const doc    = new PDFDocument({ margin: 36, size: 'A4', layout: 'landscape' } as any);
       const chunks: Buffer[] = [];
@@ -2096,6 +2128,9 @@ export class ReportsService {
       doc.fontSize(16).font('Helvetica-Bold').fillColor('#0F172A').text(report.name || tServer('reports.fallbackTitle', {}, locale, 'exports'), { align: 'center' });
       doc.fontSize(9).font('Helvetica').fillColor('#64748B').text(`${generatedLabel}: ${formatDisplayDateTime(new Date())}  |  ${rows.length} ${recordsLabel}`, { align: 'center' });
       if (report.description) doc.fontSize(9).fillColor('#94A3B8').text(report.description, { align: 'center' });
+      // Doc 104 RP-D4: the truncation marker, in the header above the table.
+      const truncationLine = this.truncationNote(truncated, locale);
+      if (truncationLine) doc.fontSize(9).font('Helvetica-Bold').fillColor('#92400E').text(truncationLine, { align: 'center' }).font('Helvetica');
       doc.moveDown(0.6);
 
       const snW    = 24; // serial number column width
@@ -2152,7 +2187,7 @@ export class ReportsService {
 
   // ── Word ──────────────────────────────────────────────────────────────────
 
-  private async toWord(report: any, columns: any[], rows: any[], locale: ServerLocale = 'en', orphans?: HistoricalOrphanSummary): Promise<{ buffer: Buffer; mimeType: string; filename: string }> {
+  private async toWord(report: any, columns: any[], rows: any[], locale: ServerLocale = 'en', orphans?: HistoricalOrphanSummary, truncated?: ExportTruncation): Promise<{ buffer: Buffer; mimeType: string; filename: string }> {
     const rowNumLabel = tServer('reports.rowNumber', {}, locale, 'exports');
     const snHeaderCell = new TableCell({
       children: [new Paragraph({ children: [new TextRun({ text: rowNumLabel, bold: true, color: 'FFFFFF', size: 20 })], spacing: { before: 80, after: 80 } })],
@@ -2199,6 +2234,8 @@ export class ReportsService {
           new Paragraph({ text: heading, heading: HeadingLevel.HEADING_1 }),
           new Paragraph({ children: [new TextRun({ text: `${generatedLabel}: ${formatDisplayDateTime(new Date())}  |  ${rows.length} ${recordsLabel}`, color: '64748B', italics: true, size: 18 })] }),
           ...(report.description ? [new Paragraph({ children: [new TextRun({ text: report.description, color: '94A3B8', size: 18 })] })] : []),
+          // Doc 104 RP-D4: the truncation marker, in the header above the table.
+          ...(this.truncationNote(truncated, locale) ? [new Paragraph({ children: [new TextRun({ text: this.truncationNote(truncated, locale)!, bold: true, color: '92400E', size: 20 })] })] : []),
           new Paragraph({ text: '' }),
           new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: [new TableRow({ children: headerCells, tableHeader: true }), ...dataRows] }),
           // Doc 100 F-4: separate historical-orphan totals below the table.

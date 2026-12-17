@@ -1,4 +1,4 @@
-// Doc 104 steps 1 and 2 (RP-D1, RP-D2, RP-D3, approved 2026-12-17) — report-engine paging.
+// Doc 104 steps 1 to 3 (RP-D1, RP-D2, RP-D3, RP-D4, approved 2026-12-17) — report-engine paging.
 //
 //   RP-D1  a plain report (no grouped, no aggregated column) is ordered by its
 //          sort keys (or createdAt DESC) and then by the row key: the primary
@@ -15,6 +15,12 @@
 //          neither grouped nor aggregated, or with an aggregation outside the
 //          allow-list, is refused with a 400 at save, preview, run and export;
 //          a stored invalid report is not rewritten.
+//   RP-D4  (marker part) an export that leaves rows out says so: a line in
+//          the file (Excel, PDF, Word: "Only the first N of M rows …") and the
+//          response header X-Report-Truncated: N/M. The rows it holds are the
+//          first page of the report's total order, so the cut-off is
+//          repeatable. A complete export carries neither. The row caps are
+//          unchanged (legacy engine 1,000).
 //
 // The rows share one createdAt millisecond and one last name, so every sort
 // key ties and only the row key orders them. The license categories make 7 groups whose
@@ -26,12 +32,14 @@ import { secTest, violation, need, assertOk } from '../lib/harness.mjs';
 import { api, ids, tokenFor, payloadOf } from '../lib/http.mjs';
 import { q, one, closeDb } from '../lib/db.mjs';
 import { employee, document, p2id, codeOf } from '../lib/phase2.mjs';
+import { backendRequire } from '../lib/paths.mjs';
+import { inflateSync } from 'node:zlib';
 
 const A = () => tokenFor('U_A_SYSADMIN');
 const MARK = 'Rpg104tie';
 const TIE = new Date('2043-01-01T00:00:00.003Z');
 const N_A = 9;                       // live tenant-A employees, all tied
-const S = { emp: [], extra: [], docs: [], reports: [] };
+const S = { emp: [], extra: [], docs: [], reports: [], cap: [] };
 // License category of E1..E9: groups C1 (2 rows), C2..C6 (1 row each) and NULL (2 rows).
 const C = (n) => `Rpg104-C${n}`;
 const CAT = [C(1), C(1), C(2), C(3), C(4), C(5), C(6), null, null];
@@ -57,7 +65,7 @@ after(async () => {
   try {
     for (const id of S.reports) await api('DELETE', `/reports/${id}`, { token: await A() });
     await q('DELETE FROM documents WHERE id = ANY($1::text[])', [S.docs]);
-    await q('DELETE FROM employees WHERE id = ANY($1::text[])', [[...S.emp, ...S.extra]]);
+    await q('DELETE FROM employees WHERE id = ANY($1::text[])', [[...S.emp, ...S.extra, ...S.cap]]);
   } finally { await closeDb(); }
 });
 
@@ -220,4 +228,100 @@ secTest('D104-RPD3-STORED-INVALID-01', { area: 'reports', sec: ['DOC104-RP-D3'],
   await q('UPDATE report_columns SET "aggregationType" = $2 WHERE "reportId" = $1 AND "columnName" = $3', [id, 'count', 'id']);
   const p = await run(id, 1, 100);
   violation('LOWER_CASE_RUNS', p.total === 7 && p.rows.length === 7, `total ${p.total}, rows ${p.rows.length}`);
+});
+
+// ── RP-D4 (marker part): exports that leave rows out say so ──────────────────
+
+const CAP_MARK = 'Rpg104cap';
+const EXPORT_CAP = 1000;             // legacy engine row cap, unchanged by step 3
+const N_CAP = EXPORT_CAP + 3;        // tenant-A rows of the capped report
+const FORMATS = ['excel', 'pdf', 'word'];
+const marker = (returned, total) => new RegExp(`Only the first ${returned} of ${total} rows are included`);
+const ANY_MARKER = /rows are included\. Narrow the report/;
+
+async function seedCap() {
+  if (S.cap.length) return;
+  const labels = Array.from({ length: N_CAP }, (_, i) => `RPG104-CAP${i + 1}`);
+  for (let i = 0; i < labels.length; i += 50) {
+    S.cap.push(...await Promise.all(labels.slice(i, i + 50).map((l) => employee(l, { tenant: 'A', agency: 'AG_A1', firstName: 'FC', lastName: CAP_MARK, extra: { createdAt: TIE } }))));
+  }
+  const n = Number((await one('SELECT count(*) AS n FROM employees WHERE "lastName" = $1 AND "deletedAt" IS NULL', [CAP_MARK]))?.n);
+  need(n === N_CAP, `capped-report seed: ${n} rows, expected ${N_CAP}`);
+}
+
+const exportFile = async (id, format) => {
+  const r = await api('POST', `/reports/${id}/export`, { token: await A(), body: { format }, ...DB_ERROR });
+  assertOk(r, `export ${format}`);
+  violation('EXPORT_BODY', r.buffer?.length > 0, `export ${format}: empty body`);
+  return r;
+};
+// The text of an export file, for the marker check.
+async function textOf(format, buf) {
+  if (format === 'excel') {
+    const wb = new (backendRequire('exceljs').Workbook)();
+    await wb.xlsx.load(buf);
+    const out = [];
+    wb.worksheets[0].eachRow((row) => row.eachCell((cell) => out.push(String(cell.value ?? ''))));
+    return out.join('\n');
+  }
+  if (format === 'word') {
+    const zip = await backendRequire('jszip').loadAsync(buf);
+    return (await zip.file('word/document.xml').async('string')).replace(/<[^>]+>/g, '');
+  }
+  // PDF: inflate each content stream and decode its text-showing operators.
+  const s = buf.toString('latin1');
+  let out = '';
+  for (const m of s.matchAll(/stream\r?\n/g)) {
+    const start = m.index + m[0].length;
+    let data;
+    try { data = inflateSync(Buffer.from(s.slice(start, s.indexOf('endstream', start)), 'latin1')).toString('latin1'); } catch { continue; }
+    for (const t of data.matchAll(/\[([^\]]*)\]\s*TJ|<([0-9a-fA-F]+)>\s*Tj/g)) {
+      const hex = t[1] ? [...t[1].matchAll(/<([0-9a-fA-F]*)>/g)].map((x) => x[1]) : [t[2]];
+      out += `${hex.map((h) => Buffer.from(h, 'hex').toString('latin1')).join('')}\n`;
+    }
+  }
+  return out;
+}
+// The ID column of an Excel export, in file order (data starts on row 6, column 2).
+async function excelIds(buf) {
+  const wb = new (backendRequire('exceljs').Workbook)();
+  await wb.xlsx.load(buf);
+  const ws = wb.worksheets[0];
+  const ids = [];
+  for (let r = 6; r <= ws.rowCount; r++) {
+    const v = ws.getRow(r).getCell(2).value;
+    if (typeof v === 'string' && /^[0-9a-f-]{36}$/.test(v)) ids.push(v);
+  }
+  return ids;
+}
+
+secTest('D104-RPD4-EXPORT-TRUNCATED-01', { area: 'reports', sec: ['DOC104-RP-D4'], title: 'an export of a report with more rows than the export cap (1,003 > 1,000) says so in every format (a marker line in the file and X-Report-Truncated: 1000/1003), and holds exactly the first 1,000 rows of the run order' }, async () => {
+  await seedCap();
+  const id = await saveReport('D104 export cap', { dataSource: 'employees', columns: EMP_COLS, filters: [{ fieldName: 'lastName', operator: 'eq', value: CAP_MARK, valueType: 'string' }], sorting: [] });
+  const first = await run(id, 1, EXPORT_CAP);
+  violation('RUN_TOTAL', first.total === N_CAP && first.rows.length === EXPORT_CAP, `run: total ${first.total}, rows ${first.rows.length}`);
+  for (const format of FORMATS) {
+    const r = await exportFile(id, format);
+    violation('HEADER', r.headers['x-report-truncated'] === `${EXPORT_CAP}/${N_CAP}`, `${format}: X-Report-Truncated ${JSON.stringify(r.headers['x-report-truncated'])}`);
+    const text = await textOf(format, r.buffer);
+    violation('MARKER', marker(EXPORT_CAP, N_CAP).test(text), `${format}: no truncation marker in the file`);
+    if (format === 'excel') {
+      const got = await excelIds(r.buffer);
+      violation('FIRST_PAGE_OF_RUN_ORDER', got.join() === first.rows.map((x) => x.id).join(), `excel: ${got.length} ids, not the first ${EXPORT_CAP} rows of the run in order`);
+    }
+  }
+});
+
+secTest('D104-RPD4-EXPORT-COMPLETE-01', { area: 'reports', sec: ['DOC104-RP-D4'], title: 'an export that holds every row of the report (9 rows) carries no truncation marker and no X-Report-Truncated header, in every format' }, async () => {
+  const id = await saveReport('D104 export complete', { dataSource: 'employees', columns: EMP_COLS, filters: BY_MARK, sorting: [] });
+  for (const format of FORMATS) {
+    const r = await exportFile(id, format);
+    violation('NO_HEADER', r.headers['x-report-truncated'] === undefined, `${format}: X-Report-Truncated ${JSON.stringify(r.headers['x-report-truncated'])}`);
+    const text = await textOf(format, r.buffer);
+    violation('NO_MARKER', !ANY_MARKER.test(text), `${format}: truncation marker in a complete export`);
+    if (format === 'excel') {
+      const got = await excelIds(r.buffer);
+      violation('EVERY_ROW', sameSet(got, S.emp), `excel: ${got.length} ids, expected the ${N_A} own-tenant rows`);
+    }
+  }
 });

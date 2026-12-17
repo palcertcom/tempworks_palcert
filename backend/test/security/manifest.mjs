@@ -869,6 +869,8 @@ export const MANIFEST = Object.freeze([
   { id: 'D104-RPD3-AGGREGATE-ONLY-01', file: '74-doc104-report-paging.test.mjs', kind: 'security' },
   { id: 'D104-RPD3-INVALID-DEFINITION-01', file: '74-doc104-report-paging.test.mjs', kind: 'security' },
   { id: 'D104-RPD3-STORED-INVALID-01', file: '74-doc104-report-paging.test.mjs', kind: 'security' },
+  { id: 'D104-RPD4-EXPORT-TRUNCATED-01', file: '74-doc104-report-paging.test.mjs', kind: 'security' },
+  { id: 'D104-RPD4-EXPORT-COMPLETE-01', file: '74-doc104-report-paging.test.mjs', kind: 'security' },
   { id: 'AUTH-JWT-BOOT-01', file: '90-jwt-secrets.test.mjs', kind: 'security' },
   { id: 'AUTH-JWT-DEFAULT-FORGE-01', file: '90-jwt-secrets.test.mjs', kind: 'security' },
   { id: 'AUTH-CFG-MISSING-DIGEST-01', file: '90-jwt-secrets.test.mjs', kind: 'security' },

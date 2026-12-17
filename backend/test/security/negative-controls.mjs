@@ -571,6 +571,38 @@ export const CONTROLS = [
     files: ['74-doc104-report-paging.test.mjs'],
     expect: ['D104-RPD3-STORED-INVALID-01'],
   },
+  {
+    id: 'NC-57', priority: 'export truncation marker',
+    gate: 'an export that leaves rows out says so in the file and in X-Report-Truncated (doc 104 RP-D4)',
+    mutation: 'the export never reports a truncation (the pre-step-3 silent cut-off)',
+    edits: [{ file: 'reports/reports.service.js', find: 'const truncated = exportTruncationOf(rawRows.length, total);', replace: 'const truncated = undefined;' }],
+    files: ['74-doc104-report-paging.test.mjs'],
+    expect: ['D104-RPD4-EXPORT-TRUNCATED-01'],
+  },
+  {
+    id: 'NC-58', priority: 'export truncation marker',
+    gate: 'a complete export carries no truncation marker (doc 104 RP-D4)',
+    mutation: 'an export that holds every row is also marked as cut off',
+    edits: [{ file: 'reports/reports.service.js', find: 'return Number(total) > returned ?', replace: 'return Number(total) >= returned ?' }],
+    files: ['74-doc104-report-paging.test.mjs'],
+    expect: ['D104-RPD4-EXPORT-COMPLETE-01'],
+  },
+  {
+    id: 'NC-59', priority: 'export truncation marker',
+    gate: 'the truncation marker is in the Excel file, not only in the response header (doc 104 RP-D4)',
+    mutation: 'the Excel writer drops the marker line',
+    edits: [{ file: 'reports/reports.service.js', find: 'if (truncationLine) {', replace: 'if (false) {' }],
+    files: ['74-doc104-report-paging.test.mjs'],
+    expect: ['D104-RPD4-EXPORT-TRUNCATED-01'],
+  },
+  {
+    id: 'NC-60', priority: 'export truncation header',
+    gate: 'X-Report-Truncated carries the returned and the total row count (doc 104 RP-D4)',
+    mutation: 'the header reports the returned count as the total',
+    edits: [{ file: 'reports/reports.controller.js', find: '`${truncated.returned}/${truncated.total}`', replace: '`${truncated.returned}/${truncated.returned}`' }],
+    files: ['74-doc104-report-paging.test.mjs'],
+    expect: ['D104-RPD4-EXPORT-TRUNCATED-01'],
+  },
 ];
 
 const summarize = (res) => {

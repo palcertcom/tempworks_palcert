@@ -210,6 +210,7 @@
       "detail": "{{count}} Anwesenheitseintrag/-einträge mit {{hours}} Arbeitsstunden gehören zu Mitarbeitern, die nicht mehr existieren.",
       "explanation": "Diese historischen Datensätze bleiben unverändert. Sie sind keinem Mitarbeiter zugeordnet, daher sind sie in den obigen Zeilen und Summen nicht enthalten und werden nie für die Lohnabrechnung verwendet.",
       "withoutTenant": "{{count}} davon sind keiner Organisation zugeordnet und nur für Plattformadministratoren sichtbar."
-    }
+    },
+    "truncated": "Nur die ersten {{returned}} von {{total}} Zeilen sind enthalten. Grenzen Sie die Filter des Berichts ein, um die übrigen Zeilen zu exportieren."
   }
 }
