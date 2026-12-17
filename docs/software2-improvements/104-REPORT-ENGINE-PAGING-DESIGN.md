@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Design for product-owner review. **Step 1 (RP-D1, RP-D2) and step 2 (RP-D3) approved 2026-12-17 and implemented (§12, §13). Step 3 (RP-D4) approved the same day: the truncation marker is implemented (§14); the export cap stayed unchanged because option (b) failed its measurement (§14.1). RP-D4b (the cap per format) decided the same day: Excel and PDF 10,000 rows, Word 1,000, implemented (§15).** RP-D5 … RP-D8 remain open and unimplemented. No schema, migration or index is changed by any step. |
+| Status | Design for product-owner review. **Step 1 (RP-D1, RP-D2) and step 2 (RP-D3) approved 2026-12-17 and implemented (§12, §13). Step 3 (RP-D4) approved the same day: the truncation marker is implemented (§14); the export cap stayed unchanged because option (b) failed its measurement (§14.1). RP-D4b (the cap per format) decided the same day: Excel and PDF 10,000 rows, Word 1,000, implemented (§15). Step 4 (RP-D5, RP-D6 (a), RP-D7 (a), the safe runtime) approved the same day and implemented (§16).** RP-D8 remains open. Step 4 found RP-8: the safe runtime cannot read a stored report filter, so its flag must stay off (decision RP-D9, §16). No step changes a schema, migration or index. |
 | Requested | "Draft pager design", 2026-12-17, after `3a01a22` left the three report-engine pagers unchanged (`103` §18, `100` §18 item 9). |
 | Code reviewed at | `3a01a22` |
 | Database policy | Every proposal is a change to the SQL the application sends: ORDER BY, the count query and request validation. Nothing touches a database object or a stored report definition (DB-01 … DB-07, §7). |
@@ -265,10 +265,11 @@ No new index is needed (§8).
 | RP-D3 | Grouped and aggregated reports: validation, sort expressions, group key, group-count total; stored invalid reports refused with 400 (§5.4) | **Approved 2026-12-17, implemented (§13)** |
 | RP-D4 | Export cap and truncation marker (§5.5) | **Approved 2026-12-17. Marker implemented (§14); (b) failed its measurement, caps unchanged** |
 | RP-D4b | Export cap per format, given the measurement (§14.1) | **(b′) decided 2026-12-17: Excel and PDF 10,000, Word 1,000; implemented (§15)** |
-| RP-D5 | Safe runtime: pass the saved sorts, use the legacy default sort, add the row key (§5.6 items 1–5) | Approve |
-| RP-D6 | Safe runtime with grouped or aggregated reports (§5.6 item 6) | (a) refuse with 400 |
-| RP-D7 | Unwired `TenantSafeReportsService` (§5.7) | (a) delegate to `composeReportSql` |
+| RP-D5 | Safe runtime: pass the saved sorts, use the legacy default sort, add the row key (§5.6 items 1–5) | **Approved 2026-12-17, implemented (§16)** |
+| RP-D6 | Safe runtime with grouped or aggregated reports (§5.6 item 6) | **(a) approved 2026-12-17, implemented (§16)** |
+| RP-D7 | Unwired `TenantSafeReportsService` (§5.7) | **(a) approved 2026-12-17, implemented (§16)** |
 | RP-D8 | Count and rows in one snapshot (§5.8) | Include |
+| RP-D9 | Safe runtime: read the stored filter format (finding RP-8, §16.5) | (a) map the stored format in the adapter |
 
 **Suggested implementation order,** each part approvable on its own:
 
@@ -554,3 +555,141 @@ What the new controls showed:
 With 10,003 rows, NC-51 (the row key removed) now also fails `D104-RPD4-EXPORT-TRUNCATED-01`: the Excel rows no longer match the run order. In step 3, with 1,003 rows, that test still passed under NC-51 (§14.4). So the export test now protects the row key too.
 
 **A miss on the first run, and its fix.** NC-63's first mutation raised only `clampRunLimit`'s default maximum. It was **NOT CAUGHT**, because `run()` and `executeReport()` each clamp to 1,000, so one layer alone changes nothing. I replaced it with a mutation of the run cap itself. Run 2 caught it, and both runs are in the evidence file.
+
+## 16. Step 4 implementation: the safe runtime (RP-D5, RP-D6, RP-D7)
+
+Approved by the product owner on 2026-12-17 ("Start step 4"), with the recommended options: RP-D5 as proposed, RP-D6 (a), RP-D7 (a). RP-D8 is **not** implemented.
+
+The safe runtime runs only with `TENANT_SAFE_REPORTS_ENABLED=true`. The flag is off by default and in production, so nothing a user can see changes with this step.
+
+### 16.1 Change
+
+**The composer** (`backend/src/saas/reports/runtime/compose-sql.ts`):
+- **Sort keys (§5.6 items 1 and 3).** `ComposeRequest.sorts` is a new, optional list of sort keys. The order comes from the first of these that is set:
+  1. `sorts`;
+  2. the existing single `sort`;
+  3. the source's `defaultSort`;
+  4. `<primary>."createdAt" DESC`, the legacy engine's default.
+
+  Every field is still checked against `def.fields` and `def.sortFields`.
+- **Row key (§5.6 item 4).** Every statement ends with the row key from §5.1: the primary table's `id`, then the `id` of each joined table, in join order. It takes the direction of the first sort key, or `DESC` when the default order applies. Identifiers go through `colRef`.
+- **Counts (§5.6 item 5).** The count statement returns two numbers:
+  - `n`, the number of rows the data query returns;
+  - `primaryTotal`, the number of distinct primary rows. For a source without joins this is `count(*)`.
+- **`fromWhere`.** The composer also returns the shared `FROM … WHERE …` text. The orphan summary (doc 100 F-4) used to cut it out of the count statement; it now uses this text, so changing the count statement cannot break the summary.
+- **`offset`.** A new, optional row offset, for the unwired service (RP-D7). When it is set, `page` does not move the window.
+
+**The adapter** (`executeReportTenantSafe` in `reports.service.ts`):
+- **Saved sort keys.** It passes the report's saved sort keys, in their stored order (they used to be dropped, RP-5). The rules are the legacy engine's: a key whose field the source does not know is skipped, and any direction other than `DESC` counts as `ASC`.
+- **Grouped reports (RP-D6 (a)).** A grouped or aggregate-only report is refused with `400 REPORT.TENANT_SAFE_GROUPING_UNSUPPORTED` before any SQL runs. It used to come back as ungrouped rows (RP-6).
+  - "Grouped" and "aggregate-only" use the RP-D3 definition (`reportShape`): only columns the source knows count, and an aggregated column needs an aggregation function.
+  - The report is never passed to the legacy engine instead. The service's existing rule is that the safe runtime never falls back silently.
+  - The message is localized in all six error catalogs.
+- **`primaryTotal`.** The adapter returns it, like the legacy engine does for plain reports.
+
+**The unwired service** (`TenantSafeReportsService.runReport`, RP-D7 (a)):
+- Its statement now comes from `composeReportSql`. It used to build its own, with an optional ORDER BY and no row key (RP-7).
+- So it now has the saved order and row key, renders joins from their structured form, and checks the source's allow-lists.
+- Its own checks are unchanged: the flag, the source status, the tenant context and the platform-admin bypass. Its signature is unchanged too.
+- It is still not wired into any module.
+
+**Unchanged:**
+- The legacy engine.
+- The tenant term, the REV-045 consistency terms and the F-4 orphan exclusion. They come from the same code, in the same place.
+- The source registry; no source definition changed.
+- Run, preview and export caps.
+- The flag defaults.
+- No schema, migration, index or stored-report change.
+
+### 16.2 Tests
+
+These tests are in `75-doc104-safe-runtime-paging`, 7 new tests (manifest 885).
+
+The suite's server refuses to start with the safe-runtime flag set (`lib/server.mjs`), and that guard is not loosened. So the tests drive the compiled services in-process against the fixture database:
+- `ReportsService.executeReport`, with a flag stub, inside a tenant-A request context;
+- `TenantSafeReportsService`;
+- the composer.
+
+The tests load the build through `DIST_DIR`, so the negative-control runner swaps in its mutated copy.
+
+Every adapter test also checks that the statement came from the safe runtime:
+- the safe composer's tenant term is present;
+- no legacy tagged query ran.
+
+The data is 9 tenant-A employees that share one `createdAt` and one last name. Tenant-B and soft-deleted rows carry the same marker and must never appear.
+
+| Test | Asserts |
+|---|---|
+| `D104-RPD5-SAFE-DEFAULT-ORDER-01` | No sort, page sizes 1–8: every row exactly once, in `id DESC` order. `total` and `primaryTotal` are both 9. |
+| `D104-RPD5-SAFE-SAVED-SORTS-01` | The saved sort keys are used: `firstName DESC`, a tied first key followed by `firstName ASC`, a tied `lastName ASC` (row key `id ASC`), and an unknown key that is skipped. Each case is checked at page sizes 2, 4 and 9. |
+| `D104-RPD5-SAFE-EDIT-BETWEEN-PAGES-01` | The R4 scenario: after page 1 is read, a row on page 1 gets a new row version, and pages 2–3 are read. No row repeats or goes missing. Three rounds. |
+| `D104-RPD5-SAFE-JOIN-TOTAL-01` | `employees_documents` at page sizes 1–5: `total` 13 (7 documents plus 6 rows for employees without one), `primaryTotal` 9, every pair exactly once. |
+| `D104-RPD5-COMPOSER-ALL-SOURCES-01` | All 24 READY sources, each with no sort, one key `ASC` and one key `DESC`. The ORDER BY is exactly the expected keys followed by the row key. The data and count statements run on the fixture schema. |
+| `D104-RPD6-SAFE-GROUPED-REFUSED-01` | Grouped, aggregate-only and grouped-column-only reports get `400 REPORT.TENANT_SAFE_GROUPING_UNSUPPORTED` with no statement run. Positive control: a column marked aggregated but without a function is plain, and runs. |
+| `D104-RPD7-SERVICE-DELEGATES-01` | Each statement the service hands to its adapter is identical to `composeReportSql`'s for the same request. Paging by offset reaches every row once. The caller's order is used. A two-join source ends with the full row key. |
+
+### 16.3 Negative controls
+
+Each control mutates a disposable copy of the build (`evidence/report-paging/step4-negative-controls-result.txt`):
+
+| Control | Mutation | Expected to fail |
+|---|---|---|
+| NC-65 | The row key is no longer appended | `…SAFE-DEFAULT-ORDER-01`, `…COMPOSER-ALL-SOURCES-01` |
+| NC-66 | The adapter drops the saved sort keys again | `…SAFE-SAVED-SORTS-01` |
+| NC-67 | No `createdAt DESC` default | `…COMPOSER-ALL-SOURCES-01` |
+| NC-68 | The grouped-report refusal is removed | `D104-RPD6-SAFE-GROUPED-REFUSED-01` |
+| NC-69 | `primaryTotal` counts every joined row | `…SAFE-JOIN-TOTAL-01` |
+| NC-70 | The unwired service drops the caller's order | `D104-RPD7-SERVICE-DELEGATES-01` |
+| NC-71 | The row key is always `DESC` | `…SAFE-SAVED-SORTS-01`, `…COMPOSER-ALL-SOURCES-01` |
+
+Results:
+- All 7 controls are **CAUGHT** as assertion failures.
+- The unmutated build passed 7/7, and the authoritative `dist` was unchanged.
+
+What the tests saw:
+
+| Control | Observation |
+|---|---|
+| NC-65 | Without the row key, every row ties on `createdAt`. At page size 1 one employee came back three times, so pages repeat rows. The edit-between-pages test, the saved-sort test and the composer test fail too. |
+| NC-66 | `firstName DESC` came back in `id DESC` order (`F2,F3,F6,…`): the saved key was ignored, as before this step. |
+| NC-67 | The default ORDER BY was `"e"."id" DESC` without `"e"."createdAt" DESC`. |
+| NC-68 | The grouped report ran without an error and returned rows. |
+| NC-69 | `primaryTotal` was 13 instead of 9 on the joined source. |
+| NC-70 | The service's statement no longer had `ORDER BY "e"."firstName" DESC`. |
+| NC-71 | A tied `lastName ASC` came back in `id DESC` order, and the composed key read `"e"."id" ASC, "e"."id" DESC`. |
+
+### 16.4 What a user would notice with the flag on
+
+- Saved sort keys now apply, and paging neither repeats nor skips rows.
+- `primaryTotal` is now returned.
+- A grouped or summary report gets a clear 400 message instead of ungrouped rows.
+
+### 16.5 Finding RP-8: the safe runtime cannot read a stored filter (not changed)
+
+While building the step 4 tests I found a defect that step 4 does not cover.
+
+**The defect.** Stored report filters have the shape `fieldName` / `operator` (`eq`, `like`, `in`, `between`, …) / `value` / `value2` / `valueType` (`report_filters`). The adapter maps them as `field: f.columnName ?? f.field` and `op: f.operator ?? f.op ?? '='`.
+
+So for a stored filter the field is `undefined`, and the composer throws `unknown field: undefined`. That error is a plain `Error`, so it reaches the client as an HTTP 500. The legacy engine's operator names (`eq`, `like`, …) are not mapped either.
+
+**Evidence.** The probe `evidence/report-paging/safe-filter-format-probe.cjs` uses no database; its result is in `safe-filter-format-result.txt`:
+- A stored `eq` or `like` filter fails with `unknown field: undefined` and no HTTP status.
+- The same filter in the composer's own format produces `"e"."lastName" = $2`.
+- A report without filters runs.
+
+**Consequence.** With `TENANT_SAFE_REPORTS_ENABLED=true`, every saved report that has a filter fails. The step 4 tests use the composer's own filter format (noted in the test file). **The flag must stay off until this is fixed.**
+
+**Decision RP-D9:**
+- **(a) Recommended.** Map the stored format in the adapter, as the legacy engine reads it:
+  - `fieldName` to `field`;
+  - `eq`/`ne`/`gt`/`gte`/`lt`/`lte` to `=`/`!=`/`>`/`>=`/`<`/`<=`;
+  - `like` to `ILIKE '%v%'`;
+  - `in` to `IN` over the comma-separated values;
+  - `between` to `BETWEEN value AND value2`;
+  - `is_null` and `is_not_null`;
+  - values cast by `valueType`.
+
+  An operator outside this list, or an unknown field, gets a 400, not a 500. This is query-only, with tests and controls like step 4.
+- **(b)** Leave it, and record that the flag must not be enabled.
+
+Before the flag is enabled anywhere, a parity review of both engines over every source and filter would also be worth doing. One difference is already known: the safe `agencies` source has no `contactPerson` field. That is outside this step and is not changed.

@@ -353,7 +353,8 @@
     "TENANT_SAFE_SOURCE_DISABLED": "Diese Datenquelle ist für Berichte nicht verfügbar.",
     "GROUPING_INVALID": "In einem gruppierten Bericht oder einer Zusammenfassung muss jede Spalte gruppiert oder aggregiert sein. Ändern Sie die Spalte „{{column}}“.",
     "SORT_NOT_GROUPED": "Ein gruppierter Bericht oder eine Zusammenfassung kann nur nach einer gruppierten oder aggregierten Spalte sortiert werden. Ändern Sie die Sortierung nach „{{column}}“.",
-    "AGGREGATION_INVALID": "Die Spalte „{{column}}“ hat eine nicht unterstützte Aggregation."
+    "AGGREGATION_INVALID": "Die Spalte „{{column}}“ hat eine nicht unterstützte Aggregation.",
+    "TENANT_SAFE_GROUPING_UNSUPPORTED": "Gruppierte Berichte und Zusammenfassungen können in diesem Modus nicht ausgeführt werden. Entfernen Sie die Gruppierung und Aggregation oder wenden Sie sich an einen Administrator."
   },
   "procurement": {
     "OWNER_TYPE_INVALID": "Die Beschaffung kann nur für einen Kandidaten oder einen Mitarbeiter verfolgt werden.",

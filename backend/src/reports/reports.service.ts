@@ -18,7 +18,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { FeatureFlagsService } from '../saas/feature-flags/feature-flags.service';
 import { TENANT_SAFE_SOURCES } from '../saas/reports/runtime/report-sources';
 import { ReportCaller, consistencyTerms, reportTenantOf, tableTenantPredicate } from './report-tenant-scope';
-import { aggregateOf, assertReportShapeValid, groupedOrderTerms } from './report-shape';
+import { aggregateOf, assertReportShapeValid, groupedOrderTerms, reportShape } from './report-shape';
 import { tServer, ServerLocale } from '../common/i18n/server-translate';
 import { HistoricalOrphanSummary, orphanRuleFor, orphanSummaryOf, orphanSummarySelect, parentExistsSql, parentMissingSql } from './historical-orphans';
 import { formatDisplayDate, formatDisplayDateTime } from '../common/i18n/date-format';
@@ -1363,6 +1363,17 @@ export class ReportsService {
     }
     const user = UserContext.optional?.() ?? null;
 
+    // Doc 104 RP-D6 (a): the composer has no GROUP BY and no aggregate, so a
+    // grouped or aggregate-only report would come back as ungrouped rows. It is
+    // refused instead, and never falls back silently to the legacy engine. The
+    // shape is the RP-D3 definition (only columns known to the source count).
+    if (reportShape((report.columns ?? []) as any[], m.def.fields) !== 'plain') {
+      throw new BadRequestException({
+        code: 'REPORT.TENANT_SAFE_GROUPING_UNSUPPORTED',
+        message: 'Grouped and summary reports are not available in tenant-safe mode.',
+      });
+    }
+
     const filters: any[] = (report.filters ?? []).map((f: any) => ({
       field: f.columnName ?? f.field,
       op: f.operator ?? f.op ?? '=',
@@ -1370,6 +1381,12 @@ export class ReportsService {
       values: f.values,
     }));
     const cols: string[] = (report.columns ?? []).map((c: any) => c.columnName ?? c).filter(Boolean);
+    // Doc 104 RP-D5: the saved sort keys, in their stored order. As in the
+    // legacy engine, a key whose field the source does not know is skipped and
+    // any direction other than DESC means ASC.
+    const sorts = ((report.sorting ?? []) as any[])
+      .filter((s: any) => s && m.def.fields[s.columnName])
+      .map((s: any) => ({ field: s.columnName as string, direction: (s.direction === 'DESC' ? 'DESC' : 'ASC') as 'ASC' | 'DESC' }));
 
     // Phase 2 Package E (REV-045): stored tenant and ownership must agree on
     // the primary table and on every tenant-owned joined table. A joined row
@@ -1388,7 +1405,7 @@ export class ReportsService {
     const composed = composeReportSql(
       // Doc 104 RP-D4b: the same server-side cap as the legacy engine (run and
       // preview 1,000; an export the cap of its format).
-      { def: m.def, filters, columns: cols, page: opts.page, limit: this.clampRunLimit(opts.limit, rowCap),
+      { def: m.def, filters, columns: cols, sorts, page: opts.page, limit: this.clampRunLimit(opts.limit, rowCap),
         engineTerms: orphanRule ? [...engineTerms, parentExistsSql(orphanRule, m.def.primaryAlias)] : engineTerms },
       buildCtx,
     );
@@ -1398,8 +1415,10 @@ export class ReportsService {
     // validated SourceDef; values are positional parameters; the
     // tenant filter is the FIRST AND-term.
     const rows = await this.prisma.$queryRawUnsafe<any[]>(composed.sql, ...composed.params); // @tenant-reviewed: tenant-safe-report-runtime
-    const totalRows = await this.prisma.$queryRawUnsafe<{ n: number }[]>(composed.countSql, ...composed.params); // @tenant-reviewed: tenant-safe-report-runtime
-    const total = totalRows[0]?.n ?? 0;
+    const totalRows = await this.prisma.$queryRawUnsafe<{ n: number; primaryTotal: number }[]>(composed.countSql, ...composed.params); // @tenant-reviewed: tenant-safe-report-runtime
+    const total = Number(totalRows[0]?.n ?? 0);
+    // Doc 104 RP-D5 (§5.6 item 5): the distinct primary rows, as in the legacy engine.
+    const primaryTotal = Number(totalRows[0]?.primaryTotal ?? 0);
 
     let historicalOrphans: HistoricalOrphanSummary | undefined;
     if (orphanRule) {
@@ -1407,9 +1426,7 @@ export class ReportsService {
         { def: m.def, filters, columns: cols, page: 1, limit: 1, engineTerms: [...engineTerms, parentMissingSql(orphanRule, m.def.primaryAlias)] },
         buildCtx,
       );
-      const COUNT_PREFIX = 'SELECT count(*)::int AS n FROM ';
-      if (!orphanComposed.countSql.startsWith(COUNT_PREFIX)) throw new Error('report runtime: unexpected count statement shape');
-      const summarySql = `SELECT ${orphanSummarySelect(orphanRule, m.def.primaryAlias)} FROM ${orphanComposed.countSql.slice(COUNT_PREFIX.length)}`;
+      const summarySql = `SELECT ${orphanSummarySelect(orphanRule, m.def.primaryAlias)} FROM ${orphanComposed.fromWhere}`;
       const summary = await this.prisma.$queryRawUnsafe<any[]>(summarySql, ...orphanComposed.params); // @tenant-reviewed: tenant-safe-report-runtime (same tenant term as the report; doc 100 F-4 separate orphan totals)
       historicalOrphans = orphanSummaryOf(summary[0], false);
     }
@@ -1418,6 +1435,7 @@ export class ReportsService {
       columns: composed.columns,
       rows,
       total,
+      primaryTotal,
       page: composed.page,
       limit: composed.limit,
       ...(historicalOrphans ? { historicalOrphans } : {}),

@@ -353,7 +353,8 @@
     "TENANT_SAFE_SOURCE_DISABLED": "Tento zdroj údajov nie je pre prehľady dostupný.",
     "GROUPING_INVALID": "V zoskupenom alebo súhrnnom prehľade musí byť každý stĺpec zoskupený alebo agregovaný. Zmeňte stĺpec „{{column}}“.",
     "SORT_NOT_GROUPED": "Zoskupený alebo súhrnný prehľad možno zoradiť iba podľa zoskupeného alebo agregovaného stĺpca. Zmeňte zoradenie podľa „{{column}}“.",
-    "AGGREGATION_INVALID": "Stĺpec „{{column}}“ má nepodporovanú agregáciu."
+    "AGGREGATION_INVALID": "Stĺpec „{{column}}“ má nepodporovanú agregáciu.",
+    "TENANT_SAFE_GROUPING_UNSUPPORTED": "Zoskupené a súhrnné prehľady nie je možné v tomto režime spustiť. Odstráňte zoskupenie a agregáciu alebo sa obráťte na správcu."
   },
   "procurement": {
     "OWNER_TYPE_INVALID": "Zabezpečenie dokumentu možno sledovať len pre kandidáta alebo zamestnanca.",

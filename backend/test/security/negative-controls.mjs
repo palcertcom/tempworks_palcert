@@ -638,6 +638,65 @@ export const CONTROLS = [
     files: ['74-doc104-report-paging.test.mjs'],
     expect: ['D104-RPD4-EXPORT-TRUNCATED-01'],
   },
+  // Doc 104 step 4 (RP-D5 … RP-D7): the tenant-safe runtime. Test file 75
+  // drives the compiled services in-process from the disposable copy
+  // (SECFIX_DIST_DIR), so a mutated build is what the tests run.
+  {
+    id: 'NC-65', priority: 'safe runtime row key',
+    gate: 'every composed statement ends with the row key, so pages neither repeat nor skip (doc 104 RP-D5)',
+    mutation: 'the row key is no longer appended to the composed ORDER BY',
+    edits: [{ file: 'saas/reports/runtime/compose-sql.js', find: "    for (const alias of [def.primaryAlias, ...joinAliases])\n        orderTerms.push(`${(0, sql_guards_1.colRef)(alias, 'id')} ${keyDir}`);\n", replace: '' }],
+    files: ['75-doc104-safe-runtime-paging.test.mjs'],
+    expect: ['D104-RPD5-SAFE-DEFAULT-ORDER-01', 'D104-RPD5-COMPOSER-ALL-SOURCES-01'],
+  },
+  {
+    id: 'NC-66', priority: 'safe runtime saved sort',
+    gate: 'the safe runtime orders by the report\'s saved sort keys (doc 104 RP-D5; they used to be dropped)',
+    mutation: 'executeReportTenantSafe passes no sort keys to the composer again',
+    edits: [{ file: 'reports/reports.service.js', find: 'columns: cols, sorts, page: opts.page', replace: 'columns: cols, sorts: [], page: opts.page' }],
+    files: ['75-doc104-safe-runtime-paging.test.mjs'],
+    expect: ['D104-RPD5-SAFE-SAVED-SORTS-01'],
+  },
+  {
+    id: 'NC-67', priority: 'safe runtime default order',
+    gate: 'without a sort the composer orders by <primary>."createdAt" DESC, as the legacy engine (doc 104 RP-D5)',
+    mutation: 'the createdAt DESC default is no longer added',
+    edits: [{ file: 'saas/reports/runtime/compose-sql.js', find: "    if (!orderTerms.length)\n        orderTerms.push(`${(0, sql_guards_1.colRef)(def.primaryAlias, 'createdAt')} DESC`);\n", replace: '' }],
+    files: ['75-doc104-safe-runtime-paging.test.mjs'],
+    expect: ['D104-RPD5-COMPOSER-ALL-SOURCES-01'],
+  },
+  {
+    id: 'NC-68', priority: 'safe runtime grouped reports',
+    gate: 'a grouped or aggregate-only report is refused with 400 REPORT.TENANT_SAFE_GROUPING_UNSUPPORTED before any SQL runs (doc 104 RP-D6)',
+    mutation: 'the refusal is removed, so grouped reports run as ungrouped rows again',
+    edits: [{ file: 'reports/reports.service.js', find: "if ((0, report_shape_1.reportShape)((report.columns ?? []), m.def.fields) !== 'plain') {", replace: 'if (false) {' }],
+    files: ['75-doc104-safe-runtime-paging.test.mjs'],
+    expect: ['D104-RPD6-SAFE-GROUPED-REFUSED-01'],
+  },
+  {
+    id: 'NC-69', priority: 'safe runtime primaryTotal',
+    gate: 'primaryTotal counts the distinct primary rows of a joined source (doc 104 RP-D5, §5.6 item 5)',
+    mutation: 'primaryTotal counts every joined row',
+    edits: [{ file: 'saas/reports/runtime/compose-sql.js', find: 'const primaryCount = joinAliases.length ? `count(DISTINCT', replace: 'const primaryCount = false ? `count(DISTINCT' }],
+    files: ['75-doc104-safe-runtime-paging.test.mjs'],
+    expect: ['D104-RPD5-SAFE-JOIN-TOTAL-01'],
+  },
+  {
+    id: 'NC-70', priority: 'unwired service order',
+    gate: 'TenantSafeReportsService builds the composer\'s statement, with the caller\'s order (doc 104 RP-D7)',
+    mutation: 'the service drops the caller\'s order before composing',
+    edits: [{ file: 'saas/reports/runtime/tenant-safe-reports.service.js', find: 'sorts: (req.orderBy ?? []).map(', replace: 'sorts: [].map(' }],
+    files: ['75-doc104-safe-runtime-paging.test.mjs'],
+    expect: ['D104-RPD7-SERVICE-DELEGATES-01'],
+  },
+  {
+    id: 'NC-71', priority: 'safe runtime row-key direction',
+    gate: 'the row key follows the direction of the first sort key (doc 104 RP-D5, §5.1)',
+    mutation: 'the row key is always DESC',
+    edits: [{ file: 'saas/reports/runtime/compose-sql.js', find: "const keyDir = requested.length ? requested[0].direction : 'DESC';", replace: "const keyDir = 'DESC';" }],
+    files: ['75-doc104-safe-runtime-paging.test.mjs'],
+    expect: ['D104-RPD5-SAFE-SAVED-SORTS-01', 'D104-RPD5-COMPOSER-ALL-SOURCES-01'],
+  },
 ];
 
 const summarize = (res) => {

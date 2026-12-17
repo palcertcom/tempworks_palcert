@@ -353,7 +353,8 @@
     "TENANT_SAFE_SOURCE_DISABLED": "Bu veri kaynağı raporlar için kullanılamıyor.",
     "GROUPING_INVALID": "Gruplanmış veya özet bir raporda her sütun gruplanmış ya da toplanmış olmalıdır. \"{{column}}\" sütununu değiştirin.",
     "SORT_NOT_GROUPED": "Gruplanmış veya özet bir rapor yalnızca gruplanmış ya da toplanmış bir sütuna göre sıralanabilir. \"{{column}}\" sıralamasını değiştirin.",
-    "AGGREGATION_INVALID": "\"{{column}}\" sütununda desteklenmeyen bir toplama işlevi var."
+    "AGGREGATION_INVALID": "\"{{column}}\" sütununda desteklenmeyen bir toplama işlevi var.",
+    "TENANT_SAFE_GROUPING_UNSUPPORTED": "Gruplanmış ve özet raporlar bu modda çalıştırılamaz. Gruplamayı ve toplama işlevlerini kaldırın veya bir yöneticiye başvurun."
   },
   "procurement": {
     "OWNER_TYPE_INVALID": "Belge temini yalnızca bir aday veya çalışan için takip edilebilir.",

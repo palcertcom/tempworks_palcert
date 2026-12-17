@@ -1,0 +1,4 @@
+stored format (fieldName/operator eq): Error (no HTTP status: surfaces as 500): unknown field: undefined
+stored format (fieldName/operator like): Error (no HTTP status: surfaces as 500): unknown field: undefined
+composer format (field/op =): ran; 2 statement(s); lastName filter in WHERE: "e"."lastName" = $2
+no filter: ran; 2 statement(s); lastName filter in WHERE: none
