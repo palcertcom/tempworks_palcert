@@ -1,0 +1,285 @@
+# 104 — Report-engine paging: design proposal
+
+| | |
+|---|---|
+| Status | **Design only. For product-owner review.** No application code, schema, migration or index is changed by this document. Implementation needs a separate approval per decision in §10. |
+| Requested | "Draft pager design", 2026-12-17, after `3a01a22` left the three report-engine pagers unchanged (`103` §18, `100` §18 item 9). |
+| Code reviewed at | `3a01a22` |
+| Database policy | Every proposal is a change to the SQL the application sends: ORDER BY, the count query and request validation. Nothing touches a database object or a stored report definition (DB-01 … DB-07, §7). |
+| Evidence | `evidence/report-paging/`: the SQL reproduction run on PostgreSQL 16.15 and 18.3 (identical results), and a probe of the safe runtime's generated SQL. Synthetic data only, on throwaway local clusters that were removed after the run. |
+
+## 1. Summary
+
+The report engines page with `LIMIT … OFFSET …`. They share the list queries' defect: the sort has no unique last key. They also have defects of their own, and some are larger than the paging one:
+
+| Id | Finding | Engine | Who sees it |
+|---|---|---|---|
+| RP-1 | Sort is not a total order. Reading pages one after another returns a row twice and misses another. The default sort repeated a row in **888 of 2,418** tested combinations. | legacy | API paging; which rows appear on the first page; which rows make it into a truncated export |
+| RP-2 | The 8 one-to-many joined sources report `total` = number of distinct primary rows, but return one row per joined pair. A client that pages up to `total` never sees the rest: **9 of 12** rows in the reproduction, with 3 rows never shown. | legacy | Run ("100 of 40 rows"), API paging |
+| RP-3 | Grouped and aggregate-only reports fail with a database error (SQLSTATE 42803) unless the report also sorts on a grouped column. Sorting on an aggregated column always fails. A grouped report's `total` is the number of rows on the page. | legacy | Anyone who ticks "Group" or "Aggregate" in the builder |
+| RP-4 | Export asks for 50,000 rows, but the legacy engine clamps every request to 1,000 (the safe runtime to 10,000). The file does not say it was cut off. Because of RP-1, which 1,000 rows are exported can change from one export to the next. | both | Every export of a report with more than 1,000 rows |
+| RP-5 | The safe runtime emits **no ORDER BY** for 23 of its 24 enabled sources and ignores the report's saved sort. Pages then follow the table's physical row order, which changes when an unrelated column is edited: **8 of 9** rows reached, one repeated. | safe runtime | Only when `TENANT_SAFE_REPORTS_ENABLED=true` (default `false`) |
+| RP-6 | The safe runtime ignores grouping and aggregation and silently returns ungrouped rows. | safe runtime | Same flag |
+| RP-7 | `TenantSafeReportsService.runReport` builds the same SQL shape again, without a tie-breaker. It is not wired into any module. | unwired | Nobody today |
+
+**Recommendation:** make every report query's order total, using a row key built from the primary keys the engine already joins. Make `total` count what the data query returns. Validate grouped reports before they reach the database. Mark truncated exports. Bring the safe runtime to the same rules before its flag is ever enabled. All of this is query and validation work: no database change, no rewrite of stored reports. Keyset (cursor) paging is not proposed (§5.9).
+
+## 2. Scope and how the pagers are used today
+
+| Pager | File | Reached by |
+|---|---|---|
+| Legacy engine `executeReport` | `backend/src/reports/reports.service.ts:1381-1564` | Run, preview and export of every saved report, unless the safe route is on (next row) |
+| Safe runtime `composeReportSql` | `backend/src/saas/reports/runtime/compose-sql.ts:47-117`, called from `reports.service.ts:1275-1379` | Only when `TENANT_SAFE_REPORTS_ENABLED=true` and the source is `READY` (`reports.service.ts:833-842`). The flag defaults to `false` (`saas/feature-flags/flags.ts:60`). The production value is not in the repository: **UNVERIFIED**. |
+| `TenantSafeReportsService.runReport` | `backend/src/saas/reports/runtime/tenant-safe-reports.service.ts:132-206` | Nothing. `executeViaAdapter` throws "not wired" (`:213-224`). |
+
+Callers:
+
+| Call | Page and limit requested | Effective limit |
+|---|---|---|
+| UI "Run" (`src/app/pages/reports/ReportsDashboard.tsx:289`) | page 1, 100 | 100 |
+| UI "Preview" (`reports.service.ts:1253`) | page 1, 50 | 50 |
+| Export Excel / PDF / Word (`reports.service.ts:1577`) | page 1, 50,000 | **1,000** in the legacy engine (`clampRunLimit`, `:1401`, `REPORTS_RUN_MAX_LIMIT` `:38`). **10,000** in the safe runtime (`compose-sql.ts:45,104`). |
+| API `POST /reports/:id/run` | any page ≥ 1, limit ≥ 1 | `min(limit, 1000)` |
+
+The UI never asks for page 2. Paging past page 1 happens only through the API. In the UI the defects show up differently: rows among ties change between runs (RP-1), the row count is wrong (RP-2), grouped reports fail (RP-3), and exports are silently cut off (RP-4).
+
+## 3. Findings and evidence
+
+Reproduction: `evidence/report-paging/report-pagers-repro.sql`. Results: `report-pagers-repro-result.txt`. Each query in the script is the SQL shape the engine emits today, followed by the proposed shape. PostgreSQL 16.15 and 18.3 gave identical output.
+
+### RP-1 Legacy engine: the order is not total
+
+`reports.service.ts:1498-1507` sorts by the report's sort columns, or by `"<primary>"."createdAt" DESC` when the report has none. Neither is unique. Rows created in the same millisecond tie on `createdAt`, and any user sort column (status, last name, a date) has many ties.
+
+- R1 (9 rows, 6 tied): the tied rows come back as `e3,e4,e5,e7,e8,e6`, an arbitrary order that is not repeatable. With `id` added they come back as `e8,e7,e6,e5,e4,e3`.
+- R1b, a sweep over 5 to 30 rows, 3 to n tied, page sizes 1 to 6: the default order returned some row twice (and missed another) in **888 of 2,418** combinations. With `createdAt DESC, id DESC` it did so in **0 of 2,418**.
+
+This is the same mechanism as `AGG-PAGINATION-01`: PostgreSQL's top-N sort orders tied rows differently for different `LIMIT + OFFSET` values.
+
+### RP-2 Legacy engine: `total` and rows disagree for one-to-many sources
+
+For joined sources the count is `COUNT(DISTINCT <primary>."id")` (`:1511-1514`), but the data query returns one row per primary and joined pair. A primary row with no match still appears once, with NULLs.
+
+| Source | Join | Count matches rows? |
+|---|---|---|
+| `employees_documents`, `employees_work_permits`, `employees_compliance`, `employees_visas`, `applicants_documents`, `applicants_compliance`, `applicants_visas`, `employees_documents_type` | one-to-many | **No.** `total` ≤ rows. |
+| `employees_agencies`, `documents_with_type` | many-to-one | Yes |
+| 15 single-table sources | none | Yes |
+
+R2 (9 employees, 7 documents spread over 4 of them): `total` = 9, but the data query returns 12 rows. Paging by `total` with page size 3 returns 9 rows: `e3/d1`, `e7` and `e9` are never shown, and `e3`'s documents are split across pages. The proposed shape (§5.3) returns all 12 rows exactly once.
+
+The safe runtime counts with `count(*)` (`compose-sql.ts:108`), which does match its rows. The two engines therefore report different totals for the same report.
+
+### RP-3 Legacy engine: grouped and aggregated reports
+
+The builder offers "Group" and "Aggregate" for every column (`ReportsDashboard.tsx:539,543`). The engine then:
+
+| Report | SQL today | Result (R3) |
+|---|---|---|
+| Grouped, no sort | `GROUP BY e.status … ORDER BY e."createdAt" DESC` | **ERROR 42803** "column e.createdAt must appear in the GROUP BY clause…" |
+| Aggregate only (e.g. COUNT), no sort | `SELECT COUNT(e.id) … ORDER BY e."createdAt" DESC` | **ERROR 42803** |
+| Grouped, sorted on the aggregated column | `… ORDER BY e."id" ASC` (the raw column, not the aggregate) | **ERROR 42803** |
+| Grouped, sorted on a grouped column | `… ORDER BY e.status` | Works |
+
+Grouped reports also return `total` = number of rows on the page (`:1521,1559`). With limit 1 the API reports total 1 although 3 groups exist. A selected column that is neither grouped nor aggregated also fails with 42803, unless the primary key is among the grouped columns; this is the same validation gap.
+
+The error is not mapped to a client error. The global filter (`common/i18n/i18n-exception.filter.ts`) maps only Prisma P2002, P2025 and foreign-key errors. Any other database error becomes HTTP 500. I did not drive this through the HTTP API in this pass: it is a reading of the code plus the SQL result. No existing test or harness runs a grouped or aggregated report: a search of `backend/test` and `backend/scripts` found none.
+
+### RP-4 Exports are silently truncated
+
+`export()` calls `executeReport(report, { page: 1, limit: 50000 })` (`:1577`). The legacy engine clamps every call to 1,000 (`:1401`). The comment there says this is deliberate defence in depth for run and preview, but export goes through the same clamp. The safe runtime clamps to 10,000. Neither the Excel, PDF nor Word file says rows were left out. Because of RP-1, the rows that make the cut at the 1,000th position can differ between two exports of the same data.
+
+### RP-5 Safe runtime: no order, and the saved sort is ignored
+
+`executeReportTenantSafe` calls `composeReportSql` without `sort` (`reports.service.ts:1344-1348`). The composer then falls back to `def.defaultSort`, which only `employees_documents` defines. The probe (`evidence/report-paging/compose-order-probe-result.txt`) calls the composer the way the service does. **23 of the 24 READY sources produce no ORDER BY**; the 24th sorts by `"e"."lastName" ASC`, which is not unique.
+
+Without ORDER BY, PostgreSQL returns rows in whatever order the plan produces; for a sequential scan that is physical order. R4 reads page 1, then makes an ordinary edit to a non-sort column of one row on page 1, then reads pages 2–3. The edit writes a new row version, which moves the row. Result today: `e1` is returned twice and `e4` never, so **8 of 9** rows are reached. With `createdAt DESC, id DESC` all **9 of 9** are reached. The composer also supports only one sort field (`ComposeRequest.sort`), while saved reports can have several.
+
+### RP-6 Safe runtime ignores grouping and aggregation
+
+`composeReportSql` has no GROUP BY and no aggregate. It receives only column names (`reports.service.ts:1328`). With the flag on, a grouped report silently returns ungrouped rows. This is a functional difference between the engines, not a paging defect. It is listed because a paging design for the safe runtime has to decide what to do with such reports.
+
+### RP-7 Unwired duplicate
+
+`tenant-safe-reports.service.ts:185-200` builds its own SELECT with an optional ORDER BY and no tie-breaker. It cannot run today. If it is ever wired up, it would bring RP-1 and RP-5 back.
+
+## 4. Design rules
+
+1. **Query and validation only.** No table, column, index, constraint, trigger, view or function is created or changed, and no migration is added. Stored report definitions (`reports`, report columns, filters and sorting) are never rewritten. A stored report that is invalid under the new rules is refused when it runs, with a clear error (§5.4); its row is not changed.
+2. **The security model is unchanged.** Tenant predicates (the first WHERE term and the ON clauses), REV-045 consistency terms, the F-4 orphan exclusion, source permissions and confidential-column sanitizing stay exactly as they are. The new ORDER BY and count terms use only identifiers from the source registry (`SOURCE_DEFS` and `SourceDef`); no user value is ever interpolated.
+3. **Fail as a client error, not a database error.** A report the engine cannot run correctly gets a `400` with a stable, localized code.
+4. **One rule set for both engines,** so that turning on the safe runtime later changes nothing a user can see except where §5.6 says so.
+
+## 5. Proposed design
+
+### 5.1 Row key
+
+Each source gets a row key: the `id` of the primary table, then the `id` of each joined table, in join order.
+
+- All 15 tables the engines read have a single-column text primary key `id` (Prisma `String @id @default(uuid())`; checked against `backend/prisma/schema.prisma`).
+- **Why the key is unique for the LEFT JOIN chains used here.** For a primary row p and a LEFT JOIN to c, the output is one row (p, c) for each matching c. If no c matches, the output is exactly one row (p, NULL). So (p.id, c.id) is unique: matching c's have distinct ids, and the NULL row occurs only when there is no match. The same argument applies at the next level (`employees_documents_type`: e → d → dt). For many-to-one joins p.id alone is already unique; appending the joined id is harmless and keeps the rule uniform.
+- In `ORDER BY`, NULLs compare equal to each other and sort last for `ASC` and first for `DESC`, so the NULL row has a fixed position.
+- `id` is `text`. The database's collation is deterministic: two different ids never compare equal (PostgreSQL breaks collation ties bytewise). The order is therefore total. It could differ between two databases with different collations, but never between two reads of the same database.
+
+### 5.2 Legacy engine, ungrouped reports (RP-1)
+
+```
+ORDER BY <report sort keys, as today>      -- or <primary>."createdAt" DESC when the report has none
+       , <primary>."id"  <dir>
+       , <join1>."id"    <dir>            -- joined sources only, in join order
+       , <join2>."id"    <dir>
+```
+
+- `<dir>` is the direction of the first ORDER BY key: `DESC` for the default order, otherwise the direction of the report's first sort column. This is the same rule as the list fix (`3a01a22`). For random UUIDs the direction has no meaning to the user; it only has to be fixed.
+- Columns used only for ordering need not be selected. PostgreSQL allows ORDER BY on unselected columns when the query is neither grouped nor `DISTINCT`.
+- The order users see changes only among rows that tie on all of the report's sort keys. Today that order is arbitrary.
+
+### 5.3 Legacy engine, `total` for joined sources (RP-2)
+
+Count exactly what the data query can return:
+
+```
+SELECT COUNT(*) AS total FROM <same FROM and JOINs> WHERE <same WHERE>
+```
+
+This increases `total` for the 8 one-to-many sources whenever a primary row has two or more matches. Decision **RP-D2** offers alternatives:
+
+- **(a) Recommended.** `total` becomes the row count. An additive response field, `primaryTotal`, carries today's distinct count for anyone who wants "number of employees". The UI keeps showing `rows of total`, which is now consistent.
+- **(b)** Keep `total` as it is and add `rowTotal`. Every client that pages must switch fields, and until it does it keeps losing rows.
+- **(c)** Change the data query to one row per primary row, aggregating the children. This changes the content of every joined report. Not recommended.
+
+### 5.4 Legacy engine, grouped and aggregated reports (RP-3)
+
+A report is *grouped* if any column is grouped, and *aggregate-only* if no column is grouped but at least one is aggregated.
+
+1. **Validation** at save, preview and run:
+   - In a grouped or aggregate-only report, every selected column must be grouped or aggregated. Otherwise: `400 REPORT.GROUPING_INVALID`, naming the column.
+   - Every sort key must be a grouped column or an aggregated column. Otherwise: `400 REPORT.SORT_NOT_GROUPED`.
+   - A stored report that breaks a rule is **not rewritten**. Running it returns the 400 (today it fails with a server error), and the user fixes it in the builder.
+2. **Sort expressions:** a grouped column sorts by its column reference. An aggregated column sorts by its aggregate expression, e.g. `COUNT(e."id")`, not by the raw column. R3 shows that this works. The output alias is not used: an unqualified alias such as `"id"` also matches an input column name, so it is avoided.
+3. **Row key for groups:** after the report's sort keys, all grouped columns in GROUP BY order. GROUP BY returns one row per distinct tuple of the grouped columns, NULL included as one group, so the tuple is unique.
+4. **Aggregate-only:** exactly one row, so no ORDER BY and no default sort. Removing the fallback is what fixes the second 42803 case.
+5. **`total`:** the number of groups.
+   ```
+   SELECT count(*) AS total FROM (SELECT 1 FROM … WHERE … GROUP BY …) g
+   ```
+   For an aggregate-only report it is 1.
+
+Decision **RP-D3**: approve this, including returning 400 for stored invalid reports rather than silently dropping the invalid columns or sort keys.
+
+### 5.5 Exports (RP-4)
+
+All options read the rows in one statement, so the export is a consistent snapshot, and use the total order from §5.2–5.4, so the cut-off is repeatable.
+
+- **(a)** Keep the 1,000-row cap. Every truncated export carries a marker: a first line in Excel, a header line in PDF and Word ("First 1,000 of N rows"), plus a response header `X-Report-Truncated: <returned>/<total>`.
+- **(b) Recommended.** A separate export cap of 10,000, the same as the safe runtime, applied only by `export()`. Run and preview keep 1,000. The truncation marker is the same as in (a). Before this is approved, the gate must measure memory and time for PDF and Word at 10,000 rows.
+- **(c)** Export every row in batches (keyset batches or a cursor). This is a larger change, and it needs limits on time and file size.
+
+Decision **RP-D4**: pick (a), (b) or (c), and the cap value.
+
+### 5.6 Safe runtime (RP-5, RP-6)
+
+1. `ComposeRequest` gains `sorts?: { field, direction }[]`. This is additive; the existing `sort` field keeps working. Every field is validated against `def.fields` and `def.sortFields`, as today.
+2. `executeReportTenantSafe` passes the report's saved sorting through `sorts`. Today it is dropped.
+3. Default when there is no sort: `def.defaultSort` if defined, otherwise `<primary>."createdAt" DESC`, the same as the legacy engine. All 15 primary tables have `createdAt`.
+4. Every composed query ends with the row key of §5.1: `colRef(primaryAlias, 'id')`, then `colRef(join.alias, 'id')` for each `tenantAwareJoins` entry. Identifiers go through the existing `colRef` and `ident` guards.
+5. `count(*)` already matches the rows, so it is kept. `primaryTotal` (§5.3a) is added the same way for parity.
+6. Grouped and aggregated reports (RP-6). Decision **RP-D6**:
+   - **(a) Recommended.** Refuse with `400 REPORT.TENANT_SAFE_GROUPING_UNSUPPORTED`. The service's own rule (`reports.service.ts:1389-1392`) is never to fall back silently to the legacy engine.
+   - **(b)** Implement GROUP BY in the composer with the rules of §5.4. This is more work, and the tenant-safe GROUP BY needs its own review.
+   - **(c)** Keep today's behaviour of silently returning ungrouped rows. Not recommended.
+
+### 5.7 Unwired `TenantSafeReportsService` (RP-7)
+
+Decision **RP-D7**:
+
+- **(a) Recommended.** `runReport` delegates its SQL to `composeReportSql`, so there is only one SQL builder.
+- **(b)** Leave it and record that it must not be wired as it is.
+- **(c)** Remove the class and its tests.
+
+### 5.8 Count and rows from one snapshot (optional)
+
+`total` and rows are read by two statements, so a concurrent insert can make them disagree by a row. The fix is to run the count query and the data query in one `REPEATABLE READ READ ONLY` transaction. This costs no lock beyond what the two statements already take. Decision **RP-D8**: include or skip.
+
+### 5.9 Not proposed: keyset (cursor) paging
+
+With a total order, OFFSET paging returns each row exactly once as long as the data does not change between page requests. Inserts and deletes between requests still shift rows; that is inherent to OFFSET. Keyset paging would avoid it. It would need a cursor that encodes the values of user-chosen, multi-column sorts, including NULLs and aggregates, and a new API contract. The UI reads only page 1, and §5.5 reads exports in one statement, so the benefit is limited to deep API paging. Revisit if that becomes a requirement.
+
+## 6. What users and API clients will notice
+
+| Change | Visible effect |
+|---|---|
+| §5.2 total order | Rows that tie on every sort column keep the same order between runs and across pages. Other rows do not move. |
+| §5.3a `total` | One-to-many reports show the real row count, which is larger than today's where a primary row has several matches. The new field `primaryTotal` carries the old number. |
+| §5.4 grouped reports | Reports that fail today run. Invalid stored reports get a 400 with a code that names the problem, instead of a server error. Grouped `total` becomes the group count. |
+| §5.5 export | The truncation marker appears whenever rows were left out. Under option (b), up to 10,000 rows are exported. |
+| §5.6 safe runtime | With the flag on, saved sorts are applied and the order is total. Grouped reports are refused (option a) instead of returning wrong rows. |
+
+## 7. Additive-only compliance
+
+| Rule | How this design meets it |
+|---|---|
+| DB-01, DB-04 | No database object is created, changed or removed. Queries only reference existing columns (`id`, `createdAt`, report fields). |
+| DB-02, DB-05 | No stored row is written. Stored report definitions are read as they are; invalid ones are refused at run time, not repaired (§5.4). |
+| DB-03 | Everything is application-level: SQL text, validation and response fields. |
+| DB-06 | Implementation goes through the normal gate plus the new tests in §9. |
+| DB-07 | Nothing runs against production. |
+
+No new index is needed (§8).
+
+## 8. Performance
+
+- **Extra sort keys:** the sort compares a later key only when all earlier keys tie, so the extra cost is small. The plan shape (top-N heapsort, or a full sort for exports) does not change.
+- **One-to-many `COUNT(*)`:** cheaper than today's `COUNT(DISTINCT …)`.
+- **Group count:** one extra aggregate pass over the same rows. It runs only for grouped reports.
+- **Export cap (option b):** 10× today's rows per export. PDF and Word generation are in memory, so this must be measured before approval (§5.5).
+
+## 9. Test plan for implementation
+
+1. **SQL-shape unit tests** for both builders. Every ORDER BY ends with the row key (§5.1); grouped reports end with the grouped columns; aggregate-only reports have no ORDER BY; and every source in `SOURCE_DEFS` and `TENANT_SAFE_SOURCES` is covered.
+2. **A paging harness on PostgreSQL 16 and 18** with synthetic tied data for every source. It walks every page up to `total` and asserts:
+   - no row is repeated;
+   - the union of pages equals the result of the full query;
+   - `total` equals the number of rows the full query returns;
+   - the order is the same across two runs.
+   It also includes the R4 scenario (an edit between page reads) and a grouped-report case.
+3. **API tests:**
+   - grouped, aggregate-only and invalid reports, expecting the codes from §5.4;
+   - an export with more rows than the cap, expecting the marker and header;
+   - `primaryTotal` on a one-to-many source.
+4. **Negative controls**, each of which must make the harness fail:
+   - remove the row key;
+   - revert the count to `COUNT(DISTINCT)`;
+   - drop the saved sort in the safe runtime;
+   - remove the truncation marker.
+5. **The existing security suite, Profile B, the legacy harnesses and the reports isolation tests** must pass unchanged. The tenant predicates are not touched; a static check asserts that the ORDER BY additions use registry identifiers only.
+
+## 10. Decisions needed
+
+| Id | Decision | Recommendation |
+|---|---|---|
+| RP-D1 | Approve the total order for the legacy engine's ungrouped reports (§5.1, §5.2). | Approve |
+| RP-D2 | `total` for one-to-many sources (§5.3) | (a) `total` = rows, plus additive `primaryTotal` |
+| RP-D3 | Grouped and aggregated reports: validation, sort expressions, group key, group-count total; stored invalid reports refused with 400 (§5.4) | Approve |
+| RP-D4 | Export cap and truncation marker (§5.5) | (b) 10,000 for export only, with marker, subject to measurement |
+| RP-D5 | Safe runtime: pass the saved sorts, use the legacy default sort, add the row key (§5.6 items 1–5) | Approve |
+| RP-D6 | Safe runtime with grouped or aggregated reports (§5.6 item 6) | (a) refuse with 400 |
+| RP-D7 | Unwired `TenantSafeReportsService` (§5.7) | (a) delegate to `composeReportSql` |
+| RP-D8 | Count and rows in one snapshot (§5.8) | Include |
+
+**Suggested implementation order,** each part approvable on its own:
+
+1. RP-D1 and RP-D2: the smallest change, fixing paging and counts for the engine that runs by default.
+2. RP-D3: grouped reports.
+3. RP-D4: exports.
+4. RP-D5 to RP-D7: the safe runtime, before its flag is enabled anywhere.
+5. RP-D8: can go with step 1.
+
+## 11. Evidence
+
+| File | Content |
+|---|---|
+| `evidence/report-paging/report-pagers-repro.sql` | R1, R1b, R2, R3, R4: today's SQL shapes and the proposed ones, on synthetic data |
+| `evidence/report-paging/report-pagers-repro-result.txt` | Output on PostgreSQL 16.15. The 18.3 output is identical apart from the version line. |
+| `evidence/report-paging/compose-order-probe.cts` | Calls `composeReportSql` the way `executeReportTenantSafe` does, for every source |
+| `evidence/report-paging/compose-order-probe-result.txt` | 24 READY sources, 23 without ORDER BY |
