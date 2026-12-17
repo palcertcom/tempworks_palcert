@@ -71,8 +71,15 @@ must(svc, /async create\([\s\S]{0,400}assertColumnsNotEmpty\(dto\.columns\)/,
 // source-permission check precedes the column check; window widened, same assertion.
 must(svc, /async update\([\s\S]{0,700}assertColumnsNotEmpty\(dto\.columns\)/,
   'backend: update() rejects zero columns');
-must(svc, /const limit\s*=\s*this\.clampRunLimit\(opts\.limit\)/,
+// Doc 104 RP-D4b: the clamp takes the row cap of the call (an export's format
+// cap). Its default, and the clamp's own default, must stay the run cap, so
+// run and preview keep 1,000 rows.
+must(svc, /const limit\s*=\s*this\.clampRunLimit\(opts\.limit, rowCap\)/,
   'backend: executeReport() clamps the limit defensively');
+must(svc, /private async executeReport\([\s\S]{0,400}rowCap: number = REPORTS_RUN_MAX_LIMIT,/,
+  'backend: executeReport() row cap defaults to the run cap');
+must(svc, /private clampRunLimit\(raw\?: number \| string, max: number = REPORTS_RUN_MAX_LIMIT\)/,
+  'backend: clampRunLimit() maximum defaults to the run cap');
 // Phase 7A-RBAC (R-09): a source's requirements are its primary permission
 // (REPORT_SOURCE_PERMISSION) plus, for a combined source, the joined modules'
 // permissions; getDataSources requires ALL of them.

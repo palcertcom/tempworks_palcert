@@ -40,6 +40,18 @@ export const REPORTS_RUN_MAX_LIMIT = 1000;
 /** Fixed window for Preview — never tunable from the client. */
 export const REPORTS_PREVIEW_LIMIT = 50;
 
+/**
+ * Doc 104 RP-D4b (approved 2026-12-17): the rows one export may hold, per
+ * format, from the measured memory cost (`104` §14.1). Export only: run and
+ * preview keep REPORTS_RUN_MAX_LIMIT. The cap reaches both engines, because
+ * every export goes through `export()`.
+ */
+export const REPORTS_EXPORT_MAX_ROWS: Readonly<Record<ExportFormat, number>> = {
+  [ExportFormat.EXCEL]: 10_000,
+  [ExportFormat.PDF]: 10_000,
+  [ExportFormat.WORD]: 1_000,
+};
+
 /** Doc 104 RP-D4: an export that holds only the first `returned` of `total` rows. */
 export type ExportTruncation = { returned: number; total: number };
 
@@ -917,11 +929,15 @@ export class ReportsService {
     assertReportShapeValid((columns ?? []).map(this.mapColumn), (sorting ?? []).map(this.mapSorting), def.fields);
   }
 
-  /** Clamp an arbitrary client limit into the safe window. */
-  private clampRunLimit(raw?: number | string): number {
+  /**
+   * Clamp an arbitrary client limit into the safe window. `max` is set by the
+   * server only (doc 104 RP-D4b: the export cap of the format); a client
+   * value never raises it.
+   */
+  private clampRunLimit(raw?: number | string, max: number = REPORTS_RUN_MAX_LIMIT): number {
     const n = Number(raw ?? 100);
     if (!Number.isFinite(n) || n <= 0) return 100;
-    return Math.min(Math.max(1, Math.floor(n)), REPORTS_RUN_MAX_LIMIT);
+    return Math.min(Math.max(1, Math.floor(n)), max);
   }
 
   // ── Schema introspection ─────────────────────────────────────────────────
@@ -1303,6 +1319,7 @@ export class ReportsService {
     report: any,
     opts: RunReportDto,
     caller?: ReportCaller,
+    rowCap: number = REPORTS_RUN_MAX_LIMIT,
   ): Promise<{ columns: any[]; rows: any[]; total: number; primaryTotal?: number; page: number; limit: number; historicalOrphans?: HistoricalOrphanSummary }> {
     /* eslint-disable @typescript-eslint/no-require-imports */
     // Local require keeps this off the legacy module-load path so
@@ -1341,7 +1358,7 @@ export class ReportsService {
       const self = this as any;
       const prevFlag = self.__forceLegacyOnce;
       self.__forceLegacyOnce = true;
-      try { return await this.executeReport(report, opts2, caller); }
+      try { return await this.executeReport(report, opts2, caller, rowCap); }
       finally { self.__forceLegacyOnce = prevFlag; }
     }
     const user = UserContext.optional?.() ?? null;
@@ -1369,7 +1386,9 @@ export class ReportsService {
     const orphanRule = orphanRuleFor(report.dataSource);
     const buildCtx = { tenantId: tenant.id, agencyIds: user?.agencyIds, platformAdmin: !!user?.platformAdmin };
     const composed = composeReportSql(
-      { def: m.def, filters, columns: cols, page: opts.page, limit: opts.limit,
+      // Doc 104 RP-D4b: the same server-side cap as the legacy engine (run and
+      // preview 1,000; an export the cap of its format).
+      { def: m.def, filters, columns: cols, page: opts.page, limit: this.clampRunLimit(opts.limit, rowCap),
         engineTerms: orphanRule ? [...engineTerms, parentExistsSql(orphanRule, m.def.primaryAlias)] : engineTerms },
       buildCtx,
     );
@@ -1409,6 +1428,9 @@ export class ReportsService {
     report: any,
     opts: RunReportDto,
     caller?: ReportCaller,
+    // Doc 104 RP-D4b: the row cap of this call, set by the server. Run and
+    // preview use the default; only `export()` passes the format's cap.
+    rowCap: number = REPORTS_RUN_MAX_LIMIT,
   ): Promise<{ columns: any[]; rows: any[]; total: number; primaryTotal?: number; page: number; limit: number; historicalOrphans?: HistoricalOrphanSummary }> {
     // Phase 1.3 (SEC-08): resolved FIRST — a tenant caller without a session
     // tenant is refused on every engine path (safe runtime or legacy).
@@ -1418,14 +1440,14 @@ export class ReportsService {
     // throws — we deliberately do NOT fall back silently to the
     // legacy engine, because that would mask tenant-safety bugs.
     if (this.isTenantSafeRoute(report.dataSource)) {
-      return this.executeReportTenantSafe(report, opts, caller);
+      return this.executeReportTenantSafe(report, opts, caller, rowCap);
     }
 
     const { page = 1 } = opts;
     // Phase 3 Reports Hardening — defence in depth. Any caller path
     // that reaches the legacy engine still gets bounded rows even if
     // it somehow bypassed the `run()` / `previewInline()` clamps.
-    const limit = this.clampRunLimit(opts.limit);
+    const limit = this.clampRunLimit(opts.limit, rowCap);
     const source = report.dataSource as string;
     const def = SOURCE_DEFS[source];
     if (!def) throw new BadRequestException(`Unknown data source: ${source}`);
@@ -1651,11 +1673,13 @@ export class ReportsService {
     const report = await this.loadReportRaw(id);
     if (caller) await this.assertReportAccessOrThrow(report, caller, 'RUN');
     await this.assertSourcePermitted(report.dataSource, caller); // Phase 1.3 (SEC-08): same source gate as run
-    // Doc 104 RP-D4: the row cap is unchanged (the engine clamps this request:
-    // 1,000 rows in the legacy engine, 10,000 in the safe runtime). The rows
-    // are page 1 of the report's total order (RP-D1, RP-D3), so the cut-off is
-    // repeatable, and an export that leaves rows out now says so.
-    const { columns, rows: rawRows, total, historicalOrphans } = await this.executeReport(report, { page: 1, limit: 50000 }, caller);
+    // Doc 104 RP-D4b: the row cap of the format (Excel and PDF 10,000, Word
+    // 1,000), in either engine. The rows are page 1 of the report's total
+    // order (RP-D1, RP-D3), so the cut-off is repeatable, and an export that
+    // leaves rows out says so (RP-D4).
+    const cap = REPORTS_EXPORT_MAX_ROWS[format];
+    if (!cap) throw new BadRequestException(`Unsupported format: ${format}`);
+    const { columns, rows: rawRows, total, historicalOrphans } = await this.executeReport(report, { page: 1, limit: cap }, caller, cap);
     const truncated = exportTruncationOf(rawRows.length, total);
     // Phase 1.3 (REV-040): export cells follow the JSON response rule — no
     // confidential storage locator in an Excel / PDF / Word export.
@@ -2133,7 +2157,9 @@ export class ReportsService {
       if (truncationLine) doc.fontSize(9).font('Helvetica-Bold').fillColor('#92400E').text(truncationLine, { align: 'center' }).font('Helvetica');
       doc.moveDown(0.6);
 
-      const snW    = 24; // serial number column width
+      // Serial number column: 24pt, widened only when the highest row number
+      // would not fit on one line (doc 104 RP-D4b: 10,000 rows has 5 digits).
+      const snW    = Math.max(24, Math.ceil(doc.font('Helvetica').fontSize(7).widthOfString(String(Math.max(rows.length, 1)))) + 8);
       const pageW  = (doc as any).page.width - 72 - snW;
       const colW   = Math.max(Math.floor(pageW / Math.max(columns.length, 1)), 55);
       const tblW   = snW + colW * columns.length;

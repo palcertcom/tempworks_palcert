@@ -603,6 +603,41 @@ export const CONTROLS = [
     files: ['74-doc104-report-paging.test.mjs'],
     expect: ['D104-RPD4-EXPORT-TRUNCATED-01'],
   },
+  {
+    id: 'NC-61', priority: 'export cap per format',
+    gate: 'an Excel export holds up to 10,000 rows (doc 104 RP-D4b)',
+    mutation: 'the Excel export cap back to 1,000 rows',
+    edits: [{ file: 'reports/reports.service.js', find: '[report_dto_1.ExportFormat.EXCEL]: 10_000,', replace: '[report_dto_1.ExportFormat.EXCEL]: 1_000,' }],
+    files: ['74-doc104-report-paging.test.mjs'],
+    expect: ['D104-RPD4-EXPORT-TRUNCATED-01'],
+  },
+  {
+    id: 'NC-62', priority: 'export cap per format',
+    gate: 'a Word export holds at most 1,000 rows: at 10,000 rows Word needs 1.7–4.1 GB (doc 104 RP-D4b, §14.1)',
+    mutation: 'the Word export cap raised to 10,000 rows',
+    edits: [{ file: 'reports/reports.service.js', find: '[report_dto_1.ExportFormat.WORD]: 1_000,', replace: '[report_dto_1.ExportFormat.WORD]: 10_000,' }],
+    files: ['74-doc104-report-paging.test.mjs'],
+    expect: ['D104-RPD4-EXPORT-TRUNCATED-01'],
+  },
+  {
+    id: 'NC-63', priority: 'run cap unchanged',
+    gate: 'run stays capped at 1,000 rows; only an export uses the larger cap of its format (doc 104 RP-D4b)',
+    // A first version raised only clampRunLimit's default maximum and was NOT
+    // caught: run() and executeReport() each clamp to 1,000, so one layer alone
+    // changes nothing. This one raises the run cap itself.
+    mutation: 'the run cap (REPORTS_RUN_MAX_LIMIT) raised to the export cap',
+    edits: [{ file: 'reports/reports.service.js', find: 'exports.REPORTS_RUN_MAX_LIMIT = 1000;', replace: 'exports.REPORTS_RUN_MAX_LIMIT = 10000;' }],
+    files: ['74-doc104-report-paging.test.mjs'],
+    expect: ['D104-RPD4-EXPORT-TRUNCATED-01'],
+  },
+  {
+    id: 'NC-64', priority: 'PDF row numbers at the export cap',
+    gate: 'a PDF export of 10,000 rows prints row 10000 on one line (doc 104 RP-D4b)',
+    mutation: 'the PDF serial column fixed at 24pt again, so a 5-digit row number wraps',
+    edits: [{ file: 'reports/reports.service.js', find: "const snW = Math.max(24, Math.ceil(doc.font('Helvetica').fontSize(7).widthOfString(String(Math.max(rows.length, 1)))) + 8);", replace: 'const snW = 24;' }],
+    files: ['74-doc104-report-paging.test.mjs'],
+    expect: ['D104-RPD4-EXPORT-TRUNCATED-01'],
+  },
 ];
 
 const summarize = (res) => {

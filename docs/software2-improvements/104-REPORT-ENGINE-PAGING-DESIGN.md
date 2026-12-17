@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Design for product-owner review. **Step 1 (RP-D1, RP-D2) and step 2 (RP-D3) approved 2026-12-17 and implemented (§12, §13). Step 3 (RP-D4) approved the same day: the truncation marker is implemented (§14); the export cap stays unchanged because option (b) failed its measurement (§14.1, new decision RP-D4b).** RP-D5 … RP-D8 remain open and unimplemented. No schema, migration or index is changed by any step. |
+| Status | Design for product-owner review. **Step 1 (RP-D1, RP-D2) and step 2 (RP-D3) approved 2026-12-17 and implemented (§12, §13). Step 3 (RP-D4) approved the same day: the truncation marker is implemented (§14); the export cap stayed unchanged because option (b) failed its measurement (§14.1). RP-D4b (the cap per format) decided the same day: Excel and PDF 10,000 rows, Word 1,000, implemented (§15).** RP-D5 … RP-D8 remain open and unimplemented. No schema, migration or index is changed by any step. |
 | Requested | "Draft pager design", 2026-12-17, after `3a01a22` left the three report-engine pagers unchanged (`103` §18, `100` §18 item 9). |
 | Code reviewed at | `3a01a22` |
 | Database policy | Every proposal is a change to the SQL the application sends: ORDER BY, the count query and request validation. Nothing touches a database object or a stored report definition (DB-01 … DB-07, §7). |
@@ -264,7 +264,7 @@ No new index is needed (§8).
 | RP-D2 | `total` for one-to-many sources (§5.3) | **(a) approved 2026-12-17, implemented (§12)** |
 | RP-D3 | Grouped and aggregated reports: validation, sort expressions, group key, group-count total; stored invalid reports refused with 400 (§5.4) | **Approved 2026-12-17, implemented (§13)** |
 | RP-D4 | Export cap and truncation marker (§5.5) | **Approved 2026-12-17. Marker implemented (§14); (b) failed its measurement, caps unchanged** |
-| RP-D4b | Export cap per format, given the measurement (§14.1) | Open: see §14.1 |
+| RP-D4b | Export cap per format, given the measurement (§14.1) | **(b′) decided 2026-12-17: Excel and PDF 10,000, Word 1,000; implemented (§15)** |
 | RP-D5 | Safe runtime: pass the saved sorts, use the legacy default sort, add the row key (§5.6 items 1–5) | Approve |
 | RP-D6 | Safe runtime with grouped or aggregated reports (§5.6 item 6) | (a) refuse with 400 |
 | RP-D7 | Unwired `TenantSafeReportsService` (§5.7) | (a) delegate to `composeReportSql` |
@@ -434,6 +434,8 @@ What this means:
 
 Recommendation: keep (a) until there is a need for longer exports, then choose (b′) or (b″). Whichever is chosen, the safe runtime needs the same per-format cap before its flag is enabled.
 
+**Decided 2026-12-17: (b′).** Implemented in §15. The cap reaches the safe runtime too, so risk 2 above is closed.
+
 ### 14.2 Change
 
 - **Detection.** `export()` (`reports.service.ts`) reads page 1 under the engine's cap, exactly as before. It now also keeps `total`.
@@ -449,7 +451,7 @@ Recommendation: keep (a) until there is a need for longer exports, then choose (
 - **Repeatable cut-off.** The rows are the first page of the total order (§12, §13), so two exports of unchanged data hold the same rows.
 - **Known limit.** `total` and the rows are read in two statements (RP-D8, not implemented). A write between the two can make the marker's M differ from the rows at that moment by the rows written in between.
 - **Unchanged:**
-  - The caps: 1,000 rows in the legacy engine, 10,000 in the safe runtime.
+  - The caps: 1,000 rows in the legacy engine, 10,000 in the safe runtime. *Superseded by RP-D4b (§15).*
   - Run, preview, the safe runtime, the builder UI, and plain, grouped and aggregate-only reports.
   - No schema, migration, index or stored-report change.
 
@@ -459,7 +461,7 @@ In `backend/test/security/tests/74-doc104-report-paging.test.mjs`. The file now 
 
 | Test | Asserts |
 |---|---|
-| `D104-RPD4-EXPORT-TRUNCATED-01` | 1,003 tied tenant-A employees, more than the 1,000-row cap. Run page 1 returns 1,000 rows with `total` 1,003. In each of Excel, PDF and Word, the export has the header `X-Report-Truncated: 1000/1003` and the line "Only the first 1000 of 1003 rows…" in the file. The text is read from the file: cells in Excel, `document.xml` in Word, and the inflated content streams in PDF. The Excel ID column equals the run's 1,000 IDs, in order. |
+| `D104-RPD4-EXPORT-TRUNCATED-01` (*reworked in §15 for 10,003 rows*) | 1,003 tied tenant-A employees, more than the 1,000-row cap. Run page 1 returns 1,000 rows with `total` 1,003. In each of Excel, PDF and Word, the export has the header `X-Report-Truncated: 1000/1003` and the line "Only the first 1000 of 1003 rows…" in the file. The text is read from the file: cells in Excel, `document.xml` in Word, and the inflated content streams in PDF. The Excel ID column equals the run's 1,000 IDs, in order. |
 | `D104-RPD4-EXPORT-COMPLETE-01` | The 9-row report in each format: no header, no marker, and the Excel ID column holds exactly the 9 own-tenant rows. |
 
 The 1,003 rows are inserted by the test and removed in `after()`. Test files run one at a time (`--test-concurrency=1`), so no other file sees them.
@@ -493,3 +495,62 @@ NC-51 … NC-56 were caught as in step 2. Two of them also failed one more test,
 - **NC-54** also failed the stored-invalid test. Its final lower-case `count` run is a grouped report, and with no group key it was left with an empty ORDER BY, which gave HTTP 500.
 
 Under NC-51, `D104-RPD4-EXPORT-TRUNCATED-01` still passed. Without the row key, the export happened to return the same rows as the run, because both use the same plan. So that test's order check does not protect the row key; NC-51's paging tests do.
+
+## 15. RP-D4b implementation: export cap per format
+
+Decided by the product owner on 2026-12-17: option (b′) from §14.1, "Excel PDF 10000". RP-D5 … RP-D8 are **not** implemented.
+
+**Change** (`reports.service.ts`):
+- **The caps.** `REPORTS_EXPORT_MAX_ROWS` sets the rows one export may hold: Excel 10,000, PDF 10,000, Word 1,000.
+- **Where it applies.** `export()` reads page 1 with the cap of its format, under both engines:
+  - **Legacy engine:** the export passes its cap as `rowCap` to `executeReport`. `clampRunLimit` clamps to it instead of 1,000.
+  - **Safe runtime:** its limit is clamped the same way. A Word export there now holds 1,000 rows instead of 10,000, which closes existing risk 2 in §14.1. Excel and PDF stay at 10,000.
+  - The safe runtime's fallback to the legacy engine keeps the same cap.
+- **Run and preview are unchanged.** They don't pass a cap, so they keep 1,000 rows and 50 rows. `rowCap` is set only by the server; a client `limit` can never raise it.
+- **An unknown format** is now refused before the report runs, not after.
+- **PDF row numbers.** The PDF row-number column was a fixed 24 pt. At 10,000 rows the last number, `10000`, wrapped onto two lines ("1000", then "0"); the new test found this.
+  - The column now widens to fit the highest row number, and only when that number doesn't fit.
+  - Up to 9,999 rows the layout is unchanged.
+- **Marker and header** (§14) are unchanged; they now report the cap of the format, e.g. `10000/10003`.
+- **Static check.** `scripts/reports-phase-a-check.mjs` matched the exact text `this.clampRunLimit(opts.limit)` in `executeReport` and failed on the new call.
+  - It now requires `this.clampRunLimit(opts.limit, rowCap)`.
+  - It also checks two defaults: `rowCap` defaults to `REPORTS_RUN_MAX_LIMIT`, and so does `clampRunLimit`'s maximum. A change that quietly raised run and preview above 1,000 rows would therefore fail the check.
+
+**Cost** (§14.1, per export, 10 / 25 columns):
+- Excel at 10,000 rows: about 229 / 421 MB extra and up to 3.2 s.
+- PDF at 10,000 rows: about 32 / 138 MB extra and up to 5.4 s.
+- Word stays at 1,000 rows (179 / 409 MB).
+- Two wide Excel exports at the same time on one 1 GiB instance can still come close to its memory. Nothing limits how many exports run at once; that would be a separate change.
+
+**Tests** (`74-doc104-report-paging`, still 10 tests; manifest 878):
+
+| Test | Asserts |
+|---|---|
+| `D104-RPD4-EXPORT-TRUNCATED-01` (reworked) | 10,003 tied tenant-A employees are inserted in one statement and removed in `after()`. Run with `limit` 10,000 still returns 1,000 rows (`limit` 1,000, `total` 10,003). Each export carries its format's cap in the header and the marker: Excel and PDF `10000/10003`, Word `1000/10003`. The Excel ID column equals the first 10,000 IDs of the run order (pages 1–10). PDF row numbers end at `10000`, printed whole on one line. Word has 1,000 data rows. |
+| `D104-RPD4-EXPORT-COMPLETE-01` | Unchanged: a 9-row export carries no marker and no header. |
+
+**Negative controls** (`evidence/report-paging/rpd4b-negative-controls-result.txt`; NC-51 … NC-60 re-run with them):
+
+| Control | Mutation | Expected to fail |
+|---|---|---|
+| NC-61 | The Excel cap back to 1,000 | `D104-RPD4-EXPORT-TRUNCATED-01` |
+| NC-62 | The Word cap raised to 10,000 | `D104-RPD4-EXPORT-TRUNCATED-01` |
+| NC-63 | The run cap (`REPORTS_RUN_MAX_LIMIT`) raised to 10,000 | `D104-RPD4-EXPORT-TRUNCATED-01` |
+| NC-64 | The PDF row-number column fixed at 24 pt again | `D104-RPD4-EXPORT-TRUNCATED-01` |
+
+Results:
+- All 14 controls are **CAUGHT** as assertion failures.
+- The unmutated build passed 10/10 in both runs, and the authoritative `dist` was unchanged.
+
+What the new controls showed:
+
+| Control | What the test saw |
+|---|---|
+| NC-61 | Excel header `1000/10003`, expected `10000/10003` |
+| NC-62 | Word header `10000/10003`, expected `1000/10003` |
+| NC-63 | Run with `limit` 10,000 returned 10,000 rows |
+| NC-64 | PDF row numbers did not end at a whole `10000` |
+
+With 10,003 rows, NC-51 (the row key removed) now also fails `D104-RPD4-EXPORT-TRUNCATED-01`: the Excel rows no longer match the run order. In step 3, with 1,003 rows, that test still passed under NC-51 (§14.4). So the export test now protects the row key too.
+
+**A miss on the first run, and its fix.** NC-63's first mutation raised only `clampRunLimit`'s default maximum. It was **NOT CAUGHT**, because `run()` and `executeReport()` each clamp to 1,000, so one layer alone changes nothing. I replaced it with a mutation of the run cap itself. Run 2 caught it, and both runs are in the evidence file.

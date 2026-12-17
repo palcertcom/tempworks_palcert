@@ -15,12 +15,13 @@
 //          neither grouped nor aggregated, or with an aggregation outside the
 //          allow-list, is refused with a 400 at save, preview, run and export;
 //          a stored invalid report is not rewritten.
-//   RP-D4  (marker part) an export that leaves rows out says so: a line in
-//          the file (Excel, PDF, Word: "Only the first N of M rows …") and the
+//   RP-D4  an export that leaves rows out says so: a line in the file
+//          (Excel, PDF, Word: "Only the first N of M rows …") and the
 //          response header X-Report-Truncated: N/M. The rows it holds are the
-//          first page of the report's total order, so the cut-off is
-//          repeatable. A complete export carries neither. The row caps are
-//          unchanged (legacy engine 1,000).
+//          first rows of the report's total order, so the cut-off is
+//          repeatable. A complete export carries neither.
+//   RP-D4b an export holds at most the cap of its format: Excel and PDF
+//          10,000 rows, Word 1,000. Run stays capped at 1,000 rows.
 //
 // The rows share one createdAt millisecond and one last name, so every sort
 // key ties and only the row key orders them. The license categories make 7 groups whose
@@ -39,7 +40,7 @@ const A = () => tokenFor('U_A_SYSADMIN');
 const MARK = 'Rpg104tie';
 const TIE = new Date('2043-01-01T00:00:00.003Z');
 const N_A = 9;                       // live tenant-A employees, all tied
-const S = { emp: [], extra: [], docs: [], reports: [], cap: [] };
+const S = { emp: [], extra: [], docs: [], reports: [], capSeeded: false };
 // License category of E1..E9: groups C1 (2 rows), C2..C6 (1 row each) and NULL (2 rows).
 const C = (n) => `Rpg104-C${n}`;
 const CAT = [C(1), C(1), C(2), C(3), C(4), C(5), C(6), null, null];
@@ -65,7 +66,8 @@ after(async () => {
   try {
     for (const id of S.reports) await api('DELETE', `/reports/${id}`, { token: await A() });
     await q('DELETE FROM documents WHERE id = ANY($1::text[])', [S.docs]);
-    await q('DELETE FROM employees WHERE id = ANY($1::text[])', [[...S.emp, ...S.extra, ...S.cap]]);
+    await q('DELETE FROM employees WHERE id = ANY($1::text[])', [[...S.emp, ...S.extra]]);
+    if (S.capSeeded) await q('DELETE FROM employees WHERE "lastName" = $1', [CAP_MARK]);
   } finally { await closeDb(); }
 });
 
@@ -233,19 +235,31 @@ secTest('D104-RPD3-STORED-INVALID-01', { area: 'reports', sec: ['DOC104-RP-D3'],
 // ── RP-D4 (marker part): exports that leave rows out say so ──────────────────
 
 const CAP_MARK = 'Rpg104cap';
-const EXPORT_CAP = 1000;             // legacy engine row cap, unchanged by step 3
-const N_CAP = EXPORT_CAP + 3;        // tenant-A rows of the capped report
+const RUN_CAP = 1000;                                    // run and preview, unchanged
+const EXPORT_CAP = { excel: 10000, pdf: 10000, word: 1000 }; // RP-D4b
+const N_CAP = 10003;                                     // tenant-A rows of the capped report
 const FORMATS = ['excel', 'pdf', 'word'];
 const marker = (returned, total) => new RegExp(`Only the first ${returned} of ${total} rows are included`);
 const ANY_MARKER = /rows are included\. Narrow the report/;
 
+// 10,003 tied tenant-A employees, cloned from the fixture employee in one
+// statement (the same column overrides as phase2 employee()).
 async function seedCap() {
-  if (S.cap.length) return;
-  const labels = Array.from({ length: N_CAP }, (_, i) => `RPG104-CAP${i + 1}`);
-  for (let i = 0; i < labels.length; i += 50) {
-    S.cap.push(...await Promise.all(labels.slice(i, i + 50).map((l) => employee(l, { tenant: 'A', agency: 'AG_A1', firstName: 'FC', lastName: CAP_MARK, extra: { createdAt: TIE } }))));
-  }
-  const n = Number((await one('SELECT count(*) AS n FROM employees WHERE "lastName" = $1 AND "deletedAt" IS NULL', [CAP_MARK]))?.n);
+  if (S.capSeeded) return;
+  const res = await q(`SELECT attname AS name, format_type(atttypid, atttypmod) AS type
+    FROM pg_attribute WHERE attrelid = '"employees"'::regclass AND attnum > 0 AND NOT attisdropped ORDER BY attnum`);
+  const cols = res.rows ?? res;
+  const over = {
+    id: `md5('rpg104cap:' || g)::uuid`, email: `'rpg104cap.' || g || '@phase2.test'`, employeeNumber: `'P2-RPG104CAP-' || g`,
+    firstName: `'FC'`, lastName: '$2', status: `'ACTIVE'`, tenantId: '$3', agencyId: '$4',
+    deletedAt: 'NULL', createdAt: '$5', updatedAt: 'now()',
+  };
+  const list = cols.map((c) => `"${c.name}"`).join(', ');
+  const select = cols.map((c) => (over[c.name] ? `(${over[c.name]})::${c.type}` : `e."${c.name}"`)).join(', ');
+  S.capSeeded = true;
+  await q(`INSERT INTO employees (${list}) SELECT ${select} FROM employees e CROSS JOIN generate_series(1, $6::int) g WHERE e.id = $1`,
+    [ids.E_A1, CAP_MARK, ids.T_A, ids.AG_A1, TIE, N_CAP]);
+  const n = Number((await one('SELECT count(*) AS n FROM employees WHERE "lastName" = $1 AND "deletedAt" IS NULL AND "tenantId" = $2', [CAP_MARK, ids.T_A]))?.n);
   need(n === N_CAP, `capped-report seed: ${n} rows, expected ${N_CAP}`);
 }
 
@@ -282,6 +296,11 @@ async function textOf(format, buf) {
   }
   return out;
 }
+// Data rows of a Word export (table rows minus the header row).
+async function wordRows(buf) {
+  const xml = await (await backendRequire('jszip').loadAsync(buf)).file('word/document.xml').async('string');
+  return (xml.match(/<w:tr[ >]/g) ?? []).length - 1;
+}
 // The ID column of an Excel export, in file order (data starts on row 6, column 2).
 async function excelIds(buf) {
   const wb = new (backendRequire('exceljs').Workbook)();
@@ -295,19 +314,30 @@ async function excelIds(buf) {
   return ids;
 }
 
-secTest('D104-RPD4-EXPORT-TRUNCATED-01', { area: 'reports', sec: ['DOC104-RP-D4'], title: 'an export of a report with more rows than the export cap (1,003 > 1,000) says so in every format (a marker line in the file and X-Report-Truncated: 1000/1003), and holds exactly the first 1,000 rows of the run order' }, async () => {
+secTest('D104-RPD4-EXPORT-TRUNCATED-01', { area: 'reports', sec: ['DOC104-RP-D4', 'DOC104-RP-D4B'], title: 'a report with more rows than the export cap of its format (10,003 rows; Excel and PDF 10,000, Word 1,000): each export says so (a marker line in the file and X-Report-Truncated: <cap>/10003) and holds exactly the first <cap> rows of the run order; run stays capped at 1,000' }, async () => {
   await seedCap();
   const id = await saveReport('D104 export cap', { dataSource: 'employees', columns: EMP_COLS, filters: [{ fieldName: 'lastName', operator: 'eq', value: CAP_MARK, valueType: 'string' }], sorting: [] });
-  const first = await run(id, 1, EXPORT_CAP);
-  violation('RUN_TOTAL', first.total === N_CAP && first.rows.length === EXPORT_CAP, `run: total ${first.total}, rows ${first.rows.length}`);
+  const big = await run(id, 1, 10000);
+  violation('RUN_CAP_UNCHANGED', big.total === N_CAP && big.rows.length === RUN_CAP && big.limit === RUN_CAP, `run limit 10000: total ${big.total}, rows ${big.rows.length}, limit ${big.limit}`);
+  const order = [];
+  for (let page = 1; page <= EXPORT_CAP.excel / RUN_CAP; page++) order.push(...(await run(id, page, RUN_CAP)).rows.map((x) => x.id));
   for (const format of FORMATS) {
+    const cap = EXPORT_CAP[format];
     const r = await exportFile(id, format);
-    violation('HEADER', r.headers['x-report-truncated'] === `${EXPORT_CAP}/${N_CAP}`, `${format}: X-Report-Truncated ${JSON.stringify(r.headers['x-report-truncated'])}`);
+    violation('HEADER', r.headers['x-report-truncated'] === `${cap}/${N_CAP}`, `${format}: X-Report-Truncated ${JSON.stringify(r.headers['x-report-truncated'])}, expected ${cap}/${N_CAP}`);
     const text = await textOf(format, r.buffer);
-    violation('MARKER', marker(EXPORT_CAP, N_CAP).test(text), `${format}: no truncation marker in the file`);
+    violation('MARKER', marker(cap, N_CAP).test(text), `${format}: no "first ${cap} of ${N_CAP}" marker in the file`);
     if (format === 'excel') {
       const got = await excelIds(r.buffer);
-      violation('FIRST_PAGE_OF_RUN_ORDER', got.join() === first.rows.map((x) => x.id).join(), `excel: ${got.length} ids, not the first ${EXPORT_CAP} rows of the run in order`);
+      violation('FIRST_ROWS_OF_RUN_ORDER', got.join() === order.slice(0, cap).join(), `excel: ${got.length} ids, not the first ${cap} rows of the run in order`);
+    }
+    if (format === 'pdf') {
+      const lines = new Set(text.split('\n'));
+      violation('ROW_COUNT', lines.has(String(cap)) && !lines.has(String(cap + 1)), `pdf: row numbers do not end at ${cap}`);
+    }
+    if (format === 'word') {
+      const n = await wordRows(r.buffer);
+      violation('ROW_COUNT', n === cap, `word: ${n} data rows, expected ${cap}`);
     }
   }
 });
