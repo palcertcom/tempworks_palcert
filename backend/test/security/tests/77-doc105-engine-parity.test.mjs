@@ -4,10 +4,11 @@
 // TENANT_SAFE_REPORTS_ENABLED is enabled anywhere (doc 104 §17.5).
 //
 // One security test checks what must hold in both engines: every READY source
-// runs, and neither engine returns a row of another tenant. Every difference
-// the review found is recorded by a decision probe (OBSERVED, never pass or
-// fail): which behaviour is right is a decision of doc 105 §5, not of this
-// file. No engine behaviour is changed here.
+// runs, and neither engine returns a row of another tenant. A difference whose
+// decision is open is recorded by a decision probe (OBSERVED, never pass or
+// fail): which behaviour is right is a decision of doc 105 §5. PR-01, PR-04
+// and PR-05 were decided ("Fix PR-01 PR-04 PR-05", 2026-12-17, option (a)
+// each): their probes became the security tests D105-PR01/PR04/PR05.
 //
 // The engines run in-process, as in tests 75 and 76: the suite's server
 // refuses the safe-runtime flag (lib/server.mjs). Synthetic data only.
@@ -121,13 +122,12 @@ secTest('D105-PARITY-SOURCES-01', { area: 'reports', sec: ['DOC105-PARITY', 'SEC
   for (let i = 0; i < totals.length; i += 6) ctx.note(`totals legacy/safe: ${totals.slice(i, i + 6).join(', ')}`);
 });
 
-decisionProbe('D105-PARITY-SOFT-DELETED-AGENCY', {
-  area: 'reports', decision: 'DOC105-PR-01', sec: ['DOC105-PARITY'],
-  title: 'agencies source: a soft-deleted agency of the tenant',
-  alternatives: { 'both-exclude': 'neither engine returns it (the safe registry sets softDelete)', 'safe-includes': 'legacy excludes it, safe returns it (today: the safe registry has softDelete false)' },
-}, async () => {
+secTest('D105-PR01-SOFT-DELETED-AGENCY-01', { area: 'reports', sec: ['DOC105-PR-01'], title: 'agencies source: neither engine returns a soft-deleted agency of the tenant; both return the live one (doc 105 PR-01 (a))' }, async () => {
   const report = { dataSource: 'agencies', columns: [{ columnName: 'name' }], filters: [{ fieldName: 'name', operator: 'like', value: MARK, valueType: 'string' }], sorting: [] };
-  return { legacy: names(await run(report, { safe: false }), 'name'), safe: names(await run(report, { safe: true }), 'name') };
+  for (const safe of [false, true]) {
+    const got = names(await run(report, { safe }), 'name');
+    violation('SOFT_DELETED_EXCLUDED', JSON.stringify(got) === JSON.stringify([`${MARK} RPS105-AG-LIVE`]), `${safe ? 'safe' : 'legacy'}: ${JSON.stringify(got)}`);
+  }
 });
 
 decisionProbe('D105-PARITY-NULL-STAMPED-ROW', {
@@ -171,28 +171,44 @@ decisionProbe('D105-PARITY-AGENCIES-SOURCE-AGENCY-SCOPE', {
   return { legacy: n(await run(report, { safe: false })), safeWithAgencyA1: n(await run(report, { safe: true, user: userOf(ids.U_A_HR, ids.AG_A1) })) };
 });
 
-decisionProbe('D105-PARITY-COLUMN-UNKNOWN-TO-SAFE', {
-  area: 'reports', decision: 'DOC105-PR-04', sec: ['DOC105-PARITY'],
-  title: 'a stored report column the safe registry does not know: agencies.contactPerson (legacy knows it), and a column neither knows',
-  alternatives: { 'skip': 'the column is left out, the report runs (legacy)', 'refuse-400': 'a 400 with a code', 'error-500': 'a plain Error, HTTP 500 (safe today)' },
-}, async () => {
-  const contact = { dataSource: 'agencies', columns: [{ columnName: 'name' }, { columnName: 'contactPerson' }], filters: byMark('name'), sorting: [] };
+secTest('D105-PR04-UNKNOWN-COLUMN-01', { area: 'reports', sec: ['DOC105-PR-04'], title: 'safe runtime: a stored agencies report with contactPerson runs and returns the same values as the legacy engine; a stored column the source does not know is refused with 400 REPORT.COLUMN_UNKNOWN, not a 500 (doc 105 PR-04 (a))' }, async () => {
+  const contact = { dataSource: 'agencies', columns: [{ columnName: 'name' }, { columnName: 'contactPerson' }], filters: [{ fieldName: 'name', operator: 'like', value: MARK, valueType: 'string' }], sorting: [{ columnName: 'name', direction: 'ASC' }] };
+  const legacy = await run(contact, { safe: false });
+  const safe = await run(contact, { safe: true });
+  need(legacy.out && legacy.out.rows.length === 1, `legacy contact report: ${JSON.stringify(legacy.err ?? legacy.out?.rows)}`);
+  violation('CONTACT_RUNS', !!safe.out, `safe contact report: ${JSON.stringify(safe.err)}`);
+  violation('CONTACT_COLUMNS', safe.out.columns.map((c) => c.key).join(',') === 'name,contactPerson', `safe columns ${safe.out.columns.map((c) => c.key).join(',')}`);
+  violation('CONTACT_VALUES', JSON.stringify(safe.out.rows) === JSON.stringify(legacy.out.rows), `safe ${JSON.stringify(safe.out.rows)} vs legacy ${JSON.stringify(legacy.out.rows)}`);
   const bogus = { dataSource: 'employees', columns: [{ columnName: 'firstName' }, { columnName: 'noSuchColumn' }], filters: byMark('lastName'), sorting: [] };
-  const shape = (r) => (r.out ? { columns: r.out.columns.map((c) => c.key) } : r.err);
-  return {
-    contactPerson: { legacy: shape(await run(contact, { safe: false })), safe: shape(await run(contact, { safe: true })) },
-    unknownToBoth: { legacy: shape(await run(bogus, { safe: false })), safe: shape(await run(bogus, { safe: true })) },
-  };
+  const r = await run(bogus, { safe: true });
+  violation('UNKNOWN_COLUMN_400', !r.out && r.err.status === 400 && r.err.code === 'REPORT.COLUMN_UNKNOWN', `safe unknown column: ${JSON.stringify(r.err ?? 'ran')}`);
+  // A bare column name (no object) is checked the same way.
+  const bare = await run({ ...bogus, columns: ['firstName', 'noSuchColumn'] }, { safe: true });
+  violation('UNKNOWN_BARE_COLUMN_400', !bare.out && bare.err.status === 400 && bare.err.code === 'REPORT.COLUMN_UNKNOWN', `safe unknown bare column: ${JSON.stringify(bare.err ?? 'ran')}`);
 });
 
-decisionProbe('D105-PARITY-COLUMN-LABELS', {
-  area: 'reports', decision: 'DOC105-PR-05', sec: ['DOC105-PARITY'],
-  title: 'the column heading of a stored report column whose displayName the user changed (shown on screen and in every export)',
-  alternatives: { 'report-heading': 'the stored displayName (legacy)', 'registry-label': 'the registry label (safe today)' },
-}, async () => {
-  const report = { dataSource: 'employees', columns: [{ columnName: 'firstName', displayName: 'Given name (custom)' }], filters: byMark('lastName'), sorting: [] };
-  const labels = (r) => (r.out ? r.out.columns.map((c) => c.label) : r.err);
-  return { legacy: labels(await run(report, { safe: false })), safe: labels(await run(report, { safe: true })) };
+secTest('D105-PR05-COLUMN-HEADINGS-01', { area: 'reports', sec: ['DOC105-PR-05'], title: 'safe runtime: a column heading is the stored displayName when it has one (as in the legacy engine), else the registry label; the Excel export prints that heading (doc 105 PR-05 (a))' }, async () => {
+  const report = { dataSource: 'employees', columns: [
+    { columnName: 'firstName', displayName: 'Given name (custom)' },
+    { columnName: 'lastName' },
+    { columnName: 'email', displayName: '   ' },
+  ], filters: byMark('lastName'), sorting: [] };
+  const legacy = await run(report, { safe: false });
+  const safe = await run(report, { safe: true });
+  need(legacy.out, `legacy: ${JSON.stringify(legacy.err)}`);
+  violation('RUNS', !!safe.out, `safe: ${JSON.stringify(safe.err)}`);
+  const labels = safe.out.columns.map((c) => c.label);
+  violation('STORED_HEADING', labels[0] === 'Given name (custom)' && labels[0] === legacy.out.columns[0].label, `safe ${JSON.stringify(labels)}, legacy ${JSON.stringify(legacy.out.columns.map((c) => c.label))}`);
+  violation('REGISTRY_LABEL_FALLBACK', labels[1] === 'Last Name' && labels[2] === 'Email', `safe ${JSON.stringify(labels)}`);
+  // The export path: export() passes executeReport's columns to toExcel.
+  const svc = new M.ReportsService(prisma, FLAGS(true));
+  const file = await svc.toExcel({ ...report, name: `${MARK} headings` }, safe.out.columns, safe.out.rows, 'en');
+  const ExcelJS = backendRequire('exceljs');
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(file.buffer);
+  const cells = [];
+  wb.eachSheet((ws) => ws.eachRow((row) => row.eachCell((cell) => cells.push(String(cell.value ?? '')))));
+  violation('EXPORT_HEADING', cells.includes('Given name (custom)') && !cells.includes('First Name'), `Excel cells without the stored heading: ${JSON.stringify(cells.slice(0, 12))}`);
 });
 
 decisionProbe('D105-PARITY-EMPTY-COLUMNS', {

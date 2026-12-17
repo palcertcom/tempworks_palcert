@@ -355,6 +355,7 @@
     "SORT_NOT_GROUPED": "Ein gruppierter Bericht oder eine Zusammenfassung kann nur nach einer gruppierten oder aggregierten Spalte sortiert werden. Ändern Sie die Sortierung nach „{{column}}“.",
     "AGGREGATION_INVALID": "Die Spalte „{{column}}“ hat eine nicht unterstützte Aggregation.",
     "TENANT_SAFE_GROUPING_UNSUPPORTED": "Gruppierte Berichte und Zusammenfassungen können in diesem Modus nicht ausgeführt werden. Entfernen Sie die Gruppierung und Aggregation oder wenden Sie sich an einen Administrator.",
+    "COLUMN_UNKNOWN": "Die Spalte „{{column}}“ ist für diese Datenquelle nicht verfügbar. Entfernen Sie sie aus dem Bericht.",
     "FILTER_FIELD_UNKNOWN": "Das Filterfeld „{{field}}“ ist für diese Datenquelle nicht verfügbar. Entfernen oder ändern Sie den Filter.",
     "FILTER_OPERATOR_UNSUPPORTED": "Der Filter für „{{field}}“ verwendet einen nicht unterstützten Operator. Ändern Sie den Filter.",
     "FILTER_VALUE_INVALID": "Der Filter für „{{field}}“ hat einen ungültigen Wert. Ändern Sie den Filter."

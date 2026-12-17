@@ -68,6 +68,9 @@ const agencyFields: SourceDef['fields'] = {
   id:            { alias: 'ag', dbCol: 'id',            type: 'uuid',   label: 'ID', hideByDefault: true },
   name:          { alias: 'ag', dbCol: 'name',          type: 'string', label: 'Name' },
   country:       { alias: 'ag', dbCol: 'country',       type: 'string', label: 'Country' },
+  // Doc 105 PR-04 (a): the legacy registry offers this field, so stored
+  // agency reports may carry it.
+  contactPerson: { alias: 'ag', dbCol: 'contactPerson', type: 'string', label: 'Contact' },
   email:         { alias: 'ag', dbCol: 'email',         type: 'string', label: 'Email' },
   phone:         { alias: 'ag', dbCol: 'phone',         type: 'string', label: 'Phone' },
   status:        { alias: 'ag', dbCol: 'status',        type: 'enum',   label: 'Status' },
@@ -142,9 +145,9 @@ export const TENANT_SAFE_SOURCES: Record<string, MappedSource> = {
     tables: ['agencies'],
     primaryTable: 'agencies',
     primaryAlias: 'ag',
-    // The agencies table doesn't carry a soft-delete column; the legacy
-    // engine likewise omits it.
-    softDelete: false,
+    // Doc 105 PR-01 (a): soft-deleted agencies are excluded, as in the
+    // legacy engine and the joined source employees_agencies.
+    softDelete: true,
     tenantColumn: 'tenantId',
     // Self-scope: the row IS the agency, so agencyColumn = id.
     agencyColumn: 'id',

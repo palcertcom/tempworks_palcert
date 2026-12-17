@@ -1367,6 +1367,20 @@ export class ReportsService {
     }
     const user = UserContext.optional?.() ?? null;
 
+    // Doc 105 PR-04 (a): a stored column the safe registry does not know is
+    // refused with a 400 before any SQL is composed. The legacy engine leaves
+    // such a column out silently; the composer would throw a plain Error (500).
+    for (const c of (report.columns ?? []) as any[]) {
+      const name = c?.columnName ?? c;
+      if (name && !m.def.fields[name]) {
+        throw new BadRequestException({
+          code: 'REPORT.COLUMN_UNKNOWN',
+          message: `The column "${String(name).slice(0, 80)}" is not available for this data source.`,
+          params: { column: String(name).slice(0, 80) },
+        });
+      }
+    }
+
     // Doc 104 RP-D6 (a): the composer has no GROUP BY and no aggregate, so a
     // grouped or aggregate-only report would come back as ungrouped rows. It is
     // refused instead, and never falls back silently to the legacy engine. The
@@ -1437,8 +1451,17 @@ export class ReportsService {
     const primaryTotal = Number(totalRows[0]?.primaryTotal ?? 0);
     const historicalOrphans: HistoricalOrphanSummary | undefined = summary ? orphanSummaryOf(summary[0], false) : undefined;
 
+    // Doc 105 PR-05 (a): a column's heading is the report's stored displayName
+    // when it has one, as in the legacy engine; otherwise the registry label.
+    // The screen and every export print this heading.
+    const storedHeading = new Map<string, string>();
+    for (const c of (report.columns ?? []) as any[]) {
+      if (c && typeof c === 'object' && typeof c.columnName === 'string' && typeof c.displayName === 'string' && c.displayName.trim()) {
+        storedHeading.set(c.columnName, c.displayName);
+      }
+    }
     return {
-      columns: composed.columns,
+      columns: composed.columns.map((c: { key: string; label: string; type: string }) => ({ ...c, label: storedHeading.get(c.key) ?? c.label })),
       rows,
       total,
       primaryTotal,

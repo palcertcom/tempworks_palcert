@@ -355,6 +355,7 @@
     "SORT_NOT_GROUPED": "Zoskupený alebo súhrnný prehľad možno zoradiť iba podľa zoskupeného alebo agregovaného stĺpca. Zmeňte zoradenie podľa „{{column}}“.",
     "AGGREGATION_INVALID": "Stĺpec „{{column}}“ má nepodporovanú agregáciu.",
     "TENANT_SAFE_GROUPING_UNSUPPORTED": "Zoskupené a súhrnné prehľady nie je možné v tomto režime spustiť. Odstráňte zoskupenie a agregáciu alebo sa obráťte na správcu.",
+    "COLUMN_UNKNOWN": "Stĺpec „{{column}}“ nie je pre tento zdroj údajov dostupný. Odstráňte ho z prehľadu.",
     "FILTER_FIELD_UNKNOWN": "Pole filtra „{{field}}“ nie je pre tento zdroj údajov dostupné. Odstráňte alebo zmeňte filter.",
     "FILTER_OPERATOR_UNSUPPORTED": "Filter pre „{{field}}“ používa nepodporovaný operátor. Zmeňte filter.",
     "FILTER_VALUE_INVALID": "Filter pre „{{field}}“ má neplatnú hodnotu. Zmeňte filter."

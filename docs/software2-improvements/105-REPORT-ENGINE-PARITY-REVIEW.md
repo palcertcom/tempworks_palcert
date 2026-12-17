@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Review for product-owner decision. **No engine behaviour was changed.** The flag `TENANT_SAFE_REPORTS_ENABLED` stays off. Each finding below needs a decision (§5) before it is fixed. |
+| Status | Review for product-owner decision. **PR-01, PR-04 and PR-05 approved 2026-12-17 ("Fix PR-01 PR-04 PR-05", option (a) each) and implemented (§8).** PR-02, PR-03 and PR-06 … PR-08 remain open. The flag `TENANT_SAFE_REPORTS_ENABLED` stays off. |
 | Requested | "Start parity review", 2026-12-17: the review recommended by `104` §17.5 before the safe runtime is enabled anywhere. |
 | Code reviewed at | `4738f2e` (doc 104 RP-D8) |
 | Database policy | A review only. It reads code and runs both engines on the synthetic fixture. No schema, migration, stored report or production data is touched (DB-01 … DB-07). The options in §5 are all application code. Where an option would need data changes (the BD-09 backfill), it is marked as excluded by the additive-only policy. |
@@ -191,11 +191,11 @@ All options are application code. None touches the database.
 
 | ID | Options | Recommendation |
 |---|---|---|
-| PR-01 | (a) set `softDelete: true` on the safe `agencies` source; (b) keep | **(a)**: it matches legacy and the joined source |
+| PR-01 | (a) set `softDelete: true` on the safe `agencies` source; (b) keep | **(a)**: it matches legacy and the joined source. **Approved and implemented (§8).** |
 | PR-02 | (a) the safe runtime attributes NULL stamps to the owner, as legacy does. The first term becomes `(<primary>.tenantId = $1 OR <primary>.tenantId IS NULL)`; the existing consistency term `TENANT_EXPR(...) = $1` (already in every safe query) then admits a NULL-stamped row only if its owner is in the tenant. Joins get the same treatment. Never wider than legacy. (b) Keep stamp-only and accept that these rows are hidden, perhaps with a count of hidden rows like the F-4 orphan summary. (c) Keep the flag off until BD-09 is settled operationally. A backfill is not an option for a release (DB-02, DB-05). | **(a)**: the additive-only policy keeps these rows NULL, and (a) reproduces the attribution BD-09 already records |
 | PR-03 | (a) **list parity**: platform users get no agency restriction. Employees: own agency plus `canView` grants. Applicants: own agency. Agencies: tenant-wide for tenant-level roles, own agency for agency-bound roles. Vehicles: tenant-wide. (b) **Tenant-wide** for every report user (legacy behaviour, wider than the lists). (c) **Own agency only** (safe today). | A product decision, tied to BD-05. (a) is the only option where a report never shows a row the same user cannot open in the corresponding list. It would also narrow reports compared with today's legacy engine, so users would notice. |
-| PR-04 | (a) add `contactPerson` to the safe `agencies` source, and make an unknown column a 400 `REPORT.COLUMN_UNKNOWN` instead of a 500; (b) skip unknown columns silently, as legacy does; (c) keep the 500 | **(a)**: no stored report silently loses a column, and the one real case (`contactPerson`) works |
-| PR-05 | (a) the safe runtime returns the stored `displayName` when there is one, else the registry label; (b) keep registry labels | **(a)** |
+| PR-04 | (a) add `contactPerson` to the safe `agencies` source, and make an unknown column a 400 `REPORT.COLUMN_UNKNOWN` instead of a 500; (b) skip unknown columns silently, as legacy does; (c) keep the 500 | **(a)**: no stored report silently loses a column, and the one real case (`contactPerson`) works. **Approved and implemented (§8).** |
+| PR-05 | (a) the safe runtime returns the stored `displayName` when there is one, else the registry label; (b) keep registry labels | **(a)**. **Approved and implemented (§8).** |
 | PR-06 | (a) align the safe types to the legacy ones in the response; (b) keep; (c) align legacy to safe | **(a)** or (b): no visible effect today |
 | PR-07 | (a) drop the safe-only default sort; (b) keep it | **(a)**: same order in both engines |
 | PR-08 | No change while the builder reads the legacy registry | Record only |
@@ -232,4 +232,54 @@ These counts decide how much PR-02 and PR-04 matter, and how many stored reports
 
 The manifest has 898 tests: 889 plus this file's 9.
 
-When a decision in §5 is implemented, its probe becomes a security test for the decided behaviour.
+When a decision in §5 is implemented, its probe becomes a security test for the decided behaviour. For PR-01, PR-04 and PR-05 this happened in §8.
+
+## 8. Implementation of PR-01, PR-04 and PR-05
+
+Approved by the product owner on 2026-12-17 ("Fix PR-01 PR-04 PR-05"), option (a) each, as recommended in §5. Application code only, in the tenant-safe runtime. The legacy engine, the database, stored reports and the flag defaults are unchanged. With the flag off, nothing a user sees changes.
+
+### 8.1 Changes
+
+| ID | File | Change |
+|---|---|---|
+| PR-01 | `saas/reports/runtime/report-sources.ts` | The `agencies` source sets `softDelete: true`. The comment that said the table has no soft-delete column, and that legacy omits it, was wrong on both counts and is replaced. |
+| PR-04 | `saas/reports/runtime/report-sources.ts` | `contactPerson` (`ag.contactPerson`, `string`, label "Contact") is added to the `agencies` fields, as in the legacy registry. |
+| PR-04 | `reports/reports.service.ts` (`executeReportTenantSafe`) | Before any SQL is composed, every stored column (object or bare name) is checked against the source's fields. An unknown one is refused with 400 `REPORT.COLUMN_UNKNOWN` (params `column`), localized in the six catalogs. The composer's own `Error` stays as a second line of defence. |
+| PR-05 | `reports/reports.service.ts` (`executeReportTenantSafe`) | Each returned column's `label` is the stored `displayName` when it is a non-blank string, else the registry label. The screen and the Excel, PDF and Word exports print this label, because `export()` passes `executeReport`'s columns to them. |
+
+The legacy engine still leaves out an unknown column silently. It was not part of this decision.
+
+The registry diff after the change (`evidence/report-parity/registry-diff-after-fixes-result.txt`) shows `missingInSafe (0)` and `structural (0)`. What remains are the open PR-06 … PR-08 differences (types, one default sort, builder metadata).
+
+### 8.2 Tests
+
+In test 77, the three probes of these decisions became security tests:
+
+| Test | Checks |
+|---|---|
+| `D105-PR01-SOFT-DELETED-AGENCY-01` | Both engines return the live planted agency and not the soft-deleted one |
+| `D105-PR04-UNKNOWN-COLUMN-01` | A stored `agencies` report with `contactPerson` runs in the safe runtime and returns exactly the legacy engine's rows. An unknown column, as an object or a bare name, gets 400 `REPORT.COLUMN_UNKNOWN` |
+| `D105-PR05-COLUMN-HEADINGS-01` | A custom `displayName` is the heading in both engines. A column without one, or with a blank one, gets the registry label. The Excel workbook built from the safe result contains the custom heading and not the registry label |
+
+Run on a fresh fixture (`evidence/report-parity/engine-differential-after-fixes-result.txt`): 4 PASS, 5 OBSERVED (the open PR-02, PR-03 and PR-06 probes). The `agencies` totals now agree, 3/3. The manifest stays at 898 tests: three probes became tests.
+
+### 8.3 Negative controls
+
+`evidence/report-parity/pr-fixes-negative-controls-result.txt`:
+
+| Control | Mutation | Result |
+|---|---|---|
+| NC-84 | `softDelete: false` on the safe `agencies` source | CAUGHT by PR-01. The PR-04 test also fails: its contact report then includes the deleted agency. |
+| NC-85 | `contactPerson` removed from the safe registry | CAUGHT by PR-04 |
+| NC-86 | The column check disabled (the composer's 500 returns) | CAUGHT by PR-04 |
+| NC-87 | Registry labels only | CAUGHT by PR-05 |
+
+NC-83 was rerun and is still CAUGHT. The unmutated build is green, and the authoritative build is unchanged.
+
+### 8.4 What remains
+
+- PR-02 (NULL-stamped rows) and PR-03 (agency restriction) are open and change which rows a user sees.
+- PR-06 … PR-08 are open (low).
+- The production counts in §6 need a separate authorization.
+- **The flag stays off.**
+

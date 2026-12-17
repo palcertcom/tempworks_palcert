@@ -794,6 +794,38 @@ export const CONTROLS = [
     files: ['77-doc105-engine-parity.test.mjs'],
     expect: ['D105-PARITY-SOURCES-01'],
   },
+  {
+    id: 'NC-84', priority: "safe agencies source: soft delete",
+    gate: "the safe agencies source excludes soft-deleted agencies (doc 105 PR-01)",
+    mutation: "softDelete false on the safe agencies source, as before PR-01",
+    edits: [{ file: 'saas/reports/runtime/report-sources.js', find: "primaryAlias: 'ag',\n        softDelete: true,", replace: "primaryAlias: 'ag',\n        softDelete: false," }],
+    files: ['77-doc105-engine-parity.test.mjs'],
+    expect: ['D105-PR01-SOFT-DELETED-AGENCY-01'],
+  },
+  {
+    id: 'NC-85', priority: "safe agencies source: contactPerson",
+    gate: "a stored agencies report with contactPerson runs in the safe runtime (doc 105 PR-04)",
+    mutation: "the safe registry without contactPerson, as before PR-04",
+    edits: [{ file: 'saas/reports/runtime/report-sources.js', find: "    contactPerson: { alias: 'ag', dbCol: 'contactPerson', type: 'string', label: 'Contact' },\n", replace: "" }],
+    files: ['77-doc105-engine-parity.test.mjs'],
+    expect: ['D105-PR04-UNKNOWN-COLUMN-01'],
+  },
+  {
+    id: 'NC-86', priority: "safe runtime: unknown column",
+    gate: "an unknown stored column is a 400 REPORT.COLUMN_UNKNOWN, not a 500 (doc 105 PR-04)",
+    mutation: "no column check: the composer throws a plain Error (HTTP 500), as before PR-04",
+    edits: [{ file: 'reports/reports.service.js', find: "if (name && !m.def.fields[name]) {", replace: "if (false) {" }],
+    files: ['77-doc105-engine-parity.test.mjs'],
+    expect: ['D105-PR04-UNKNOWN-COLUMN-01'],
+  },
+  {
+    id: 'NC-87', priority: "safe runtime: column headings",
+    gate: "a column heading is the report's stored displayName (doc 105 PR-05)",
+    mutation: "registry labels only, as before PR-05",
+    edits: [{ file: 'reports/reports.service.js', find: "label: storedHeading.get(c.key) ?? c.label", replace: "label: c.label" }],
+    files: ['77-doc105-engine-parity.test.mjs'],
+    expect: ['D105-PR05-COLUMN-HEADINGS-01'],
+  },
 ];
 
 const summarize = (res) => {
