@@ -35,6 +35,7 @@ import { q, one, closeDb } from '../lib/db.mjs';
 import { employee, document } from '../lib/phase2.mjs';
 import { DIST_DIR, backendRequire, readEnvFile, dbUrl } from '../lib/paths.mjs';
 import { APPROVED_DATABASES } from '../lib/safety.mjs';
+import { recordingPrisma, queriesOf } from '../lib/report-recording.mjs';
 
 const MARK = 'Rps104tie';
 const TIE = new Date('2043-02-01T00:00:00.004Z');
@@ -91,29 +92,28 @@ const FLAGS_ON = { tenantSafeReportsEnabled: () => true, tenantContextRequiredFo
 const TENANT_A = () => ({ id: ids.T_A, slug: 'tenant-a', name: 'Tenant A', status: 'ACTIVE', region: 'eu' });
 const inTenantA = (fn) => M.withRequestContext({ requestId: 'rps104', tenant: TENANT_A() }, fn);
 
-/** A ReportsService whose Prisma client records every raw statement. */
+/**
+ * A ReportsService whose Prisma client records every raw statement, including
+ * those on the client of the RP-D8 snapshot transaction. `calls` holds the
+ * queries only (the snapshot's SET TRANSACTION is not a report statement).
+ */
 function safeService() {
-  const calls = [];
-  const recording = new Proxy(prisma, {
-    get(target, prop) {
-      if (prop === '$queryRawUnsafe') return (sql, ...params) => { calls.push({ kind: 'unsafe', sql }); return target.$queryRawUnsafe(sql, ...params); };
-      if (prop === '$queryRaw') return (...a) => { calls.push({ kind: 'tagged' }); return target.$queryRaw(...a); };
-      const v = Reflect.get(target, prop);
-      return typeof v === 'function' ? v.bind(target) : v;
-    },
-  });
-  return { svc: new M.ReportsService(recording, FLAGS_ON), calls };
+  const { client, calls } = recordingPrisma(prisma);
+  // `all` is the live list of every recorded call (a transaction begun counts too).
+  return { svc: new M.ReportsService(client, FLAGS_ON), all: calls, get calls() { return queriesOf(calls); } };
 }
 
 /** Run a report object on the safe runtime as a tenant-A caller. SQL errors are assertion failures. */
 async function runSafe(report, page, limit) {
-  const { svc, calls } = safeService();
+  const rec = safeService();
+  const { svc } = rec;
   let out;
   try {
     out = await inTenantA(() => svc.executeReport(report, { page, limit }, { id: ids.U_A_SYSADMIN, tenantId: ids.T_A }));
   } catch (e) {
     violation('NO_ERROR', false, `page ${page} limit ${limit}: ${e?.response?.code ?? ''} ${String(e?.message ?? e).slice(0, 300)}`);
   }
+  const calls = rec.calls;
   violation('SAFE_RUNTIME_USED', calls.some((c) => c.kind === 'unsafe' && c.sql.includes(`"${M.SOURCES[report.dataSource].def.primaryAlias}"."tenantId" = $1`)) && !calls.some((c) => c.kind === 'tagged'),
     `the report did not run on the safe runtime (${calls.map((c) => c.kind).join(',')})`);
   return out;
@@ -239,12 +239,13 @@ secTest('D104-RPD6-SAFE-GROUPED-REFUSED-01', { area: 'reports', sec: ['DOC104-RP
     ['grouped column only', [{ columnName: 'lastName', isGrouped: true }]],
   ];
   for (const [what, columns] of cases) {
-    const { svc, calls } = safeService();
+    const rec = safeService();
+    const { svc } = rec;
     let err;
     try { await inTenantA(() => svc.executeReport({ dataSource: 'employees', columns, filters: BY_MARK, sorting: [] }, { page: 1, limit: 10 }, { id: ids.U_A_SYSADMIN, tenantId: ids.T_A })); } catch (e) { err = e; }
     violation('REFUSED_400', err?.getStatus?.() === 400, `${what}: ${err ? `HTTP ${err.getStatus?.()} ${err.message}` : 'ran without error'}`);
     violation('CODE', err?.getResponse?.()?.code === 'REPORT.TENANT_SAFE_GROUPING_UNSUPPORTED', `${what}: code ${err?.getResponse?.()?.code}`);
-    violation('NO_SQL', calls.length === 0, `${what}: ${calls.length} statement(s) ran before the refusal`);
+    violation('NO_SQL', rec.all.length === 0, `${what}: ${rec.all.map((c) => c.kind).join(',')} ran before the refusal`);
   }
   // Positive control: a column flagged as aggregated without a function is a plain column (RP-D3 definition).
   const p = await runSafe({ ...EMP([]), columns: [{ columnName: 'id', isAggregated: true, aggregationType: null }] }, 1, 20);
@@ -293,16 +294,9 @@ secTest('D104-RPD7-SERVICE-DELEGATES-01', { area: 'reports', sec: ['DOC104-RP-D7
 const FLAGS_OFF = { tenantSafeReportsEnabled: () => false, tenantContextRequiredForSafeReports: () => true };
 /** The legacy engine, in-process, for the same report object (the reference the safe runtime must match). */
 async function runLegacy(report) {
-  const calls = [];
-  const recording = new Proxy(prisma, {
-    get(target, prop) {
-      if (prop === '$queryRaw') return (...a) => { calls.push('tagged'); return target.$queryRaw(...a); };
-      if (prop === '$queryRawUnsafe') return (...a) => { calls.push('unsafe'); return target.$queryRawUnsafe(...a); };
-      const v = Reflect.get(target, prop);
-      return typeof v === 'function' ? v.bind(target) : v;
-    },
-  });
-  const out = await new M.ReportsService(recording, FLAGS_OFF).executeReport(report, { page: 1, limit: 100 }, { id: ids.U_A_SYSADMIN, tenantId: ids.T_A });
+  const { client, calls: all } = recordingPrisma(prisma);
+  const out = await new M.ReportsService(client, FLAGS_OFF).executeReport(report, { page: 1, limit: 100 }, { id: ids.U_A_SYSADMIN, tenantId: ids.T_A });
+  const calls = queriesOf(all).map((c) => c.kind);
   violation('LEGACY_ENGINE_USED', calls.length > 0 && calls.every((c) => c === 'tagged'), `reference run did not use the legacy engine (${calls.join(',')})`);
   return out;
 }
@@ -354,13 +348,14 @@ secTest('D104-RPD9-SAFE-FILTER-REFUSED-01', { area: 'reports', sec: ['DOC104-RP-
     ['in-list value refused by the guard', F('firstName', 'in', "F1,x; DROP TABLE employees"), 'REPORT.FILTER_VALUE_INVALID', { field: 'firstName' }],
   ];
   for (const [what, filter, code, params] of cases) {
-    const { svc, calls } = safeService();
+    const rec = safeService();
+    const { svc } = rec;
     let err;
     try { await inTenantA(() => svc.executeReport({ dataSource: 'employees', columns: [{ columnName: 'id' }], filters: [...BY_MARK, filter], sorting: [] }, { page: 1, limit: 10 }, { id: ids.U_A_SYSADMIN, tenantId: ids.T_A })); } catch (e) { err = e; }
     violation('REFUSED_400', err?.getStatus?.() === 400, `${what}: ${err ? `${err.getStatus?.() ? `HTTP ${err.getStatus()}` : 'no HTTP status (a 500)'} ${err.message}` : 'ran without error (the filter was dropped)'}`);
     const body = err?.getResponse?.() ?? {};
     violation('CODE', body.code === code, `${what}: code ${body.code}, expected ${code}`);
     violation('PARAMS', Object.entries(params).every(([k, v]) => body.params?.[k] === v), `${what}: params ${JSON.stringify(body.params)}`);
-    violation('NO_SQL', calls.length === 0, `${what}: ${calls.length} statement(s) ran before the refusal`);
+    violation('NO_SQL', rec.all.length === 0, `${what}: ${rec.all.map((c) => c.kind).join(',')} ran before the refusal`);
   }
 });

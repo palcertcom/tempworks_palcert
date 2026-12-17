@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Design for product-owner review. **Step 1 (RP-D1, RP-D2) and step 2 (RP-D3) approved 2026-12-17 and implemented (§12, §13). Step 3 (RP-D4) approved the same day: the truncation marker is implemented (§14); the export cap stayed unchanged because option (b) failed its measurement (§14.1). RP-D4b (the cap per format) decided the same day: Excel and PDF 10,000 rows, Word 1,000, implemented (§15). Step 4 (RP-D5, RP-D6 (a), RP-D7 (a), the safe runtime) approved the same day and implemented (§16). Step 4 found RP-8: the safe runtime could not read a stored report filter (§16.5). RP-D9 (a), the fix, was approved the same day and is implemented (§17).** RP-D8 remains open. The safe runtime's flag stays off until a parity review of both engines (§17.5). No step changes a schema, migration or index. |
+| Status | Design for product-owner review. **Step 1 (RP-D1, RP-D2) and step 2 (RP-D3) approved 2026-12-17 and implemented (§12, §13). Step 3 (RP-D4) approved the same day: the truncation marker is implemented (§14); the export cap stayed unchanged because option (b) failed its measurement (§14.1). RP-D4b (the cap per format) decided the same day: Excel and PDF 10,000 rows, Word 1,000, implemented (§15). Step 4 (RP-D5, RP-D6 (a), RP-D7 (a), the safe runtime) approved the same day and implemented (§16). Step 4 found RP-8: the safe runtime could not read a stored report filter (§16.5). RP-D9 (a), the fix, was approved the same day and is implemented (§17). RP-D8 (count and rows in one snapshot) was approved the same day and is implemented (§18).** Every decision in §10 is now decided. The safe runtime's flag stays off until a parity review of both engines (§17.5). No step changes a schema, migration or index. |
 | Requested | "Draft pager design", 2026-12-17, after `3a01a22` left the three report-engine pagers unchanged (`103` §18, `100` §18 item 9). |
 | Code reviewed at | `3a01a22` |
 | Database policy | Every proposal is a change to the SQL the application sends: ORDER BY, the count query and request validation. Nothing touches a database object or a stored report definition (DB-01 … DB-07, §7). |
@@ -268,7 +268,7 @@ No new index is needed (§8).
 | RP-D5 | Safe runtime: pass the saved sorts, use the legacy default sort, add the row key (§5.6 items 1–5) | **Approved 2026-12-17, implemented (§16)** |
 | RP-D6 | Safe runtime with grouped or aggregated reports (§5.6 item 6) | **(a) approved 2026-12-17, implemented (§16)** |
 | RP-D7 | Unwired `TenantSafeReportsService` (§5.7) | **(a) approved 2026-12-17, implemented (§16)** |
-| RP-D8 | Count and rows in one snapshot (§5.8) | Include |
+| RP-D8 | Count and rows in one snapshot (§5.8) | **Approved 2026-12-17, implemented (§18)** |
 | RP-D9 | Safe runtime: read the stored filter format (finding RP-8, §16.5) | **(a) approved 2026-12-17, implemented (§17)** |
 
 **Suggested implementation order,** each part approvable on its own:
@@ -450,7 +450,7 @@ Recommendation: keep (a) until there is a need for longer exports, then choose (
 - **Response header.** `X-Report-Truncated: <returned>/<total>` (`reports.controller.ts`).
   - It is not added to the CORS `exposedHeaders`. The builder UI does not read it, and the file carries the marker anyway.
 - **Repeatable cut-off.** The rows are the first page of the total order (§12, §13), so two exports of unchanged data hold the same rows.
-- **Known limit.** `total` and the rows are read in two statements (RP-D8, not implemented). A write between the two can make the marker's M differ from the rows at that moment by the rows written in between.
+- **Known limit.** `total` and the rows are read in two statements (RP-D8, not implemented). A write between the two can make the marker's M differ from the rows at that moment by the rows written in between. *Fixed by RP-D8 (§18): both statements now read one snapshot.*
 - **Unchanged:**
   - The caps: 1,000 rows in the legacy engine, 10,000 in the safe runtime. *Superseded by RP-D4b (§15).*
   - Run, preview, the safe runtime, the builder UI, and plain, grouped and aggregate-only reports.
@@ -797,8 +797,96 @@ What the tests saw:
 
 ### 17.5 What remains
 
-- **RP-D8** (count and rows in one snapshot) is open.
+- **RP-D8** (count and rows in one snapshot) is open. *Implemented since (§18).*
 - **The flag stays off.** Before `TENANT_SAFE_REPORTS_ENABLED` is enabled anywhere, a parity review of both engines over every source, field and stored report is still recommended:
   - Known so far: the safe `agencies` source has no `contactPerson` field.
   - The stored reports that the stricter filter rules in §17.2 would refuse.
   - Enabling the flag is a separate decision; no step here enables it.
+
+## 18. RP-D8 implementation: count and rows in one snapshot
+
+Approved by the product owner on 2026-12-17 ("Start RP-D8"), as proposed in §5.8. With this, every decision in §10 is decided and implemented.
+
+### 18.1 Change
+
+**New module** `backend/src/reports/report-snapshot.ts`. Its `inReportSnapshot(prisma, fn)` runs `fn` on the client of one interactive Prisma transaction. The transaction's first statement is `SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY`.
+- **REPEATABLE READ:** every statement in the transaction sees the snapshot taken at its first query. A row another request commits in between is invisible to all of them.
+- **READ ONLY:** a report never writes, and PostgreSQL now refuses any write in this transaction.
+- **No retries needed:** a read-only transaction at REPEATABLE READ cannot fail with a serialization error.
+- **No extra locks:** the statements take the same locks they took before.
+- **Connections:** the statements share one pooled connection instead of borrowing one each.
+- **`maxWait`** (waiting for a pooled connection) is the pool's own connect timeout, `PG_POOL_CONNECT_MS` (default 5 s), as before.
+- **`timeout`** is 300 s, Node's default request timeout, so the transaction adds no limit the server does not already apply. Prisma's default of 5 s would have been a new limit, so it is not used. An export builds its file after the transaction ends, not inside it.
+
+**Both engines** now run every statement of a report page through it (`reports.service.ts`):
+
+| Engine | Statements in the snapshot |
+|---|---|
+| Legacy (`executeReport`) | The count (`total` and `primaryTotal`, or the number of groups), the rows, and for `attendance` the historical-orphan summary (doc 100 F-4). An aggregate-only report has no count statement. |
+| Safe runtime (`executeReportTenantSafe`) | The rows, the count, and for `attendance` the orphan summary. |
+
+Run, preview and export all go through these two functions, so all three read one snapshot. The export truncation marker from §14 ("M of N rows") now always matches the file; its known limit is gone.
+
+**Unchanged:**
+- Every SQL statement's text, parameters and tenant terms. Only the client they run on changed.
+- Caps, ordering, filters, the source registry and the flag defaults.
+- No schema, migration, index, role or setting change. `SET TRANSACTION` applies to this one transaction only.
+
+**Not in scope:**
+- The dashboard statistics (`getDashboard`). Those are separate counts, not a report page.
+- The unwired `TenantSafeReportsService`, which ignores its count statement.
+
+### 18.2 Tests
+
+New file `76-doc104-report-snapshot` with 2 tests (manifest 889). It runs in-process like test 75, because a write has to land exactly between two statements of one report.
+
+A shared helper, `test/security/lib/report-recording.mjs`, records every statement:
+- on the client or inside a transaction;
+- with the transaction it ran in.
+
+Test 75 now uses it too. Its recording wrapper only saw the top-level client, so it would have seen none of the statements. Its refusal checks now also count a transaction that was opened as work done before the refusal.
+
+| Test | Asserts |
+|---|---|
+| `D104-RPD8-ONE-SNAPSHOT-01` | Six cases, all of which must run in one transaction:<br>• legacy plain, grouped, aggregate-only and `attendance`;<br>• safe plain and `attendance`.<br><br>For each case:<br>• the transaction has a 300 s timeout;<br>• PostgreSQL reports `transaction_isolation` = `repeatable read` and `transaction_read_only` = `on` inside it;<br>• its first statement is the `SET TRANSACTION`;<br>• every report statement ran inside it, with the expected number (1, 2 or 3) and from the expected engine. |
+| `D104-RPD8-WRITE-BETWEEN-STATEMENTS-01` | Another connection commits a write after the report's first statement and before its next one:<br>• an insert, for legacy plain and safe plain;<br>• a soft delete, for both;<br>• a new group, for legacy grouped.<br><br>`total`, `primaryTotal` and the rows must all equal the state when the report began. A check confirms that the write really committed. |
+
+### 18.3 Negative controls
+
+Each control mutates a disposable copy of the build (`evidence/report-paging/rpd8-negative-controls-result.txt`):
+
+| Control | Mutation | Expected to fail |
+|---|---|---|
+| NC-78 | The `SET TRANSACTION` is removed (the transaction runs at READ COMMITTED) | `…ONE-SNAPSHOT-01`, `…WRITE-BETWEEN-STATEMENTS-01` |
+| NC-79 | `READ ONLY` is dropped | `…ONE-SNAPSHOT-01` |
+| NC-80 | The legacy data query runs outside the transaction | both |
+| NC-81 | The safe count query runs outside the transaction | both |
+| NC-82 | No transaction at all: each statement runs on its own, as before RP-D8 | both |
+
+Results:
+- All 5 controls are **CAUGHT** as assertion failures.
+- The unmutated build passed 2/2, and the authoritative `dist` was unchanged.
+
+What the tests saw:
+
+| Control | Observation |
+|---|---|
+| NC-78 | PostgreSQL reported `transaction_isolation` `read committed`. With a row inserted between the legacy count and rows, `total` was 6 and the rows were 7. |
+| NC-79 | PostgreSQL reported `transaction_read_only` `off`. |
+| NC-80 | The legacy data query ran outside the transaction. `total` was 6 and the rows were 7. |
+| NC-81 | The safe count ran outside the transaction. `total` was 8 and the rows were 7. |
+| NC-82 | No transaction began. `total` was 6 and the rows were 7: the defect §5.8 described, reproduced. |
+
+A first run of the same controls was also all caught. In that run, NC-79 was caught by the check on the `SET` statement's text, which ran first. The test now checks the settings PostgreSQL reports first, so the evidence for NC-79 comes from the database itself.
+
+### 18.4 What a user would notice
+
+Nothing, unless another request writes while a report runs. When it does:
+- `total` and the rows of the page now always agree;
+- an export's truncation marker matches its file;
+- an `attendance` report's orphan summary describes the same moment as its rows.
+
+### 18.5 What remains
+
+- No open decision in §10.
+- **The safe runtime's flag stays off** until the parity review of both engines (§17.5).

@@ -20,6 +20,7 @@ import { TENANT_SAFE_SOURCES } from '../saas/reports/runtime/report-sources';
 import { ReportCaller, consistencyTerms, reportTenantOf, tableTenantPredicate } from './report-tenant-scope';
 import { aggregateOf, assertReportShapeValid, groupedOrderTerms, reportShape } from './report-shape';
 import { tServer, ServerLocale } from '../common/i18n/server-translate';
+import { inReportSnapshot } from './report-snapshot';
 import { HistoricalOrphanSummary, orphanRuleFor, orphanSummaryOf, orphanSummarySelect, parentExistsSql, parentMissingSql } from './historical-orphans';
 import { formatDisplayDate, formatDisplayDateTime } from '../common/i18n/date-format';
 import { buildSuperUserTenantWhere } from '../saas/prisma/super-user-tenant-filter';
@@ -1304,9 +1305,11 @@ export class ReportsService {
    * `buildTenantSafeWhere` and the safe registry. This adapter mounts
    * the same builder inline (no SaaS-module-DI coupling required),
    * derives the active tenant from the `RequestContext` ALS frame,
-   * runs the SQL through `this.prisma.$queryRawUnsafe` ONLY because
+   * runs the SQL through `$queryRawUnsafe` ONLY because
    * the SQL string is fully static (identifiers via the registry) and
-   * all values are positional parameters.
+   * all values are positional parameters. Since doc 104 RP-D8 the
+   * statements run on the client of one REPEATABLE READ, READ ONLY
+   * transaction (`inReportSnapshot`), so they read one snapshot.
    *
    * Fails loud when:
    *   - flag is ON but no tenant context is in scope
@@ -1413,22 +1416,26 @@ export class ReportsService {
     // backend/src/saas/reports/runtime/. Identifiers come from the
     // validated SourceDef; values are positional parameters; the
     // tenant filter is the FIRST AND-term.
-    const rows = await this.prisma.$queryRawUnsafe<any[]>(composed.sql, ...composed.params); // @tenant-reviewed: tenant-safe-report-runtime
-    const totalRows = await this.prisma.$queryRawUnsafe<{ n: number; primaryTotal: number }[]>(composed.countSql, ...composed.params); // @tenant-reviewed: tenant-safe-report-runtime
+    const orphanComposed = orphanRule
+      ? composeReportSql(
+        { def: m.def, filters, columns: cols, page: 1, limit: 1, engineTerms: [...engineTerms, parentMissingSql(orphanRule, m.def.primaryAlias)] },
+        buildCtx,
+      )
+      : null;
+    // Doc 104 RP-D8: the rows, the count and the orphan summary read one
+    // snapshot (REPEATABLE READ, READ ONLY), so `total` and the rows agree.
+    const { rows, totalRows, summary } = await inReportSnapshot(this.prisma, async (db) => {
+      const rows = await db.$queryRawUnsafe<any[]>(composed.sql, ...composed.params); // @tenant-reviewed: tenant-safe-report-runtime
+      const totalRows = await db.$queryRawUnsafe<{ n: number; primaryTotal: number }[]>(composed.countSql, ...composed.params); // @tenant-reviewed: tenant-safe-report-runtime
+      const summary = orphanComposed && orphanRule
+        ? await db.$queryRawUnsafe<any[]>(`SELECT ${orphanSummarySelect(orphanRule, m.def.primaryAlias)} FROM ${orphanComposed.fromWhere}`, ...orphanComposed.params) // @tenant-reviewed: tenant-safe-report-runtime (same tenant term as the report; doc 100 F-4 separate orphan totals)
+        : null;
+      return { rows, totalRows, summary };
+    });
     const total = Number(totalRows[0]?.n ?? 0);
     // Doc 104 RP-D5 (§5.6 item 5): the distinct primary rows, as in the legacy engine.
     const primaryTotal = Number(totalRows[0]?.primaryTotal ?? 0);
-
-    let historicalOrphans: HistoricalOrphanSummary | undefined;
-    if (orphanRule) {
-      const orphanComposed = composeReportSql(
-        { def: m.def, filters, columns: cols, page: 1, limit: 1, engineTerms: [...engineTerms, parentMissingSql(orphanRule, m.def.primaryAlias)] },
-        buildCtx,
-      );
-      const summarySql = `SELECT ${orphanSummarySelect(orphanRule, m.def.primaryAlias)} FROM ${orphanComposed.fromWhere}`;
-      const summary = await this.prisma.$queryRawUnsafe<any[]>(summarySql, ...orphanComposed.params); // @tenant-reviewed: tenant-safe-report-runtime (same tenant term as the report; doc 100 F-4 separate orphan totals)
-      historicalOrphans = orphanSummaryOf(summary[0], false);
-    }
+    const historicalOrphans: HistoricalOrphanSummary | undefined = summary ? orphanSummaryOf(summary[0], false) : undefined;
 
     return {
       columns: composed.columns,
@@ -1602,40 +1609,7 @@ export class ReportsService {
     }
     // Aggregate-only: exactly one row, so no ORDER BY at all.
 
-    // ── Count ─────────────────────────────────────────────────────────────
     const offset = (Number(page) - 1) * Number(limit);
-    let total: number;
-    let primaryTotal = 0;
-    if (plainReport) {
-      // Doc 104 RP-D2: `total` counts the rows the data query returns. A
-      // one-to-many joined source returns one row per parent/child pair, so the
-      // former COUNT(DISTINCT primary id) hid rows from any client paging up to
-      // `total`. That figure is kept as the additive `primaryTotal`.
-      const distinctPrimaryExpr = joins.length
-        ? `COUNT(DISTINCT ${primaryAlias}."id")`
-        : 'COUNT(*)';
-      const countSql = Prisma.sql`
-        SELECT COUNT(*) AS "rowTotal", ${Prisma.raw(distinctPrimaryExpr)} AS "primaryTotal"
-        FROM ${fromSql}
-        WHERE ${whereClause}
-      `;
-      const countResult: any[] = await this.prisma.$queryRaw(countSql);
-      total = Number(countResult[0]?.rowTotal ?? 0);
-      primaryTotal = Number(countResult[0]?.primaryTotal ?? 0);
-    } else if (shape === 'grouped') {
-      // Doc 104 RP-D3: the number of groups, over the same FROM, JOINs, WHERE
-      // and GROUP BY as the data query.
-      const countResult: any[] = await this.prisma.$queryRaw(Prisma.sql`
-        SELECT COUNT(*) AS "groupTotal"
-        FROM (SELECT 1 FROM ${fromSql} WHERE ${whereClause} ${groupByClause}) AS report_groups
-      `);
-      total = Number(countResult[0]?.groupTotal ?? 0);
-    } else {
-      // Aggregate-only: an aggregate without GROUP BY always returns one row.
-      total = 1;
-    }
-
-    // ── Data ──────────────────────────────────────────────────────────────
     const dataSql = Prisma.sql`
       SELECT ${Prisma.raw(selectParts.join(', '))}
       FROM ${fromSql}
@@ -1644,7 +1618,61 @@ export class ReportsService {
       ${orderByClause}
       LIMIT ${Number(limit)} OFFSET ${offset}
     `;
-    const rows: any[] = await this.prisma.$queryRaw(dataSql);
+
+    // Doc 104 RP-D8: the count, the rows and the orphan summary read one
+    // snapshot (REPEATABLE READ, READ ONLY), so `total` and the rows agree
+    // even while other requests write.
+    let total = 0;
+    let primaryTotal = 0;
+    let rows: any[] = [];
+    let historicalOrphans: HistoricalOrphanSummary | undefined;
+    await inReportSnapshot(this.prisma, async (db) => {
+      // ── Count ─────────────────────────────────────────────────────────────
+      if (plainReport) {
+        // Doc 104 RP-D2: `total` counts the rows the data query returns. A
+        // one-to-many joined source returns one row per parent/child pair, so the
+        // former COUNT(DISTINCT primary id) hid rows from any client paging up to
+        // `total`. That figure is kept as the additive `primaryTotal`.
+        const distinctPrimaryExpr = joins.length
+          ? `COUNT(DISTINCT ${primaryAlias}."id")`
+          : 'COUNT(*)';
+        const countSql = Prisma.sql`
+          SELECT COUNT(*) AS "rowTotal", ${Prisma.raw(distinctPrimaryExpr)} AS "primaryTotal"
+          FROM ${fromSql}
+          WHERE ${whereClause}
+        `;
+        const countResult: any[] = await db.$queryRaw(countSql);
+        total = Number(countResult[0]?.rowTotal ?? 0);
+        primaryTotal = Number(countResult[0]?.primaryTotal ?? 0);
+      } else if (shape === 'grouped') {
+        // Doc 104 RP-D3: the number of groups, over the same FROM, JOINs, WHERE
+        // and GROUP BY as the data query.
+        const countResult: any[] = await db.$queryRaw(Prisma.sql`
+          SELECT COUNT(*) AS "groupTotal"
+          FROM (SELECT 1 FROM ${fromSql} WHERE ${whereClause} ${groupByClause}) AS report_groups
+        `);
+        total = Number(countResult[0]?.groupTotal ?? 0);
+      } else {
+        // Aggregate-only: an aggregate without GROUP BY always returns one row.
+        total = 1;
+      }
+
+      // ── Data ──────────────────────────────────────────────────────────────
+      rows = await db.$queryRaw(dataSql);
+
+      // Doc 100 F-4: the separate historical-orphan totals, under the SAME tenant
+      // predicate and filters (a tenant sees only orphans stamped with its own
+      // tenant; unstamped orphans count for platform callers only).
+      if (orphanRule) {
+        const summary: any[] = await db.$queryRaw(Prisma.sql`
+          SELECT ${Prisma.raw(orphanSummarySelect(orphanRule, primaryAlias))}
+          FROM ${fromSql}
+          WHERE ${baseWhere} AND ${Prisma.raw(parentMissingSql(orphanRule, primaryAlias))}
+        `);
+        historicalOrphans = orphanSummaryOf(summary[0], !reportTenant);
+      }
+    });
+
     const safeRows = rows.map(r => {
       const out: Record<string, any> = {};
       for (const [k, v] of Object.entries(r)) {
@@ -1652,19 +1680,6 @@ export class ReportsService {
       }
       return out;
     });
-
-    // Doc 100 F-4: the separate historical-orphan totals, under the SAME tenant
-    // predicate and filters (a tenant sees only orphans stamped with its own
-    // tenant; unstamped orphans count for platform callers only).
-    let historicalOrphans: HistoricalOrphanSummary | undefined;
-    if (orphanRule) {
-      const summary: any[] = await this.prisma.$queryRaw(Prisma.sql`
-        SELECT ${Prisma.raw(orphanSummarySelect(orphanRule, primaryAlias))}
-        FROM ${fromSql}
-        WHERE ${baseWhere} AND ${Prisma.raw(parentMissingSql(orphanRule, primaryAlias))}
-      `);
-      historicalOrphans = orphanSummaryOf(summary[0], !reportTenant);
-    }
 
     return {
       columns: cols

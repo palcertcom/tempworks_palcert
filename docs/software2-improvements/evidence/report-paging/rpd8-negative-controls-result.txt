@@ -1,0 +1,35 @@
+Doc 104 RP-D8 (count and rows in one snapshot): negative controls NC-78 ... NC-82
+Run: 2026-12-17T16:10:56.687Z .. 2026-12-17T16:14:32.918Z (end of run)
+Runner: backend/test/security/negative-controls.mjs --only=NC-78,...,NC-82
+Each control mutates a disposable copy of dist; test file 76 loads that copy in-process (SECFIX_DIST_DIR).
+Authoritative dist unchanged: True (c06ab2f5eb7deb38... -> c06ab2f5eb7deb38...); copies disposed: True
+Unmutated build: GREEN, 2/2 PASS (76-doc104-report-snapshot)
+
+CAUGHT     NC-78 report snapshot isolation
+  mutation : the SET TRANSACTION is removed, so the transaction runs at READ COMMITTED
+  caught by: D104-RPD8-ONE-SNAPSHOT-01:FAIL:ASSERTION, D104-RPD8-WRITE-BETWEEN-STATEMENTS-01:FAIL:ASSERTION
+  D104-RPD8-ONE-SNAPSHOT-01: FAIL  undeclared security violation: [REPEATABLE_READ] legacy plain: transaction_isolation read committed
+  D104-RPD8-WRITE-BETWEEN-STATEMENTS-01: FAIL  undeclared security violation: [TOTAL_MATCHES_ROWS] legacy plain, insert: total 6, rows 7 (before the write 6, after 7)
+
+CAUGHT     NC-79 report snapshot read only
+  mutation : READ ONLY is dropped from the SET TRANSACTION
+  caught by: D104-RPD8-ONE-SNAPSHOT-01:FAIL:ASSERTION
+  D104-RPD8-ONE-SNAPSHOT-01: FAIL  undeclared security violation: [READ_ONLY] legacy plain: transaction_read_only off
+
+CAUGHT     NC-80 legacy rows in snapshot
+  mutation : the legacy data query runs outside the snapshot transaction
+  caught by: D104-RPD8-ONE-SNAPSHOT-01:FAIL:ASSERTION, D104-RPD8-WRITE-BETWEEN-STATEMENTS-01:FAIL:ASSERTION
+  D104-RPD8-ONE-SNAPSHOT-01: FAIL  undeclared security violation: [ALL_IN_SNAPSHOT] legacy plain: 1 statement(s) outside the snapshot: SELECT e."id" AS "id", e."firstName" AS "firstName" FROM "employees" AS e WHERE
+  D104-RPD8-WRITE-BETWEEN-STATEMENTS-01: FAIL  undeclared security violation: [TOTAL_MATCHES_ROWS] legacy plain, insert: total 6, rows 7 (before the write 6, after 7)
+
+CAUGHT     NC-81 safe count in snapshot
+  mutation : the safe count query runs outside the snapshot transaction
+  caught by: D104-RPD8-ONE-SNAPSHOT-01:FAIL:ASSERTION, D104-RPD8-WRITE-BETWEEN-STATEMENTS-01:FAIL:ASSERTION
+  D104-RPD8-ONE-SNAPSHOT-01: FAIL  undeclared security violation: [ALL_IN_SNAPSHOT] safe plain: 1 statement(s) outside the snapshot: SELECT count(*)::int AS n, count(*)::int AS "primaryTotal" FROM "employees" "e"
+  D104-RPD8-WRITE-BETWEEN-STATEMENTS-01: FAIL  undeclared security violation: [TOTAL_MATCHES_ROWS] safe plain, insert: total 8, rows 7 (before the write 7, after 8)
+
+CAUGHT     NC-82 report snapshot transaction
+  mutation : no transaction: each statement runs on its own, as before RP-D8
+  caught by: D104-RPD8-ONE-SNAPSHOT-01:FAIL:ASSERTION, D104-RPD8-WRITE-BETWEEN-STATEMENTS-01:FAIL:ASSERTION
+  D104-RPD8-ONE-SNAPSHOT-01: FAIL  undeclared security violation: [ONE_TRANSACTION] legacy plain: 0 transaction(s) begun
+  D104-RPD8-WRITE-BETWEEN-STATEMENTS-01: FAIL  undeclared security violation: [TOTAL_MATCHES_ROWS] legacy plain, insert: total 6, rows 7 (before the write 6, after 7)

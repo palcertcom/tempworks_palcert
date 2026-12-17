@@ -746,6 +746,46 @@ export const CONTROLS = [
     files: ['75-doc104-safe-runtime-paging.test.mjs'],
     expect: ['D104-RPD9-SAFE-FILTER-REFUSED-01'],
   },
+  {
+    id: 'NC-78', priority: "report snapshot isolation",
+    gate: "a report's statements read one REPEATABLE READ snapshot (doc 104 RP-D8)",
+    mutation: "the SET TRANSACTION is removed, so the transaction runs at READ COMMITTED",
+    edits: [{ file: 'reports/report-snapshot.js', find: "        await tx.$executeRaw `SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY`;\n", replace: '' }],
+    files: ['76-doc104-report-snapshot.test.mjs'],
+    expect: ['D104-RPD8-ONE-SNAPSHOT-01', 'D104-RPD8-WRITE-BETWEEN-STATEMENTS-01'],
+  },
+  {
+    id: 'NC-79', priority: "report snapshot read only",
+    gate: "the report snapshot is READ ONLY (doc 104 RP-D8)",
+    mutation: "READ ONLY is dropped from the SET TRANSACTION",
+    edits: [{ file: 'reports/report-snapshot.js', find: "REPEATABLE READ, READ ONLY`", replace: "REPEATABLE READ`" }],
+    files: ['76-doc104-report-snapshot.test.mjs'],
+    expect: ['D104-RPD8-ONE-SNAPSHOT-01'],
+  },
+  {
+    id: 'NC-80', priority: "legacy rows in snapshot",
+    gate: "the legacy engine reads its rows in the same snapshot as its count (doc 104 RP-D8)",
+    mutation: "the legacy data query runs outside the snapshot transaction",
+    edits: [{ file: 'reports/reports.service.js', find: "rows = await db.$queryRaw(dataSql);", replace: "rows = await this.prisma.$queryRaw(dataSql);" }],
+    files: ['76-doc104-report-snapshot.test.mjs'],
+    expect: ['D104-RPD8-ONE-SNAPSHOT-01', 'D104-RPD8-WRITE-BETWEEN-STATEMENTS-01'],
+  },
+  {
+    id: 'NC-81', priority: "safe count in snapshot",
+    gate: "the safe runtime reads its count in the same snapshot as its rows (doc 104 RP-D8)",
+    mutation: "the safe count query runs outside the snapshot transaction",
+    edits: [{ file: 'reports/reports.service.js', find: "const totalRows = await db.$queryRawUnsafe(composed.countSql", replace: "const totalRows = await this.prisma.$queryRawUnsafe(composed.countSql" }],
+    files: ['76-doc104-report-snapshot.test.mjs'],
+    expect: ['D104-RPD8-ONE-SNAPSHOT-01', 'D104-RPD8-WRITE-BETWEEN-STATEMENTS-01'],
+  },
+  {
+    id: 'NC-82', priority: "report snapshot transaction",
+    gate: "a report's statements run in one transaction (doc 104 RP-D8)",
+    mutation: "no transaction: each statement runs on its own, as before RP-D8",
+    edits: [{ file: 'reports/report-snapshot.js', find: "return prisma.$transaction(async (tx) => {", replace: "return (async (f) => f(prisma))(async (tx) => {" }],
+    files: ['76-doc104-report-snapshot.test.mjs'],
+    expect: ['D104-RPD8-ONE-SNAPSHOT-01', 'D104-RPD8-WRITE-BETWEEN-STATEMENTS-01'],
+  },
 ];
 
 const summarize = (res) => {
