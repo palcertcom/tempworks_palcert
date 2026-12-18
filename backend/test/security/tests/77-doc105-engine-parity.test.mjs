@@ -8,7 +8,11 @@
 // decision is open is recorded by a decision probe (OBSERVED, never pass or
 // fail): which behaviour is right is a decision of doc 105 §5. PR-01, PR-04
 // and PR-05 were decided ("Fix PR-01 PR-04 PR-05", 2026-12-17, option (a)
-// each): their probes became the security tests D105-PR01/PR04/PR05.
+// each): their probes became the security tests D105-PR01/PR04/PR05. PR-02
+// was decided next ("Fix PR-02 only", 2026-12-18, option (a)): its two probes
+// became D105-PR02-NULL-STAMPED-ROW-01 and -JOINED-ROW-01, and
+// D105-PR02-NEVER-WIDER-01 checks that the attribution adds no row the legacy
+// engine would not return.
 //
 // The engines run in-process, as in tests 75 and 76: the suite's server
 // refuses the safe-runtime flag (lib/server.mjs). Synthetic data only.
@@ -44,6 +48,16 @@ before(async () => {
   // A document of employee A1 whose stored tenantId is NULL (owner in tenant A).
   const t = await docTypes();
   S.doc.push(await document('RPS105-DOC-NULL', { tenant: 'A', ownerId: p2id('RPS105-A1'), typeId: t.X, extra: { tenantId: null, name: `${MARK} null-stamped document` } }));
+  // PR-02 (a) must not widen the result (doc 105 §9): rows whose stored tenant
+  // is NULL but whose owner is in tenant B or missing, and stamped rows whose
+  // stamp conflicts with the owner (REV-045). None of them is tenant A's.
+  S.emp.push(await employee('RPS105-NULL-B', { tenant: 'A', agency: 'AG_B1', firstName: 'PNULLB', lastName: MARK, extra: { tenantId: null } }));
+  S.emp.push(await employee('RPS105-NULL-NOAG', { tenant: 'A', agency: 'AG_A1', firstName: 'PNULLNOAG', lastName: MARK, extra: { tenantId: null, agencyId: null } }));
+  S.emp.push(await employee('RPS105-CONFLICT', { tenant: 'A', agency: 'AG_B1', firstName: 'PCONF', lastName: MARK }));
+  S.doc.push(await document('RPS105-DOC-NULL-OWNER-B', { tenant: 'B', ownerId: p2id('RPS105-B1'), typeId: t.X, extra: { tenantId: null, name: `${MARK} null-stamped document of tenant B` } }));
+  S.doc.push(await document('RPS105-DOC-NULL-NO-OWNER', { tenant: 'A', ownerId: p2id('RPS105-NO-SUCH-OWNER'), typeId: t.X, extra: { tenantId: null, name: `${MARK} null-stamped document without owner` } }));
+  S.doc.push(await document('RPS105-DOC-NULL-OF-NULL', { tenant: 'A', ownerId: p2id('RPS105-NULL'), typeId: t.X, extra: { tenantId: null, name: `${MARK} null-stamped document of a null-stamped employee` } }));
+  S.doc.push(await document('RPS105-DOC-CONFLICT', { tenant: 'B', ownerId: p2id('RPS105-A1'), typeId: t.X, extra: { name: `${MARK} tenant-B-stamped document of PA1` } }));
   // A soft-deleted agency and a live one in tenant A.
   for (const [label, deleted] of [['RPS105-AG-LIVE', false], ['RPS105-AG-DELETED', true]]) {
     S.agency.push(await cloneRow('agencies', ids.AG_A2, {
@@ -55,6 +69,8 @@ before(async () => {
   ({ ReportsService: M.ReportsService } = await dist('reports/reports.service.js'));
   ({ withRequestContext: M.withRequestContext } = await dist('saas/context/als.js'));
   ({ TENANT_SAFE_SOURCES: M.SOURCES } = await dist('saas/reports/runtime/report-sources.js'));
+  ({ composeReportSql: M.composeReportSql } = await dist('saas/reports/runtime/compose-sql.js'));
+  ({ consistencyTerms: M.consistencyTerms } = await dist('reports/report-tenant-scope.js'));
   const { Pool } = backendRequire('pg');
   const { PrismaPg } = backendRequire('@prisma/adapter-pg');
   const { PrismaClient } = backendRequire('@prisma/client');
@@ -130,20 +146,62 @@ secTest('D105-PR01-SOFT-DELETED-AGENCY-01', { area: 'reports', sec: ['DOC105-PR-
   }
 });
 
-decisionProbe('D105-PARITY-NULL-STAMPED-ROW', {
-  area: 'reports', decision: 'DOC105-PR-02 (BD-09)', sec: ['DOC105-PARITY', 'BD-09'],
-  title: 'employees source: an employee whose stored tenantId is NULL and whose agency is in the tenant',
-  alternatives: { 'owner-attributed': 'returned (legacy: COALESCE(stamp, owner tenant))', 'stamp-only': 'not returned (safe: <primary>.tenantId = $1)' },
-}, async () => ({ legacy: names(await run(EMPLOYEES, { safe: false })), safe: names(await run(EMPLOYEES, { safe: true })) }));
+const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const DOCS_OF = (first) => ({ dataSource: 'employees_documents', columns: [{ columnName: 'empFirstName' }, { columnName: 'docName' }], filters: [{ fieldName: 'empFirstName', operator: 'eq', value: first, valueType: 'string' }], sorting: [] });
+const docNames = (r) => (r.out ? r.out.rows.map((x) => x.docName ?? null).sort() : r.err);
 
-decisionProbe('D105-PARITY-NULL-STAMPED-JOINED-ROW', {
-  area: 'reports', decision: 'DOC105-PR-02 (BD-09)', sec: ['DOC105-PARITY', 'BD-09'],
-  title: 'employees_documents source: a document whose stored tenantId is NULL, of an employee of the tenant',
-  alternatives: { 'owner-attributed': 'the document is joined (legacy)', 'stamp-only': 'the employee row comes without it (safe: the join requires d.tenantId = e.tenantId)' },
-}, async () => {
-  const report = { dataSource: 'employees_documents', columns: [{ columnName: 'empFirstName' }, { columnName: 'docName' }], filters: [{ fieldName: 'empFirstName', operator: 'eq', value: 'PA1', valueType: 'string' }], sorting: [] };
-  const pick = (r) => (r.out ? r.out.rows.map((x) => x.docName ?? null) : r.err);
-  return { legacy: pick(await run(report, { safe: false })), safe: pick(await run(report, { safe: true })) };
+secTest('D105-PR02-NULL-STAMPED-ROW-01', { area: 'reports', sec: ['DOC105-PR-02', 'BD-09'], title: 'employees source: an employee whose stored tenantId is NULL and whose agency is in the tenant is returned by the safe runtime, as by the legacy engine (doc 105 PR-02 (a))' }, async () => {
+  const legacy = names(await run(EMPLOYEES, { safe: false }));
+  const safe = names(await run(EMPLOYEES, { safe: true }));
+  violation('LEGACY_BASELINE', sameJson(legacy, ['PA1', 'PA2', 'PGRANT', 'PNULL']), `legacy: ${JSON.stringify(legacy)}`);
+  violation('NULL_STAMPED_ROW_RETURNED', sameJson(safe, legacy), `safe: ${JSON.stringify(safe)}, legacy: ${JSON.stringify(legacy)}`);
+});
+
+secTest('D105-PR02-NULL-STAMPED-JOINED-ROW-01', { area: 'reports', sec: ['DOC105-PR-02', 'BD-09'], title: 'employees_documents source: a document whose stored tenantId is NULL is joined to its employee of the tenant by the safe runtime, as by the legacy engine, also when the employee is NULL-stamped too (doc 105 PR-02 (a))' }, async () => {
+  for (const [first, want] of [
+    ['PA1', [`${MARK} null-stamped document`]],
+    ['PNULL', [`${MARK} null-stamped document of a null-stamped employee`]],
+  ]) {
+    const legacy = docNames(await run(DOCS_OF(first), { safe: false }));
+    const safe = docNames(await run(DOCS_OF(first), { safe: true }));
+    violation('LEGACY_BASELINE', sameJson(legacy, want), `${first} legacy: ${JSON.stringify(legacy)}`);
+    violation('NULL_STAMPED_DOCUMENT_JOINED', sameJson(safe, legacy), `${first} safe: ${JSON.stringify(safe)}, legacy: ${JSON.stringify(legacy)}`);
+  }
+});
+
+secTest('D105-PR02-NEVER-WIDER-01', { area: 'reports', sec: ['DOC105-PR-02', 'REV-045', 'SEC-08'], title: 'owner attribution adds no row the legacy engine would not return: a NULL-stamped row whose owner is in tenant B or missing, and a stamped row whose stamp conflicts with its owner, are excluded from tenant A in both engines, primary and joined (doc 105 PR-02 (a))' }, async () => {
+  const excludedEmployees = ['PB1', 'PCONF', 'PNULLB', 'PNULLNOAG'];
+  for (const safe of [false, true]) {
+    const engine = safe ? 'safe' : 'legacy';
+    const emp = names(await run(EMPLOYEES, { safe }));
+    need(Array.isArray(emp), `${engine} employees: ${JSON.stringify(emp)}`);
+    const leakedEmp = emp.filter((n) => excludedEmployees.includes(n));
+    violation('NO_FOREIGN_NULL_STAMPED_EMPLOYEE', leakedEmp.length === 0, `${engine}: ${JSON.stringify(leakedEmp)}`);
+
+    const docsReport = { dataSource: 'documents', columns: [{ columnName: 'name' }], filters: [{ fieldName: 'name', operator: 'like', value: MARK, valueType: 'string' }], sorting: [] };
+    const docs = names(await run(docsReport, { safe }), 'name');
+    need(Array.isArray(docs), `${engine} documents: ${JSON.stringify(docs)}`);
+    violation('DOCUMENTS_EXACT', sameJson(docs, [`${MARK} null-stamped document`, `${MARK} null-stamped document of a null-stamped employee`]), `${engine}: ${JSON.stringify(docs)}`);
+
+    const joined = docNames(await run(DOCS_OF('PA1'), { safe }));
+    violation('NO_CONFLICTING_DOCUMENT_JOINED', Array.isArray(joined) && !joined.includes(`${MARK} tenant-B-stamped document of PA1`), `${engine}: ${JSON.stringify(joined)}`);
+  }
+});
+
+secTest('D105-PR02-BUILDER-NEVER-WIDER-01', { area: 'reports', sec: ['DOC105-PR-02', 'SEC-08'], title: 'the composer alone, with the owner term and without the adapter\'s consistency terms, attributes a NULL-stamped row to tenant A only when its owner is in tenant A: owner in tenant B or missing is excluded (doc 105 PR-02 (a))' }, async () => {
+  // The adapter's consistency terms would exclude these rows too (defence in
+  // depth); this test checks the builder's own term, with none of them.
+  const ownerTenantTerm = (table, alias) => M.consistencyTerms([{ table, alias }])[0];
+  const exec = async (key, columns) => {
+    const c = M.composeReportSql({ def: M.SOURCES[key].def, columns, limit: 5000, engineTerms: [] }, { tenantId: ids.T_A, platformAdmin: false, ownerTenantTerm });
+    return q(c.sql, c.params);
+  };
+  const emp = (await exec('employees', ['firstName', 'lastName'])).filter((r) => r.lastName === MARK).map((r) => r.firstName).sort();
+  violation('NULL_STAMPED_OWNED_RETURNED', emp.includes('PNULL'), `employees: ${JSON.stringify(emp)}`);
+  const foreign = emp.filter((n) => ['PB1', 'PNULLB', 'PNULLNOAG'].includes(n));
+  violation('NO_FOREIGN_NULL_STAMPED_EMPLOYEE', foreign.length === 0, `employees: ${JSON.stringify(foreign)}`);
+  const docs = (await exec('documents', ['name'])).map((r) => r.name).filter((n) => typeof n === 'string' && n.startsWith(MARK)).sort();
+  violation('DOCUMENTS_EXACT', sameJson(docs, [`${MARK} null-stamped document`, `${MARK} null-stamped document of a null-stamped employee`]), `documents: ${JSON.stringify(docs)}`);
 });
 
 decisionProbe('D105-PARITY-AGENCY-SCOPE', {

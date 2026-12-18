@@ -826,6 +826,46 @@ export const CONTROLS = [
     files: ['77-doc105-engine-parity.test.mjs'],
     expect: ['D105-PR05-COLUMN-HEADINGS-01'],
   },
+  {
+    id: 'NC-88', priority: "safe runtime: NULL-stamped rows (adapter)",
+    gate: "the safe runtime attributes a NULL-stamped row to its owner's tenant, primary and joined (doc 105 PR-02)",
+    mutation: "the adapter passes no owner term, as before PR-02 (stamp-only)",
+    edits: [{ file: 'reports/reports.service.js', find: "            ownerTenantTerm: (table, alias) => (0, report_tenant_scope_1.consistencyTerms)([{ table, alias }])[0],\n", replace: "" }],
+    files: ['77-doc105-engine-parity.test.mjs'],
+    expect: ['D105-PR02-NULL-STAMPED-ROW-01', 'D105-PR02-NULL-STAMPED-JOINED-ROW-01'],
+  },
+  {
+    id: 'NC-89', priority: "safe runtime: NULL-stamped joined rows",
+    gate: "a NULL-stamped joined row is attached when its owner is in the tenant (doc 105 PR-02)",
+    mutation: "the composer renders joins without attribution (stored-column equality)",
+    edits: [{ file: 'saas/reports/runtime/compose-sql.js', find: "ctx.ownerTenantTerm ? { ownerTenantTerm: ctx.ownerTenantTerm, param: '$1' } : undefined", replace: "undefined" }],
+    files: ['77-doc105-engine-parity.test.mjs'],
+    expect: ['D105-PR02-NULL-STAMPED-JOINED-ROW-01'],
+  },
+  {
+    id: 'NC-90', priority: "safe runtime: NULL-stamped primary rows",
+    gate: "a NULL-stamped primary row is returned when its owner is in the tenant (doc 105 PR-02)",
+    mutation: "the where builder ignores the owner term for the primary table",
+    edits: [{ file: 'saas/reports/where-builder.js', find: "parts.push(ctx.ownerTenantTerm\n", replace: "parts.push(false\n" }],
+    files: ['77-doc105-engine-parity.test.mjs'],
+    expect: ['D105-PR02-NULL-STAMPED-ROW-01'],
+  },
+  {
+    id: 'NC-91', priority: "safe runtime: owner attribution never wider",
+    gate: "a NULL-stamped row whose owner is in another tenant, or missing, is not returned by the builder's own term (doc 105 PR-02; the adapter's consistency terms are a second guard)",
+    mutation: "every NULL-stamped row counts for the tenant (the owner condition dropped)",
+    edits: [{ file: 'saas/reports/where-builder.js', find: "return `(${stampRef} = ${param} OR (${stampRef} IS NULL AND (${owner})))`;", replace: "return `(${stampRef} = ${param} OR ${stampRef} IS NULL)`;" }],
+    files: ['77-doc105-engine-parity.test.mjs'],
+    expect: ['D105-PR02-BUILDER-NEVER-WIDER-01'],
+  },
+  {
+    id: 'NC-92', priority: "safe runtime: stamp conflict (REV-045)",
+    gate: "a stamped row whose stamp conflicts with its owner is still excluded with owner attribution on (doc 105 PR-02)",
+    mutation: "the adapter drops the primary consistency term",
+    edits: [{ file: 'reports/reports.service.js', find: "            ...(0, report_tenant_scope_1.consistencyTerms)([{ table: m.def.primaryTable, alias: m.def.primaryAlias }]),\n", replace: "" }],
+    files: ['77-doc105-engine-parity.test.mjs'],
+    expect: ['D105-PR02-NEVER-WIDER-01'],
+  },
 ];
 
 const summarize = (res) => {

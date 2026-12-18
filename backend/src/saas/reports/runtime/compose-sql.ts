@@ -95,7 +95,9 @@ export function composeReportSql(req: ComposeRequest, ctx: BuildContext): Compos
   const joinFragments: string[] = [];
   const joinAliases: string[] = [];
   for (const j of def.tenantAwareJoins ?? []) {
-    const r = renderJoin(j, knownAliases);
+    // Doc 105 PR-02 (a): the joins attribute NULL-stamped rows when the
+    // context asks for it; the tenant parameter is always $1 (where-builder).
+    const r = renderJoin(j, knownAliases, ctx.ownerTenantTerm ? { ownerTenantTerm: ctx.ownerTenantTerm, param: '$1' } : undefined);
     knownAliases.add(r.alias);
     joinAliases.push(r.alias);
     joinFragments.push(r.sql);

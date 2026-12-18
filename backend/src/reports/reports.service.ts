@@ -1417,7 +1417,14 @@ export class ReportsService {
     // Doc 100 F-4: rows of a missing employee are excluded from the normal
     // rows and totals and summarised separately (stamped with this tenant only).
     const orphanRule = orphanRuleFor(report.dataSource);
-    const buildCtx = { tenantId: tenant.id, agencyIds: user?.agencyIds, platformAdmin: !!user?.platformAdmin };
+    // Doc 105 PR-02 (a): a row whose stored tenant is NULL counts for its
+    // owner's tenant, primary and joined, with the legacy engine's rule
+    // (report-tenant-scope.ts). The consistency terms above still exclude a
+    // stamped row in conflict with its owner.
+    const buildCtx = {
+      tenantId: tenant.id, agencyIds: user?.agencyIds, platformAdmin: !!user?.platformAdmin,
+      ownerTenantTerm: (table: string, alias: string) => consistencyTerms([{ table, alias }])[0],
+    };
     const composed = composeReportSql(
       // Doc 104 RP-D4b: the same server-side cap as the legacy engine (run and
       // preview 1,000; an export the cap of its format).

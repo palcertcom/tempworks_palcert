@@ -23,6 +23,7 @@
  * builder is pure — no DB, no I/O.
  */
 import { JoinDef, StructuredJoinOn } from './source-def.types';
+import { attributedTenantSql } from './where-builder';
 import {
   assertJoinType,
   assertLiteral,
@@ -41,12 +42,26 @@ export interface RenderedJoin {
 }
 
 /**
+ * Doc 105 PR-02 (a): with `attribution`, the tenant term of a non-catalog join
+ * compares the joined row with the report's tenant parameter instead of the
+ * parent's stored column: `(<joined>.tenantId = $1 OR (<joined>.tenantId IS
+ * NULL AND <owner term>))`. A joined row whose stored tenant is NULL is then
+ * attached when its owner is in the tenant, as in the legacy engine. Without
+ * it, the stored columns must be equal, as before.
+ */
+export interface JoinAttribution {
+  ownerTenantTerm: (table: string, alias: string) => string;
+  /** The tenant parameter, `$1`. */
+  param: string;
+}
+
+/**
  * Render one join. `knownAliases` is the set of aliases already in
  * scope (primary alias plus previously-rendered joined aliases). The
  * tenant-equality term and FK term must reference only known aliases
  * on one side and the new join alias on the other.
  */
-export function renderJoin(j: JoinDef, knownAliases: ReadonlySet<string>): RenderedJoin {
+export function renderJoin(j: JoinDef, knownAliases: ReadonlySet<string>, attribution?: JoinAttribution): RenderedJoin {
   const joinType = assertJoinType(j.joinType);
   const kind = j.kind ?? 'tenant-equality';
   const isCatalog = kind === 'catalog';
@@ -63,7 +78,7 @@ export function renderJoin(j: JoinDef, knownAliases: ReadonlySet<string>): Rende
   // Prefer structured form. Validator guarantees structured form is
   // present for Phase 2.4 sources.
   if (j.structuredOn) {
-    const sql = renderStructured(j.alias, j.structuredOn, knownAliases, isCatalog);
+    const sql = renderStructured(j.alias, j.structuredOn, knownAliases, isCatalog, isCatalog ? undefined : attribution && { ...attribution, table: j.table });
     return {
       sql: `${joinType} JOIN ${ident(j.table)} ${ident(j.alias)} ON ${sql}`,
       alias: j.alias,
@@ -72,6 +87,7 @@ export function renderJoin(j: JoinDef, knownAliases: ReadonlySet<string>): Rende
   }
 
   if (j.on) {
+    if (attribution && !isCatalog) throw new Error(`join "${j.alias}": owner attribution needs a structured join`);
     // Legacy free-form. Validator already confirmed tenant equality.
     return {
       sql: `${joinType} JOIN ${ident(j.table)} ${ident(j.alias)} ON ${j.on}`,
@@ -88,6 +104,7 @@ function renderStructured(
   on: StructuredJoinOn,
   knownAliases: ReadonlySet<string>,
   isCatalog: boolean,
+  attribution?: JoinAttribution & { table: string },
 ): string {
   const parts: string[] = [];
 
@@ -102,9 +119,14 @@ function renderStructured(
       throw new Error(`structured join "${newAlias}" missing tenant equality`);
     }
     assertEdge(on.tenant.leftAlias, on.tenant.rightAlias, newAlias, knownAliases, 'tenant');
-    parts.push(
-      `${colRef(on.tenant.leftAlias, on.tenant.leftCol)} = ${colRef(on.tenant.rightAlias, on.tenant.rightCol)}`,
-    );
+    if (attribution) {
+      const newCol = on.tenant.rightAlias === newAlias ? on.tenant.rightCol : on.tenant.leftCol;
+      parts.push(attributedTenantSql(colRef(newAlias, newCol), attribution.ownerTenantTerm, attribution.table, newAlias, attribution.param));
+    } else {
+      parts.push(
+        `${colRef(on.tenant.leftAlias, on.tenant.leftCol)} = ${colRef(on.tenant.rightAlias, on.tenant.rightCol)}`,
+      );
+    }
   }
 
   // 3. Literal equality terms (e.g. entityType='EMPLOYEE'). Each

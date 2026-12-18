@@ -7,6 +7,8 @@ import {
   looksLikeUnsafeSql,
 } from '../reports';
 import type { SourceDef } from '../reports';
+import { attributedTenantSql } from '../reports';
+import { renderJoin } from '../reports/join-builder';
 
 suite('reports-scaffolding');
 
@@ -168,6 +170,53 @@ test('platformAdminOnly source rejected for tenant member', async () => {
     { tenantId: VALID_TID_A, platformAdmin: false },
   ));
   expect(e.message.includes('platform-admin only')).toBe(true);
+});
+
+// Doc 105 PR-02 (a): owner attribution of NULL-stamped rows.
+const OWNER = (table: string, alias: string) => `(owner_of_${table}("${alias}")) = $1`;
+
+test('whereBuilder without ownerTenantTerm keeps the stamp-only tenant term', () => {
+  const w = buildTenantSafeWhere(sampleSource, [], { tenantId: VALID_TID_A, platformAdmin: false });
+  expect(w.sql.includes('IS NULL AND')).toBe(false);
+});
+
+test('whereBuilder with ownerTenantTerm attributes a NULL stamp to the owner', () => {
+  const w = buildTenantSafeWhere(sampleSource, [], { tenantId: VALID_TID_A, platformAdmin: false, ownerTenantTerm: OWNER });
+  expect(w.sql.startsWith('("e"."tenantId" = $1 OR ("e"."tenantId" IS NULL AND ((owner_of_employees("e")) = $1)))')).toBe(true);
+  expect(w.params[0]).toBe(VALID_TID_A);
+});
+
+test('attributedTenantSql refuses an owner term that does not compare with the parameter', async () => {
+  for (const bad of [() => 'TRUE', () => '(x) = $10', () => '(x) = $1; DROP TABLE y', () => undefined as any]) {
+    const e = await expectThrows(() => attributedTenantSql('"e"."tenantId"', bad, 'employees', 'e', '$1'));
+    expect(e.message.includes('must compare with $1')).toBe(true);
+  }
+  const e = await expectThrows(() => attributedTenantSql('"e"."tenantId"', OWNER, 'employees', 'e', '1 OR TRUE'));
+  expect(e.message.includes('must compare with')).toBe(true);
+});
+
+const docJoin = {
+  joinType: 'LEFT' as const, table: 'documents', alias: 'd',
+  structuredOn: {
+    fk: { leftAlias: 'd', leftCol: 'entityId', rightAlias: 'e', rightCol: 'id' },
+    tenant: { leftAlias: 'd', leftCol: 'tenantId', rightAlias: 'e', rightCol: 'tenantId' },
+  },
+};
+
+test('renderJoin without attribution keeps the stored-column equality', () => {
+  const j = renderJoin(docJoin as any, new Set(['e']));
+  expect(j.sql.includes('"d"."tenantId" = "e"."tenantId"')).toBe(true);
+});
+
+test('renderJoin with attribution compares the joined row with the tenant parameter', () => {
+  const j = renderJoin(docJoin as any, new Set(['e']), { ownerTenantTerm: OWNER, param: '$1' });
+  expect(j.sql.includes('("d"."tenantId" = $1 OR ("d"."tenantId" IS NULL AND ((owner_of_documents("d")) = $1)))')).toBe(true);
+  expect(j.sql.includes('"e"."tenantId"')).toBe(false);
+});
+
+test('renderJoin refuses attribution on a free-form join', async () => {
+  const e = await expectThrows(() => renderJoin({ joinType: 'LEFT', table: 'documents', alias: 'd', on: 'd.entityId = e.id AND d.tenantId = e.tenantId' } as any, new Set(['e']), { ownerTenantTerm: OWNER, param: '$1' }));
+  expect(e.message.includes('needs a structured join')).toBe(true);
 });
 
 test('ALLOWED_OPS does NOT contain OR', () => {

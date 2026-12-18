@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Review for product-owner decision. **PR-01, PR-04 and PR-05 approved 2026-12-17 ("Fix PR-01 PR-04 PR-05", option (a) each) and implemented (§8).** PR-02, PR-03 and PR-06 … PR-08 remain open. The flag `TENANT_SAFE_REPORTS_ENABLED` stays off. |
+| Status | Review for product-owner decision. **PR-01, PR-04 and PR-05 approved 2026-12-17 ("Fix PR-01 PR-04 PR-05", option (a) each) and implemented (§8). PR-02 approved 2026-12-18 ("Fix PR-02 only", option (a)) and implemented (§9).** PR-03 and PR-06 … PR-08 remain open. The flag `TENANT_SAFE_REPORTS_ENABLED` stays off. |
 | Requested | "Start parity review", 2026-12-17: the review recommended by `104` §17.5 before the safe runtime is enabled anywhere. |
 | Code reviewed at | `4738f2e` (doc 104 RP-D8) |
 | Database policy | A review only. It reads code and runs both engines on the synthetic fixture. No schema, migration, stored report or production data is touched (DB-01 … DB-07). The options in §5 are all application code. Where an option would need data changes (the BD-09 backfill), it is marked as excluded by the additive-only policy. |
@@ -192,7 +192,7 @@ All options are application code. None touches the database.
 | ID | Options | Recommendation |
 |---|---|---|
 | PR-01 | (a) set `softDelete: true` on the safe `agencies` source; (b) keep | **(a)**: it matches legacy and the joined source. **Approved and implemented (§8).** |
-| PR-02 | (a) the safe runtime attributes NULL stamps to the owner, as legacy does. The first term becomes `(<primary>.tenantId = $1 OR <primary>.tenantId IS NULL)`; the existing consistency term `TENANT_EXPR(...) = $1` (already in every safe query) then admits a NULL-stamped row only if its owner is in the tenant. Joins get the same treatment. Never wider than legacy. (b) Keep stamp-only and accept that these rows are hidden, perhaps with a count of hidden rows like the F-4 orphan summary. (c) Keep the flag off until BD-09 is settled operationally. A backfill is not an option for a release (DB-02, DB-05). | **(a)**: the additive-only policy keeps these rows NULL, and (a) reproduces the attribution BD-09 already records |
+| PR-02 | (a) the safe runtime attributes NULL stamps to the owner, as legacy does. The first term becomes `(<primary>.tenantId = $1 OR <primary>.tenantId IS NULL)`; the existing consistency term `TENANT_EXPR(...) = $1` (already in every safe query) then admits a NULL-stamped row only if its owner is in the tenant. Joins get the same treatment. Never wider than legacy. (b) Keep stamp-only and accept that these rows are hidden, perhaps with a count of hidden rows like the F-4 orphan summary. (c) Keep the flag off until BD-09 is settled operationally. A backfill is not an option for a release (DB-02, DB-05). | **(a)**: the additive-only policy keeps these rows NULL, and (a) reproduces the attribution BD-09 already records. **Approved and implemented (§9)**, with the owner condition in the builder's own term as well (§9.1). |
 | PR-03 | (a) **list parity**: platform users get no agency restriction. Employees: own agency plus `canView` grants. Applicants: own agency. Agencies: tenant-wide for tenant-level roles, own agency for agency-bound roles. Vehicles: tenant-wide. (b) **Tenant-wide** for every report user (legacy behaviour, wider than the lists). (c) **Own agency only** (safe today). | A product decision, tied to BD-05. (a) is the only option where a report never shows a row the same user cannot open in the corresponding list. It would also narrow reports compared with today's legacy engine, so users would notice. |
 | PR-04 | (a) add `contactPerson` to the safe `agencies` source, and make an unknown column a 400 `REPORT.COLUMN_UNKNOWN` instead of a 500; (b) skip unknown columns silently, as legacy does; (c) keep the 500 | **(a)**: no stored report silently loses a column, and the one real case (`contactPerson`) works. **Approved and implemented (§8).** |
 | PR-05 | (a) the safe runtime returns the stored `displayName` when there is one, else the registry label; (b) keep registry labels | **(a)**. **Approved and implemented (§8).** |
@@ -232,7 +232,7 @@ These counts decide how much PR-02 and PR-04 matter, and how many stored reports
 
 The manifest has 898 tests: 889 plus this file's 9.
 
-When a decision in §5 is implemented, its probe becomes a security test for the decided behaviour. For PR-01, PR-04 and PR-05 this happened in §8.
+When a decision in §5 is implemented, its probe becomes a security test for the decided behaviour. For PR-01, PR-04 and PR-05 this happened in §8, for PR-02 in §9.
 
 ## 8. Implementation of PR-01, PR-04 and PR-05
 
@@ -278,8 +278,75 @@ NC-83 was rerun and is still CAUGHT. The unmutated build is green, and the autho
 
 ### 8.4 What remains
 
-- PR-02 (NULL-stamped rows) and PR-03 (agency restriction) are open and change which rows a user sees.
+- PR-02 (NULL-stamped rows) and PR-03 (agency restriction) are open and change which rows a user sees. *(PR-02 was implemented afterwards: §9.)*
 - PR-06 … PR-08 are open (low).
 - The production counts in §6 need a separate authorization.
+- **The flag stays off.**
+
+## 9. Implementation of PR-02
+
+Approved by the product owner on 2026-12-18 ("Fix PR-02 only"), option (a) as recommended in §5. Application code only, in the tenant-safe runtime. The legacy engine, the database, stored reports and the flag defaults are unchanged; no row is stamped or otherwise written (DB-02, DB-05). With the flag off, nothing a user sees changes. PR-03 and PR-06 … PR-08 were not part of this decision and are unchanged.
+
+### 9.1 Changes
+
+| File | Change |
+|---|---|
+| `saas/reports/where-builder.ts` | `BuildContext` gains an optional `ownerTenantTerm(table, alias)`. New `attributedTenantSql(stamp, ownerTenantTerm, table, alias, param)` returns `(<stamp> = $1 OR (<stamp> IS NULL AND (<owner term>)))`. It refuses (throws) an owner term that does not end in `= $1`, contains `;`, or is missing, and a parameter that is not `$n`. With `ownerTenantTerm` set, the first WHERE term on the primary table uses it; without it, the term stays `<primary>.tenantId = $1`. |
+| `saas/reports/join-builder.ts` | `renderJoin(j, aliases, attribution?)`. With attribution, the tenant part of a non-catalog structured join compares the joined row with the tenant parameter, `(<joined>.tenantId = $1 OR (<joined>.tenantId IS NULL AND (<owner term>)))`, instead of `<joined>.tenantId = <parent>.tenantId`. A free-form `on` join with attribution is refused. Catalog joins are unchanged. |
+| `saas/reports/runtime/compose-sql.ts` | Passes the attribution to `renderJoin` when the context has an owner term. |
+| `reports/reports.service.ts` (`executeReportTenantSafe`) | The context gets `ownerTenantTerm = consistencyTerms([{ table, alias }])[0]`, the legacy engine's own `TENANT_EXPR` rule (`report-tenant-scope.ts`). Used for the rows and the F-4 orphan count alike. |
+
+**Why it is never wider than legacy.**
+- For a NULL stamp, `TENANT_EXPR` is the owner's tenant (there is no conflict to detect), so the owner term admits the row exactly when legacy does.
+- A stamped row is decided by its stamp, as before. For a join, `<joined>.tenantId = $1` is the same condition as the old `<joined>.tenantId = <parent>.tenantId`, because the parent is already in tenant `$1`.
+- The adapter's consistency terms (REV-045) stay in every query, so a stamped row whose owner is in another tenant is still excluded. They are now a second guard behind the builder's own owner condition. §5 had proposed relying on them alone (`OR <stamp> IS NULL`). The builder now carries the owner condition itself, so the composer is safe on its own as well (NC-91 below).
+- Stamp-only tables (`agencies`, `workshops`, `workflows`, `job_ads`) have the stamp as their `TENANT_EXPR`, so a NULL-stamped row of theirs stays excluded, as in legacy. A table with no `TENANT_EXPR` (`document_types`) is only ever a catalog join; an owner term for it would be refused.
+- F-4 attendance orphans stay stamped-only. An orphan's owner is missing, so its owner tenant is NULL and the owner term never admits it.
+
+The other entry point, `TenantSafeReportsService`, passes no owner term and stays stamp-only, as before.
+
+### 9.2 Tests
+
+Test 77 plants, in addition to §2's rows:
+- `PNULLB`: NULL stamp, agency in tenant B.
+- `PNULLNOAG`: NULL stamp, no agency.
+- `PCONF`: stamped tenant A, agency in tenant B (a conflict).
+- NULL-stamped documents whose owner is a tenant-B employee, a missing owner, and the NULL-stamped employee `PNULL`.
+- A tenant-B-stamped document of `PA1` (a conflict).
+
+| Test | Checks |
+|---|---|
+| `D105-PR02-NULL-STAMPED-ROW-01` | The safe runtime returns `PA1, PA2, PGRANT, PNULL`, equal to legacy (which is checked too) |
+| `D105-PR02-NULL-STAMPED-JOINED-ROW-01` | The NULL-stamped document is joined to `PA1`, and the NULL-stamped document of the NULL-stamped `PNULL` to `PNULL`, in both engines |
+| `D105-PR02-NEVER-WIDER-01` | In both engines: none of `PB1`, `PCONF`, `PNULLB`, `PNULLNOAG` is returned to tenant A. The `documents` source returns exactly the two tenant-A NULL-stamped documents. The conflicting document is not joined to `PA1` |
+| `D105-PR02-BUILDER-NEVER-WIDER-01` | The composer alone, with the owner term and **no** engine terms, run on the database: `PNULL` is returned; `PB1`, `PNULLB`, `PNULLNOAG` are not; `documents` returns exactly the two tenant-A NULL-stamped documents |
+
+`saas:validate` gains six unit checks (`reports-scaffolding`, now 23): the stamp-only term without an owner term; the attributed SQL for the primary and for a join; refusal of an owner term without `= $1`, with `$10`, with `;`, or missing; refusal of a non-`$n` parameter; refusal of attribution on a free-form join.
+
+Run on a fresh fixture (`evidence/report-parity/engine-differential-after-pr02-result.txt`): 8 PASS, 3 OBSERVED (the open PR-03 and PR-06 probes). **Every source total now agrees**: employees 13/13, documents 37/37, the six joined employee sources equal. The PR-03 probe now shows `PNULL` for an A1 user too: it is an A1 employee. The manifest has 900 tests: two probes became tests and two tests were added.
+
+Tests 75 (9/9), 76 (2/2) and 28 (18/18), which exercise the safe SQL and REV-045, pass unchanged.
+
+### 9.3 Negative controls
+
+`evidence/report-parity/pr02-negative-controls-result.txt`:
+
+| Control | Mutation | Result |
+|---|---|---|
+| NC-88 | The adapter passes no owner term (stamp-only, as before) | CAUGHT by the row and joined-row tests |
+| NC-89 | The composer renders joins without attribution | CAUGHT by the joined-row test |
+| NC-90 | The where builder ignores the owner term for the primary table | CAUGHT by the row test |
+| NC-91 | The owner condition dropped: every NULL-stamped row counts (`<stamp> = $1 OR <stamp> IS NULL`) | CAUGHT by `D105-PR02-BUILDER-NEVER-WIDER-01` (`PNULLB`, `PNULLNOAG` returned) |
+| NC-92 | The adapter's primary consistency term dropped | CAUGHT by `D105-PR02-NEVER-WIDER-01` (`PCONF` returned) |
+
+Through the adapter, NC-91 alone changes no result: the consistency term still excludes `PNULLB` and `PNULLNOAG`. That is the second guard. The builder-level test exists so that each guard is checked on its own.
+
+Several controls also fail other tests: each such failure is listed in the evidence file. NC-83 … NC-87 were rerun on the changed test file and are still CAUGHT. The unmutated build is green, and the authoritative build is unchanged.
+
+### 9.4 What remains
+
+- PR-03 (agency restriction) is open, a product decision tied to BD-05.
+- PR-06 … PR-08 are open (low).
+- How many NULL-stamped rows production has (§6) still needs a separate authorization.
 - **The flag stays off.**
 
