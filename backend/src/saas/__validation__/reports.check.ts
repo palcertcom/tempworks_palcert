@@ -11,6 +11,10 @@ import { attributedTenantSql } from '../reports';
 import { renderJoin } from '../reports/join-builder';
 import { TENANT_SAFE_SOURCES } from '../reports/runtime/report-sources';
 import { responseColumnType } from '../../reports/report-column-type';
+import { MONETARY_REPORT_COLUMNS, EXCEL_EXACT_DIGITS, fitFontSize, formatMoneyCell, moneyColumnOf, moneyText, significantDigits } from '../../reports/report-money-format';
+import { Prisma } from '@prisma/client';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 
 suite('reports-scaffolding');
 
@@ -278,6 +282,133 @@ test('employees_documents has no default sort; finance keeps uuid and decimal in
   const fin = TENANT_SAFE_SOURCES.finance.def as SourceDef;
   expect(fin.fields.id.type).toBe('uuid');
   expect(fin.fields.companyDisbursedAmount.type).toBe('decimal');
+});
+
+// Doc 105 §12: financial amount export formatting.
+const MONEY2 = MONETARY_REPORT_COLUMNS.finance.companyDisbursedAmount;
+const dec = (v: string) => new Prisma.Decimal(v);
+
+test('money format: required values keep two decimals, exact numbers, negatives and zero', () => {
+  const cases: [string, string][] = [
+    ['0', '0.00'], ['0.00', '0.00'], ['0.01', '0.01'], ['0.10', '0.10'], ['0.20', '0.20'], ['0.30', '0.30'],
+    ['1.05', '1.05'], ['10.50', '10.50'], ['100.00', '100.00'], ['1250.50', '1250.50'], ['12345678.91', '12345678.91'],
+    ['99999999.99', '99999999.99'], ['-0.01', '-0.01'], ['-1250.50', '-1250.50'], ['-0.00', '0.00'],
+  ];
+  for (const [input, text] of cases) {
+    const c = formatMoneyCell(dec(input), MONEY2);
+    expect(c.kind).toBe('number');
+    if (c.kind !== 'number') return;
+    expect(c.text).toBe(text);
+    expect(c.numFmt).toBe('0.00');
+    expect(dec(String(c.value)).equals(dec(input))).toBe(true);
+    expect(c.text.includes('"')).toBe(false);
+  }
+});
+
+test('money format: NULL is blank (never zero); non-money values are left to the caller', () => {
+  expect(formatMoneyCell(null, MONEY2).kind).toBe('blank');
+  expect(formatMoneyCell(undefined, MONEY2).kind).toBe('blank');
+  expect(moneyText(formatMoneyCell(null, MONEY2))).toBe('');
+  expect(formatMoneyCell('ABC-001', MONEY2).kind).toBe('other');
+  expect(formatMoneyCell({ a: 1 }, MONEY2).kind).toBe('other');
+});
+
+test('money format: numbers, numeric strings and bigint become exact amounts', () => {
+  expect(moneyText(formatMoneyCell(1250.5, MONEY2))).toBe('1250.50');
+  expect(moneyText(formatMoneyCell('0.1', MONEY2))).toBe('0.10');
+  expect(moneyText(formatMoneyCell(BigInt(7), MONEY2))).toBe('7.00');
+});
+
+test('money format: precision boundary — 15 significant digits are a number, 16 stay exact text', () => {
+  const at = formatMoneyCell(dec('1234567890123.45'), MONEY2);
+  expect(significantDigits('1234567890123.45')).toBe(EXCEL_EXACT_DIGITS);
+  expect(at.kind).toBe('number');
+  const over = formatMoneyCell(dec('12345678901234.56'), MONEY2);
+  expect(over.kind).toBe('text');
+  if (over.kind === 'text') { expect(over.text).toBe('12345678901234.56'); expect(over.reason).toBe('precision'); }
+  const big = formatMoneyCell(dec('99999999999999999.99'), MONEY2);
+  expect(big.kind).toBe('text');
+  expect(moneyText(big)).toBe('99999999999999999.99');
+});
+
+test('money format: more decimals than the scale are shown, never rounded (AVG, float storage)', () => {
+  const avg = formatMoneyCell(dec('0.016666666666666667'), MONEY2);
+  expect(avg.kind).toBe('text');
+  expect(moneyText(avg)).toBe('0.016666666666666667');
+  const three = formatMoneyCell(dec('1.005'), MONEY2);
+  expect(three.kind).toBe('number');
+  if (three.kind === 'number') { expect(three.text).toBe('1.005'); expect(three.numFmt).toBe('0.000'); }
+  const fl = formatMoneyCell(0.1 + 0.2, MONETARY_REPORT_COLUMNS.maintenance_records.cost);
+  expect(moneyText(fl)).toBe('0.30000000000000004');
+  expect(moneyText(formatMoneyCell(Number.NaN, MONETARY_REPORT_COLUMNS.maintenance_records.cost))).toBe('NaN');
+});
+
+test('money format: the exported numbers sum to the exact decimal total', () => {
+  const values = ['0.10', '0.20', '0.30', '1.05', '10.50', '1250.50', '12345678.91', '-0.01', '-1250.50'];
+  let exact = dec('0');
+  let cents = 0n;
+  for (const v of values) {
+    exact = exact.plus(dec(v));
+    const c = formatMoneyCell(dec(v), MONEY2);
+    if (c.kind !== 'number') throw new Error(`not a number: ${v}`);
+    cents += BigInt(c.text.replace('.', ''));
+  }
+  expect(dec(cents.toString()).dividedBy(100).equals(exact)).toBe(true);
+});
+
+test('fitFontSize: keeps the base size when the amount fits, shrinks in half points, never below the minimum', () => {
+  expect(fitFontSize('0.10', 44, 9, 6)).toBe(9);
+  const s = fitFontSize('99999999.99', 44, 9, 6);
+  expect(s < 9 && s >= 6 && s * 2 === Math.floor(s * 2)).toBe(true);
+  expect(s * (10 * 0.6 + 0.3) <= 44).toBe(true);
+  expect(fitFontSize('-123456789012345678901234.12', 20, 9, 6)).toBe(6);
+});
+
+test('money columns: only registry money columns; COUNT of an amount is a counter', () => {
+  expect(moneyColumnOf('finance', 'companyDisbursedAmount', null)).toBe(MONEY2);
+  expect(moneyColumnOf('finance', 'payrollReference', null)).toBe(null);
+  expect(moneyColumnOf('attendance', 'workingHours', null)).toBe(null);
+  expect(moneyColumnOf('maintenance_records', 'mileageAtService', null)).toBe(null);
+  expect(moneyColumnOf('finance', 'companyDisbursedAmount', [{ columnName: 'companyDisbursedAmount', isAggregated: true, aggregationType: 'count' }])).toBe(null);
+  expect(moneyColumnOf('finance', 'companyDisbursedAmount', [{ columnName: 'companyDisbursedAmount', isAggregated: true, aggregationType: 'SUM' }])).toBe(MONEY2);
+  expect(moneyColumnOf(undefined, 'companyDisbursedAmount', null)).toBe(null);
+});
+
+test('money inventory: every safe-registry decimal field is listed, and every listed column exists in the registry', () => {
+  for (const [source, meta] of Object.entries(TENANT_SAFE_SOURCES)) {
+    const fields = (meta.def as SourceDef | null)?.fields ?? {};
+    for (const [key, f] of Object.entries(fields)) {
+      if ((f as any).type === 'decimal' && !MONETARY_REPORT_COLUMNS[source]?.[key]) throw new Error(`decimal field ${source}.${key} is not in MONETARY_REPORT_COLUMNS`);
+    }
+  }
+  for (const [source, cols] of Object.entries(MONETARY_REPORT_COLUMNS)) {
+    const fields = (TENANT_SAFE_SOURCES[source]?.def as SourceDef | null)?.fields ?? {};
+    for (const [key, spec] of Object.entries(cols)) {
+      const f = fields[key] as any;
+      if (!f) throw new Error(`${source}.${key} is not a field of the safe registry`);
+      expect(f.dbCol).toBe(spec.field);
+      expect(f.type).toBe(spec.storage === 'decimal' ? 'decimal' : 'number');
+    }
+  }
+});
+
+test('money inventory: storage and scale match schema.prisma (read-only)', () => {
+  const schema = readFileSync(join(__dirname, '..', '..', '..', 'prisma', 'schema.prisma'), 'utf8');
+  for (const [source, cols] of Object.entries(MONETARY_REPORT_COLUMNS)) {
+    for (const [key, spec] of Object.entries(cols)) {
+      const model = schema.match(new RegExp(`\\nmodel ${spec.model} \\{([\\s\\S]*?)\\n\\}`));
+      if (!model) throw new Error(`model ${spec.model} not found`);
+      const line = model[1].split('\n').find((l) => new RegExp(`^\\s*${spec.field}\\s`).test(l));
+      if (!line) throw new Error(`${spec.model}.${spec.field} not found (${source}.${key})`);
+      if (spec.storage === 'decimal') {
+        const m = line.match(/@db\.Decimal\((\d+),\s*(\d+)\)/);
+        if (!m) throw new Error(`${spec.model}.${spec.field} is not a Decimal column`);
+        expect(Number(m[2])).toBe(spec.scale);
+      } else {
+        expect(/^\s*\w+\s+Float\??\s/.test(line + ' ')).toBe(true);
+      }
+    }
+  }
 });
 
 test('ALLOWED_OPS does NOT contain OR', () => {

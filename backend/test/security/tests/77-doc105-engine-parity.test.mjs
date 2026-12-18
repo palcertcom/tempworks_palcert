@@ -422,7 +422,7 @@ secTest('D105-PR06-DECIMAL-PRECISION-01', { area: 'reports', sec: ['DOC105-PR-06
   violation('EXACT_SUM', `${sumSafe / 100n}.${String(sumSafe % 100n).padStart(2, '0')}` === sumDb, `sum of returned amounts ${sumSafe} cents, stored sum ${sumDb}`);
 });
 
-secTest('D105-PR06-EXPORT-COMPAT-01', { area: 'reports', sec: ['DOC105-PR-06', 'DOC104-RP-D4'], title: 'safe runtime: the Excel, PDF and Word exports of a finance report (ids and amounts) are byte-for-byte the files of the legacy engine at the same instant, and the Excel cells hold the exact stored amounts (doc 105 PR-06 (a))' }, async (ctx) => {
+secTest('D105-PR06-EXPORT-COMPAT-01', { area: 'reports', sec: ['DOC105-PR-06', 'DOC104-RP-D4'], title: 'safe runtime: the Excel, PDF and Word exports of a finance report (ids and amounts) are byte-for-byte the files of the legacy engine at the same instant, and the Excel amount cells are numbers equal to the stored amounts with a two-decimal format, NULL blank, ids text (doc 105 PR-06 (a), §12)' }, async (ctx) => {
   // The real export path (executeReport with the format cap, then the
   // exporter). Loading and access checks are stubbed: this test is about the
   // file, the access rules have their own tests.
@@ -449,15 +449,34 @@ secTest('D105-PR06-EXPORT-COMPAT-01', { area: 'reports', sec: ['DOC105-PR-06', '
       `${format}: legacy ${l.buffer.length} bytes, safe ${s.buffer.length} bytes, filenames ${l.filename} / ${s.filename}`);
     sizes.push(`${format} ${s.buffer.length} B`);
     if (format === 'excel') {
+      // Doc 105 §12 (Phase 1, financial export formatting): the amounts are
+      // native numbers shown with two decimals, equal to the stored value;
+      // NULL is an empty cell; ids and references stay text; no cell carries
+      // JSON quotes. (Before §12 the cells were the quoted text "\"0.1\"".)
       const ExcelJS = backendRequire('exceljs');
       const wb = new ExcelJS.Workbook();
       await wb.xlsx.load(s.buffer);
-      const cells = [];
-      wb.eachSheet((ws) => ws.eachRow((row) => row.eachCell((cell) => cells.push(String(cell.value ?? '')))));
-      // The amounts as the exporter prints the returned Decimal ('0.1' for 0.10).
-      const want = ['99999999.99', '0.01', '12345678.91', '0.1', '0.2', ...S.fin];
-      ctx.note(`Excel amount cells: ${JSON.stringify(cells.filter((c) => /^"?[0-9]+\.[0-9]+"?$/.test(c)))}`);
-      violation('EXCEL_EXACT_VALUES', want.every((v) => cells.some((c) => c.includes(v))), `missing in the Excel cells: ${want.filter((v) => !cells.some((c) => c.includes(v))).join(', ')}`);
+      const ws = wb.worksheets[0];
+      const header = ws.getRow(5).values.slice(2);
+      const colOf = (label) => header.indexOf(label) + 2;
+      const db = await q(`SELECT "payrollReference" ref, id, "companyDisbursedAmount"::text a, "employeeOrAgencyPaidAmount"::text b, "deductionAmount"::text c FROM financial_records WHERE id = ANY($1::text[]) ORDER BY "payrollReference"`, [S.fin]);
+      need(db.length === 2, `fixture finance rows: ${db.length}`);
+      const seen = [];
+      db.forEach((d, i) => {
+        const row = ws.getRow(6 + i);
+        violation('TEXT_IDS', row.getCell(colOf('Payroll Reference')).value === d.ref && row.getCell(colOf('ID')).value === d.id, `row ${i + 1}: ${JSON.stringify(row.getCell(colOf('Payroll Reference')).value)} / ${JSON.stringify(row.getCell(colOf('ID')).value)}`);
+        for (const [label, stored] of [['Company Disbursed', d.a], ['Employee/Agency Paid', d.b], ['Deduction Amount', d.c]]) {
+          const cell = row.getCell(colOf(label));
+          seen.push(`${label}=${JSON.stringify(cell.value)}(${cell.numFmt ?? ''})`);
+          if (stored === null) { violation('NULL_IS_BLANK', cell.type === ExcelJS.ValueType.Null && cell.value === null, `${d.ref} ${label}: ${JSON.stringify(cell.value)}`); continue; }
+          violation('NUMERIC_AMOUNT', cell.type === ExcelJS.ValueType.Number && typeof cell.value === 'number' && cell.numFmt === '0.00', `${d.ref} ${label}: type ${cell.type}, value ${JSON.stringify(cell.value)}, numFmt ${cell.numFmt}`);
+          violation('EXACT_AMOUNT', typeof cell.value === 'number' && cell.value.toFixed(2) === stored, `${d.ref} ${label}: ${cell.value} vs stored ${stored}`);
+        }
+      });
+      const quoted = [];
+      ws.eachRow((row) => row.eachCell((cell) => { if (typeof cell.value === 'string' && cell.value.includes('"')) quoted.push(cell.value); }));
+      violation('NO_QUOTED_CELLS', quoted.length === 0, `quoted cells: ${JSON.stringify(quoted)}`);
+      ctx.note(`Excel amount cells: ${seen.join(', ')}`);
     }
   }
   ctx.note(`identical exports: ${sizes.join(', ')}`);

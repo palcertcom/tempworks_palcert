@@ -12,7 +12,7 @@ import * as ExcelJS from 'exceljs';
 const PDFDocument = require('pdfkit') as typeof import('pdfkit');
 import {
   Document, Packer, Paragraph, Table, TableRow, TableCell,
-  TextRun, HeadingLevel, WidthType,
+  TextRun, HeadingLevel, WidthType, AlignmentType,
 } from 'docx';
 import { PrismaService } from '../prisma/prisma.service';
 import { FeatureFlagsService } from '../saas/feature-flags/feature-flags.service';
@@ -20,6 +20,7 @@ import { TENANT_SAFE_SOURCES } from '../saas/reports/runtime/report-sources';
 import { ReportCaller, consistencyTerms, reportTenantOf, tableTenantPredicate } from './report-tenant-scope';
 import { reportAgencyScope } from './report-agency-scope';
 import { responseColumnType } from './report-column-type';
+import { MoneyColumnSpec, fitFontSize, formatMoneyCell, moneyColumnOf, moneyText } from './report-money-format';
 import { aggregateOf, assertReportShapeValid, groupedOrderTerms, reportShape } from './report-shape';
 import { tServer, ServerLocale } from '../common/i18n/server-translate';
 import { inReportSnapshot } from './report-snapshot';
@@ -2177,6 +2178,11 @@ export class ReportsService {
     });
 
     // Data
+    // Doc 105 §12: money columns are native numbers with a fixed decimal
+    // format (exact text when a number would lose precision); NULL is an
+    // empty cell. Every other column keeps formatValue.
+    const money = this.moneySpecs(report, columns);
+    const moneyWidth = columns.map(() => 0);
     rows.forEach((row, ri) => {
       const wsRow = ws.getRow(ri + 6);
       // Serial number cell
@@ -2188,7 +2194,16 @@ export class ReportsService {
       // Data cells
       columns.forEach((col, ci) => {
         const cell = wsRow.getCell(ci + 2);
-        cell.value = this.formatValue(row[col.key]);
+        const m = money[ci] ? formatMoneyCell(row[col.key], money[ci]!) : null;
+        if (m && m.kind === 'blank') {
+          cell.value = null;
+        } else if (m && (m.kind === 'number' || m.kind === 'text')) {
+          if (m.kind === 'number') { cell.value = m.value; cell.numFmt = m.numFmt; } else { cell.value = m.text; }
+          cell.alignment = { horizontal: 'right' };
+          moneyWidth[ci] = Math.max(moneyWidth[ci], m.text.length);
+        } else {
+          cell.value = this.formatValue(row[col.key]);
+        }
         if (ri % 2 === 1) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
         cell.border = { bottom: { style: 'hair', color: { argb: 'FFE2E8F0' } }, right: { style: 'hair', color: { argb: 'FFE2E8F0' } } };
       });
@@ -2203,7 +2218,7 @@ export class ReportsService {
 
     ws.getColumn(1).width = 6; // # column
     columns.forEach((col, i) => {
-      ws.getColumn(i + 2).width = Math.max(col.label.length + 4, 12);
+      ws.getColumn(i + 2).width = Math.max(col.label.length + 4, 12, moneyWidth[i] + 3);
     });
 
     const raw = await wb.xlsx.writeBuffer();
@@ -2256,6 +2271,9 @@ export class ReportsService {
       y += hdrH;
 
       // Rows
+      // Doc 105 §12: money cells show the exact amount, right-aligned; a long
+      // amount is shrunk to fit its column instead of being cut off.
+      const money = this.moneySpecs(report, columns);
       doc.font('Helvetica').fontSize(7);
       rows.forEach((row, ri) => {
         if (y + rowH > (doc as any).page.height - 36) { doc.addPage(); y = 36; }
@@ -2263,7 +2281,9 @@ export class ReportsService {
         doc.fillColor('#0F172A');
         doc.text(String(ri + 1), startX + 3, y + 4, { width: snW - 6, ellipsis: true });
         columns.forEach((col, i) => {
-          doc.text(String(this.formatValue(row[col.key]) ?? ''), startX + snW + i * colW + 3, y + 4, { width: colW - 6, ellipsis: true });
+          const amount = money[i] ? moneyText(formatMoneyCell(row[col.key], money[i]!)) : null;
+          if (amount !== null) this.pdfMoneyText(doc, amount, startX + snW + i * colW + 3, y + 4, colW - 6, 7);
+          else doc.text(String(this.formatValue(row[col.key]) ?? ''), startX + snW + i * colW + 3, y + 4, { width: colW - 6, ellipsis: true });
         });
         doc.rect(startX, y, tblW, rowH).stroke('#E2E8F0');
         y += rowH;
@@ -2309,6 +2329,11 @@ export class ReportsService {
       ),
     ];
 
+    // Doc 105 §12: money cells show the exact amount, right-aligned, on one
+    // line: an amount wider than its share of the page (A4 portrait, the
+    // document's default, columns of equal width) gets a smaller font.
+    const money = this.moneySpecs(report, columns);
+    const moneyCellPt = ReportsService.WORD_TEXT_WIDTH_TWIPS / (columns.length + 1) / 20 - 12;
     const dataRows = rows.map((row, ri) =>
       new TableRow({
         children: [
@@ -2317,13 +2342,16 @@ export class ReportsService {
             shading: ri % 2 === 1 ? { fill: 'F8FAFC' } : undefined,
             margins: { top: 60, bottom: 60, left: 120, right: 120 },
           }),
-          ...columns.map(col =>
-            new TableCell({
-              children: [new Paragraph({ children: [new TextRun({ text: String(this.formatValue(row[col.key]) ?? ''), size: 18 })], spacing: { before: 60, after: 60 } })],
+          ...columns.map((col, ci) => {
+            const amount = money[ci] ? moneyText(formatMoneyCell(row[col.key], money[ci]!)) : null;
+            return new TableCell({
+              children: [amount !== null
+                ? new Paragraph({ children: [new TextRun({ text: amount, size: Math.round(fitFontSize(amount, moneyCellPt, 9, 6) * 2) })], alignment: AlignmentType.RIGHT, spacing: { before: 60, after: 60 } })
+                : new Paragraph({ children: [new TextRun({ text: String(this.formatValue(row[col.key]) ?? ''), size: 18 })], spacing: { before: 60, after: 60 } })],
               shading: ri % 2 === 1 ? { fill: 'F8FAFC' } : undefined,
               margins: { top: 60, bottom: 60, left: 120, right: 120 },
-            }),
-          ),
+            });
+          }),
         ],
       }),
     );
@@ -2361,6 +2389,40 @@ export class ReportsService {
     if (type === 'boolean') return raw === 'true';
     if (type === 'date')    return new Date(raw);
     return raw;
+  }
+
+  /** Doc 105 §12: the text width of a Word export page (A4 portrait, 1-inch margins: the docx defaults), in twips. */
+  static readonly WORD_TEXT_WIDTH_TWIPS = 11906 - 2 * 1440;
+
+  /**
+   * Doc 105 §12: the money spec of each export column (null for any column
+   * that is not money), from the trusted source registry and the stored
+   * column's aggregation. Identical for both engines: it reads the report,
+   * not the engine's result.
+   */
+  private moneySpecs(report: any, columns: { key: string }[]): (MoneyColumnSpec | null)[] {
+    return columns.map((col) => moneyColumnOf(report?.dataSource, col.key, Array.isArray(report?.columns) ? report.columns : null));
+  }
+
+  /**
+   * Doc 105 §12: one amount in a PDF cell — right-aligned, never cut off. An
+   * amount wider than the cell is drawn in a smaller font (down to 3.5pt);
+   * one still wider wraps inside the cell. The font size is restored after.
+   */
+  private pdfMoneyText(doc: any, text: string, x: number, y: number, width: number, baseSize: number) {
+    const MIN = 3.5;
+    doc.fontSize(baseSize);
+    const natural = doc.widthOfString(text);
+    if (natural <= width) {
+      doc.text(text, x + width - natural, y, { lineBreak: false });
+      return;
+    }
+    const size = Math.max(MIN, Math.floor((baseSize * width / natural) * 10) / 10);
+    doc.fontSize(size);
+    const w = doc.widthOfString(text);
+    if (w <= width) doc.text(text, x + width - w, y + (baseSize - size) / 2, { lineBreak: false });
+    else doc.text(text, x, y - 1, { width, align: 'right' });
+    doc.fontSize(baseSize);
   }
 
   private formatValue(val: any): string | number | null {

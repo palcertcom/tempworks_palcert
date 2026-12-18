@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Review for product-owner decision. **PR-01, PR-04 and PR-05 approved 2026-12-17 ("Fix PR-01 PR-04 PR-05", option (a) each) and implemented (§8). PR-02 approved 2026-12-18 ("Fix PR-02 only", option (a)) and implemented (§9). PR-03 approved 2026-12-18 ("Implement PR-03 (a)", list parity) and implemented (§10). PR-06 (a) and PR-07 (a) approved 2026-12-18 and implemented; PR-08 recorded only (§11).** Every finding is now decided. The flag `TENANT_SAFE_REPORTS_ENABLED` stays off. |
+| Status | Review for product-owner decision. **PR-01, PR-04 and PR-05 approved 2026-12-17 ("Fix PR-01 PR-04 PR-05", option (a) each) and implemented (§8). PR-02 approved 2026-12-18 ("Fix PR-02 only", option (a)) and implemented (§9). PR-03 approved 2026-12-18 ("Implement PR-03 (a)", list parity) and implemented (§10). PR-06 (a) and PR-07 (a) approved 2026-12-18 and implemented; PR-08 recorded only (§11). Financial amount export formatting (Phase 1), an independent improvement of both engines' exports, approved 2026-12-18 and implemented (§12).** Every finding is now decided. The flag `TENANT_SAFE_REPORTS_ENABLED` stays off. |
 | Requested | "Start parity review", 2026-12-17: the review recommended by `104` §17.5 before the safe runtime is enabled anywhere. |
 | Code reviewed at | `4738f2e` (doc 104 RP-D8) |
 | Database policy | A review only. It reads code and runs both engines on the synthetic fixture. No schema, migration, stored report or production data is touched (DB-01 … DB-07). The options in §5 are all application code. Where an option would need data changes (the BD-09 backfill), it is marked as excluded by the additive-only policy. |
@@ -496,11 +496,204 @@ No implementation. The safe registry's `defaultColumns` for `agencies` and `comp
 
 ### 11.5 Observation outside these decisions (not changed)
 
-The export test shows how amounts appear in an export today, **in both engines**. The exporter's `formatValue` writes a `Decimal` as its JSON text. So an Excel, PDF or Word cell holds `"0.1"`, with the quotes, for a stored 0.10: the trailing zero is dropped and the value is text, not a number. The screen shows `0.1`. The legacy engine, which users run today, behaves the same way. It was not changed, because it is outside the approved scope. If it should change, that needs its own decision.
+The export test shows how amounts appear in an export today, **in both engines**. The exporter's `formatValue` writes a `Decimal` as its JSON text. So an Excel, PDF or Word cell holds `"0.1"`, with the quotes, for a stored 0.10: the trailing zero is dropped and the value is text, not a number. The screen shows `0.1`. The legacy engine, which users run today, behaves the same way. It was not changed, because it is outside the approved scope. If it should change, that needs its own decision. **Update:** approved separately ("I approve Phase 1 ONLY — Financial Amount Export Formatting Fix", 2026-12-18) and implemented in §12.
 
 ### 11.6 What remains
 
 - Every parity finding (PR-01 … PR-08) is now decided. PR-08 is recorded with the condition in §11.4.
 - The production counts of §6 still need a separate authorization.
 - **The flag stays off.** Enabling it is a separate decision.
-- The export formatting of amounts (§11.5) is a separate question if wanted.
+- The export formatting of amounts (§11.5) was approved separately and implemented as an independent improvement (§12).
+
+## 12. Financial amount export formatting (Phase 1) — an independent improvement
+
+**Authorized** 2026-12-18: "I approve Phase 1 ONLY — Financial Amount Export Formatting Fix" (reviewed commit `4ce8140`, reference §11.5). It is not a parity finding: it corrects how **both** engines write amounts into Excel, PDF and Word exports. It touches only the export layer. Report execution, SQL, authorization, financial calculations, stored values and stored reports are unchanged. The database, `schema.prisma` and migrations are untouched (DB-01 … DB-07). `TENANT_SAFE_REPORTS_ENABLED` stays off.
+
+### 12.1 Root cause
+
+`ReportsService.formatValue()` (the cell formatter of `toExcel`, `toPdf` and `toWord`) handled `null`, dates and date strings. It sent **every other object** through `JSON.stringify`. The database driver returns a `DECIMAL` column as a Prisma `Decimal` object (class name `Decimal2`). `JSON.stringify` writes it as its shortest decimal string **with JSON quotes**. So a stored 0.10 reached every export as the text `"0.1"`:
+- the quote characters were part of the cell;
+- trailing zeros were lost;
+- an Excel cell was text, so SUM gave 0 and AVERAGE `#DIV/0!` (§12.6).
+
+Both engines export through the same `ReportsService.export()`, so the legacy engine, which users run today, had the defect too.
+
+### 12.2 Implementation
+
+| File | Change |
+|---|---|
+| `backend/src/reports/report-money-format.ts` (new) | The central mechanism. It holds four parts: `MONETARY_REPORT_COLUMNS`, the inventory of money columns per report source (§12.3); `moneyColumnOf(dataSource, key, storedColumns)`, which classifies one export column; `formatMoneyCell(value, spec)`, which formats one value (§12.4); and `fitFontSize`, which fits an amount into a Word cell. |
+| `backend/src/reports/reports.service.ts` (exporters only) | `toExcel`, `toPdf` and `toWord` ask `moneySpecs(report, columns)` which columns are money. Money cells use the formatter. **Every other cell still goes through `formatValue`, unchanged.** Two helpers were added: `pdfMoneyText` (right-aligned, shrink-to-fit) and `WORD_TEXT_WIDTH_TWIPS`. |
+| `backend/src/saas/__validation__/reports.check.ts` | 10 new checks (`reports-scaffolding`, now 41): the formatter on every approved value, the precision boundary and fallback, Float storage, exact totals, `fitFontSize`, the classification, and the inventory against both registries and `schema.prisma` (read-only). |
+| `backend/test/security/tests/78-financial-export-format.test.mjs` (new) | 10 security tests (§12.7). |
+| `backend/test/security/tests/77-doc105-engine-parity.test.mjs` | `D105-PR06-EXPORT-COMPAT-01` now asserts the new formatting: numeric cells, `0.00`, NULL blank, text ids, no quotes. The byte-for-byte parity of the two engines' files is kept. |
+| `backend/test/security/negative-controls.mjs`, `manifest.mjs` | NC-106 … NC-120. The manifest is regenerated (913 tests). |
+
+Principles:
+- **Classification from trusted metadata only.** A column is money when the report's `dataSource` and the column key are in the inventory. The value is never used to guess: a number is not money because it is a number. The inventory reads the report, not the engine's result, so both engines classify identically.
+- **Aggregates.** SUM, AVG, MIN and MAX of an amount are amounts. **COUNT of an amount column is a counter** and is not money-formatted.
+- **Decimal identification** uses Prisma's supported `Prisma.Decimal.isDecimal`, never the class name.
+- **The value stays exact up to the last step.** The display text is `Decimal.toFixed(scale)`. Here `scale` = max(column scale, the value's own decimal places), so it only adds zeros and never rounds. No floating-point arithmetic is done on an amount.
+- **PR-06 is untouched.** The run/preview responses, `columns[].type` and the row values are unchanged. Only the files differ.
+
+### 12.3 Monetary-field inventory
+
+Built from both source registries and `schema.prisma`. `saas:validate` checks it against both, and test 78 checks it against real exports.
+
+| Source | Column | Stored as | Scale shown |
+|---|---|---|---|
+| `finance` | `companyDisbursedAmount` | `FinancialRecord` `Decimal(10,2)` NOT NULL default 0 | 2 |
+| `finance` | `employeeOrAgencyPaidAmount` | `Decimal(10,2)` NOT NULL default 0 | 2 |
+| `finance` | `deductionAmount` | `Decimal(10,2)` nullable | 2 |
+| `job_ads` | `salaryMin`, `salaryMax` | `JobAd` `Decimal(10,2)` nullable | 2 |
+| `maintenance_records` | `cost`, `laborCost`, `partsCost` | `MaintenanceRecord` `Float` (double precision, no declared scale), nullable | 2, or every stored decimal if there are more |
+
+Money exists in other models, but **no report source exposes it**, so it is not in the inventory:
+- `salaryAgreed`, `amountPerEmployee` and `amount`: `Decimal(10,2)`;
+- `totalAmount`: `Decimal(14,2)`;
+- `purchaseCost`, `unitCost` and `totalCost`: `Float`.
+
+**Not money**, and unchanged:
+- counters and measures: `yearsExperience`, `fileSize`, renewal days, `year`, mileage fields, `workingHours`;
+- every identifier, UUID, phone number, national id, document or reference number, and postal code;
+- dates, booleans, text, JSON.
+
+No money column has a declared scale above 2. If one is ever added with a larger scale, the formatter shows all its decimals: §12.4 never rounds.
+
+### 12.4 Precision and the fallback
+
+`formatMoneyCell` returns one of four results:
+
+| Result | When | Excel | PDF / Word |
+|---|---|---|---|
+| `blank` | NULL | empty cell (`null`), **never 0** | empty |
+| `number` | The exact text has at most **15 significant digits** (what a double reproduces for every decimal) **and** the number formats back to the same text | native number; `numFmt` `0.00` (or `0.000…` when the value has more decimals) | the exact text |
+| `text` (`precision`) | Otherwise, e.g. an AVG `8024808.282142857143` (19 digits) | **the exact decimal as text**, right-aligned, no quotes | the exact text |
+| `other` | not a number (unexpected type) | the former `formatValue` | the former `formatValue` |
+
+Details:
+- Negative zero becomes `0.00`.
+- A `Float` value converts through its shortest round-trip decimal string, e.g. `0.30000000000000004`. That is exactly the stored double, so it is kept as such, never rounded to `0.30`.
+- `numFmt` `0.00` matches the approved display: no thousands separator and no currency symbol. The record's `currency` column is unchanged.
+- No formula is ever written: cells get a plain value.
+
+**The fallback.** A stored `Decimal(10,2)` value has at most 10 significant digits, so a single amount is always a number. The fallback applies only to an aggregate that a double cannot hold exactly: a long AVG, or a SUM with more than 15 digits.
+- The cell then holds the exact decimal as text. Excel cannot compute with it, but nothing is silently rounded.
+- This is the documented limitation (§12.10).
+
+### 12.5 Before and after
+
+From the synthetic sample (`evidence/financial-export/`, §12.8):
+
+| Stored value | Before (all three formats) | After: Excel cell | After: PDF / Word |
+|---|---|---|---|
+| 0.10 | `"0.1"` (text) | number 0.1, shown `0.10` | `0.10` |
+| 0.20 | `"0.2"` | number, `0.20` | `0.20` |
+| 1250.50 | `"1250.5"` | number, `1250.50` | `1250.50` |
+| 1500.00 | `"1500"` | number, `1500.00` | `1500.00` |
+| 12345678.91 | `"12345678.91"` | number, `12345678.91` | `12345678.91` |
+| 0 / 0.00 | `"0"` | number, `0.00` | `0.00` |
+| -0.01 / -1250.50 | `"-0.01"` / `"-1250.5"` | number, `-0.01` / `-1250.50` | `-0.01` / `-1250.50` |
+| NULL | empty string | empty cell | empty |
+| AVG 8024808.282142857143 | `"8024808.282142857143"` | text `8024808.282142857143` (fallback) | `8024808.282142857143` |
+
+Layout:
+- **Excel:** amounts are right-aligned, and the column is widened to fit the longest amount.
+- **PDF:** amounts are right-aligned to the cell edge. One wider than its cell is drawn in a smaller font (down to 3.5 pt); one still wider wraps inside the cell. It is never cut off with an ellipsis.
+- **Word:** amounts are right-aligned. One wider than its share of the page gets a smaller font (down to 6 pt), so `99999999.99` no longer breaks across two lines.
+
+Unchanged:
+- **Other cells**, the page layouts, the header, the truncation notice and the orphan totals.
+- **Languages.** The amounts are locale-independent, like the dates (`formatDisplayDate`). The localized labels are unchanged.
+
+### 12.6 Excel numeric verification
+
+- **Test 78** reopens every Excel export with ExcelJS. Each amount cell is checked for:
+  - type `Number` and `numFmt` `0.00`;
+  - a value equal to the stored decimal (`Prisma.Decimal` equality) and the sign kept;
+  - NULL as an empty `Null` cell.
+
+  The checks also cover the rest of the sheet and the totals:
+  - payroll references with leading zeros (`0007801`) and UUIDs stay `String`;
+  - dates are the former text;
+  - no cell contains a quote;
+  - the sum of the numeric cells equals the stored database sum.
+- **A spreadsheet application agrees** (`evidence/financial-export/spreadsheet-recalc-result.txt`). LibreOffice Calc recalculated SUM, AVERAGE, COUNT and MIN over the amount columns of the sample:
+
+  | | Before | After |
+  |---|---|---|
+  | SUM | 0 | 112345791.05 (exact) |
+  | AVERAGE | `#DIV/0!` | computed |
+  | COUNT | 0 | 14 (10 for the deductions: NULLs are empty cells, not zeros) |
+
+  Sorting and filtering are numeric for the same reason: the cells are numbers.
+
+### 12.7 Tests
+
+Test 78 (`78-financial-export-format.test.mjs`). The fixture is 14 tenant-A finance records carrying every approved value, plus one tenant-B record with the same marker; three job ads; and three maintenance records with Float costs.
+
+| Test | What it checks |
+|---|---|
+| `FINEXP-EXCEL-NUMERIC-01` | Excel, both engines: numeric cells, `0.00`, exact values and signs, NULL blank, text identifiers, dates and currency unchanged, no quotes, exact totals, no tenant-B row. |
+| `FINEXP-PRECISION-FALLBACK-01` | Grouped report: SUM is an exact number. AVG (19 digits) is the exact text in Excel, PDF and Word. COUNT is a counter. A PDF amount too wide for its column is shrunk (6.2 pt) or wrapped, never cut. |
+| `FINEXP-PDF-CONTENT-01` | PDF, both engines: the text items of the content streams, mapped to rows (serial number) and columns (header positions). Each row has its reference and the exact amounts (trailing zeros, signs, NULL empty, no quotes). Each amount's right edge is the cell edge (±0.05 pt) and nothing overflows. |
+| `FINEXP-WORD-CONTENT-01` | Word, both engines: the `document.xml` table. Header, one row per record, exact amount texts, right-aligned paragraphs, a font size that keeps each amount on one line, identifiers and dates unchanged. |
+| `FINEXP-ENGINE-PARITY-01` | Finance, job ads and maintenance: the Excel, PDF and Word files of both engines are byte-for-byte identical. |
+| `FINEXP-OTHER-SOURCES-01` | Job-ad salaries and maintenance costs: exact values, `0.00`/`0.000`, the Float fallback `0.30000000000000004`, NULL blank, mileage not money. |
+| `FINEXP-NON-MONEY-UNCHANGED-01` | All 24 READY sources with every column: 3,847 non-money cells equal the former `formatValue` output, text stays text, and no cell gets the money format. |
+| `FINEXP-STORED-VALUES-01` | Nine exports (both engines, plain and grouped) leave every financial record's amounts and `updatedAt` unchanged. The stored amounts must also still equal, exactly, the values the fixture inserted, so a write by an earlier export in the file is caught too. |
+| `FINEXP-HTTP-EXPORT-01` | `POST /reports/:id/export` of a stored report (the application endpoint): correct Excel cells; PDF and Word served; the stored report definition and the records unchanged, and the amounts as inserted; a recruiter and a tenant-B user get no file (403/404). |
+| `FINEXP-SOURCE-VISIBILITY-01` | Both engines, three formats: a tenant-A user without `finance:read` gets `REPORT.SOURCE_FORBIDDEN` and no file; a finance user gets the file. |
+
+Results (fresh synthetic fixture): tests 77 and 78, 24/24 PASS. Regression run of the report, finance, tenant-isolation and authorization files (28, 52, 60, 73, 74, 75, 76, 77, 78): 104/104 PASS. `saas:validate`: all suites pass (`reports-scaffolding` 41). Evidence: `evidence/financial-export/financial-export-tests-result.txt`.
+
+### 12.8 Evidence and sample files
+
+`evidence/financial-export/` (synthetic data only, no customer or production data):
+- `before/` and `after/Financial-Report-Sample.{xlsx,pdf,docx}`. They are generated by `make-financial-samples.cjs` through the real exporters, with a fixed clock: `before/` at `4ce8140`, `after/` with this change.
+- `screenshots/`: renders of the PDF, of the Excel amount columns and of the Word table, before and after. LibreOffice and pdftoppm were used for the renders only.
+- `spreadsheet-recalc-result.txt` (§12.6) and `sample-pdf-text-before-after.txt`.
+- `financial-export-tests-result.txt` and `financial-export-negative-controls-result.txt`.
+
+### 12.9 Negative controls
+
+Each control puts back one incorrect behaviour and must be caught by a test that reads the produced file.
+
+| Control | Required item | Mutation | Expected catcher |
+|---|---|---|---|
+| NC-106 | 1 | No money columns: every Decimal through `JSON.stringify` (the old behaviour) | Excel, PDF, Word tests; test 77 export test |
+| NC-107 | 2 | Excel amount written as text | Excel test, HTTP test |
+| NC-108 | 3 | The 15-digit and round-trip guards removed (precision lost in Excel) | Fallback test, other sources |
+| NC-109 | 3 | The amount rounded to two decimals | Fallback test, other sources |
+| NC-110 | 4 | PDF/Word print the JS number (`0.1`, `1500`) | PDF test, Word test |
+| NC-111 | 5 | NULL formatted as 0 | Excel, PDF, Word tests |
+| NC-112 | 6 | Absolute value exported | Excel, PDF, Word tests |
+| NC-113 | 7 | Digit-only text written as a number | Excel test, non-money test |
+| NC-114 | 8 | Money formatting only when the safe runtime is off | Engine parity test, Excel test, test 77 export test |
+| NC-115 | 9 | The export truncates stored amounts | Stored values test, HTTP test |
+| NC-116 | 10 | The export no longer checks the source permission | Visibility test |
+| NC-117 | — | COUNT of an amount formatted as money | Fallback test |
+| NC-118 | — | PDF amounts left-aligned with an ellipsis | PDF test, fallback test |
+| NC-119 | — | Word right alignment removed | Word test |
+| NC-120 | — | Word amounts keep the base font size | Word test |
+
+Results: **15/15 CAUGHT**, each by the expected test that reads the produced file. The unmutated build is green (24 PASS), and the authoritative `dist` is unchanged.
+
+The first run (NC-83 … NC-120) caught every control except NC-115. Only `FINEXP-EXCEL-NUMERIC-01` failed (the exported total no longer matched the stored total). The stored-value tests missed the write because the first export of the file had already truncated the values, so their before/after snapshots were equal. Those two tests now also compare every stored amount exactly with the value the fixture inserted. No assertion was removed. The rerun (NC-106 … NC-120) caught all 15. NC-83 … NC-105 (earlier phases) were caught in the first run. Evidence: `evidence/financial-export/financial-export-negative-controls-result.txt`.
+
+### 12.10 Remaining limitations
+
+- **The precision fallback** (§12.4). An aggregate with more than 15 significant digits, such as a long AVG, is exact text in Excel. Excel cannot compute with it until the user converts it. Rounding it to a number would hide digits, which the approval forbids.
+- **Float maintenance costs.** These are stored as doubles. A value that was entered as 0.30 but stored as 0.30000000000000004 is shown with every digit of the stored value. The export never fixes stored data (DB-02).
+- **Display format.** `0.00` has no thousands separator and no currency symbol, matching the approved display. A localized number format (e.g. a decimal comma) would need its own decision. Dates are locale-independent in the same way.
+- **The PDF and its fonts.** The PDF uses the existing built-in Helvetica, which has no RTL shaping or Arabic glyphs. This is unchanged; RTL text in PDF exports was outside this phase.
+- **Word cell widths.** Word assumes equal column widths on the default A4 portrait page. A reader that widens columns shows the amount at the same, possibly smaller, size.
+- **Run and preview responses** keep returning the driver's decimal objects (PR-06). Only the export files change.
+
+### 12.11 Status
+
+- **Implemented and verified locally:** tests 77/78 24/24; regression of files 28, 52, 60 and 73–78 104/104; NC-106 … NC-120 15/15 CAUGHT; `saas:validate` all suites pass.
+- Local release gate (all 16 steps passed): tsc and build (backend and frontend); static checks 28/28, including API-error localization 183/183; mutation-body guard OK; self-tests; Profile A 900 executed (897 PASS, 3 OBSERVED, 0 FAIL); Profile B 98/98; legacy harnesses; migrations; browser in 7 phases with 0 failures; backup/restore; private storage; dependency audit OK (25 of 25 documented residuals still reported, no undocumented advisory). Manifest: 913 tests.
+- **CI:** the GitHub Actions push and pull_request runs on the commit are reported in the PR #1 description.
+- **Unchanged:** no database, schema, `schema.prisma`, migration, stored financial value or stored report definition was changed, and nothing connected to production. `TENANT_SAFE_REPORTS_ENABLED` stays off. Run and preview responses, the PR-06 response metadata, SQL, authorization, sorting, paging, filters, truncation notices and row counts are unchanged.
+- **Not started (needs separate approval):** Phase 2, the restored-database compatibility review, the production counts, PR-08, enabling the flag.
