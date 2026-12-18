@@ -18,6 +18,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { FeatureFlagsService } from '../saas/feature-flags/feature-flags.service';
 import { TENANT_SAFE_SOURCES } from '../saas/reports/runtime/report-sources';
 import { ReportCaller, consistencyTerms, reportTenantOf, tableTenantPredicate } from './report-tenant-scope';
+import { reportAgencyScope } from './report-agency-scope';
 import { aggregateOf, assertReportShapeValid, groupedOrderTerms, reportShape } from './report-shape';
 import { tServer, ServerLocale } from '../common/i18n/server-translate';
 import { inReportSnapshot } from './report-snapshot';
@@ -1421,8 +1422,14 @@ export class ReportsService {
     // owner's tenant, primary and joined, with the legacy engine's rule
     // (report-tenant-scope.ts). The consistency terms above still exclude a
     // stamped row in conflict with its owner.
+    //
+    // Doc 105 PR-03 (a): the agency restriction follows the list pages for the
+    // same caller (report-agency-scope.ts), decided from the authenticated
+    // caller rather than the optional UserContext, so it holds whether or not
+    // MULTI_TENANT_ENABLED attaches one.
     const buildCtx = {
-      tenantId: tenant.id, agencyIds: user?.agencyIds, platformAdmin: !!user?.platformAdmin,
+      tenantId: tenant.id, platformAdmin: !!user?.platformAdmin,
+      agencyScope: reportAgencyScope(m.def, caller),
       ownerTenantTerm: (table: string, alias: string) => consistencyTerms([{ table, alias }])[0],
     };
     const composed = composeReportSql(

@@ -219,6 +219,42 @@ test('renderJoin refuses attribution on a free-form join', async () => {
   expect(e.message.includes('needs a structured join')).toBe(true);
 });
 
+// Doc 105 PR-03 (a): the list-parity agency scope.
+const AG = '33333333-3333-4333-8333-333333333333';
+
+test('agencyScope none adds no agency term, even with agencyIds', () => {
+  const w = buildTenantSafeWhere(sampleSource, [], { tenantId: VALID_TID_A, platformAdmin: false, agencyIds: [AG], agencyScope: { kind: 'none' } });
+  expect(w.sql.includes('agencyId')).toBe(false);
+  expect(w.params.length).toBe(1);
+});
+
+test('agencyScope deny adds FALSE', () => {
+  const w = buildTenantSafeWhere(sampleSource, [], { tenantId: VALID_TID_A, platformAdmin: false, agencyScope: { kind: 'deny' } });
+  expect(w.sql.includes(' AND FALSE')).toBe(true);
+});
+
+test('agencyScope agency adds the own-agency term as a parameter', () => {
+  const w = buildTenantSafeWhere(sampleSource, [], { tenantId: VALID_TID_A, platformAdmin: false, agencyScope: { kind: 'agency', agencyId: AG } });
+  expect(w.sql.includes('"e"."agencyId" = $2')).toBe(true);
+  expect(w.params[1]).toBe(AG);
+});
+
+test('agencyScope with employee view grants adds the canView subquery', () => {
+  const w = buildTenantSafeWhere(sampleSource, [], { tenantId: VALID_TID_A, platformAdmin: false, agencyScope: { kind: 'agency', agencyId: AG, employeeViewGrants: true } });
+  expect(w.sql.includes('("e"."agencyId" = $2 OR "e"."id" IN (SELECT "g"."employeeId" FROM "employee_agency_access" "g" WHERE "g"."agencyId" = $2 AND "g"."canView" = true))')).toBe(true);
+});
+
+test('agencyScope refuses a bad agency id, a source without agency column, and grants off the employees table', async () => {
+  const e1 = await expectThrows(() => buildTenantSafeWhere(sampleSource, [], { tenantId: VALID_TID_A, platformAdmin: false, agencyScope: { kind: 'agency', agencyId: "x' OR '1'='1" } }));
+  expect(e1.message.includes('Invalid UUID')).toBe(true);
+  const e2 = await expectThrows(() => buildTenantSafeWhere({ ...sampleSource, agencyColumn: null }, [], { tenantId: VALID_TID_A, platformAdmin: false, agencyScope: { kind: 'agency', agencyId: AG } }));
+  expect(e2.message.includes('no agencyColumn')).toBe(true);
+  const e3 = await expectThrows(() => buildTenantSafeWhere({ ...sampleSource, primaryTable: 'applicants' }, [], { tenantId: VALID_TID_A, platformAdmin: false, agencyScope: { kind: 'agency', agencyId: AG, employeeViewGrants: true } }));
+  expect(e3.message.includes('employees table only')).toBe(true);
+  const e4 = await expectThrows(() => buildTenantSafeWhere(sampleSource, [], { tenantId: VALID_TID_A, platformAdmin: false, agencyScope: { kind: 'other' } as any }));
+  expect(e4.message.includes('unknown agency scope')).toBe(true);
+});
+
 test('ALLOWED_OPS does NOT contain OR', () => {
   expect(ALLOWED_OPS.has('OR')).toBe(false);
   expect(ALLOWED_OPS.has('=')).toBe(true);

@@ -106,7 +106,7 @@ export class ReportsController {
   @RequirePermission('reports:read')
   @ApiOperation({ summary: 'Preview an UNSAVED report definition (returns up to 50 rows; does not persist)' })
   preview(@Body() dto: PreviewReportDto, @CurrentUser() user: any) {
-    return this.reportsService.previewInline(dto, { id: user?.id, agencyId: user?.agencyId, tenantId: user?.tenantId, roleId: user?.roleId, roleSource: user?.roleSource, agencyIsSystem: user?.agencyIsSystem });
+    return this.reportsService.previewInline(dto, { id: user?.id, agencyId: user?.agencyId, tenantId: user?.tenantId, roleId: user?.roleId, roleSource: user?.roleSource, agencyIsSystem: user?.agencyIsSystem, role: user?.role });
   }
 
   @Get(':id')
@@ -182,7 +182,7 @@ export class ReportsController {
     // 'same tenant' fence on explicit shares and PUBLIC_IN_TENANT
     // visibility. Without it a sharee on the same tenant gets 404'd —
     // every other report endpoint in this controller passes it through.
-    return this.reportsService.run(id, dto, { id: user?.id, agencyId: user?.agencyId, tenantId: user?.tenantId, roleId: user?.roleId, roleSource: user?.roleSource, agencyIsSystem: user?.agencyIsSystem });
+    return this.reportsService.run(id, dto, { id: user?.id, agencyId: user?.agencyId, tenantId: user?.tenantId, roleId: user?.roleId, roleSource: user?.roleSource, agencyIsSystem: user?.agencyIsSystem, role: user?.role });
   }
 
   // ── Export ────────────────────────────────────────────────────────────────
@@ -206,7 +206,7 @@ export class ReportsController {
   ) {
     const { buffer, mimeType, filename, truncated } = await this.reportsService.export(
       id, dto.format, resolveAcceptLanguage(acceptLanguage),
-      { id: (res.req as any)?.user?.id, agencyId: (res.req as any)?.user?.agencyId, tenantId: (res.req as any)?.user?.tenantId, agencyIsSystem: (res.req as any)?.user?.agencyIsSystem, roleId: (res.req as any)?.user?.roleId, roleSource: (res.req as any)?.user?.roleSource },
+      { id: (res.req as any)?.user?.id, agencyId: (res.req as any)?.user?.agencyId, tenantId: (res.req as any)?.user?.tenantId, agencyIsSystem: (res.req as any)?.user?.agencyIsSystem, roleId: (res.req as any)?.user?.roleId, roleSource: (res.req as any)?.user?.roleSource, role: (res.req as any)?.user?.role },
     );
     res.setHeader('Content-Type', mimeType);
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);

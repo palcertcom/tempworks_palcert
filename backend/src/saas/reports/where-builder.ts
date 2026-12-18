@@ -14,6 +14,10 @@
  * so a row whose stored tenant is NULL counts when its OWNER is in the tenant,
  * as in the legacy engine. The owner term is part of the same term: the
  * stored-column comparison is never relaxed without it.
+ *
+ * Doc 105 PR-03 (a): with `ctx.agencyScope` set, the agency term follows that
+ * scope (list parity, decided by the report engine per source and caller)
+ * instead of `agencyIds`; see `AgencyScope`.
  * Identifiers are quoted via `colRef`. Values are positional parameters.
  * Operators are an allow-listed enum.
  */
@@ -48,7 +52,27 @@ export interface BuildContext {
    * column alone decides, as before.
    */
   ownerTenantTerm?: (table: string, alias: string) => string;
+  /**
+   * Doc 105 PR-03 (a): the agency restriction of this source for this caller,
+   * as the list pages apply it. When set, it replaces `agencyIds`.
+   */
+  agencyScope?: AgencyScope;
 }
+
+/**
+ * Doc 105 PR-03 (a): the agency restriction of one report.
+ *   - `none`: no agency term (the tenant term still applies).
+ *   - `deny`: no row (e.g. an agency-bound role without an agency).
+ *   - `agency`: `<primary>.<agencyColumn> = <agencyId>`; with
+ *     `employeeViewGrants`, also the employees granted to that agency with
+ *     `canView` (`employee_agency_access`), as the employees list does.
+ * A scope on a source without an agency column is refused (fail closed),
+ * except `none`.
+ */
+export type AgencyScope =
+  | { kind: 'none' }
+  | { kind: 'deny' }
+  | { kind: 'agency'; agencyId: string; employeeViewGrants?: boolean };
 
 /**
  * Doc 105 PR-02 (a): `<stamp> = <param>`, or, for a row whose stored tenant
@@ -97,7 +121,25 @@ export function buildTenantSafeWhere(
     : `${tenantRef} = $${params.length}`);
 
   // 2. Agency-scope filter.
-  if (src.agencyColumn && ctx.agencyIds && ctx.agencyIds.length > 0) {
+  if (ctx.agencyScope) {
+    const scope = ctx.agencyScope;
+    if (scope.kind === 'deny') {
+      parts.push('FALSE');
+    } else if (scope.kind === 'agency') {
+      if (!src.agencyColumn) throw new Error(`Source "${src.key}" has no agencyColumn for an agency scope`);
+      if (scope.employeeViewGrants && src.primaryTable !== 'employees') {
+        throw new Error(`Source "${src.key}": employee view grants apply to the employees table only`);
+      }
+      params.push(assertUuid(scope.agencyId, 'BuildContext.agencyScope.agencyId'));
+      const p = `$${params.length}`;
+      const own = `${colRef(src.primaryAlias, src.agencyColumn)} = ${p}`;
+      parts.push(scope.employeeViewGrants
+        ? `(${own} OR ${colRef(src.primaryAlias, 'id')} IN (SELECT "g"."employeeId" FROM "employee_agency_access" "g" WHERE "g"."agencyId" = ${p} AND "g"."canView" = true))`
+        : own);
+    } else if (scope.kind !== 'none') {
+      throw new Error('unknown agency scope');
+    }
+  } else if (src.agencyColumn && ctx.agencyIds && ctx.agencyIds.length > 0) {
     const placeholders: string[] = [];
     for (const a of ctx.agencyIds) {
       params.push(assertUuid(a, 'BuildContext.agencyIds[]'));

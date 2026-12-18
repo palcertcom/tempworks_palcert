@@ -12,7 +12,10 @@
 // was decided next ("Fix PR-02 only", 2026-12-18, option (a)): its two probes
 // became D105-PR02-NULL-STAMPED-ROW-01 and -JOINED-ROW-01, and
 // D105-PR02-NEVER-WIDER-01 checks that the attribution adds no row the legacy
-// engine would not return.
+// engine would not return. PR-03 was decided next ("Implement PR-03 (a)",
+// 2026-12-18, list parity): its two probes became D105-PR03-AGENCY-SCOPE-01
+// (the rule, in-process) and D105-PR03-LIST-PARITY-01 (the report against the
+// list endpoints over HTTP, for the same users).
 //
 // The engines run in-process, as in tests 75 and 76: the suite's server
 // refuses the safe-runtime flag (lib/server.mjs). Synthetic data only.
@@ -20,14 +23,14 @@ import { after, before } from 'node:test';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { secTest, decisionProbe, violation, need } from '../lib/harness.mjs';
-import { ids } from '../lib/http.mjs';
+import { ids, api, tokenFor, listOf } from '../lib/http.mjs';
 import { q, closeDb } from '../lib/db.mjs';
-import { employee, document, docTypes, cloneRow, p2id } from '../lib/phase2.mjs';
+import { employee, applicant, document, docTypes, cloneRow, p2id } from '../lib/phase2.mjs';
 import { DIST_DIR, backendRequire, readEnvFile, dbUrl } from '../lib/paths.mjs';
 import { APPROVED_DATABASES } from '../lib/safety.mjs';
 
 const MARK = 'Rps105par';
-const S = { emp: [], doc: [], agency: [], grant: [] };
+const S = { emp: [], doc: [], agency: [], grant: [], app: [], vehicle: [] };
 const M = {};
 let pool, prisma;
 
@@ -45,6 +48,16 @@ before(async () => {
   const grantId = p2id('RPS105-GRANT');
   await q(`INSERT INTO employee_agency_access (id, "employeeId", "agencyId", "canView", "canEdit") VALUES ($1, $2, $3, true, false) ON CONFLICT (id) DO NOTHING`, [grantId, p2id('RPS105-GRANTED'), ids.AG_A2]);
   S.grant.push(grantId);
+  // PR-03 (a): a grant with canView = false (PA1 to A2) and a canView grant of a
+  // tenant-B employee (PB1 to A2) must not widen a report of agency A2.
+  for (const [label, emp, canView] of [['RPS105-GRANT-NOVIEW', 'RPS105-A1', false], ['RPS105-GRANT-B', 'RPS105-B1', true]]) {
+    await q(`INSERT INTO employee_agency_access (id, "employeeId", "agencyId", "canView", "canEdit") VALUES ($1, $2, $3, $4, false) ON CONFLICT (id) DO NOTHING`, [p2id(label), p2id(emp), ids.AG_A2, canView]);
+    S.grant.push(p2id(label));
+  }
+  // PR-03 (a): one applicant of each tenant-A agency, and a vehicle of agency A1.
+  S.app.push(await applicant('RPS105-QA1', { tenant: 'A', agency: 'AG_A1', tier: 'LEAD', firstName: 'QA1', lastName: MARK }));
+  S.app.push(await applicant('RPS105-QA2', { tenant: 'A', agency: 'AG_A2', tier: 'CANDIDATE', firstName: 'QA2', lastName: MARK }));
+  S.vehicle.push(await cloneRow('vehicles', ids.VH_C_A, { id: p2id('RPS105-VH-A1'), registrationNumber: 'RPS105-VH-A1', vin: null, agencyId: ids.AG_A1, updatedAt: new Date() }));
   // A document of employee A1 whose stored tenantId is NULL (owner in tenant A).
   const t = await docTypes();
   S.doc.push(await document('RPS105-DOC-NULL', { tenant: 'A', ownerId: p2id('RPS105-A1'), typeId: t.X, extra: { tenantId: null, name: `${MARK} null-stamped document` } }));
@@ -83,6 +96,8 @@ after(async () => {
     await q('DELETE FROM employee_agency_access WHERE id = ANY($1::text[])', [S.grant]);
     await q('DELETE FROM documents WHERE id = ANY($1::text[])', [S.doc]);
     await q('DELETE FROM employees WHERE id = ANY($1::text[])', [S.emp]);
+    await q('DELETE FROM applicants WHERE id = ANY($1::text[])', [S.app]);
+    await q('DELETE FROM vehicles WHERE id = ANY($1::text[])', [S.vehicle]);
     await q('DELETE FROM agencies WHERE id = ANY($1::text[])', [S.agency]);
   } finally {
     await prisma?.$disconnect().catch(() => {});
@@ -93,9 +108,10 @@ after(async () => {
 
 const FLAGS = (on) => ({ tenantSafeReportsEnabled: () => on, tenantContextRequiredForSafeReports: () => true });
 const TENANT_A = () => ({ id: ids.T_A, slug: 'tenant-a', name: 'Tenant A', status: 'ACTIVE', region: 'eu' });
-const CALLER = { id: ids.U_A_SYSADMIN, tenantId: ids.T_A };
-/** The UserContext the auth bridge attaches (auth-bridge.interceptor.ts): agencyIds = [the user's agency]. */
-const userOf = (id, agencyId) => ({ id, email: '', membershipId: undefined, permissions: [], agencyIds: agencyId ? [agencyId] : [], platformAdmin: false });
+// The default caller: a tenant-A user without an agency (no agency restriction),
+// with the role name JwtStrategy attaches (doc 105 PR-03 (a): a caller without
+// one fails closed on the agencies source).
+const CALLER = { id: ids.U_A_SYSADMIN, tenantId: ids.T_A, role: 'System Admin' };
 
 /** Run one report in one engine. `user` is the safe runtime's UserContext (none: no agency restriction). */
 async function run(report, { safe, user, caller = CALLER, limit = 1000 } = {}) {
@@ -204,29 +220,88 @@ secTest('D105-PR02-BUILDER-NEVER-WIDER-01', { area: 'reports', sec: ['DOC105-PR-
   violation('DOCUMENTS_EXACT', sameJson(docs, [`${MARK} null-stamped document`, `${MARK} null-stamped document of a null-stamped employee`]), `documents: ${JSON.stringify(docs)}`);
 });
 
-decisionProbe('D105-PARITY-AGENCY-SCOPE', {
-  area: 'reports', decision: 'DOC105-PR-03', sec: ['DOC105-PARITY', 'BD-05'],
-  title: 'employees source for a user of agency A2 (the auth bridge sets agencyIds = [A2]); A1 employee PGRANT is granted to A2 with canView',
-  alternatives: {
-    'tenant-wide': 'every employee of the tenant (legacy reports: no agency restriction)',
-    'own-agency': 'only employees of agency A2 (safe runtime: agencyColumn IN agencyIds)',
-    'list-parity': 'agency A2 plus the canView grants, as the employees list (employees.service listWhere)',
-  },
-}, async () => ({
-  legacy: names(await run(EMPLOYEES, { safe: false })),
-  safeWithAgencyA2: names(await run(EMPLOYEES, { safe: true, user: userOf(ids.U_A_AGENCY_RO, ids.AG_A2) })),
-  safeWithAgencyA1: names(await run(EMPLOYEES, { safe: true, user: userOf(ids.U_A_HR, ids.AG_A1) })),
-  safeWithoutUserContext: names(await run(EMPLOYEES, { safe: true })),
-}));
+// PR-03 (a): the report callers as JwtStrategy builds them (role = the role
+// name in the selected tenant; agencyIsSystem = platform authority).
+const CALLERS = {
+  HR_A1: { id: ids.U_A_HR, tenantId: ids.T_A, agencyId: ids.AG_A1, role: 'HR Manager', agencyIsSystem: false },
+  RO_A2: { id: ids.U_A_AGENCY_RO, tenantId: ids.T_A, agencyId: ids.AG_A2, role: 'Read Only', agencyIsSystem: false },
+  AM_A2: { id: ids.U_A_AGENCY, tenantId: ids.T_A, agencyId: ids.AG_A2, role: 'Agency Manager', agencyIsSystem: false },
+  AM_NOAGENCY: { id: ids.U_A_AGENCY, tenantId: ids.T_A, agencyId: null, role: 'Agency Manager', agencyIsSystem: false },
+  NOAGENCY: { id: ids.U_A_SYSADMIN, tenantId: ids.T_A, agencyId: null, role: 'HR Manager', agencyIsSystem: false },
+  PLATFORM: { id: ids.U_PLATFORM, tenantId: ids.T_A, agencyId: ids.AG_A1, role: 'System Admin', agencyIsSystem: true },
+};
+const APPLICANTS = { dataSource: 'applicants', columns: [{ columnName: 'id' }, { columnName: 'firstName' }], filters: byMark('lastName'), sorting: [] };
+const ALL = (dataSource) => ({ dataSource, columns: [{ columnName: 'id' }], filters: [], sorting: [] });
+const idSet = (r) => (r.out ? r.out.rows.map((x) => x.id).sort() : r.err);
 
-decisionProbe('D105-PARITY-AGENCIES-SOURCE-AGENCY-SCOPE', {
-  area: 'reports', decision: 'DOC105-PR-03', sec: ['DOC105-PARITY', 'BD-05'],
-  title: 'agencies source for a user of agency A1 (agencyColumn ag.id)',
-  alternatives: { 'tenant-wide': 'every live agency of the tenant (legacy; the agencies list for tenant-level roles)', 'own-agency': 'agency A1 only (safe)' },
-}, async () => {
-  const report = { dataSource: 'agencies', columns: [{ columnName: 'name' }], filters: [], sorting: [] };
-  const n = (r) => (r.out ? r.out.total : r.err);
-  return { legacy: n(await run(report, { safe: false })), safeWithAgencyA1: n(await run(report, { safe: true, user: userOf(ids.U_A_HR, ids.AG_A1) })) };
+secTest('D105-PR03-AGENCY-SCOPE-01', { area: 'reports', sec: ['DOC105-PR-03', 'BD-05'], title: 'safe runtime agency scope is list parity: employees = own agency + canView grants; applicants = own agency; agencies = tenant-wide for tenant-level roles, own agency for agency-bound roles (none without an agency); vehicles = tenant-wide; platform users and users without an agency are not restricted (doc 105 PR-03 (a))' }, async () => {
+  const emp = async (c) => names(await run(EMPLOYEES, { safe: true, caller: c }));
+  const legacyEmp = names(await run(EMPLOYEES, { safe: false }));
+  need(sameJson(legacyEmp, ['PA1', 'PA2', 'PGRANT', 'PNULL']), `legacy employees: ${JSON.stringify(legacyEmp)}`);
+  violation('EMPLOYEES_OWN_AGENCY_A1', sameJson(await emp(CALLERS.HR_A1), ['PA1', 'PGRANT', 'PNULL']), `HR A1: ${JSON.stringify(await emp(CALLERS.HR_A1))}`);
+  // A2: own agency plus PGRANT (canView). Not PA1 (canView = false), not PB1 (tenant B).
+  violation('EMPLOYEES_OWN_AGENCY_PLUS_GRANTS_A2', sameJson(await emp(CALLERS.RO_A2), ['PA2', 'PGRANT']), `Read Only A2: ${JSON.stringify(await emp(CALLERS.RO_A2))}`);
+  for (const k of ['PLATFORM', 'NOAGENCY']) violation('EMPLOYEES_UNRESTRICTED', sameJson(await emp(CALLERS[k]), legacyEmp), `${k}: ${JSON.stringify(await emp(CALLERS[k]))}`);
+
+  // A joined employee source follows its primary table.
+  const joined = async (first) => (await run(DOCS_OF(first), { safe: true, caller: CALLERS.RO_A2 })).out?.rows.length ?? -1;
+  violation('JOINED_SOURCE_SCOPED', (await joined('PA1')) === 0 && (await joined('PGRANT')) > 0, `employees_documents for A2: PA1 ${await joined('PA1')} rows, PGRANT ${await joined('PGRANT')} rows`);
+
+  const app = async (c) => names(await run(APPLICANTS, { safe: true, caller: c }));
+  violation('APPLICANTS_OWN_AGENCY', sameJson(await app(CALLERS.HR_A1), ['QA1']) && sameJson(await app(CALLERS.RO_A2), ['QA2']), `A1: ${JSON.stringify(await app(CALLERS.HR_A1))}, A2: ${JSON.stringify(await app(CALLERS.RO_A2))}`);
+  violation('APPLICANTS_UNRESTRICTED', sameJson(await app(CALLERS.PLATFORM), ['QA1', 'QA2']) && sameJson(await app(CALLERS.NOAGENCY), ['QA1', 'QA2']), `platform: ${JSON.stringify(await app(CALLERS.PLATFORM))}`);
+
+  const legacyAgencies = idSet(await run(ALL('agencies'), { safe: false }));
+  need(Array.isArray(legacyAgencies) && legacyAgencies.length >= 3, `legacy agencies: ${JSON.stringify(legacyAgencies)}`);
+  const ag = async (c) => idSet(await run(ALL('agencies'), { safe: true, caller: c }));
+  for (const k of ['HR_A1', 'RO_A2', 'PLATFORM']) violation('AGENCIES_TENANT_WIDE', sameJson(await ag(CALLERS[k]), legacyAgencies), `${k}: ${JSON.stringify(await ag(CALLERS[k]))}`);
+  violation('AGENCIES_AGENCY_BOUND_OWN', sameJson(await ag(CALLERS.AM_A2), [ids.AG_A2]), `Agency Manager A2: ${JSON.stringify(await ag(CALLERS.AM_A2))}`);
+  violation('AGENCIES_AGENCY_BOUND_NONE', sameJson(await ag(CALLERS.AM_NOAGENCY), []), `Agency Manager without agency: ${JSON.stringify(await ag(CALLERS.AM_NOAGENCY))}`);
+  // A caller without a role name (none in the selected tenant, or a path that
+  // does not pass it) fails closed to its own agency.
+  const noRole = await ag({ ...CALLERS.HR_A1, role: undefined });
+  violation('AGENCIES_NO_ROLE_FAILS_CLOSED', sameJson(noRole, [ids.AG_A1]), `HR A1 without role: ${JSON.stringify(noRole)}`);
+
+  const legacyVehicles = idSet(await run(ALL('vehicles'), { safe: false }));
+  need(Array.isArray(legacyVehicles) && legacyVehicles.includes(p2id('RPS105-VH-A1')), `legacy vehicles: ${JSON.stringify(legacyVehicles)}`);
+  const vh = idSet(await run(ALL('vehicles'), { safe: true, caller: CALLERS.RO_A2 }));
+  violation('VEHICLES_TENANT_WIDE', sameJson(vh, legacyVehicles), `Read Only A2: ${JSON.stringify(vh)}, legacy: ${JSON.stringify(legacyVehicles)}`);
+});
+
+secTest('D105-PR03-LIST-PARITY-01', { area: 'reports', sec: ['DOC105-PR-03', 'BD-05'], title: 'for the same users, the safe runtime report returns exactly the rows of the employees, applicants, agencies and vehicles list endpoints (restricted to the rows of tenant A the legacy report returns): never a row the list hides, never fewer (doc 105 PR-03 (a))' }, async (ctx) => {
+  const LISTS = [
+    { key: 'employees', path: (p) => `/employees?search=${MARK}&limit=100${p}`, report: EMPLOYEES },
+    { key: 'applicants', path: (p) => `/applicants?search=${MARK}&limit=100${p}`, report: APPLICANTS },
+    { key: 'agencies', path: (p) => `/agencies?limit=100${p}`, report: ALL('agencies') },
+    { key: 'vehicles', path: (p) => `/vehicles?limit=200${p}`, report: ALL('vehicles') },
+  ];
+  const USERS = [['U_A_HR', 'HR_A1'], ['U_A_AGENCY_RO', 'RO_A2'], ['U_A_AGENCY', 'AM_A2'], ['U_PLATFORM', 'PLATFORM']];
+  let compared = 0;
+  const skipped = [];
+  for (const l of LISTS) {
+    // The rows of tenant A, as the legacy engine attributes them, without
+    // an agency restriction. Tenant attribution is PR-02's subject; the
+    // comparison here is about the agency restriction only.
+    const universe = idSet(await run(l.report, { safe: false }));
+    need(Array.isArray(universe), `${l.key} legacy: ${JSON.stringify(universe)}`);
+    for (const [label, callerKey] of USERS) {
+      // The vehicles list follows the SELECTED tenant, not ?tenantId=, and the
+      // fixture platform user has no tenant-A membership to switch to: that
+      // pair is a tenant-selection matter, not an agency restriction. The
+      // platform user's agency scope is compared on the three other lists.
+      if (label === 'U_PLATFORM' && l.key === 'vehicles') { skipped.push('vehicles/U_PLATFORM:selected-tenant'); continue; }
+      const token = await tokenFor(label);
+      const res = await api('GET', l.path(label === 'U_PLATFORM' ? `&tenantId=${ids.T_A}` : ''), { token });
+      if (res.status === 401 || res.status === 403) { skipped.push(`${l.key}/${label}:${res.status}`); continue; }
+      need(res.status === 200, `${l.key} list for ${label}: HTTP ${res.status}`);
+      const list = listOf(res).map((x) => x.id).filter((id) => universe.includes(id)).sort();
+      const report = idSet(await run(l.report, { safe: true, caller: CALLERS[callerKey] }));
+      violation('REPORT_EQUALS_LIST', sameJson(report, list), `${l.key} for ${label}: report ${JSON.stringify(report)}, list ${JSON.stringify(list)}`);
+      compared += 1;
+    }
+  }
+  need(compared >= 10, `only ${compared} list/report pairs compared (skipped ${skipped.join(', ')})`);
+  ctx.note(`compared ${compared} list/report pairs; skipped (403 = the list refuses the user): ${skipped.join(', ') || 'none'}`);
 });
 
 secTest('D105-PR04-UNKNOWN-COLUMN-01', { area: 'reports', sec: ['DOC105-PR-04'], title: 'safe runtime: a stored agencies report with contactPerson runs and returns the same values as the legacy engine; a stored column the source does not know is refused with 400 REPORT.COLUMN_UNKNOWN, not a 500 (doc 105 PR-04 (a))' }, async () => {

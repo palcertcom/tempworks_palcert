@@ -81,6 +81,8 @@ export interface ReportCaller {
   /** Phase 7A-RBAC (B6): the role held in the selected tenant (JwtStrategy). */
   roleId?: string | null;
   roleSource?: string;
+  /** Doc 105 PR-03 (a): the role name in the selected tenant (JwtStrategy `role`), for the agency scope of the safe runtime. */
+  role?: string | null;
 }
 
 /** The tenant a report runs for: null = platform (unscoped); throws when a tenant caller has none. */

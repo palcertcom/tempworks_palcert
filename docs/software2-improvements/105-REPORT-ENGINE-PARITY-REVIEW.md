@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Review for product-owner decision. **PR-01, PR-04 and PR-05 approved 2026-12-17 ("Fix PR-01 PR-04 PR-05", option (a) each) and implemented (§8). PR-02 approved 2026-12-18 ("Fix PR-02 only", option (a)) and implemented (§9).** PR-03 and PR-06 … PR-08 remain open. The flag `TENANT_SAFE_REPORTS_ENABLED` stays off. |
+| Status | Review for product-owner decision. **PR-01, PR-04 and PR-05 approved 2026-12-17 ("Fix PR-01 PR-04 PR-05", option (a) each) and implemented (§8). PR-02 approved 2026-12-18 ("Fix PR-02 only", option (a)) and implemented (§9). PR-03 approved 2026-12-18 ("Implement PR-03 (a)", list parity) and implemented (§10).** PR-06 … PR-08 remain open. The flag `TENANT_SAFE_REPORTS_ENABLED` stays off. |
 | Requested | "Start parity review", 2026-12-17: the review recommended by `104` §17.5 before the safe runtime is enabled anywhere. |
 | Code reviewed at | `4738f2e` (doc 104 RP-D8) |
 | Database policy | A review only. It reads code and runs both engines on the synthetic fixture. No schema, migration, stored report or production data is touched (DB-01 … DB-07). The options in §5 are all application code. Where an option would need data changes (the BD-09 backfill), it is marked as excluded by the additive-only policy. |
@@ -193,7 +193,7 @@ All options are application code. None touches the database.
 |---|---|---|
 | PR-01 | (a) set `softDelete: true` on the safe `agencies` source; (b) keep | **(a)**: it matches legacy and the joined source. **Approved and implemented (§8).** |
 | PR-02 | (a) the safe runtime attributes NULL stamps to the owner, as legacy does. The first term becomes `(<primary>.tenantId = $1 OR <primary>.tenantId IS NULL)`; the existing consistency term `TENANT_EXPR(...) = $1` (already in every safe query) then admits a NULL-stamped row only if its owner is in the tenant. Joins get the same treatment. Never wider than legacy. (b) Keep stamp-only and accept that these rows are hidden, perhaps with a count of hidden rows like the F-4 orphan summary. (c) Keep the flag off until BD-09 is settled operationally. A backfill is not an option for a release (DB-02, DB-05). | **(a)**: the additive-only policy keeps these rows NULL, and (a) reproduces the attribution BD-09 already records. **Approved and implemented (§9)**, with the owner condition in the builder's own term as well (§9.1). |
-| PR-03 | (a) **list parity**: platform users get no agency restriction. Employees: own agency plus `canView` grants. Applicants: own agency. Agencies: tenant-wide for tenant-level roles, own agency for agency-bound roles. Vehicles: tenant-wide. (b) **Tenant-wide** for every report user (legacy behaviour, wider than the lists). (c) **Own agency only** (safe today). | A product decision, tied to BD-05. (a) is the only option where a report never shows a row the same user cannot open in the corresponding list. It would also narrow reports compared with today's legacy engine, so users would notice. |
+| PR-03 | (a) **list parity**: platform users get no agency restriction. Employees: own agency plus `canView` grants. Applicants: own agency. Agencies: tenant-wide for tenant-level roles, own agency for agency-bound roles. Vehicles: tenant-wide. (b) **Tenant-wide** for every report user (legacy behaviour, wider than the lists). (c) **Own agency only** (safe today). | A product decision, tied to BD-05. (a) is the only option where a report never shows a row the same user cannot open in the corresponding list. It would also narrow reports compared with today's legacy engine, so users would notice. **Decided: (a), implemented (§10).** |
 | PR-04 | (a) add `contactPerson` to the safe `agencies` source, and make an unknown column a 400 `REPORT.COLUMN_UNKNOWN` instead of a 500; (b) skip unknown columns silently, as legacy does; (c) keep the 500 | **(a)**: no stored report silently loses a column, and the one real case (`contactPerson`) works. **Approved and implemented (§8).** |
 | PR-05 | (a) the safe runtime returns the stored `displayName` when there is one, else the registry label; (b) keep registry labels | **(a)**. **Approved and implemented (§8).** |
 | PR-06 | (a) align the safe types to the legacy ones in the response; (b) keep; (c) align legacy to safe | **(a)** or (b): no visible effect today |
@@ -345,8 +345,86 @@ Several controls also fail other tests: each such failure is listed in the evide
 
 ### 9.4 What remains
 
-- PR-03 (agency restriction) is open, a product decision tied to BD-05.
+- PR-03 (agency restriction) is open, a product decision tied to BD-05. *(Decided and implemented afterwards: §10.)*
 - PR-06 … PR-08 are open (low).
 - How many NULL-stamped rows production has (§6) still needs a separate authorization.
 - **The flag stays off.**
+
+## 10. Implementation of PR-03
+
+The product owner chose option (a), **list parity**, on 2026-12-18 ("Implement PR-03 (a)"). A report on the tenant-safe runtime shows a user exactly the rows of the corresponding list page, as far as the agency restriction goes. Application code only. The legacy engine, the database, stored reports and the flag defaults are unchanged. With the flag off, nothing a user sees changes. PR-06 … PR-08 were not part of this decision.
+
+### 10.1 The rule
+
+The rule applies to the 13 READY sources with an agency column.
+
+| Primary table (sources) | Non-platform user of agency X | List it mirrors |
+|---|---|---|
+| `employees` (`employees` and the six joined employee sources) | Agency X, plus employees granted to X in `employee_agency_access` with `canView = true` | `employees.service` `listWhere` |
+| `applicants` (`applicants` and three joined sources) | Agency X | `applicants.service` `findAll` |
+| `agencies` | Agency-bound roles (Agency Manager, Agency User): agency X, or nothing without an agency. Other roles: every agency of the tenant | `agencies.service` `findAll` |
+| `vehicles` | No agency restriction | `vehicles.service` `listVehicles` |
+
+These callers get no agency restriction, as in the lists:
+- Platform users (`agencyIsSystem === true`, platform authority).
+- Users without an agency.
+
+The tenant term (PR-02 included) always applies; the rule decides the agency term only. Sources without an agency column (documents, compliance, finance, attendance, workflows, …) have no agency restriction in either engine, as before.
+
+**Two deliberate differences from the lists, both narrower.**
+- On the `agencies` source, a caller **without a role name** is treated as agency-bound: own agency, or nothing. The agencies list would treat it as a tenant-level role. Every real report user has a role, since `reports:read` comes from one. A code path that forgot to pass the role therefore sees less, never more.
+- A future source with an agency column whose primary table is not in the table above is restricted to the caller's own agency (fail closed).
+
+### 10.2 Changes
+
+| File | Change |
+|---|---|
+| `reports/report-agency-scope.ts` (new) | `reportAgencyScope(def, caller)` returns the rule of §10.1 for one source and caller. `isAgencyBoundRole` is the agencies list's role test. |
+| `saas/reports/where-builder.ts` | `BuildContext.agencyScope` (`none` / `deny` / `agency`, optionally with `employeeViewGrants`). When set, it replaces `agencyIds`. `deny` adds `FALSE`. `agency` adds `<primary>.<agencyColumn> = $n`. With grants it adds `(<own> OR <primary>.id IN (SELECT "employeeId" FROM "employee_agency_access" WHERE "agencyId" = $n AND "canView" = true))`. The agency id is a parameter and must be a UUID. A scope on a source without an agency column, or grants off the `employees` table, is refused. |
+| `reports/reports.service.ts` (`executeReportTenantSafe`) | The context gets `agencyScope = reportAgencyScope(m.def, caller)` instead of `UserContext.agencyIds`. The scope now comes from the authenticated caller, as in the lists, whether or not `MULTI_TENANT_ENABLED` attaches a `UserContext`. Before, a request without one had no agency restriction at all. |
+| `reports/report-tenant-scope.ts`, `reports/reports.controller.ts` | `ReportCaller.role` (the role name in the selected tenant, from JwtStrategy). It is passed by the three executing routes: preview, run and export. The legacy engine does not read it. |
+
+`TenantSafeReportsService`, the dormant second entry point, still uses `UserContext.agencyIds` and is unchanged.
+
+### 10.3 Tests
+
+Test 77 plants, in addition to §2 and §9.2:
+- A `canView = false` grant of `PA1` to agency A2.
+- A `canView` grant of the tenant-B employee `PB1` to agency A2.
+- Applicants `QA1` (agency A1) and `QA2` (agency A2).
+- A vehicle of agency A1.
+
+The two PR-03 probes became security tests:
+
+| Test | Checks |
+|---|---|
+| `D105-PR03-AGENCY-SCOPE-01` | The rule, in-process, for each caller kind. Employees: A1 user `PA1, PGRANT, PNULL`; A2 user `PA2, PGRANT` (not `PA1`: no `canView`; not `PB1`: tenant B); platform user and user without an agency see everything legacy does. A joined employee source follows its primary table. Applicants: own agency, unrestricted for the platform user and the user without an agency. Agencies: tenant-wide for HR Manager, Read Only and the platform user; Agency Manager of A2 only A2, without an agency nothing; a caller without a role only its own agency. Vehicles: tenant-wide for an A2 user. |
+| `D105-PR03-LIST-PARITY-01` | Over HTTP, for HR Manager (A1), Read Only (A2), Agency Manager (A2) and the platform user: the employees, applicants, agencies and vehicles list endpoints against the safe report for the same user. Both sides are limited to the rows of tenant A the legacy report returns, because tenant attribution is PR-02's subject. **12 pairs compared, all equal.** Skipped: three pairs where the list answers 403 for that user, and the platform user's vehicles, whose list follows the selected tenant (the fixture platform user has no tenant-A membership). Each skip is named in the test's note. |
+
+`saas:validate` has five new unit checks of the agency term (`reports-scaffolding`, now 28).
+
+Run on a fresh fixture (`evidence/report-parity/engine-differential-after-pr03-result.txt`): 10 PASS, 1 OBSERVED (the open PR-06 probe). The manifest stays at 900 tests: two probes became tests. Tests 75 (9/9), 76 (2/2) and 28 (18/18) pass unchanged.
+
+### 10.4 Negative controls
+
+`evidence/report-parity/pr03-negative-controls-result.txt`:
+
+| Control | Mutation | Expected catcher |
+|---|---|---|
+| NC-93 | No agency scope at all (every report tenant-wide, as legacy) | Rule and list-parity tests |
+| NC-94 | Employee view grants ignored (own agency only, the safe runtime before) | Rule and list-parity tests |
+| NC-95 | `canView` not checked | Rule test |
+| NC-96 | Agency-bound roles treated as tenant-level on `agencies` | Rule test |
+| NC-97 | Vehicles restricted to the own agency (before) | Rule and list-parity tests |
+| NC-98 | Platform authority ignored | Rule and list-parity tests |
+| NC-99 | Agency-bound role without an agency gets no restriction | Rule test |
+| NC-100 | A caller without a role treated as tenant-level | Rule test |
+
+All eight are CAUGHT by their expected tests. The HTTP list-parity test also catches NC-95 (agency A2's employees report then includes `PA1`) and NC-96 (Agency Manager's agencies report then lists every agency). NC-83 … NC-92 were rerun on the changed test file and are still CAUGHT. The unmutated build is green, and the authoritative build is unchanged.
+
+### 10.5 What remains
+
+- PR-06 … PR-08 are open (low).
+- The production counts of §6 (NULL-stamped rows; users with an agency and `reports:read`, by role) still need a separate authorization.
+- **The flag stays off.** Enabling it is a separate decision. All three findings that change which rows a user sees (PR-01 … PR-03) are now decided and implemented.
 
