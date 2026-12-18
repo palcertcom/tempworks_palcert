@@ -890,4 +890,4 @@ Nothing, unless another request writes while a report runs. When it does:
 ### 18.5 What remains
 
 - No open decision in §10.
-- **The safe runtime's flag stays off** until the parity review of both engines (§17.5). *The review is `105`; PR-01, PR-04 and PR-05 are implemented (§8 there), PR-02 and PR-03 as well (§9 and §10 there, 2026-12-18); PR-06 … PR-08 are open.*
+- **The safe runtime's flag stays off** until the parity review of both engines (§17.5). *The review is `105`; PR-01, PR-04 and PR-05 are implemented (§8 there), PR-02 and PR-03 as well (§9 and §10 there, 2026-12-18), and PR-06 and PR-07 (§11 there, 2026-12-18); PR-08 is recorded only. Every parity finding is decided.*

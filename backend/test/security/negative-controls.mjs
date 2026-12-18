@@ -930,6 +930,46 @@ export const CONTROLS = [
     files: ['77-doc105-engine-parity.test.mjs'],
     expect: ['D105-PR03-AGENCY-SCOPE-01'],
   },
+  {
+    id: 'NC-101', priority: 'safe runtime: response column types',
+    gate: "the response metadata carries the legacy column types (doc 105 PR-06)",
+    mutation: "the adapter returns the safe registry's internal type (uuid, decimal)",
+    edits: [{ file: 'reports/reports.service.js', find: 'type: (0, report_column_type_1.responseColumnType)(c.type, legacyFields[c.key]?.type),', replace: 'type: c.type,' }],
+    files: ['77-doc105-engine-parity.test.mjs'],
+    expect: ['D105-PR06-COLUMN-TYPES-01'],
+  },
+  {
+    id: 'NC-102', priority: 'safe runtime: response column types',
+    gate: "responseColumnType maps to the legacy type (doc 105 PR-06)",
+    mutation: "responseColumnType returns the internal type unchanged",
+    edits: [{ file: 'reports/report-column-type.js', find: "    if (typeof legacyType === 'string' && legacyType)\n        return legacyType;\n", replace: '    return safeType;\n' }],
+    files: ['77-doc105-engine-parity.test.mjs'],
+    expect: ['D105-PR06-COLUMN-TYPES-01'],
+  },
+  {
+    id: 'NC-103', priority: 'safe runtime: decimal values',
+    gate: "the safe runtime returns amounts exactly as the database driver gives them, as the legacy engine (doc 105 PR-06)",
+    mutation: "the adapter converts every decimal row value (an object with toFixed) to a JavaScript number",
+    edits: [{ file: 'reports/reports.service.js', find: '            rows,\n            total,\n            primaryTotal,\n', replace: "            rows: rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v && typeof v === 'object' && !(v instanceof Date) && typeof v.toFixed === 'function' ? Number(v) : v]))),\n            total,\n            primaryTotal,\n" }],
+    files: ['77-doc105-engine-parity.test.mjs'],
+    expect: ['D105-PR06-DECIMAL-PRECISION-01', 'D105-PR06-EXPORT-COMPAT-01'],
+  },
+  {
+    id: 'NC-104', priority: 'safe runtime: default order',
+    gate: "employees_documents has no safe-only default sort (doc 105 PR-07)",
+    mutation: "the removed default sort (empLastName ASC) is restored",
+    edits: [{ file: 'saas/reports/runtime/report-sources.js', find: "            docCreatedAt: { alias: 'd', dbCol: 'createdAt', type: 'date', label: 'Doc Created At' },\n        },\n    }),\n    employees_work_permits:", replace: "            docCreatedAt: { alias: 'd', dbCol: 'createdAt', type: 'date', label: 'Doc Created At' },\n        },\n        defaultSort: { field: 'empLastName', direction: 'ASC' },\n    }),\n    employees_work_permits:" }],
+    files: ['77-doc105-engine-parity.test.mjs'],
+    expect: ['D105-PR07-DEFAULT-ORDER-01'],
+  },
+  {
+    id: 'NC-105', priority: 'safe runtime: explicit sort',
+    gate: "a report's own sort keys are applied (doc 105 PR-07, doc 104 RP-D5)",
+    mutation: "the composer ignores the stored sort keys",
+    edits: [{ file: 'saas/reports/runtime/compose-sql.js', find: 'const requested = req.sorts?.length ? req.sorts :', replace: 'const requested = false ? req.sorts :' }],
+    files: ['77-doc105-engine-parity.test.mjs'],
+    expect: ['D105-PR07-DEFAULT-ORDER-01'],
+  },
 ];
 
 const summarize = (res) => {

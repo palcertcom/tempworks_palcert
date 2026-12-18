@@ -19,6 +19,7 @@ import { FeatureFlagsService } from '../saas/feature-flags/feature-flags.service
 import { TENANT_SAFE_SOURCES } from '../saas/reports/runtime/report-sources';
 import { ReportCaller, consistencyTerms, reportTenantOf, tableTenantPredicate } from './report-tenant-scope';
 import { reportAgencyScope } from './report-agency-scope';
+import { responseColumnType } from './report-column-type';
 import { aggregateOf, assertReportShapeValid, groupedOrderTerms, reportShape } from './report-shape';
 import { tServer, ServerLocale } from '../common/i18n/server-translate';
 import { inReportSnapshot } from './report-snapshot';
@@ -1474,8 +1475,15 @@ export class ReportsService {
         storedHeading.set(c.columnName, c.displayName);
       }
     }
+    // Doc 105 PR-06 (a): the response metadata carries the legacy engine's
+    // column type ('string' for an id, 'number' for an amount). Only the label
+    // in `columns[].type` changes; the registry, the SQL and the row values
+    // keep the internal 'uuid' / 'decimal' handling and precision.
+    const legacyFields: Record<string, { type?: string }> = SOURCE_DEFS[report.dataSource as string]?.fields ?? {};
     return {
-      columns: composed.columns.map((c: { key: string; label: string; type: string }) => ({ ...c, label: storedHeading.get(c.key) ?? c.label })),
+      columns: composed.columns.map((c: { key: string; label: string; type: string }) => ({
+        ...c, label: storedHeading.get(c.key) ?? c.label, type: responseColumnType(c.type, legacyFields[c.key]?.type),
+      })),
       rows,
       total,
       primaryTotal,

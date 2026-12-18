@@ -15,14 +15,18 @@
 // engine would not return. PR-03 was decided next ("Implement PR-03 (a)",
 // 2026-12-18, list parity): its two probes became D105-PR03-AGENCY-SCOPE-01
 // (the rule, in-process) and D105-PR03-LIST-PARITY-01 (the report against the
-// list endpoints over HTTP, for the same users).
+// list endpoints over HTTP, for the same users). PR-06 and PR-07 were decided
+// next ("Approve PR-06 option (a)", "Approve PR-07 option (a)", 2026-12-18):
+// the PR-06 probe became D105-PR06-COLUMN-TYPES-01, with a decimal precision
+// test and an export compatibility test; D105-PR07-DEFAULT-ORDER-01 checks the
+// fallback order and explicit sorts. PR-08 is recorded only (doc 105 §11).
 //
 // The engines run in-process, as in tests 75 and 76: the suite's server
 // refuses the safe-runtime flag (lib/server.mjs). Synthetic data only.
 import { after, before } from 'node:test';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { secTest, decisionProbe, violation, need } from '../lib/harness.mjs';
+import { secTest, violation, need } from '../lib/harness.mjs';
 import { ids, api, tokenFor, listOf } from '../lib/http.mjs';
 import { q, closeDb } from '../lib/db.mjs';
 import { employee, applicant, document, docTypes, cloneRow, p2id } from '../lib/phase2.mjs';
@@ -30,7 +34,7 @@ import { DIST_DIR, backendRequire, readEnvFile, dbUrl } from '../lib/paths.mjs';
 import { APPROVED_DATABASES } from '../lib/safety.mjs';
 
 const MARK = 'Rps105par';
-const S = { emp: [], doc: [], agency: [], grant: [], app: [], vehicle: [] };
+const S = { emp: [], doc: [], agency: [], grant: [], app: [], vehicle: [], fin: [] };
 const M = {};
 let pool, prisma;
 
@@ -58,6 +62,17 @@ before(async () => {
   S.app.push(await applicant('RPS105-QA1', { tenant: 'A', agency: 'AG_A1', tier: 'LEAD', firstName: 'QA1', lastName: MARK }));
   S.app.push(await applicant('RPS105-QA2', { tenant: 'A', agency: 'AG_A2', tier: 'CANDIDATE', firstName: 'QA2', lastName: MARK }));
   S.vehicle.push(await cloneRow('vehicles', ids.VH_C_A, { id: p2id('RPS105-VH-A1'), registrationNumber: 'RPS105-VH-A1', vin: null, agencyId: ids.AG_A1, updatedAt: new Date() }));
+  // PR-06 (a): finance records of tenant A with amounts at the edge of their
+  // precision (DECIMAL(10,2)): the largest value, a cent, and an exact cent sum.
+  for (const [label, disbursed, paid, deduction] of [
+    ['RPS105-FIN-MAX', '99999999.99', '0.01', '12345678.91'],
+    ['RPS105-FIN-CENTS', '0.10', '0.20', null],
+  ]) {
+    S.fin.push(await cloneRow('financial_records', ids.FR_C_A, {
+      id: p2id(label), description: MARK, payrollReference: label, companyDisbursedAmount: disbursed,
+      employeeOrAgencyPaidAmount: paid, deductionAmount: deduction, deletedAt: null, updatedAt: new Date(),
+    }));
+  }
   // A document of employee A1 whose stored tenantId is NULL (owner in tenant A).
   const t = await docTypes();
   S.doc.push(await document('RPS105-DOC-NULL', { tenant: 'A', ownerId: p2id('RPS105-A1'), typeId: t.X, extra: { tenantId: null, name: `${MARK} null-stamped document` } }));
@@ -98,6 +113,7 @@ after(async () => {
     await q('DELETE FROM employees WHERE id = ANY($1::text[])', [S.emp]);
     await q('DELETE FROM applicants WHERE id = ANY($1::text[])', [S.app]);
     await q('DELETE FROM vehicles WHERE id = ANY($1::text[])', [S.vehicle]);
+    await q('DELETE FROM financial_records WHERE id = ANY($1::text[])', [S.fin]);
     await q('DELETE FROM agencies WHERE id = ANY($1::text[])', [S.agency]);
   } finally {
     await prisma?.$disconnect().catch(() => {});
@@ -344,19 +360,136 @@ secTest('D105-PR05-COLUMN-HEADINGS-01', { area: 'reports', sec: ['DOC105-PR-05']
   violation('EXPORT_HEADING', cells.includes('Given name (custom)') && !cells.includes('First Name'), `Excel cells without the stored heading: ${JSON.stringify(cells.slice(0, 12))}`);
 });
 
-decisionProbe('D105-PARITY-EMPTY-COLUMNS', {
-  area: 'reports', decision: 'DOC105-PR-06', sec: ['DOC105-PARITY'],
-  title: 'a stored report with no columns: which columns come back, and their types',
-  alternatives: { 'same': 'the same keys and types', 'differ': 'the keys or types differ (types: string/uuid and number/decimal)' },
-}, async () => {
-  const report = { dataSource: 'employees', columns: [], filters: byMark('lastName'), sorting: [] };
-  const l = await run(report, { safe: false });
-  const s = await run(report, { safe: true });
-  const cols = (r) => (r.out ? r.out.columns.map((c) => `${c.key}:${c.type}`) : r.err);
-  const lc = cols(l), sc = cols(s);
-  return {
-    legacyCount: Array.isArray(lc) ? lc.length : lc, safeCount: Array.isArray(sc) ? sc.length : sc,
-    onlyLegacy: Array.isArray(lc) && Array.isArray(sc) ? lc.filter((x) => !sc.includes(x)) : null,
-    onlySafe: Array.isArray(lc) && Array.isArray(sc) ? sc.filter((x) => !lc.includes(x)) : null,
+// Doc 105 PR-06 (a): the response metadata carries the legacy engine's column
+// types; the safe registry keeps 'uuid' and 'decimal' internally.
+secTest('D105-PR06-COLUMN-TYPES-01', { area: 'reports', sec: ['DOC105-PR-06'], title: 'safe runtime: every READY source returns the same column keys and types as the legacy engine (an id is string, an amount is number), also for a report without stored columns; the safe registry still declares uuid and decimal internally (doc 105 PR-06 (a))' }, async (ctx) => {
+  const ready = Object.entries(M.SOURCES).filter(([, m]) => m.status === 'READY' && m.def);
+  need(ready.length >= 20, `READY sources: ${ready.length}`);
+  const cols = (r) => r.out.columns.map((c) => `${c.key}:${c.type}`);
+  let compared = 0, internal = 0;
+  for (const [key, m] of ready) {
+    const fields = Object.keys(m.def.fields);
+    for (const [shape, columns] of [['all fields', fields.map((columnName) => ({ columnName }))], ['no stored columns', []]]) {
+      const report = { dataSource: key, columns, filters: [], sorting: [] };
+      const legacy = await run(report, { safe: false });
+      const safe = await run(report, { safe: true });
+      need(legacy.out, `${key} legacy: ${JSON.stringify(legacy.err)}`);
+      violation('RUNS', !!safe.out, `${key} safe: ${JSON.stringify(safe.err)}`);
+      const lc = cols(legacy), sc = cols(safe);
+      violation('SAME_TYPES', lc.join(',') === sc.join(','), `${key} (${shape}): only legacy ${JSON.stringify(lc.filter((x) => !sc.includes(x)))}, only safe ${JSON.stringify(sc.filter((x) => !lc.includes(x)))}`);
+      violation('NO_INTERNAL_TYPE', !safe.out.columns.some((c) => c.type === 'uuid' || c.type === 'decimal'), `${key} (${shape}): ${sc.filter((x) => /:(uuid|decimal)$/.test(x)).join(',')}`);
+      compared += 1;
+    }
+    internal += Object.values(m.def.fields).filter((f) => f.type === 'uuid' || f.type === 'decimal').length;
+  }
+  // The registry itself is unchanged: the 25 differences of the review are
+  // still declared internally (filters, SQL and values use them).
+  violation('INTERNAL_TYPES_KEPT', M.SOURCES.finance.def.fields.id.type === 'uuid' && M.SOURCES.finance.def.fields.companyDisbursedAmount.type === 'decimal' && internal >= 25,
+    `finance id ${M.SOURCES.finance.def.fields.id.type}, companyDisbursedAmount ${M.SOURCES.finance.def.fields.companyDisbursedAmount.type}, uuid/decimal fields ${internal}`);
+  ctx.note(`compared ${compared} source/shape pairs; uuid/decimal fields still declared in the safe registry: ${internal}`);
+});
+
+// As stored: every saved column has a displayName (the exporters print it).
+const FINANCE = { dataSource: 'finance', columns: [['payrollReference', 'Payroll Reference'], ['id', 'ID'], ['companyDisbursedAmount', 'Company Disbursed'], ['employeeOrAgencyPaidAmount', 'Employee/Agency Paid'], ['deductionAmount', 'Deduction Amount'], ['currency', 'Currency']].map(([columnName, displayName]) => ({ columnName, displayName })),
+  filters: byMark('description'), sorting: [{ columnName: 'payrollReference', direction: 'ASC' }], name: `${MARK} finance` };
+const AMOUNTS = ['companyDisbursedAmount', 'employeeOrAgencyPaidAmount', 'deductionAmount'];
+
+secTest('D105-PR06-DECIMAL-PRECISION-01', { area: 'reports', sec: ['DOC105-PR-06'], title: 'safe runtime: amounts keep their exact stored value and precision (99999999.99, 0.01, 12345678.91, NULL) and the same JavaScript representation as in the legacy engine; ids stay the stored UUID strings; a sum of the returned amounts is exact (doc 105 PR-06 (a))' }, async (ctx) => {
+  const db = await q(`SELECT "payrollReference" ref, id, "companyDisbursedAmount"::text a, "employeeOrAgencyPaidAmount"::text b, "deductionAmount"::text c FROM financial_records WHERE id = ANY($1::text[]) ORDER BY "payrollReference"`, [S.fin]);
+  need(db.length === 2, `fixture finance rows: ${db.length}`);
+  const legacy = await run(FINANCE, { safe: false });
+  const safe = await run(FINANCE, { safe: true });
+  need(legacy.out, `legacy: ${JSON.stringify(legacy.err)}`);
+  violation('RUNS', !!safe.out, `safe: ${JSON.stringify(safe.err)}`);
+  // Exact decimal comparison in whole cents (no floating point): the stored
+  // text is '0.10', the returned Decimal prints '0.1'; both are 10 cents.
+  const cents = (v) => { if (v === null || v === undefined) return null; const t = String(v); const neg = t.startsWith('-'); const [w, f = ''] = t.replace('-', '').split('.'); const c = BigInt(w) * 100n + BigInt((f + '00').slice(0, 2)); return String(neg ? -c : c) + (f.length > 2 && /[1-9]/.test(f.slice(2)) ? '+frac' : ''); };
+  const repr = (v) => (v === null || v === undefined ? null : `${v?.constructor?.name ?? typeof v}:${String(v)}`);
+  const text = (v) => (v === null || v === undefined ? null : String(v));
+  violation('SAME_ROWS', safe.out.rows.length === 2 && legacy.out.rows.length === 2, `rows legacy ${legacy.out.rows.length}, safe ${safe.out.rows.length}`);
+  for (let i = 0; i < 2; i += 1) {
+    const l = legacy.out.rows[i], s = safe.out.rows[i], d = db[i];
+    violation('EXACT_VALUES', cents(s.companyDisbursedAmount) === cents(d.a) && cents(s.employeeOrAgencyPaidAmount) === cents(d.b) && cents(s.deductionAmount) === cents(d.c),
+      `${d.ref}: safe ${text(s.companyDisbursedAmount)}/${text(s.employeeOrAgencyPaidAmount)}/${text(s.deductionAmount)}, stored ${d.a}/${d.b}/${d.c}`);
+    for (const k of AMOUNTS) violation('SAME_REPRESENTATION', repr(l[k]) === repr(s[k]), `${d.ref} ${k}: legacy ${repr(l[k])}, safe ${repr(s[k])}`);
+    violation('ID_UNCHANGED', s.id === d.id && l.id === d.id && typeof s.id === 'string', `${d.ref}: safe id ${JSON.stringify(s.id)}, stored ${d.id}`);
+  }
+  // A calculation on the returned values: summing exact cents from their text
+  // (as a finance consumer would) gives the stored sum, 0.10 + 0.20 = 0.30.
+  ctx.note(`amount representation: legacy ${repr(legacy.out.rows[0]?.companyDisbursedAmount)}, safe ${repr(safe.out.rows[0]?.companyDisbursedAmount)}; id ${typeof safe.out.rows[0]?.id}`);
+  const sumSafe = safe.out.rows.reduce((t, r) => t + BigInt(cents(r.companyDisbursedAmount)) + BigInt(cents(r.employeeOrAgencyPaidAmount)), 0n);
+  const sumDb = (await q(`SELECT (sum("companyDisbursedAmount") + sum("employeeOrAgencyPaidAmount"))::text s FROM financial_records WHERE id = ANY($1::text[])`, [S.fin]))[0].s;
+  violation('EXACT_SUM', `${sumSafe / 100n}.${String(sumSafe % 100n).padStart(2, '0')}` === sumDb, `sum of returned amounts ${sumSafe} cents, stored sum ${sumDb}`);
+});
+
+secTest('D105-PR06-EXPORT-COMPAT-01', { area: 'reports', sec: ['DOC105-PR-06', 'DOC104-RP-D4'], title: 'safe runtime: the Excel, PDF and Word exports of a finance report (ids and amounts) are byte-for-byte the files of the legacy engine at the same instant, and the Excel cells hold the exact stored amounts (doc 105 PR-06 (a))' }, async (ctx) => {
+  // The real export path (executeReport with the format cap, then the
+  // exporter). Loading and access checks are stubbed: this test is about the
+  // file, the access rules have their own tests.
+  const FIXED = Date.UTC(2026, 11, 18, 12, 0, 0);
+  const RealDate = globalThis.Date;
+  class FixedDate extends RealDate {
+    constructor(...a) { if (a.length) super(...a); else super(FIXED); }
+    static now() { return FIXED; }
+  }
+  const exportOf = async (safe, format) => {
+    const svc = new M.ReportsService(prisma, FLAGS(safe));
+    svc.loadReportRaw = async () => FINANCE;
+    svc.assertReportAccessOrThrow = async () => {};
+    svc.assertSourcePermitted = async () => {};
+    const go = () => svc.export('rps105-finance', format, 'en', CALLER);
+    globalThis.Date = FixedDate;
+    try { return safe ? await M.withRequestContext({ requestId: 'rps105', tenant: TENANT_A() }, go) : await go(); } finally { globalThis.Date = RealDate; }
   };
+  const sizes = [];
+  for (const format of ['excel', 'pdf', 'word']) {
+    const l = await exportOf(false, format);
+    const s = await exportOf(true, format);
+    violation('SAME_FILE', Buffer.compare(l.buffer, s.buffer) === 0 && l.mimeType === s.mimeType && l.filename === s.filename,
+      `${format}: legacy ${l.buffer.length} bytes, safe ${s.buffer.length} bytes, filenames ${l.filename} / ${s.filename}`);
+    sizes.push(`${format} ${s.buffer.length} B`);
+    if (format === 'excel') {
+      const ExcelJS = backendRequire('exceljs');
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(s.buffer);
+      const cells = [];
+      wb.eachSheet((ws) => ws.eachRow((row) => row.eachCell((cell) => cells.push(String(cell.value ?? '')))));
+      // The amounts as the exporter prints the returned Decimal ('0.1' for 0.10).
+      const want = ['99999999.99', '0.01', '12345678.91', '0.1', '0.2', ...S.fin];
+      ctx.note(`Excel amount cells: ${JSON.stringify(cells.filter((c) => /^"?[0-9]+\.[0-9]+"?$/.test(c)))}`);
+      violation('EXCEL_EXACT_VALUES', want.every((v) => cells.some((c) => c.includes(v))), `missing in the Excel cells: ${want.filter((v) => !cells.some((c) => c.includes(v))).join(', ')}`);
+    }
+  }
+  ctx.note(`identical exports: ${sizes.join(', ')}`);
+});
+
+// Doc 105 PR-07 (a): no safe-only default sort.
+const EMP_DOCS = (sorting) => ({ dataSource: 'employees_documents', columns: [{ columnName: 'empFirstName' }, { columnName: 'docName' }], filters: byMark('empLastName'), sorting });
+const seq = (r) => (r.out ? r.out.rows.map((x) => `${x.empFirstName}/${x.docName ?? '-'}`) : r.err);
+
+secTest('D105-PR07-DEFAULT-ORDER-01', { area: 'reports', sec: ['DOC105-PR-07', 'DOC104-RP-D5'], title: 'safe runtime, employees_documents: a stored report without sort keys comes back in the legacy order (createdAt DESC, then the row key); a report\'s own sort keys (one or two, ASC or DESC) are applied as in the legacy engine (doc 105 PR-07 (a))' }, async (ctx) => {
+  violation('NO_DEFAULT_SORT', !M.SOURCES.employees_documents.def.defaultSort, `defaultSort ${JSON.stringify(M.SOURCES.employees_documents.def.defaultSort)}`);
+  const shapes = [
+    ['no sort keys', []],
+    ['docName ASC', [{ columnName: 'docName', direction: 'ASC' }]],
+    ['empFirstName DESC', [{ columnName: 'empFirstName', direction: 'DESC' }]],
+    ['empFirstName ASC, docName DESC', [{ columnName: 'empFirstName', direction: 'ASC' }, { columnName: 'docName', direction: 'DESC' }]],
+  ];
+  for (const [what, sorting] of shapes) {
+    const legacy = await run(EMP_DOCS(sorting), { safe: false });
+    const safe = await run(EMP_DOCS(sorting), { safe: true });
+    need(legacy.out, `legacy ${what}: ${JSON.stringify(legacy.err)}`);
+    violation('RUNS', !!safe.out, `safe ${what}: ${JSON.stringify(safe.err)}`);
+    need(legacy.out.rows.length >= 4, `${what}: ${legacy.out.rows.length} rows`);
+    violation('SAME_ORDER', JSON.stringify(seq(legacy)) === JSON.stringify(seq(safe)), `${what}: legacy ${JSON.stringify(seq(legacy))}, safe ${JSON.stringify(seq(safe))}`);
+    if (what === 'empFirstName DESC') {
+      const names = safe.out.rows.map((x) => x.empFirstName);
+      violation('EXPLICIT_SORT_APPLIED', names.every((n, i) => i === 0 || names[i - 1] >= n), `safe ${JSON.stringify(names)}`);
+    }
+  }
+  // The fallback is the legacy one, read from the employees' own createdAt.
+  const created = await q(`SELECT "firstName" n FROM employees WHERE id = ANY($1::text[]) ORDER BY "createdAt" DESC, id DESC`, [S.emp]);
+  const firstSeen = [...new Set(seq(await run(EMP_DOCS([]), { safe: true })).map((x) => x.split('/')[0]))];
+  violation('FALLBACK_IS_CREATED_DESC', JSON.stringify(firstSeen) === JSON.stringify(created.map((r) => r.n).filter((n) => firstSeen.includes(n))), `safe employee order ${JSON.stringify(firstSeen)}, createdAt DESC ${JSON.stringify(created.map((r) => r.n))}`);
+  ctx.note(`unsorted order: ${JSON.stringify(seq(await run(EMP_DOCS([]), { safe: true })))}`);
 });

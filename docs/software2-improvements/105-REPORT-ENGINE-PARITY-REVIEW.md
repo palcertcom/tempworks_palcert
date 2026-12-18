@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Review for product-owner decision. **PR-01, PR-04 and PR-05 approved 2026-12-17 ("Fix PR-01 PR-04 PR-05", option (a) each) and implemented (§8). PR-02 approved 2026-12-18 ("Fix PR-02 only", option (a)) and implemented (§9). PR-03 approved 2026-12-18 ("Implement PR-03 (a)", list parity) and implemented (§10).** PR-06 … PR-08 remain open. The flag `TENANT_SAFE_REPORTS_ENABLED` stays off. |
+| Status | Review for product-owner decision. **PR-01, PR-04 and PR-05 approved 2026-12-17 ("Fix PR-01 PR-04 PR-05", option (a) each) and implemented (§8). PR-02 approved 2026-12-18 ("Fix PR-02 only", option (a)) and implemented (§9). PR-03 approved 2026-12-18 ("Implement PR-03 (a)", list parity) and implemented (§10). PR-06 (a) and PR-07 (a) approved 2026-12-18 and implemented; PR-08 recorded only (§11).** Every finding is now decided. The flag `TENANT_SAFE_REPORTS_ENABLED` stays off. |
 | Requested | "Start parity review", 2026-12-17: the review recommended by `104` §17.5 before the safe runtime is enabled anywhere. |
 | Code reviewed at | `4738f2e` (doc 104 RP-D8) |
 | Database policy | A review only. It reads code and runs both engines on the synthetic fixture. No schema, migration, stored report or production data is touched (DB-01 … DB-07). The options in §5 are all application code. Where an option would need data changes (the BD-09 backfill), it is marked as excluded by the additive-only policy. |
@@ -196,9 +196,9 @@ All options are application code. None touches the database.
 | PR-03 | (a) **list parity**: platform users get no agency restriction. Employees: own agency plus `canView` grants. Applicants: own agency. Agencies: tenant-wide for tenant-level roles, own agency for agency-bound roles. Vehicles: tenant-wide. (b) **Tenant-wide** for every report user (legacy behaviour, wider than the lists). (c) **Own agency only** (safe today). | A product decision, tied to BD-05. (a) is the only option where a report never shows a row the same user cannot open in the corresponding list. It would also narrow reports compared with today's legacy engine, so users would notice. **Decided: (a), implemented (§10).** |
 | PR-04 | (a) add `contactPerson` to the safe `agencies` source, and make an unknown column a 400 `REPORT.COLUMN_UNKNOWN` instead of a 500; (b) skip unknown columns silently, as legacy does; (c) keep the 500 | **(a)**: no stored report silently loses a column, and the one real case (`contactPerson`) works. **Approved and implemented (§8).** |
 | PR-05 | (a) the safe runtime returns the stored `displayName` when there is one, else the registry label; (b) keep registry labels | **(a)**. **Approved and implemented (§8).** |
-| PR-06 | (a) align the safe types to the legacy ones in the response; (b) keep; (c) align legacy to safe | **(a)** or (b): no visible effect today |
-| PR-07 | (a) drop the safe-only default sort; (b) keep it | **(a)**: same order in both engines |
-| PR-08 | No change while the builder reads the legacy registry | Record only |
+| PR-06 | (a) align the safe types to the legacy ones in the response; (b) keep; (c) align legacy to safe | **(a)** or (b): no visible effect today. **Approved: (a), response metadata only; implemented (§11).** |
+| PR-07 | (a) drop the safe-only default sort; (b) keep it | **(a)**: same order in both engines. **Approved: (a); implemented (§11).** |
+| PR-08 | No change while the builder reads the legacy registry | Record only. **Approved: record only, no implementation (§11.4).** |
 
 Enabling the flag remains a separate decision after these.
 
@@ -424,7 +424,83 @@ All eight are CAUGHT by their expected tests. The HTTP list-parity test also cat
 
 ### 10.5 What remains
 
-- PR-06 … PR-08 are open (low).
+- PR-06 … PR-08 were open (low) at this point; they were decided next (§11).
 - The production counts of §6 (NULL-stamped rows; users with an agency and `reports:read`, by role) still need a separate authorization.
 - **The flag stays off.** Enabling it is a separate decision. All three findings that change which rows a user sees (PR-01 … PR-03) are now decided and implemented.
 
+
+## 11. Implementation of PR-06 and PR-07; PR-08 recorded
+
+The product owner decided on 2026-12-18:
+- "Approve PR-06 option (a)": change the response column metadata only. Internal UUID handling, decimal precision, financial calculations and the original values stay exactly as they are.
+- "Approve PR-07 option (a)": explicit, user-defined sorting is kept, and the fallback order matches the legacy engine.
+- "PR-08: Record only, no implementation."
+
+Application code only, in the tenant-safe runtime. The legacy engine, the database, the schema, migrations and stored reports are unchanged. `TENANT_SAFE_REPORTS_ENABLED` stays off, so nothing a user sees changes.
+
+### 11.1 Changes
+
+| Area | File | Change |
+|---|---|---|
+| PR-06 | `backend/src/reports/report-column-type.ts` (new) | `responseColumnType(safeType, legacyType)`: the legacy registry's type for the column; without one, `uuid` → `string` and `decimal` → `number`; any other type unchanged. |
+| PR-06 | `backend/src/reports/reports.service.ts` (safe adapter only) | `columns[].type` in the response comes from `responseColumnType`. The rows are returned exactly as before. |
+| PR-07 | `backend/src/saas/reports/runtime/report-sources.ts` | The `employees_documents` source no longer declares `defaultSort`. A report without sort keys falls back to the composer's existing legacy order, `<primary>."createdAt" DESC` and then the row key (doc 104 RP-D5). A report's own sort keys are applied as before. |
+
+What PR-06 does **not** change:
+- The safe registry still declares the 25 `uuid` and `decimal` fields. The filter validation, the SQL, parameter casting and row values use the registry as before.
+- No value is converted. An amount stays the driver's decimal object (`Decimal2`) with its stored precision, and an id stays the stored UUID string.
+- No financial calculation is touched.
+- The exporters and the screen read `columns[].type` only for dates (§4 PR-06), so the files they produce are the same (§11.2).
+
+The registry diff after the change (`evidence/report-parity/registry-diff-after-pr06-pr07-result.txt`):
+- The safe-only `defaultSort` restriction is gone (`restrictions (0)`).
+- The 25 internal type differences remain on purpose. The response now carries the legacy types.
+- The PR-08 differences remain: `defaults (2)` and `hideDiff (1)`.
+
+### 11.2 Tests
+
+In test 77, the last decision probe (`D105-PARITY-EMPTY-COLUMNS`) became a security test, and three tests were added:
+
+| Test | What it checks |
+|---|---|
+| `D105-PR06-COLUMN-TYPES-01` | For every READY source, with all fields and with no stored columns (48 runs), the legacy and safe engines return the same keys and types, and the safe response never contains `uuid` or `decimal`. The safe registry still declares the 25 internal `uuid`/`decimal` fields. |
+| `D105-PR06-DECIMAL-PRECISION-01` | Two finance records of tenant A: 99999999.99 (the largest DECIMAL(10,2)), 0.01, 12345678.91, 0.10, 0.20 and NULL. The safe values equal the stored values exactly (compared in whole cents, never as floating point) and have the same JavaScript representation as in the legacy engine (the driver's decimal class, `Decimal2`, in both). Ids are the stored UUID strings. The sum of the returned amounts equals the database sum. |
+| `D105-PR06-EXPORT-COMPAT-01` | The real export path (`export()`: the engine with the format's row cap, then the exporter) for a finance report with ids and amounts. **The Excel, PDF and Word files of both engines are byte-for-byte identical** at the same instant (the clock is fixed inside the test). The Excel cells contain the exact amounts. Loading the stored report and the access checks are stubbed: they have their own tests. |
+| `D105-PR07-DEFAULT-ORDER-01` | `employees_documents`, four shapes: no sort keys; `docName ASC`; `empFirstName DESC`; `empFirstName ASC, docName DESC`. Both engines return the same row order. The explicit DESC sort is applied. Without sort keys, the employees appear in `createdAt DESC` order. |
+
+`saas:validate` has three new checks (`reports-scaffolding`, now 31).
+
+Run on a fresh fixture (`evidence/report-parity/engine-differential-after-pr06-pr07-result.txt`): **14 PASS, 0 OBSERVED**. The manifest has 903 tests: one probe became a test and three tests were added.
+
+Regression tests run separately on a fresh fixture: report paging and safe-runtime paging (tests 74 and 75), the report snapshot (76), historical orphans (73), isolation hardening (28), bulk finance (52) and finance authorization (60). All their tests passed, 0 FAIL.
+
+### 11.3 Negative controls
+
+`evidence/report-parity/pr06-pr07-negative-controls-result.txt`:
+
+| Control | Mutation | Expected catcher |
+|---|---|---|
+| NC-101 | The adapter returns the internal type (`uuid`, `decimal`) | Column types test |
+| NC-102 | `responseColumnType` returns the internal type unchanged | Column types test |
+| NC-103 | Every `Decimal` row value converted to a JavaScript number | Precision and export tests |
+| NC-104 | The removed default sort `empLastName ASC` restored | Default order test |
+| NC-105 | The composer ignores a report's sort keys | Default order test |
+
+All five are CAUGHT by their expected tests, and NC-83 … NC-100 were rerun on the changed test file and are still CAUGHT. The unmutated build is green (14 PASS), and the authoritative build is unchanged.
+
+NC-103 needed a correction. Its first version picked decimal values by the class name `Decimal`. The driver's class is named `Decimal2`, which the precision test now records. So the first version changed nothing and was reported NOT CAUGHT: an equivalent mutant, not a gap in the tests. With the selector "an object with `toFixed`", the conversion happens, and both the precision test and the export test catch it. Both runs are in the evidence file.
+
+### 11.4 PR-08, recorded only
+
+No implementation. The safe registry's `defaultColumns` for `agencies` and `compliance_alerts`, and `hideByDefault` of `compliance_alerts.id`, still differ from the legacy registry. The report builder reads the legacy registry (`getDataSources`), so users see no difference. **Condition:** before the builder is ever switched to the safe registry, this metadata must be aligned or the switch re-reviewed. The registry diff (`defaults (2)`, `hideDiff (1)`) shows the difference.
+
+### 11.5 Observation outside these decisions (not changed)
+
+The export test shows how amounts appear in an export today, **in both engines**. The exporter's `formatValue` writes a `Decimal` as its JSON text. So an Excel, PDF or Word cell holds `"0.1"`, with the quotes, for a stored 0.10: the trailing zero is dropped and the value is text, not a number. The screen shows `0.1`. The legacy engine, which users run today, behaves the same way. It was not changed, because it is outside the approved scope. If it should change, that needs its own decision.
+
+### 11.6 What remains
+
+- Every parity finding (PR-01 … PR-08) is now decided. PR-08 is recorded with the condition in §11.4.
+- The production counts of §6 still need a separate authorization.
+- **The flag stays off.** Enabling it is a separate decision.
+- The export formatting of amounts (§11.5) is a separate question if wanted.

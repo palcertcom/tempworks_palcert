@@ -309,7 +309,10 @@ export const TENANT_SAFE_SOURCES: Record<string, MappedSource> = {
       docIssuer:       { alias: 'd', dbCol: 'issuer',         type: 'string', label: 'Doc Issuer' },
       docCreatedAt:    { alias: 'd', dbCol: 'createdAt',      type: 'date',   label: 'Doc Created At' },
     },
-    defaultSort: { field: 'empLastName', direction: 'ASC' },
+    // Doc 105 PR-07 (a), approved 2026-12-18: no source-specific default sort.
+    // A stored report without sort keys falls back to the legacy engine's
+    // order, <primary>."createdAt" DESC and then the row key (doc 104 RP-D5);
+    // a report's own sort keys are applied unchanged.
   }),
 
   employees_work_permits: READY({

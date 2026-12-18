@@ -9,6 +9,8 @@ import {
 import type { SourceDef } from '../reports';
 import { attributedTenantSql } from '../reports';
 import { renderJoin } from '../reports/join-builder';
+import { TENANT_SAFE_SOURCES } from '../reports/runtime/report-sources';
+import { responseColumnType } from '../../reports/report-column-type';
 
 suite('reports-scaffolding');
 
@@ -253,6 +255,29 @@ test('agencyScope refuses a bad agency id, a source without agency column, and g
   expect(e3.message.includes('employees table only')).toBe(true);
   const e4 = await expectThrows(() => buildTenantSafeWhere(sampleSource, [], { tenantId: VALID_TID_A, platformAdmin: false, agencyScope: { kind: 'other' } as any }));
   expect(e4.message.includes('unknown agency scope')).toBe(true);
+});
+
+// Doc 105 PR-06 (a): response metadata types are the legacy ones.
+test('responseColumnType: the legacy registry type wins', () => {
+  expect(responseColumnType('uuid', 'string')).toBe('string');
+  expect(responseColumnType('decimal', 'number')).toBe('number');
+  expect(responseColumnType('date', 'date')).toBe('date');
+});
+
+test('responseColumnType: without a legacy type, uuid is string and decimal is number; other types unchanged', () => {
+  expect(responseColumnType('uuid')).toBe('string');
+  expect(responseColumnType('decimal', null)).toBe('number');
+  expect(responseColumnType('enum')).toBe('enum');
+  expect(responseColumnType(undefined)).toBe('string');
+});
+
+// Doc 105 PR-07 (a): no safe-only default sort; the registry keeps its internal types.
+test('employees_documents has no default sort; finance keeps uuid and decimal internally', () => {
+  const docs = TENANT_SAFE_SOURCES.employees_documents.def as SourceDef;
+  expect(docs.defaultSort).toBe(undefined);
+  const fin = TENANT_SAFE_SOURCES.finance.def as SourceDef;
+  expect(fin.fields.id.type).toBe('uuid');
+  expect(fin.fields.companyDisbursedAmount.type).toBe('decimal');
 });
 
 test('ALLOWED_OPS does NOT contain OR', () => {
