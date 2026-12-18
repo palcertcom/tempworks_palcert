@@ -692,6 +692,8 @@ The first run (NC-83 … NC-120) caught every control except NC-115. Only `FINEX
 
 ### 12.11 Status
 
+**Phase 1: COMPLETED, VERIFIED AND APPROVED.** The Product Owner gave final acceptance on 2026-12-18 ("Approve Phase 1"; "formally record my final acceptance of Phase 1 as delivered at commit f132e0e"). The accepted delivery is commit `f132e0e08e3fef674bc58378794f1d011d2a3d71`. CI succeeded on it: push run 50331531090 and pull_request run 50331545240. The acceptance does not authorize Phase 2 or any other work. The Product Owner will conduct the restored-database compatibility review independently. PR #1 stays open, draft and unmerged, and `TENANT_SAFE_REPORTS_ENABLED` stays off.
+
 - **Implemented and verified locally:** tests 77/78 24/24; regression of files 28, 52, 60 and 73–78 104/104; NC-106 … NC-120 15/15 CAUGHT; `saas:validate` all suites pass.
 - Local release gate (all 16 steps passed): tsc and build (backend and frontend); static checks 28/28, including API-error localization 183/183; mutation-body guard OK; self-tests; Profile A 900 executed (897 PASS, 3 OBSERVED, 0 FAIL); Profile B 98/98; legacy harnesses; migrations; browser in 7 phases with 0 failures; backup/restore; private storage; dependency audit OK (25 of 25 documented residuals still reported, no undocumented advisory). Manifest: 913 tests.
 - **CI:** the GitHub Actions push and pull_request runs on the commit are reported in the PR #1 description.
