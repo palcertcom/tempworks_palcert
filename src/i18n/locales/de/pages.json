@@ -6095,5 +6095,75 @@
     "pageOf": "Seite {{page}} von {{pages}}",
     "prev": "Vorherige Seite",
     "next": "Nächste Seite"
+  },
+  "platformFinancialReview": {
+    "title": "Plattformweite Finanzprüfung",
+    "subtitle": "Schreibgeschützte Prüfung aller nicht gelöschten Finanzbuchungen aller Mandanten mit gespeicherter und abgeleiteter Mandantenzuordnung.",
+    "platformWide": "Plattformweit · schreibgeschützt",
+    "denied": {
+      "title": "Nicht verfügbar",
+      "body": "Diese Prüfung steht nur Plattform-Operatoren mit Leserecht für Finanzdaten zur Verfügung."
+    },
+    "filters": {
+      "classification": "Zuordnungsstatus",
+      "allActive": "Alle aktiven Buchungen",
+      "tenant": "Mandant",
+      "allTenants": "Alle Mandanten",
+      "reset": "Zurück zu allen aktiven Buchungen",
+      "tenantSemantics": "Ein Mandantenfilter zeigt Buchungen, deren gespeicherter oder abgeleiteter Eigentümer-Mandant dieser Mandant ist. Konfliktbuchungen erscheinen bei beiden Mandanten und zählen in keiner Mandantensumme."
+    },
+    "classes": {
+      "MATCHING": "Übereinstimmend",
+      "INFERRED": "Aus ungestempelten abgeleitet",
+      "CONFLICT": "Konflikt",
+      "UNRESOLVED": "Ungeklärt"
+    },
+    "scope": {
+      "title": "Umfang",
+      "platform": "Alle Mandanten",
+      "tenant": "Mandant: {{tenant}}",
+      "allClasses": "alle Zuordnungsstatus",
+      "oneClass": "nur: {{cls}}"
+    },
+    "counts": {
+      "scopeTotal_one": "{{count}} aktive Buchung im Umfang",
+      "scopeTotal_other": "{{count}} aktive Buchungen im Umfang",
+      "conflictNote": "Jede Buchung wird einmal aufgeführt. Konflikt- und ungeklärte Buchungen werden getrennt gezeigt und aus allen Mandantenzahlen ausgeschlossen."
+    },
+    "totals": {
+      "title": "Summen je Währung (gesamte gefilterte Menge)",
+      "bucket": "Gruppe",
+      "records": "Buchungen",
+      "note": "Die Summen sind exakt und umfassen alle Buchungen der gefilterten Menge, nicht nur diese Seite. Währungen werden nie addiert.",
+      "buckets": {
+        "attributed": "Einem Mandanten zugeordnet",
+        "conflict": "Konflikt (nicht zugeordnet)",
+        "unresolved": "Ungeklärt (nicht zugeordnet)"
+      }
+    },
+    "cols": {
+      "reference": "Referenz",
+      "date": "Datum",
+      "status": "Status",
+      "currency": "Währung",
+      "disbursed": "Von der Firma ausgezahlt",
+      "paid": "Von Mitarbeiter/Agentur bezahlt",
+      "deducted": "Abgezogen",
+      "storedTenant": "Gespeicherter Mandant",
+      "derivedTenant": "Abgeleiteter Eigentümer-Mandant",
+      "classification": "Zuordnungsstatus"
+    },
+    "loading": "Wird geladen…",
+    "empty": "Keine Buchungen entsprechen diesen Filtern.",
+    "unknownTenant": "Unbekannter Mandant",
+    "notStamped": "Nicht gestempelt",
+    "notDerivable": "Nicht ableitbar",
+    "ownerInconsistent": "Eigentümer inkonsistent",
+    "parentSoftDeleted": "Eigentümer-Datensatz gelöscht (Buchung erhalten)",
+    "pager": {
+      "summary": "Seite {{page}} von {{pages}} · {{total}} Buchungen",
+      "previous": "Zurück",
+      "next": "Weiter"
+    }
   }
 }

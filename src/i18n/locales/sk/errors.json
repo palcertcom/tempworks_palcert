@@ -475,7 +475,8 @@
     "DATE_REQUIRED": "Táto finančná zmena potrebuje platný dátum na kontrolu mzdového obdobia. Nič sa neuložilo.",
     "RECORD_NOT_FOUND": "Finančný záznam sa nenašiel.",
     "DEDUCTION_AMOUNT_INVALID": "Zadajte sumu zrážky väčšiu ako nula s najviac dvoma desatinnými miestami.",
-    "DEDUCTION_EXCEEDS_DISBURSED": "Zrážky by prekročili vyplatenú sumu ({{disbursed}}). Zostáva: {{remaining}}."
+    "DEDUCTION_EXCEEDS_DISBURSED": "Zrážky by prekročili vyplatenú sumu ({{disbursed}}). Zostáva: {{remaining}}.",
+    "PLATFORM_AUDIT_UNAVAILABLE": "Prístup sa nepodarilo zaznamenať, preto sa nevrátili žiadne finančné údaje. Skúste to neskôr."
   },
   "recycle_bin": {
     "ORIGINAL_RECORD_FORBIDDEN": "Nemáte oprávnenie obnoviť tento typ záznamu.",

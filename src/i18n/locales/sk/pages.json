@@ -6141,5 +6141,77 @@
     "pageOf": "Strana {{page}} z {{pages}}",
     "prev": "Predchádzajúca strana",
     "next": "Nasledujúca strana"
+  },
+  "platformFinancialReview": {
+    "title": "Finančná kontrola platformy",
+    "subtitle": "Kontrola iba na čítanie všetkých neodstránených finančných záznamov všetkých nájomcov s uloženým a odvodeným priradením nájomcu.",
+    "platformWide": "Celá platforma · iba na čítanie",
+    "denied": {
+      "title": "Nedostupné",
+      "body": "Táto kontrola je dostupná iba operátorom platformy s oprávnením na čítanie finančných údajov."
+    },
+    "filters": {
+      "classification": "Stav priradenia",
+      "allActive": "Všetky aktívne záznamy",
+      "tenant": "Nájomca",
+      "allTenants": "Všetci nájomcovia",
+      "reset": "Späť na všetky aktívne záznamy",
+      "tenantSemantics": "Filter nájomcu zobrazí záznamy, ktorých uložený alebo odvodený vlastnícky nájomca je tento nájomca. Konfliktné záznamy sa zobrazia pri oboch nájomcoch a nikdy sa nezapočítajú do ich súčtov."
+    },
+    "classes": {
+      "MATCHING": "Zhodné",
+      "INFERRED": "Odvodené z neoznačených",
+      "CONFLICT": "Konflikt",
+      "UNRESOLVED": "Nevyriešené"
+    },
+    "scope": {
+      "title": "Rozsah",
+      "platform": "Všetci nájomcovia",
+      "tenant": "Nájomca: {{tenant}}",
+      "allClasses": "všetky stavy priradenia",
+      "oneClass": "iba: {{cls}}"
+    },
+    "counts": {
+      "scopeTotal_one": "{{count}} aktívny záznam v rozsahu",
+      "scopeTotal_few": "{{count}} aktívne záznamy v rozsahu",
+      "scopeTotal_many": "{{count}} aktívneho záznamu v rozsahu",
+      "scopeTotal_other": "{{count}} aktívnych záznamov v rozsahu",
+      "conflictNote": "Každý záznam je uvedený raz. Konfliktné a nevyriešené záznamy sú zobrazené osobitne a sú vylúčené zo všetkých údajov nájomcov."
+    },
+    "totals": {
+      "title": "Súčty podľa meny (celá filtrovaná množina)",
+      "bucket": "Skupina",
+      "records": "Záznamy",
+      "note": "Súčty sú presné a zahŕňajú všetky záznamy filtrovanej množiny, nielen túto stránku. Meny sa nikdy nesčítavajú.",
+      "buckets": {
+        "attributed": "Priradené nájomcovi",
+        "conflict": "Konflikt (nepriradené)",
+        "unresolved": "Nevyriešené (nepriradené)"
+      }
+    },
+    "cols": {
+      "reference": "Referencia",
+      "date": "Dátum",
+      "status": "Stav",
+      "currency": "Mena",
+      "disbursed": "Vyplatené firmou",
+      "paid": "Zaplatené zamestnancom/agentúrou",
+      "deducted": "Zrazené",
+      "storedTenant": "Uložený nájomca",
+      "derivedTenant": "Odvodený vlastnícky nájomca",
+      "classification": "Stav priradenia"
+    },
+    "loading": "Načítava sa…",
+    "empty": "Týmto filtrom nezodpovedajú žiadne záznamy.",
+    "unknownTenant": "Neznámy nájomca",
+    "notStamped": "Neoznačené",
+    "notDerivable": "Nedá sa odvodiť",
+    "ownerInconsistent": "Vlastník nekonzistentný",
+    "parentSoftDeleted": "Záznam vlastníka odstránený (zachované)",
+    "pager": {
+      "summary": "Strana {{page}} z {{pages}} · {{total}} záznamov",
+      "previous": "Predchádzajúca",
+      "next": "Ďalšia"
+    }
   }
 }

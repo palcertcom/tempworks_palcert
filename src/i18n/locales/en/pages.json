@@ -6089,5 +6089,75 @@
     "pageOf": "Page {{page}} of {{pages}}",
     "prev": "Previous page",
     "next": "Next page"
+  },
+  "platformFinancialReview": {
+    "title": "Platform financial review",
+    "subtitle": "Read-only review of every non-deleted financial record across all tenants, with stored and derived tenant ownership.",
+    "platformWide": "Platform-wide · read-only",
+    "denied": {
+      "title": "Not available",
+      "body": "This review is available only to platform operators with financial read permission."
+    },
+    "filters": {
+      "classification": "Ownership status",
+      "allActive": "All active records",
+      "tenant": "Tenant",
+      "allTenants": "All tenants",
+      "reset": "Back to all active records",
+      "tenantSemantics": "A tenant filter shows records whose stored tenant or derived owner tenant is that tenant. Conflict records appear under both tenants and never count in either tenant’s totals."
+    },
+    "classes": {
+      "MATCHING": "Matching",
+      "INFERRED": "Inferred from unstamped",
+      "CONFLICT": "Conflict",
+      "UNRESOLVED": "Unresolved"
+    },
+    "scope": {
+      "title": "Scope",
+      "platform": "All tenants",
+      "tenant": "Tenant: {{tenant}}",
+      "allClasses": "all ownership statuses",
+      "oneClass": "only: {{cls}}"
+    },
+    "counts": {
+      "scopeTotal_one": "{{count}} active record in scope",
+      "scopeTotal_other": "{{count}} active records in scope",
+      "conflictNote": "Each record is listed once. Conflict and unresolved records are shown separately and are excluded from every tenant figure."
+    },
+    "totals": {
+      "title": "Totals per currency (whole filtered set)",
+      "bucket": "Group",
+      "records": "Records",
+      "note": "Totals are exact and cover every record of the filtered set, not only this page. Currencies are never added together.",
+      "buckets": {
+        "attributed": "Attributed to a tenant",
+        "conflict": "Conflict (not attributed)",
+        "unresolved": "Unresolved (not attributed)"
+      }
+    },
+    "cols": {
+      "reference": "Reference",
+      "date": "Date",
+      "status": "Status",
+      "currency": "Currency",
+      "disbursed": "Company disbursed",
+      "paid": "Employee/agency paid",
+      "deducted": "Deducted",
+      "storedTenant": "Stored tenant",
+      "derivedTenant": "Derived owner tenant",
+      "classification": "Ownership status"
+    },
+    "loading": "Loading…",
+    "empty": "No records match these filters.",
+    "unknownTenant": "Unknown tenant",
+    "notStamped": "Not stamped",
+    "notDerivable": "Cannot be derived",
+    "ownerInconsistent": "Owner inconsistent",
+    "parentSoftDeleted": "Owner record deleted (kept)",
+    "pager": {
+      "summary": "Page {{page}} of {{pages}} · {{total}} records",
+      "previous": "Previous",
+      "next": "Next"
+    }
   }
 }

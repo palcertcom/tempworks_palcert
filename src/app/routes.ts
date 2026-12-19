@@ -58,6 +58,7 @@ import { CreateRole } from './pages/roles/CreateRole';
 import { PermissionsMatrix } from './pages/roles/PermissionsMatrix';
 import { LogsDashboard } from './pages/logs/LogsDashboard';
 import { FinanceDashboard } from './pages/finance/FinanceDashboard';
+import { PlatformFinancialReview } from './pages/platform/PlatformFinancialReview';
 import { Settings } from './pages/settings/Settings';
 import { ColorScheme } from './pages/settings/ColorScheme';
 import { WorkflowSettings } from './pages/settings/WorkflowSettings';
@@ -228,6 +229,10 @@ export const router = createBrowserRouter([
       { path: 'tenants/new', Component: TenantCreate },
       { path: 'tenants/:id', Component: TenantDetails },
       { path: 'tenants/:id/edit', Component: TenantEdit },
+
+      // Phase 2B (PHASE2A-PD-1, doc 107 §5) — independent platform financial review
+      // (read-only; platform OPERATOR / SUPER with finance:read, enforced by the API).
+      { path: 'platform/financial-review', Component: PlatformFinancialReview },
 
       // Phase 3.17 — "My Tenant Members" for System Admins.
       { path: 'tenant-members', Component: MyTenantMembers },

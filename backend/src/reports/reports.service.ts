@@ -18,7 +18,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { FeatureFlagsService } from '../saas/feature-flags/feature-flags.service';
 import { TENANT_SAFE_SOURCES } from '../saas/reports/runtime/report-sources';
 import { ReportCaller, consistencyTerms, reportTenantOf, tableTenantPredicate } from './report-tenant-scope';
-import { reportAgencyScope } from './report-agency-scope';
+import { AGENCY_SCOPED_TABLES, agencyScopeSql, reportAgencyScope } from './report-agency-scope';
+import { recordPlatformFinanceRead } from '../finance/platform-finance-audit';
 import { responseColumnType } from './report-column-type';
 import { MoneyColumnSpec, fitFontSize, formatMoneyCell, moneyColumnOf, moneyText } from './report-money-format';
 import { aggregateOf, assertReportShapeValid, groupedOrderTerms, reportShape } from './report-shape';
@@ -31,7 +32,7 @@ import {
   CreateReportDto, UpdateReportDto, RunReportDto, ExportFormat,
   ReportFilterDto, ReportColumnDto, ReportSortingDto,
 } from './dto/report.dto';
-import { sessionTenantRecordWhere, resolveEffectivePermissions, requirementSatisfied } from '../auth/tenant-authority';
+import { sessionTenantRecordWhere, resolveEffectivePermissions, requirementSatisfied, hasPlatformAuthority, tenantSelectionDenied } from '../auth/tenant-authority';
 
 /** The parts of a request principal the report permission gates need. */
 type PermissionCaller = { id?: string; agencyId?: string | null; roleId?: string | null; roleSource?: string };
@@ -861,13 +862,29 @@ export class ReportsService {
    * The actual delegation lives inside `executeReport()` so the
    * legacy code path is untouched when the flag is OFF.
    */
+  /**
+   * Phase 2B (PD-4, doc 107): the agency column of a default-engine source is
+   * the one the safe registry declares for the same source (no second table of
+   * agency columns). A source without a safe definition, or whose definition
+   * reads another primary table, gets no agency column — allowed only when its
+   * primary table carries none (global reference data such as document_types);
+   * otherwise the scope is refused (fail closed, `REPORT.SOURCE_NOT_TENANT_SCOPED`).
+   */
+  private agencyScopeDefOf(source: string, primaryTable: string, primaryAlias: string): { primaryTable: string; primaryAlias: string; agencyColumn: string | null } {
+    const safe = TENANT_SAFE_SOURCES[source]?.def;
+    if (safe && safe.primaryTable === primaryTable) return { primaryTable, primaryAlias, agencyColumn: safe.agencyColumn ?? null };
+    if (AGENCY_SCOPED_TABLES.has(primaryTable)) {
+      throw new BadRequestException({
+        code: 'REPORT.SOURCE_NOT_TENANT_SCOPED',
+        message: 'This data source cannot be restricted to your tenant and is not available',
+        params: { table: primaryTable },
+      });
+    }
+    return { primaryTable, primaryAlias, agencyColumn: null };
+  }
+
   private isTenantSafeRoute(source: string): boolean {
     if (!this.flags.tenantSafeReportsEnabled()) return false;
-    // One-shot bypass used by `executeReportTenantSafe` when context is
-    // missing AND TENANT_CONTEXT_REQUIRED_FOR_SAFE_REPORTS=false. Lets
-    // a single re-entry fall through to the legacy engine without
-    // ever returning to the safe path within the same call.
-    if ((this as any).__forceLegacyOnce) return false;
     const m = TENANT_SAFE_SOURCES[source];
     return !!m && m.status === 'READY';
   }
@@ -1045,17 +1062,31 @@ export class ReportsService {
     }
   }
 
-  /** WHERE clause that limits a list query to reports the actor can see. */
+  /**
+   * WHERE clause that limits a list query to reports the actor can see.
+   *
+   * Phase 2B (PHASE2A-PD-2 = B, approved 2026-12-19; doc 107): the share
+   * branch is tenant-fenced IN THE QUERY, before anything is fetched, counted
+   * or paged — the same rule as `resolveReportAccess` (a share counts only
+   * when the report's tenant equals the caller's selected tenant). A caller
+   * without a selected tenant has no share branch at all: a missing tenant
+   * never validates a share. Historical cross-tenant share rows are kept
+   * unchanged; they simply confer no visibility. Owner access (including a
+   * legacy untenanted private report) and PUBLIC_IN_TENANT are unchanged.
+   */
   private async accessibleReportsWhere(caller?: PermissionCaller & { tenantId?: string | null }) {
     if (!caller?.id) return { id: '__none__' }; // anonymous: empty
     const perms = await this.resolveCallerPermissions(caller);
     const reportsRead = perms.has('reports:read');
+    const selectedTenant = (caller.tenantId ?? '').toString().trim();
     const ors: any[] = [
       { createdById: caller.id },                                  // owner
-      { shares: { some: { userId: caller.id } } },                 // sharee (tenant-fenced below)
     ];
-    if (reportsRead && caller.tenantId) {
-      ors.push({ visibility: 'PUBLIC_IN_TENANT', tenantId: caller.tenantId }); // public-in-tenant
+    if (selectedTenant) {
+      ors.push({ tenantId: selectedTenant, shares: { some: { userId: caller.id } } }); // same-tenant sharee only
+    }
+    if (reportsRead && selectedTenant) {
+      ors.push({ visibility: 'PUBLIC_IN_TENANT', tenantId: selectedTenant }); // public-in-tenant
     }
     return { deletedAt: null, OR: ors };
   }
@@ -1085,6 +1116,24 @@ export class ReportsService {
     });
   }
 
+  /**
+   * Phase 2B (PHASE2A-PD-2, doc 107): the `?tenantId=` override of the report
+   * list is validated against the server-authorized context. Only a principal
+   * with platform authority for this request may name another tenant, and only
+   * an existing tenant; an unknown tenant is refused
+   * (TENANT.SELECTION_NOT_AUTHORIZED), never silently widened. A non-platform
+   * caller's value is dropped (its session tenant applies), as before.
+   */
+  private async validateTenantOverride(caller: { agencyIsSystem?: boolean; tenantId?: string | null } | undefined, tenantIdQuery?: string): Promise<string> {
+    const override = tenantIdQuery?.trim() ?? '';
+    if (!override || !caller || !hasPlatformAuthority(caller as any)) return '';
+    if (override !== (caller.tenantId ?? '')) {
+      const exists = await this.prisma.tenant.findFirst({ where: { id: override }, select: { id: true } }); // @tenant-reviewed: phase2b-report-list-override
+      if (!exists) throw tenantSelectionDenied();
+    }
+    return override;
+  }
+
   async findAll(
     caller?: { id?: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null; roleId?: string | null; roleSource?: string },
     tenantIdQuery?: string,
@@ -1093,8 +1142,10 @@ export class ReportsService {
     // Phase F2 (SPIKE-010) — SUPER USER may override the session tenant
     // for the access check via ?tenantId=. Non-SUPER callers' value is
     // dropped (helper checks agencyIsSystem === true).
+    // Phase 2B (PD-2): override validated — see validateTenantOverride.
+    const override = await this.validateTenantOverride(caller, tenantIdQuery);
     const effectiveCaller = caller
-      ? { ...caller, tenantId: (caller.agencyIsSystem && tenantIdQuery?.trim()) ? tenantIdQuery.trim() : caller.tenantId }
+      ? { ...caller, tenantId: override || caller.tenantId }
       : caller;
     const where = await this.accessibleReportsWhere(effectiveCaller);
     return this.prisma.report.findMany({
@@ -1297,7 +1348,7 @@ export class ReportsService {
       columns: (dto.columns  ?? []).map(this.mapColumn),
       sorting: (dto.sorting  ?? []).map(this.mapSorting),
     } as any;
-    return this.executeReport(ephemeral, { page: 1, limit: REPORTS_PREVIEW_LIMIT }, caller); // Phase 1.3 (SEC-08)
+    return this.executeReport(ephemeral, { page: 1, limit: REPORTS_PREVIEW_LIMIT }, caller, REPORTS_RUN_MAX_LIMIT, 'preview'); // Phase 1.3 (SEC-08); Phase 2B: audited as a preview
   }
 
   /**
@@ -1347,26 +1398,17 @@ export class ReportsService {
 
     const tenant = TenantContext.optional?.();
     if (!tenant) {
-      // Phase 2.2: when TENANT_CONTEXT_REQUIRED_FOR_SAFE_REPORTS=true,
-      // we fail loud as before. When false, we fall back to the legacy
-      // engine for this single request — letting staging operators
-      // gradually flip flags without bricking traffic. The legacy
-      // engine is invoked transparently by re-entering executeReport.
-      if (this.flags.tenantContextRequiredForSafeReports()) {
-        throw new BadRequestException({
-          code: 'REPORT.TENANT_CONTEXT_REQUIRED',
-          message: 'Tenant-safe reports require an active TenantContext. ' +
-            'Set TENANT_CONTEXT_REQUIRED_FOR_SAFE_REPORTS=false to allow legacy fallback.',
-        });
-      }
-      // Soft fallback to legacy. Disable the safe route for this call.
-      const opts2 = opts;
-      // eslint-disable-next-line @typescript-eslint/no-this-alias
-      const self = this as any;
-      const prevFlag = self.__forceLegacyOnce;
-      self.__forceLegacyOnce = true;
-      try { return await this.executeReport(report, opts2, caller, rowCap); }
-      finally { self.__forceLegacyOnce = prevFlag; }
+      // Phase 2B (doc 107, §3.5 of the Phase 2B authorization): a safe request
+      // without a tenant context is REFUSED, for every caller (platform
+      // included). It never falls back to the less restricted default engine.
+      // The Phase 2.2 soft fallback (re-entering executeReport with the safe
+      // route disabled when TENANT_CONTEXT_REQUIRED_FOR_SAFE_REPORTS=false) is
+      // removed; the flag itself is unchanged and still read by the staging
+      // tooling.
+      throw new BadRequestException({
+        code: 'REPORT.TENANT_CONTEXT_REQUIRED',
+        message: 'Tenant-safe reports require an active tenant context.',
+      });
     }
     const user = UserContext.optional?.() ?? null;
 
@@ -1501,6 +1543,8 @@ export class ReportsService {
     // Doc 104 RP-D4b: the row cap of this call, set by the server. Run and
     // preview use the default; only `export()` passes the format's cap.
     rowCap: number = REPORTS_RUN_MAX_LIMIT,
+    // Phase 2B (doc 107 §6): which operation reads, for the platform finance audit.
+    operation: 'preview' | 'run' | 'export' = 'run',
   ): Promise<{ columns: any[]; rows: any[]; total: number; primaryTotal?: number; page: number; limit: number; historicalOrphans?: HistoricalOrphanSummary }> {
     // Phase 1.3 (SEC-08): resolved FIRST — a tenant caller without a session
     // tenant is refused on every engine path (safe runtime or legacy).
@@ -1572,6 +1616,15 @@ export class ReportsService {
     if (reportTenant) {
       const primaryScope = tableTenantPredicate(primaryTable, primaryAlias, reportTenant);
       if (primaryScope) conditions.push(primaryScope);
+      // Phase 2B (PHASE2A-PD-4 = B, doc 107): the PR-03 (a) agency scope, from
+      // the one policy (`reportAgencyScope`) and the source's agency column as
+      // the safe registry declares it. Applies to tenant callers only (platform
+      // callers get no agency term, as in the lists); next to the tenant term,
+      // so it binds before filters, grouping, aggregation, sorting, paging,
+      // counting and export.
+      const agencyDef = this.agencyScopeDefOf(source, primaryTable, primaryAlias);
+      const agencyTerm = agencyScopeSql(reportAgencyScope(agencyDef, caller), agencyDef);
+      if (agencyTerm) conditions.push(agencyTerm);
     }
     if (softDelete) conditions.push(Prisma.sql`${Prisma.raw(`${primaryAlias}."deletedAt"`)} IS NULL`);
 
@@ -1727,6 +1780,22 @@ export class ReportsService {
       return out;
     });
 
+    // Phase 2B (PHASE2A-PD-1, doc 107 §6): a platform caller reads financial
+    // records of EVERY tenant here (the legacy platform path stays unscoped
+    // while TENANT_SAFE_REPORTS_ENABLED is off). The read is recorded in the
+    // existing platform audit trail BEFORE any row, total or export file is
+    // released; when it cannot be recorded the request fails closed
+    // (FINANCE.PLATFORM_AUDIT_UNAVAILABLE) and nothing is returned.
+    if (!reportTenant && primaryTable === 'financial_records') {
+      await recordPlatformFinanceRead(this.prisma, {
+        actorId: String(caller?.id ?? ''),
+        action: operation === 'preview' ? 'PLATFORM_FINANCE_REPORT_PREVIEW' : operation === 'export' ? 'PLATFORM_FINANCE_REPORT_EXPORT' : 'PLATFORM_FINANCE_REPORT_RUN',
+        outcome: 'ALLOWED',
+        tenantId: null,
+        metadata: { scope: 'platform-all-tenants', source: 'finance', page: Number(page), returnedRows: safeRows.length, total: Number(total), filterCount: (report.filters as any[]).length },
+      });
+    }
+
     return {
       columns: cols
         .filter((c: any) => fields[c.columnName])
@@ -1757,7 +1826,7 @@ export class ReportsService {
     // leaves rows out says so (RP-D4).
     const cap = REPORTS_EXPORT_MAX_ROWS[format];
     if (!cap) throw new BadRequestException(`Unsupported format: ${format}`);
-    const { columns, rows: rawRows, total, historicalOrphans } = await this.executeReport(report, { page: 1, limit: cap }, caller, cap);
+    const { columns, rows: rawRows, total, historicalOrphans } = await this.executeReport(report, { page: 1, limit: cap }, caller, cap, 'export');
     const truncated = exportTruncationOf(rawRows.length, total);
     // Phase 1.3 (REV-040): export cells follow the JSON response rule — no
     // confidential storage locator in an Excel / PDF / Word export.

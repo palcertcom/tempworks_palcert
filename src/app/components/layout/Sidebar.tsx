@@ -28,6 +28,7 @@ import {
   Factory,
   Globe,
   CalendarClock,
+  Landmark,
 } from 'lucide-react';
 import { cn } from '../ui/utils';
 import { useAuthContext } from '../../contexts/AuthContext';
@@ -100,6 +101,10 @@ const allNavigationItems: NavItem[] = [
   // can update/archive; SUPER can create/delete/restore. Hidden for
   // every non-PlatformAdmin user regardless of tenant role.
   { icon: Globe,           labelKey: 'tenants',             path: '/dashboard/tenants',          permission: null, platformAdminLevel: 'SUPPORT' },
+  // Phase 2B (PHASE2A-PD-1, doc 107 §5) — independent platform financial
+  // review: PlatformAdmin OPERATOR or SUPER AND the finance:read permission
+  // (SUPPORT excluded). The API enforces the same on every request.
+  { icon: Landmark,        labelKey: 'platformFinancialReview', path: '/dashboard/platform/financial-review', permission: 'finance:read', platformAdminLevel: 'OPERATOR' },
   // Phase 3.17 — "Tenant Members" for in-tenant System Admins. PlatformAdmin
   // viewers already have the full Tenants admin above; this entry only
   // surfaces for System Admins who are not PlatformAdmin.
@@ -145,7 +150,10 @@ export function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
     // permission filter entirely; they are visible only to a viewer
     // whose PlatformAdmin level meets the threshold.
     if (item.platformAdminLevel) {
-      return PA_RANK[viewerPaLevel] >= PA_RANK[item.platformAdminLevel];
+      // Phase 2B: a platform item that also declares a permission needs both
+      // (the level never stands in for the permission, as in RolesGuard).
+      return PA_RANK[viewerPaLevel] >= PA_RANK[item.platformAdminLevel]
+        && (!item.permission || permissions.includes(item.permission));
     }
     // Role-based blocklist takes precedence — agency users must never see
     // internal-only items (e.g. Leads) even if their permission set allows it.

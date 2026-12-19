@@ -54,6 +54,21 @@ const vehicleTenant = (idExpr: string) =>
   `(SELECT ${consistent('xv."tenantId"', 'xva."tenantId"')} FROM "vehicles" xv LEFT JOIN "agencies" xva ON xva.id = xv."agencyId" WHERE xv.id = ${idExpr})`;
 const agencyTenant = (a: string) => `(SELECT xa."tenantId" FROM "agencies" xa WHERE xa.id = ${a}."agencyId")`;
 
+/**
+ * Phase 2B (PHASE2A-PD-1, doc 107 §5): the ownership derivation of a financial
+ * record, exposed as its two halves for the independent platform financial
+ * review — the STORED tenant and the DERIVED owner tenant, the very
+ * expressions `consistent()` compares for `financial_records` below. The review
+ * shows both separately and classifies the pair; it never writes either back.
+ * `OWNER_TENANT_CONFLICT` is the value the owner expression yields when the
+ * owner itself is inconsistent (a person whose stamp and agency disagree).
+ */
+export const OWNER_TENANT_CONFLICT = '!tenant-conflict';
+export function financialRecordOwnershipSql(alias: string): { stored: string; owner: string } {
+  const a = `"${alias.replace(/"/g, '')}"`;
+  return { stored: `${a}."tenantId"`, owner: entityOwnerTenant(a) };
+}
+
 /** table → owner-tenant SQL expression for alias `a` (null = global reference data). */
 const TENANT_EXPR: Record<string, ((a: string) => string) | null> = {
   employees:           (a) => consistent(`${a}."tenantId"`, agencyTenant(a)),

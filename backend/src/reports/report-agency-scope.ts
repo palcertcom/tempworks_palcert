@@ -30,6 +30,7 @@
  * built without its role (e.g. a new controller path) sees less, never more.
  * Every real report user has a role: `reports:read` comes from one.
  */
+import { Prisma } from '@prisma/client';
 import type { AgencyScope } from '../saas/reports/where-builder';
 import { hasPlatformAuthority } from '../auth/tenant-authority';
 
@@ -74,4 +75,34 @@ export function reportAgencyScope(def: AgencyScopedSource, caller: AgencyScopeCa
     default:
       return agencyId ? { kind: 'agency', agencyId } : { kind: 'none' };
   }
+}
+
+/**
+ * Phase 2B (PHASE2A-PD-4 = B, approved 2026-12-19; doc 107): the default
+ * report engine applies the SAME agency scope. The decision is always
+ * `reportAgencyScope` above (one policy, no copy); this only renders the
+ * decided scope as a parameterized `Prisma.Sql` term on the primary table, with
+ * the semantics of `buildTenantSafeWhere` (where-builder.ts): `deny` → FALSE;
+ * `agency` → own agency, or for employees own agency OR a canView grant to it.
+ * The term goes into WHERE, so it applies before filtering, grouping,
+ * aggregation, sorting, paging, counting and export.
+ */
+export const AGENCY_SCOPED_TABLES: ReadonlySet<string> = new Set(['employees', 'applicants', 'agencies', 'vehicles']);
+
+export function agencyScopeSql(
+  scope: AgencyScope,
+  def: { primaryTable: string; primaryAlias: string; agencyColumn: string | null },
+): Prisma.Sql | null {
+  if (scope.kind === 'none') return null;
+  if (scope.kind === 'deny') return Prisma.sql`FALSE`;
+  if (scope.kind !== 'agency') throw new Error('unknown agency scope');
+  if (!def.agencyColumn) throw new Error(`table "${def.primaryTable}" has no agency column for an agency scope`);
+  if (scope.employeeViewGrants && def.primaryTable !== 'employees') {
+    throw new Error(`table "${def.primaryTable}": employee view grants apply to the employees table only`);
+  }
+  const alias = def.primaryAlias.replace(/"/g, '');
+  const column = def.agencyColumn.replace(/"/g, '');
+  const own = Prisma.sql`${Prisma.raw(`"${alias}"."${column}"`)} = ${scope.agencyId}`;
+  if (!scope.employeeViewGrants) return own;
+  return Prisma.sql`(${own} OR ${Prisma.raw(`"${alias}"."id"`)} IN (SELECT "g"."employeeId" FROM "employee_agency_access" "g" WHERE "g"."agencyId" = ${scope.agencyId} AND "g"."canView" = true))`;
 }

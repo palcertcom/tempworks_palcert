@@ -475,7 +475,8 @@
     "DATE_REQUIRED": "Bu finansal değişiklik, bordro dönemini kontrol etmek için geçerli bir tarih gerektirir. Hiçbir şey kaydedilmedi.",
     "RECORD_NOT_FOUND": "Finansal kayıt bulunamadı.",
     "DEDUCTION_AMOUNT_INVALID": "Sıfırdan büyük, en fazla iki ondalıklı bir kesinti tutarı girin.",
-    "DEDUCTION_EXCEEDS_DISBURSED": "Kesintiler ödenen tutarı ({{disbursed}}) aşacak. Kalan: {{remaining}}."
+    "DEDUCTION_EXCEEDS_DISBURSED": "Kesintiler ödenen tutarı ({{disbursed}}) aşacak. Kalan: {{remaining}}.",
+    "PLATFORM_AUDIT_UNAVAILABLE": "Erişim kaydedilemedi, bu nedenle finansal veri döndürülmedi. Daha sonra tekrar deneyin."
   },
   "recycle_bin": {
     "ORIGINAL_RECORD_FORBIDDEN": "Bu tür bir kaydı geri yükleme izniniz yok.",

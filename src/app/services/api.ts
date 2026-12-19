@@ -2799,6 +2799,38 @@ export const backupApi = {
 
 
 // ── Phase 3.15 — Tenant Management API ──────────────────────────────────────
+// ─── Phase 2B (PHASE2A-PD-1, doc 107 §5): independent platform financial review ───
+// Read-only. Platform OPERATOR / SUPER with finance:read; every call is audited
+// server-side. Nothing is cached here: the page holds the response in its own
+// state only, dropped on sign-out, identity / tenant change and on a 403.
+export type FinancialReviewClass = 'MATCHING' | 'INFERRED' | 'CONFLICT' | 'UNRESOLVED';
+export interface FinancialReviewBucket { count: number; companyDisbursed: string; employeeOrAgencyPaid: string; deducted: string }
+export interface FinancialReviewRow {
+  id: string; reference: string | null; entityType: string; transactionDate: string; transactionType: string; status: string;
+  currency: string; companyDisbursedAmount: string; employeeOrAgencyPaidAmount: string; deductionAmount: string | null;
+  storedTenantId: string | null; storedTenantName: string | null;
+  derivedTenantId: string | null; derivedTenantName: string | null; ownerInconsistent: boolean;
+  classification: FinancialReviewClass; attributedTenantId: string | null; parentState: 'ACTIVE' | 'SOFT_DELETED' | null;
+}
+export interface FinancialReviewResponse {
+  scope: { kind: 'platform' | 'tenant'; tenantId: string | null; classification: 'ALL' | FinancialReviewClass };
+  counts: { total: number; scopeTotal: number } & Record<FinancialReviewClass, number>;
+  totals: Array<{ currency: string; attributed: FinancialReviewBucket; conflict: FinancialReviewBucket; unresolved: FinancialReviewBucket }>;
+  byTenant: Array<{ tenantId: string; tenantName: string | null; currency: string; count: number; companyDisbursed: string; employeeOrAgencyPaid: string; deducted: string }>;
+  rows: FinancialReviewRow[];
+  meta: { page: number; pageSize: number; total: number; totalPages: number };
+}
+export const platformFinancialReviewApi = {
+  list: (params: { page?: number; pageSize?: number; classification?: 'ALL' | FinancialReviewClass; tenantId?: string } = {}) => {
+    const qs = new URLSearchParams();
+    if (params.page != null)     qs.set('page', String(params.page));
+    if (params.pageSize != null) qs.set('pageSize', String(params.pageSize));
+    if (params.classification && params.classification !== 'ALL') qs.set('classification', params.classification);
+    if (params.tenantId)         qs.set('tenantId', params.tenantId);
+    return apiFetch<FinancialReviewResponse>(`/platform/financial-review?${qs.toString()}`, { cache: 'no-store' });
+  },
+};
+
 export const tenantsApi = {
   list: (params: {
     page?: number; limit?: number; search?: string; status?: string; includeDeleted?: boolean;

@@ -475,7 +475,8 @@
     "DATE_REQUIRED": "This financial change needs a valid date to check the payroll period. Nothing was saved.",
     "RECORD_NOT_FOUND": "Financial record not found.",
     "DEDUCTION_AMOUNT_INVALID": "Enter a deduction amount greater than zero with at most two decimals.",
-    "DEDUCTION_EXCEEDS_DISBURSED": "Deductions would exceed the disbursed amount ({{disbursed}}). Remaining: {{remaining}}."
+    "DEDUCTION_EXCEEDS_DISBURSED": "Deductions would exceed the disbursed amount ({{disbursed}}). Remaining: {{remaining}}.",
+    "PLATFORM_AUDIT_UNAVAILABLE": "The access could not be recorded, so no financial data was returned. Try again later."
   },
   "recycle_bin": {
     "ORIGINAL_RECORD_FORBIDDEN": "You do not have permission to restore this type of record.",

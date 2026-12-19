@@ -25,7 +25,7 @@ import { after, before } from 'node:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { secTest, decisionProbe, violation, need } from '../lib/harness.mjs';
+import { secTest, violation, need } from '../lib/harness.mjs';
 import { ids, api, payloadOf, listOf, switchTenant } from '../lib/http.mjs';
 import { q, one, closeDb } from '../lib/db.mjs';
 import { DIST_DIR, WORK_DIR, backendRequire, readEnvFile, dbUrl } from '../lib/paths.mjs';
@@ -504,14 +504,26 @@ secTest('P2A-A11-SAFE-ENGINE-FINANCE', { area: 'reports', sec: ['PHASE2A-A11', '
   ctx.note(`safe finance: ${JSON.stringify(res)}; no-tenant safe ${JSON.stringify(nt.err)}`);
 });
 
-decisionProbe('P2A-A11-SAFE-VS-HISTORICAL-PLATFORM', { area: 'reports', decision: 'PHASE2A-PD-1', alternatives: ['(a) safe runtime scopes a platform caller to the selected tenant: 52 (current implementation)', '(b) safe runtime keeps the default engine\'s unscoped platform view: 68'], title: 'the platform creator of the stored finance report: historical 68, default engine (flag OFF) 68, safe runtime 52 — the 14 conflict and 2 other-tenant records are not returned when the safe runtime is enabled' }, async () => {
+// Phase 2B (PHASE2A-PD-1 = A, approved 2026-12-19; doc 107 §8): the Phase 2A
+// decision probe is now a binding assertion. Before: OBSERVED, safe 52 = (a).
+// After: the safe runtime MUST scope every caller, platform included, to the
+// selected tenant (52), while the legacy platform path (flag OFF) keeps the
+// historical 68 — the two expectations are asserted separately and neither is
+// widened. Global platform financial visibility moves to the independent review
+// (test 80), not to the safe runtime.
+secTest('P2A-A11-SAFE-VS-HISTORICAL-PLATFORM', { area: 'reports', sec: ['PHASE2A-PD-1', 'PHASE2A-A11', 'SEC-08'], title: 'PD-1 = A: for the platform creator of the stored finance report the historical engine and the default engine (flag OFF) keep the unscoped 68, the safe runtime returns exactly the 52 records of the selected tenant (no conflict, no other-tenant record), and the safe runtime refuses a call without tenant context instead of falling back to the default engine' }, async () => {
   const def = await loadReport('R6');
   const h = await all('hist', def, caller('CREATOR'));
   const d = await all('def', def, caller('CREATOR'));
   const s = await all('safe', def, caller('CREATOR'));
-  const o = { historical: p2aFinIds(h.out.rows).size, default: p2aFinIds(d.out.rows).size, safe: s.out ? p2aFinIds(s.out.rows).size : s.err };
-  EVID.diffs.financePlatform = o;
-  return { ...o, matches: o.safe === 52 ? '(a)' : o.safe === 68 ? '(b)' : 'neither' };
+  need(h.out && d.out, `historical/default: ${JSON.stringify(h.err ?? d.err)}`);
+  violation('LEGACY_HISTORICAL_68', sameSet(p2aFinIds(h.out.rows), FIN.all68), `historical ${p2aFinIds(h.out.rows).size}`);
+  violation('LEGACY_DEFAULT_68', sameSet(p2aFinIds(d.out.rows), FIN.all68), `default ${p2aFinIds(d.out.rows).size}`);
+  violation('SAFE_SELECTED_TENANT_52', !!s.out && sameSet(p2aFinIds(s.out.rows), FIN.r52), `safe ${s.out ? p2aFinIds(s.out.rows).size : JSON.stringify(s.err)}`);
+  violation('SAFE_NO_CONFLICT', !!s.out && [...FIN.conflict14].every((id) => !p2aFinIds(s.out.rows).has(id)), 'safe returned a conflict record');
+  const nt = await all('safe', def, caller('CREATOR', null));
+  violation('SAFE_NO_CONTEXT_REFUSED', !!nt.err && !nt.out, `safe without tenant context: ${JSON.stringify(nt.err ?? nt.out?.total)}`);
+  EVID.diffs.financePlatform = { historical: p2aFinIds(h.out.rows).size, default: p2aFinIds(d.out.rows).size, safe: s.out ? p2aFinIds(s.out.rows).size : s.err, decision: 'PD-1 = A' };
 });
 
 // ═══ Group B — financial precision ══════════════════════════════════════════
@@ -628,7 +640,7 @@ const EMP_IDS = new Map(M.employees.map((e) => [e.id, e]));
 const APP_IDS = new Map(M.applicants.map((a) => [a.id, a]));
 const allConflictLive = ['OC0', 'OC1', 'OC2', 'OC3', 'OC4'].map((k) => M.emp[k].id);
 
-secTest('P2A-C01-EMPLOYEE-DOCUMENTS', { area: 'reports', sec: ['PHASE2A-C', 'REV-045', 'DOC105-PR-02'], title: 'employees_documents: historical and default-platform views keep every live employee with all its live documents; a tenant view keeps its employees (unstamped via agency included) with their consistent documents only; conflict documents are never joined to a tenant view; no parent row disappears when all its documents are excluded (the 5 all-conflict employees stay, with empty document columns)' }, async (ctx) => {
+secTest('P2A-C01-EMPLOYEE-DOCUMENTS', { area: 'reports', sec: ['PHASE2A-C', 'REV-045', 'DOC105-PR-02'], title: 'employees_documents: historical and default-platform views keep every live employee with all its live documents; a tenant view keeps its employees (unstamped via agency included; Phase 2B PD-4: within the agency scope of the caller in both engines) with their consistent documents only; conflict documents are never joined to a tenant view; no parent row disappears when all its documents are excluded (the 5 all-conflict employees stay, with empty document columns)' }, async (ctx) => {
   const def = await loadReport('R4');
   const H = await all('hist', def, caller('CREATOR'));
   const DP = await all('def', def, caller('CREATOR'));
@@ -643,7 +655,12 @@ secTest('P2A-C01-EMPLOYEE-DOCUMENTS', { area: 'reports', sec: ['PHASE2A-C', 'REV
       const r = await all(engine, def, caller(who, t));
       need(r.out, `${engine} ${who}: ${JSON.stringify(r.err)}`);
       const obs = observedJoin(r.out.rows, 'empId', EMP_IDS);
-      const agencyScope = engine === 'safe' ? caller(who, t).agencyId : null; // PR-03 (a): safe runtime only
+      // Phase 2B (PHASE2A-PD-4 = B, approved 2026-12-19; doc 107 §8): the PR-03 (a)
+      // agency scope applies in BOTH engines. Before (Phase 2A, archived evidence):
+      // the default engine had no agency term — SYSADMIN@R saw 49 parents, the safe
+      // runtime 44. After: both 44 (own agency + canView grants). Only this
+      // expectation changes; every other assertion of C01 is unchanged.
+      const agencyScope = caller(who, t).agencyId;
       const d = joinDiff(obs, expectedJoin('EMPLOYEE', t, { agencyScope }));
       res[`${engine} ${who}@${t}`] = { parents: obs.size, ...d };
       violation('TENANT_VIEW_EXACT', d.equal, `${engine} ${who}@${t}: ${JSON.stringify(d)}`);
@@ -673,7 +690,8 @@ secTest('P2A-C02-APPLICANT-DOCUMENTS', { area: 'reports', sec: ['PHASE2A-C', 'RE
       const r = await all(engine, def, caller(who, t));
       need(r.out, `${engine} ${who}: ${JSON.stringify(r.err)}`);
       const obs = observedJoin(r.out.rows, 'apId', APP_IDS);
-      const d = joinDiff(obs, expectedJoin('APPLICANT', t, { agencyScope: engine === 'safe' ? caller(who, t).agencyId : null }));
+      // Phase 2B (PD-4 = B): the agency scope applies in both engines (before: safe only).
+      const d = joinDiff(obs, expectedJoin('APPLICANT', t, { agencyScope: caller(who, t).agencyId }));
       res[`${engine} ${who}@${t}`] = { parents: obs.size, ...d };
       violation('TENANT_VIEW_EXACT', d.equal, `${engine} ${who}@${t}: ${JSON.stringify(d)}`);
       violation('NO_UNRESOLVED_APPLICANT', ['X0', 'X3'].every((k) => !obs.has(M.app[k].id)), `${engine} ${who}`);
@@ -780,11 +798,20 @@ secTest('P2A-D02-SHARED-REPORT', { area: 'reports', sec: ['PHASE2A-D', 'SEC-08']
   }
 });
 
-decisionProbe('P2A-D02-CROSS-TENANT-SHARE-LISTING', { area: 'reports', decision: 'PHASE2A-PD-2', alternatives: ['(a) a report shared with a user of another tenant (a historical row; the current share endpoint refuses new ones) is listed to that user with its definition, although run is refused', '(b) the list applies the same tenant fence as run'], title: 'GET /reports for a tenant-O user holding a pre-existing share row of the tenant-R shared report' }, async () => {
+// Phase 2B (PHASE2A-PD-2 = B, approved 2026-12-19; doc 107 §8): binding.
+// Before: OBSERVED (a) — the tenant-O user saw the tenant-R report in its list.
+// After: the list applies the run fence; the historical share row is kept.
+secTest('P2A-D02-CROSS-TENANT-SHARE-LISTING', { area: 'reports', sec: ['PHASE2A-PD-2', 'SEC-08', 'BD-05'], title: 'PD-2 = B: GET /reports for a tenant-O user holding a pre-existing share row of the tenant-R report does not list it (no definition disclosed), run stays 404, and the historical share row is still present, unchanged' }, async () => {
+  const shareBefore = await q(`SELECT to_jsonb(s)::text j FROM report_shares s WHERE "reportId" = $1 ORDER BY "userId"`, [M.reports.R5.id]);
   const list = await api('GET', '/reports', { token: TOK.O_HR });
+  violation('LIST_OK', ok2(list), `list HTTP ${list.status}`);
   const listed = JSON.stringify(list.body ?? '').includes(M.reports.R5.id);
-  EVID.diffs.crossTenantShareListing = { status: list.status, listed };
-  return { status: list.status, listed, matches: listed ? '(a)' : '(b)' };
+  violation('FOREIGN_SHARE_NOT_LISTED', !listed, 'tenant-O user lists the tenant-R report');
+  const run = await runHttp('O_HR', 'R5');
+  violation('FOREIGN_SHARE_RUN_404', run.status === 404 && noLeak(run), `run HTTP ${run.status}`);
+  const shareAfter = await q(`SELECT to_jsonb(s)::text j FROM report_shares s WHERE "reportId" = $1 ORDER BY "userId"`, [M.reports.R5.id]);
+  violation('SHARE_ROWS_KEPT', shareBefore.length > 0 && JSON.stringify(shareBefore) === JSON.stringify(shareAfter), `share rows ${shareBefore.length} → ${shareAfter.length}`);
+  EVID.diffs.crossTenantShareListing = { status: list.status, listed, decision: 'PD-2 = B' };
 });
 
 secTest('P2A-D03-DEFINITIONS-AND-ORDER', { area: 'reports', sec: ['PHASE2A-D', 'DOC105-PR-07'], title: 'stored definitions are read, never rewritten (columns, filters, sorting, shares unchanged after every run and export); the user sort of a stored report is applied identically by the historical and the default engine; the default order of the finance report is the historical one (createdAt DESC)' }, async () => {
@@ -916,12 +943,20 @@ secTest('P2A-F03-PR03-LIST-PARITY', { area: 'reports', sec: ['PHASE2A-F', 'DOC10
   violation('LIST_PARITY', sameSet(rep, listed), `report ${rep.size}, list ${listed.size} ${JSON.stringify(diffOf(rep, listed))}`);
 });
 
-decisionProbe('P2A-F04-DEFAULT-AGENCY-SCOPE', { area: 'reports', decision: 'PHASE2A-PD-4', alternatives: ['(a) default engine (flag OFF) applies no agency restriction: a tenant user bound to an agency sees every employee of the tenant (PR-03 (a) changed the safe runtime only)', '(b) agency restriction applies in both engines'], title: 'employees report for the partner-agency HR user in the default engine compared with the safe runtime' }, async () => {
+// Phase 2B (PHASE2A-PD-4 = B, approved 2026-12-19; doc 107 §8): binding.
+// Before: OBSERVED (a) — default 49, safe 6 for the partner-agency HR user.
+// After: both engines apply the PR-03 (a) agency scope: 6 (5 own + 1 canView grant).
+secTest('P2A-F04-DEFAULT-AGENCY-SCOPE', { area: 'reports', sec: ['PHASE2A-PD-4', 'DOC105-PR-03', 'BD-10'], title: 'PD-4 = B: the employees report for the partner-agency HR user returns the same 6 employees (own agency 5 + the canView grant; the canView = false grant opens nothing) in the default engine and the safe runtime, equal to the employee list' }, async () => {
   const rep = asDefinition(await loadReport('R3'), { sorting: [] });
   const d = await all('def', rep, caller('AGHR')); const s = await all('safe', rep, caller('AGHR'));
-  const n = (r) => r.out ? r.out.rows.filter((x) => EMP_IDS.has(x.id)).length : r.err;
-  EVID.diffs.agencyScope = { default: n(d), safe: n(s) };
-  return { default: n(d), safe: n(s), matches: n(d) > n(s) ? '(a)' : '(b)' };
+  need(d.out && s.out, `default/safe: ${JSON.stringify(d.err ?? s.err)}`);
+  const ids = (r) => set(r.out.rows.map((x) => x.id).filter((id) => EMP_IDS.has(id)));
+  const want = set(M.employees.filter((e) => !e.deleted && e.owner === 'R' && (e.agency === M.AG.R2 || e.id === M.emp.R0.id)).map((e) => e.id));
+  violation('DEFAULT_AGENCY_SCOPED', sameSet(ids(d), want), `default ${ids(d).size} vs ${want.size} ${JSON.stringify(diffOf(ids(d), want))}`);
+  violation('SAFE_AGENCY_SCOPED', sameSet(ids(s), want), `safe ${ids(s).size} vs ${want.size}`);
+  violation('ENGINES_EQUAL', sameSet(ids(d), ids(s)), 'default and safe differ');
+  violation('NO_VIEW_FALSE_GRANT', !ids(d).has(M.emp.R1.id), 'canView = false grant opened R1 in the default engine');
+  EVID.diffs.agencyScope = { default: ids(d).size, safe: ids(s).size, expected: want.size, decision: 'PD-4 = B' };
 });
 
 // ═══ Group G — data preservation (last) ════════════════════════════════════

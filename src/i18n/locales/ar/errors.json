@@ -475,7 +475,8 @@
     "DATE_REQUIRED": "يحتاج هذا التغيير المالي إلى تاريخ صالح للتحقق من فترة الرواتب. لم يُحفظ شيء.",
     "RECORD_NOT_FOUND": "السجل المالي غير موجود.",
     "DEDUCTION_AMOUNT_INVALID": "أدخل مبلغ خصم أكبر من صفر بخانتين عشريتين كحد أقصى.",
-    "DEDUCTION_EXCEEDS_DISBURSED": "ستتجاوز الخصومات المبلغ المصروف ({{disbursed}}). المتبقي: {{remaining}}."
+    "DEDUCTION_EXCEEDS_DISBURSED": "ستتجاوز الخصومات المبلغ المصروف ({{disbursed}}). المتبقي: {{remaining}}.",
+    "PLATFORM_AUDIT_UNAVAILABLE": "تعذّر تسجيل عملية الوصول، لذلك لم تُعرض أي بيانات مالية. حاول مرة أخرى لاحقًا."
   },
   "recycle_bin": {
     "ORIGINAL_RECORD_FORBIDDEN": "ليست لديك صلاحية استعادة هذا النوع من السجلات.",

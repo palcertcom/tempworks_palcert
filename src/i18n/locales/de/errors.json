@@ -475,7 +475,8 @@
     "DATE_REQUIRED": "Diese Finanzänderung benötigt ein gültiges Datum zur Prüfung der Abrechnungsperiode. Es wurde nichts gespeichert.",
     "RECORD_NOT_FOUND": "Finanzbuchung nicht gefunden.",
     "DEDUCTION_AMOUNT_INVALID": "Geben Sie einen Abzugsbetrag größer als null mit höchstens zwei Nachkommastellen ein.",
-    "DEDUCTION_EXCEEDS_DISBURSED": "Die Abzüge würden den ausgezahlten Betrag ({{disbursed}}) übersteigen. Verbleibend: {{remaining}}."
+    "DEDUCTION_EXCEEDS_DISBURSED": "Die Abzüge würden den ausgezahlten Betrag ({{disbursed}}) übersteigen. Verbleibend: {{remaining}}.",
+    "PLATFORM_AUDIT_UNAVAILABLE": "Der Zugriff konnte nicht protokolliert werden, daher wurden keine Finanzdaten zurückgegeben. Versuchen Sie es später erneut."
   },
   "recycle_bin": {
     "ORIGINAL_RECORD_FORBIDDEN": "Sie haben keine Berechtigung, diese Art von Datensatz wiederherzustellen.",

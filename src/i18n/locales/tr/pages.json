@@ -6095,5 +6095,75 @@
     "pageOf": "Sayfa {{page}} / {{pages}}",
     "prev": "Önceki sayfa",
     "next": "Sonraki sayfa"
+  },
+  "platformFinancialReview": {
+    "title": "Platform finansal incelemesi",
+    "subtitle": "Tüm kiracılardaki silinmemiş her finansal kaydın, saklanan ve türetilen kiracı sahipliğiyle salt okunur incelemesi.",
+    "platformWide": "Platform genelinde · salt okunur",
+    "denied": {
+      "title": "Kullanılamıyor",
+      "body": "Bu inceleme yalnızca finansal okuma iznine sahip platform operatörlerine açıktır."
+    },
+    "filters": {
+      "classification": "Sahiplik durumu",
+      "allActive": "Tüm etkin kayıtlar",
+      "tenant": "Kiracı",
+      "allTenants": "Tüm kiracılar",
+      "reset": "Tüm etkin kayıtlara dön",
+      "tenantSemantics": "Kiracı filtresi, saklanan kiracısı veya türetilen sahip kiracısı o kiracı olan kayıtları gösterir. Çakışan kayıtlar her iki kiracı altında görünür ve hiçbir kiracının toplamına dahil edilmez."
+    },
+    "classes": {
+      "MATCHING": "Eşleşen",
+      "INFERRED": "Damgasızdan çıkarılan",
+      "CONFLICT": "Çakışma",
+      "UNRESOLVED": "Çözümsüz"
+    },
+    "scope": {
+      "title": "Kapsam",
+      "platform": "Tüm kiracılar",
+      "tenant": "Kiracı: {{tenant}}",
+      "allClasses": "tüm sahiplik durumları",
+      "oneClass": "yalnızca: {{cls}}"
+    },
+    "counts": {
+      "scopeTotal_one": "Kapsamda {{count}} etkin kayıt",
+      "scopeTotal_other": "Kapsamda {{count}} etkin kayıt",
+      "conflictNote": "Her kayıt bir kez listelenir. Çakışan ve çözümsüz kayıtlar ayrı gösterilir ve tüm kiracı rakamlarının dışında tutulur."
+    },
+    "totals": {
+      "title": "Para birimine göre toplamlar (tüm filtrelenmiş küme)",
+      "bucket": "Grup",
+      "records": "Kayıtlar",
+      "note": "Toplamlar kesindir ve yalnızca bu sayfayı değil, filtrelenmiş kümenin tüm kayıtlarını kapsar. Para birimleri asla toplanmaz.",
+      "buckets": {
+        "attributed": "Bir kiracıya atanmış",
+        "conflict": "Çakışma (atanmamış)",
+        "unresolved": "Çözümsüz (atanmamış)"
+      }
+    },
+    "cols": {
+      "reference": "Referans",
+      "date": "Tarih",
+      "status": "Durum",
+      "currency": "Para birimi",
+      "disbursed": "Şirket tarafından ödenen",
+      "paid": "Çalışan/ajans tarafından ödenen",
+      "deducted": "Kesilen",
+      "storedTenant": "Saklanan kiracı",
+      "derivedTenant": "Türetilen sahip kiracı",
+      "classification": "Sahiplik durumu"
+    },
+    "loading": "Yükleniyor…",
+    "empty": "Bu filtrelerle eşleşen kayıt yok.",
+    "unknownTenant": "Bilinmeyen kiracı",
+    "notStamped": "Damgasız",
+    "notDerivable": "Türetilemiyor",
+    "ownerInconsistent": "Sahip tutarsız",
+    "parentSoftDeleted": "Sahip kaydı silinmiş (korundu)",
+    "pager": {
+      "summary": "Sayfa {{page}} / {{pages}} · {{total}} kayıt",
+      "previous": "Önceki",
+      "next": "Sonraki"
+    }
   }
 }
