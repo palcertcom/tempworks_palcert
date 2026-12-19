@@ -45,10 +45,21 @@ for (const [label, rel] of [
   if (!/assertDocumentMetadata/.test(src)) {
     fail('documents.service.ts: does not call assertDocumentMetadata');
   } else {
+    // Phase 4 (REV-058): create() delegates its pre-storage checks to
+    // prepareAuthenticatedUpload(), which the contract-termination upload
+    // reuses. The delegation counts only when the helper itself calls
+    // assertDocumentMetadata BEFORE any storage write, and create() calls
+    // the helper before storing the object.
+    const helperAt = src.indexOf('async prepareAuthenticatedUpload(');
+    const helperBody = helperAt === -1 ? '' : src.slice(helperAt, src.indexOf('\n  }\n', helperAt));
+    const helperEnforces = helperBody.includes('assertDocumentMetadata(') && !/storage\.|uploadFile\(/.test(helperBody.slice(0, helperBody.indexOf('assertDocumentMetadata(')));
     for (const fn of ['async create(', 'async update(']) {
       const i = src.indexOf(fn);
       const slice = i === -1 ? '' : src.slice(i, i + 1600);
-      if (!slice.includes('assertDocumentMetadata')) {
+      const viaHelper = fn === 'async create(' && helperEnforces
+        && slice.includes('this.prepareAuthenticatedUpload(')
+        && slice.indexOf('this.prepareAuthenticatedUpload(') < Math.max(slice.indexOf('storeNewUploadObject('), slice.indexOf('uploadFile('));
+      if (!slice.includes('assertDocumentMetadata') && !viaHelper) {
         fail(`documents.service.ts: ${fn}…) does not enforce assertDocumentMetadata`);
       } else {
         ok(`documents.service.ts ${fn}…) enforces required metadata`);

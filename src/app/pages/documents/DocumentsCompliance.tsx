@@ -1,11 +1,13 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useNavigationOrigin, useRestoredView } from '../../hooks/useNavigationContext';
 import { useTranslation } from 'react-i18next';
 import {
   Search, AlertTriangle, CheckCircle, Clock, FileText,
   Download, Upload, RefreshCw, Edit, Trash2, CheckCircle2, XCircle, Eye,
   ChevronLeft, ChevronRight, ArrowUp, ArrowDown, ArrowUpDown, Filter, X, ArrowLeft,
   Columns2, Check, Archive, ArchiveRestore,
+  Undo2, BellOff, Bell,
 } from 'lucide-react';
 import { useColumnWidths, ResizeHandle } from '../../hooks/useColumnWidths';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
@@ -21,6 +23,7 @@ import {
 import { toast } from 'sonner';
 import { confirm } from '../../components/ui/ConfirmDialog';
 import { documentsApi, settingsApi } from '../../services/api';
+import { downloadProtectedDocument } from '../../services/protectedFiles';
 import { apiError } from '../../../i18n/apiError';
 import { usePermissions } from '../../hooks/usePermissions';
 import { formatDate } from '../../../i18n/formatters';
@@ -30,15 +33,10 @@ import { Checkbox } from '../../components/ui/checkbox';
 import { useTenantSyncVersion } from '../../contexts/TenantSyncContext';
 import { useSuperUserTenantFilter } from '../../hooks/useSuperUserTenantFilter';
 import { TenantFilterSelect } from '../../components/ui/tenant-filter-select';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { daysUntilExpiry } from '../../utils/documentExpiry';
 
-const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1').replace('/api/v1', '');
-const getFileUrl = (fileUrl: string) => {
-  if (!fileUrl) return '';
-  if (fileUrl.search(/https?:\/\/.*?(https?:\/\/)/) !== -1) {
-    return fileUrl.slice(fileUrl.indexOf('http', 1));
-  }
-  return /^https?:\/\//i.test(fileUrl) ? fileUrl : `${API_BASE}${fileUrl}`;
-};
+
 
 // `labelKey` is resolved against `documents.compliance.statusOptions.<KEY>`
 // at render time. Keeping value as the canonical enum string preserves the
@@ -115,17 +113,48 @@ function loadVisibleColumns(): Record<ColKey, boolean> {
   }
 }
 
+/** Phase 2 (TW-003, BD-18): the list view saved in a navigation context. */
+interface DocumentsListView extends Record<string, unknown> {
+  search: string; status: string; documentTypeId: string; entityType: string;
+  docId: string; documentNumber: string; expiryDateFrom: string; expiryDateTo: string;
+  issueDateFrom: string; issueDateTo: string; compliance: string;
+  ownerSearch: string; verifierSearch: string; archived: 'active' | 'archived' | 'all';
+  sortBy: string; sortOrder: string; page: number; tenantFilter: string;
+}
+
+// Phase 2 (BD-17): an APPLICANT-owned document whose applicant has tier
+// CANDIDATE is shown (and filtered) as a Candidate; other applicants stay
+// Applicant. No new entity type — the server sends the owner's tier.
+function ownerKind(doc: { entityType: string; ownerTier?: string | null }): string {
+  return doc.entityType === 'APPLICANT' && doc.ownerTier === 'CANDIDATE' ? 'CANDIDATE' : doc.entityType;
+}
+const OWNER_KIND_BADGE: Record<string, string> = {
+  APPLICANT: 'bg-purple-100 text-purple-700',
+  CANDIDATE: 'bg-amber-100 text-amber-700',
+  EMPLOYEE:  'bg-blue-100 text-blue-700',
+};
+
 export function DocumentsCompliance() {
   const { t } = useTranslation('pages');
   const { t: tc } = useTranslation('common');
   const { t: tEnums } = useTranslation('enums');
-  const tDC = (key: string, opts?: any) => t(`documents.compliance.${key}`, opts);
+  // Type-only: every documents.compliance key is a plain string (no returnObjects).
+  const tDC = (key: string, opts?: any): string => t(`documents.compliance.${key}`, opts) as string;
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { canCreate, canEdit, canDelete, can } = usePermissions();
   const tenantVersion = useTenantSyncVersion();
+  // Phase 2 (TW-003, BD-18): coming back from a document restores the view
+  // the user left (search, filters, sort, page, tenant) from this tab's
+  // session storage — none of it is put in the URL.
+  const restored = useRestoredView<DocumentsListView>();
+  const rv = <K extends keyof DocumentsListView>(k: K): DocumentsListView[K] | undefined => restored?.[k];
+  const str = (v: unknown, fallback: string) => (typeof v === 'string' ? v : fallback);
   // SPIKE-010 Phase F2/F3 — SUPER USER per-list tenant override.
-  const tenant = useSuperUserTenantFilter();
+  // Phase 2 (TW-007): a dashboard card passes the tenant it counted.
+  // Phase 3 (TW-007): a dashboard card computed over all authorized tenants
+  // links with ?tenantScope=all; the list then opens on the same scope.
+  const tenant = useSuperUserTenantFilter({ aggregate: true, defaultAll: searchParams.get('tenantScope') === 'all', initialTenantId: searchParams.get('tenantId'), restoreTenantFilter: restored ? str(rv('tenantFilter'), '') : null });
 
   // ── Server-driven state ──────────────────────────────────────────────────
   const [documents,  setDocuments]  = useState<any[]>([]);
@@ -135,23 +164,24 @@ export function DocumentsCompliance() {
   const [docTypes,   setDocTypes]   = useState<{ id: string; name: string; code?: string }[]>([]);
 
   // ── Filters ──────────────────────────────────────────────────────────────
-  const [search,           setSearch]           = useState(searchParams.get('search')         ?? '');
-  const [statusFilter,     setStatusFilter]     = useState(searchParams.get('status')         ?? '');
-  const [typeFilter,       setTypeFilter]       = useState(searchParams.get('documentTypeId') ?? '');
-  const [entityTypeF,      setEntityTypeF]      = useState(searchParams.get('entityType')     ?? '');
-  const [docIdFilter,      setDocIdFilter]      = useState(searchParams.get('docId')          ?? '');
-  const [docNumFilter,     setDocNumFilter]     = useState(searchParams.get('documentNumber') ?? '');
-  const [expFrom,          setExpFrom]          = useState(searchParams.get('expiryDateFrom') ?? '');
-  const [expTo,            setExpTo]            = useState(searchParams.get('expiryDateTo')   ?? '');
-  const [issueFrom,        setIssueFrom]        = useState('');
-  const [issueTo,          setIssueTo]          = useState('');
-  const [complianceFilter, setComplianceFilter] = useState('');
-  const [ownerFilter,      setOwnerFilter]      = useState('');
-  const [verifierFilter,   setVerifierFilter]   = useState('');
+  const [search,           setSearch]           = useState(str(rv('search'), searchParams.get('search')   ?? ''));
+  const [statusFilter,     setStatusFilter]     = useState(str(rv('status'), searchParams.get('status')   ?? ''));
+  const [typeFilter,       setTypeFilter]       = useState(str(rv('documentTypeId'), searchParams.get('documentTypeId') ?? ''));
+  const [entityTypeF,      setEntityTypeF]      = useState(str(rv('entityType'), searchParams.get('entityType')  ?? ''));
+  const [docIdFilter,      setDocIdFilter]      = useState(str(rv('docId'), searchParams.get('docId')   ?? ''));
+  const [docNumFilter,     setDocNumFilter]     = useState(str(rv('documentNumber'), searchParams.get('documentNumber') ?? ''));
+  const [expFrom,          setExpFrom]          = useState(str(rv('expiryDateFrom'), searchParams.get('expiryDateFrom') ?? ''));
+  const [expTo,            setExpTo]            = useState(str(rv('expiryDateTo'), searchParams.get('expiryDateTo') ?? ''));
+  const [issueFrom,        setIssueFrom]        = useState(str(rv('issueDateFrom'), ''));
+  const [issueTo,          setIssueTo]          = useState(str(rv('issueDateTo'), ''));
+  const [complianceFilter, setComplianceFilter] = useState(str(rv('compliance'), ''));
+  const [ownerFilter,      setOwnerFilter]      = useState(str(rv('ownerSearch'), ''));
+  const [verifierFilter,   setVerifierFilter]   = useState(str(rv('verifierSearch'), ''));
   // Archive view: active (default) | archived | all.
-  const [archivedView,     setArchivedView]     = useState<'active' | 'archived' | 'all'>('active');
-  const [sortBy,           setSortBy]           = useState<SortField>((searchParams.get('sortBy') as SortField) ?? 'createdAt');
-  const [sortOrder,        setSortOrder]        = useState<SortOrder>((searchParams.get('sortOrder') as SortOrder) ?? 'desc');
+  const [archivedView,     setArchivedView]     = useState<'active' | 'archived' | 'all'>(
+    (['active', 'archived', 'all'] as const).find((v) => v === rv('archived')) ?? 'active');
+  const [sortBy,           setSortBy]           = useState<SortField>((str(rv('sortBy'), '') || searchParams.get('sortBy') || 'createdAt') as SortField);
+  const [sortOrder,        setSortOrder]        = useState<SortOrder>(rv('sortOrder') === 'asc' || rv('sortOrder') === 'desc' ? rv('sortOrder') as SortOrder : ((searchParams.get('sortOrder') as SortOrder) ?? 'desc'));
   const [page,             setPage]             = useState(1);
   const limit = 30;
 
@@ -189,7 +219,14 @@ export function DocumentsCompliance() {
   const [verifying,       setVerifying]      = useState<string | null>(null);
   const [rejectDialog,    setRejectDialog]   = useState<{ open: boolean; docId: string; docName: string }>({ open: false, docId: '', docName: '' });
   const [rejectionReason, setRejectionReason]= useState('');
+  // Phase 2 (BD-24): "Return to pending" confirmation with a mandatory reason.
+  const [revertDialog,    setRevertDialog]   = useState<{ open: boolean; doc: any | null }>({ open: false, doc: null });
+  const [revertReason,    setRevertReason]   = useState('');
   const [renewDialog,     setRenewDialog]    = useState<{ open: boolean; doc: any | null }>({ open: false, doc: null });
+  // Phase 5 (TW-023): per-document notification mute (reason mandatory).
+  const [muteDialog,      setMuteDialog]     = useState<{ open: boolean; doc: any | null }>({ open: false, doc: null });
+  const [muteReason,      setMuteReason]     = useState('');
+  const [muting,          setMuting]         = useState(false);
   const [renewForm,       setRenewForm]      = useState({ name: '', issueDate: '', expiryDate: '', documentNumber: '', issueCountry: '', issuer: '', notes: '' });
   const [renewing,        setRenewing]       = useState(false);
   const [renewFile,       setRenewFile]      = useState<File | null>(null);
@@ -203,39 +240,83 @@ export function DocumentsCompliance() {
   }, []);
 
   // ── Fetch documents ───────────────────────────────────────────────────────
+  // Phase 2 (TW-001, BD-15/16): every filter is applied by the server before
+  // pagination (search incl. owner name, owner, verifier, compliance, issue
+  // dates — formerly filtered on the current page only). Free-text inputs
+  // are debounced; a response for an older filter combination is ignored.
+  const qSearch   = useDebouncedValue(search);
+  const qOwner    = useDebouncedValue(ownerFilter);
+  const qVerifier = useDebouncedValue(verifierFilter);
+  const qDocId    = useDebouncedValue(docIdFilter);
+  const qDocNum   = useDebouncedValue(docNumFilter);
+  const requestSeq = useRef(0);
+
   const load = useCallback(async (p = 1) => {
+    const seq = ++requestSeq.current;
     setLoading(true);
     try {
       const useServerSort = SERVER_SORT_FIELDS.includes(sortBy);
       const params: Record<string, any> = tenant.applyToParams({
         page: p, limit,
         ...(useServerSort ? { sortBy, sortOrder } : { sortBy: 'createdAt', sortOrder: 'desc' }),
-        ...(search       ? { search }                         : {}),
-        ...(statusFilter ? { status: statusFilter }           : {}),
-        ...(typeFilter   ? { documentTypeId: typeFilter }     : {}),
-        ...(entityTypeF  ? { entityType: entityTypeF }        : {}),
-        ...(docIdFilter  ? { docId: docIdFilter }             : {}),
-        ...(docNumFilter ? { documentNumber: docNumFilter }   : {}),
-        ...(expFrom      ? { expiryDateFrom: expFrom }        : {}),
-        ...(expTo        ? { expiryDateTo:   expTo }          : {}),
+        ...(qSearch.trim()   ? { search: qSearch }                 : {}),
+        ...(statusFilter     ? { status: statusFilter }            : {}),
+        ...(typeFilter       ? { documentTypeId: typeFilter }      : {}),
+        ...(entityTypeF      ? { entityType: entityTypeF }         : {}),
+        ...(qDocId.trim()    ? { docId: qDocId.trim() }            : {}),
+        ...(qDocNum.trim()   ? { documentNumber: qDocNum.trim() }  : {}),
+        ...(qOwner.trim()    ? { ownerSearch: qOwner }             : {}),
+        ...(qVerifier.trim() ? { verifierSearch: qVerifier }       : {}),
+        ...(complianceFilter ? { compliance: complianceFilter }    : {}),
+        ...(expFrom          ? { expiryDateFrom: expFrom }         : {}),
+        ...(expTo            ? { expiryDateTo:   expTo }           : {}),
+        ...(issueFrom        ? { issueDateFrom: issueFrom }        : {}),
+        ...(issueTo          ? { issueDateTo:   issueTo }          : {}),
         ...(archivedView !== 'active' ? { archived: archivedView } : {}),
       });
-      const res = await documentsApi.list(params) as any;
+      // KPI tiles reflect the full filtered collection (same server-side
+      // predicate), except the status-like filters each tile applies itself.
+      const { status: _ignoredStatus, compliance: _ignoredCompliance, page: _p, limit: _l, sortBy: _sb, sortOrder: _so, ...kpiParams } = params as any;
+      const [res, k] = await Promise.all([
+        documentsApi.list(params) as Promise<any>,
+        documentsApi.kpis(kpiParams).catch(() => null),
+      ]);
+      if (seq !== requestSeq.current) return; // a newer request superseded this one
       setDocuments(res.data ?? []);
       setMeta(res.meta ?? { total: 0, page: p, limit, totalPages: 1 });
-      // KPI tiles must reflect the full filtered collection, not the
-      // current page. Backend computes expiringSoon/expired by
-      // expiryDate (stored status is usually VERIFIED/PENDING).
-      const { status: _ignoredStatus, page: _p, limit: _l, sortBy: _sb, sortOrder: _so, ...kpiParams } = params as any;
-      documentsApi.kpis(kpiParams).then(setKpis).catch(() => {});
-    } catch {
-      toast.error(tc('toast.loadFailed'));
+      if (k) setKpis(k);
+    } catch (err: any) {
+      if (seq !== requestSeq.current) return;
+      toast.error(apiError(err, tc('toast.loadFailed')));
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
-  }, [search, statusFilter, typeFilter, entityTypeF, docIdFilter, docNumFilter, expFrom, expTo, sortBy, sortOrder, archivedView, tenantVersion, tenant.tenantFilter]);
+  }, [qSearch, statusFilter, typeFilter, entityTypeF, qDocId, qDocNum, qOwner, qVerifier, complianceFilter, expFrom, expTo, issueFrom, issueTo, sortBy, sortOrder, archivedView, tenantVersion, tenant.tenantFilter]);
 
-  useEffect(() => { setPage(1); load(1); }, [search, statusFilter, typeFilter, entityTypeF, docIdFilter, docNumFilter, expFrom, expTo, sortBy, sortOrder, archivedView, tenant.tenantFilter]);
+  // Phase 2 (TW-003): the first load after a return reopens the page the user
+  // left; any later filter change starts again from page 1.
+  const filterKey = JSON.stringify([qSearch, statusFilter, typeFilter, entityTypeF, qDocId, qDocNum, qOwner, qVerifier, complianceFilter, expFrom, expTo, issueFrom, issueTo, sortBy, sortOrder, archivedView, tenant.tenantFilter]);
+  const restoredPage = useRef<{ key: string; page: number } | null>(
+    Number.isInteger(rv('page')) && (rv('page') as number) > 1 ? { key: filterKey, page: rv('page') as number } : null,
+  );
+  useEffect(() => {
+    const rp = restoredPage.current;
+    const p = rp && rp.key === filterKey ? rp.page : 1;
+    if (rp && rp.key !== filterKey) restoredPage.current = null;
+    setPage(p); load(p);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [qSearch, statusFilter, typeFilter, entityTypeF, qDocId, qDocNum, qOwner, qVerifier, complianceFilter, expFrom, expTo, issueFrom, issueTo, sortBy, sortOrder, archivedView, tenant.tenantFilter]);
+
+  // Phase 2 (TW-003, BD-18): the context document links carry (kept in
+  // session storage under an opaque token; the URL shows only the token).
+  const docView: DocumentsListView = {
+    search, status: statusFilter, documentTypeId: typeFilter, entityType: entityTypeF,
+    docId: docIdFilter, documentNumber: docNumFilter, expiryDateFrom: expFrom, expiryDateTo: expTo,
+    issueDateFrom: issueFrom, issueDateTo: issueTo, compliance: complianceFilter,
+    ownerSearch: ownerFilter, verifierSearch: verifierFilter, archived: archivedView,
+    sortBy, sortOrder, page, tenantFilter: tenant.tenantFilter,
+  };
+  const docNav = useNavigationOrigin(docView);
 
   const handlePage = (p: number) => { setPage(p); load(p); };
 
@@ -256,41 +337,13 @@ export function DocumentsCompliance() {
     || docIdFilter || docNumFilter || expFrom || expTo
     || issueFrom || issueTo || complianceFilter || ownerFilter || verifierFilter);
 
-  // ── Client-side sort + filter of current page ────────────────────────────
-  const complianceOf = (status: string): string => {
-    if (status === 'VERIFIED')      return 'COMPLIANT';
-    if (status === 'EXPIRING_SOON') return 'AT_RISK';
-    if (status === 'PENDING')       return 'PENDING';
-    return 'NON_COMPLIANT';
-  };
+  // ── Client-side sort of derived columns (current page) ──────────────────
 
   const displayData = useMemo(() => {
     let data = documents;
-
-    // Client-only filters
-    if (complianceFilter) data = data.filter(d => complianceOf(d.status) === complianceFilter);
-    if (ownerFilter) {
-      const q = ownerFilter.toLowerCase();
-      data = data.filter(d => (d.ownerName ?? '').toLowerCase().includes(q)
-        || (d.ownerSystemId ?? '').toLowerCase().includes(q));
-    }
-    if (verifierFilter) {
-      const q = verifierFilter.toLowerCase();
-      data = data.filter(d => {
-        if (!d.verifiedBy) return false;
-        const name = `${d.verifiedBy.firstName ?? ''} ${d.verifiedBy.lastName ?? ''}`.toLowerCase();
-        return name.includes(q);
-      });
-    }
-    if (issueFrom || issueTo) {
-      const from = issueFrom ? new Date(issueFrom).getTime() : -Infinity;
-      const to   = issueTo   ? new Date(issueTo + 'T23:59:59').getTime() : Infinity;
-      data = data.filter(d => {
-        if (!d.issueDate) return false;
-        const t = new Date(d.issueDate).getTime();
-        return t >= from && t <= to;
-      });
-    }
+    // Phase 2 (TW-001): no client-side filtering — owner, verifier,
+    // compliance and issue-date filters are applied by the server before
+    // pagination, so totals, pages and KPI tiles describe the same set.
 
     // Client-side sort for derived fields (server handles the rest)
     if (!SERVER_SORT_FIELDS.includes(sortBy)) {
@@ -309,7 +362,7 @@ export function DocumentsCompliance() {
     }
 
     return data;
-  }, [documents, complianceFilter, ownerFilter, verifierFilter, issueFrom, issueTo, sortBy, sortOrder]);
+  }, [documents, sortBy, sortOrder]);
 
   // ── Actions ───────────────────────────────────────────────────────────────
 
@@ -332,6 +385,23 @@ export function DocumentsCompliance() {
       setDocuments(prev => prev.map(d => d.id === rejectDialog.docId ? updated : d));
       toast.success(tc('toast.rejectedNamed', { name: rejectDialog.docName }));
       setRejectDialog({ open: false, docId: '', docName: '' });
+    } catch (err: any) {
+      toast.error(apiError(err, tc('toast.operationFailed')));
+    } finally { setVerifying(null); }
+  };
+
+  const handleRevert = async () => {
+    const doc = revertDialog.doc;
+    if (!doc) return;
+    if (!revertReason.trim()) { toast.error(tDC('revert.reasonRequired')); return; }
+    setVerifying(doc.id);
+    try {
+      const updated = await documentsApi.revertVerification(doc.id, { reason: revertReason.trim() });
+      setDocuments(prev => prev.map(d => d.id === doc.id ? updated : d));
+      toast.success(tDC('revert.done', { name: doc.name }));
+      setRevertDialog({ open: false, doc: null });
+      // KPI tiles and the filtered list follow the new status.
+      load(page);
     } catch (err: any) {
       toast.error(apiError(err, tc('toast.operationFailed')));
     } finally { setVerifying(null); }
@@ -367,6 +437,37 @@ export function DocumentsCompliance() {
       load(page);
     } catch (err: any) {
       toast.error(apiError(err, t('documents.compliancePage.archiveFailed', { defaultValue: 'Failed to archive' })));
+    }
+  };
+
+  const handleMute = async () => {
+    const doc = muteDialog.doc;
+    if (!doc || !muteReason.trim()) return;
+    setMuting(true);
+    try {
+      await documentsApi.muteNotifications(doc.id, muteReason.trim());
+      toast.success(tDC('mute.success'));
+      setMuteDialog({ open: false, doc: null });
+      load(page);
+    } catch (err: any) {
+      toast.error(apiError(err, tDC('mute.failed')));
+    } finally {
+      setMuting(false);
+    }
+  };
+
+  const handleUnmute = async (doc: any) => {
+    if (!(await confirm({
+      title: tDC('mute.unmuteTitle'),
+      description: tDC('mute.unmuteBody', { name: doc.docId ?? doc.name }),
+      confirmText: tDC('mute.unmute'),
+    }))) return;
+    try {
+      await documentsApi.unmuteNotifications(doc.id);
+      toast.success(tDC('mute.unmuteSuccess'));
+      load(page);
+    } catch (err: any) {
+      toast.error(apiError(err, tDC('mute.failed')));
     }
   };
 
@@ -553,7 +654,7 @@ export function DocumentsCompliance() {
                 className="ps-9"
               />
             </div>
-            {tenant.isPlatformSuper && (
+            {tenant.showTenantFilter && (
               <TenantFilterSelect value={tenant.tenantFilter} onChange={tenant.setTenantFilter} options={tenant.tenantOptions} />
             )}
             <Select value={statusFilter || '__all__'} onValueChange={v => setStatusFilter(v === '__all__' ? '' : v)}>
@@ -575,6 +676,7 @@ export function DocumentsCompliance() {
               <SelectContent>
                 <SelectItem value="__all__">{tDC('allEntities')}</SelectItem>
                 <SelectItem value="APPLICANT">{tEnums('entityType.APPLICANT')}</SelectItem>
+                <SelectItem value="CANDIDATE">{tEnums('entityType.CANDIDATE')}</SelectItem>
                 <SelectItem value="EMPLOYEE">{tEnums('entityType.EMPLOYEE')}</SelectItem>
               </SelectContent>
             </Select>
@@ -714,6 +816,48 @@ export function DocumentsCompliance() {
         </DialogContent>
       </Dialog>
 
+      {/* Phase 2 (BD-24): Return to pending — confirmation + mandatory reason */}
+      <Dialog open={revertDialog.open} onOpenChange={open => !open && setRevertDialog({ open: false, doc: null })}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>{tDC('revert.title')}</DialogTitle></DialogHeader>
+          <div className="space-y-4 py-2">
+            <p className="text-sm text-muted-foreground">
+              {tDC('revert.body', { name: revertDialog.doc?.docId ?? revertDialog.doc?.name ?? '', status: revertDialog.doc ? tEnums(`documentStatus.${revertDialog.doc.status}`, { defaultValue: revertDialog.doc.status }) : '' })}
+            </p>
+            <div className="space-y-2">
+              <Label htmlFor="revert-reason">{tDC('revert.reasonLabel')} <span className="text-destructive">*</span></Label>
+              <Textarea id="revert-reason" placeholder={tDC('revert.reasonPh')} value={revertReason} maxLength={1000} onChange={e => setRevertReason(e.target.value)} rows={4} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRevertDialog({ open: false, doc: null })}>{tc('actions.cancel')}</Button>
+            <Button className="bg-amber-500 hover:bg-amber-600 text-white" onClick={handleRevert} disabled={!!verifying || !revertReason.trim()}>
+              <Undo2 className="w-4 h-4 me-2 rtl:-scale-x-100" />{verifying ? tDC('revert.reverting') : tDC('revert.confirm')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Phase 5 (TW-023): mute dialog — the reason is mandatory and audited */}
+      <Dialog open={muteDialog.open} onOpenChange={open => !open && setMuteDialog({ open: false, doc: null })}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>{tDC('mute.title')}</DialogTitle></DialogHeader>
+          <div className="space-y-4 py-2">
+            <p className="text-sm text-muted-foreground">{tDC('mute.body', { name: muteDialog.doc?.docId ?? muteDialog.doc?.name ?? '' })}</p>
+            <div className="space-y-2">
+              <Label htmlFor="mute-reason">{tDC('mute.reasonLabel')} <span className="text-destructive">*</span></Label>
+              <Textarea id="mute-reason" placeholder={tDC('mute.reasonPh')} value={muteReason} maxLength={500} onChange={e => setMuteReason(e.target.value)} rows={3} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setMuteDialog({ open: false, doc: null })}>{tc('actions.cancel')}</Button>
+            <Button onClick={handleMute} disabled={muting || !muteReason.trim()}>
+              <BellOff className="w-4 h-4 me-2" />{muting ? tDC('mute.muting') : tDC('mute.confirm')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Renew dialog */}
       <Dialog open={renewDialog.open} onOpenChange={open => !open && setRenewDialog(s => ({ ...s, open: false }))}>
         <DialogContent className="max-w-md">
@@ -821,7 +965,7 @@ export function DocumentsCompliance() {
                   <TableRow><TableCell colSpan={visibleCount + 1} className="p-8 text-center text-muted-foreground">{t('documents.compliance.noDocuments')}</TableCell></TableRow>
                 ) : displayData.map(doc => {
                   const daysLeft = doc.expiryDate
-                    ? Math.ceil((new Date(doc.expiryDate).getTime() - Date.now()) / 86400000)
+                    ? daysUntilExpiry(doc.expiryDate)
                     : null;
                   const verifierName = doc.verifiedBy
                     ? `${doc.verifiedBy.firstName} ${doc.verifiedBy.lastName}`
@@ -843,15 +987,15 @@ export function DocumentsCompliance() {
                           <div className="flex flex-col gap-0.5">
                             <button
                               className="text-start text-sm font-medium hover:text-primary break-words whitespace-normal max-w-[200px]"
-                              onClick={() => setEntityTypeF(doc.entityType)}
+                              onClick={() => setEntityTypeF(ownerKind(doc))}
                             >
                               {doc.ownerName ?? doc.entityId.slice(0, 8) + '…'}
                             </button>
                             {doc.ownerSystemId && (
                               <span className="text-xs text-muted-foreground font-mono">{doc.ownerSystemId}</span>
                             )}
-                            <span className={`text-xs px-1.5 py-0.5 rounded w-fit font-medium ${doc.entityType === 'APPLICANT' ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700'}`}>
-                              {tEnums(`entityType.${doc.entityType}`, { defaultValue: doc.entityType })}
+                            <span className={`text-xs px-1.5 py-0.5 rounded w-fit font-medium ${OWNER_KIND_BADGE[ownerKind(doc)] ?? OWNER_KIND_BADGE.EMPLOYEE}`}>
+                              {tEnums(`entityType.${ownerKind(doc)}`, { defaultValue: ownerKind(doc) })}
                             </span>
                           </div>
                         </TableCell>
@@ -859,6 +1003,11 @@ export function DocumentsCompliance() {
                       {col('document') && (
                         <TableCell>
                           <p className="font-medium break-words whitespace-normal max-w-[220px]" title={getDocumentDisplayName(doc.name, doc.documentType?.name)}>{getDocumentDisplayName(doc.name, doc.documentType?.name)}</p>
+                          {doc.notificationsMutedAt && (
+                            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground" title={doc.notificationsMuteReason ?? ''} data-testid="doc-muted-badge">
+                              <BellOff className="w-3 h-3" />{tDC('mute.badge')}
+                            </span>
+                          )}
                           <p className="text-xs text-muted-foreground">{(doc.fileSize / 1024).toFixed(1)} KB</p>
                         </TableCell>
                       )}
@@ -885,8 +1034,9 @@ export function DocumentsCompliance() {
                           {doc.expiryDate
                             ? <>
                                 <p className="text-sm">{formatDate(doc.expiryDate)}</p>
-                                {daysLeft !== null && daysLeft > 0  && <p className="text-xs text-muted-foreground">{tDC('daysLeft', { count: daysLeft })}</p>}
-                                {daysLeft !== null && daysLeft <= 0 && <p className="text-xs text-red-500">{tDC('daysAgo', { count: Math.abs(daysLeft) })}</p>}
+                                {/* Phase 2 (BD-22): 0 = expires today, still valid. */}
+                                {daysLeft !== null && daysLeft >= 0 && <p className="text-xs text-muted-foreground">{tDC('daysLeft', { count: daysLeft })}</p>}
+                                {daysLeft !== null && daysLeft < 0  && <p className="text-xs text-red-500">{tDC('daysAgo', { count: Math.abs(daysLeft) })}</p>}
                               </>
                             : <span className="text-muted-foreground text-xs">{tDC('naAbbreviation')}</span>}
                         </TableCell>
@@ -919,8 +1069,8 @@ export function DocumentsCompliance() {
                       )}
                       {col('entityType') && (
                         <TableCell>
-                          <span className={`text-xs px-1.5 py-0.5 rounded font-medium ${doc.entityType === 'APPLICANT' ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700'}`}>
-                            {doc.entityType === 'APPLICANT' ? 'Applicant' : 'Employee'}
+                          <span className={`text-xs px-1.5 py-0.5 rounded font-medium ${OWNER_KIND_BADGE[ownerKind(doc)] ?? OWNER_KIND_BADGE.EMPLOYEE}`}>
+                            {tEnums(`entityType.${ownerKind(doc)}`, { defaultValue: ownerKind(doc) })}
                           </span>
                         </TableCell>
                       )}
@@ -936,26 +1086,29 @@ export function DocumentsCompliance() {
                               </Button>
                             </>
                           )}
+                          {(doc.status === 'VERIFIED' || doc.status === 'REJECTED') && !doc.archivedAt && can('documents', 'revert-verification') && (
+                            <Button size="sm" variant="outline" className="text-amber-600 border-amber-300 hover:bg-amber-50 h-7 px-2" onClick={() => { setRevertDialog({ open: true, doc }); setRevertReason(''); }} disabled={verifying === doc.id}>
+                              <Undo2 className="w-3 h-3 me-1 rtl:-scale-x-100" />{tDC('revert.action')}
+                            </Button>
+                          )}
                           {(doc.status === 'EXPIRED' || doc.status === 'EXPIRING_SOON' || doc.status === 'VERIFIED') && canCreate('documents') && (
                             <Button size="sm" variant="outline" className="h-7 px-2" onClick={() => openRenewDialog(doc)}>
                               <RefreshCw className="w-3 h-3 me-1" />{tDC('renew')}
                             </Button>
                           )}
-                          <Button size="sm" variant="ghost" className="h-7 w-7 p-0" asChild title={tDC('download')}>
-                            <a href={getFileUrl(doc.fileUrl)} target="_blank" rel="noopener noreferrer" aria-label={tDC('download')}>
-                              <Download className="w-3.5 h-3.5" />
-                            </a>
+                          <Button size="sm" variant="ghost" className="h-7 w-7 p-0" title={tDC('download')} aria-label={tDC('download')} onClick={() => downloadProtectedDocument(doc)}>
+                            <Download className="w-3.5 h-3.5" />
                           </Button>
                           {can('documents', 'read') && (
                             <Button size="sm" variant="ghost" className="h-7 w-7 p-0" asChild title={tDC('view')}>
-                              <Link to={`/dashboard/documents/${doc.id}`} aria-label={tDC('viewDocument')}>
+                              <Link to={`/dashboard/documents/${doc.id}${docNav.suffix}`} aria-label={tDC('viewDocument')}>
                                 <Eye className="w-3.5 h-3.5" />
                               </Link>
                             </Button>
                           )}
                           {canEdit('documents') && (
                             <Button size="sm" variant="ghost" className="h-7 w-7 p-0" asChild title={tDC('edit')}>
-                              <Link to={`/dashboard/documents/${doc.id}/edit`} aria-label={tDC('edit')}><Edit className="w-3.5 h-3.5" /></Link>
+                              <Link to={`/dashboard/documents/${doc.id}/edit${docNav.suffix}`} aria-label={tDC('edit')}><Edit className="w-3.5 h-3.5" /></Link>
                             </Button>
                           )}
                           {canEdit('documents') && (
@@ -966,6 +1119,17 @@ export function DocumentsCompliance() {
                             ) : (
                               <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-amber-500 hover:text-amber-700 hover:bg-amber-50" onClick={() => handleArchive(doc)} title={t('documents.compliancePage.archive', { defaultValue: 'Archive (No longer valid)' })} aria-label={t('documents.compliancePage.archive', { defaultValue: 'Archive' })}>
                                 <Archive className="w-3.5 h-3.5" />
+                              </Button>
+                            )
+                          )}
+                          {canEdit('documents') && !doc.archivedAt && !doc.deletedAt && (
+                            doc.notificationsMutedAt ? (
+                              <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => handleUnmute(doc)} title={tDC('mute.unmute')} aria-label={tDC('mute.unmute')} data-testid="doc-unmute">
+                                <Bell className="w-3.5 h-3.5" />
+                              </Button>
+                            ) : (
+                              <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-slate-500" onClick={() => { setMuteDialog({ open: true, doc }); setMuteReason(''); }} title={tDC('mute.action')} aria-label={tDC('mute.action')} data-testid="doc-mute">
+                                <BellOff className="w-3.5 h-3.5" />
                               </Button>
                             )
                           )}

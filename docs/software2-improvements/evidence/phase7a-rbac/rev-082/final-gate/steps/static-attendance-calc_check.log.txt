@@ -1,0 +1,13 @@
+✓ backend: NON_WORKING_STATUSES exported
+✓ backend: isNonWorkingStatus exported
+✓ backend: normalizeAttendancePayload exported
+✓ backend: non-working branch nulls time fields and zeros workingHours
+✓ backend: working branch clamps workingHours to >= 0
+✓ backend: upsertRecord routes through normalizeAttendancePayload
+✓ backend: updateRecord routes through normalizeAttendancePayload
+✓ backend: no mutation path trusts dto.workingHours
+✓ frontend: handleSave does not forward workingHours to the API
+✓ frontend: switching to leave clears the time fields
+✓ frontend: switching to PRESENT restores 08:00–16:30 defaults
+
+All attendance-calc checks passed.

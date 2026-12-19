@@ -6,7 +6,9 @@ import { buildSuperUserTenantWhereDirect, assertRequestedTenantExists } from '..
 import { CreateJobAdDto } from './dto/create-job-ad.dto';
 import { UpdateJobAdDto } from './dto/update-job-ad.dto';
 import { FilterJobAdsDto } from './dto/filter-job-ads.dto';
+import { hasPlatformAuthority } from '../auth/tenant-authority';
 import { PaginatedResponse } from '../common/dto/pagination-response.dto';
+import { refNames, refsOfSources, refView, replaceSourceRefs, requestedTypes } from '../documents/document-requirement-refs';
 import { JOB_AD_STATUSES, CONTRACT_TYPES, JOB_CATEGORIES, COMMON_CURRENCIES } from './constants';
 
 /**
@@ -73,15 +75,17 @@ export class JobAdsService {
    */
   private callerTenantWhere(caller: any): Record<string, any> {
     if (!caller) return {};
-    if (caller.agencyIsSystem) return {}; // PlatformAdmin sees everything
-    // Phase 3.22 — pilot-off rows have tenantId=null; applying the
-    // strict filter would exclude them and make the listing report
-    // zero. Rely on scope().tenantWhere() (which is a no-op when
-    // inactive) for the legacy single-tenant deployment path.
-    if (!this.scope().active) return {};
-    const t = caller.tenantId;
-    if (!t) return {}; // no scope info → behave like legacy until login-v2
-    return { tenantId: t };
+    if (hasPlatformAuthority(caller)) return {}; // PlatformAdmin sees everything (unchanged)
+    // Phase 2 Package E (REV-047): the caller's selected tenant applies
+    // whether or not the read pilot is active (it used to devolve to `{}`
+    // with the pilot off, listing every tenant's ads). A legacy ad with no
+    // stamped tenant stays visible to the tenant its author belongs to.
+    const t = (caller.tenantId ?? '').toString().trim();
+    if (t) {
+      return { AND: [{ OR: [{ tenantId: t }, { tenantId: null, createdBy: { agency: { tenantId: t } } }] }] };
+    }
+    // A tenantless, non-platform session matches no ad (never `{}`).
+    return { tenantId: { in: [] } };
   }
 
   /**
@@ -168,7 +172,7 @@ export class JobAdsService {
     const [items, total] = await Promise.all([
       this.prisma.jobAd.findMany({ // @tenant-reviewed: phase29-pilot-scope
         where, skip, take: Number(limit),
-        orderBy: { [orderField]: sortOrder },
+        orderBy: [{ [orderField]: sortOrder }, { id: sortOrder }],
         include: {
           createdBy: { select: { id: true, firstName: true, lastName: true } },
           _count: { select: { applicants: true } },
@@ -260,7 +264,7 @@ export class JobAdsService {
     const [items, total] = await Promise.all([
       this.prisma.jobAd.findMany({ // @tenant-reviewed: phase29-pilot-scope
         where, skip, take: Number(limit),
-        orderBy: { [orderField]: sortOrder },
+        orderBy: [{ [orderField]: sortOrder }, { id: sortOrder }],
         select: {
           id: true, title: true, slug: true, category: true,
           city: true, country: true, contractType: true,
@@ -285,9 +289,10 @@ export class JobAdsService {
       : [];
     const tenantById = new Map<string, any>(tenants.map((t: any): [string, any] => [t.id, t]));
 
+    const names = await this.requirementNames(items);
     const mapped = items.map((ad: any) => ({
       ...ad,
-      requiredDocuments: this.parseRequiredDocuments(ad.requiredDocuments),
+      requiredDocuments: names.get(ad.id) ?? this.parseRequiredDocuments(ad.requiredDocuments),
       tenant: ad.tenantId ? tenantById.get(ad.tenantId) ?? null : null,
     }));
     return PaginatedResponse.create(mapped, total, Number(page), Number(limit));
@@ -337,7 +342,18 @@ export class JobAdsService {
         select: { id: true, name: true, slug: true },
       }).catch(() => null);
     }
-    return { ...ad, tenant: owningTenant, requiredDocuments: this.parseRequiredDocuments(ad.requiredDocuments) };
+    const names = await this.requirementNames([ad]);
+    return { ...ad, tenant: owningTenant, requiredDocuments: names.get(ad.id) ?? this.parseRequiredDocuments(ad.requiredDocuments) };
+  }
+
+  /**
+   * Phase 6 (P6-DOCUMENT-TYPE-SCHEMA): an ad with stable requirement
+   * references shows the CURRENT names of its document types (a renamed type
+   * shows its new name; an unresolved reconciled entry its original value).
+   */
+  private async requirementNames(ads: Array<{ id: string }>): Promise<Map<string, string[]>> {
+    const refs = await refsOfSources(this.legacyPrisma, 'JOB_AD', ads.map((a) => a.id)); // @tenant-reviewed: phase6-document-type-refs (refs of ads already read in scope)
+    return new Map([...refs.entries()].map(([id, list]) => [id, refNames(list)]));
   }
 
   // ── Dashboard detail by ID ────────────────────────────────────────────────────
@@ -361,7 +377,13 @@ export class JobAdsService {
         select: { id: true, name: true, slug: true },
       }).catch(() => null);
     }
-    return { ...ad, tenant, requiredDocuments: this.parseRequiredDocuments(ad.requiredDocuments) };
+    const refs = (await refsOfSources(this.legacyPrisma, 'JOB_AD', [ad.id])).get(ad.id); // @tenant-reviewed: phase6-document-type-refs (refs of the ad just read in scope)
+    return {
+      ...ad, tenant,
+      requiredDocuments: refs ? refNames(refs) : this.parseRequiredDocuments(ad.requiredDocuments),
+      requiredDocumentTypeIds: refs ? refs.filter((x) => x.documentTypeId && !x.documentType?.deletedAt).map((x) => x.documentTypeId!) : [],
+      requiredDocumentRefs: refs ? refView(refs) : null,
+    };
   }
 
   // ── Create ────────────────────────────────────────────────────────────────────
@@ -388,8 +410,11 @@ export class JobAdsService {
         : undefined;
     const callerTenantId = explicitTenantId ?? caller?.tenantId ?? undefined;
 
-    return this.prisma.jobAd.create({ // @tenant-reviewed: phase29-pilot-scope
-      data: {
+    // Phase 6 (P6-DOCUMENT-TYPE-SCHEMA): required documents BY ID (names
+    // from older clients resolved strictly), written with the ad in one
+    // transaction; the JSON name list is kept in step for name readers.
+    const types = await requestedTypes(this.legacyPrisma, (dto as any).requiredDocumentTypeIds, dto.requiredDocuments);
+    const data = {
         title:             dto.title,
         slug,
         category:          dto.category,
@@ -403,10 +428,14 @@ export class JobAdsService {
         status:            dto.status ?? 'DRAFT',
         publishedAt,
         createdById:       userId ?? null,
-        requiredDocuments: dto.requiredDocuments ? JSON.stringify(dto.requiredDocuments) : null,
+        requiredDocuments: types ? JSON.stringify(types.map((t) => t.name)) : null,
         ...scope.tenantData(),
         ...(callerTenantId ? { tenantId: callerTenantId } : {}),
-      },
+    };
+    return this.legacyPrisma.$transaction(async (tx: any) => {
+      const ad = await tx.jobAd.create({ data }); // @tenant-reviewed: phase29-pilot-scope (same tenant stamping as before, in a transaction)
+      if (types) await replaceSourceRefs(tx, 'JOB_AD', ad.id, types, userId ?? null);
+      return ad;
     });
   }
 
@@ -450,9 +479,8 @@ export class JobAdsService {
       }
     }
 
-    return this.prisma.jobAd.update({ // @tenant-reviewed: phase29-pilot-scope
-      where: { id },
-      data: {
+    const types = await requestedTypes(this.legacyPrisma, (dto as any).requiredDocumentTypeIds, (dto as any).requiredDocuments === null ? [] : dto.requiredDocuments);
+    const data = {
         ...(dto.title        !== undefined ? { title:        dto.title }        : {}),
         ...(dto.category     !== undefined ? { category:     dto.category }     : {}),
         ...(dto.description  !== undefined ? { description:  dto.description }  : {}),
@@ -463,11 +491,16 @@ export class JobAdsService {
         ...(dto.salaryMax    !== undefined ? { salaryMax:    dto.salaryMax }    : {}),
         ...(dto.currency          !== undefined ? { currency:          dto.currency }                                           : {}),
         ...(dto.status            !== undefined ? { status:            dto.status }                                             : {}),
-        ...(dto.requiredDocuments !== undefined ? { requiredDocuments: dto.requiredDocuments ? JSON.stringify(dto.requiredDocuments) : null } : {}),
+        ...(types                 !== undefined ? { requiredDocuments: JSON.stringify(types.map((t) => t.name)) } : {}),
         ...(nextTenantId          !== undefined ? { tenantId:          nextTenantId } : {}),
         slug,
         publishedAt,
-      },
+    };
+    // findOne above authorized the id in the caller's tenant scope.
+    return this.legacyPrisma.$transaction(async (tx: any) => {
+      const ad = await tx.jobAd.update({ where: { id }, data }); // @tenant-reviewed: phase29-pilot-scope (id authorized by findOne)
+      if (types) await replaceSourceRefs(tx, 'JOB_AD', id, types, userId ?? null);
+      return ad;
     });
   }
 

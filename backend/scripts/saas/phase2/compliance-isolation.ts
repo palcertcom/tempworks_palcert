@@ -36,6 +36,7 @@ import {
   withRequestContext,
   newRequestId,
 } from '../../../src/saas/context/als';
+import { harnessDocumentCaller } from '../harness-document-caller';
 
 autoLoadEnv(__filename);
 
@@ -85,7 +86,7 @@ async function main(): Promise<void> {
     try {
       const res = await withRequestContext({ requestId: newRequestId() }, async () => {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-        return svc.getAlerts({ page: 1, limit: 50 } as any);
+        return svc.getAlerts({ page: 1, limit: 50 } as any, undefined, undefined, harnessDocumentCaller());
       });
       const ids = (res as any).data.map((a: any) => a.id);
       const onlyA = ids.every((id: string) => /^00000000-0000-0000-0000-00000000[ac]/.test(id) || id.startsWith('00000000-0000-0000-0000-00000000a'));
@@ -109,7 +110,7 @@ async function main(): Promise<void> {
     try {
       const dashA = await withRequestContext({ requestId: newRequestId() }, async () => {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-        return svc.getDashboard();
+        return svc.getDashboard(harnessDocumentCaller());
       });
       out.push({
         name: 'pilot ON, tenant A: getDashboard.summary.totalAlerts excludes other tenants',
@@ -140,7 +141,7 @@ async function main(): Promise<void> {
         await withRequestContext({ requestId: newRequestId() }, async () => {
           TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
           await svc.updateAlert('00000000-0000-0000-0000-00000000c101',
-            { status: 'RESOLVED' } as any);
+            { status: 'RESOLVED' } as any, harnessDocumentCaller());
         });
         updateLeaked = true;
       } catch { updateLeaked = false; }
@@ -168,13 +169,13 @@ async function main(): Promise<void> {
         withRequestContext({ requestId: newRequestId() }, async () => {
           TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
           await new Promise((r) => setTimeout(r, 5));
-          const r = await svc.getAlerts({ page: 1, limit: 50 } as any);
+          const r = await svc.getAlerts({ page: 1, limit: 50 } as any, undefined, undefined, harnessDocumentCaller());
           seen.push({ t: tA, ids: (r as any).data.map((a: any) => a.id) });
         }),
         withRequestContext({ requestId: newRequestId() }, async () => {
           TenantContext.attach({ id: tB, slug: 'b', name: 'B', status: 'ACTIVE', region: 'eu' });
           await new Promise((r) => setTimeout(r, 1));
-          const r = await svc.getAlerts({ page: 1, limit: 50 } as any);
+          const r = await svc.getAlerts({ page: 1, limit: 50 } as any, undefined, undefined, harnessDocumentCaller());
           seen.push({ t: tB, ids: (r as any).data.map((a: any) => a.id) });
         }),
       ]);
@@ -199,7 +200,7 @@ async function main(): Promise<void> {
     const pilot = new PilotPrismaAccessor(prisma, tp, flags);
     const svc = new ComplianceService(prisma, pilot, new TenantAuditLogService(prisma, flags), flags);
     try {
-      const res = await svc.getAlerts({ page: 1, limit: 50 } as any);
+      const res = await svc.getAlerts({ page: 1, limit: 50 } as any, undefined, undefined, harnessDocumentCaller());
       const total = (res as any).meta?.total;
       const includesNull = (res as any).data.some((a: any) => a.id === '00000000-0000-0000-0000-00000000c999');
       const includesB    = (res as any).data.some((a: any) => /^00000000-0000-0000-0000-00000000c1/.test(a.id));
@@ -221,7 +222,7 @@ async function main(): Promise<void> {
     try {
       const res = await withRequestContext({ requestId: newRequestId() }, async () => {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-        return svc.getAlerts({ page: 1, limit: 50 } as any);
+        return svc.getAlerts({ page: 1, limit: 50 } as any, undefined, undefined, harnessDocumentCaller());
       });
       const total = (res as any).meta?.total;
       const includesB = (res as any).data.some((a: any) => /^00000000-0000-0000-0000-00000000c1/.test(a.id));

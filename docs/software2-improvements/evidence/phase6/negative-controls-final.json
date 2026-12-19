@@ -1,0 +1,1801 @@
+{
+  "startedAt": "2026-12-05T14:33:52.480Z",
+  "controls": [
+    {
+      "id": "NC-01",
+      "priority": "required-document enforcement",
+      "gate": "resolver reports a stage complete only when every mandatory document is SATISFIED (BD-20 / BD-31)",
+      "mutation": "resolver always reports complete = true",
+      "mutatedFiles": [
+        "dist/src/documents/required-documents.resolver.js"
+      ],
+      "testFiles": [
+        "44-phase4-required-documents.test.mjs",
+        "45-phase4-transitions.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-TRANSITION-DOCS-GATE-01",
+        "P4-TRANSITION-JOBTYPE-GATE-01",
+        "P4-BOARD-COMPLETE-RULES-01"
+      ],
+      "caughtBy": [
+        "P4-TRANSITION-DOCS-GATE-01"
+      ],
+      "caughtHow": [
+        "P4-TRANSITION-DOCS-GATE-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P4-TRANSITION-DOCS-GATE-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P4-TRANSITION-DOCS-GATE-01:ASSERTION",
+      "counts": {
+        "PASS": 11,
+        "FAIL": 3
+      },
+      "notPassing": [
+        {
+          "id": "P4-TRANSITION-DOCS-GATE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [DOCUMENTS_GATE] no document: a transition passed or was refused for another reason"
+        },
+        {
+          "id": "P4-TRANSITION-DOC-RACE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [GATE_AFTER_LOCK] transition used a stale document decision: HTTP 201 null"
+        },
+        {
+          "id": "P4-LEGACY-AUTOCOMPLETE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [UNION_REQUIRED] auto-completed before the job-type document was verified"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 58
+    },
+    {
+      "id": "NC-02",
+      "priority": "approval-required stage without approvers",
+      "gate": "a stage requiring approval with no eligible approver cannot be completed (BD-31)",
+      "mutation": "eligible-approver check disabled",
+      "mutatedFiles": [
+        "dist/src/pipeline/pipeline.service.js"
+      ],
+      "testFiles": [
+        "45-phase4-transitions.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-TRANSITION-FOREIGN-APPROVER-01",
+        "P4-BOARD-COMPLETE-RULES-01"
+      ],
+      "caughtBy": [
+        "P4-TRANSITION-FOREIGN-APPROVER-01"
+      ],
+      "caughtHow": [
+        "P4-TRANSITION-FOREIGN-APPROVER-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P4-TRANSITION-FOREIGN-APPROVER-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P4-TRANSITION-FOREIGN-APPROVER-01:ASSERTION",
+      "counts": {
+        "PASS": 6,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P4-TRANSITION-FOREIGN-APPROVER-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [NO_ELIGIBLE_APPROVER] HTTP 403 WORKFLOW.APPROVAL_PENDING"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 56
+    },
+    {
+      "id": "NC-03A",
+      "priority": "private-note visibility",
+      "gate": "private profile notes are readable only by the author and note administrators of the owning tenant (BD-30 / BD-32)",
+      "mutation": "privacy predicate and privacy where-fragments removed (profile-note API)",
+      "mutatedFiles": [
+        "dist/src/profile-notes/note-access.policy.js"
+      ],
+      "testFiles": [
+        "42-phase4-unified-notes.test.mjs",
+        "43-phase4-conversion.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-NOTE-PROFILE-PRIVATE-01",
+        "P4-CONVERT-NOTES-01"
+      ],
+      "caughtBy": [
+        "P4-NOTE-PROFILE-PRIVATE-01",
+        "P4-CONVERT-NOTES-01"
+      ],
+      "caughtHow": [
+        "P4-NOTE-PROFILE-PRIVATE-01:FAIL:ASSERTION",
+        "P4-CONVERT-NOTES-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P4-NOTE-PROFILE-PRIVATE-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P4-CONVERT-NOTES-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P4-NOTE-PROFILE-PRIVATE-01:ASSERTION, P4-CONVERT-NOTES-01:ASSERTION",
+      "counts": {
+        "PASS": 8,
+        "FAIL": 4
+      },
+      "notPassing": [
+        {
+          "id": "P4-NOTE-STAGE-DELETE-RULE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [PRIVATE_NOT_FOUND] non-author got HTTP 403 for a private note"
+        },
+        {
+          "id": "P4-NOTE-VIEWALL-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [LEGACY_PRIVATE_NOT_FOUND] non-author got HTTP 403 for a private historical note"
+        },
+        {
+          "id": "P4-NOTE-PROFILE-PRIVATE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "unified view lists APPLICANT and CANDIDATE notes of the person (positive control)"
+        },
+        {
+          "id": "P4-CONVERT-NOTES-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [EMPLOYEE_PROFILE_COMPLETE] historical authorless note missing from the employee profile"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 57
+    },
+    {
+      "id": "NC-03B",
+      "priority": "private-note visibility",
+      "gate": "the board latest-3 / View All reader applies privacy before the limit (BD-30)",
+      "mutation": "privacy clauses removed from the unified notes reader SQL",
+      "mutatedFiles": [
+        "dist/src/profile-notes/unified-notes.reader.js"
+      ],
+      "testFiles": [
+        "42-phase4-unified-notes.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-NOTE-BOARD-LATEST3-01",
+        "P4-NOTE-VIEWALL-01"
+      ],
+      "caughtBy": [
+        "P4-NOTE-BOARD-LATEST3-01",
+        "P4-NOTE-VIEWALL-01"
+      ],
+      "caughtHow": [
+        "P4-NOTE-BOARD-LATEST3-01:FAIL:ASSERTION",
+        "P4-NOTE-VIEWALL-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P4-NOTE-BOARD-LATEST3-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P4-NOTE-VIEWALL-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P4-NOTE-BOARD-LATEST3-01:ASSERTION, P4-NOTE-VIEWALL-01:ASSERTION",
+      "counts": {
+        "PASS": 5,
+        "FAIL": 2
+      },
+      "notPassing": [
+        {
+          "id": "P4-NOTE-BOARD-LATEST3-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [PRIVACY_BEFORE_LIMIT] non-author does not get the three latest shared notes"
+        },
+        {
+          "id": "P4-NOTE-VIEWALL-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [PRIVATE_LEGACY_HIDDEN] a private historical note reached a non-author"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 57
+    },
+    {
+      "id": "NC-04",
+      "priority": "note preservation during conversion",
+      "gate": "candidate notes move to the employee inside the conversion transaction (BD-33)",
+      "mutation": "note re-ownership statement matches no row",
+      "mutatedFiles": [
+        "dist/src/applicants/applicants.service.js"
+      ],
+      "testFiles": [
+        "43-phase4-conversion.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-CONVERT-NOTES-01"
+      ],
+      "caughtBy": [
+        "P4-CONVERT-NOTES-01"
+      ],
+      "caughtHow": [
+        "P4-CONVERT-NOTES-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P4-CONVERT-NOTES-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P4-CONVERT-NOTES-01:ASSERTION",
+      "counts": {
+        "FAIL": 1,
+        "PASS": 4
+      },
+      "notPassing": [
+        {
+          "id": "P4-CONVERT-NOTES-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [ALL_REOWNED] a note was not re-owned by the employee"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 54
+    },
+    {
+      "id": "NC-05",
+      "priority": "conversion rollback",
+      "gate": "candidate-to-employee conversion runs in one transaction (REV-054)",
+      "mutation": "conversion statements run on the non-transactional client (each statement autocommits)",
+      "mutatedFiles": [
+        "dist/src/applicants/applicants.service.js"
+      ],
+      "testFiles": [
+        "43-phase4-conversion.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-CONVERT-ROLLBACK-01"
+      ],
+      "caughtBy": [
+        "P4-CONVERT-ROLLBACK-01"
+      ],
+      "caughtHow": [
+        "P4-CONVERT-ROLLBACK-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P4-CONVERT-ROLLBACK-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P4-CONVERT-ROLLBACK-01:ASSERTION",
+      "counts": {
+        "PASS": 3,
+        "FAIL": 2
+      },
+      "notPassing": [
+        {
+          "id": "P4-CONVERT-ROLLBACK-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [NO_EMPLOYEE] an employee survived the failed transaction"
+        },
+        {
+          "id": "P4-CONVERT-CONCURRENT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [SINGLE_NUMBER] more than one employee number consumed"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 53
+    },
+    {
+      "id": "NC-06A",
+      "priority": "tenant-wide payroll lock",
+      "gate": "a tenant-wide lock (employeeId NULL) blocks every employee of that tenant (BD-41-B)",
+      "mutation": "tenant-wide clause removed from the lock lookups",
+      "mutatedFiles": [
+        "dist/src/attendance/payroll-lock.enforcement.js",
+        "dist/src/attendance/attendance.service.js"
+      ],
+      "testFiles": [
+        "41-phase4-tenant-payroll-lock.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-TLOCK-BLOCKS-ALL-01"
+      ],
+      "caughtBy": [
+        "P4-TLOCK-BLOCKS-ALL-01"
+      ],
+      "caughtHow": [
+        "P4-TLOCK-BLOCKS-ALL-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P4-TLOCK-BLOCKS-ALL-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P4-TLOCK-BLOCKS-ALL-01:ASSERTION",
+      "counts": {
+        "FAIL": 6,
+        "PASS": 2
+      },
+      "notPassing": [
+        {
+          "id": "P4-TLOCK-BLOCKS-ALL-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [TENANT_LOCK_ENFORCED] create_other_employee: HTTP 201 "
+        },
+        {
+          "id": "P4-TLOCK-ISOLATION-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [OWN_TENANT_BLOCKED] tenant-B write under its own lock: HTTP 201"
+        },
+        {
+          "id": "P4-TLOCK-AUTHORITATIVE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [AUTHORITATIVE_TENANT] platform write for a tenant-A employee: HTTP 201 "
+        },
+        {
+          "id": "P4-TLOCK-INDEPENDENT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [TENANT_LOCK_ENFORCED] tenant lock not enforced"
+        },
+        {
+          "id": "P4-TLOCK-RACE-WRITES-FIRST-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [LOCK_SERIALIZED] writes-first: a write after the lock was accepted"
+        },
+        {
+          "id": "P4-TLOCK-RACE-LOCK-FIRST-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [LOCK_SERIALIZED] lock-first: a write after the lock was accepted"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 53
+    },
+    {
+      "id": "NC-06B",
+      "priority": "tenant-wide payroll lock isolation",
+      "gate": "a tenant-wide lock of one tenant never blocks another tenant (BD-41-B / SEC-35)",
+      "mutation": "tenant restriction dropped from the tenant-wide clause",
+      "mutatedFiles": [
+        "dist/src/attendance/payroll-lock.enforcement.js",
+        "dist/src/attendance/attendance.service.js"
+      ],
+      "testFiles": [
+        "41-phase4-tenant-payroll-lock.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-TLOCK-ISOLATION-01"
+      ],
+      "caughtBy": [
+        "P4-TLOCK-ISOLATION-01"
+      ],
+      "caughtHow": [
+        "P4-TLOCK-ISOLATION-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P4-TLOCK-ISOLATION-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P4-TLOCK-ISOLATION-01:ASSERTION",
+      "counts": {
+        "PASS": 6,
+        "FAIL": 2
+      },
+      "notPassing": [
+        {
+          "id": "P4-TLOCK-ISOLATION-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [NO_CROSS_TENANT_BLOCK] tenant-B write under tenant-A lock: HTTP 400 ATTENDANCE.PERIOD_LOCKED"
+        },
+        {
+          "id": "P4-TLOCK-AUTHORITATIVE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [AUTHORITATIVE_TENANT] platform write for a tenant-B employee: HTTP 400 ATTENDANCE.PERIOD_LOCKED"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 55
+    },
+    {
+      "id": "NC-07",
+      "priority": "original contract document preservation",
+      "gate": "ending a contract with a termination document never replaces the original contract document (TW-006)",
+      "mutation": "termination upload also overwrites contract.documentId",
+      "mutatedFiles": [
+        "dist/src/contracts/contracts.service.js"
+      ],
+      "testFiles": [
+        "40-phase4-contract-termination-link.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-TERM-LINK-01"
+      ],
+      "caughtBy": [],
+      "caughtHow": [
+        "P4-TERM-LINK-01:INFRA_ERROR:INFRA"
+      ],
+      "evidence": [
+        {
+          "id": "P4-TERM-LINK-01",
+          "outcome": "INFRA_ERROR",
+          "class": "INFRA"
+        }
+      ],
+      "verdict": "NOT_CAUGHT",
+      "verdictReason": "only infrastructure / setup evidence (not accepted)",
+      "counts": {
+        "INFRA_ERROR": 4,
+        "SETUP_ERROR": 2
+      },
+      "notPassing": [
+        {
+          "id": "P4-TERM-LINK-01",
+          "outcome": "INFRA_ERROR",
+          "violation": null,
+          "reason": "HTTP 500 on POST /employees/uuid/contracts/uuid/end"
+        },
+        {
+          "id": "P4-TERM-RETRY-01",
+          "outcome": "INFRA_ERROR",
+          "violation": null,
+          "reason": "HTTP 500 on POST /employees/uuid/contracts/uuid/end"
+        },
+        {
+          "id": "P4-TERM-CONCURRENT-01",
+          "outcome": "INFRA_ERROR",
+          "violation": null,
+          "reason": "HTTP 500 on POST /employees/uuid/contracts/uuid/end; HTTP 500 on POST /employees/uuid/contracts/uuid/end; HTTP 500 on POST /employees/uuid/contracts/uuid/end; HTTP 500 on POST /employees/uuid/contracts/uuid/end; HTTP 500 on POST /employees/"
+        },
+        {
+          "id": "P4-TERM-ROLLBACK-01",
+          "outcome": "INFRA_ERROR",
+          "violation": null,
+          "reason": "HTTP 500 on POST /employees/uuid/contracts/uuid/end"
+        },
+        {
+          "id": "P4-TERM-ISOLATION-01",
+          "outcome": "SETUP_ERROR",
+          "violation": null,
+          "reason": "P4-TERM-LINK-01 did not run"
+        },
+        {
+          "id": "P4-TERM-SCHEMA-01",
+          "outcome": "SETUP_ERROR",
+          "violation": null,
+          "reason": "P4-TERM-LINK-01 did not run"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 55
+    },
+    {
+      "id": "NC-07B",
+      "priority": "original contract document preservation",
+      "gate": "ending a contract never clears the original contract document link (TW-006)",
+      "mutation": "termination upload clears contract.documentId (allowed by the CHECK constraint)",
+      "mutatedFiles": [
+        "dist/src/contracts/contracts.service.js"
+      ],
+      "testFiles": [
+        "40-phase4-contract-termination-link.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-TERM-LINK-01"
+      ],
+      "caughtBy": [
+        "P4-TERM-LINK-01"
+      ],
+      "caughtHow": [
+        "P4-TERM-LINK-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P4-TERM-LINK-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P4-TERM-LINK-01:ASSERTION",
+      "counts": {
+        "FAIL": 2,
+        "PASS": 2,
+        "SETUP_ERROR": 2
+      },
+      "notPassing": [
+        {
+          "id": "P4-TERM-LINK-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [CONTRACT_DOCUMENT_PRESERVED] the contract document link changed"
+        },
+        {
+          "id": "P4-TERM-CONCURRENT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [CONTRACT_DOCUMENT_PRESERVED] the contract document link changed"
+        },
+        {
+          "id": "P4-TERM-ISOLATION-01",
+          "outcome": "SETUP_ERROR",
+          "violation": null,
+          "reason": "P4-TERM-LINK-01 did not run"
+        },
+        {
+          "id": "P4-TERM-SCHEMA-01",
+          "outcome": "SETUP_ERROR",
+          "violation": null,
+          "reason": "P4-TERM-LINK-01 did not run"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 53
+    },
+    {
+      "id": "NC-08",
+      "priority": "durable notification dedup",
+      "gate": "one reminder per document, interval and recipient: the in-app row is created only when the ledger key was claimed (TW-021 / BD-37)",
+      "mutation": "the reminder is created even when the ledger key already existed",
+      "mutatedFiles": [
+        "dist/src/notifications/notifications.service.js"
+      ],
+      "testFiles": [
+        "47-phase5-notifications.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P5-DEDUP-CONCURRENT-01",
+        "P5-EXPIRY-INTERVALS-01"
+      ],
+      "caughtBy": [
+        "P5-DEDUP-CONCURRENT-01",
+        "P5-EXPIRY-INTERVALS-01"
+      ],
+      "caughtHow": [
+        "P5-DEDUP-CONCURRENT-01:FAIL:ASSERTION",
+        "P5-EXPIRY-INTERVALS-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P5-DEDUP-CONCURRENT-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P5-EXPIRY-INTERVALS-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P5-DEDUP-CONCURRENT-01:ASSERTION, P5-EXPIRY-INTERVALS-01:ASSERTION",
+      "counts": {
+        "PASS": 21,
+        "FAIL": 4
+      },
+      "notPassing": [
+        {
+          "id": "P5-EXPIRY-INTERVALS-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [NO_DUPLICATE] a rescan duplicated a reminder"
+        },
+        {
+          "id": "P5-EXPIRY-NO-BURST-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [CLOSEST_ONLY] late document: [7,7]"
+        },
+        {
+          "id": "P5-EXPIRY-EXPIRED-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [EXPIRED_NOT_REPEATED] next day: [\"EXPIRED\",\"EXPIRED\"] / [7,\"EXPIRED\"]"
+        },
+        {
+          "id": "P5-DEDUP-CONCURRENT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [EXACTLY_ONCE] per-recipient counts: [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3]"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 75
+    },
+    {
+      "id": "NC-09",
+      "priority": "weekend deferral",
+      "gate": "scheduled / expiry / informational e-mail due on Saturday or Sunday waits for Monday 08:00 Europe/Bratislava (BD-36)",
+      "mutation": "no event class is weekend-deferrable",
+      "mutatedFiles": [
+        "dist/src/notifications/delivery-policy.js"
+      ],
+      "testFiles": [
+        "47-phase5-notifications.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P5-POLICY-CLASSES-01",
+        "P5-OUTBOX-CLASSIFY-01",
+        "P5-OUTBOX-WEEKEND-01"
+      ],
+      "caughtBy": [
+        "P5-POLICY-CLASSES-01",
+        "P5-OUTBOX-CLASSIFY-01",
+        "P5-OUTBOX-WEEKEND-01"
+      ],
+      "caughtHow": [
+        "P5-POLICY-CLASSES-01:FAIL:ASSERTION",
+        "P5-OUTBOX-CLASSIFY-01:FAIL:ASSERTION",
+        "P5-OUTBOX-WEEKEND-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P5-POLICY-CLASSES-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P5-OUTBOX-CLASSIFY-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P5-OUTBOX-WEEKEND-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P5-POLICY-CLASSES-01:ASSERTION, P5-OUTBOX-CLASSIFY-01:ASSERTION, P5-OUTBOX-WEEKEND-01:ASSERTION",
+      "counts": {
+        "PASS": 22,
+        "FAIL": 3
+      },
+      "notPassing": [
+        {
+          "id": "P5-POLICY-CLASSES-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [DEFERRED] SCHEDULED not deferred"
+        },
+        {
+          "id": "P5-OUTBOX-CLASSIFY-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [INFORMATIONAL_DEFERRED] {\"eventType\":\"DOCUMENT_UPLOADED\",\"eventClass\":\"INFORMATIONAL\",\"notBefore\":null,\"deferredReason\":null,\"documentId\":\"e337efad-c3e5-4a86-a991-4a361b57f941\"}"
+        },
+        {
+          "id": "P5-OUTBOX-WEEKEND-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [REDEFERRED] {\"status\":\"SENT\",\"attemptCount\":1,\"notBefore\":\"2027-01-09T09:00:00.000Z\",\"deferredReason\":null,\"lastError\":null,\"claimToken\":null,\"claimedAt\":null,\"sentAt\":\"2027-01-09T11:00:00.000Z\"}"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 76
+    },
+    {
+      "id": "NC-10",
+      "priority": "recipient revalidation at delivery",
+      "gate": "a queued e-mail is re-checked (membership, permission, preference, address, subject tenant, document) right before delivery (TW-021)",
+      "mutation": "the worker treats every queued row as still valid",
+      "mutatedFiles": [
+        "dist/src/notifications/notification-email-worker.service.js"
+      ],
+      "testFiles": [
+        "47-phase5-notifications.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P5-OUTBOX-REVALIDATE-01"
+      ],
+      "caughtBy": [
+        "P5-OUTBOX-REVALIDATE-01"
+      ],
+      "caughtHow": [
+        "P5-OUTBOX-REVALIDATE-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P5-OUTBOX-REVALIDATE-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P5-OUTBOX-REVALIDATE-01:ASSERTION",
+      "counts": {
+        "PASS": 23,
+        "FAIL": 2
+      },
+      "notPassing": [
+        {
+          "id": "P5-MUTE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [WORKER_DROPS_MUTED] {\"status\":\"SENT\",\"attemptCount\":1,\"notBefore\":\"2027-01-12T08:00:00.000Z\",\"deferredReason\":null,\"lastError\":null,\"claimToken\":null,\"claimedAt\":null,\"sentAt\":\"2027-01-12T08:00:00.000Z\"}"
+        },
+        {
+          "id": "P5-OUTBOX-REVALIDATE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [CANCELLED_WITH_REASON] removed: {\"status\":\"SENT\",\"attemptCount\":1,\"notBefore\":\"2027-01-12T08:00:00.000Z\",\"deferredReason\":null,\"lastError\":null,\"claimToken\":null,\"claimedAt\":null,\"sentAt\":\"2027-01-12T08:00:00"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 67
+    },
+    {
+      "id": "NC-11",
+      "priority": "transport acceptance",
+      "gate": "an outbox row becomes SENT only when the transport accepted the message (TW-021)",
+      "mutation": "a rejected send is recorded as SENT",
+      "mutatedFiles": [
+        "dist/src/notifications/notification-email-worker.service.js"
+      ],
+      "testFiles": [
+        "47-phase5-notifications.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P5-OUTBOX-TRANSPORT-01"
+      ],
+      "caughtBy": [
+        "P5-OUTBOX-TRANSPORT-01"
+      ],
+      "caughtHow": [
+        "P5-OUTBOX-TRANSPORT-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P5-OUTBOX-TRANSPORT-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P5-OUTBOX-TRANSPORT-01:ASSERTION",
+      "counts": {
+        "PASS": 24,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P5-OUTBOX-TRANSPORT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [NOT_SENT] attempt 1: {\"status\":\"SENT\",\"attemptCount\":1,\"notBefore\":\"2027-01-12T08:00:00.000Z\",\"deferredReason\":null,\"lastError\":null,\"claimToken\":null,\"claimedAt\":null,\"sentAt\":\"2027-01-12T08:00:00.000Z\"}"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 69
+    },
+    {
+      "id": "NC-12",
+      "priority": "preferences fail closed",
+      "gate": "an unreadable preference is never permission to deliver (TW-021)",
+      "mutation": "a preference read error means \"deliver\"",
+      "mutatedFiles": [
+        "dist/src/notifications/notifications.service.js"
+      ],
+      "testFiles": [
+        "47-phase5-notifications.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P5-PREF-FAIL-CLOSED-01"
+      ],
+      "caughtBy": [
+        "P5-PREF-FAIL-CLOSED-01"
+      ],
+      "caughtHow": [
+        "P5-PREF-FAIL-CLOSED-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P5-PREF-FAIL-CLOSED-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P5-PREF-FAIL-CLOSED-01:ASSERTION",
+      "counts": {
+        "PASS": 24,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P5-PREF-FAIL-CLOSED-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [WANTS_CHANNEL_FAILS_CLOSED] wantsChannel is not fail-closed"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 66
+    },
+    {
+      "id": "NC-13",
+      "priority": "per-document mute",
+      "gate": "a muted document produces no expiry reminder (TW-023 / BD-38)",
+      "mutation": "the expiry scan ignores the mute (its query filter and the shared reminder-subject rule)",
+      "mutatedFiles": [
+        "dist/src/notifications/notifications.service.js",
+        "dist/src/notifications/document-reminder-eligibility.js"
+      ],
+      "testFiles": [
+        "47-phase5-notifications.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P5-MUTE-01"
+      ],
+      "caughtBy": [
+        "P5-MUTE-01"
+      ],
+      "caughtHow": [
+        "P5-MUTE-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P5-MUTE-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P5-MUTE-01:ASSERTION",
+      "counts": {
+        "PASS": 24,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P5-MUTE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [NO_REMINDER_WHILE_MUTED] a muted document produced a reminder"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 65
+    },
+    {
+      "id": "NC-14",
+      "priority": "global configuration authority",
+      "gate": "only an authorized PlatformAdmin changes a global job category (BD-48)",
+      "mutation": "PATCH /settings/job-types/:id loses its platform gate",
+      "mutatedFiles": [
+        "dist/src/settings/settings.controller.js"
+      ],
+      "testFiles": [
+        "47-phase5-notifications.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P5-BD48-GLOBAL-CONFIG-01"
+      ],
+      "caughtBy": [
+        "P5-BD48-GLOBAL-CONFIG-01"
+      ],
+      "caughtHow": [
+        "P5-BD48-GLOBAL-CONFIG-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P5-BD48-GLOBAL-CONFIG-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P5-BD48-GLOBAL-CONFIG-01:ASSERTION",
+      "counts": {
+        "PASS": 24,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P5-BD48-GLOBAL-CONFIG-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [PLATFORM_ONLY] U_A_SYSADMIN PATCH /settings/job-types/c2f11fae-3b39-4a12-ad80-20f5909be777: HTTP 200 "
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 66
+    },
+    {
+      "id": "NC-15",
+      "priority": "digest completeness beyond 5,000 documents",
+      "gate": "the digest reads every alert document in cursor batches (REV-059)",
+      "mutation": "the digest stops after its first batch",
+      "mutatedFiles": [
+        "dist/src/notifications/document-digest.cron.js"
+      ],
+      "testFiles": [
+        "47-phase5-notifications.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P5-DIGEST-5000-01"
+      ],
+      "caughtBy": [
+        "P5-DIGEST-5000-01"
+      ],
+      "caughtHow": [
+        "P5-DIGEST-5000-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P5-DIGEST-5000-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P5-DIGEST-5000-01:ASSERTION",
+      "counts": {
+        "PASS": 24,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P5-DIGEST-5000-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [NO_TRUNCATION_A] tenant A rows 247 of 2700"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 71
+    },
+    {
+      "id": "NC-16",
+      "priority": "mixed digest event preferences",
+      "gate": "every digest row is filtered on the recipient's e-mail preference for ITS event (REV-066)",
+      "mutation": "a \"no\" preference for an event no longer excludes its rows",
+      "mutatedFiles": [
+        "dist/src/notifications/document-digest.cron.js"
+      ],
+      "testFiles": [
+        "48-phase6-notification-reliability.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-DIGEST-PREF-EVENT-01"
+      ],
+      "caughtBy": [
+        "P6-DIGEST-PREF-EVENT-01"
+      ],
+      "caughtHow": [
+        "P6-DIGEST-PREF-EVENT-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-DIGEST-PREF-EVENT-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-DIGEST-PREF-EVENT-01:ASSERTION",
+      "counts": {
+        "FAIL": 1,
+        "PASS": 17
+      },
+      "notPassing": [
+        {
+          "id": "P6-DIGEST-PREF-EVENT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [ITEMS_SENT] DOCUMENT_EXPIRING_SOON:SENT / DOCUMENT_EXPIRED:CANCELLED / DOCUMENT_REJECTED:SENT"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 130
+    },
+    {
+      "id": "NC-17",
+      "priority": "e-mail reminder deduplication",
+      "gate": "one EMAIL ledger key per (tenant, recipient, document, lifecycle, event, interval): a sent reminder is not sent again (REV-067)",
+      "mutation": "the digest claims a fresh, never-conflicting ledger key every run",
+      "mutatedFiles": [
+        "dist/src/notifications/document-digest.cron.js"
+      ],
+      "testFiles": [
+        "48-phase6-notification-reliability.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-DIGEST-NO-REPEAT-01"
+      ],
+      "caughtBy": [
+        "P6-DIGEST-NO-REPEAT-01"
+      ],
+      "caughtHow": [
+        "P6-DIGEST-NO-REPEAT-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-DIGEST-NO-REPEAT-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-DIGEST-NO-REPEAT-01:ASSERTION",
+      "counts": {
+        "PASS": 15,
+        "FAIL": 3
+      },
+      "notPassing": [
+        {
+          "id": "P6-DIGEST-NO-REPEAT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [EXPIRED_NOT_REPEATED] the expired document was e-mailed again"
+        },
+        {
+          "id": "P6-DIGEST-WEEKEND-INTERVALS-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [BOTH_INTERVALS_KEPT] [[973941,\"SENT\",\"ed032531-03c9-44d3-8c33-5e6a56178d05\"],[720389,\"SENT\",\"ed032531-03c9-44d3-8c33-5e6a56178d05\"],[536531,\"SENT\",\"ed032531-03c9-44d3-8c33-5e6a56178d05\"]]"
+        },
+        {
+          "id": "P6-DIGEST-MONDAY-EARLY-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [NO_RETROSPECTIVE] [775288,448499]"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 122
+    },
+    {
+      "id": "NC-18",
+      "priority": "lost deferred work",
+      "gate": "a deferred (weekend) digest run is never consumed before it becomes eligible on Monday 08:00 Europe/Bratislava (REV-068 / BD-36)",
+      "mutation": "a run is claimed whatever its eligibility time",
+      "mutatedFiles": [
+        "dist/src/notifications/document-digest.cron.js"
+      ],
+      "testFiles": [
+        "48-phase6-notification-reliability.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-DIGEST-MONDAY-EARLY-01",
+        "P6-DIGEST-WEEKEND-INTERVALS-01",
+        "P6-DIGEST-CALENDAR-01"
+      ],
+      "caughtBy": [
+        "P6-DIGEST-MONDAY-EARLY-01",
+        "P6-DIGEST-WEEKEND-INTERVALS-01"
+      ],
+      "caughtHow": [
+        "P6-DIGEST-MONDAY-EARLY-01:FAIL:ASSERTION",
+        "P6-DIGEST-WEEKEND-INTERVALS-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-DIGEST-MONDAY-EARLY-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P6-DIGEST-WEEKEND-INTERVALS-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-DIGEST-MONDAY-EARLY-01:ASSERTION, P6-DIGEST-WEEKEND-INTERVALS-01:ASSERTION",
+      "counts": {
+        "PASS": 16,
+        "FAIL": 2
+      },
+      "notPassing": [
+        {
+          "id": "P6-DIGEST-WEEKEND-INTERVALS-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [BOTH_INTERVALS_KEPT] [[10,\"SENT\",\"b636a256-5f50-4a07-9d30-ec950081e375\"],[9,\"SENT\",\"b5cc5bc9-cfc1-485c-9572-db405a365de4\"]]"
+        },
+        {
+          "id": "P6-DIGEST-MONDAY-EARLY-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [WEEKEND_RUN_KEPT] {\"status\":\"COMPLETED\",\"eligibleAt\":\"2027-02-22T07:00:00.000Z\"}"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 118
+    },
+    {
+      "id": "NC-19",
+      "priority": "duplicate digest execution",
+      "gate": "only the worker holding the run's current claim token writes to it; a recovered (stale) worker is refused (REV-068 / R-4)",
+      "mutation": "the run lock no longer checks the claim token",
+      "mutatedFiles": [
+        "dist/src/notifications/document-digest.cron.js"
+      ],
+      "testFiles": [
+        "48-phase6-notification-reliability.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-DIGEST-CRASH-RESUME-01"
+      ],
+      "caughtBy": [
+        "P6-DIGEST-CRASH-RESUME-01"
+      ],
+      "caughtHow": [
+        "P6-DIGEST-CRASH-RESUME-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-DIGEST-CRASH-RESUME-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-DIGEST-CRASH-RESUME-01:ASSERTION",
+      "counts": {
+        "PASS": 17,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P6-DIGEST-CRASH-RESUME-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [STALE_WORKER_REFUSED] stale worker: no error"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 114
+    },
+    {
+      "id": "NC-20",
+      "priority": "incorrect document ownership",
+      "gate": "a reminder follows the authoritative owner tenant; a document stamped with another tenant reminds nobody (REV-070)",
+      "mutation": "the document's own tenant stamp wins over its owner",
+      "mutatedFiles": [
+        "dist/src/notifications/document-reminder-eligibility.js"
+      ],
+      "testFiles": [
+        "48-phase6-notification-reliability.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-DIGEST-REVALIDATE-01"
+      ],
+      "caughtBy": [
+        "P6-DIGEST-REVALIDATE-01"
+      ],
+      "caughtHow": [
+        "P6-DIGEST-REVALIDATE-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-DIGEST-REVALIDATE-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-DIGEST-REVALIDATE-01:ASSERTION",
+      "counts": {
+        "PASS": 17,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P6-DIGEST-REVALIDATE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [OWNER_MOVED] SENT:"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 118
+    },
+    {
+      "id": "NC-30",
+      "priority": "incorrect document ownership (in-app scanner)",
+      "gate": "a document whose tenant stamp conflicts with its owner reminds nobody in-app (REV-070)",
+      "mutation": "the document-stamp / owner-tenant conflict check is skipped (the owner tenant wins silently)",
+      "mutatedFiles": [
+        "dist/src/notifications/document-reminder-eligibility.js"
+      ],
+      "testFiles": [
+        "48-phase6-notification-reliability.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-INAPP-OWNERSHIP-01"
+      ],
+      "caughtBy": [
+        "P6-INAPP-OWNERSHIP-01"
+      ],
+      "caughtHow": [
+        "P6-INAPP-OWNERSHIP-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-INAPP-OWNERSHIP-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-INAPP-OWNERSHIP-01:ASSERTION",
+      "counts": {
+        "PASS": 17,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P6-INAPP-OWNERSHIP-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [FOREIGN_STAMP_SILENT] foreign-stamped: 32 notification(s)"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 118
+    },
+    {
+      "id": "NC-21",
+      "priority": "platform privilege revocation",
+      "gate": "a removed or downgraded PlatformAdmin is refused inside the write transaction (REV-071)",
+      "mutation": "the in-transaction platform level re-check always passes",
+      "mutatedFiles": [
+        "dist/src/auth/actor-revalidation.js"
+      ],
+      "testFiles": [
+        "48-phase6-notification-reliability.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-PLATFORM-REMOVED-01",
+        "P6-PLATFORM-DOWNGRADE-01"
+      ],
+      "caughtBy": [
+        "P6-PLATFORM-REMOVED-01",
+        "P6-PLATFORM-DOWNGRADE-01"
+      ],
+      "caughtHow": [
+        "P6-PLATFORM-REMOVED-01:FAIL:ASSERTION",
+        "P6-PLATFORM-DOWNGRADE-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-PLATFORM-REMOVED-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P6-PLATFORM-DOWNGRADE-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-PLATFORM-REMOVED-01:ASSERTION, P6-PLATFORM-DOWNGRADE-01:ASSERTION",
+      "counts": {
+        "PASS": 16,
+        "FAIL": 2
+      },
+      "notPassing": [
+        {
+          "id": "P6-PLATFORM-DOWNGRADE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [DOWNGRADE_REFUSED] HTTP 200 null"
+        },
+        {
+          "id": "P6-PLATFORM-REMOVED-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [REMOVAL_REFUSED] HTTP 200 null"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 118
+    },
+    {
+      "id": "NC-22",
+      "priority": "stable document-type identity",
+      "gate": "a job category requirement configured by documentTypeId survives renaming the document type (TW-005 / P6-DOCUMENT-TYPE-SCHEMA)",
+      "mutation": "the resolver ignores the stored id references and falls back to names",
+      "mutatedFiles": [
+        "dist/src/documents/required-documents.resolver.js"
+      ],
+      "testFiles": [
+        "49-phase6-document-type-refs.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-DTREF-RENAME-01"
+      ],
+      "caughtBy": [
+        "P6-DTREF-RENAME-01"
+      ],
+      "caughtHow": [
+        "P6-DTREF-RENAME-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-DTREF-RENAME-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-DTREF-RENAME-01:ASSERTION",
+      "counts": {
+        "FAIL": 4,
+        "PASS": 4
+      },
+      "notPassing": [
+        {
+          "id": "P6-DTREF-RENAME-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [REQUIREMENT_KEPT_AFTER_RENAME] the renamed type is no longer required: []"
+        },
+        {
+          "id": "P6-DTREF-LEGACY-NAMES-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [REFS_WIN] the old name list still drives the requirement"
+        },
+        {
+          "id": "P6-DTREF-DEDUP-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [PROVENANCE_KEPT] sources: [{\"kind\":\"STAGE\",\"id\":\"fd2c41b7-2b51-4ce9-a129-808152c4a889\",\"label\":\"Documents\"},{\"kind\":\"JOB_AD\",\"id\":\"3ac82daf-6a30-487f-86f4-9c0ad4961219\",\"label\":\"P6 Ref Ad Dedup\"}]"
+        },
+        {
+          "id": "P6-DTREF-RECONCILE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [RECONCILED_RESOLVES] after reconciliation: []"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 55
+    },
+    {
+      "id": "NC-23",
+      "priority": "reminder privacy",
+      "gate": "a reminder of a private note can be assigned only to a user who may read the note (TW-019 / BD-34)",
+      "mutation": "the assignee's note access is no longer checked",
+      "mutatedFiles": [
+        "dist/src/profile-notes/note-reminder-eligibility.js"
+      ],
+      "testFiles": [
+        "50-phase6-note-reminders.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-REM-PRIVATE-01"
+      ],
+      "caughtBy": [
+        "P6-REM-PRIVATE-01"
+      ],
+      "caughtHow": [
+        "P6-REM-PRIVATE-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-REM-PRIVATE-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-REM-PRIVATE-01:ASSERTION",
+      "counts": {
+        "PASS": 11,
+        "FAIL": 2
+      },
+      "notPassing": [
+        {
+          "id": "P6-REM-PRIVATE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [PRIVATE_ASSIGNEE_REFUSED] an HR user who cannot read the private note is refused, got 201 null"
+        },
+        {
+          "id": "P6-REM-SUPPRESS-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [SUPPRESSED] ASSIGNEE_NO_NOTE_ACCESS: suppressed with its reason"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 55
+    },
+    {
+      "id": "NC-24",
+      "priority": "appointment tenant isolation",
+      "gate": "an appointment is visible and changeable only within the authorized scope of its person (TW-020 / BD-35)",
+      "mutation": "the person scope check of an existing appointment is skipped",
+      "mutatedFiles": [
+        "dist/src/appointments/appointments.service.js"
+      ],
+      "testFiles": [
+        "51-phase6-appointments.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-APT-FOREIGN-01"
+      ],
+      "caughtBy": [
+        "P6-APT-FOREIGN-01"
+      ],
+      "caughtHow": [
+        "P6-APT-FOREIGN-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-APT-FOREIGN-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-APT-FOREIGN-01:ASSERTION",
+      "counts": {
+        "PASS": 12,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P6-APT-FOREIGN-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [FOREIGN_HIDDEN] tenant B GET /appointments/55772854-e1e6-49e1-bd04-2afa8936248a: must get 404, got 200"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 58
+    },
+    {
+      "id": "NC-25",
+      "priority": "bulk-finance authorization",
+      "gate": "bulk financial transactions need the independent finance:bulk-create permission; finance:create is not bulk authority (BD-42)",
+      "mutation": "the bulk permission is the ordinary finance:create",
+      "mutatedFiles": [
+        "dist/src/finance/bulk-financial.service.js"
+      ],
+      "testFiles": [
+        "52-phase6-bulk-finance.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-BULK-PERMISSION-01"
+      ],
+      "caughtBy": [
+        "P6-BULK-PERMISSION-01"
+      ],
+      "caughtHow": [
+        "P6-BULK-PERMISSION-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-BULK-PERMISSION-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-BULK-PERMISSION-01:ASSERTION",
+      "counts": {
+        "PASS": 13,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P6-BULK-PERMISSION-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [REVOCATION_IMMEDIATE] preview after removal: HTTP 200 null"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 56
+    },
+    {
+      "id": "NC-26",
+      "priority": "bulk-finance atomicity",
+      "gate": "the aggregate batch audit is written in the batch transaction: an audit failure leaves no batch and no record (BD-40 atomicity, BD-42 audit; authorization §8 E6, E9)",
+      "mutation": "the aggregate audit is written best-effort outside the transaction",
+      "mutatedFiles": [
+        "dist/src/finance/bulk-financial.service.js"
+      ],
+      "testFiles": [
+        "52-phase6-bulk-finance.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-BULK-AUDIT-FAIL-01"
+      ],
+      "caughtBy": [
+        "P6-BULK-AUDIT-FAIL-01"
+      ],
+      "caughtHow": [
+        "P6-BULK-AUDIT-FAIL-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-BULK-AUDIT-FAIL-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-BULK-AUDIT-FAIL-01:ASSERTION",
+      "counts": {
+        "PASS": 13,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P6-BULK-AUDIT-FAIL-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [FAILURE_REPORTED] audit failure: HTTP 201"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 58
+    },
+    {
+      "id": "NC-27",
+      "priority": "financial idempotency",
+      "gate": "one committed batch per (actor, idempotency key): a retried submission replays it (authorization §8 E7)",
+      "mutation": "the stored idempotency key is no longer the client's key",
+      "mutatedFiles": [
+        "dist/src/finance/bulk-financial.service.js"
+      ],
+      "testFiles": [
+        "52-phase6-bulk-finance.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-BULK-IDEMPOTENCY-01",
+        "P6-BULK-IDEMPOTENCY-CONCURRENT-01"
+      ],
+      "caughtBy": [
+        "P6-BULK-IDEMPOTENCY-01",
+        "P6-BULK-IDEMPOTENCY-CONCURRENT-01"
+      ],
+      "caughtHow": [
+        "P6-BULK-IDEMPOTENCY-01:FAIL:ASSERTION",
+        "P6-BULK-IDEMPOTENCY-CONCURRENT-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-BULK-IDEMPOTENCY-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P6-BULK-IDEMPOTENCY-CONCURRENT-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-BULK-IDEMPOTENCY-01:ASSERTION, P6-BULK-IDEMPOTENCY-CONCURRENT-01:ASSERTION",
+      "counts": {
+        "PASS": 11,
+        "SETUP_ERROR": 1,
+        "FAIL": 2
+      },
+      "notPassing": [
+        {
+          "id": "P6-BULK-COMMIT-01",
+          "outcome": "SETUP_ERROR",
+          "violation": null,
+          "reason": "no batch row"
+        },
+        {
+          "id": "P6-BULK-IDEMPOTENCY-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [NO_DUPLICATE_BATCH] the retry returns the same batch and writes nothing"
+        },
+        {
+          "id": "P6-BULK-IDEMPOTENCY-CONCURRENT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [ONE_BATCH] exactly one committed batch"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 53
+    },
+    {
+      "id": "NC-28",
+      "priority": "employee payroll-lock enforcement",
+      "gate": "a financial write into a month locked for the employee is refused (BD-41-C)",
+      "mutation": "employee-specific locks are not reported",
+      "mutatedFiles": [
+        "dist/src/finance/finance-payroll-lock.js"
+      ],
+      "testFiles": [
+        "52-phase6-bulk-finance.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-BULK-LOCK-EMPLOYEE-01",
+        "P6-FIN-LOCK-INDIVIDUAL-01"
+      ],
+      "caughtBy": [
+        "P6-BULK-LOCK-EMPLOYEE-01",
+        "P6-FIN-LOCK-INDIVIDUAL-01"
+      ],
+      "caughtHow": [
+        "P6-BULK-LOCK-EMPLOYEE-01:FAIL:ASSERTION",
+        "P6-FIN-LOCK-INDIVIDUAL-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-BULK-LOCK-EMPLOYEE-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P6-FIN-LOCK-INDIVIDUAL-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-BULK-LOCK-EMPLOYEE-01:ASSERTION, P6-FIN-LOCK-INDIVIDUAL-01:ASSERTION",
+      "counts": {
+        "PASS": 11,
+        "FAIL": 3
+      },
+      "notPassing": [
+        {
+          "id": "P6-BULK-LOCK-EMPLOYEE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [PREVIEW_SHOWS_LOCK] the preview reports the employee lock"
+        },
+        {
+          "id": "P6-BULK-LOCK-CONCURRENT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [SERIALISED_WITH_LOCK] the batch after the concurrent lock: HTTP 201 null"
+        },
+        {
+          "id": "P6-FIN-LOCK-INDIVIDUAL-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [EMPLOYEE_LOCK_ENFORCED] create_in_locked: HTTP 201 null"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 55
+    },
+    {
+      "id": "NC-29",
+      "priority": "tenant payroll-lock enforcement",
+      "gate": "a financial write into a month locked tenant-wide for the employee's tenant is refused (BD-41-C / BD-41-B)",
+      "mutation": "tenant-wide locks are not reported",
+      "mutatedFiles": [
+        "dist/src/finance/finance-payroll-lock.js"
+      ],
+      "testFiles": [
+        "52-phase6-bulk-finance.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-BULK-LOCK-TENANT-01"
+      ],
+      "caughtBy": [
+        "P6-BULK-LOCK-TENANT-01"
+      ],
+      "caughtHow": [
+        "P6-BULK-LOCK-TENANT-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-BULK-LOCK-TENANT-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-BULK-LOCK-TENANT-01:ASSERTION",
+      "counts": {
+        "PASS": 12,
+        "FAIL": 2
+      },
+      "notPassing": [
+        {
+          "id": "P6-BULK-LOCK-TENANT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [TENANT_LOCK_ENFORCED] confirm of a preview taken before the lock: HTTP 201 null"
+        },
+        {
+          "id": "P6-FIN-LOCK-INDIVIDUAL-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [TENANT_LOCK_ENFORCED] create under the tenant lock: HTTP 201 null"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 51
+    }
+  ],
+  "restored": {
+    "testFiles": [
+      "40-phase4-contract-termination-link.test.mjs",
+      "41-phase4-tenant-payroll-lock.test.mjs",
+      "42-phase4-unified-notes.test.mjs",
+      "43-phase4-conversion.test.mjs",
+      "44-phase4-required-documents.test.mjs",
+      "45-phase4-transitions.test.mjs",
+      "47-phase5-notifications.test.mjs",
+      "48-phase6-notification-reliability.test.mjs",
+      "49-phase6-document-type-refs.test.mjs",
+      "50-phase6-note-reminders.test.mjs",
+      "51-phase6-appointments.test.mjs",
+      "52-phase6-bulk-finance.test.mjs"
+    ],
+    "counts": {
+      "PASS": 131
+    },
+    "notPassing": [],
+    "loadFailures": 0,
+    "green": true
+  },
+  "finishedAt": "2026-12-05T15:16:59.575Z"
+}

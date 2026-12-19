@@ -1,0 +1,1235 @@
+{
+  "evidenceClass": "SYNTHETIC_LOCAL",
+  "items": [
+    {
+      "item": 1,
+      "id": "7b-01",
+      "title": "Deployed application revision",
+      "method": "provider export (active deployment commit) or operator attestation",
+      "manualInputRequired": [],
+      "facts": {
+        "revision": "63527e88f8b4b93c02cddeb78912b69be2028526",
+        "matches": "BASELINE",
+        "observedAndAttestedDisagree": false
+      },
+      "reasons": [
+        "production runs the original-import baseline revision (the expected pre-release state)"
+      ],
+      "status": "VERIFIED",
+      "basis": [
+        "OBSERVED"
+      ]
+    },
+    {
+      "item": 2,
+      "id": "7b-02",
+      "title": "PostgreSQL version",
+      "method": "Q-02",
+      "manualInputRequired": [],
+      "facts": {
+        "versionNum": 160015,
+        "major": 16,
+        "version": "16.15"
+      },
+      "reasons": [
+        "major 16 within 13 – 18"
+      ],
+      "status": "VERIFIED",
+      "basis": [
+        "OBSERVED"
+      ]
+    },
+    {
+      "item": 3,
+      "id": "7b-03",
+      "title": "Actual schema catalog",
+      "method": "Q-03 (catalog.mjs + application readiness check, read-only)",
+      "manualInputRequired": [],
+      "facts": {
+        "catalogSha256": "7c119e6c9a2584fca2ea1c87e67d2bdf2588b13b69e14b873aa851c337ce7f35",
+        "tables": 87,
+        "baselineTables": 87,
+        "matchesBaseline": true,
+        "baselineDifferences": 0,
+        "baselineDifferencePaths": [],
+        "releaseReadiness": {
+          "ready": false,
+          "failuresByCode": {
+            "MIGRATION_NOT_APPLIED": 14,
+            "ENUM_MISSING": 2,
+            "TABLE_MISSING": 12,
+            "INDEX_MISSING": 11,
+            "COLUMN_MISSING": 24,
+            "CONSTRAINT_MISSING": 9
+          },
+          "notes": {
+            "extraTables": 0,
+            "extraColumns": 0,
+            "extraIndexes": 2,
+            "checkedTables": 87,
+            "migrations": 27
+          }
+        }
+      },
+      "reasons": [
+        "catalog equals the original-import baseline"
+      ],
+      "status": "VERIFIED",
+      "basis": [
+        "OBSERVED"
+      ]
+    },
+    {
+      "item": 4,
+      "id": "7b-04",
+      "title": "Migration history",
+      "method": "Q-04",
+      "manualInputRequired": [],
+      "facts": {
+        "rows": 13,
+        "historicalNotFinished": [],
+        "unknownMigrations": 0,
+        "releasePresent": []
+      },
+      "reasons": [
+        "H1 – H13 finished; no unknown or release entries"
+      ],
+      "status": "VERIFIED",
+      "basis": [
+        "OBSERVED"
+      ]
+    },
+    {
+      "item": 5,
+      "id": "7b-05",
+      "title": "Failed / incomplete migrations",
+      "method": "Q-04",
+      "manualInputRequired": [],
+      "facts": {
+        "unresolvedFailed": 0,
+        "failedAttemptsResolvedLater": 0
+      },
+      "reasons": [
+        "no unresolved failed migration"
+      ],
+      "status": "VERIFIED",
+      "basis": [
+        "OBSERVED"
+      ]
+    },
+    {
+      "item": 6,
+      "id": "7b-06",
+      "title": "Migration checksums",
+      "method": "Q-04 vs release-manifest.json",
+      "manualInputRequired": [],
+      "facts": {
+        "checksumMismatches": []
+      },
+      "reasons": [
+        "every applied manifest migration has the approved checksum"
+      ],
+      "status": "VERIFIED",
+      "basis": [
+        "OBSERVED"
+      ]
+    },
+    {
+      "item": 7,
+      "id": "7b-07",
+      "title": "Database role capabilities",
+      "method": "Q-07 + preflight (effective privileges)",
+      "manualInputRequired": [],
+      "facts": {
+        "roles": [
+          {
+            "role": "dbrole-187fabe8e0",
+            "providerDefaultAdmin": false,
+            "databaseOwner": true,
+            "ownsTables": false,
+            "declaredApplicationRole": false,
+            "superuser": true,
+            "createRole": true,
+            "createDb": true,
+            "replication": true,
+            "bypassRls": true,
+            "canLogin": true,
+            "elevatedPredefined": [
+              "pg_checkpoint",
+              "pg_create_subscription",
+              "pg_execute_server_program",
+              "pg_read_server_files",
+              "pg_signal_backend",
+              "pg_use_reserved_connections",
+              "pg_write_all_data",
+              "pg_write_server_files"
+            ]
+          },
+          {
+            "role": "dbrole-b957c09983",
+            "providerDefaultAdmin": false,
+            "databaseOwner": false,
+            "ownsTables": true,
+            "declaredApplicationRole": true,
+            "superuser": false,
+            "createRole": false,
+            "createDb": true,
+            "replication": false,
+            "bypassRls": false,
+            "canLogin": true,
+            "elevatedPredefined": []
+          }
+        ],
+        "applicationRolesDeclared": 1,
+        "publicPrivileges": {
+          "database": [
+            "TEMPORARY",
+            "CONNECT"
+          ],
+          "schemaPublic": [
+            "USAGE"
+          ]
+        },
+        "assessmentRole": "ACCEPTED",
+        "assessmentRoleWarnings": [
+          "DATABASE_TEMPORARY"
+        ]
+      },
+      "reasons": [
+        "2 owner / application role(s) with elevated attributes (proposal: narrow; no role is changed in 7B)"
+      ],
+      "status": "FINDING",
+      "basis": [
+        "OBSERVED"
+      ]
+    },
+    {
+      "item": 8,
+      "id": "7b-08",
+      "title": "BD-02 authentication configuration",
+      "method": "provider app-spec export (allowlisted names / values, secret presence only) + operator attestations C-01 – C-09",
+      "manualInputRequired": [],
+      "facts": {
+        "checks": {
+          "C-01": "VERIFIED",
+          "C-02": "FINDING",
+          "C-03": "VERIFIED",
+          "C-07": "VERIFIED",
+          "C-08": "VERIFIED",
+          "C-09": "VERIFIED",
+          "plaintextSecrets": [
+            "FINANCE_PREVIEW_SECRET"
+          ],
+          "FE-01": "VERIFIED",
+          "C-04": "VERIFIED",
+          "C-05": "VERIFIED",
+          "C-06": "VERIFIED"
+        },
+        "recordedValues": {
+          "NODE_ENV": "production",
+          "UPLOAD_STORAGE_DRIVER": "s3",
+          "BACKUP_ENGINE": "pg_dump",
+          "TENANT_LOGIN_REQUIRED": "true"
+        },
+        "secretPresence": {
+          "JWT_SECRET": {
+            "present": true,
+            "type": "SECRET"
+          },
+          "JWT_REFRESH_SECRET": {
+            "present": true,
+            "type": "SECRET"
+          },
+          "JWT_REFRESH_DIGEST_SECRET": {
+            "present": true,
+            "type": "SECRET"
+          },
+          "FINANCE_PREVIEW_SECRET": {
+            "present": true,
+            "type": "GENERAL"
+          },
+          "DO_SPACES_ACCESS_KEY": {
+            "present": true,
+            "type": "SECRET"
+          },
+          "DATABASE_URL": {
+            "present": true,
+            "type": "SECRET"
+          },
+          "RESEND_API_KEY": {
+            "present": true,
+            "type": "SECRET"
+          }
+        }
+      },
+      "reasons": [
+        "C-02: FINDING (secret stored as a plain variable: FINANCE_PREVIEW_SECRET — name only, value not copied)",
+        "C-04 – C-06 compare with the BD-02 decision (pending): VERIFIED only when the operator input marks the decided value as matched"
+      ],
+      "status": "FINDING",
+      "basis": [
+        "OBSERVED",
+        "MANUAL_ATTESTATION"
+      ]
+    },
+    {
+      "item": 9,
+      "id": "7b-09",
+      "title": "BD-44 throttling / proxy topology",
+      "method": "operator attestations T-01 – T-04 + provider instance count",
+      "manualInputRequired": [],
+      "facts": {
+        "instances": 2,
+        "sharedStore": false,
+        "trustProxy": "none",
+        "proxyChainDescribed": true
+      },
+      "reasons": [
+        "in-memory throttling with more than one instance: limits are per instance",
+        "behind a proxy without trust proxy: every client shares the ingress IP for throttling"
+      ],
+      "status": "FINDING",
+      "basis": [
+        "MANUAL_ATTESTATION",
+        "OBSERVED"
+      ]
+    },
+    {
+      "item": 10,
+      "id": "7b-10",
+      "title": "Legacy tenantless accounts and agencies",
+      "method": "Q-10 (legacy-unlinked-inventory queries)",
+      "manualInputRequired": [],
+      "facts": {
+        "unlinkedUsers": 1,
+        "membershipOnly": 0,
+        "platformOnly": 1,
+        "agenciesWithoutTenant": 1
+      },
+      "reasons": [
+        "tenantless accounts / agencies exist (BD-45 case-by-case; none is assigned automatically)"
+      ],
+      "status": "FINDING",
+      "basis": [
+        "OBSERVED"
+      ]
+    },
+    {
+      "item": 11,
+      "id": "7b-11",
+      "title": "Current role grants and revocations",
+      "method": "Q-11 (P4 read-only reconciliation vs pre-RBAC defaults and final matrix)",
+      "manualInputRequired": [],
+      "facts": {
+        "comparedWith": "pre-RBAC defaults (expected current state)",
+        "roles": 8,
+        "matching": 6,
+        "extraGrants": 1,
+        "missingDefaults": 1,
+        "absentCatalogRoles": 0,
+        "customRoles": 1,
+        "definitionsNotRegistered": 0,
+        "definitionsOutsideCatalog": 5
+      },
+      "reasons": [
+        "production grants differ from the pre-RBAC defaults"
+      ],
+      "status": "FINDING",
+      "basis": [
+        "OBSERVED"
+      ]
+    },
+    {
+      "item": 12,
+      "id": "7b-12",
+      "title": "Required finance:bulk-create grants",
+      "method": "Q-12 holders + product-owner input",
+      "manualInputRequired": [],
+      "facts": {
+        "finance:bulk-create": {
+          "registered": true,
+          "roles": [],
+          "agencyOverrides": {
+            "allow": 0,
+            "deny": 0
+          },
+          "agencyUserPermissions": {
+            "granted": 0,
+            "denied": 0
+          }
+        },
+        "plan": {
+          "finance:bulk-create": {
+            "holders": 1
+          }
+        }
+      },
+      "reasons": [
+        "current holders observed; the intended holders are recorded (no grant is made)"
+      ],
+      "status": "VERIFIED",
+      "basis": [
+        "OBSERVED",
+        "MANUAL_ATTESTATION"
+      ]
+    },
+    {
+      "item": 13,
+      "id": "7b-13",
+      "title": "Historical global payroll locks",
+      "method": "Q-13",
+      "manualInputRequired": [],
+      "facts": {
+        "kinds": {
+          "LEGACY_GLOBAL": 1,
+          "TENANT_WIDE": 1
+        },
+        "duplicateGroups": {
+          "employeeMonth": 0,
+          "tenantMonth": 0,
+          "legacyGlobalMonth": 0
+        },
+        "employeeLockAttribution": {}
+      },
+      "reasons": [
+        "1 legacy global lock(s): semantics decision pending"
+      ],
+      "status": "FINDING",
+      "basis": [
+        "OBSERVED"
+      ]
+    },
+    {
+      "item": 14,
+      "id": "7b-14",
+      "title": "Historical tenant-stamp conflicts",
+      "method": "Q-14 + Q-13 attribution",
+      "manualInputRequired": [],
+      "facts": {
+        "categories": {
+          "DOC_OWNER_MISSING": 0,
+          "DOC_ENTITY_TYPE_UNKNOWN": 0,
+          "DOC_TENANT_MISMATCH": 0,
+          "DOC_TENANT_NULL": 0,
+          "DOC_OWNER_TENANT_NULL": 0,
+          "DOC_BOTH_TENANT_NULL": 0,
+          "DOC_ATTENDANCE_SPLIT": 0,
+          "CONTRACT_FOREIGN_DOC": 0,
+          "CONTRACT_DOC_DELETED": 0,
+          "CONTRACT_DOC_MISSING": 0,
+          "ALERT_TENANT_MISMATCH": 0,
+          "CAND_ASG_TENANT_NULL": 0,
+          "CAND_ASG_CANDIDATE_MISMATCH": 0,
+          "CAND_ASG_WORKFLOW_MISMATCH": 0,
+          "EMP_ASG_TENANT_NULL": 0,
+          "EMP_ASG_EMPLOYEE_MISMATCH": 0,
+          "EMP_ASG_WORKFLOW_MISMATCH": 0,
+          "VISA_TENANT_NULL": 0,
+          "WORK_PERMIT_TENANT_NULL": 0,
+          "PROFILE_NOTE_OWNER_TENANT_MISMATCH": 0
+        },
+        "payrollLockAttribution": {}
+      },
+      "reasons": [
+        "no tenant-stamp conflict"
+      ],
+      "status": "VERIFIED",
+      "basis": [
+        "OBSERVED"
+      ]
+    },
+    {
+      "item": 15,
+      "id": "7b-15",
+      "title": "Historical contract termination links",
+      "method": "Q-15",
+      "manualInputRequired": [],
+      "facts": {
+        "linkColumn": "absent (expected before release migration R3)",
+        "candidatePairs": 0,
+        "classes": {},
+        "existingLinks": "NOT_APPLICABLE"
+      },
+      "reasons": [
+        "no anomaly",
+        "0 candidate(s) for manual review (TW-006; never linked automatically)"
+      ],
+      "status": "VERIFIED",
+      "basis": [
+        "OBSERVED"
+      ]
+    },
+    {
+      "item": 16,
+      "id": "7b-16",
+      "title": "Historical workflow notes",
+      "method": "Q-16",
+      "manualInputRequired": [],
+      "facts": {
+        "carriedOverColumn": "absent (expected before release migration R4: every stage note is still only in the legacy table)",
+        "totals": {
+          "stageNotes": 0,
+          "privateStageNotes": 0,
+          "deletedStageNotes": 0,
+          "profileNotes": 0,
+          "stageNotesNotCarried": null
+        },
+        "withoutAuthor": 0,
+        "conflictingAttribution": 0
+      },
+      "reasons": [
+        "no author / attribution problem",
+        "0 legacy stage note(s); backfill needs a separate authorization"
+      ],
+      "status": "VERIFIED",
+      "basis": [
+        "OBSERVED"
+      ]
+    },
+    {
+      "item": 17,
+      "id": "7b-17",
+      "title": "Document-type reconciliation",
+      "method": "Q-17",
+      "manualInputRequired": [],
+      "facts": {
+        "summary": {
+          "sources": 1,
+          "entries": 2,
+          "RESOLVED": 1,
+          "TYPE_DELETED": 0,
+          "AMBIGUOUS": 0,
+          "UNRESOLVED": 1,
+          "MALFORMED": 0,
+          "DUPLICATE": 0
+        },
+        "bySource": {
+          "JOB_TYPE": {
+            "sources": 1,
+            "entries": 2,
+            "RESOLVED": 1,
+            "TYPE_DELETED": 0,
+            "AMBIGUOUS": 0,
+            "UNRESOLVED": 1,
+            "MALFORMED": 0,
+            "DUPLICATE": 0
+          },
+          "JOB_AD": {
+            "sources": 0,
+            "entries": 0,
+            "RESOLVED": 0,
+            "TYPE_DELETED": 0,
+            "AMBIGUOUS": 0,
+            "UNRESOLVED": 0,
+            "MALFORMED": 0,
+            "DUPLICATE": 0
+          },
+          "STAGE_TEMPLATE": {
+            "sources": 0,
+            "entries": 0,
+            "RESOLVED": 0,
+            "TYPE_DELETED": 0,
+            "AMBIGUOUS": 0,
+            "UNRESOLVED": 0,
+            "MALFORMED": 0,
+            "DUPLICATE": 0
+          }
+        },
+        "referenceTable": "absent (expected before release migration R10)",
+        "unresolvedOrAmbiguous": [
+          {
+            "resolution": "UNRESOLVED",
+            "nameSha256": "914cf6e93495",
+            "occurrences": 1
+          }
+        ]
+      },
+      "reasons": [
+        "1 reference(s) that do not resolve to exactly one document type (F-1 reconciliation)"
+      ],
+      "status": "FINDING",
+      "basis": [
+        "OBSERVED"
+      ]
+    },
+    {
+      "item": 18,
+      "id": "7b-18",
+      "title": "Pending legacy digest deferrals",
+      "method": "Q-18",
+      "manualInputRequired": [],
+      "facts": {
+        "present": true,
+        "rows": 1,
+        "valid": true,
+        "pending": true
+      },
+      "reasons": [
+        "a valid pending deferral exists: adopted once by the release (C3)"
+      ],
+      "status": "VERIFIED",
+      "basis": [
+        "OBSERVED"
+      ]
+    },
+    {
+      "item": 19,
+      "id": "7b-19",
+      "title": "Confidential object classification",
+      "method": "storage metadata listing classified by storage-asset-policy (counts per class × ACL)",
+      "manualInputRequired": [],
+      "facts": {
+        "objects": 4,
+        "truncated": false,
+        "maxObjects": 200000,
+        "aclChecked": 4,
+        "aclUnknown": 0,
+        "maxAclChecks": 20000,
+        "classes": {
+          "confidential": {
+            "total": 3,
+            "publicRead": 1,
+            "private": 2,
+            "aclUnknown": 0,
+            "bytes": 4396
+          },
+          "personal-image": {
+            "total": 1,
+            "publicRead": 0,
+            "private": 1,
+            "aclUnknown": 0,
+            "bytes": 50
+          }
+        },
+        "classifier": "src/common/storage/storage-asset-policy.ts classifyStorageKey",
+        "note": "object keys are never written"
+      },
+      "reasons": [
+        "confidential / personal objects with a public-read ACL: confidential 1 (SEC-16 conversion needs its own authorization)"
+      ],
+      "status": "FINDING",
+      "basis": [
+        "OBSERVED"
+      ]
+    },
+    {
+      "item": 20,
+      "id": "7b-20",
+      "title": "Provider bucket policy",
+      "method": "storage metadata (bucket policy / ACL / CORS summary)",
+      "manualInputRequired": [],
+      "facts": {
+        "policy": {
+          "present": false,
+          "statements": 0,
+          "publicReadStatements": 0,
+          "publicWriteStatements": 0
+        },
+        "acl": {
+          "publicRead": false,
+          "publicWrite": false
+        },
+        "cors": {
+          "rules": 1,
+          "wildcardOrigin": false,
+          "writeMethods": false
+        },
+        "incomplete": false
+      },
+      "reasons": [
+        "no public bucket-level grant"
+      ],
+      "status": "VERIFIED",
+      "basis": [
+        "OBSERVED"
+      ]
+    },
+    {
+      "item": 21,
+      "id": "7b-21",
+      "title": "CDN configuration",
+      "method": "provider export (CDN endpoints) + operator attestation",
+      "manualInputRequired": [],
+      "facts": {
+        "endpoints": 1,
+        "frontingBucket": 1,
+        "ttls": [
+          3600
+        ]
+      },
+      "reasons": [
+        "a CDN fronts the bucket: formerly public objects may stay cached until purged"
+      ],
+      "status": "FINDING",
+      "basis": [
+        "OBSERVED",
+        "MANUAL_ATTESTATION"
+      ]
+    },
+    {
+      "item": 22,
+      "id": "7b-22",
+      "title": "Backup availability (metadata only)",
+      "method": "Q-22 + provider backup list (metadata); restore DEFERRED_BY_AUTHORIZATION",
+      "manualInputRequired": [],
+      "facts": {
+        "maxAgeHours": 48,
+        "applicationRegister": {
+          "completedAt": "2026-12-07T11:10:54.578Z",
+          "ageHours": 2,
+          "fileSizeBytes": 1048576,
+          "checksumPresent": true,
+          "verifiedAt": "2026-12-07T12:10:54.578Z",
+          "verifyResult": "VERIFIED",
+          "offsiteStatus": null,
+          "restoreTestedAt": null,
+          "fileMissing": false,
+          "backupType": "FULL",
+          "engine": null,
+          "recoverability": null
+        },
+        "providerManagedBackups": {
+          "createdAt": "2026-12-07T08:10:59.859Z",
+          "ageHours": 5,
+          "sizeGb": 0.1
+        },
+        "backupBucket": {
+          "objects": 1,
+          "totalBytes": 4096,
+          "newest": {
+            "lastModified": "2026-12-07T10:10:59.906Z",
+            "ageHours": 3,
+            "sizeBytes": 4096
+          },
+          "publicRead": false,
+          "policy": "same bucket",
+          "note": "metadata only: nothing downloaded, copied or restored"
+        }
+      },
+      "reasons": [
+        "metadata only; no backup was started, downloaded or restored"
+      ],
+      "status": "VERIFIED",
+      "basis": [
+        "OBSERVED"
+      ],
+      "restorePart": "DEFERRED_BY_AUTHORIZATION"
+    },
+    {
+      "item": 23,
+      "id": "7b-23",
+      "title": "Real current role grants",
+      "method": "Q-11 (final matrix comparison, fingerprints)",
+      "manualInputRequired": [],
+      "facts": {
+        "comparedWith": "final matrix (permission-catalog.json)",
+        "perRole": [
+          {
+            "name": "System Admin",
+            "status": "DIFFERS",
+            "grants": 95,
+            "toAdd": 5,
+            "toReview": 0,
+            "fingerprint": "14c5efa79fb02562"
+          },
+          {
+            "name": "HR Manager",
+            "status": "DIFFERS",
+            "grants": 43,
+            "toAdd": 16,
+            "toReview": 0,
+            "fingerprint": "e74945000a976b82"
+          },
+          {
+            "name": "Compliance Officer",
+            "status": "DIFFERS",
+            "grants": 20,
+            "toAdd": 4,
+            "toReview": 0,
+            "fingerprint": "2f1f4120efd90719"
+          },
+          {
+            "name": "Recruiter",
+            "status": "DIFFERS",
+            "grants": 23,
+            "toAdd": 3,
+            "toReview": 0,
+            "fingerprint": "fd44f390b7472df6"
+          },
+          {
+            "name": "Agency Manager",
+            "status": "DIFFERS",
+            "grants": 13,
+            "toAdd": 1,
+            "toReview": 0,
+            "fingerprint": "b383c0d602856928"
+          },
+          {
+            "name": "Agency User",
+            "status": "DIFFERS",
+            "grants": 6,
+            "toAdd": 1,
+            "toReview": 0,
+            "fingerprint": "2e5c4583f8f4e4f0"
+          },
+          {
+            "name": "Finance",
+            "status": "DIFFERS",
+            "grants": 17,
+            "toAdd": 3,
+            "toReview": 0,
+            "fingerprint": "4c577f94732aaecd"
+          },
+          {
+            "name": "Read Only",
+            "status": "DIFFERS",
+            "grants": 20,
+            "toAdd": 0,
+            "toReview": 7,
+            "fingerprint": "df84c72b26397303"
+          }
+        ],
+        "grantSetSha256": "edb8af33ad9daa77"
+      },
+      "reasons": [
+        "current grants observed with per-role fingerprints; differences to the final matrix are expected and are applied only by approved change sets"
+      ],
+      "status": "VERIFIED",
+      "basis": [
+        "OBSERVED"
+      ]
+    },
+    {
+      "item": 24,
+      "id": "7b-24",
+      "title": "Existing custom grants",
+      "method": "Q-11 extra grants (vs pre-RBAC defaults)",
+      "manualInputRequired": [],
+      "facts": {
+        "extraGrants": [
+          {
+            "role": "Read Only",
+            "unknownOrigin": [
+              "finance:create"
+            ],
+            "recorded": []
+          }
+        ],
+        "customRoles": [
+          {
+            "role": "role-68b56f316a",
+            "isSystem": false,
+            "deleted": false,
+            "grants": 1
+          }
+        ],
+        "customRoleHolders": [
+          {
+            "role": "role-68b56f316a",
+            "users": 0,
+            "memberships": 0
+          }
+        ]
+      },
+      "reasons": [
+        "custom grants / roles exist: each needs a keep / change decision (item 26); never removed automatically"
+      ],
+      "status": "FINDING",
+      "basis": [
+        "OBSERVED"
+      ]
+    },
+    {
+      "item": 25,
+      "id": "7b-25",
+      "title": "Existing revocations",
+      "method": "Q-11 missing defaults (vs pre-RBAC defaults)",
+      "manualInputRequired": [],
+      "facts": {
+        "missingDefaults": [
+          {
+            "role": "HR Manager",
+            "unknownHistory": [
+              "employees:export"
+            ],
+            "recorded": []
+          }
+        ]
+      },
+      "reasons": [
+        "revoked defaults exist: never re-granted automatically"
+      ],
+      "status": "FINDING",
+      "basis": [
+        "OBSERVED"
+      ]
+    },
+    {
+      "item": 26,
+      "id": "7b-26",
+      "title": "Unknown historical grant intent",
+      "method": "items 24 / 25 + business-owner decisions (operator input)",
+      "manualInputRequired": [
+        "grantIntentDecisions.recorded + reference (operator-input.json): keep / change / no decision per entry of items 24 and 25"
+      ],
+      "facts": {},
+      "reasons": [
+        "business-owner intent for each unknown-origin entry not recorded"
+      ],
+      "status": "BLOCKED",
+      "basis": [
+        "OBSERVED"
+      ]
+    },
+    {
+      "item": 27,
+      "id": "7b-27",
+      "title": "Membership and agency overrides",
+      "method": "Q-27",
+      "manualInputRequired": [],
+      "facts": {
+        "agencyPermissionOverrides": [
+          {
+            "permission": "tenants:manage-members",
+            "allow": true,
+            "n": 1,
+            "agencies": 1
+          }
+        ],
+        "agencyUserPermissions": [],
+        "membershipPermissionOverrides": {
+          "count": 0,
+          "interpretation": "COUNTED_ONLY_INACTIVE_REV080"
+        }
+      },
+      "reasons": [
+        "membership overrides empty; agency overrides inventoried"
+      ],
+      "status": "VERIFIED",
+      "basis": [
+        "OBSERVED"
+      ]
+    },
+    {
+      "item": 28,
+      "id": "7b-28",
+      "title": "Tenantless accounts",
+      "method": "Q-10 (= item 10)",
+      "manualInputRequired": [],
+      "facts": {
+        "unlinkedUsers": 1,
+        "membershipOnly": 0,
+        "platformOnly": 1,
+        "agenciesWithoutTenant": 1
+      },
+      "reasons": [
+        "= item 10",
+        "tenantless accounts / agencies exist (BD-45 case-by-case; none is assigned automatically)"
+      ],
+      "status": "FINDING",
+      "basis": [
+        "OBSERVED"
+      ]
+    },
+    {
+      "item": 29,
+      "id": "7b-29",
+      "title": "Active administrators per tenant",
+      "method": "Q-29 (current semantics + projections)",
+      "manualInputRequired": [],
+      "facts": {
+        "activeTenants": 3,
+        "systemAdminRoleHoldsCapability": false,
+        "systemAdminRoles": 1,
+        "agencyOverridesOfCapability": {
+          "allow": 1,
+          "deny": 0
+        },
+        "activeSuperPlatformAdmins": 1,
+        "semantics": {
+          "current": {
+            "basis": "OBSERVED_DATA_BASELINE_RULE",
+            "rule": "baseline 63527e88 TenantMembersController.assertCanManage (global role name System Admin + ACTIVE membership or home tenant); SUPER platform admins counted separately",
+            "tenantsWithZero": 0,
+            "tenantsWithOne": 2
+          },
+          "atCutover": {
+            "basis": "PROJECTION",
+            "rule": "release D-01 (System Admin in the tenant AND tenants:manage-members effective there) with the grants observed now",
+            "tenantsWithZero": 2,
+            "tenantsWithOne": 1
+          },
+          "afterCsT1": {
+            "basis": "PROJECTION_WITH_ASSUMPTION",
+            "assumption": "template change set CS-T1 (GRANT System Admin tenants:manage-members) applied, nothing else changed",
+            "tenantsWithZero": 1,
+            "tenantsWithOne": 1
+          }
+        },
+        "membershipPermissionOverrides": "NOT_READ (REV-080 inactive)",
+        "perTenant": [
+          {
+            "tenant": "tenant-28bbe95df2",
+            "current": 2,
+            "atCutover": 1,
+            "afterCsT1": 1
+          },
+          {
+            "tenant": "tenant-face359255",
+            "current": 1,
+            "atCutover": 0,
+            "afterCsT1": 2
+          },
+          {
+            "tenant": "tenant-dc5714d734",
+            "current": 1,
+            "atCutover": 0,
+            "afterCsT1": 0
+          }
+        ]
+      },
+      "reasons": [
+        "current semantics (deployed baseline rule): 0 active tenant(s) without an administrator, 2 with exactly one",
+        "projection at cutover: 2 without (expected for every tenant whose administrators lack tenants:manage-members until CS-T1); after CS-T1: 1 without (PROJECTION, not a verification)"
+      ],
+      "status": "VERIFIED",
+      "basis": [
+        "OBSERVED",
+        "PROJECTION"
+      ]
+    },
+    {
+      "item": 30,
+      "id": "7b-30",
+      "title": "Explicit finance:bulk-create grants",
+      "method": "Q-12 + product-owner input",
+      "manualInputRequired": [],
+      "facts": {
+        "finance:bulk-create": {
+          "registered": true,
+          "roles": [],
+          "agencyOverrides": {
+            "allow": 0,
+            "deny": 0
+          },
+          "agencyUserPermissions": {
+            "granted": 0,
+            "denied": 0
+          }
+        },
+        "plan": {
+          "finance:bulk-create": {
+            "holders": 1
+          }
+        }
+      },
+      "reasons": [
+        "current holders observed; the intended holders are recorded (no grant is made)"
+      ],
+      "status": "VERIFIED",
+      "basis": [
+        "OBSERVED",
+        "MANUAL_ATTESTATION"
+      ]
+    },
+    {
+      "item": 31,
+      "id": "7b-31",
+      "title": "Explicit attendance:lock grants",
+      "method": "Q-12 + product-owner input",
+      "manualInputRequired": [
+        "explicitGrantPlan[\"attendance:lock\"].decided + holders (operator-input.json)"
+      ],
+      "facts": {
+        "attendance:lock": {
+          "registered": false,
+          "roles": [],
+          "agencyOverrides": {
+            "allow": 0,
+            "deny": 0
+          },
+          "agencyUserPermissions": {
+            "granted": 0,
+            "denied": 0
+          }
+        }
+      },
+      "reasons": [
+        "product-owner input (who must hold it after the upgrade) not recorded"
+      ],
+      "status": "BLOCKED",
+      "basis": [
+        "OBSERVED"
+      ]
+    },
+    {
+      "item": 32,
+      "id": "7b-32",
+      "title": "Restore / membership-management grants",
+      "method": "Q-12 + product-owner input",
+      "manualInputRequired": [
+        "explicitGrantPlan[\"recycle-bin:restore\"].decided + holders (operator-input.json)",
+        "explicitGrantPlan[\"tenants:manage-members\"].decided + holders (operator-input.json)",
+        "explicitGrantPlan[\"company-profiles:read\"].decided + holders (operator-input.json)",
+        "explicitGrantPlan[\"company-profiles:create\"].decided + holders (operator-input.json)",
+        "explicitGrantPlan[\"company-profiles:update\"].decided + holders (operator-input.json)",
+        "explicitGrantPlan[\"company-profiles:delete\"].decided + holders (operator-input.json)"
+      ],
+      "facts": {
+        "recycle-bin:restore": {
+          "registered": true,
+          "roles": [
+            {
+              "role": "System Admin",
+              "deleted": false,
+              "activeUsers": 3,
+              "memberships": 1
+            }
+          ],
+          "agencyOverrides": {
+            "allow": 0,
+            "deny": 0
+          },
+          "agencyUserPermissions": {
+            "granted": 0,
+            "denied": 0
+          }
+        },
+        "tenants:manage-members": {
+          "registered": false,
+          "roles": [],
+          "agencyOverrides": {
+            "allow": 1,
+            "deny": 0
+          },
+          "agencyUserPermissions": {
+            "granted": 0,
+            "denied": 0
+          }
+        },
+        "company-profiles:read": {
+          "registered": false,
+          "roles": [],
+          "agencyOverrides": {
+            "allow": 0,
+            "deny": 0
+          },
+          "agencyUserPermissions": {
+            "granted": 0,
+            "denied": 0
+          }
+        },
+        "company-profiles:create": {
+          "registered": false,
+          "roles": [],
+          "agencyOverrides": {
+            "allow": 0,
+            "deny": 0
+          },
+          "agencyUserPermissions": {
+            "granted": 0,
+            "denied": 0
+          }
+        },
+        "company-profiles:update": {
+          "registered": false,
+          "roles": [],
+          "agencyOverrides": {
+            "allow": 0,
+            "deny": 0
+          },
+          "agencyUserPermissions": {
+            "granted": 0,
+            "denied": 0
+          }
+        },
+        "company-profiles:delete": {
+          "registered": false,
+          "roles": [],
+          "agencyOverrides": {
+            "allow": 0,
+            "deny": 0
+          },
+          "agencyUserPermissions": {
+            "granted": 0,
+            "denied": 0
+          }
+        }
+      },
+      "reasons": [
+        "product-owner input (who must hold it after the upgrade) not recorded"
+      ],
+      "status": "BLOCKED",
+      "basis": [
+        "OBSERVED"
+      ]
+    },
+    {
+      "item": 33,
+      "id": "7b-33",
+      "title": "Proposed production change sets",
+      "method": "written by the reviewer from items 23 – 32 (documents only)",
+      "manualInputRequired": [],
+      "facts": {},
+      "reasons": [
+        "change-set proposals are review documents written from items 23 – 32 by the reviewer; permission-admin.mjs is never run against production"
+      ],
+      "status": "NOT_EXECUTED",
+      "basis": [
+        "NOT_OBSERVED"
+      ]
+    },
+    {
+      "item": 34,
+      "id": "7b-34",
+      "title": "D-07 migration status",
+      "method": "Q-04",
+      "manualInputRequired": [],
+      "facts": {
+        "d07TablePresent": false,
+        "r14Present": false
+      },
+      "reasons": [
+        "D-07 history absent, as expected before the upgrade"
+      ],
+      "status": "VERIFIED",
+      "basis": [
+        "OBSERVED"
+      ]
+    },
+    {
+      "item": 35,
+      "id": "7b-35",
+      "title": "Actual production migration history",
+      "method": "Q-04 (items 4 – 6) vs the 27-entry manifest",
+      "manualInputRequired": [],
+      "facts": {
+        "historicalFinished": 13,
+        "releasePresent": 0,
+        "ofManifest": 27
+      },
+      "reasons": [
+        "= items 4 – 6 against the 27-entry manifest"
+      ],
+      "status": "VERIFIED",
+      "basis": [
+        "OBSERVED"
+      ]
+    },
+    {
+      "item": 36,
+      "id": "7b-36",
+      "title": "Authorization compatibility before / after cutover (restored copy)",
+      "method": "not executed",
+      "manualInputRequired": [],
+      "facts": {},
+      "reasons": [
+        "requires a restored copy, migrations on it and starting the application on it: excluded (doc 87 §2)"
+      ],
+      "status": "DEFERRED_BY_AUTHORIZATION",
+      "basis": [
+        "NOT_OBSERVED"
+      ]
+    }
+  ]
+}

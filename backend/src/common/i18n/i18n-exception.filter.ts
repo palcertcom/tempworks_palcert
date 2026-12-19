@@ -7,6 +7,8 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { redactLocatorsInText, sanitizeLocators } from '../storage/confidential-locators';
+import { foreignKeyViolationOf, referencedRecordsConflict } from '../errors/referential-integrity';
 
 /**
  * Coded error envelope thrown by the backend.
@@ -97,6 +99,17 @@ export class I18nExceptionFilter implements ExceptionFilter {
         }
         if (typeof obj.error === 'string') errorLabel = obj.error;
       }
+    } else if (exception instanceof Error && foreignKeyViolationOf(exception)) {
+      // Doc 100 (F-3): a foreign-key refusal (P2003, or SQLSTATE 23503 / 23001
+      // from a raw query) is a business conflict: 409 with a localized code and
+      // a fixed message — no SQL, constraint name or value. Other database errors
+      // are not mapped here.
+      this.logger.warn(`Foreign-key conflict (${foreignKeyViolationOf(exception)}) on ${request.method} ${request.url}`);
+      const body = referencedRecordsConflict().getResponse() as { code: string; message: string };
+      status = HttpStatus.CONFLICT;
+      code = body.code;
+      message = body.message;
+      errorLabel = httpStatusLabel(status);
     } else if (exception instanceof Error) {
       this.logger.error(`Unhandled exception: ${exception.message}`, exception.stack);
       const prismaCode = (exception as any).code as string | undefined;
@@ -109,6 +122,9 @@ export class I18nExceptionFilter implements ExceptionFilter {
       }
     }
 
+    // Phase 1.2 (BD-47): an error body never echoes a storage locator.
+    message = redactLocatorsInText(message);
+    if (params) params = sanitizeLocators(params);
     response.status(status).json({
       statusCode: status,
       error: errorLabel,

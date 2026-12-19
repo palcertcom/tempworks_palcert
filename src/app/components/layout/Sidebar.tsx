@@ -27,11 +27,14 @@ import {
   Wrench,
   Factory,
   Globe,
+  CalendarClock,
+  Landmark,
 } from 'lucide-react';
 import { cn } from '../ui/utils';
 import { useAuthContext } from '../../contexts/AuthContext';
 import { resolveAssetUrl, getCurrentUser, authApi, type AuthUser } from '../../services/api';
 import { useBranding } from '../../hooks/useBranding';
+import { ProtectedImage } from '../ui/protected-image';
 
 interface NavChild {
   icon: React.ElementType;
@@ -44,6 +47,8 @@ interface NavItem {
   labelKey: string;
   path: string;
   permission: string | null;
+  /** Visible with ANY of these permissions (instead of `permission`). */
+  anyPermission?: string[];
   roles?: string[];
   /** Hide this item for users whose role is in this list, regardless of permissions. */
   hideForRoles?: string[];
@@ -68,6 +73,8 @@ const allNavigationItems: NavItem[] = [
   { icon: UserCheck,       labelKey: 'candidates',          path: '/dashboard/candidates',       permission: 'applicants:read' },
   { icon: Users,           labelKey: 'employees',           path: '/dashboard/employees',        permission: 'employees:read' },
   { icon: ClipboardList,   labelKey: 'attendanceSheets',    path: '/dashboard/attendance',       permission: 'attendance:read' },
+  // Phase 6 (TW-020): appointments of candidates / applicants and employees.
+  { icon: CalendarClock,   labelKey: 'appointments',        path: '/dashboard/appointments',     permission: null, anyPermission: ['employees:read', 'applicants:read'], hideForRoles: AGENCY_ROLES },
   {
     icon: Truck, labelKey: 'vehicles', path: '/dashboard/vehicles', permission: 'vehicles:read',
     children: [
@@ -94,6 +101,10 @@ const allNavigationItems: NavItem[] = [
   // can update/archive; SUPER can create/delete/restore. Hidden for
   // every non-PlatformAdmin user regardless of tenant role.
   { icon: Globe,           labelKey: 'tenants',             path: '/dashboard/tenants',          permission: null, platformAdminLevel: 'SUPPORT' },
+  // Phase 2B (PHASE2A-PD-1, doc 107 §5) — independent platform financial
+  // review: PlatformAdmin OPERATOR or SUPER AND the finance:read permission
+  // (SUPPORT excluded). The API enforces the same on every request.
+  { icon: Landmark,        labelKey: 'platformFinancialReview', path: '/dashboard/platform/financial-review', permission: 'finance:read', platformAdminLevel: 'OPERATOR' },
   // Phase 3.17 — "Tenant Members" for in-tenant System Admins. PlatformAdmin
   // viewers already have the full Tenants admin above; this entry only
   // surfaces for System Admins who are not PlatformAdmin.
@@ -131,7 +142,6 @@ export function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
   const user = ctxUser ?? localUser;
   const userRole = user?.role ?? '';
   const permissions = user?.permissions ?? [];
-  const isAdmin = userRole === 'System Admin';
 
   const viewerPaLevel = (user as any)?.platformAdmin?.level ?? 'NONE';
 
@@ -140,19 +150,23 @@ export function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
     // permission filter entirely; they are visible only to a viewer
     // whose PlatformAdmin level meets the threshold.
     if (item.platformAdminLevel) {
-      return PA_RANK[viewerPaLevel] >= PA_RANK[item.platformAdminLevel];
+      // Phase 2B: a platform item that also declares a permission needs both
+      // (the level never stands in for the permission, as in RolesGuard).
+      return PA_RANK[viewerPaLevel] >= PA_RANK[item.platformAdminLevel]
+        && (!item.permission || permissions.includes(item.permission));
     }
     // Role-based blocklist takes precedence — agency users must never see
     // internal-only items (e.g. Leads) even if their permission set allows it.
     if (item.hideForRoles && item.hideForRoles.includes(userRole)) return false;
+    // Phase 7A (BD-07): no role-name bypass; a listed role AND the permission.
+    if (item.anyPermission) return (!item.roles || item.roles.includes(userRole)) && item.anyPermission.some((p) => permissions.includes(p));
     if (!item.permission) {
       // No permission gate — respect the role allow-list when present so
       // entries like "Tenant Members" can be limited to System Admin.
       if (item.roles) return item.roles.includes(userRole);
       return true;
     }
-    if (isAdmin) return true;
-    if (item.roles && item.roles.includes(userRole)) return true;
+    if (item.roles && !item.roles.includes(userRole)) return false;
     return permissions.includes(item.permission);
   });
 
@@ -316,20 +330,21 @@ export function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
           "flex items-center gap-3 p-3 rounded-lg bg-sidebar-accent",
           isCollapsed && "justify-center"
         )}>
-          {user?.photoUrl ? (
-            <img
-              src={resolveAssetUrl(user.photoUrl)}
-              alt="User"
-              className="w-8 h-8 rounded-full flex-shrink-0 object-cover"
-            />
-          ) : (
+          {/* Phase 1.2 (BD-46): private avatar via the authenticated image route. */}
+          <ProtectedImage
+            imageRef={user?.id ? { kind: 'user', id: user.id } : null}
+            has={!!((user as any)?.hasPhoto ?? user?.photoUrl)}
+            alt="User"
+            className="w-8 h-8 rounded-full flex-shrink-0 object-cover"
+            fallback={(
             <div
               className="w-8 h-8 rounded-full flex-shrink-0 bg-[#EFF6FF] flex items-center justify-center text-[#2563EB] text-xs font-bold"
               aria-label={user ? `${user.firstName} ${user.lastName}` : 'User'}
             >
               {`${user?.firstName?.[0] ?? ''}${user?.lastName?.[0] ?? ''}`.toUpperCase() || '?'}
             </div>
-          )}
+            )}
+          />
           {!isCollapsed && (
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-sidebar-foreground truncate">

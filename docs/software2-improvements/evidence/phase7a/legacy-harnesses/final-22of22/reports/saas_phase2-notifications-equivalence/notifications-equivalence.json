@@ -1,0 +1,108 @@
+{
+  "generatedAt": "2026-12-06T07:13:34.396Z",
+  "environment": {
+    "classification": "SAFE_STAGING",
+    "reason": "host on staging allow-list (127.0.0.1)",
+    "host": "127.0.0.1",
+    "dbName": "tw_local_legacy",
+    "nodeEnv": "development"
+  },
+  "tenantA": "e56c5207-eb0d-49d1-9e41-858fc6a9288b",
+  "userA": "3cab6d35-f9f2-4051-bada-434ab78b2818",
+  "relatedEntityId": "00000000-0000-0000-0000-deadbeef0001",
+  "legacy": {
+    "pilotActive": false,
+    "reason": "TENANT_PRISMA_PILOT_ENABLED=false",
+    "listTotal": 6,
+    "listIds": [
+      "00000000-0000-0000-0000-000000c00001",
+      "00000000-0000-0000-0000-000000c00002",
+      "00000000-0000-0000-0000-000000c00003",
+      "00000000-0000-0000-0000-000000c00004",
+      "00000000-0000-0000-0000-000000c00501",
+      "00000000-0000-0000-0000-000000c00999"
+    ],
+    "unreadCount": 5,
+    "highBalanceProbe": true,
+    "errorOnMissingMark": "NotFoundException",
+    "preferencesId": "5193058d-9177-4702-961a-1b3fff137471"
+  },
+  "pilot": {
+    "pilotActive": true,
+    "reason": "pilot ON, env=SAFE_STAGING",
+    "listTotal": 5,
+    "listIds": [
+      "00000000-0000-0000-0000-000000c00001",
+      "00000000-0000-0000-0000-000000c00002",
+      "00000000-0000-0000-0000-000000c00003",
+      "00000000-0000-0000-0000-000000c00004",
+      "00000000-0000-0000-0000-000000c00501"
+    ],
+    "unreadCount": 4,
+    "highBalanceProbe": true,
+    "errorOnMissingMark": "NotFoundException",
+    "preferencesId": "5193058d-9177-4702-961a-1b3fff137471"
+  },
+  "counts": {
+    "total": 11,
+    "passed": 11,
+    "failed": 0
+  },
+  "results": [
+    {
+      "name": "legacy: pilot OFF reports pilotActive=false",
+      "ok": true,
+      "detail": "TENANT_PRISMA_PILOT_ENABLED=false"
+    },
+    {
+      "name": "pilot: ON + module allow-list ⇒ pilotActive=true",
+      "ok": true,
+      "detail": "pilot ON, env=SAFE_STAGING"
+    },
+    {
+      "name": "getUserNotifications: pilot total <= legacy total (filtered)",
+      "ok": true,
+      "detail": "legacy=6 pilot=5"
+    },
+    {
+      "name": "getUserNotifications: pilot excludes NULL-tenant legacy row",
+      "ok": true,
+      "detail": "pilotIds=5 ids"
+    },
+    {
+      "name": "getUserNotifications: legacy includes NULL-tenant legacy row",
+      "ok": true,
+      "detail": "legacyIds.includes legacy=true"
+    },
+    {
+      "name": "getUnreadCount: pilot <= legacy",
+      "ok": true,
+      "detail": "legacy=5 pilot=4"
+    },
+    {
+      "name": "wasHighBalanceAlertRecentlySent: legacy true (any tenant), pilot true (tenant A row exists)",
+      "ok": true,
+      "detail": "legacy=true pilot=true"
+    },
+    {
+      "name": "markAsRead(missing-id): pilot raises NotFoundException; legacy refuses (NotFoundException since Phase 1.3)",
+      "ok": true,
+      "detail": "legacy=NotFoundException pilot=NotFoundException"
+    },
+    {
+      "name": "getOrCreatePreferences: returns identical preferences id (per-user global record)",
+      "ok": true,
+      "detail": "legacy=5193058d-9177-4702-961a-1b3fff137471 pilot=5193058d-9177-4702-961a-1b3fff137471"
+    },
+    {
+      "name": "markAllAsRead pilot ON: tenant A unread → 0; tenant B unread unchanged",
+      "ok": true,
+      "detail": "A: 4→0; B: 3→3"
+    },
+    {
+      "name": "response shape preserved ({ data: [...], total: number })",
+      "ok": true,
+      "detail": "arrays + numeric total in both modes"
+    }
+  ]
+}

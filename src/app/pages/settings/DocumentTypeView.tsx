@@ -16,7 +16,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '../../components/ui/alert-dialog';
-import { settingsApi } from '../../services/api';
+import { hasPlatformLevel } from '../../utils/platformAuthority';
+import { getCurrentUser, settingsApi } from '../../services/api';
 import { apiError } from '../../../i18n/apiError';
 import { toast } from 'sonner';
 import { formatDate } from '../../../i18n/formatters';
@@ -97,7 +98,8 @@ export function DocumentTypeView() {
             <p className="text-muted-foreground mt-1 font-mono text-sm">ID: {docType.id}</p>
           </div>
         </div>
-        <div className="flex items-center gap-3">
+        {/* Phase 5 (BD-48): global configuration — PlatformAdmin only. */}
+        {hasPlatformLevel(getCurrentUser(), 'OPERATOR') && <div className="flex items-center gap-3">
           <Button variant="outline" asChild>
             <Link to={`/dashboard/settings/document-types/${id}/edit`}>
               <Edit className="w-4 h-4 me-2" />
@@ -112,7 +114,7 @@ export function DocumentTypeView() {
             <Trash2 className="w-4 h-4 me-2" />
             {t('settings.documentTypes.view.deactivateButton')}
           </Button>
-        </div>
+        </div>}
       </div>
 
       {/* Status Badge */}

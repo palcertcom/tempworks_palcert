@@ -86,6 +86,8 @@ PG_SUPERUSER_PASSWORD=$(rnd)
 APP_DB_PASSWORD=$(rnd)
 JWT_SECRET=$(rnd)$(rnd)
 JWT_REFRESH_SECRET=$(rnd)$(rnd)
+JWT_REFRESH_DIGEST_SECRET=$(rnd)$(rnd)
+FINANCE_PREVIEW_SECRET=$(rnd)$(rnd)
 S3_ACCESS_KEY=S3RVER   # s3rver simulator accepts only its built-in key
 S3_SECRET_KEY=S3RVER
 ADMIN_EMAIL=admin@tempworks.com
@@ -147,6 +149,8 @@ PORT=$3
 NODE_ENV=production
 JWT_SECRET=$JWT_SECRET
 JWT_REFRESH_SECRET=$JWT_REFRESH_SECRET
+JWT_REFRESH_DIGEST_SECRET=$JWT_REFRESH_DIGEST_SECRET
+FINANCE_PREVIEW_SECRET=$FINANCE_PREVIEW_SECRET
 JWT_ACCESS_EXPIRES_IN=8h
 JWT_REFRESH_EXPIRES_IN=7d
 FRONTEND_URL=http://127.0.0.1:$6
@@ -200,20 +204,14 @@ phase_source_up() {
     "CREATE ROLE tempworks_readonly NOLOGIN"
   export DATABASE_URL="postgresql://tempworks_app:$APP_DB_PASSWORD@127.0.0.1:$SRC_PG/tempworks?sslmode=disable"
 
-  log "schema: prisma db push (schema.prisma) → db:migrate:all (hand-written SQL migrations)"
-  ( cd "$REPO/backend" && npx prisma db push --accept-data-loss >"$EV/source-dbpush.log" 2>&1 ) || { tail -20 "$EV/source-dbpush.log"; die "prisma db push failed"; }
-  ( cd "$REPO/backend" && npx ts-node --transpile-only prisma/run-all-migrations.ts >"$EV/source-sql-migrations.log" 2>&1 ) \
-    && echo "SQL migrations: all applied" || echo "SQL migrations: some failed — see evidence/source-sql-migrations.log (historical scripts; recorded, not hidden)"
-  grep -E "Succeeded|Failed:" "$EV/source-sql-migrations.log" || true
-
-  # Production runs `prisma migrate deploy` on every deploy, so its database
-  # carries the migration history; the source must too (a recovered database
-  # without it is refused by migrate deploy with P3005 — tested separately).
-  log "baseline: record every Prisma migration as applied (production shape)"
-  for m in $(ls -d "$REPO/backend/prisma/migrations"/*/ | xargs -n1 basename); do
-    ( cd "$REPO/backend" && npx prisma migrate resolve --applied "$m" >>"$EV/source-baseline.log" 2>&1 ) || die "baseline of $m failed"
-  done
-  echo "migration history: $(psqlp "$SRC_PG" tempworks "SELECT count(*) FROM _prisma_migrations") migration(s) recorded"
+  # Phase 7A (L-1 / P7-MIG-01): the source schema and its migration history
+  # come from the supported release path, exactly as a released database
+  # (no `db push`, no history recorded with `migrate resolve`).
+  log "schema: release-migrate install (original-import baseline + release migrations)"
+  ( cd "$REPO/backend" && node scripts/release/release-migrate.mjs install --local-only --allow-db=tempworks \
+      --db="$DATABASE_URL" --release-sha="$(git -C "$REPO" rev-parse HEAD)" --evidence="$EV/source-release-install.json" \
+      >"$EV/source-release-install.log" 2>&1 ) || { tail -20 "$EV/source-release-install.log"; die "release install failed"; }
+  echo "migration history: $(psqlp "$SRC_PG" tempworks "SELECT count(*) FROM _prisma_migrations") migration(s) recorded by the release tool"
 
   log "seed: real seed (roles, permissions, owner tenant/agency, platform admin)"
   ( cd "$REPO/backend" && SEED_ADMIN_EMAIL="$ADMIN_EMAIL" SEED_ADMIN_PASSWORD="$ADMIN_PASSWORD" \
@@ -227,7 +225,7 @@ phase_source_up() {
   write_backend_env "$DRILL/source/backend.env" "$SRC_PG" "$SRC_API" src-uploads "$DRILL/source/backups" "$SRC_WEB"
   start_backend "$REPO/backend" "$DRILL/source/backend.env" "$SRC_API" "$DRILL/source/backend.log"
   start_web "$SRC_WEB" "$REPO/dist" "$SRC_API" "$DRILL/source/web.log"
-  grep -aE "drift-heal|Storage driver|successfully started" "$DRILL/source/backend.log" | sed 's/\x1b\[[0-9;]*m//g' | tail -3
+  grep -aE "Schema ready|Storage driver|successfully started" "$DRILL/source/backend.log" | sed 's/\x1b\[[0-9;]*m//g' | tail -3
   echo "SOURCE up: web http://127.0.0.1:$SRC_WEB  api http://127.0.0.1:$SRC_API/api/v1"
 }
 
@@ -335,7 +333,7 @@ phase_recover() {
   s3env rec-uploads
   PGPASSWORD="$PG_SUPERUSER_PASSWORD" "$APPB/scripts/dr/restore.sh" "$PKGIN" \
     --target-url "postgresql://postgres:$PG_SUPERUSER_PASSWORD@127.0.0.1:$REC_PG/tempworks?sslmode=disable" \
-    --create-db --roles --yes --source-location "$SRCLOC" \
+    --create-db --roles --yes --source-location "$SRCLOC" --storage-target-bucket rec-uploads \
     >"$EV/recover-restore.log" 2>&1 || { tail -40 "$EV/recover-restore.log"; die "restore failed"; }
   grep -E "✓|RESTORE OK|remap|skipped provider|catalog" "$EV/recover-restore.log" | sed 's/^.*\[dr\] //' | tail -14
   record_time recover_restore "$(dur "$t" "$(now)")"

@@ -1,0 +1,42 @@
+Doc 104 RP-D9 (a) (safe runtime reads stored report filters): negative controls NC-72 ... NC-77
+Run: 2026-12-17T14:45:51.562Z .. 2026-12-17T14:49:33.247Z (end of run)
+Runner: backend/test/security/negative-controls.mjs --only=NC-72,...,NC-77
+Each control mutates a disposable copy of dist; test file 75 loads that copy in-process (SECFIX_DIST_DIR).
+Authoritative dist unchanged: True (b8977d83bab21fef... -> b8977d83bab21fef...); copies disposed: True
+Unmutated build: GREEN, 9/9 PASS (75-doc104-safe-runtime-paging)
+
+CAUGHT     NC-72 safe runtime stored filters
+  mutation : the adapter drops every stored filter
+  caught by: D104-RPD9-SAFE-STORED-FILTERS-01:FAIL:ASSERTION, D104-RPD9-SAFE-FILTER-REFUSED-01:FAIL:ASSERTION
+  D104-RPD5-SAFE-DEFAULT-ORDER-01: FAIL  undeclared security violation: [TOTAL_IS_ROWS] limit 1: total 18, primaryTotal 18, expected 9
+  D104-RPD5-SAFE-SAVED-SORTS-01: FAIL  undeclared security violation: [NO_REPEAT] firstName DESC, limit 2: 1ad79740-3dd4-4cb9-abbe-5356939dcafa,59733706-8232-4a63-a6b9-66e0483ed064,6609a18d-b242-4b4a-a543-571c01c1e4a1,da7df84e-3c90-4e76-a262-77f807d017e8,1a29c718-b2f6-46c4-a9ca-
+  D104-RPD5-SAFE-EDIT-BETWEEN-PAGES-01: FAIL  undeclared security violation: [NO_SKIP] round 1: reached 18 of 9
+  D104-RPD5-SAFE-JOIN-TOTAL-01: FAIL  undeclared security violation: [TOTAL_IS_ROWS] limit 1: total 47, expected 13
+  D104-RPD6-SAFE-GROUPED-REFUSED-01: FAIL  undeclared security violation: [PLAIN_RUNS] plain control: total 18
+  D104-RPD9-SAFE-STORED-FILTERS-01: FAIL  undeclared security violation: [FILTER_APPLIED] eq: safe runtime returned 18 rows (total 18), expected 1
+  D104-RPD9-SAFE-FILTER-REFUSED-01: FAIL  undeclared security violation: [REFUSED_400] unknown field: ran without error (the filter was dropped)
+
+CAUGHT     NC-73 safe filter operator map
+  mutation : ne maps to = instead of !=
+  caught by: D104-RPD9-SAFE-STORED-FILTERS-01:FAIL:ASSERTION
+  D104-RPD9-SAFE-STORED-FILTERS-01: FAIL  undeclared security violation: [FILTER_APPLIED] ne: safe runtime returned 1 rows (total 1), expected 8
+
+CAUGHT     NC-74 safe filter like
+  mutation : the value is no longer wrapped in %
+  caught by: D104-RPD9-SAFE-STORED-FILTERS-01:FAIL:ASSERTION
+  D104-RPD9-SAFE-STORED-FILTERS-01: FAIL  undeclared security violation: [FILTER_APPLIED] like (substring): safe runtime returned 0 rows (total 0), expected 1
+
+CAUGHT     NC-75 safe filter value guard
+  mutation : the adapter no longer checks the value before the composer
+  caught by: D104-RPD9-SAFE-FILTER-REFUSED-01:FAIL:ASSERTION
+  D104-RPD9-SAFE-FILTER-REFUSED-01: FAIL  undeclared security violation: [REFUSED_400] value refused by the composer guard: no HTTP status (a 500) refusing unsafe value for firstName
+
+CAUGHT     NC-76 safe filter unknown field
+  mutation : the unknown-field refusal is removed
+  caught by: D104-RPD9-SAFE-FILTER-REFUSED-01:FAIL:ASSERTION
+  D104-RPD9-SAFE-FILTER-REFUSED-01: FAIL  undeclared security violation: [REFUSED_400] unknown field: no HTTP status (a 500) unknown field: "noSuchField"
+
+CAUGHT     NC-77 safe filter number parse
+  mutation : the number parse check is removed
+  caught by: D104-RPD9-SAFE-FILTER-REFUSED-01:FAIL:ASSERTION
+  D104-RPD9-SAFE-FILTER-REFUSED-01: FAIL  undeclared security violation: [REFUSED_400] number that does not parse: ran without error (the filter was dropped)

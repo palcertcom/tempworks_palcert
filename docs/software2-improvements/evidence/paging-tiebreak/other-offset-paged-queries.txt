@@ -1,0 +1,64 @@
+Paged list queries: inventory and status after the tie-breaker fixes (2026-12-16).
+
+Method: every .findMany( call in backend/src (non-spec) parsed with balanced brackets;
+a call is 'paged' when its top-level argument object has a 'skip' key. Status OK = the
+orderBy ends with the unique primary key 'id'. (The first, regex-window scan of the same day
+listed 42 entries: 3 were not paged (agencies.service.ts:502 grants lookup,
+documents.service.ts:666 attendance lookup, logs.service.ts:132 user lookup) and 1 paged
+query was missed (recycle-bin DOCUMENT case).)
+
+OK  backend/src/agencies/agencies.service.ts:161  [{ [validSort.includes(sortBy) ? sortBy : 'name']: sortOrder }, { id: sortOrder }]
+OK  backend/src/agencies/agencies.service.ts:470  [{ createdAt: 'asc' }, { id: 'asc' }]
+OK  backend/src/agencies/agencies.service.ts:515  [{ createdAt: 'asc' }, { id: 'asc' }]
+OK  backend/src/applicants/applicants.service.ts:577  [{ [orderField]: sortOrder }, { id: sortOrder }]
+OK  backend/src/applicants/applicants.service.ts:2232  [{ createdAt: 'desc' }, { id: 'desc' }]
+OK  backend/src/appointments/appointments.service.ts:329  [{ startsAt: 'asc' }, { id: 'asc' }]
+OK  backend/src/attendance/attendance.service.ts:489  [{ lastName: 'asc' }, { firstName: 'asc' }, { id: 'asc' }]
+OK  backend/src/backup/backup.service.ts:547  [{ createdAt: 'desc' }, { id: 'desc' }]
+OK  backend/src/compliance/compliance.service.ts:146  [{ severity: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }]
+OK  backend/src/documents/documents.service.ts:437  [{ [orderField]: sortOrder }, { id: sortOrder }]
+OK  backend/src/documents/documents.service.ts:684  [{ createdAt: 'desc' }, { id: 'desc' }]
+OK  backend/src/employees/employees.service.ts:281  [{ [orderField]: orderDir }, { id: orderDir }]
+OK  backend/src/finance/finance.service.ts:152  [{ [orderField]: sortOrder }, { id: sortOrder }]
+OK  backend/src/job-ads/job-ads.service.ts:173  [{ [orderField]: sortOrder }, { id: sortOrder }]
+OK  backend/src/job-ads/job-ads.service.ts:265  [{ [orderField]: sortOrder }, { id: sortOrder }]
+OK  backend/src/logs/logs.service.ts:203  [{ createdAt: 'desc' }, { id: 'desc' }]
+TIE backend/src/notifications/notifications.service.ts:354  orderBy
+OK  backend/src/recycle-bin/recycle-bin.service.ts:608  [{ deletedAt: sortOrder }, { id: sortOrder }]
+OK  backend/src/recycle-bin/recycle-bin.service.ts:617  [{ deletedAt: sortOrder }, { id: sortOrder }]
+OK  backend/src/recycle-bin/recycle-bin.service.ts:626  [{ deletedAt: sortOrder }, { id: sortOrder }]
+OK  backend/src/recycle-bin/recycle-bin.service.ts:635  [{ deletedAt: sortOrder }, { id: sortOrder }]
+OK  backend/src/recycle-bin/recycle-bin.service.ts:644  [{ deletedAt: sortOrder }, { id: sortOrder }]
+OK  backend/src/recycle-bin/recycle-bin.service.ts:655  [{ deletedAt: sortOrder }, { id: sortOrder }]
+OK  backend/src/recycle-bin/recycle-bin.service.ts:664  [{ deletedAt: sortOrder }, { id: sortOrder }]
+OK  backend/src/recycle-bin/recycle-bin.service.ts:674  [{ deletedAt: sortOrder }, { id: sortOrder }]
+OK  backend/src/recycle-bin/recycle-bin.service.ts:683  [{ deletedAt: sortOrder }, { id: sortOrder }]
+OK  backend/src/recycle-bin/recycle-bin.service.ts:692  [{ deletedAt: sortOrder }, { id: sortOrder }]
+OK  backend/src/recycle-bin/recycle-bin.service.ts:701  [{ deletedAt: sortOrder }, { id: sortOrder }]
+OK  backend/src/recycle-bin/recycle-bin.service.ts:710  [{ deletedAt: sortOrder }, { id: sortOrder }]
+OK  backend/src/recycle-bin/recycle-bin.service.ts:719  [{ deletedAt: sortOrder }, { id: sortOrder }]
+OK  backend/src/recycle-bin/recycle-bin.service.ts:728  [{ deletedAt: sortOrder }, { id: sortOrder }]
+OK  backend/src/recycle-bin/recycle-bin.service.ts:737  [{ deletedAt: sortOrder }, { id: sortOrder }]
+OK  backend/src/recycle-bin/recycle-bin.service.ts:746  [{ deletedAt: sortOrder }, { id: sortOrder }]
+OK  backend/src/recycle-bin/recycle-bin.service.ts:755  [{ deletedAt: sortOrder }, { id: sortOrder }]
+OK  backend/src/saas/audit/tenant-audit-log.service.ts:157  [{ createdAt: 'desc' }, { id: 'desc' }]
+OK  backend/src/tenants/tenants.service.ts:134  [{ createdAt: 'desc' }, { id: 'desc' }]
+OK  backend/src/users/users.service.ts:208  [{ [sortBy]: sortOrder }, { id: sortOrder }]
+OK  backend/src/vehicles/vehicles.service.ts:184  [{ createdAt: 'desc' }, { id: 'desc' }]
+OK  backend/src/vehicles/vehicles.service.ts:687  [{ createdAt: 'desc' }, { id: 'desc' }]
+OK  backend/src/workflow/workflow.service.ts:369  [{ createdAt: 'desc' }, { id: 'desc' }]
+OK  backend/src/workflow/workflow.service.ts:431  [{ createdAt: 'desc' }, { id: 'desc' }]
+41 paged findMany; 1 without id tie-break
+
+notifications.service.ts:354 passes the variable 'orderBy'; all three branches end in id:
+  [{ priority }, { createdAt: desc }, { id: desc }] | [{ eventType }, { createdAt: desc }, { id: desc }] | [{ createdAt }, { id }]
+
+Other paging, not findMany(skip):
+- recycle-bin.service.ts combined 'all types' view: 17 per-type findMany(take: 50) now order
+  [{ deletedAt: desc }, { id: desc }], and the in-memory sort before slice() breaks ties by
+  entityType, then id. FIXED.
+- Report engine, raw SQL LIMIT/OFFSET, NOT CHANGED (separate decision; appending id is wrong
+  or invalid for grouped reports and not unique for one-to-many joins):
+    backend/src/reports/reports.service.ts:1530 (user-defined reports; fallback ORDER BY createdAt DESC)
+    backend/src/saas/reports/runtime/compose-sql.ts:107
+    backend/src/saas/reports/runtime/tenant-safe-reports.service.ts:199 (runtime not wired into AppModule)

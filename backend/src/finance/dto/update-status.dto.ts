@@ -13,7 +13,7 @@ export class UpdateStatusDto {
   deductionAmount?: number;
 
   @ApiPropertyOptional({ example: '2026-04-30' })
-  @IsOptional() @IsDateString()
+  @IsOptional() @IsDateString({ strict: true })
   deductionDate?: string;
 
   @ApiPropertyOptional({ description: 'Payroll batch reference for reconciliation' })

@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Param, Post, Put, Request, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Get, Param, Post, Put, Request, UseGuards } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -7,6 +7,8 @@ import { NotificationsService } from './notifications.service';
 import { VersionWatcherService } from './version-watcher.service';
 import { DocumentDigestCron } from './document-digest.cron';
 import { NOTIF_EVENTS } from './notification-events';
+import { PlatformOnly } from '../auth/tenant-authority';
+import { guardString, guardBoolean, guardEnum, guardObject } from '../common/validation/body-guards';
 
 /**
  * Stage 7 — admin entry points for the SYSTEM_* events.
@@ -30,8 +32,25 @@ import { NOTIF_EVENTS } from './notification-events';
  *     a user who muted in-app for SYSTEM_AUDIT_ALERT still gets
  *     nothing; the email channel still queues.
  */
+/**
+ * Phase 7A (E3): the announcement endpoints read free-form bodies (inline
+ * types, no class DTO): a non-string title/message/priority was a 500 at
+ * .trim()/.toUpperCase(), an object tenantId reached Prisma as a filter.
+ */
+const ANNOUNCEMENT_PRIORITIES = ['URGENT', 'HIGH', 'NORMAL', 'LOW'] as const;
+function assertAnnouncementBody(body: any) {
+  guardObject(body ?? {}, '(body)');
+  guardString(body?.title, 'title', { optional: true, nullable: true, max: 200 });
+  guardString(body?.message, 'message', { optional: true, nullable: true, max: 5000 });
+  guardString(body?.tenantId, 'tenantId', { optional: true, nullable: true, max: 64 });
+  guardEnum(body?.priority, 'priority', ANNOUNCEMENT_PRIORITIES, { optional: true, nullable: true });
+}
+
 @Controller('notifications/admin')
 @UseGuards(JwtAuthGuard, RolesGuard)
+// Phase 1.2 (BD-01): digests, role defaults and broadcasts are platform-wide;
+// the 'System Admin' role name is a tenant administrator and no longer enough.
+@PlatformOnly('OPERATOR')
 export class NotificationsAdminController {
   constructor(
     private readonly notifications: NotificationsService,
@@ -42,10 +61,9 @@ export class NotificationsAdminController {
 
   // ── Daily document digest — manual triggers + schedule (SUPER user) ──────
   //
-  // The @Roles('System Admin') gate here is the platform-SUPER gate used
-  // by every other admin endpoint in this controller (isPlatformAuthority
-  // treats 'System Admin' / agencyIsSystem as SUPER). The frontend only
-  // renders these controls when the same predicate holds.
+  // Phase 1.2 (BD-01): the class-level @PlatformOnly('OPERATOR') gate is the
+  // platform gate for every endpoint here (a PlatformAdmin row, level
+  // respected); the @Roles('System Admin') lines below no longer suffice.
 
   /**
    * "Send Me" — run the document digest for the calling user only.
@@ -61,15 +79,33 @@ export class NotificationsAdminController {
   }
 
   /**
-   * "Send All" — run the full scheduled digest immediately, for every
-   * recipient with un-digested document notifications. Same code path
-   * the cron fires on its daily schedule.
+   * "Send All" — a live snapshot digest to every digest recipient of every
+   * tenant, now. Phase 6 (REV-067): platform SUPER only (it e-mails every
+   * tenant), one at a time across instances (durable lock; 409 while one is
+   * running) and audited in platform_audit_logs. It does not touch the
+   * scheduled digest's runs or reminders.
    */
   @Post('document-digest/send-all')
   @Roles('System Admin')
-  async digestSendAll() {
-    const result = await this.documentDigest.runOnce();
+  @PlatformOnly('SUPER')
+  async digestSendAll(@Request() req: any) {
+    const result = await this.documentDigest.runSendAllLocked();
+    if (!result) throw new ConflictException({ code: 'NOTIFICATIONS.DIGEST_SEND_ALL_RUNNING', message: 'A Send All digest is already running.' });
+    try {
+      await (this.prisma as any).platformAuditLog.create({ data: {
+        actorId: req.user?.id ?? 'unknown', tenantId: null, action: 'NOTIFICATIONS_DIGEST_SEND_ALL',
+        reason: 'manual document digest (Send All)', target: { ...result } as any,
+        ip: req.ip ?? null, userAgent: String(req.headers?.['user-agent'] ?? '').slice(0, 300) || null,
+      } });
+    } catch { /* audit is best-effort after the send; the send itself is not undone */ }
     return { scope: 'all', ...result };
+  }
+
+  /** Phase 6 (REV-069): the recent scheduled digest runs and their delivery state. */
+  @Get('document-digest/runs')
+  @Roles('System Admin')
+  async digestRuns() {
+    return this.documentDigest.recentRuns();
   }
 
   /** Current daily-digest schedule (hour/minute/timezone). */
@@ -156,6 +192,11 @@ export class NotificationsAdminController {
       priority?: string;
     },
   ) {
+    assertAnnouncementBody(body);
+    guardString(body.scheduledFor, 'scheduledFor', { optional: true, nullable: true, max: 40 });
+    if (typeof body.scheduledFor === 'string' && body.scheduledFor && Number.isNaN(Date.parse(body.scheduledFor))) {
+      throw new BadRequestException({ code: 'VALIDATION.DATE_INVALID', message: 'scheduledFor must be a date', params: { field: 'scheduledFor' } });
+    }
     return this.notifications.notifyAllUsers(
       body.tenantId,
       NOTIF_EVENTS.SYSTEM_MAINTENANCE,
@@ -187,6 +228,9 @@ export class NotificationsAdminController {
       priority?: string;
     },
   ) {
+    assertAnnouncementBody(body);
+    guardString(body.entityType, 'entityType', { optional: true, max: 64 });
+    guardString(body.entityId, 'entityId', { optional: true, max: 64 });
     return this.notifications.notifyAllUsers(
       body.tenantId,
       NOTIF_EVENTS.SYSTEM_AUDIT_ALERT,
@@ -220,6 +264,9 @@ export class NotificationsAdminController {
       priority?: string;
     },
   ) {
+    assertAnnouncementBody(body);
+    guardString(body.jobId, 'jobId', { optional: true, max: 128 });
+    guardBoolean(body.success, 'success', { optional: true });
     return this.notifications.notifyAllUsers(
       body.tenantId,
       NOTIF_EVENTS.SYSTEM_BULK_JOB_RESULT,
@@ -253,6 +300,7 @@ export class NotificationsAdminController {
       priority?: string;
     } = {},
   ) {
+    assertAnnouncementBody(body);
     return this.versionWatcher.broadcast({
       tenantId: body.tenantId,
       message:  body.message,

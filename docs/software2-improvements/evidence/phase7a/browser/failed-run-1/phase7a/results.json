@@ -1,0 +1,61 @@
+[
+  {
+    "id": "P7ABR-01-GLOBAL-READONLY",
+    "title": "no create / edit / (de)activate control on either global list for the tenant System Admin; the list itself is shown; the server refuses the write (403) and nothing is stored",
+    "outcome": "PASS",
+    "observed": {
+      "tx": {
+        "add": 0,
+        "edit": 0,
+        "toggle": 0
+      },
+      "wh": {
+        "add": 0,
+        "edit": 0
+      },
+      "listed": 33,
+      "post": 403,
+      "created": 0
+    }
+  },
+  {
+    "id": "P7ABR-02-GLOBAL-OPERATOR",
+    "title": "the OPERATOR sees the create and edit controls (positive control)",
+    "outcome": "PASS",
+    "observed": {
+      "add": 1,
+      "edit": 12
+    }
+  },
+  {
+    "id": "P7ABR-03-CONTRACT-MAP",
+    "title": "every mapping checkbox is disabled for the tenant System Admin and a click changes nothing; the OPERATOR has enabled checkboxes",
+    "outcome": "PASS",
+    "observed": {
+      "n": 15,
+      "disabled": 15,
+      "unchanged": true,
+      "operatorEnabled": 15,
+      "operatorTotal": 15
+    }
+  },
+  {
+    "id": "P7ABR-04-BULK-PERMISSION-SCOPE",
+    "title": "bulk finance: explicit permission for the System Admin; the dialog states the approved scope",
+    "outcome": "FAIL",
+    "observed": "error: column \"employeeId\" does not exist"
+  },
+  {
+    "id": "P7ABR-05-ARABIC",
+    "title": "dir=rtl on phone and desktop; the scope statement is the Arabic text and the dialog fits 390 px; the settings page renders RTL with Arabic navigation; CONTRACT.TERMINATION_DOCUMENT_CONFLICT has a distinct text in all six languages (Arabic script in ar)",
+    "outcome": "PASS",
+    "observed": {
+      "dir": "rtl",
+      "sdir": "rtl",
+      "fits": true,
+      "heading": "Secfix Tenant A",
+      "headingArabic": false,
+      "scope": "تُحتسب كل معاملة للموظف ضمن الرواتب وتُف"
+    }
+  }
+]

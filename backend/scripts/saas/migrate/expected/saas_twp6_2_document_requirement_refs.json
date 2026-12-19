@@ -1,0 +1,172 @@
+{
+  "columns": {},
+  "tables": {
+    "document_requirement_refs": {
+      "columns": [
+        {
+          "column_name": "createdAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "NO",
+          "column_default": "CURRENT_TIMESTAMP",
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "createdById",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "documentTypeId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "id",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "jobAdId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "jobTypeId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "legacyValue",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "origin",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "position",
+          "data_type": "integer",
+          "udt_name": "int4",
+          "is_nullable": "NO",
+          "column_default": "0",
+          "character_maximum_length": null,
+          "numeric_precision": 32
+        },
+        {
+          "column_name": "resolution",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "sourceId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "sourceKind",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "stageTemplateId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "unresolvedKey",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        }
+      ],
+      "indexes": {
+        "document_requirement_refs_documentTypeId_idx": "CREATE INDEX \"document_requirement_refs_documentTypeId_idx\" ON document_requirement_refs USING btree (\"documentTypeId\")",
+        "document_requirement_refs_pkey": "CREATE UNIQUE INDEX document_requirement_refs_pkey ON document_requirement_refs USING btree (id)",
+        "document_requirement_refs_source_type_key": "CREATE UNIQUE INDEX document_requirement_refs_source_type_key ON document_requirement_refs USING btree (\"sourceKind\", \"sourceId\", \"documentTypeId\")",
+        "document_requirement_refs_source_unresolved_key": "CREATE UNIQUE INDEX document_requirement_refs_source_unresolved_key ON document_requirement_refs USING btree (\"sourceKind\", \"sourceId\", \"unresolvedKey\")"
+      },
+      "constraints": {
+        "document_requirement_refs_chk": "c:CHECK (((\"sourceKind\" = ANY (ARRAY['JOB_TYPE'::text, 'JOB_AD'::text, 'STAGE_TEMPLATE'::text])) AND (num_nonnulls(\"jobTypeId\", \"jobAdId\", \"stageTemplateId\") = 1) AND ((\"sourceKind\" = 'JOB_TYPE'::text) = (\"jobTypeId\" IS NOT NULL)) AND ((\"sourceKind\" = 'JOB_AD'::text) = (\"jobAdId\" IS NOT NULL)) AND ((\"sourceKind\" = 'STAGE_TEMPLATE'::text) = (\"stageTemplateId\" IS NOT NULL)) AND (\"sourceId\" = COALESCE(\"jobTypeId\", \"jobAdId\", \"stageTemplateId\")) AND (resolution = ANY (ARRAY['RESOLVED'::text, 'TYPE_DELETED'::text, 'UNRESOLVED'::text, 'AMBIGUOUS'::text, 'MALFORMED'::text])) AND ((resolution = ANY (ARRAY['RESOLVED'::text, 'TYPE_DELETED'::text])) = (\"documentTypeId\" IS NOT NULL)) AND ((\"documentTypeId\" IS NULL) = (\"unresolvedKey\" IS NOT NULL)) AND ((\"unresolvedKey\" IS NULL) OR (length(\"unresolvedKey\") > 0)) AND (origin = ANY (ARRAY['RECONCILIATION'::text, 'CONFIGURATION'::text])) AND ((origin = 'RECONCILIATION'::text) OR ((resolution = 'RESOLVED'::text) AND (\"legacyValue\" IS NULL))) AND ((origin = 'CONFIGURATION'::text) OR (\"legacyValue\" IS NOT NULL)) AND (\"position\" >= 0)))",
+        "document_requirement_refs_documentTypeId_fkey": "f:FOREIGN KEY (\"documentTypeId\") REFERENCES document_types(id) ON UPDATE CASCADE ON DELETE RESTRICT",
+        "document_requirement_refs_jobAdId_fkey": "f:FOREIGN KEY (\"jobAdId\") REFERENCES job_ads(id) ON UPDATE CASCADE ON DELETE CASCADE",
+        "document_requirement_refs_jobTypeId_fkey": "f:FOREIGN KEY (\"jobTypeId\") REFERENCES job_types(id) ON UPDATE CASCADE ON DELETE CASCADE",
+        "document_requirement_refs_pkey": "p:PRIMARY KEY (id)",
+        "document_requirement_refs_stageTemplateId_fkey": "f:FOREIGN KEY (\"stageTemplateId\") REFERENCES stage_templates(id) ON UPDATE CASCADE ON DELETE CASCADE"
+      }
+    }
+  },
+  "indexes": {
+    "document_requirement_refs_source_type_key": "document_requirement_refs:CREATE UNIQUE INDEX document_requirement_refs_source_type_key ON document_requirement_refs USING btree (\"sourceKind\", \"sourceId\", \"documentTypeId\")",
+    "document_requirement_refs_source_unresolved_key": "document_requirement_refs:CREATE UNIQUE INDEX document_requirement_refs_source_unresolved_key ON document_requirement_refs USING btree (\"sourceKind\", \"sourceId\", \"unresolvedKey\")",
+    "document_requirement_refs_documentTypeId_idx": "document_requirement_refs:CREATE INDEX \"document_requirement_refs_documentTypeId_idx\" ON document_requirement_refs USING btree (\"documentTypeId\")"
+  },
+  "constraints": {
+    "document_requirement_refs.document_requirement_refs_chk": [
+      "document_requirement_refs:c:CHECK (((\"sourceKind\" = ANY (ARRAY['JOB_TYPE'::text, 'JOB_AD'::text, 'STAGE_TEMPLATE'::text])) AND (num_nonnulls(\"jobTypeId\", \"jobAdId\", \"stageTemplateId\") = 1) AND ((\"sourceKind\" = 'JOB_TYPE'::text) = (\"jobTypeId\" IS NOT NULL)) AND ((\"sourceKind\" = 'JOB_AD'::text) = (\"jobAdId\" IS NOT NULL)) AND ((\"sourceKind\" = 'STAGE_TEMPLATE'::text) = (\"stageTemplateId\" IS NOT NULL)) AND (\"sourceId\" = COALESCE(\"jobTypeId\", \"jobAdId\", \"stageTemplateId\")) AND (resolution = ANY (ARRAY['RESOLVED'::text, 'TYPE_DELETED'::text, 'UNRESOLVED'::text, 'AMBIGUOUS'::text, 'MALFORMED'::text])) AND ((resolution = ANY (ARRAY['RESOLVED'::text, 'TYPE_DELETED'::text])) = (\"documentTypeId\" IS NOT NULL)) AND ((\"documentTypeId\" IS NULL) = (\"unresolvedKey\" IS NOT NULL)) AND ((\"unresolvedKey\" IS NULL) OR (length(\"unresolvedKey\") > 0)) AND (origin = ANY (ARRAY['RECONCILIATION'::text, 'CONFIGURATION'::text])) AND ((origin = 'RECONCILIATION'::text) OR ((resolution = 'RESOLVED'::text) AND (\"legacyValue\" IS NULL))) AND ((origin = 'CONFIGURATION'::text) OR (\"legacyValue\" IS NOT NULL)) AND (\"position\" >= 0)))"
+    ],
+    "document_requirement_refs.document_requirement_refs_jobTypeId_fkey": [
+      "document_requirement_refs:f:FOREIGN KEY (\"jobTypeId\") REFERENCES job_types(id) ON UPDATE CASCADE ON DELETE CASCADE"
+    ],
+    "document_requirement_refs.document_requirement_refs_jobAdId_fkey": [
+      "document_requirement_refs:f:FOREIGN KEY (\"jobAdId\") REFERENCES job_ads(id) ON UPDATE CASCADE ON DELETE CASCADE"
+    ],
+    "document_requirement_refs.document_requirement_refs_stageTemplateId_fkey": [
+      "document_requirement_refs:f:FOREIGN KEY (\"stageTemplateId\") REFERENCES stage_templates(id) ON UPDATE CASCADE ON DELETE CASCADE"
+    ],
+    "document_requirement_refs.document_requirement_refs_documentTypeId_fkey": [
+      "document_requirement_refs:f:FOREIGN KEY (\"documentTypeId\") REFERENCES document_types(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+    ]
+  },
+  "enums": {}
+}

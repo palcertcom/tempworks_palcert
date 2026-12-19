@@ -24,6 +24,15 @@
  *  16.  FULL_ACCESS with global gate ON sees global rows
  *  17.  no HTTP route exposes retention apply, soft-delete, or hard-delete
  *  18.  controller does not call retention/hard-delete scripts
+ *  19.  a principal without a selected tenant fails closed (no rows; preview refused)
+ *
+ * Phase 2 Package E (legacy harness): the controller is called with the
+ * principal the auth layer produces (req.user with a SESSION tenant, SEC-30,
+ * BD-05); before, the actor had no session tenant and the run aborted (404 on
+ * by-id; 403 "requires a selected tenant" on the retention preview). Case 16
+ * no longer expects a role-name based global read (BD-01): only a platform
+ * principal (platform_admins row) sees the union. Case 19 is new: the
+ * fail-closed counterpart for a tenantless non-platform session.
  */
 /* eslint-disable no-console */
 import { promises as fs } from 'fs';
@@ -40,6 +49,7 @@ import { TenantAuditController } from '../../../src/logs/tenant-audit.controller
 import { AuditLogRateLimiter } from '../../../src/logs/audit-log-rate-limiter.service';
 import { TenantAuditLogService } from '../../../src/saas/audit/tenant-audit-log.service';
 import { TenantContext, withRequestContext, newRequestId } from '../../../src/saas/context/als';
+import { platformRequestPrincipal, tenantRequestPrincipal } from './lib/workflow-harness';
 
 autoLoadEnv(__filename);
 
@@ -123,8 +133,10 @@ async function main(): Promise<void> {
   const { tA, tB, userA, userB, rowAId, rowBId } = seedData;
 
   const out: CaseResult[] = [];
-  const adminA = { id: userA, role: 'System Admin', agencyId: undefined };
-  const adminB = { id: userB, role: 'System Admin', agencyId: undefined };
+  // Phase 2 Package E (legacy harness): was `{ id, role: 'System Admin' }` without a session tenant (the run aborted under SEC-30); now tenant A's administrator as JwtStrategy produces it (session tenant A, BD-05) and a platform principal (BD-01)
+  const adminA = await tenantRequestPrincipal(url, tA, { roleName: 'System Admin' });
+  const platform = await platformRequestPrincipal(url);
+  void userA; void userB;
   const filter = { entity: 'Phase257HTTP' };
   const pagination = { page: 1, limit: 50 } as any;
 
@@ -298,18 +310,24 @@ async function main(): Promise<void> {
     ok: true, detail: 'covered by cases 1-3 (System Admin sees only tenant A)' });
 
   // 16 — FULL_ACCESS with global gate ON: System Admin sees rows from B + NULL too
+  // Phase 2 Package E (legacy harness): was "System Admin role name + global gate ⇒ union (B + NULL)", a role-name based global read; tenant A's System Admin with the gate ON still sees exactly its 2 rows (no B, no NULL), and only the platform principal sees B + NULL (BD-01, SEC-30, BD-05)
   await withFlags({ ...PILOT, AUDIT_LOG_GLOBAL_READ_ENABLED: 'true' }, async () => {
     const { ctrl, close } = makeController();
     try {
-      const r: any = await withRequestContext({ requestId: newRequestId() }, async () => {
+      const rRole: any = await withRequestContext({ requestId: newRequestId() }, async () => {
         attach(tA, 'a');
         return ctrl.list(pagination, adminA, 'Phase257HTTP');
       });
+      const r: any = await withRequestContext({ requestId: newRequestId() }, async () => {
+        attach(tA, 'a');
+        return ctrl.list(pagination, platform, 'Phase257HTTP');
+      });
+      const roleBound = rRole.data.length === 2 && (rRole.data as any[]).every((row) => row.tenantId === tA);
       const seesB = (r.data as any[]).some((row) => row.tenantId === tB);
       const seesNull = (r.data as any[]).some((row) => row.action === 'HTTP_NULL');
-      out.push({ name: '16. FULL_ACCESS with global gate ON sees global rows (B + NULL)',
-        ok: seesB && seesNull && r.data.length >= 4,
-        detail: `count=${r.data.length} hasB=${seesB} hasNull=${seesNull}` });
+      out.push({ name: '16. global gate ON: System Admin role name stays tenant-bound; only the platform principal sees global rows (B + NULL)',
+        ok: roleBound && seesB && seesNull && r.data.length >= 4,
+        detail: `roleName=${rRole.data.length} (onlyA=${roleBound}) platform=${r.data.length} hasB=${seesB} hasNull=${seesNull}` });
     } finally { await close(); }
   });
 
@@ -327,6 +345,20 @@ async function main(): Promise<void> {
     !/audit-log-hard-delete/.test(stripped);
   out.push({ name: '18. controller does not call retention/hard-delete scripts',
     ok: noScriptCalls, detail: noScriptCalls ? 'no script imports' : 'SCRIPT IMPORT FOUND' });
+
+  // 19 — Phase 2 Package E (legacy harness): new fail-closed case — a non-platform principal without a selected tenant (legacy tenantless session) reads no rows and its retention preview is refused (SEC-30, BD-05)
+  await withFlags({ TENANT_PRISMA_PILOT_ENABLED: 'false' }, async () => {
+    const { ctrl, close } = makeController();
+    try {
+      const tenantless = { ...adminA, tenantId: null };
+      const r: any = await ctrl.list(pagination, tenantless, 'Phase257HTTP');
+      let preview = 'no-error';
+      try { await ctrl.retentionPreview(tenantless); } catch (err: any) { preview = `${err?.status}:${err?.message}`; }
+      out.push({ name: '19. principal without a selected tenant fails closed (no rows; preview refused)',
+        ok: r.data.length === 0 && r.meta.total === 0 && /^403:.*selected tenant/i.test(preview),
+        detail: `rows=${r.meta.total} preview=${preview}` });
+    } finally { await close(); }
+  });
 
   await fs.mkdir(OUT_DIR, { recursive: true });
   const passed = out.filter((c) => c.ok).length;

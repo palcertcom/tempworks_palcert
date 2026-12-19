@@ -1,0 +1,1528 @@
+{
+ "routesChecked": 312,
+ "gapCount": 252,
+ "byRole": {
+  "Compliance Officer": 24,
+  "HR Manager": 99,
+  "Recruiter": 61,
+  "Finance": 55,
+  "Agency Manager": 1,
+  "Agency User": 6,
+  "Officer": 1,
+  "Read Only": 5
+ },
+ "gaps": [
+  {
+   "route": "GET /agencies",
+   "role": "Compliance Officer",
+   "missing": "agencies:read",
+   "file": "src/agencies/agencies.controller.ts"
+  },
+  {
+   "route": "GET /agencies/:id",
+   "role": "Compliance Officer",
+   "missing": "agencies:read",
+   "file": "src/agencies/agencies.controller.ts"
+  },
+  {
+   "route": "GET /agencies/:id/users",
+   "role": "Compliance Officer",
+   "missing": "agencies:read",
+   "file": "src/agencies/agencies.controller.ts"
+  },
+  {
+   "route": "GET /agencies/:id/employees",
+   "role": "Compliance Officer",
+   "missing": "agencies:read",
+   "file": "src/agencies/agencies.controller.ts"
+  },
+  {
+   "route": "GET /agencies/:id/stats",
+   "role": "Compliance Officer",
+   "missing": "agencies:read",
+   "file": "src/agencies/agencies.controller.ts"
+  },
+  {
+   "route": "POST /agencies",
+   "role": "HR Manager",
+   "missing": "agencies:create",
+   "file": "src/agencies/agencies.controller.ts"
+  },
+  {
+   "route": "GET /agencies/:id/permission-overrides",
+   "role": "HR Manager",
+   "missing": "agencies:manage-permissions",
+   "file": "src/agencies/agencies.controller.ts"
+  },
+  {
+   "route": "PATCH /applicants/:id/stage",
+   "role": "Compliance Officer",
+   "missing": "applicants:update",
+   "file": "src/applicants/applicants.controller.ts"
+  },
+  {
+   "route": "PATCH /applicants/:id/owner",
+   "role": "Compliance Officer",
+   "missing": "applicants:update",
+   "file": "src/applicants/applicants.controller.ts"
+  },
+  {
+   "route": "GET /applicants/:id/financial",
+   "role": "HR Manager",
+   "missing": "finance:read",
+   "file": "src/applicants/applicants.controller.ts"
+  },
+  {
+   "route": "GET /applicants/:id/financial",
+   "role": "Recruiter",
+   "missing": "finance:read",
+   "file": "src/applicants/applicants.controller.ts"
+  },
+  {
+   "route": "PATCH /applicants/:id/financial",
+   "role": "HR Manager",
+   "missing": "finance:update",
+   "file": "src/applicants/applicants.controller.ts"
+  },
+  {
+   "route": "GET /applicants/export/csv",
+   "role": "Finance",
+   "missing": "applicants:export",
+   "file": "src/applicants/applicants.controller.ts"
+  },
+  {
+   "route": "GET /applicants/export/csv",
+   "role": "Compliance Officer",
+   "missing": "applicants:export",
+   "file": "src/applicants/applicants.controller.ts"
+  },
+  {
+   "route": "GET /applicants/export/xlsx",
+   "role": "Finance",
+   "missing": "applicants:export",
+   "file": "src/applicants/applicants.controller.ts"
+  },
+  {
+   "route": "GET /applicants/export/xlsx",
+   "role": "Compliance Officer",
+   "missing": "applicants:export",
+   "file": "src/applicants/applicants.controller.ts"
+  },
+  {
+   "route": "DELETE /applicants/:id",
+   "role": "HR Manager",
+   "missing": "applicants:delete",
+   "file": "src/applicants/applicants.controller.ts"
+  },
+  {
+   "route": "POST /applicants/delete-requests",
+   "role": "HR Manager",
+   "missing": "applicants:delete",
+   "file": "src/applicants/applicants.controller.ts"
+  },
+  {
+   "route": "PATCH /applicants/delete-requests/:requestId",
+   "role": "HR Manager",
+   "missing": "applicants:delete",
+   "file": "src/applicants/applicants.controller.ts"
+  },
+  {
+   "route": "POST /applicants/:id/delete-request",
+   "role": "Agency Manager",
+   "missing": "applicants:delete",
+   "file": "src/applicants/applicants.controller.ts"
+  },
+  {
+   "route": "POST /applicants/:id/delete-request",
+   "role": "Agency User",
+   "missing": "applicants:delete",
+   "file": "src/applicants/applicants.controller.ts"
+  },
+  {
+   "route": "POST /attendance",
+   "role": "HR Manager",
+   "missing": "attendance:create",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "route": "POST /attendance",
+   "role": "Recruiter",
+   "missing": "attendance:create",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "route": "POST /attendance/bulk",
+   "role": "HR Manager",
+   "missing": "attendance:create",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "route": "POST /attendance/bulk",
+   "role": "Recruiter",
+   "missing": "attendance:create",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "route": "POST /attendance/bulk-apply",
+   "role": "HR Manager",
+   "missing": "attendance:create",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "route": "POST /attendance/bulk-apply",
+   "role": "Recruiter",
+   "missing": "attendance:create",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "route": "POST /attendance/locked-periods",
+   "role": "Finance",
+   "missing": "attendance:create",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "route": "POST /attendance/locked-periods",
+   "role": "HR Manager",
+   "missing": "attendance:create",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "route": "DELETE /attendance/locked-periods/:id",
+   "role": "Finance",
+   "missing": "attendance:delete",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "route": "DELETE /attendance/locked-periods/:id",
+   "role": "HR Manager",
+   "missing": "attendance:delete",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "route": "PATCH /attendance/:id",
+   "role": "HR Manager",
+   "missing": "attendance:update",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "route": "PATCH /attendance/:id",
+   "role": "Recruiter",
+   "missing": "attendance:update",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "route": "DELETE /attendance/:id/attachments/:documentId",
+   "role": "HR Manager",
+   "missing": "attendance:update",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "route": "DELETE /attendance/:id/attachments/:documentId",
+   "role": "Recruiter",
+   "missing": "attendance:update",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "route": "DELETE /attendance/:id",
+   "role": "HR Manager",
+   "missing": "attendance:delete",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "route": "DELETE /attendance/:id",
+   "role": "Recruiter",
+   "missing": "attendance:delete",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "route": "POST /attendance/:id/clear",
+   "role": "HR Manager",
+   "missing": "attendance:update",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "route": "POST /attendance/:id/clear",
+   "role": "Recruiter",
+   "missing": "attendance:update",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "route": "DELETE /attendance/employees/:employeeId/month/:year/:month",
+   "role": "HR Manager",
+   "missing": "attendance:delete",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "route": "DELETE /attendance/employees/:employeeId/month/:year/:month",
+   "role": "Recruiter",
+   "missing": "attendance:delete",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "route": "GET /company-profiles",
+   "role": "Officer",
+   "missing": "(role not in default sync)",
+   "file": "src/company-profiles/company-profiles.controller.ts"
+  },
+  {
+   "route": "GET /company-profiles/:id",
+   "role": "HR Manager",
+   "missing": "settings:read",
+   "file": "src/company-profiles/company-profiles.controller.ts"
+  },
+  {
+   "route": "GET /company-profiles/:id",
+   "role": "Finance",
+   "missing": "settings:read",
+   "file": "src/company-profiles/company-profiles.controller.ts"
+  },
+  {
+   "route": "GET /company-profiles/:id",
+   "role": "Compliance Officer",
+   "missing": "settings:read",
+   "file": "src/company-profiles/company-profiles.controller.ts"
+  },
+  {
+   "route": "POST /company-profiles",
+   "role": "HR Manager",
+   "missing": "settings:create",
+   "file": "src/company-profiles/company-profiles.controller.ts"
+  },
+  {
+   "route": "POST /company-profiles",
+   "role": "Finance",
+   "missing": "settings:create",
+   "file": "src/company-profiles/company-profiles.controller.ts"
+  },
+  {
+   "route": "PATCH /company-profiles/:id",
+   "role": "HR Manager",
+   "missing": "settings:update",
+   "file": "src/company-profiles/company-profiles.controller.ts"
+  },
+  {
+   "route": "PATCH /company-profiles/:id",
+   "role": "Finance",
+   "missing": "settings:update",
+   "file": "src/company-profiles/company-profiles.controller.ts"
+  },
+  {
+   "route": "DELETE /company-profiles/:id",
+   "role": "HR Manager",
+   "missing": "settings:delete",
+   "file": "src/company-profiles/company-profiles.controller.ts"
+  },
+  {
+   "route": "DELETE /company-profiles/:id",
+   "role": "Finance",
+   "missing": "settings:delete",
+   "file": "src/company-profiles/company-profiles.controller.ts"
+  },
+  {
+   "route": "GET /compliance/dashboard",
+   "role": "Finance",
+   "missing": "compliance:read",
+   "file": "src/compliance/compliance.controller.ts"
+  },
+  {
+   "route": "PATCH /compliance/alerts/:id",
+   "role": "HR Manager",
+   "missing": "compliance:update",
+   "file": "src/compliance/compliance.controller.ts"
+  },
+  {
+   "route": "PATCH /compliance/alerts/:id",
+   "role": "Compliance Officer",
+   "missing": "compliance:update",
+   "file": "src/compliance/compliance.controller.ts"
+  },
+  {
+   "route": "GET /contracts/settings/document-types",
+   "role": "HR Manager",
+   "missing": "settings:read",
+   "file": "src/contracts/contracts-admin.controller.ts"
+  },
+  {
+   "route": "PUT /contracts/settings/document-types",
+   "role": "HR Manager",
+   "missing": "settings:update",
+   "file": "src/contracts/contracts-admin.controller.ts"
+  },
+  {
+   "route": "POST /employees/:employeeId/contracts",
+   "role": "Recruiter",
+   "missing": "employees:update",
+   "file": "src/contracts/contracts.controller.ts"
+  },
+  {
+   "route": "POST /employees/:employeeId/contracts/with-document",
+   "role": "Recruiter",
+   "missing": "employees:update",
+   "file": "src/contracts/contracts.controller.ts"
+  },
+  {
+   "route": "PATCH /employees/:employeeId/contracts/:contractId",
+   "role": "Recruiter",
+   "missing": "employees:update",
+   "file": "src/contracts/contracts.controller.ts"
+  },
+  {
+   "route": "PATCH /employees/:employeeId/contracts/:contractId/with-document",
+   "role": "Recruiter",
+   "missing": "employees:update",
+   "file": "src/contracts/contracts.controller.ts"
+  },
+  {
+   "route": "POST /employees/:employeeId/contracts/:contractId/end",
+   "role": "Recruiter",
+   "missing": "employees:update",
+   "file": "src/contracts/contracts.controller.ts"
+  },
+  {
+   "route": "DELETE /employees/:employeeId/contracts/:contractId",
+   "role": "Recruiter",
+   "missing": "employees:update",
+   "file": "src/contracts/contracts.controller.ts"
+  },
+  {
+   "route": "GET /documents",
+   "role": "Finance",
+   "missing": "documents:read",
+   "file": "src/documents/documents.controller.ts"
+  },
+  {
+   "route": "GET /documents/kpis",
+   "role": "Finance",
+   "missing": "documents:read",
+   "file": "src/documents/documents.controller.ts"
+  },
+  {
+   "route": "GET /documents/counters",
+   "role": "Finance",
+   "missing": "documents:read",
+   "file": "src/documents/documents.controller.ts"
+  },
+  {
+   "route": "GET /documents/entity/:entityType/:entityId",
+   "role": "Finance",
+   "missing": "documents:read",
+   "file": "src/documents/documents.controller.ts"
+  },
+  {
+   "route": "GET /documents/:id",
+   "role": "Finance",
+   "missing": "documents:read",
+   "file": "src/documents/documents.controller.ts"
+  },
+  {
+   "route": "GET /documents/:id/file",
+   "role": "Finance",
+   "missing": "documents:read",
+   "file": "src/documents/documents.controller.ts"
+  },
+  {
+   "route": "POST /documents/bulk-download",
+   "role": "Finance",
+   "missing": "documents:create",
+   "file": "src/documents/documents.controller.ts"
+  },
+  {
+   "route": "POST /documents/bulk-download",
+   "role": "Read Only",
+   "missing": "documents:create",
+   "file": "src/documents/documents.controller.ts"
+  },
+  {
+   "route": "POST /employees/:employeeId/work-history",
+   "role": "Recruiter",
+   "missing": "employees:update",
+   "file": "src/employee-work-history/employee-work-history.controller.ts"
+  },
+  {
+   "route": "PATCH /employees/:employeeId/work-history/:entryId",
+   "role": "Recruiter",
+   "missing": "employees:update",
+   "file": "src/employee-work-history/employee-work-history.controller.ts"
+  },
+  {
+   "route": "DELETE /employees/:employeeId/work-history/:entryId",
+   "role": "Recruiter",
+   "missing": "employees:update",
+   "file": "src/employee-work-history/employee-work-history.controller.ts"
+  },
+  {
+   "route": "POST /employees/:employeeId/work-history/:entryId/attachments",
+   "role": "Recruiter",
+   "missing": "employees:update",
+   "file": "src/employee-work-history/employee-work-history.controller.ts"
+  },
+  {
+   "route": "DELETE /employees/:employeeId/work-history/:entryId/attachments/:attachmentId",
+   "role": "Recruiter",
+   "missing": "employees:update",
+   "file": "src/employee-work-history/employee-work-history.controller.ts"
+  },
+  {
+   "route": "GET /employees/:id/financial-profile",
+   "role": "HR Manager",
+   "missing": "finance:read",
+   "file": "src/employees/employees.controller.ts"
+  },
+  {
+   "route": "GET /employees/:id/financial-profile",
+   "role": "Compliance Officer",
+   "missing": "finance:read",
+   "file": "src/employees/employees.controller.ts"
+  },
+  {
+   "route": "GET /finance/constants",
+   "role": "HR Manager",
+   "missing": "finance:read",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "route": "GET /finance/constants",
+   "role": "Recruiter",
+   "missing": "finance:read",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "route": "GET /finance",
+   "role": "HR Manager",
+   "missing": "finance:read",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "route": "GET /finance",
+   "role": "Recruiter",
+   "missing": "finance:read",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "route": "GET /finance/export",
+   "role": "HR Manager",
+   "missing": "finance:export",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "route": "GET /finance/totals/:entityType/:entityId",
+   "role": "HR Manager",
+   "missing": "finance:read",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "route": "GET /finance/totals/:entityType/:entityId",
+   "role": "Recruiter",
+   "missing": "finance:read",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "route": "GET /finance/person/:applicantId",
+   "role": "HR Manager",
+   "missing": "finance:read",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "route": "GET /finance/person/:applicantId",
+   "role": "Recruiter",
+   "missing": "finance:read",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "route": "GET /finance/bulk/:batchId",
+   "role": "HR Manager",
+   "missing": "finance:read",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "route": "GET /finance/bulk/:batchId",
+   "role": "Recruiter",
+   "missing": "finance:read",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "route": "GET /finance/:id",
+   "role": "HR Manager",
+   "missing": "finance:read",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "route": "GET /finance/:id",
+   "role": "Recruiter",
+   "missing": "finance:read",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "route": "GET /finance/:id/history",
+   "role": "HR Manager",
+   "missing": "finance:read",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "route": "GET /finance/:id/history",
+   "role": "Recruiter",
+   "missing": "finance:read",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "route": "POST /finance",
+   "role": "HR Manager",
+   "missing": "finance:create",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "route": "PATCH /finance/:id",
+   "role": "HR Manager",
+   "missing": "finance:update",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "route": "DELETE /finance/:id",
+   "role": "HR Manager",
+   "missing": "finance:delete",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "route": "POST /finance/:id/attachments",
+   "role": "HR Manager",
+   "missing": "finance:update",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "route": "GET /finance/:id/attachments/:attachmentId/file",
+   "role": "HR Manager",
+   "missing": "finance:read",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "route": "GET /finance/:id/attachments/:attachmentId/file",
+   "role": "Recruiter",
+   "missing": "finance:read",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "route": "DELETE /finance/:id/attachments/:attachmentId",
+   "role": "HR Manager",
+   "missing": "finance:update",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "route": "GET /job-ads/constants",
+   "role": "Finance",
+   "missing": "job-ads:read",
+   "file": "src/job-ads/job-ads.controller.ts"
+  },
+  {
+   "route": "GET /job-ads",
+   "role": "Finance",
+   "missing": "job-ads:read",
+   "file": "src/job-ads/job-ads.controller.ts"
+  },
+  {
+   "route": "GET /job-ads/:id",
+   "role": "Finance",
+   "missing": "job-ads:read",
+   "file": "src/job-ads/job-ads.controller.ts"
+  },
+  {
+   "route": "DELETE /job-ads/:id",
+   "role": "HR Manager",
+   "missing": "job-ads:delete",
+   "file": "src/job-ads/job-ads.controller.ts"
+  },
+  {
+   "route": "DELETE /job-ads/:id",
+   "role": "Recruiter",
+   "missing": "job-ads:delete",
+   "file": "src/job-ads/job-ads.controller.ts"
+  },
+  {
+   "route": "GET /workflows",
+   "role": "Finance",
+   "missing": "workflow:read",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "GET /workflows/unassigned-candidates",
+   "role": "HR Manager",
+   "missing": "workflow:create",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "GET /workflows/unassigned-candidates",
+   "role": "Recruiter",
+   "missing": "workflow:create",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "GET /workflows/:id",
+   "role": "Finance",
+   "missing": "workflow:read",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "GET /workflows/:id/board",
+   "role": "Finance",
+   "missing": "workflow:read",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "GET /workflows/:id/candidates",
+   "role": "Finance",
+   "missing": "workflow:read",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "GET /workflows/:id/stats",
+   "role": "Finance",
+   "missing": "workflow:read",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "POST /workflows",
+   "role": "HR Manager",
+   "missing": "workflow:create",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "POST /workflows/:id/copy",
+   "role": "HR Manager",
+   "missing": "workflow:create",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "GET /workflows/:id/access-users",
+   "role": "Finance",
+   "missing": "workflow:read",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "POST /workflows/:id/access-users/:userId",
+   "role": "HR Manager",
+   "missing": "workflow:create",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "DELETE /workflows/:id/access-users/:userId",
+   "role": "HR Manager",
+   "missing": "workflow:delete",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "POST /workflows/:id/stages",
+   "role": "HR Manager",
+   "missing": "workflow:create",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "GET /workflows/stages/:stageId/details",
+   "role": "Finance",
+   "missing": "workflow:read",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "DELETE /workflows/stages/:stageId",
+   "role": "HR Manager",
+   "missing": "workflow:delete",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "POST /workflows/assign",
+   "role": "HR Manager",
+   "missing": "workflow:create",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "POST /workflows/assign",
+   "role": "Recruiter",
+   "missing": "workflow:create",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "POST /workflows/assign-bulk",
+   "role": "HR Manager",
+   "missing": "workflow:create",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "POST /workflows/assign-bulk",
+   "role": "Recruiter",
+   "missing": "workflow:create",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "GET /workflows/candidate/:candidateId/assignments",
+   "role": "Finance",
+   "missing": "workflow:read",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "GET /workflows/candidate/:candidateId/notes",
+   "role": "Finance",
+   "missing": "workflow:read",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "DELETE /workflows/candidate/:candidateId/assignments/:assignmentId",
+   "role": "HR Manager",
+   "missing": "workflow:delete",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "DELETE /workflows/candidate/:candidateId/assignments/:assignmentId",
+   "role": "Recruiter",
+   "missing": "workflow:delete",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "POST /workflows/assign-employee",
+   "role": "HR Manager",
+   "missing": "workflow:create",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "POST /workflows/assign-employee",
+   "role": "Recruiter",
+   "missing": "workflow:create",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "GET /workflows/employee/:employeeId/assignments",
+   "role": "Finance",
+   "missing": "workflow:read",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "PATCH /workflows/employee/:employeeId/current-stage",
+   "role": "Recruiter",
+   "missing": "workflow:update",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "POST /workflows/employee/:employeeId/stages/:stageId/approve",
+   "role": "HR Manager",
+   "missing": "workflow:create",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "POST /workflows/employee/:employeeId/stages/:stageId/approve",
+   "role": "Recruiter",
+   "missing": "workflow:create",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "DELETE /workflows/employee/:employeeId/assignments/:workflowId",
+   "role": "HR Manager",
+   "missing": "workflow:delete",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "DELETE /workflows/employee/:employeeId/assignments/:workflowId",
+   "role": "Recruiter",
+   "missing": "workflow:delete",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "POST /workflows/assignments/:assignmentId/advance",
+   "role": "HR Manager",
+   "missing": "workflow:create",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "POST /workflows/assignments/:assignmentId/advance",
+   "role": "Recruiter",
+   "missing": "workflow:create",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "PATCH /workflows/progress/:progressId",
+   "role": "Recruiter",
+   "missing": "workflow:update",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "POST /workflows/progress/:progressId/complete",
+   "role": "Recruiter",
+   "missing": "workflow:update",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "POST /workflows/progress/:progressId/notes",
+   "role": "HR Manager",
+   "missing": "workflow:create",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "POST /workflows/progress/:progressId/notes",
+   "role": "Recruiter",
+   "missing": "workflow:create",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "DELETE /workflows/notes/:noteId",
+   "role": "HR Manager",
+   "missing": "workflow:delete",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "DELETE /workflows/notes/:noteId",
+   "role": "Recruiter",
+   "missing": "workflow:delete",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "PATCH /workflows/progress/:progressId/flag",
+   "role": "Recruiter",
+   "missing": "workflow:update",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "POST /workflows/progress/:progressId/approve",
+   "role": "HR Manager",
+   "missing": "workflow:create",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "POST /workflows/progress/:progressId/approve",
+   "role": "Recruiter",
+   "missing": "workflow:create",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "route": "POST /recycle-bin/:entityType/:id/restore",
+   "role": "HR Manager",
+   "missing": "recycle-bin:create",
+   "file": "src/recycle-bin/recycle-bin.controller.ts"
+  },
+  {
+   "route": "POST /recycle-bin/:entityType/:id/restore",
+   "role": "Compliance Officer",
+   "missing": "recycle-bin:create",
+   "file": "src/recycle-bin/recycle-bin.controller.ts"
+  },
+  {
+   "route": "POST /reports",
+   "role": "HR Manager",
+   "missing": "reports:create",
+   "file": "src/reports/reports.controller.ts"
+  },
+  {
+   "route": "POST /reports",
+   "role": "Finance",
+   "missing": "reports:create",
+   "file": "src/reports/reports.controller.ts"
+  },
+  {
+   "route": "PUT /reports/:id",
+   "role": "HR Manager",
+   "missing": "reports:create",
+   "file": "src/reports/reports.controller.ts"
+  },
+  {
+   "route": "PUT /reports/:id",
+   "role": "Finance",
+   "missing": "reports:create",
+   "file": "src/reports/reports.controller.ts"
+  },
+  {
+   "route": "DELETE /reports/:id",
+   "role": "HR Manager",
+   "missing": "reports:delete",
+   "file": "src/reports/reports.controller.ts"
+  },
+  {
+   "route": "DELETE /reports/:id",
+   "role": "Finance",
+   "missing": "reports:delete",
+   "file": "src/reports/reports.controller.ts"
+  },
+  {
+   "route": "POST /reports/:id/export",
+   "role": "HR Manager",
+   "missing": "reports:create",
+   "file": "src/reports/reports.controller.ts"
+  },
+  {
+   "route": "POST /reports/:id/export",
+   "role": "Finance",
+   "missing": "reports:create",
+   "file": "src/reports/reports.controller.ts"
+  },
+  {
+   "route": "POST /reports/:id/export",
+   "role": "Compliance Officer",
+   "missing": "reports:create",
+   "file": "src/reports/reports.controller.ts"
+  },
+  {
+   "route": "GET /roles",
+   "role": "HR Manager",
+   "missing": "roles:read",
+   "file": "src/roles/roles.controller.ts"
+  },
+  {
+   "route": "GET /roles/permissions-matrix",
+   "role": "HR Manager",
+   "missing": "roles:read",
+   "file": "src/roles/roles.controller.ts"
+  },
+  {
+   "route": "GET /roles/:id",
+   "role": "HR Manager",
+   "missing": "roles:read",
+   "file": "src/roles/roles.controller.ts"
+  },
+  {
+   "route": "POST /settings/job-types",
+   "role": "HR Manager",
+   "missing": "settings:create",
+   "file": "src/settings/settings.controller.ts"
+  },
+  {
+   "route": "PATCH /settings/job-types/:id",
+   "role": "HR Manager",
+   "missing": "settings:update",
+   "file": "src/settings/settings.controller.ts"
+  },
+  {
+   "route": "POST /settings/transaction-types",
+   "role": "HR Manager",
+   "missing": "settings:create",
+   "file": "src/settings/settings.controller.ts"
+  },
+  {
+   "route": "POST /settings/transaction-types",
+   "role": "Finance",
+   "missing": "settings:create",
+   "file": "src/settings/settings.controller.ts"
+  },
+  {
+   "route": "PATCH /settings/transaction-types/:id",
+   "role": "HR Manager",
+   "missing": "settings:update",
+   "file": "src/settings/settings.controller.ts"
+  },
+  {
+   "route": "PATCH /settings/transaction-types/:id",
+   "role": "Finance",
+   "missing": "settings:update",
+   "file": "src/settings/settings.controller.ts"
+  },
+  {
+   "route": "POST /settings/work-history-event-types",
+   "role": "HR Manager",
+   "missing": "settings:create",
+   "file": "src/settings/settings.controller.ts"
+  },
+  {
+   "route": "PATCH /settings/work-history-event-types/:id",
+   "role": "HR Manager",
+   "missing": "settings:update",
+   "file": "src/settings/settings.controller.ts"
+  },
+  {
+   "route": "DELETE /settings/transaction-types/:id",
+   "role": "Finance",
+   "missing": "settings:delete",
+   "file": "src/settings/settings.controller.ts"
+  },
+  {
+   "route": "POST /settings/document-types",
+   "role": "HR Manager",
+   "missing": "settings:create",
+   "file": "src/settings/settings.controller.ts"
+  },
+  {
+   "route": "PATCH /settings/document-types/:id",
+   "role": "HR Manager",
+   "missing": "settings:update",
+   "file": "src/settings/settings.controller.ts"
+  },
+  {
+   "route": "POST /settings/notification-rules",
+   "role": "HR Manager",
+   "missing": "settings:create",
+   "file": "src/settings/settings.controller.ts"
+  },
+  {
+   "route": "PATCH /settings/notification-rules/:id",
+   "role": "HR Manager",
+   "missing": "settings:update",
+   "file": "src/settings/settings.controller.ts"
+  },
+  {
+   "route": "GET /users/me",
+   "role": "Compliance Officer",
+   "missing": "users:read",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "route": "GET /users/me",
+   "role": "Recruiter",
+   "missing": "users:read",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "route": "GET /users/me",
+   "role": "Agency User",
+   "missing": "users:read",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "route": "GET /users/me",
+   "role": "Finance",
+   "missing": "users:read",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "route": "PATCH /users/profile",
+   "role": "Compliance Officer",
+   "missing": "users:update",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "route": "PATCH /users/profile",
+   "role": "Recruiter",
+   "missing": "users:update",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "route": "PATCH /users/profile",
+   "role": "Agency User",
+   "missing": "users:update",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "route": "PATCH /users/profile",
+   "role": "Finance",
+   "missing": "users:update",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "route": "PATCH /users/profile",
+   "role": "Read Only",
+   "missing": "users:update",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "route": "PATCH /users/preferences",
+   "role": "Compliance Officer",
+   "missing": "users:update",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "route": "PATCH /users/preferences",
+   "role": "Recruiter",
+   "missing": "users:update",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "route": "PATCH /users/preferences",
+   "role": "Agency User",
+   "missing": "users:update",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "route": "PATCH /users/preferences",
+   "role": "Finance",
+   "missing": "users:update",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "route": "PATCH /users/preferences",
+   "role": "Read Only",
+   "missing": "users:update",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "route": "PATCH /users/me/profile",
+   "role": "Compliance Officer",
+   "missing": "users:update",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "route": "PATCH /users/me/profile",
+   "role": "Recruiter",
+   "missing": "users:update",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "route": "PATCH /users/me/profile",
+   "role": "Agency User",
+   "missing": "users:update",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "route": "PATCH /users/me/profile",
+   "role": "Finance",
+   "missing": "users:update",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "route": "PATCH /users/me/profile",
+   "role": "Read Only",
+   "missing": "users:update",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "route": "POST /users/me/photo",
+   "role": "Compliance Officer",
+   "missing": "users:create",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "route": "POST /users/me/photo",
+   "role": "Recruiter",
+   "missing": "users:create",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "route": "POST /users/me/photo",
+   "role": "Agency User",
+   "missing": "users:create",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "route": "POST /users/me/photo",
+   "role": "Finance",
+   "missing": "users:create",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "route": "POST /users/me/photo",
+   "role": "Read Only",
+   "missing": "users:create",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "route": "GET /vehicles",
+   "role": "Recruiter",
+   "missing": "vehicles:read",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "GET /vehicles",
+   "role": "Finance",
+   "missing": "vehicles:read",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "GET /vehicles/stats",
+   "role": "Recruiter",
+   "missing": "vehicles:read",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "GET /vehicles/stats",
+   "role": "Finance",
+   "missing": "vehicles:read",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "GET /vehicles/export/excel",
+   "role": "HR Manager",
+   "missing": "vehicles:export",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "GET /vehicles/export/excel",
+   "role": "Finance",
+   "missing": "vehicles:export, vehicles:read",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "GET /vehicles/export/excel",
+   "role": "Compliance Officer",
+   "missing": "vehicles:export",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "GET /vehicles/maintenance/types",
+   "role": "Recruiter",
+   "missing": "vehicles:read",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "GET /vehicles/maintenance/types",
+   "role": "Finance",
+   "missing": "vehicles:read",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "POST /vehicles/maintenance/types",
+   "role": "HR Manager",
+   "missing": "vehicles:create",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "PATCH /vehicles/maintenance/types/:id",
+   "role": "HR Manager",
+   "missing": "vehicles:update",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "DELETE /vehicles/maintenance/types/:id",
+   "role": "HR Manager",
+   "missing": "vehicles:delete",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "GET /vehicles/maintenance/records",
+   "role": "Recruiter",
+   "missing": "vehicles:read",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "GET /vehicles/maintenance/records",
+   "role": "Finance",
+   "missing": "vehicles:read",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "GET /vehicles/maintenance/records/export/excel",
+   "role": "HR Manager",
+   "missing": "vehicles:export",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "GET /vehicles/maintenance/records/export/excel",
+   "role": "Finance",
+   "missing": "vehicles:export, vehicles:read",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "GET /vehicles/maintenance/records/export/excel",
+   "role": "Compliance Officer",
+   "missing": "vehicles:export",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "GET /vehicles/maintenance/records/export/pdf",
+   "role": "HR Manager",
+   "missing": "vehicles:export",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "GET /vehicles/maintenance/records/export/pdf",
+   "role": "Finance",
+   "missing": "vehicles:export, vehicles:read",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "GET /vehicles/maintenance/records/export/pdf",
+   "role": "Compliance Officer",
+   "missing": "vehicles:export",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "GET /vehicles/maintenance/records/:id",
+   "role": "Recruiter",
+   "missing": "vehicles:read",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "GET /vehicles/maintenance/records/:id",
+   "role": "Finance",
+   "missing": "vehicles:read",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "POST /vehicles/maintenance/records",
+   "role": "HR Manager",
+   "missing": "vehicles:create",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "PATCH /vehicles/maintenance/records/:id",
+   "role": "HR Manager",
+   "missing": "vehicles:update",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "DELETE /vehicles/maintenance/records/:id",
+   "role": "HR Manager",
+   "missing": "vehicles:delete",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "POST /vehicles/maintenance/records/:id/attachments",
+   "role": "HR Manager",
+   "missing": "vehicles:create",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "GET /vehicles/maintenance/records/:id/attachments",
+   "role": "Recruiter",
+   "missing": "vehicles:read",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "GET /vehicles/maintenance/records/:id/attachments",
+   "role": "Finance",
+   "missing": "vehicles:read",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "DELETE /vehicles/maintenance/attachments/:id",
+   "role": "HR Manager",
+   "missing": "vehicles:delete",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "GET /vehicles/workshops",
+   "role": "Recruiter",
+   "missing": "vehicles:read",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "GET /vehicles/workshops",
+   "role": "Finance",
+   "missing": "vehicles:read",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "POST /vehicles/workshops",
+   "role": "HR Manager",
+   "missing": "vehicles:create",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "GET /vehicles/workshops/:id",
+   "role": "Recruiter",
+   "missing": "vehicles:read",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "GET /vehicles/workshops/:id",
+   "role": "Finance",
+   "missing": "vehicles:read",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "PATCH /vehicles/workshops/:id",
+   "role": "HR Manager",
+   "missing": "vehicles:update",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "DELETE /vehicles/workshops/:id",
+   "role": "HR Manager",
+   "missing": "vehicles:delete",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "GET /vehicles/:id",
+   "role": "Recruiter",
+   "missing": "vehicles:read",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "GET /vehicles/:id",
+   "role": "Finance",
+   "missing": "vehicles:read",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "POST /vehicles",
+   "role": "HR Manager",
+   "missing": "vehicles:create",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "PATCH /vehicles/:id",
+   "role": "HR Manager",
+   "missing": "vehicles:update",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "DELETE /vehicles/:id",
+   "role": "HR Manager",
+   "missing": "vehicles:delete",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "GET /vehicles/:vehicleId/drivers",
+   "role": "Recruiter",
+   "missing": "vehicles:read",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "GET /vehicles/:vehicleId/drivers",
+   "role": "Finance",
+   "missing": "vehicles:read",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "POST /vehicles/:vehicleId/drivers",
+   "role": "HR Manager",
+   "missing": "vehicles:create",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "DELETE /vehicles/:vehicleId/drivers/:assignmentId",
+   "role": "HR Manager",
+   "missing": "vehicles:delete",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "POST /vehicles/:vehicleId/documents",
+   "role": "HR Manager",
+   "missing": "vehicles:create",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "GET /vehicles/:vehicleId/documents/:docId/file",
+   "role": "Recruiter",
+   "missing": "vehicles:read",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "GET /vehicles/:vehicleId/documents/:docId/file",
+   "role": "Finance",
+   "missing": "vehicles:read",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "PATCH /vehicles/:vehicleId/documents/:docId",
+   "role": "HR Manager",
+   "missing": "vehicles:update",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "DELETE /vehicles/:vehicleId/documents/:docId",
+   "role": "HR Manager",
+   "missing": "vehicles:delete",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "route": "PATCH /workflow/employees/:id/current-stage",
+   "role": "Recruiter",
+   "missing": "workflow:update",
+   "file": "src/workflow/workflow.controller.ts"
+  },
+  {
+   "route": "POST /workflow/work-permits",
+   "role": "HR Manager",
+   "missing": "workflow:create",
+   "file": "src/workflow/workflow.controller.ts"
+  },
+  {
+   "route": "POST /workflow/work-permits",
+   "role": "Compliance Officer",
+   "missing": "workflow:create",
+   "file": "src/workflow/workflow.controller.ts"
+  },
+  {
+   "route": "POST /workflow/visas",
+   "role": "HR Manager",
+   "missing": "workflow:create",
+   "file": "src/workflow/workflow.controller.ts"
+  },
+  {
+   "route": "POST /workflow/visas",
+   "role": "Compliance Officer",
+   "missing": "workflow:create",
+   "file": "src/workflow/workflow.controller.ts"
+  }
+ ]
+}

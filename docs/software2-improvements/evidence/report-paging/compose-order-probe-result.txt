@@ -1,0 +1,28 @@
+# compose-order-probe.cts at 3a01a22, 2026-12-17T06:10Z
+# Calls composeReportSql exactly as ReportsService.executeReportTenantSafe does (no sort argument).
+employees                  joins=0 ORDER BY: (none) | count: SELECT count(*)::int A
+applicants                 joins=0 ORDER BY: (none) | count: SELECT count(*)::int A
+agencies                   joins=0 ORDER BY: (none) | count: SELECT count(*)::int A
+documents                  joins=0 ORDER BY: (none) | count: SELECT count(*)::int A
+compliance_alerts          joins=0 ORDER BY: (none) | count: SELECT count(*)::int A
+work_permits               joins=0 ORDER BY: (none) | count: SELECT count(*)::int A
+visas                      joins=0 ORDER BY: (none) | count: SELECT count(*)::int A
+document_types             DISABLED
+employees_documents        joins=1 ORDER BY: "e"."lastName" ASC | count: SELECT count(*)::int A
+employees_work_permits     joins=1 ORDER BY: (none) | count: SELECT count(*)::int A
+employees_compliance       joins=1 ORDER BY: (none) | count: SELECT count(*)::int A
+applicants_documents       joins=1 ORDER BY: (none) | count: SELECT count(*)::int A
+applicants_compliance      joins=1 ORDER BY: (none) | count: SELECT count(*)::int A
+employees_visas            joins=1 ORDER BY: (none) | count: SELECT count(*)::int A
+applicants_visas           joins=1 ORDER BY: (none) | count: SELECT count(*)::int A
+employees_agencies         joins=1 ORDER BY: (none) | count: SELECT count(*)::int A
+documents_with_type        joins=1 ORDER BY: (none) | count: SELECT count(*)::int A
+employees_documents_type   joins=2 ORDER BY: (none) | count: SELECT count(*)::int A
+vehicles                   joins=0 ORDER BY: (none) | count: SELECT count(*)::int A
+workshops                  joins=0 ORDER BY: (none) | count: SELECT count(*)::int A
+attendance                 joins=0 ORDER BY: (none) | count: SELECT count(*)::int A
+finance                    joins=0 ORDER BY: (none) | count: SELECT count(*)::int A
+workflows                  joins=0 ORDER BY: (none) | count: SELECT count(*)::int A
+job_ads                    joins=0 ORDER BY: (none) | count: SELECT count(*)::int A
+maintenance_records        joins=0 ORDER BY: (none) | count: SELECT count(*)::int A
+READY sources: 24; without ORDER BY: 23

@@ -1,0 +1,5 @@
+Phase 1.0-R security baseline runner
+  [ok] exclusive fixture lock acquired
+  [ok] manifest: 740 tests declared, 740 found in tests/
+  [ok] self-tests (pure): 179 pass, 0 fail
+self-tests only: the pure set passed

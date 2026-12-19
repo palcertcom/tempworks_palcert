@@ -1,0 +1,183 @@
+// Phase 1.1-C (REV-026 / SEC-16): authorised access to confidential files.
+//
+// Confidential files (documents, attachments) are PRIVATE in storage. The
+// browser never receives a storage URL for them: it asks the API for the
+// bytes with the normal Bearer session (apiFetch: preemptive refresh, 401
+// retry within the same session, responses of a replaced session dropped).
+// Each call is authorised by the server; nothing is cached.
+//
+// Bytes are shown through a short-lived `blob:` object URL. A blob URL runs
+// with the APP's origin, so only inert types (PDF, raster images) are ever
+// opened inline. Everything else is downloaded, never rendered (an HTML or
+// SVG file could otherwise run script with access to the session).
+import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
+import { apiFetch, currentSessionContext, onSessionTokensChanged } from './api';
+import { apiError } from '../../i18n/apiError';
+
+export type ProtectedFileRef =
+  | { kind: 'document'; id: string }
+  | { kind: 'finance-attachment'; recordId: string; attachmentId: string }
+  | { kind: 'vehicle-document'; vehicleId: string; documentId: string }
+  | { kind: 'work-history-attachment'; employeeId: string; entryId: string; attachmentId: string }
+  | { kind: 'profile-note-attachment'; attachmentId: string };
+
+const enc = encodeURIComponent;
+
+export function protectedFilePath(ref: ProtectedFileRef): string {
+  switch (ref.kind) {
+    case 'document': return `/documents/${enc(ref.id)}/file`;
+    case 'finance-attachment': return `/finance/${enc(ref.recordId)}/attachments/${enc(ref.attachmentId)}/file`;
+    case 'vehicle-document': return `/vehicles/${enc(ref.vehicleId)}/documents/${enc(ref.documentId)}/file`;
+    case 'work-history-attachment':
+      return `/employees/${enc(ref.employeeId)}/work-history/${enc(ref.entryId)}/attachments/${enc(ref.attachmentId)}/file`;
+    case 'profile-note-attachment': return `/profile-notes/attachments/${enc(ref.attachmentId)}/file`;
+  }
+}
+
+const INLINE_SAFE = /^(application\/pdf|image\/(png|jpeg|gif|webp|bmp))$/i;
+
+export function isInlineSafe(mime: string | null | undefined): boolean {
+  return INLINE_SAFE.test((mime ?? '').split(';')[0].trim());
+}
+
+function filenameFrom(disposition: string, fallback: string): string {
+  const star = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
+  if (star) { try { return decodeURIComponent(star[1].trim()); } catch { /* fall through */ } }
+  const plain = /filename="([^"]*)"/i.exec(disposition);
+  return (plain?.[1] || fallback || 'file').trim();
+}
+
+export interface ProtectedFile { blob: Blob; mime: string; filename: string }
+
+/** Fetch an authorised file. Throws the usual ApiError on 401/403/404. */
+export async function fetchProtectedFile(ref: ProtectedFileRef, fallbackName = 'file'): Promise<ProtectedFile> {
+  const res = await apiFetch<{ blob: Blob; contentType: string; disposition: string }>(
+    protectedFilePath(ref), { method: 'GET' }, false, null, 'blob',
+  );
+  const mime = (res.contentType || '').split(';')[0].trim();
+  return { blob: res.blob, mime, filename: filenameFrom(res.disposition, fallbackName) };
+}
+
+/** An object URL that is safe to render: inert types keep their MIME, anything else becomes a download. */
+function objectUrl(file: ProtectedFile, inline: boolean): string {
+  const type = inline && isInlineSafe(file.mime) ? file.mime : 'application/octet-stream';
+  return URL.createObjectURL(new Blob([file.blob], { type }));
+}
+
+function triggerDownload(url: string, filename: string): void {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+/**
+ * Open (PDF / image, in a new tab) or download (anything else, or when
+ * `download` is set) an authorised file. The tab is opened synchronously
+ * so popup blockers allow it, then pointed at the blob once it arrives.
+ */
+export async function openProtectedFile(
+  ref: ProtectedFileRef,
+  opts: { download?: boolean; filename?: string } = {},
+): Promise<void> {
+  const win = !opts.download && typeof window !== 'undefined' ? window.open('', '_blank') : null;
+  try {
+    const file = await fetchProtectedFile(ref, opts.filename);
+    const name = opts.filename || file.filename;
+    const inline = !opts.download && isInlineSafe(file.mime);
+    const url = objectUrl(file, inline);
+    if (inline && win) {
+      try { win.opener = null; } catch { /* ignore */ }
+      win.location.href = url;
+    } else {
+      win?.close();
+      triggerDownload(url, name);
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (err) {
+    win?.close();
+    throw err;
+  }
+}
+
+function sessionKeyNow(): string {
+  const c = currentSessionContext();
+  return c ? `${c.userId}|${c.tenantId ?? ''}|${c.sid}` : '';
+}
+
+/**
+ * Phase 3 (TW-004): the authenticated context (user, tenant, session id) as
+ * a render key; '' when signed out. Changes on login / logout / tenant
+ * switch in this tab and, via the 'storage' event, in other tabs. A token
+ * refresh keeps the session id and therefore the key.
+ */
+export function useSessionKey(): string {
+  const [key, setKey] = useState(sessionKeyNow);
+  useEffect(() => {
+    const update = () => setKey(sessionKeyNow());
+    const onStorage = (e: StorageEvent) => { if (e.key === null || e.key === 'access_token') update(); };
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('focus', update);
+    const off = onSessionTokensChanged(update);
+    update();
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('focus', update);
+      off();
+    };
+  }, []);
+  return key;
+}
+
+/**
+ * Preview hook: an object URL for an authorised file (PDF / image only; any
+ * other type yields `url: null` and `inlineSafe: false`). Revoked on change
+ * and unmount. Phase 3 (TW-004): also revoked — and fetched again under the
+ * new session, if any — when the user, tenant or session changes, so a
+ * preview of the previous identity or tenant never stays on screen.
+ */
+export function useProtectedFileUrl(ref: ProtectedFileRef | null): {
+  url: string | null; mime: string | null; inlineSafe: boolean; loading: boolean; error: unknown;
+} {
+  const session = useSessionKey();
+  const key = ref && session ? `${protectedFilePath(ref)}#${session}` : '';
+  const [state, setState] = useState<{ url: string | null; mime: string | null; loading: boolean; error: unknown }>(
+    { url: null, mime: null, loading: !!ref, error: null },
+  );
+  useEffect(() => {
+    if (!ref || !session) { setState({ url: null, mime: null, loading: false, error: null }); return; }
+    let cancelled = false;
+    let created: string | null = null;
+    setState({ url: null, mime: null, loading: true, error: null });
+    fetchProtectedFile(ref)
+      .then((file) => {
+        if (cancelled) return;
+        if (isInlineSafe(file.mime)) created = objectUrl(file, true);
+        setState({ url: created, mime: file.mime, loading: false, error: null });
+      })
+      .catch((error) => { if (!cancelled) setState({ url: null, mime: null, loading: false, error }); });
+    return () => {
+      cancelled = true;
+      if (created) URL.revokeObjectURL(created);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return { ...state, inlineSafe: isInlineSafe(state.mime) };
+}
+
+/** UI action: open or download an authorised file; failures become a toast. */
+export function openProtectedFileOrToast(
+  ref: ProtectedFileRef,
+  opts: { download?: boolean; filename?: string } = {},
+): void {
+  openProtectedFile(ref, opts).catch((e) => toast.error(apiError(e)));
+}
+
+/** UI action: download a confidential document by id (never by its stored locator). */
+export function downloadProtectedDocument(doc: { id: string; name?: string | null }): void {
+  openProtectedFileOrToast({ kind: 'document', id: doc.id }, { download: true, filename: doc.name ?? undefined });
+}

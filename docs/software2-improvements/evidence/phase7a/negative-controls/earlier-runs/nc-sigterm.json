@@ -1,0 +1,16 @@
+{
+  "startedAt": "2026-12-06T06:54:34.322Z",
+  "artifact": {
+    "path": "dist",
+    "treeSha256Before": "b9c193f0879d55064ea9573fe5514d2abddfc13ce493aabc008df3c454c0493e",
+    "files": 1554,
+    "mainSha256": "6ac6be3b853856e0db624902e6a3e9d8b1d375a2350c520a67eff61c4d4a74c2",
+    "treeSha256After": "b9c193f0879d55064ea9573fe5514d2abddfc13ce493aabc008df3c454c0493e",
+    "unchanged": true
+  },
+  "controls": [],
+  "restored": null,
+  "finishedAt": "2026-12-06T06:55:04.673Z",
+  "finishReason": "SIGTERM",
+  "copiesDisposed": true
+}

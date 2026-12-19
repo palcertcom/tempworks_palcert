@@ -1,0 +1,56 @@
+Financial export formatting (Phase 1): security-suite results on a fresh synthetic fixture
+Files: 28, 52, 60, 73, 74, 75, 76, 77, 78 (reports, finance, tenant isolation, authorization).
+Total outcomes: {"PASS":104}
+Per test-file process (one line per file):
+   18 tests, first REP-TENANT-CONFLICT-01: {"PASS":18}
+   14 tests, first P6-BULK-PREVIEW-01: {"PASS":14}
+   12 tests, first P7A-BD07-SYSADMIN-NO-BYPASS-01: {"PASS":12}
+   15 tests, first D100-F2-HISTORY-01: {"PASS":15}
+   10 tests, first D104-RPD1-PAGES-DEFAULT-01: {"PASS":10}
+   9 tests, first D104-RPD5-SAFE-DEFAULT-ORDER-01: {"PASS":9}
+   2 tests, first D104-RPD8-ONE-SNAPSHOT-01: {"PASS":2}
+   14 tests, first D105-PARITY-SOURCES-01: {"PASS":14}
+   10 tests, first FINEXP-EXCEL-NUMERIC-01: {"PASS":10}
+
+Tests 77 (export compatibility) and 78 (financial export formatting), with notes:
+
+PASS  D105-PR06-EXPORT-COMPAT-01
+   - Excel amount cells: Company Disbursed=0.1(0.00), Employee/Agency Paid=0.2(0.00), Deduction Amount=null(), Company Disbursed=99999999.99(0.00), Employee/Agency Paid=0.01(0.00), Deduction Amount=12345678.91(0.00)
+   - identical exports: excel 7185 B, pdf 2614 B, word 9149 B
+
+PASS  FINEXP-EXCEL-NUMERIC-01
+   - legacy totals: a=112345791.05, b=112347315.95, c=112345916.39 (stored 112345791.05, 112347315.95, 112345916.39)
+   - safe totals: a=112345791.05, b=112347315.95, c=112345916.39 (stored 112345791.05, 112347315.95, 112345916.39)
+   - legacy cells (Company Disbursed): 0, 0, 0.01, 0.1, 0.2, 0.3, 1.05, 10.5, 100, 1250.5, 12345678.91, 99999999.99, -0.01, -1250.5
+
+PASS  FINEXP-PRECISION-FALLBACK-01
+   - stored aggregates: SUM 112345791.05, AVG 8024808.282142857143 (19 significant digits), COUNT 9
+   - Excel: SUM 112345791.05 (0.00), AVG "8024808.282142857143" (text), COUNT 9 (General)
+   - PDF: AVG drawn at 6.2pt, right edge 725.95 (cell 725.95)
+
+PASS  FINEXP-PDF-CONTENT-01
+   - legacy PDF row 14: ["0007814","30.11.2026","EUR","-1250.50","-1250.50","12345678.91"]
+   - safe PDF row 14: ["0007814","30.11.2026","EUR","-1250.50","-1250.50","12345678.91"]
+
+PASS  FINEXP-WORD-CONTENT-01
+   - legacy Word row 14: ["0007814","30.11.2026","EUR","-1250.50","-1250.50","12345678.91"]; amount font sizes [9,7]pt
+   - safe Word row 14: ["0007814","30.11.2026","EUR","-1250.50","-1250.50","12345678.91"]; amount font sizes [9,7]pt
+
+PASS  FINEXP-ENGINE-PARITY-01
+   - identical: finance/excel 8110 B, finance/pdf 3869 B, finance/word 10055 B, job_ads/excel 6994 B, job_ads/pdf 2406 B, job_ads/word 9011 B, maintenance_records/excel 7149 B, maintenance_records/pdf 2489 B, maintenance_records/word 9075 B
+
+PASS  FINEXP-OTHER-SOURCES-01
+   - maintenance Excel: 1250.5/0.1/null, 0/-12.3/10.125, null/99999999.99/"0.30000000000000004"
+
+PASS  FINEXP-NON-MONEY-UNCHANGED-01
+   - 24 sources: 5930 non-money cells unchanged, 164 money cells
+
+PASS  FINEXP-STORED-VALUES-01
+   - 9 exports; 17 financial records unchanged
+
+PASS  FINEXP-HTTP-EXPORT-01
+   - http totals: a=112345791.05, b=112347315.95, c=112345916.39 (stored 112345791.05, 112347315.95, 112345916.39)
+   - exports: excel 8111 B, pdf 3869 B, word 10056 B
+
+PASS  FINEXP-SOURCE-VISIBILITY-01
+   - recruiter refused (403 REPORT.SOURCE_FORBIDDEN), finance user served, in 3 formats x 2 engines

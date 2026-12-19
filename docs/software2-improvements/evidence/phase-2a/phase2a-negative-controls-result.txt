@@ -1,0 +1,78 @@
+Phase 2A: negative controls NC-121 ... NC-138
+Runner: backend/test/security/negative-controls.mjs --only=NC-121,...,NC-138 (synthetic local PostgreSQL fixture; each control edits a disposable copy of dist; a control whose anchor is not found exactly once is NOT_APPLIED, never CAUGHT).
+Test file: 79-phase2a-report-compatibility.test.mjs
+
+CAUGHT     NC-121 (Phase 2A: tenant predicate) caughtBy=[P2A-A03-DEFAULT-TENANT-52:FAIL:ASSERTION] counts={"PASS":15,"FAIL":16,"OBSERVED":3}
+CAUGHT     NC-122 (Phase 2A: ownership conflict check) caughtBy=[P2A-A03-DEFAULT-TENANT-52:FAIL:ASSERTION, P2A-A04-CONFLICTS-EXCLUDED:FAIL:ASSERTION] counts={"PASS":21,"FAIL":10,"OBSERVED":3}
+CAUGHT     NC-123 (Phase 2A: platform authority from a role name) caughtBy=[P2A-A07-ROLE-NAME-NOT-PLATFORM:FAIL:ASSERTION] counts={"PASS":24,"FAIL":7,"OBSERVED":3}
+CAUGHT     NC-124 (Phase 2A: cross-tenant financial record) caughtBy=[P2A-A05-OTHER-TENANT-EXCLUDED:FAIL:ASSERTION] counts={"PASS":16,"FAIL":15,"OBSERVED":3}
+CAUGHT     NC-125 (Phase 2A: platform rows excluded) caughtBy=[P2A-A02-DEFAULT-PLATFORM-68:FAIL:ASSERTION] counts={"PASS":21,"FAIL":10,"OBSERVED":3}
+CAUGHT     NC-126 (Phase 2A: finance:read) caughtBy=[P2A-F01-PERSONA-MATRIX:FAIL:ASSERTION] counts={"PASS":29,"FAIL":2,"OBSERVED":3}
+CAUGHT     NC-127 (Phase 2A: documents:read) caughtBy=[P2A-F01-PERSONA-MATRIX:FAIL:ASSERTION] counts={"PASS":30,"OBSERVED":3,"FAIL":1}
+CAUGHT     NC-128 (Phase 2A: private report access) caughtBy=[P2A-A09-PRIVATE-FINANCE:FAIL:ASSERTION, P2A-D01-UNSTAMPED-PRIVATE:FAIL:ASSERTION] counts={"PASS":27,"FAIL":4,"OBSERVED":3}
+CAUGHT     NC-129 (Phase 2A: LEFT JOIN) caughtBy=[P2A-C01-EMPLOYEE-DOCUMENTS:FAIL:ASSERTION] counts={"PASS":29,"OBSERVED":3,"FAIL":2}
+CAUGHT     NC-130 (Phase 2A: joined-document leakage) caughtBy=[P2A-C01-EMPLOYEE-DOCUMENTS:FAIL:ASSERTION] counts={"PASS":29,"OBSERVED":3,"FAIL":2}
+CAUGHT     NC-131 (Phase 2A: duplicate financial records) caughtBy=[P2A-A10-RUN-EXPORT-PARITY:FAIL:ASSERTION] counts={"PASS":29,"FAIL":2,"OBSERVED":3}
+CAUGHT     NC-132 (Phase 2A: decimal precision) caughtBy=[P2A-B01-EXACT-DECIMALS:FAIL:ASSERTION] counts={"PASS":28,"OBSERVED":3,"FAIL":3}
+CAUGHT     NC-133 (Phase 2A: monetary formatting) caughtBy=[P2A-B03-EXPORT-FORMAT:FAIL:ASSERTION] counts={"PASS":30,"OBSERVED":3,"FAIL":1}
+CAUGHT     NC-134 (Phase 2A: unauthorized export) caughtBy=[P2A-A09-PRIVATE-FINANCE:FAIL:ASSERTION] counts={"PASS":30,"FAIL":1,"OBSERVED":3}
+CAUGHT     NC-135 (Phase 2A: orphan attribution) caughtBy=[P2A-E01-ATTENDANCE-ORPHANS:FAIL:ASSERTION] counts={"PASS":30,"OBSERVED":3,"FAIL":1}
+CAUGHT     NC-136 (Phase 2A: orphan accounting) caughtBy=[P2A-E01-ATTENDANCE-ORPHANS:FAIL:ASSERTION] counts={"PASS":30,"OBSERVED":3,"FAIL":1}
+CAUGHT     NC-137 (Phase 2A: tenantId backfill) caughtBy=[P2A-G01-NO-DATA-OR-SCHEMA-CHANGE:FAIL:ASSERTION] counts={"PASS":30,"OBSERVED":3,"FAIL":1}
+CAUGHT     NC-138 (Phase 2A: unintended data modification) caughtBy=[P2A-G01-NO-DATA-OR-SCHEMA-CHANGE:FAIL:ASSERTION] counts={"PASS":30,"OBSERVED":3,"FAIL":1}
+UNMUTATED  GREEN {"PASS":31,"OBSERVED":3}
+authoritative dist unchanged (cd30ee7ec3a504d2… → cd30ee7ec3a504d2…); copies disposed: true
+
+Summary: 18 controls, 18 CAUGHT, 0 NOT_CAUGHT, 0 NOT_APPLIED.
+
+Per control (mutation -> first failing assertion):
+NC-121  tableTenantPredicate returns no predicate (tenant callers become unscoped)
+   P2A-A03-DEFAULT-TENANT-52: undeclared security violation: [TENANT_52] FIN: 70 rows, total 70 {"missing":0,"extra":18}
+   P2A-A04-CONFLICTS-EXCLUDED: undeclared security violation: [NO_CONFLICT_ROW] def FIN@R: 14 conflict rows
+NC-122  the consistency expression becomes COALESCE(stamp, owner): conflicting rows count for their stamp
+   P2A-A03-DEFAULT-TENANT-52: undeclared security violation: [TENANT_52] FIN: 66 rows, total 66 {"missing":0,"extra":14}
+   P2A-A04-CONFLICTS-EXCLUDED: undeclared security violation: [NO_CONFLICT_ROW] def FIN@R: 14 conflict rows
+NC-123  reportTenantOf also treats the role name "System Admin" as platform authority
+   P2A-A03-DEFAULT-TENANT-52: undeclared security violation: [PREVIEW_TOTAL_52] TADMIN: total 70
+   P2A-A07-ROLE-NAME-NOT-PLATFORM: undeclared security violation: [SYSADMIN_SCOPED] SYSADMIN preview: HTTP 201 total 70
+NC-124  the default engine also admits every row whose stored tenantId is NULL, whoever owns it
+   P2A-A03-DEFAULT-TENANT-52: undeclared security violation: [TENANT_52] FIN: 54 rows, total 54 {"missing":0,"extra":2}
+   P2A-A05-OTHER-TENANT-EXCLUDED: undeclared security violation: [NOT_IN_R] def R: ""
+NC-125  reportTenantOf ignores platform authority (platform callers are scoped to their selected tenant)
+   P2A-A02-DEFAULT-PLATFORM-68: undeclared security violation: [DEFAULT_PLATFORM_68] HTTP: 52 {"missing":16,"extra":0}
+   P2A-A08-PLATFORM-KEEPS-SOURCE-GATE: undeclared security violation: [PERMITTED_SOURCE_UNSCOPED] PA_REC employees preview: HTTP 201 total 49
+NC-126  the finance source loses its permission requirement
+   P2A-A08-PLATFORM-KEEPS-SOURCE-GATE: undeclared security violation: [SOURCE_FORBIDDEN] PA_REC finance preview: HTTP 201 null
+   P2A-F01-PERSONA-MATRIX: undeclared security violation: [DENIED] REC finance: HTTP 201
+NC-127  employees_documents loses its joined documents:read requirement and documents_with_type needs employees:read instead
+   P2A-F01-PERSONA-MATRIX: undeclared security violation: [DENIED] FIN employees_documents: HTTP 201
+NC-128  any same-tenant caller with reports:read, and anyone for an untenanted report, gets RUN access
+   P2A-A07-ROLE-NAME-NOT-PLATFORM: undeclared security violation: [SYSADMIN_NO_PRIVATE] SYSADMIN run R6: HTTP 201
+   P2A-A09-PRIVATE-FINANCE: undeclared security violation: [PRIVATE_DENIED] HR get: HTTP 200
+NC-129  a tenant-scoped join becomes an INNER JOIN
+   P2A-C01-EMPLOYEE-DOCUMENTS: undeclared security violation: [TENANT_VIEW_EXACT] def SYSADMIN@R: {"parentsMissing":1,"parentsExtra":0,"docsMissing":0,"docsExtra":0,"equal":false}
+   P2A-C02-APPLICANT-DOCUMENTS: undeclared security violation: [TENANT_VIEW_EXACT] def HR@R: {"parentsMissing":1,"parentsExtra":0,"docsMissing":0,"docsExtra":0,"equal":false}
+NC-130  the joined table loses its tenant predicate
+   P2A-C01-EMPLOYEE-DOCUMENTS: undeclared security violation: [TENANT_VIEW_EXACT] def O_HR@O: {"parentsMissing":0,"parentsExtra":0,"docsMissing":5,"docsExtra":86,"equal":false}
+   P2A-C02-APPLICANT-DOCUMENTS: undeclared security violation: [TENANT_VIEW_EXACT] def HR@R: {"parentsMissing":0,"parentsExtra":0,"docsMissing":0,"docsExtra":6,"equal":false}
+NC-131  the export repeats its first row
+   P2A-A10-RUN-EXPORT-PARITY: undeclared security violation: [EXPORT_SET] CREATOR R6: 69 synthetic rows {"missing":0,"extra":0}
+   P2A-B03-EXPORT-FORMAT: undeclared security violation: [WORD_ROWS] word rows 53
+NC-132  the default engine turns every Decimal into a single-precision float
+   P2A-B01-EXACT-DECIMALS: undeclared security violation: [EXACT_AMOUNT] def P2A-PR-001 employeeOrAgencyPaidAmount: got 0.20000000298023224, stored 0.20
+   P2A-B02-TOTALS-BY-CURRENCY: undeclared security violation: [EXACT_SUM] def FIN EUR: SUM 49382756 != 49382757.69
+NC-133  Excel money cells get a one-decimal grouped format
+   P2A-B03-EXPORT-FORMAT: undeclared security violation: [NUMFMT] P2A-PR-001 companyDisbursedAmount: numFmt #,##0.0
+NC-134  export skips the report access check
+   P2A-A09-PRIVATE-FINANCE: undeclared security violation: [PRIVATE_DENIED] HR export: HTTP 201
+NC-135  the parent-exists term is always true: orphan records become ordinary rows
+   P2A-E01-ATTENDANCE-ORPHANS: undeclared security violation: [ROWS_EXACT] def CREATOR@R: 4919 vs 4767
+NC-136  the separate orphan count is always 0
+   P2A-E01-ATTENDANCE-ORPHANS: undeclared security violation: [PLATFORM_ORPHAN_SUMMARY] def CREATOR: {"count":0,"workingHours":870,"explanationCode":"REPORT.HISTORICAL_ORPHANS_SEPARATE","explanation":"Historical attendance records whose employee no lo
+NC-137  run back-fills attendance_records.tenantId from the employee
+   P2A-G01-NO-DATA-OR-SCHEMA-CHANGE: undeclared security violation: [ROWS_UNCHANGED] changed: attendance_records 4924→4924
+NC-138  export moves updatedAt of every exported financial record by one millisecond
+   P2A-G01-NO-DATA-OR-SCHEMA-CHANGE: undeclared security violation: [ROWS_UNCHANGED] changed: financial_records 71→71
+
+dist tree sha256 before: cd30ee7ec3a504d218a5c11ee97be2259c3a764ff6f06a05f856f6482cfd4722 ( 1608 files )
+unmutated rerun: {"note": "run on the authoritative, never-mutated dist", "testFiles": ["79-phase2a-report-compatibility.test.mjs"], "counts": {"PASS": 31, "OBSERVED": 3}, "notPassing": [], "loadFailures": 0, "green": true}

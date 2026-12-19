@@ -1,7 +1,13 @@
+import { personSearchWhere, APPLICANT_NAME_FIELDS, APPLICANT_IDENTIFIER_FIELDS } from '../common/search/name-search';
+import { normalizePhoneE164 } from '../common/phone/normalize-phone';
+import { redactConfidentialLocatorsInText } from '../common/storage/confidential-locators';
+import { canReachTenantRecord, hasPlatformAuthority, sessionTenantRecordWhere } from '../auth/tenant-authority';
 import {
   Injectable, NotFoundException, ConflictException, ForbiddenException, BadRequestException, Logger, Optional,
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
+import { Prisma, ApplicantTier, ApplicantStatus } from '@prisma/client';
+import { guardEnum, guardString } from '../common/validation/body-guards';
 import { PrismaService } from '../prisma/prisma.service';
 import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
 import { getPilotScope, PilotScope, isModuleAllowed } from '../saas/prisma/tenant-pilot-scope';
@@ -21,6 +27,11 @@ import { UpsertFinancialProfileDto } from './dto/financial-profile.dto';
 import { BulkActionDto, BulkActionType, AssignAgencyDto, ConvertLeadDto } from './dto/bulk-action.dto';
 import { PaginatedResponse } from '../common/dto/pagination-response.dto';
 import { StorageService } from '../common/storage/storage.service';
+import { issuePublicUploadToken } from './public-application-capability';
+import { convertAppointmentsInTx, lockConversionAppointments } from '../appointments/appointments.service';
+import { carryOverStageNotes } from '../profile-notes/stage-note-carryover';
+import { attributedToSql, profileNoteAttributionValues } from '../profile-notes/note-attribution';
+import { revalidateActorInTx } from '../auth/actor-revalidation';
 import * as ExcelJS from 'exceljs';
 
 /**
@@ -110,6 +121,192 @@ export function missingAddressFields(addr: {
   if (!addr.postalCode)   missing.push('postalCode');
   return missing;
 }
+
+/**
+ * Phase 2 (BD-27, approved 2026-12-04) — the emergency contact required to
+ * convert a Candidate into an Employee. Values supplied with the conversion
+ * request win; otherwise the contact the applicant gave in their stored
+ * application data is used (existing fields only, nothing is invented).
+ * A contact is complete when it has a name and a phone number of at least
+ * MIN_EMERGENCY_PHONE_DIGITS digits (a dial code alone is not a number).
+ */
+export const MIN_EMERGENCY_PHONE_DIGITS = 6;
+export function conversionEmergencyContact(
+  dto: { emergencyContact?: string | null; emergencyPhone?: string | null },
+  applicationData: any,
+): { emergencyContact: string; emergencyPhone: string; missing: string[] } {
+  const ad = applicationData && typeof applicationData === 'object' ? applicationData : {};
+  const str = (v: unknown) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
+  const storedName = [str(ad.emergencyFirstName), str(ad.emergencyLastName)].filter(Boolean).join(' ');
+  const storedPhone = str(ad.emergencyPhone)
+    ? normalizePhoneE164([str(ad.emergencyPhoneCode), str(ad.emergencyPhone)].filter(Boolean).join(' '))
+    : '';
+  const emergencyContact = str(dto.emergencyContact) || storedName;
+  const emergencyPhone = str(dto.emergencyPhone) || storedPhone;
+  const missing: string[] = [];
+  if (!emergencyContact) missing.push('emergencyContact');
+  if (emergencyPhone.replace(/\D/g, '').length < MIN_EMERGENCY_PHONE_DIGITS) missing.push('emergencyPhone');
+  return { emergencyContact, emergencyPhone, missing };
+}
+
+/** The structured refusal for an incomplete emergency contact (no write has happened). */
+export function missingEmergencyContactError(missing: string[], applicantId: string) {
+  return new BadRequestException({
+    code: 'APPLICANT.CONVERT_MISSING_EMERGENCY_CONTACT',
+    message: `Cannot convert candidate: an emergency contact is required (${missing.join(', ')}). Add the emergency contact name and phone number, then retry.`,
+    params: { missing, applicantId },
+  });
+}
+
+/**
+ * Phase 4 (REV-054, approved 2026-12-05) — nationality is mandatory when a
+ * candidate becomes an employee (employees.nationality is NOT NULL; it stays
+ * optional for applications). Nothing is ever invented: a missing value is a
+ * controlled 400 BEFORE any write — no employee row, no employee number
+ * allocated, the candidate unchanged. The same applies to the date of birth,
+ * which the conversion used to replace with a fixed placeholder date.
+ */
+export function missingConversionFields(applicant: { nationality?: string | null; dateOfBirth?: Date | string | null }): string[] {
+  const missing: string[] = [];
+  if (typeof applicant.nationality !== 'string' || !applicant.nationality.trim()) missing.push('nationality');
+  if (!applicant.dateOfBirth) missing.push('dateOfBirth');
+  return missing;
+}
+
+/** Earliest date of birth accepted at conversion (P4-DOB: a real, plausible date). */
+export const CONVERSION_MIN_DATE_OF_BIRTH = '1900-01-01';
+
+/**
+ * Phase 5 (P4-DOB, approved 2026-12-05) — a date of birth that is present
+ * but cannot be a real person's: not a valid date, in the future, or before
+ * 1900-01-01. Checked at conversion only; the application form is unchanged.
+ */
+export function invalidConversionFields(applicant: { dateOfBirth?: Date | string | null }, now: Date = new Date()): string[] {
+  if (!applicant.dateOfBirth) return [];
+  const d = new Date(applicant.dateOfBirth as any);
+  const t = d.getTime();
+  if (Number.isNaN(t) || t > now.getTime() || t < Date.parse(CONVERSION_MIN_DATE_OF_BIRTH + 'T00:00:00Z')) return ['dateOfBirth'];
+  return [];
+}
+
+export function missingConversionFieldError(missing: string[], applicantId: string) {
+  const code = missing.includes('nationality') ? 'APPLICANT.CONVERT_MISSING_NATIONALITY' : 'APPLICANT.CONVERT_MISSING_DATE_OF_BIRTH';
+  return new BadRequestException({
+    code,
+    message: `Cannot convert candidate: required employee data is missing (${missing.join(', ')}). Complete the candidate profile, then retry. Nothing was changed.`,
+    params: { missing, applicantId },
+  });
+}
+
+export function invalidConversionFieldError(invalid: string[], applicantId: string) {
+  return new BadRequestException({
+    code: 'APPLICANT.CONVERT_INVALID_DATE_OF_BIRTH',
+    message: `Cannot convert candidate: the date of birth is not valid (it must be a real date between ${CONVERSION_MIN_DATE_OF_BIRTH} and today). Correct the candidate profile, then retry. Nothing was changed.`,
+    params: { invalid, applicantId },
+  });
+}
+
+/** P4-DOB: every conversion path (single and bulk) runs exactly this check. */
+export function assertConversionPersonalData(applicant: { nationality?: string | null; dateOfBirth?: Date | string | null }, applicantId: string): void {
+  const missing = missingConversionFields(applicant);
+  if (missing.length > 0) throw missingConversionFieldError(missing, applicantId);
+  const invalid = invalidConversionFields(applicant);
+  if (invalid.length > 0) throw invalidConversionFieldError(invalid, applicantId);
+}
+
+/** Phase 5 (REV-060): the child-record kinds checked for tenant attribution at conversion. */
+export interface ConversionForeignCounts {
+  documents: number;
+  financialRecords: number;
+  profileNotes: number;
+  procurements: number;
+  workflowAssignments: number;
+}
+
+/**
+ * Phase 5 (REV-060): records linked to applicant `id` that are NOT attributed
+ * to `tenantId` (stamped with another tenant, or — for notes and workflow
+ * assignments — with conflicting attribution). Unstamped legacy rows count
+ * as attributed through the applicant reference. Read-only.
+ */
+export async function conversionForeignCounts(db: any, id: string, tenantId: string): Promise<ConversionForeignCounts> {
+  const notes = profileNoteAttributionValues('pn');
+  const rows: any[] = await db.$queryRaw(Prisma.sql`
+    SELECT
+      (SELECT count(*) FROM "documents" d
+        WHERE d."entityType" = 'APPLICANT' AND d."entityId" = ${id} AND d."deletedAt" IS NULL
+          AND d."tenantId" IS NOT NULL AND d."tenantId" <> ${tenantId})::int AS "documents",
+      (SELECT count(*) FROM "financial_records" f
+        WHERE f."entityType" = 'APPLICANT' AND f."entityId" = ${id} AND f."deletedAt" IS NULL
+          AND f."tenantId" IS NOT NULL AND f."tenantId" <> ${tenantId})::int AS "financialRecords",
+      (SELECT count(*) FROM "profile_notes" pn
+        WHERE pn."ownerType" IN ('APPLICANT', 'CANDIDATE') AND pn."ownerId" = ${id}
+          AND NOT ${attributedToSql(notes, tenantId)})::int AS "profileNotes",
+      (SELECT count(*) FROM "document_procurements" dp
+        WHERE dp."ownerType" = 'APPLICANT' AND dp."ownerId" = ${id} AND dp."tenantId" <> ${tenantId})::int AS "procurements",
+      (SELECT count(*) FROM "candidate_workflow_assignments" a LEFT JOIN "workflows" w ON w."id" = a."workflowId"
+        WHERE a."candidateId" = ${id}
+          AND ((a."tenantId" IS NOT NULL AND a."tenantId" <> ${tenantId}) OR (w."tenantId" IS NOT NULL AND w."tenantId" <> ${tenantId})))::int AS "workflowAssignments"`);
+  const r = rows[0] ?? {};
+  return {
+    documents: Number(r.documents ?? 0),
+    financialRecords: Number(r.financialRecords ?? 0),
+    profileNotes: Number(r.profileNotes ?? 0),
+    procurements: Number(r.procurements ?? 0),
+    workflowAssignments: Number(r.workflowAssignments ?? 0),
+  };
+}
+
+
+/**
+ * Phase 2 Package E (REV-048 / SEC-21): columns and relations of an
+ * applicant that only the server sets. The public application form and the
+ * staff create route take an unvalidated body (`any` / an intersection type),
+ * so they spread it into `applicant.create`; these keys are removed first so
+ * a client can never choose the record id, its owner, creator, approval,
+ * conversion or deletion state, its tenant, or write related rows (nested
+ * Prisma relation input).
+ *
+ * Phase 7A (E3): the relation half of this list was a blocklist and went
+ * stale — the Phase 6 `appointments` relation was never added, so a body
+ * could carry a nested `appointments` create/connect. Relations are now
+ * excluded STRUCTURALLY: only the model's scalar columns (the generated
+ * Prisma.ApplicantScalarFieldEnum) survive, so a relation added later is
+ * refused without anyone remembering to list it. Unknown keys are dropped
+ * as well (Prisma would otherwise answer an unexplained 500).
+ */
+const APPLICANT_SERVER_OWNED_KEYS = [
+  'id', 'leadNumber', 'candidateNumber', 'candidateConvertedAt', 'employeeConvertedAt', 'convertedToEmployeeId',
+  'createdById', 'source', 'createdAt', 'updatedAt', 'deletedAt', 'deletedBy', 'deletionReason',
+  'currentWorkflowStageId', 'ownerUserId', 'approvalStatus', 'approvedById', 'approvedAt', 'rejectionReason',
+  'tenantId', 'photoUrl',
+  // relations (nested create / connect / update)
+  'jobAd', 'jobType', 'agency', 'currentWorkflowStage', 'createdBy', 'owner', 'financialProfile',
+  'agencyHistory', 'workflowAssignments', 'deleteRequests',
+] as const;
+
+const APPLICANT_SCALAR_COLUMNS: ReadonlySet<string> = new Set(Object.keys(Prisma.ApplicantScalarFieldEnum));
+
+export function stripApplicantServerOwned<T extends Record<string, any>>(body: T): T {
+  const src: Record<string, any> = body && typeof body === 'object' && !Array.isArray(body) ? body : {};
+  const out: Record<string, any> = {};
+  for (const k of Object.keys(src)) {
+    if (APPLICANT_SCALAR_COLUMNS.has(k)) out[k] = src[k];
+  }
+  for (const k of APPLICANT_SERVER_OWNED_KEYS) delete out[k];
+  return out as T;
+}
+
+/** Phase 7A (E3): the staff create body is an intersection type, so the
+ *  global ValidationPipe does not see the class rules; the two enum columns
+ *  it writes from the body are checked here (an unknown value was a 500). */
+function assertApplicantEnums(dto: { tier?: unknown; status?: unknown }) {
+  if (dto.tier !== undefined && dto.tier !== null && dto.tier !== '') guardEnum(dto.tier, 'tier', Object.values(ApplicantTier));
+  if (dto.status !== undefined && dto.status !== null && dto.status !== '') guardEnum(dto.status, 'status', Object.values(ApplicantStatus));
+}
+
+/** The acting session for bulk actions and conversion (Phase 6 adds requiredPlatformLevel). */
+type ApplicantActor = { role: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null; membershipId?: string | null; requiredPlatformLevel?: any };
 
 @Injectable()
 export class ApplicantsService {
@@ -334,7 +531,7 @@ export class ApplicantsService {
 
   // ── List ──────────────────────────────────────────────────────────────────────
 
-  async findAll(filter: FilterApplicantsDto, actor?: { role: string; agencyId?: string; agencyIsSystem?: boolean }) {
+  async findAll(filter: FilterApplicantsDto, actor?: { role: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null; readTenants?: any[] }) {
     const { page = 1, limit = 20, search, sortBy = 'createdAt', sortOrder = 'desc',
             tier, status, agencyId, nationality, jobTypeId } = filter;
     const skip = (Number(page) - 1) * Number(limit);
@@ -350,18 +547,18 @@ export class ApplicantsService {
     if (actor && this.isExternalActor(actor) && actor.agencyId) {
       where.agencyId = actor.agencyId;
     }
+    // Phase 1.3 (BD-05, REV-038): the tenant the caller works in — or the
+    // authorized aggregate set — bounds the list; the home agency no longer
+    // follows a multi-membership user into another tenant's session.
+    const sessionPredicate = sessionTenantRecordWhere(actor);
+    if (sessionPredicate) where.AND = [...(where.AND ?? []), sessionPredicate];
     if (tier) where.tier = tier;
 
-    if (search) {
-      where.OR = [
-        { firstName: { contains: search, mode: 'insensitive' } },
-        { lastName: { contains: search, mode: 'insensitive' } },
-        { email: { contains: search, mode: 'insensitive' } },
-        // Allow searching by lifecycle identifiers (e.g. "A20260400001", "C20260400001")
-        { leadNumber: { contains: search, mode: 'insensitive' } },
-        { candidateNumber: { contains: search, mode: 'insensitive' } },
-      ];
-    }
+    // Phase 2 (BD-16): normalised full-name search (every word in first,
+    // middle or last name) OR e-mail / lifecycle identifiers (e.g.
+    // "A20260400001", "C20260400001"). AND-ed with the scope predicates.
+    const searchWhere = personSearchWhere(search, { nameFields: APPLICANT_NAME_FIELDS, identifierFields: APPLICANT_IDENTIFIER_FIELDS });
+    if (searchWhere) where.AND = [...(where.AND ?? []), searchWhere];
     if (status) where.status = status;
     if (agencyId && !this.isExternalActor(actor)) where.agencyId = agencyId;
     if (nationality) where.nationality = { contains: nationality, mode: 'insensitive' };
@@ -379,7 +576,7 @@ export class ApplicantsService {
     const [items, total] = await Promise.all([
       this.prisma.applicant.findMany({ // @tenant-reviewed: phase228-pilot-scope
         where, skip, take: Number(limit),
-        orderBy: { [orderField]: sortOrder },
+        orderBy: [{ [orderField]: sortOrder }, { id: sortOrder }],
         include: this.include,
       }),
       this.prisma.applicant.count({ where }), // @tenant-reviewed: phase228-pilot-scope
@@ -414,6 +611,7 @@ export class ApplicantsService {
   // ── Create ────────────────────────────────────────────────────────────────────
 
   async create(dto: CreateApplicantDto & { tier?: string }, actorId?: string, actor?: { role: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null }) {
+    assertApplicantEnums(dto);
     const isExternal = !!(actor && this.isExternalActor(actor));
     const isAgencySideRole = actor?.role === 'Agency User' || actor?.role === 'Agency Manager';
     // External tenants: the new record is always pinned to the
@@ -471,7 +669,8 @@ export class ApplicantsService {
 
     const applicant = await this.legacyPrisma.applicant.create({ // @tenant-reviewed: phase229-pilot-scope (tenant from scope.tenantData; jobAd tenant authoritative when present)
       data: {
-        ...dto,
+        // Phase 2 Package E (REV-048): server-owned columns / relations are dropped.
+        ...stripApplicantServerOwned(dto as any),
         citizenship,
         nationality,
         leadNumber,
@@ -710,7 +909,9 @@ export class ApplicantsService {
     // Strip any client-sent tenantId: a public request must NEVER decide
     // its own tenant ownership (spoofing guard). Tenant is derived
     // server-side from the Job Ad (authoritative) or the resolved agency.
-    const { applicationNotes, applicationData, recaptchaToken: _token, tenantId: _ignoredTenantId, ...coreData } = dto as any;
+    const { applicationNotes, applicationData, recaptchaToken: _token, tenantId: _ignoredTenantId, ...rawCore } = dto as any;
+    // Phase 2 Package E (REV-048): server-owned columns / relations never come from the public body.
+    const coreData = stripApplicantServerOwned(rawCore);
 
     // Derive backward-compat fields from rich applicationData if present
     const appData = applicationData ?? {};
@@ -800,7 +1001,10 @@ export class ApplicantsService {
       },
     ).catch(e => this.logger.error('Applicant new-lead notification error:', e));
 
-    return this.withApplicationSource(applicant);
+    // Phase 1.1-C (SEC-15): the capability that authorises the follow-up
+    // photo / document uploads of THIS application (short-lived, bound to
+    // this applicant id; see public-application-capability.ts).
+    return { ...this.withApplicationSource(applicant), ...issuePublicUploadToken(applicant.id) };
   }
 
   // ── Assign Owner ───────────────────────────────────────────────────────────
@@ -812,6 +1016,9 @@ export class ApplicantsService {
   // already had the candidate in their inbox).
 
   async assignOwner(id: string, ownerUserId: string | null, actorId?: string) {
+    // Phase 7A (E3): an object here matched a user as a Prisma filter and then
+    // failed the update with a 500.
+    guardString(ownerUserId, 'ownerUserId', { nullable: true, max: 64 });
     const existing = await this.findOne(id);
     const previousOwnerId = (existing as any).ownerUserId as string | null;
     if (previousOwnerId === ownerUserId) {
@@ -831,6 +1038,22 @@ export class ApplicantsService {
           code: 'APPLICANT.OWNER_NOT_FOUND',
           message: 'The selected owner user does not exist or is inactive',
         });
+      }
+      // Phase 7A (E3): the owner receives this record's notifications and is
+      // shown as its responsible person — they must be an ACTIVE member of
+      // the record's company (a user of another tenant could be assigned).
+      const recordTenantId = (existing as any).tenantId as string | null;
+      if (recordTenantId) {
+        const membership = await this.legacyPrisma.tenantMembership.findFirst({
+          where: { userId: ownerUserId, tenantId: recordTenantId, status: 'ACTIVE' },
+          select: { id: true },
+        });
+        if (!membership) {
+          throw new BadRequestException({
+            code: 'APPLICANT.OWNER_NOT_FOUND',
+            message: 'The selected owner is not a member of this company',
+          });
+        }
       }
     }
 
@@ -1158,7 +1381,7 @@ export class ApplicantsService {
 
   // ── Bulk Actions ──────────────────────────────────────────────────────────────
 
-  async bulkAction(dto: BulkActionDto, actorId?: string, actor?: { role: string; agencyId?: string; agencyIsSystem?: boolean }) {
+  async bulkAction(dto: BulkActionDto, actorId?: string, actor?: ApplicantActor) {
     const { ids, action, value, agencyId } = dto;
     const results: { id: string; success: boolean; error?: string; employeeId?: string; candidateNumber?: string; employeeNumber?: string }[] = [];
 
@@ -1168,8 +1391,13 @@ export class ApplicantsService {
     // soft-deleted rows). In pilot mode foreign-tenant ids are
     // silently dropped — same shape as documents 2.22 download-guard.
     const t = this.scope().tenantWhere();
+    // Phase 1.3 (BD-05, SEC-07): with the pilot off `t` is empty, so the
+    // bulk filter also applies the caller's selected-tenant predicate (own
+    // stamp, or the agency's tenant for an unstamped row). A mixed-tenant
+    // request only ever touches rows of the selected tenant.
+    const sessionPredicate = sessionTenantRecordWhere(actor);
     const allowed = await this.prisma.applicant.findMany({ // @tenant-reviewed: phase229-bulk-filter (drops cross-tenant ids before mutation loop)
-      where: { id: { in: ids }, deletedAt: null, ...t },
+      where: { id: { in: ids }, deletedAt: null, ...t, ...(sessionPredicate ? { AND: [sessionPredicate] } : {}) },
       select: { id: true },
     });
     const allowedIds = new Set(allowed.map((a: any) => a.id));
@@ -1186,7 +1414,12 @@ export class ApplicantsService {
           message: 'agencyId is required for ASSIGN_AGENCY',
         });
       }
-      await this.findAgencyOrFail(String(targetAgencyId));
+      const target = await this.findAgencyOrFail(String(targetAgencyId));
+      // Phase 1.3 (BD-05): the target agency must belong to the selected
+      // tenant (a platform principal keeps its cross-tenant reach).
+      if (!canReachTenantRecord(actor, (target as any).tenantId ?? null)) {
+        throw new NotFoundException({ code: 'AGENCY.NOT_FOUND', message: `Agency ${targetAgencyId} not found`, params: { id: targetAgencyId } });
+      }
     }
 
     for (const id of filtered) {
@@ -1258,8 +1491,13 @@ export class ApplicantsService {
                 || (applicant as any).candidateNumber || id;
               throw new Error(`Candidate "${name}" is missing address fields: ${missing.join(', ')}. Open the candidate profile to complete the address, then retry.`);
             }
-            const emergencyContact = [ad.emergencyFirstName, ad.emergencyLastName].filter(Boolean).join(' ') || undefined;
-            const emergencyPhone = [ad.emergencyPhoneCode, ad.emergencyPhone].filter(Boolean).join(' ').trim() || undefined;
+            // Phase 2 (BD-27): refuse before any write (including the
+            // agency pin below) when no complete emergency contact exists.
+            const emergency = conversionEmergencyContact({}, ad);
+            if (emergency.missing.length > 0) throw missingEmergencyContactError(emergency.missing, id);
+            // Phase 4 (REV-054) / Phase 5 (P4-DOB): nationality and date of birth before any write.
+            assertConversionPersonalData(applicant as any, id);
+            const { emergencyContact, emergencyPhone } = emergency;
 
             const dtoForConvert: any = {
               addressLine1: extracted.addressLine1,
@@ -1275,13 +1513,12 @@ export class ApplicantsService {
               emergencyContact,
               emergencyPhone,
             };
-            // If agencyId override supplied on the bulk DTO, pin the
-            // applicant to it before conversion so the employee row
-            // inherits the new agency.
-            if (agencyId && applicant.agencyId !== agencyId) {
-              await this.legacyPrisma.applicant.update({ where: { id }, data: { agencyId } }); // @tenant-reviewed: phase229-pilot-scope-precheck
-            }
-            const { employee, employeeNumber } = await this.convertToEmployee(id, dtoForConvert, actorId, actor);
+            // If agencyId override supplied on the bulk DTO, the applicant is
+            // pinned to it INSIDE the conversion transaction (Phase 4,
+            // REV-054) so a failed conversion leaves the agency unchanged,
+            // and the employee row inherits the new agency.
+            const agencyOverride = agencyId && applicant.agencyId !== agencyId ? String(agencyId) : undefined;
+            const { employee, employeeNumber } = await this.convertToEmployee(id, dtoForConvert, actorId, actor, { agencyOverride });
             results.push({ id, success: true, employeeId: (employee as any).id, employeeNumber });
             break;
           }
@@ -1293,7 +1530,10 @@ export class ApplicantsService {
             break;
         }
       } catch (err: any) {
-        results.push({ id, success: false, error: err.message });
+        // Phase 5 (P4-DOB): the structured code and params travel with the
+        // row so the client can show the localized message.
+        const body = err?.response && typeof err.response === 'object' ? err.response : null;
+        results.push({ id, success: false, error: err.message, ...(body?.code ? { code: body.code, params: body.params ?? undefined } : {}) });
       }
     }
 
@@ -1325,7 +1565,7 @@ export class ApplicantsService {
 
   async exportCsv(
     filter: FilterApplicantsDto,
-    actor?: { role: string; agencyId?: string; agencyIsSystem?: boolean },
+    actor?: { role: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null; readTenants?: any[] },
     ids?: string[],
   ): Promise<string> {
     // If specific ids were requested, scope the query to just those rows
@@ -1338,6 +1578,9 @@ export class ApplicantsService {
       if (actor && this.isExternalActor(actor) && actor.agencyId) {
         where.agencyId = actor.agencyId;
       }
+      // Phase 1.3 (BD-05): same tenant scope as the list.
+      const sessionPredicate = sessionTenantRecordWhere(actor);
+      if (sessionPredicate) where.AND = [...(where.AND ?? []), sessionPredicate];
       items = await this.prisma.applicant.findMany({ // @tenant-reviewed: phase228-pilot-scope
         where,
         include: this.include,
@@ -1385,7 +1628,8 @@ export class ApplicantsService {
     //    into a single column).
     //  - CRLF line endings (RFC 4180 and what Excel expects).
     const BOM = '\uFEFF';
-    return BOM + [headers.join(','), ...rows].join('\r\n') + '\r\n';
+    // Phase 1.3 (REV-040): no confidential storage locator in an export.
+    return redactConfidentialLocatorsInText(BOM + [headers.join(','), ...rows].join('\r\n') + '\r\n');
   }
 
   // ── XLSX Export ───────────────────────────────────────────────────────────────
@@ -1397,7 +1641,7 @@ export class ApplicantsService {
   // "Export to Excel" button on the Applicants and Candidates pages.
   async exportExcel(
     filter: FilterApplicantsDto,
-    actor?: { role: string; agencyId?: string; agencyIsSystem?: boolean },
+    actor?: { role: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null; readTenants?: any[] },
     ids?: string[],
     locale: ServerLocale = 'en',
   ): Promise<Buffer> {
@@ -1408,6 +1652,9 @@ export class ApplicantsService {
       if (actor && this.isExternalActor(actor) && actor.agencyId) {
         where.agencyId = actor.agencyId;
       }
+      // Phase 1.3 (BD-05): same tenant scope as the list.
+      const sessionPredicate = sessionTenantRecordWhere(actor);
+      if (sessionPredicate) where.AND = [...(where.AND ?? []), sessionPredicate];
       items = await this.prisma.applicant.findMany({ // @tenant-reviewed: phase228-pilot-scope
         where,
         include: this.include,
@@ -1494,7 +1741,29 @@ export class ApplicantsService {
 
   // ── Convert Applicant → Employee ──────────────────────────────────────────────
 
-  async convertToEmployee(id: string, dto: ConvertToEmployeeDto, actorId?: string, actor?: { role: string; agencyId?: string; agencyIsSystem?: boolean }) {
+  /**
+   * Candidate → Employee (Phase 4, REV-054 / BD-27 / BD-28 / BD-33).
+   *
+   * 1. Validation, before any write: role, candidate in scope, tier and
+   *    approval state, unique e-mail, address, emergency contact (BD-27),
+   *    nationality and date of birth (REV-054; never invented).
+   * 2. ONE database transaction: the applicant row is locked (FOR UPDATE)
+   *    and re-checked (a concurrent or repeated conversion is a 409), the
+   *    employee number is allocated, the employee is created (job category
+   *    carried, BD-28), agency access granted, documents / financial records
+   *    / the financial profile re-pointed, every profile note of the
+   *    applicant / candidate re-owned by the employee with its original
+   *    owner recorded (BD-33: author, timestamps, privacy, tenant, stage
+   *    provenance and attachments unchanged), historical stage notes carried
+   *    over, the applicant marked converted and the audit row written. Any
+   *    failure rolls ALL of it back, including the employee-number counter.
+   * 3. After commit only: the onboarding notification.
+   */
+  async convertToEmployee(
+    id: string, dto: ConvertToEmployeeDto, actorId?: string,
+    actor?: ApplicantActor,
+    opts: { agencyOverride?: string } = {},
+  ) {
     // Only agency-side role names are blocked from converting. Tenant
     // HR Manager / Recruiter / Compliance Officer inside an external
     // agency can convert their own-agency candidates — findOne below
@@ -1547,14 +1816,21 @@ export class ApplicantsService {
         params: { missing, applicantId: id },
       });
     }
+    // Phase 2 (BD-27): an emergency contact is mandatory at conversion.
+    // Checked before any write, so a refusal creates no employee and leaves
+    // the applicant untouched.
+    const emergency = conversionEmergencyContact(dto, (applicant as any).applicationData);
+    if (emergency.missing.length > 0) throw missingEmergencyContactError(emergency.missing, id);
+    // Phase 4 (REV-054) / Phase 5 (P4-DOB): nationality and date of birth, never invented.
+    assertConversionPersonalData(applicant as any, id);
+    // The tenant the caller was authorized against (re-checked under the row lock, REV-060).
+    const snapshotTenant: string | null = (applicant as any).tenantId ?? (applicant as any).agency?.tenantId ?? null;
 
     const stages = await this.legacyPrisma.stageTemplate.findMany({ // @tenant-reviewed: phase228-global
       where: { isActive: true },
       orderBy: { order: 'asc' },
     });
 
-    // Use the centralized identifier generator for the Employee prefix.
-    const employeeNumber = await this.generateIdentifier('E');
     const employeeConvertedAt = new Date();
 
     // Carry forward prior-stage identifiers for full traceability on the
@@ -1563,139 +1839,194 @@ export class ApplicantsService {
     const prevCandidateNumber = (applicant as any).candidateNumber ?? null;
     const prevCandidateConvertedAt = (applicant as any).candidateConvertedAt ?? null;
 
-    // Phase 2.29 — write tenantId on the new Employee. Applicant
-    // already gated by findOne above; the new Employee inherits the
-    // active tenant.
-    const tdata = this.scope().tenantData();
-    const employee = await this.legacyPrisma.employee.create({ // @tenant-reviewed: phase229-pilot-scope (writes tenantId via scope.tenantData)
-      data: {
-        employeeNumber,
-        // ── Lifecycle traceability ──────────────────────────────────────
-        leadNumber: prevLeadNumber,
-        candidateNumber: prevCandidateNumber,
-        candidateConvertedAt: prevCandidateConvertedAt,
-        employeeConvertedAt,
-        // ── Core identity ───────────────────────────────────────────────
-        firstName: applicant.firstName,
-        lastName: applicant.lastName,
-        email: applicant.email,
-        phone: applicant.phone,
-        nationality: applicant.nationality,
-        dateOfBirth: applicant.dateOfBirth ?? new Date('1990-01-01'),
-        addressLine1: merged.addressLine1,
-        addressLine2: merged.addressLine2 || undefined,
-        city: merged.city,
-        country: merged.country,
-        postalCode: merged.postalCode,
-        licenseNumber: dto.licenseNumber,
-        licenseCategory: dto.licenseCategory,
-        yearsExperience: dto.yearsExperience ?? 0,
-        emergencyContact: dto.emergencyContact,
-        emergencyPhone: dto.emergencyPhone,
-        notes: applicant.notes,
-        photoUrl: (applicant as any).photoUrl ?? null,
-        status: 'ONBOARDING' as any,
-        ...(applicant.agencyId ? { agencyId: applicant.agencyId } : {}),
-        // Carry forward the original applicant's attribution so the
-        // Employee profile still shows "Created by …" or "Self-applied".
-        createdById: (applicant as any).createdById ?? null,
-        source: (applicant as any).source ?? 'STAFF_CREATED',
-        // Preserve the structured application data so the Employee's
-        // Application tab can render every field the applicant entered
-        // without rehydrating the old applicant row.
-        applicationData: (applicant as any).applicationData ?? undefined,
-        employeeStages: {
-          create: stages.map((s: any) => ({ stageId: s.id, status: 'PENDING' })),
-        },
-        ...tdata,
-        // Preserve the (corrected) tenant from the source Applicant/Candidate
-        // so conversion can never introduce a tenant mismatch. The applicant
-        // tenant wins over the ALS active tenant when present.
-        ...((applicant as any).tenantId ? { tenantId: (applicant as any).tenantId } : {}),
-      } as any,
-      include: { agency: { select: { id: true, name: true } } },
-    });
+    const { employee, employeeNumber, financialReassignCount, notesReassigned, stageNotesCarried } =
+      await this.legacyPrisma.$transaction(async (tx: any) => {
+      // Concurrency guard: the second of two concurrent conversions waits
+      // here and then finds the applicant converted.
+      const locked: Array<{ id: string }> = await tx.$queryRaw`
+        SELECT "id" FROM "applicants" WHERE "id" = ${id} FOR UPDATE`;
+      if (!locked.length) {
+        throw new ConflictException({ code: 'APPLICANT.ALREADY_CONVERTED', message: 'This candidate has already been converted or is no longer available.', params: { applicantId: id } });
+      }
+      // Phase 5 (REV-060): everything below is decided on the CURRENT row,
+      // read under the lock — never on the snapshot loaded before the
+      // transaction (a concurrent approval, tier, data or tenant change is seen).
+      const v = await this.revalidateConversionInTx(tx, id, dto, actorId, actor, opts, snapshotTenant);
+      // `merged` is re-derived from the locked row (it shadows the pre-lock value).
+      const { applicant: cur, merged, emergency: curEmergency, authTenant, agencyId } = v;
+      // In an active tenant scope the record's tenant must be the scope's tenant.
+      const scopeTenant = (this.scope().tenantData() as any).tenantId ?? null;
+      if (scopeTenant && scopeTenant !== authTenant) {
+        throw new ConflictException({ code: 'APPLICANT.CONVERT_TENANT_CONFLICT', message: 'The candidate and its agency belong to different organisations. The conversion was refused; nothing was changed.', params: { applicantId: id } });
+      }
+      // Phase 6 (TW-020): the candidate's appointments, locked; one stamped
+      // with another tenant refuses the conversion (nothing moves across tenants).
+      const appointmentIds = await lockConversionAppointments(tx, id, authTenant);
 
-    // Auto-grant the owning agency view + edit access on the new
-    // Employee row. Mirrors EmployeesService.create — without this
-    // row the agency's users see an empty "Agency Access" list on
-    // the employee profile even though Employee.agencyId points at
-    // them. Inlined here (rather than calling EmployeesService) to
-    // avoid module-circular-dependency between Applicants and
-    // Employees.
-    if (applicant.agencyId) {
-      await this.legacyPrisma.employeeAgencyAccess.upsert({ // @tenant-reviewed: phase234-agency-gate (employee + agency tenant-gated upstream)
-        where:  { employeeId_agencyId: { employeeId: employee.id, agencyId: applicant.agencyId } },
-        create: {
-          employeeId: employee.id,
-          agencyId: applicant.agencyId,
-          canView: true,
-          canEdit: true,
-          grantedById: actorId ?? null,
-          notes: 'Auto-granted on candidate→employee conversion',
-        },
-        update: { canView: true, canEdit: true, grantedById: actorId ?? null, grantedAt: new Date() },
+      // The employee number is allocated in this transaction, after every
+      // check: a refusal consumes no number, and a rollback also rolls the
+      // identifier counter back.
+      const employeeNumber = await this.generateIdentifier('E', tx);
+
+      const employee = await tx.employee.create({ // @tenant-reviewed: phase229-pilot-scope (writes tenantId via scope.tenantData)
+        data: {
+          employeeNumber,
+          // ── Lifecycle traceability ──────────────────────────────────────
+          leadNumber: prevLeadNumber,
+          candidateNumber: prevCandidateNumber,
+          candidateConvertedAt: prevCandidateConvertedAt,
+          employeeConvertedAt,
+          // ── Core identity ───────────────────────────────────────────────
+          firstName: cur.firstName,
+          lastName: cur.lastName,
+          email: cur.email,
+          phone: cur.phone,
+          nationality: String(cur.nationality).trim(),
+          // Phase 3 (TW-013, BD-28): the job category follows the person.
+          ...(cur.jobTypeId ? { jobTypeId: cur.jobTypeId } : {}),
+          dateOfBirth: cur.dateOfBirth as Date,
+          addressLine1: merged.addressLine1,
+          addressLine2: merged.addressLine2 || undefined,
+          city: merged.city,
+          country: merged.country,
+          postalCode: merged.postalCode,
+          licenseNumber: dto.licenseNumber,
+          licenseCategory: dto.licenseCategory,
+          yearsExperience: dto.yearsExperience ?? 0,
+          emergencyContact: curEmergency.emergencyContact,
+          emergencyPhone: curEmergency.emergencyPhone,
+          notes: cur.notes,
+          photoUrl: cur.photoUrl ?? null,
+          status: 'ONBOARDING' as any,
+          ...(agencyId ? { agencyId } : {}),
+          // Carry forward the original applicant's attribution so the
+          // Employee profile still shows "Created by …" or "Self-applied".
+          createdById: cur.createdById ?? null,
+          source: cur.source ?? 'STAFF_CREATED',
+          // Preserve the structured application data so the Employee's
+          // Application tab can render every field the applicant entered
+          // without rehydrating the old applicant row.
+          applicationData: cur.applicationData ?? undefined,
+          employeeStages: {
+            create: stages.map((s: any) => ({ stageId: s.id, status: 'PENDING' })),
+          },
+          // Phase 5 (REV-060): the AUTHORITATIVE tenant of the candidate
+          // (resolved and conflict-checked under the lock) — never the
+          // request's ambient tenant and never the experimental pilot scope.
+          tenantId: authTenant,
+        } as any,
+        include: { agency: { select: { id: true, name: true } } },
       });
-    }
 
-    // Phase 2.32 — cross-module conversion gate. The applicant is
-    // tenant-gated above; the new where-clause additionally narrows
-    // by `tenantId` so a foreign-tenant Document or FinancialRecord
-    // that happens to carry `entityId == applicant.id` (e.g. legacy
-    // drift) cannot be smuggled across tenants on conversion. In
-    // legacy mode `tenantWhere()` returns `{}` and the where-clause
-    // collapses to the pre-2.32 shape — byte-identical behaviour.
-    const tWhere = this.scope().tenantWhere();
+      // Auto-grant the owning agency view + edit access on the new
+      // Employee row (mirrors EmployeesService.create).
+      if (agencyId) {
+        await tx.employeeAgencyAccess.upsert({ // @tenant-reviewed: phase234-agency-gate (employee + agency tenant-gated upstream)
+          where:  { employeeId_agencyId: { employeeId: employee.id, agencyId } },
+          create: {
+            employeeId: employee.id,
+            agencyId,
+            canView: true,
+            canEdit: true,
+            grantedById: actorId ?? null,
+            notes: 'Auto-granted on candidate→employee conversion',
+          },
+          update: { canView: true, canEdit: true, grantedById: actorId ?? null, grantedAt: new Date() },
+        });
+      }
 
-    // Re-assign documents from applicant to employee
-    await this.legacyPrisma.document.updateMany({ // @tenant-reviewed: phase232-conversion-gate
-      where: { entityType: 'APPLICANT', entityId: id, deletedAt: null, ...tWhere },
-      data: { entityType: 'EMPLOYEE', entityId: employee.id },
+      // Re-assign documents from applicant to employee. Only rows of the
+      // authoritative tenant (or unstamped legacy rows, whose ownership is
+      // the locked applicant reference) — foreign-stamped rows were refused
+      // above; the predicate keeps that rule even if one appeared since.
+      const ownedWhere = { OR: [{ tenantId: authTenant }, { tenantId: null }] };
+      await tx.document.updateMany({ // @tenant-reviewed: rev060-conversion-attribution
+        where: { entityType: 'APPLICANT', entityId: id, deletedAt: null, ...ownedWhere },
+        data: { entityType: 'EMPLOYEE', entityId: employee.id },
+      });
+
+      // Re-assign financial records from applicant to employee.
+      // Preserve applicantId (stable person reference) for cross-stage queries.
+      // stageAtCreation is NOT changed — it records what stage the person was
+      // when the record was created, which is historical fact.
+      const financialReassignResult = await tx.financialRecord.updateMany({ // @tenant-reviewed: rev060-conversion-attribution
+        where: { entityType: 'APPLICANT', entityId: id, deletedAt: null, ...ownedWhere },
+        data: {
+          entityType: 'EMPLOYEE',
+          entityId: employee.id,
+          applicantId: id, // stamp stable person reference (idempotent)
+        },
+      });
+
+      // Link the ApplicantFinancialProfile (banking/salary details) to the
+      // new employee so it remains accessible from the Employee profile.
+      await tx.applicantFinancialProfile.updateMany({ // @tenant-reviewed: phase232-conversion-gate
+        where: { applicantId: id },
+        data: { employeeId: employee.id },
+      });
+
+      // Mark applicant as converted (soft delete + store employeeId + timestamp)
+      await tx.applicant.update({ // @tenant-reviewed: phase229-pilot-scope-precheck
+        where: { id },
+        data: {
+          deletedAt: new Date(),
+          convertedToEmployeeId: employee.id,
+          employeeConvertedAt,
+        },
+      });
+
+      // BD-33: every profile note of the applicant / candidate (live and
+      // soft-deleted, any privacy) moves to the employee; the first owner is
+      // kept as the original owner. Content, author, timestamps, privacy,
+      // tenant, stage provenance and attachments are not touched. Notes
+      // stamped with another tenant are never moved (fail closed).
+      const ownTenant: string = authTenant;
+      const notesReassigned: number = await tx.$executeRaw`
+        UPDATE "profile_notes"
+           SET "originalOwnerType" = COALESCE("originalOwnerType", "ownerType"),
+               "originalOwnerId"   = COALESCE("originalOwnerId", "ownerId"),
+               "ownerType" = 'EMPLOYEE'::"ProfileNoteOwner",
+               "ownerId"   = ${employee.id}
+         WHERE "ownerType" IN ('APPLICANT'::"ProfileNoteOwner", 'CANDIDATE'::"ProfileNoteOwner")
+           AND "ownerId" = ${id}
+           AND ("tenantId" IS NULL OR "tenantId" = ${ownTenant}::text)`;
+      // Phase 4 (TW-005-SCHEMA): procurement tracking follows the person
+      // (rows of the applicant's own tenant only).
+      await tx.$executeRaw`
+        UPDATE "document_procurements" SET "ownerType" = 'EMPLOYEE'::"EntityType", "ownerId" = ${employee.id}, "updatedAt" = now()
+         WHERE "ownerType" = 'APPLICANT'::"EntityType" AND "ownerId" = ${id}
+           AND "tenantId" = ${ownTenant}::text`;
+      // Historical workflow stage notes go to the employee as well (the
+      // applicant is now converted, so the carry-over targets the employee).
+      const carried = await carryOverStageNotes(tx, { candidateId: id });
+      // Phase 6 (TW-020): appointments follow the person — identity, schedule,
+      // type, status, responsible user, notes, reminder state and history are
+      // kept; applicantId stays as provenance; a CONVERTED event is recorded.
+      const appointmentsConverted = await convertAppointmentsInTx(tx, appointmentIds, id, employee.id, authTenant, { id: actorId }, employeeConvertedAt);
+
+      await this.tenantAuditLog.writeInTx(tx, {
+        userId: actorId, action: 'CONVERT_TO_EMPLOYEE', entity: 'Applicant', entityId: id,
+        changes: {
+          employeeId: employee.id,
+          leadNumber: prevLeadNumber,
+          candidateNumber: prevCandidateNumber,
+          employeeNumber,
+          employeeConvertedAt: employeeConvertedAt.toISOString(),
+          email: cur.email,
+          tenantId: authTenant,
+          financialRecordsReassigned: financialReassignResult.count,
+          financialContinuityPreserved: true,
+          notesReassigned: Number(notesReassigned),
+          stageNotesCarried: carried.carried,
+          stageNotesNotCarried: carried.authorless,
+          stageNotesConflicting: carried.conflicting,
+          appointmentsConverted,
+          ...(opts.agencyOverride ? { agencyId: opts.agencyOverride } : {}),
+        },
+      });
+      return { employee, employeeNumber, financialReassignCount: financialReassignResult.count, notesReassigned: Number(notesReassigned), stageNotesCarried: carried.carried };
     });
-
-    // Re-assign financial records from applicant to employee.
-    // Preserve applicantId (stable person reference) for cross-stage queries.
-    // stageAtCreation is NOT changed — it records what stage the person was
-    // when the record was created, which is historical fact.
-    const financialReassignResult = await this.legacyPrisma.financialRecord.updateMany({ // @tenant-reviewed: phase232-conversion-gate
-      where: { entityType: 'APPLICANT', entityId: id, deletedAt: null, ...tWhere },
-      data: {
-        entityType: 'EMPLOYEE',
-        entityId: employee.id,
-        applicantId: id, // stamp stable person reference (idempotent)
-      },
-    });
-
-    // Link the ApplicantFinancialProfile (banking/salary details) to the
-    // new employee so it remains accessible from the Employee profile.
-    // ApplicantFinancialProfile has no tenantId column today, so the
-    // tenant safety here rides on the gated `applicantId` (unique
-    // per applicant; the parent applicant load above is tenant-gated).
-    await (this.prisma as any).applicantFinancialProfile.updateMany({ // @tenant-reviewed: phase232-conversion-gate
-      where: { applicantId: id },
-      data: { employeeId: employee.id },
-    });
-
-    // Mark applicant as converted (soft delete + store employeeId + timestamp)
-    await this.legacyPrisma.applicant.update({ // @tenant-reviewed: phase229-pilot-scope-precheck
-      where: { id },
-      data: {
-        deletedAt: new Date(),
-        convertedToEmployeeId: employee.id,
-        employeeConvertedAt,
-      },
-    });
-
-    await this.auditLog(actorId, 'CONVERT_TO_EMPLOYEE', id, {
-      employeeId: employee.id,
-      leadNumber: prevLeadNumber,
-      candidateNumber: prevCandidateNumber,
-      employeeNumber,
-      employeeConvertedAt: employeeConvertedAt.toISOString(),
-      email: applicant.email,
-      financialRecordsReassigned: financialReassignResult.count,
-      financialContinuityPreserved: true,
-    });
+    void financialReassignCount; void notesReassigned; void stageNotesCarried;
 
     // Spec §4.11 — Employees: candidate was converted to an employee.
     // Recipients are the employees-side staff (HR Manager handles
@@ -1720,33 +2051,181 @@ export class ApplicantsService {
     return { employee, employeeNumber, message: 'Applicant successfully converted to employee' };
   }
 
-  // ── Candidate Delete Requests ─────────────────────────────────────────────────
-
-  async requestDelete(candidateId: string, reason: string, requestedById: string) {
-    // Phase 2.29 — parent gate. Cross-tenant ids raise 404.
-    await this.findApplicantOrFail(candidateId);
-
-    // Check no pending request already exists
-    const existing = await this.legacyPrisma.candidateDeleteRequest.findFirst({ // @tenant-reviewed: phase229-pilot-scope-precheck
-      where: { candidateId, status: 'PENDING' },
+  /**
+   * Phase 5 (REV-060) — the conversion decision, re-made INSIDE the
+   * conversion transaction once the applicant row is locked FOR UPDATE, on
+   * the current row (never the pre-transaction snapshot):
+   *   1. lifecycle and tier (live, not converted, CANDIDATE), approval status;
+   *   2. required personal data (P4-DOB), address and emergency contact (BD-27);
+   *   3. the AUTHORITATIVE tenant: the candidate's stamp and its agency's
+   *      tenant must not conflict; a candidate with neither is refused (a NULL
+   *      tenant is never an unrestricted condition); it must still be the
+   *      tenant the request was authorized for (a concurrent tenant change
+   *      is a 409);
+   *   4. the actor: account ACTIVE, membership and tenant ACTIVE (FOR SHARE),
+   *      the role held there still grants `applicants:convert`, and the
+   *      record is in the actor's session tenant (platform: any tenant);
+   *   5. the target agency (override or current): live, of the
+   *      authoritative tenant (an override must also be ACTIVE);
+   *   6. no live employee with the e-mail;
+   *   7. the child records that would move: documents, financial records,
+   *      profile notes (and with them their attachments), procurement rows
+   *      and workflow assignments (with their stage notes) must all be
+   *      attributed to the authoritative tenant or carry no stamp. A
+   *      foreign-stamped or conflicting record is never moved: the
+   *      conversion is refused (409 APPLICANT.CONVERT_FOREIGN_RECORDS, counts
+   *      only) and the read-only report
+   *      scripts/saas/rev060/conversion-integrity-report.sql lists them.
+   *      Nothing is re-stamped. The financial profile is bound to the
+   *      applicant by its unique foreign key and moves with it.
+   * Only then is the bulk agency override applied (in this transaction).
+   */
+  private async revalidateConversionInTx(
+    tx: any, id: string, dto: ConvertToEmployeeDto, actorId: string | undefined,
+    actor: { role: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null; membershipId?: string | null } | undefined,
+    opts: { agencyOverride?: string }, snapshotTenant: string | null,
+  ): Promise<{ applicant: any; merged: ReturnType<typeof extractApplicantAddressForConversion>; emergency: { emergencyContact: string; emergencyPhone: string }; authTenant: string; agencyId: string | null }> {
+    const rows: any[] = await tx.applicant.findMany({ // @tenant-reviewed: rev060-conversion-attribution (row locked FOR UPDATE by the caller; tenant decided below)
+      where: { id },
+      include: { agency: { select: { id: true, tenantId: true } } },
     });
-    if (existing) throw new BadRequestException({ code: 'APPLICANT.DELETE_REQUEST_PENDING', message: 'A delete request for this candidate is already pending review.' });
+    const cur = rows[0];
+    if (!cur || cur.deletedAt || cur.convertedToEmployeeId) {
+      throw new ConflictException({ code: 'APPLICANT.ALREADY_CONVERTED', message: 'This candidate has already been converted or is no longer available.', params: { applicantId: id } });
+    }
+    if (cur.tier !== 'CANDIDATE') {
+      throw new ForbiddenException({ code: 'APPLICANT.CONVERT_REQUIRES_CANDIDATE', message: 'Only Candidates can be converted to employees. Convert the Lead to a Candidate first.' });
+    }
+    if (cur.approvalStatus === 'PENDING_APPROVAL') {
+      throw new ForbiddenException({ code: 'APPLICANT.PENDING_APPROVAL_CONVERT', message: 'This candidate is pending Tempworks approval and cannot be converted yet.' });
+    }
+    if (cur.approvalStatus === 'REJECTED') {
+      throw new ForbiddenException({ code: 'APPLICANT.REJECTED_CANNOT_CONVERT', message: 'This candidate was rejected and cannot be converted.' });
+    }
+    assertConversionPersonalData(cur, id);
+    const extracted = extractApplicantAddressForConversion(cur.applicationData);
+    const merged = {
+      addressLine1: (dto.addressLine1 ?? '').trim() || extracted.addressLine1,
+      addressLine2: (dto.addressLine2 ?? '').trim() || extracted.addressLine2,
+      city:         (dto.city         ?? '').trim() || extracted.city,
+      country:      (dto.country      ?? '').trim() || extracted.country,
+      postalCode:   (dto.postalCode   ?? '').trim() || extracted.postalCode,
+    };
+    const missing = missingAddressFields(merged);
+    if (missing.length > 0) {
+      throw new BadRequestException({
+        code: 'APPLICANT.CONVERT_MISSING_ADDRESS',
+        message: `Cannot convert candidate: missing address fields (${missing.join(', ')}). Open the candidate profile to complete the address and retry.`,
+        params: { missing, applicantId: id },
+      });
+    }
+    const emergency = conversionEmergencyContact(dto, cur.applicationData);
+    if (emergency.missing.length > 0) throw missingEmergencyContactError(emergency.missing, id);
 
-    const request = await this.legacyPrisma.candidateDeleteRequest.create({ // @tenant-reviewed: phase229-pilot-scope-precheck
-      data: { candidateId, requestedById, reason, status: 'PENDING' },
+    const appTenant: string | null = cur.tenantId ?? null;
+    const agencyTenant: string | null = cur.agency?.tenantId ?? null;
+    if (appTenant && agencyTenant && appTenant !== agencyTenant) {
+      throw new ConflictException({ code: 'APPLICANT.CONVERT_TENANT_CONFLICT', message: 'The candidate and its agency belong to different organisations. The conversion was refused; nothing was changed.', params: { applicantId: id } });
+    }
+    const authTenant = appTenant ?? agencyTenant;
+    if (!authTenant) {
+      throw new ConflictException({ code: 'APPLICANT.CONVERT_TENANT_UNRESOLVED', message: 'The organisation of this candidate cannot be determined. The conversion was refused; nothing was changed.', params: { applicantId: id } });
+    }
+    if (authTenant !== snapshotTenant) {
+      throw new ConflictException({ code: 'APPLICANT.CONVERT_STATE_CHANGED', message: 'The candidate was changed by another request. Reload and try again; nothing was changed.', params: { applicantId: id } });
+    }
+
+    await revalidateActorInTx(tx, { id: actorId ?? null, ...(actor ?? {}) }, {
+      recordTenantId: authTenant,
+      requirement: { roles: ['System Admin', 'HR Manager'], permissions: ['applicants:convert'] },
     });
 
-    await this.auditLog(requestedById, 'DELETE_REQUEST_SUBMITTED', candidateId, { reason });
+    const targetAgencyId: string | null = opts.agencyOverride ?? cur.agencyId ?? null;
+    if (targetAgencyId) {
+      const ag: Array<{ tenantId: string | null; deletedAt: Date | null; status: string }> = await tx.$queryRaw`
+        SELECT "tenantId", "deletedAt", "status"::text AS "status" FROM "agencies" WHERE "id" = ${targetAgencyId} FOR SHARE`;
+      const a = ag[0];
+      const valid = !!a && !a.deletedAt
+        && (a.tenantId === authTenant || (a.tenantId === null && !opts.agencyOverride))
+        && (!opts.agencyOverride || a.status === 'ACTIVE');
+      if (!valid) {
+        throw new BadRequestException({ code: 'APPLICANT.CONVERT_INVALID_AGENCY', message: 'The selected agency cannot receive this employee. Nothing was changed.', params: { applicantId: id } });
+      }
+    }
 
-    return request;
+    const dup = await tx.employee.findFirst({ where: { email: cur.email, deletedAt: null }, select: { id: true } }); // @tenant-reviewed: phase229-pilot-scope-precheck
+    if (dup) {
+      throw new ConflictException({ code: 'EMPLOYEE.EMAIL_EXISTS', message: `An employee with email ${cur.email} already exists`, params: { email: cur.email } });
+    }
+
+    const counts = await conversionForeignCounts(tx, id, authTenant);
+    if (Object.values(counts).some((n) => n > 0)) {
+      throw new ConflictException({
+        code: 'APPLICANT.CONVERT_FOREIGN_RECORDS',
+        message: 'Records linked to this candidate belong to another organisation or have conflicting ownership. The conversion was refused; nothing was changed. An administrator can review them with the conversion integrity report.',
+        params: { applicantId: id, counts },
+      });
+    }
+
+    if (opts.agencyOverride) {
+      await tx.applicant.update({ where: { id }, data: { agencyId: opts.agencyOverride } }); // @tenant-reviewed: rev060-conversion-attribution (agency validated above against the authoritative tenant)
+    }
+    return { applicant: cur, merged, emergency: { emergencyContact: emergency.emergencyContact, emergencyPhone: emergency.emergencyPhone }, authTenant, agencyId: targetAgencyId };
   }
 
-  async getDeleteRequests(query: any) {
+  // ── Candidate Delete Requests ─────────────────────────────────────────────────
+
+  /**
+   * Phase 7A-RBAC (R-10, approved 2026-12-06) — SUBMIT a deletion request.
+   * Needs an agency role (Agency Manager / Agency User) AND the dedicated
+   * `applicants:request-delete`; it never implies `applicants:delete` and
+   * deletes nothing. The candidate must belong to the requester's OWN agency
+   * in its tenant (another agency's candidate is the same 404 as a missing
+   * one). Re-validation, the pending check, the request and its audit row run
+   * in ONE transaction, serialised per candidate.
+   */
+  async requestDelete(candidateId: string, reason: unknown, caller: any) {
+    guardString(reason, 'reason', { optional: true, nullable: true, max: 2000 });
+    // Phase 2.29 — parent gate (session tenant). Cross-tenant ids raise 404.
+    await this.findApplicantOrFail(candidateId);
+    const requestedById: string = caller?.id;
+    const notFound = () => new NotFoundException({ code: 'APPLICANT.NOT_FOUND', message: `Applicant ${candidateId} not found`, params: { id: candidateId } });
+    return (this.legacyPrisma as any).$transaction(async (tx: any) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'tempworks:applicant-delete-request:' + candidateId}, 0))`; // @tenant-reviewed: phase7a-rbac R-10 per-candidate serialisation key
+      const rows: Array<{ id: string; tenantId: string | null; agencyId: string | null }> = await tx.$queryRaw`
+        SELECT "id", "tenantId", "agencyId" FROM "applicants" WHERE "id" = ${candidateId} AND "deletedAt" IS NULL FOR SHARE`; // @tenant-reviewed: phase7a-rbac R-10 candidate re-read (tenant + agency checked below)
+      const a = rows[0];
+      if (!a || !caller?.agencyId || a.agencyId !== caller.agencyId) throw notFound();
+      const tenantId = a.tenantId ?? caller.tenantId ?? null;
+      if (!tenantId || (caller.tenantId && tenantId !== caller.tenantId)) throw notFound();
+      await revalidateActorInTx(tx, caller, {
+        recordTenantId: tenantId,
+        requirement: { roles: ['Agency Manager', 'Agency User'], permissions: ['applicants:request-delete'] },
+      });
+      const existing = await tx.candidateDeleteRequest.findFirst({ where: { candidateId, status: 'PENDING' }, select: { id: true } }); // @tenant-reviewed: phase7a-rbac R-10 (candidate already tenant + agency checked)
+      if (existing) throw new BadRequestException({ code: 'APPLICANT.DELETE_REQUEST_PENDING', message: 'A delete request for this candidate is already pending review.' });
+      const request = await tx.candidateDeleteRequest.create({ // @tenant-reviewed: phase7a-rbac R-10 (candidate already tenant + agency checked)
+        data: { candidateId, requestedById, reason: (reason as string | null | undefined) ?? null, status: 'PENDING' },
+      });
+      await this.tenantAuditLog.writeInTx(tx, { userId: requestedById, action: 'DELETE_REQUEST_SUBMITTED', entity: 'Applicant', entityId: candidateId, tenantId, changes: { requestId: request.id, reason: reason ?? null } });
+      return request;
+    }, { maxWait: 10_000, timeout: 20_000 });
+  }
+
+  async getDeleteRequests(query: any, caller?: { agencyIsSystem?: boolean; tenantId?: string | null }) {
     const { page = 1, limit = 20, status } = query;
     // CandidateDeleteRequest has no tenantId column; narrow via the
     // applicant relation filter when pilot is active.
     const s = this.scope();
     const where: any = s.active ? { applicant: { tenantId: s.tenantId } } : {};
+    // Phase 7A-RBAC (R-10 / BD-05): the review queue of a tenant caller holds
+    // only requests whose candidate belongs to the caller's session tenant
+    // (own stamp, else its agency's tenant) — with the pilot scope off the
+    // list was every tenant's queue (candidate names, requester e-mails).
+    // Platform authority keeps the cross-tenant view.
+    const sessionPredicate = sessionTenantRecordWhere(caller);
+    if (sessionPredicate) where.AND = [...(where.AND ?? []), { applicant: sessionPredicate }];
+    else if (!hasPlatformAuthority(caller)) where.AND = [...(where.AND ?? []), { id: { in: [] } }];
     if (status) where.status = status;
 
     const [data, total] = await Promise.all([
@@ -1757,7 +2236,7 @@ export class ApplicantsService {
           requestedBy: { select: { id: true, firstName: true, lastName: true, email: true } },
           reviewedBy: { select: { id: true, firstName: true, lastName: true } },
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: (Number(page) - 1) * Number(limit),
         take: Number(limit),
       }),
@@ -1767,7 +2246,21 @@ export class ApplicantsService {
     return { data, meta: { total, page: Number(page), limit: Number(limit), totalPages: Math.ceil(total / Number(limit)) } };
   }
 
-  async reviewDeleteRequest(requestId: string, status: 'APPROVED' | 'REJECTED', reviewNotes: string | undefined, reviewedById: string) {
+  /**
+   * Phase 7A-RBAC (R-10) — DECIDE a deletion request (existing approval:
+   * System Admin / HR Manager with `applicants:delete`). Approval executes the
+   * existing SOFT deletion; nothing is physically destroyed. The reviewer is
+   * re-validated on the transaction's connection, may not decide a request
+   * it submitted itself, and the PENDING → decided transition, the soft
+   * deletion and the audit row commit together (a concurrent second decision
+   * finds the request no longer PENDING).
+   */
+  async reviewDeleteRequest(requestId: string, status: 'APPROVED' | 'REJECTED', reviewNotes: string | undefined, caller: any) {
+    // Phase 7A (E3): `status` is a String column — any value was stored (and
+    // audited as REJECTED); reviewNotes of another type was a 500.
+    guardEnum(status, 'status', ['APPROVED', 'REJECTED'] as const);
+    guardString(reviewNotes, 'reviewNotes', { optional: true, nullable: true, max: 2000 });
+    const reviewedById: string = caller?.id;
     // Phase 2.29 — tenant-scoped pre-check. CandidateDeleteRequest
     // has no tenantId column; gate via the parent applicant relation
     // filter when pilot is active.
@@ -1778,27 +2271,41 @@ export class ApplicantsService {
       include: { applicant: true },
     });
     if (!request) throw new NotFoundException({ code: 'APPLICANT.DELETE_REQUEST_NOT_FOUND', message: 'Delete request not found' });
-    if (request.status !== 'PENDING') throw new BadRequestException({ code: 'APPLICANT.DELETE_REQUEST_REVIEWED', message: 'This request has already been reviewed.' });
-
-    await this.legacyPrisma.candidateDeleteRequest.update({ // @tenant-reviewed: phase229-pilot-scope-precheck
-      where: { id: requestId },
-      data: { status, reviewedById, reviewedAt: new Date(), reviewNotes },
-    });
-
-    if (status === 'APPROVED') {
-      // Perform soft delete of the candidate
-      await this.legacyPrisma.applicant.update({ // @tenant-reviewed: phase229-pilot-scope-precheck
-        where: { id: request.candidateId },
-        data: {
-          deletedAt: new Date(),
-          deletedBy: reviewedById,
-          deletionReason: reviewNotes || 'Approved delete request',
-        } as any,
-      });
-      await this.auditLog(reviewedById, 'DELETE_REQUEST_APPROVED', request.candidateId, { requestId });
-    } else {
-      await this.auditLog(reviewedById, 'DELETE_REQUEST_REJECTED', request.candidateId, { requestId, reviewNotes });
+    // Phase 7A-RBAC (R-10): a request about another tenant's candidate is
+    // "not found" for this session's tenant (as on submission), whether or
+    // not the pilot scope is active — never a decision, never a 403 that
+    // confirms it exists. The transaction below re-checks it as well.
+    const requestTenant: string | null = (request as any).applicant?.tenantId ?? null;
+    if (requestTenant && caller?.tenantId && requestTenant !== caller.tenantId) {
+      throw new NotFoundException({ code: 'APPLICANT.DELETE_REQUEST_NOT_FOUND', message: 'Delete request not found' });
     }
+    if (request.status !== 'PENDING') throw new BadRequestException({ code: 'APPLICANT.DELETE_REQUEST_REVIEWED', message: 'This request has already been reviewed.' });
+    if (request.requestedById && request.requestedById === reviewedById) {
+      throw new ForbiddenException({ code: 'APPLICANT.DELETE_REQUEST_SELF_REVIEW', message: 'You cannot decide a deletion request you submitted.' });
+    }
+    const tenantId: string | null = (request as any).applicant?.tenantId ?? null;
+
+    await (this.legacyPrisma as any).$transaction(async (tx: any) => {
+      await revalidateActorInTx(tx, caller, {
+        ...(tenantId ? { recordTenantId: tenantId } : {}),
+        requirement: { roles: ['System Admin', 'HR Manager'], permissions: ['applicants:delete'] },
+      });
+      const moved = await tx.candidateDeleteRequest.updateMany({ // @tenant-reviewed: phase7a-rbac R-10 (request tenant-checked above; conditional transition)
+        where: { id: requestId, status: 'PENDING' },
+        data: { status, reviewedById, reviewedAt: new Date(), reviewNotes },
+      });
+      if (moved.count !== 1) throw new BadRequestException({ code: 'APPLICANT.DELETE_REQUEST_REVIEWED', message: 'This request has already been reviewed.' });
+      if (status === 'APPROVED') {
+        // Soft delete of the candidate (unchanged behaviour); never physical.
+        await tx.applicant.updateMany({ // @tenant-reviewed: phase7a-rbac R-10 (candidate of the tenant-checked request)
+          where: { id: request.candidateId, deletedAt: null },
+          data: { deletedAt: new Date(), deletedBy: reviewedById, deletionReason: reviewNotes || 'Approved delete request' } as any,
+        });
+        await this.tenantAuditLog.writeInTx(tx, { userId: reviewedById, action: 'DELETE_REQUEST_APPROVED', entity: 'Applicant', entityId: request.candidateId, tenantId, changes: { requestId } });
+      } else {
+        await this.tenantAuditLog.writeInTx(tx, { userId: reviewedById, action: 'DELETE_REQUEST_REJECTED', entity: 'Applicant', entityId: request.candidateId, tenantId, changes: { requestId, reviewNotes } });
+      }
+    }, { maxWait: 10_000, timeout: 20_000 });
 
     return { success: true, status };
   }
@@ -1862,7 +2369,7 @@ export class ApplicantsService {
    *
    * @param prefix  'A' for Lead, 'C' for Candidate, 'E' for Employee
    */
-  private async generateIdentifier(prefix: 'A' | 'C' | 'E'): Promise<string> {
+  private async generateIdentifier(prefix: 'A' | 'C' | 'E', db: any = this.legacyPrisma): Promise<string> {
     const now = new Date();
     const year = now.getFullYear();
     const month = now.getMonth() + 1;
@@ -1875,7 +2382,7 @@ export class ApplicantsService {
       // Lead: serial derived from applicants.leadNumber
       const newId1 = randomUUID();
       // @tenant-reviewed: phase228-global
-      const result: { current: number }[] = await this.legacyPrisma.$queryRaw`
+      const result: { current: number }[] = await db.$queryRaw`
         INSERT INTO "identifier_sequences" ("id", "prefix", "year", "month", "current")
         VALUES (
           ${newId1}, ${prefix}, ${year}, ${month},
@@ -1902,7 +2409,7 @@ export class ApplicantsService {
       // Candidate: serial derived from applicants.candidateNumber
       const newId2 = randomUUID();
       // @tenant-reviewed: phase228-global
-      const result: { current: number }[] = await this.legacyPrisma.$queryRaw`
+      const result: { current: number }[] = await db.$queryRaw`
         INSERT INTO "identifier_sequences" ("id", "prefix", "year", "month", "current")
         VALUES (
           ${newId2}, ${prefix}, ${year}, ${month},
@@ -1929,7 +2436,7 @@ export class ApplicantsService {
       // Employee: serial derived from employees.employeeNumber
       const newId3 = randomUUID();
       // @tenant-reviewed: phase228-global
-      const result: { current: number }[] = await this.legacyPrisma.$queryRaw`
+      const result: { current: number }[] = await db.$queryRaw`
         INSERT INTO "identifier_sequences" ("id", "prefix", "year", "month", "current")
         VALUES (
           ${newId3}, ${prefix}, ${year}, ${month},

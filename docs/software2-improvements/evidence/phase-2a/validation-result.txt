@@ -1,0 +1,27 @@
+Phase 2A: regression and static validation (no application change in this phase)
+
+1. Security suite, fresh synthetic fixture (disposable loopback PostgreSQL), files 28, 52, 60, 73, 74, 75, 76, 77, 78, 79
+   Total outcomes: {"PASS": 135, "OBSERVED": 3}
+   Per test-file process:
+     18 tests, first REP-TENANT-CONFLICT-01: {"PASS": 18}
+     14 tests, first P6-BULK-PREVIEW-01: {"PASS": 14}
+     12 tests, first P7A-BD07-SYSADMIN-NO-BYPASS-01: {"PASS": 12}
+     15 tests, first D100-F2-HISTORY-01: {"PASS": 15}
+     10 tests, first D104-RPD1-PAGES-DEFAULT-01: {"PASS": 10}
+     9 tests, first D104-RPD5-SAFE-DEFAULT-ORDER-01: {"PASS": 9}
+     2 tests, first D104-RPD8-ONE-SNAPSHOT-01: {"PASS": 2}
+     14 tests, first D105-PARITY-SOURCES-01: {"PASS": 14}
+     10 tests, first FINEXP-EXCEL-NUMERIC-01: {"PASS": 10}
+     34 tests, first P2A-INVENTORY-01: {"PASS": 31, "OBSERVED": 3}
+
+   The 3 OBSERVED outcomes are the Phase 2A decision probes (PHASE2A-PD-1, PD-2, PD-4).
+
+2. backend: npx tsc --noEmit -p tsconfig.json -> exit 0
+3. backend: npm run saas:validate -> all 6 suites passed (reports-scaffolding: 41 passed, 0 failed)
+4. backend: node scripts/ci/mutation-body-guard.mjs -> mutation-body guard: 35 controllers, 180 @Body parameters on mutation routes — 114 class DTO, 19 single primitive field, 47 unvalidated (47 inventoried, 47 with a passing Phase 7A review) OK 
+5. static checks (root package.json scripts as in release-gate.sh step 6, plus api-error-localization): 28 run, 28 PASS (api-error localization check: 183 passed, 0 failed)
+6. node --check: negative-controls.mjs, manifest.mjs, phase2a-fixture.mjs, historical-engine.mjs, 79-phase2a-report-compatibility.test.mjs -> OK
+7. negative controls NC-121 ... NC-138: 18/18 CAUGHT; unmutated rerun green (phase2a-negative-controls-result.txt)
+8. manifest: node test/security/lib/manifest.mjs --write -> 947 tests (913 + 34)
+
+Not run in this phase (no application, frontend, schema or dependency change; the full release gate would also run steps outside the authorized scope): frontend tsc/build, Profile A full suite, Profile B, browser, legacy harnesses, migrations, backup/restore, private storage, dependency audit, PostgreSQL 16 / 18.3 matrix.

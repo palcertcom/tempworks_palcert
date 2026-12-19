@@ -11,10 +11,12 @@ import { Input } from '../../components/ui/input';
 import { Badge } from '../../components/ui/badge';
 import { Label } from '../../components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '../../components/ui/dialog';
-import { recycleBinApi } from '../../services/api';
+import { recycleBinApi, getCurrentUser } from '../../services/api';
 import { apiError } from '../../../i18n/apiError';
 import { usePermissions } from '../../hooks/usePermissions';
 import { toast } from 'sonner';
+import { hasPlatformLevel } from '../../utils/platformAuthority';
+import { useAuthContext } from '../../contexts/AuthContext';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -49,7 +51,9 @@ export function DatabaseCleanup() {
   const { t: tc } = useTranslation('common');
   const navigate = useNavigate();
   const { canDelete } = usePermissions();
-  const isAdmin = canDelete('settings');
+  const { user: me } = useAuthContext();
+  // Phase 1.2 (BD-01): the cleanup removes every tenant's data — PlatformAdmin SUPER only.
+  const isAdmin = canDelete('settings') && hasPlatformLevel(me ?? getCurrentUser(), 'SUPER');
 
   const [preview, setPreview] = useState<CleanupPreview | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);

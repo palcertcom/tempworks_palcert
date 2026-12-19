@@ -1,0 +1,120 @@
+{
+  "generatedAt": "2026-12-06T07:11:07.074Z",
+  "environment": {
+    "classification": "SAFE_STAGING",
+    "reason": "host on staging allow-list (127.0.0.1)",
+    "host": "127.0.0.1",
+    "dbName": "tw_local_legacy",
+    "nodeEnv": "development"
+  },
+  "tenantA": "11111111-1111-1111-1111-111111111111",
+  "legacy": {
+    "pilotActive": false,
+    "reason": "TENANT_PRISMA_PILOT_ENABLED=false",
+    "stagesCount": 3,
+    "overviewFirstStageInProgress": 2,
+    "totalEmployees": 20,
+    "timelineEmpId": "eeeeeeea-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+    "errOnMissing": "NotFoundException",
+    "detailApplicantsCount": 0,
+    "detailEmployeesCount": 2,
+    "workPermitsTotal": 2,
+    "visasTotal": 2,
+    "shapeOk": true
+  },
+  "pilot": {
+    "pilotActive": true,
+    "reason": "pilot ON, env=SAFE_STAGING",
+    "stagesCount": 3,
+    "overviewFirstStageInProgress": 1,
+    "totalEmployees": 1,
+    "timelineEmpId": "eeeeeeea-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+    "errOnMissing": "NotFoundException",
+    "detailApplicantsCount": 0,
+    "detailEmployeesCount": 1,
+    "workPermitsTotal": 1,
+    "visasTotal": 1,
+    "shapeOk": true
+  },
+  "noPrincipal": {
+    "pilotActive": false,
+    "reason": "TENANT_PRISMA_PILOT_ENABLED=false",
+    "stagesCount": 3,
+    "overviewFirstStageInProgress": 0,
+    "totalEmployees": 0,
+    "timelineEmpId": null,
+    "errOnMissing": "NotFoundException",
+    "detailApplicantsCount": 0,
+    "detailEmployeesCount": 0,
+    "workPermitsTotal": 0,
+    "visasTotal": 0,
+    "shapeOk": true
+  },
+  "counts": {
+    "total": 12,
+    "passed": 12,
+    "failed": 0
+  },
+  "results": [
+    {
+      "name": "legacy: pilot OFF reports pilotActive=false",
+      "ok": true,
+      "detail": "TENANT_PRISMA_PILOT_ENABLED=false"
+    },
+    {
+      "name": "pilot OFF, no principal: tenant-owned reads fail closed (catalog unchanged)",
+      "ok": true,
+      "detail": "stages=3 inProgress=0 employees=0 timeline=null permits=0 visas=0"
+    },
+    {
+      "name": "pilot: pilot ON + workflow allow-list ⇒ pilotActive=true",
+      "ok": true,
+      "detail": "pilot ON, env=SAFE_STAGING"
+    },
+    {
+      "name": "getStages: catalog identical in both modes",
+      "ok": true,
+      "detail": "legacy=3 pilot=3"
+    },
+    {
+      "name": "getOverview: pilot first-stage inProgress count <= legacy",
+      "ok": true,
+      "detail": "legacy=2 pilot=1"
+    },
+    {
+      "name": "getAnalytics.totalEmployees: pilot <= legacy",
+      "ok": true,
+      "detail": "legacy=20 pilot=1"
+    },
+    {
+      "name": "getTimeline: legacy + pilot resolve the tenant A employee id",
+      "ok": true,
+      "detail": "legacy=eeeeeeea-aaaa-aaaa-aaaa-aaaaaaaaaaaa pilot=eeeeeeea-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+    },
+    {
+      "name": "error path: NotFoundException for missing employee id in both modes",
+      "ok": true,
+      "detail": "legacy=NotFoundException pilot=NotFoundException"
+    },
+    {
+      "name": "getStageDetails: pilot employee count <= legacy (tenant filter)",
+      "ok": true,
+      "detail": "legacy=2 pilot=1"
+    },
+    {
+      "name": "findWorkPermits: pilot total <= legacy total",
+      "ok": true,
+      "detail": "legacy=2 pilot=1"
+    },
+    {
+      "name": "findVisas: pilot total <= legacy total",
+      "ok": true,
+      "detail": "legacy=2 pilot=1"
+    },
+    {
+      "name": "response shape preserved",
+      "ok": true,
+      "detail": "legacy=true pilot=true"
+    }
+  ]
+}

@@ -12,6 +12,7 @@ import { Label } from '../../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { Button } from '../../components/ui/button';
 import { Badge } from '../../components/ui/badge';
+import { hasPlatformLevel } from '../../utils/platformAuthority';
 
 interface SystemInfo {
   version: string;
@@ -36,7 +37,7 @@ export function Settings() {
   // hasn't populated yet — the Sidebar uses the same pattern so the
   // admin-only cards stay visible right after a hard reload instead of
   // briefly disappearing while /auth/me is in-flight.
-  const { canView, canEdit } = usePermissions();
+  const { can, canView, canEdit } = usePermissions();
   const { user: ctxUser } = useAuthContext();
   const cachedUser = ctxUser ?? getCurrentUser();
   const cachedRole = typeof cachedUser?.role === 'string'
@@ -49,6 +50,12 @@ export function Settings() {
   // anything below if the user holds neither settings:read nor the
   // System Admin role.
   const canReadSettings = canView('settings') || isCachedAdmin;
+  // Phase 1.2 (BD-01): "System Admin" is a tenant administrator. System
+  // settings, branding, the vehicle catalogue and the form lists below are
+  // shared by every tenant, so changing them needs a PlatformAdmin OPERATOR;
+  // database backup and cleanup need SUPER (the backend enforces both).
+  const canEditGlobal = canEditSettings && hasPlatformLevel(cachedUser, 'OPERATOR');
+  const canPlatformSuper = canEditSettings && hasPlatformLevel(cachedUser, 'SUPER');
 
   const [systemInfo, setSystemInfo] = useState<SystemInfo | null>(null);
   const [systemStats, setSystemStats] = useState<SystemStats | null>(null);
@@ -223,7 +230,7 @@ export function Settings() {
         })}
 
         {/* Company Branding — System Admin only */}
-        {canEditSettings && (
+        {canEditGlobal && (
           <Link to="/dashboard/settings/branding">
             <Card className="hover:shadow-lg transition-shadow cursor-pointer h-full border-indigo-200 hover:border-indigo-400">
               <CardHeader>
@@ -244,8 +251,9 @@ export function Settings() {
           </Link>
         )}
 
-        {/* Company Export Profiles — header info shown on exported timesheets */}
-        {canEditSettings && (
+        {/* Company Export Profiles — header info shown on exported timesheets.
+            Phase 7A-RBAC (R-04): visible with company-profiles:read. */}
+        {can('company-profiles', 'read') && (
           <Link to="/dashboard/settings/company-profiles">
             <Card className="hover:shadow-lg transition-shadow cursor-pointer h-full border-emerald-200 hover:border-emerald-400">
               <CardHeader>
@@ -266,7 +274,7 @@ export function Settings() {
         )}
 
         {/* Skills List */}
-        {canEditSettings && (
+        {canEditGlobal && (
           <Link to="/dashboard/settings/skills">
             <Card className="hover:shadow-lg transition-shadow cursor-pointer h-full border-amber-200 hover:border-amber-400">
               <CardHeader>
@@ -288,7 +296,7 @@ export function Settings() {
         )}
 
         {/* Transport Types */}
-        {canEditSettings && (
+        {canEditGlobal && (
           <Link to="/dashboard/settings/transport-types">
             <Card className="hover:shadow-lg transition-shadow cursor-pointer h-full border-blue-200 hover:border-blue-400">
               <CardHeader>
@@ -310,7 +318,7 @@ export function Settings() {
         )}
 
         {/* Truck Brands */}
-        {canEditSettings && (
+        {canEditGlobal && (
           <Link to="/dashboard/settings/truck-brands">
             <Card className="hover:shadow-lg transition-shadow cursor-pointer h-full border-blue-200 hover:border-blue-400">
               <CardHeader>
@@ -332,7 +340,7 @@ export function Settings() {
         )}
 
         {/* Trailer Types */}
-        {canEditSettings && (
+        {canEditGlobal && (
           <Link to="/dashboard/settings/trailer-types">
             <Card className="hover:shadow-lg transition-shadow cursor-pointer h-full border-blue-200 hover:border-blue-400">
               <CardHeader>
@@ -354,7 +362,7 @@ export function Settings() {
         )}
 
         {/* Vehicle Settings — central hub for every vehicle-form lookup list and maintenance types */}
-        {canEditSettings && (
+        {canEditGlobal && (
           <Link to="/dashboard/settings/vehicles">
             <Card className="hover:shadow-lg transition-shadow cursor-pointer h-full border-blue-200 hover:border-blue-400">
               <CardHeader>
@@ -378,7 +386,7 @@ export function Settings() {
         )}
 
         {/* Database Backup & Restore — System Admin only */}
-        {canEditSettings && (
+        {canPlatformSuper && (
           <Link to="/dashboard/settings/database-backup">
             <Card className="hover:shadow-lg transition-shadow cursor-pointer h-full border-blue-200 hover:border-blue-400">
               <CardHeader>
@@ -400,7 +408,7 @@ export function Settings() {
         )}
 
         {/* System Information — System Admin only */}
-        {canEditSettings && (
+        {canEditGlobal && (
           <Link to="/dashboard/settings/system-information">
             <Card className="hover:shadow-lg transition-shadow cursor-pointer h-full border-slate-200 hover:border-slate-400">
               <CardHeader>
@@ -422,7 +430,7 @@ export function Settings() {
         )}
 
         {/* Database Cleanup — System Admin only */}
-        {canEditSettings && (
+        {canPlatformSuper && (
           <Link to="/dashboard/settings/database-cleanup">
             <Card className="hover:shadow-lg transition-shadow cursor-pointer h-full border-red-200 hover:border-red-400">
               <CardHeader>
@@ -463,7 +471,7 @@ export function Settings() {
             <p className="text-sm text-muted-foreground mt-1 mb-3">
               {t('settings.index.logRetention.periodHelper')}
             </p>
-            <Select value={logRetention} onValueChange={setLogRetention} disabled={!canEditSettings || savingLogRetention}>
+            <Select value={logRetention} onValueChange={setLogRetention} disabled={!canEditGlobal || savingLogRetention}>
               <SelectTrigger id="logRetention" className="max-w-xs">
                 <SelectValue />
               </SelectTrigger>
@@ -477,7 +485,7 @@ export function Settings() {
           </div>
 
           <div className="flex justify-end pt-4 border-t">
-            <Button onClick={handleSaveLogRetention} disabled={!canEditSettings || savingLogRetention}>
+            <Button onClick={handleSaveLogRetention} disabled={!canEditGlobal || savingLogRetention}>
               {savingLogRetention ? t('actions.saving', { ns: 'common', defaultValue: 'Saving…' }) : t('settings.index.logRetention.saveButton')}
             </Button>
           </div>

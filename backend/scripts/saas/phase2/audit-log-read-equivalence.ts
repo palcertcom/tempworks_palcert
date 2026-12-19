@@ -15,6 +15,13 @@
  *  12.  allow-list explicit "audit-logs" works
  *  13.  allow-list comma-separated works
  *  14.  allow-list "nothing" returns legacy behaviour
+ *
+ * Phase 2 Package E (legacy harness): audit-log reads are bound to the
+ * caller's SESSION tenant (SEC-30, BD-05); a read without a principal
+ * returns nothing. The "legacy" baseline is therefore the platform
+ * principal's view (authority only from a platform_admins row, BD-01), a
+ * caller-less read is asserted to return 0 rows, and every tenant-frame read
+ * passes tenant A's principal (scope built exactly as LogsController does).
  */
 /* eslint-disable no-console */
 import { promises as fs } from 'fs';
@@ -30,6 +37,7 @@ import { LogsService } from '../../../src/logs/logs.service';
 import { TenantAuditLogService } from '../../../src/saas/audit/tenant-audit-log.service';
 import { TenantContext, withRequestContext, newRequestId } from '../../../src/saas/context/als';
 import { isModuleAllowed, getPilotScope } from '../../../src/saas/prisma/tenant-pilot-scope';
+import { auditCallerScope, platformRequestPrincipal, tenantRequestPrincipal } from './lib/workflow-harness';
 
 autoLoadEnv(__filename);
 
@@ -86,25 +94,34 @@ async function main(): Promise<void> {
     process.exit(3);
   }
   const { tA } = await seed(url);
+  // Phase 2 Package E (legacy harness): the principals the auth layer produces — tenant A's administrator (session tenant A, BD-05) and a platform principal backed by a platform_admins row (BD-01)
+  const scopeA = auditCallerScope(await tenantRequestPrincipal(url, tA, { roleName: 'System Admin' }));
+  const scopePlatform = auditCallerScope(await platformRequestPrincipal(url));
 
   const out: CaseResult[] = [];
   const filterEntity = { entity: 'Phase252A' };
 
   // 1, 2 — legacy snapshot
+  // Phase 2 Package E (legacy harness): was a caller-less read returning the union; the baseline is now the platform principal's all-tenant view, and a caller-less read must return 0 rows (SEC-30, BD-05, BD-01)
   let legacyTotal = 0;
   let legacyKeys: string[] = [];
+  let legacyIds: string[] = [];
   await withFlags({ TENANT_PRISMA_PILOT_ENABLED: 'false' }, async () => {
     const prisma = new PrismaService(); const ff = new FeatureFlagsService();
     const pilot = new PilotPrismaAccessor(prisma, new TenantPrismaService(prisma, ff), ff);
     const svc = makeService(prisma, pilot, ff);
     try {
-      const r: any = await svc.findAll({} as any, filterEntity);
+      const r: any = await svc.findAll({ limit: 100 } as any, filterEntity, scopePlatform);
+      const none: any = await svc.findAll({ limit: 100 } as any, filterEntity);
       legacyTotal = r.meta.total;
       legacyKeys = Object.keys(r);
+      legacyIds = (r.data as any[]).map((x) => x.id);
       const okShape = legacyKeys.includes('data') && legacyKeys.includes('meta')
         && ['total','page','limit','totalPages'].every((k) => k in r.meta);
-      out.push({ name: '1. pilot disabled returns legacy list shape', ok: okShape, detail: `keys=${legacyKeys.join(',')}` });
-      out.push({ name: '2. pilot disabled count matches legacy (>=5 Phase252A)', ok: legacyTotal >= 5, detail: `total=${legacyTotal}` });
+      out.push({ name: '1. pilot disabled returns legacy list shape (platform principal)', ok: okShape, detail: `keys=${legacyKeys.join(',')}` });
+      out.push({ name: '2. pilot disabled: platform view >=5 Phase252A; no caller sees 0',
+        ok: legacyTotal >= 5 && none.meta.total === 0 && none.data.length === 0,
+        detail: `platform=${legacyTotal} noCaller=${none.meta.total}` });
     } finally { await prisma.$disconnect(); }
   });
 
@@ -117,11 +134,13 @@ async function main(): Promise<void> {
     try {
       const r: any = await withRequestContext({ requestId: newRequestId() }, async () => {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-        return svc.findAll({} as any, filterEntity);
+        // Phase 2 Package E (legacy harness): was caller-less (0 rows under SEC-30); now tenant A's principal (SEC-30, BD-05)
+        return svc.findAll({ limit: 100 } as any, filterEntity, scopeA);
       });
       pilotTotal = r.meta.total;
+      const subset = (r.data as any[]).every((x) => legacyIds.includes(x.id) && x.tenantId === tA);
       out.push({ name: '3. pilot enabled response shape preserved', ok: 'data' in r && 'meta' in r, detail: `keys=${Object.keys(r).join(',')}` });
-      out.push({ name: '4. pilot enabled list ⊂ legacy union', ok: pilotTotal > 0 && pilotTotal <= legacyTotal, detail: `legacy=${legacyTotal} pilotA=${pilotTotal}` });
+      out.push({ name: '4. pilot enabled list ⊂ legacy union (platform view)', ok: pilotTotal > 0 && pilotTotal <= legacyTotal && subset, detail: `platform=${legacyTotal} pilotA=${pilotTotal} subset=${subset}` });
     } finally { await prisma.$disconnect(); }
   });
 
@@ -134,7 +153,8 @@ async function main(): Promise<void> {
       try {
         const r: any = await withRequestContext({ requestId: newRequestId() }, async () => {
           TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-          return svc.findAll({} as any, filters);
+          // Phase 2 Package E (legacy harness): was caller-less (0 rows under SEC-30); now tenant A's principal (SEC-30, BD-05)
+          return svc.findAll({} as any, filters, scopeA);
         });
         return r.meta.total as number;
       } finally { await prisma.$disconnect(); }
@@ -154,7 +174,7 @@ async function main(): Promise<void> {
     try {
       const r: any = await withRequestContext({ requestId: newRequestId() }, async () => {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-        return svc.findAll({ page: 1, limit: 1 } as any, filterEntity);
+        return svc.findAll({ page: 1, limit: 1 } as any, filterEntity, scopeA); // Phase 2 Package E (legacy harness): tenant A's principal (SEC-30, BD-05)
       });
       out.push({ name: '10. pagination shape preserved (page=1 limit=1)',
         ok: r.meta.page === 1 && r.meta.limit === 1 && r.data.length <= 1,

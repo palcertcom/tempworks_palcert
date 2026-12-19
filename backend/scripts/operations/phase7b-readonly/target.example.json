@@ -1,0 +1,29 @@
+{
+  "kind": "tempworks-phase7b-target",
+  "version": 1,
+  "environment": "production",
+  "host": "<managed-database-host-from-the-provider-console>",
+  "port": 25060,
+  "database": "<database-name>",
+  "user": "<read-only-role-name>",
+  "sslmode": "verify-full",
+  "sslRootCert": "<path-on-this-computer-to-the-provider-CA-certificate.crt>",
+  "statementTimeoutMs": 30000,
+  "applicationRoles": ["<role-the-application-connects-as, e.g. doadmin>"],
+  "expected": {
+    "database": "<database-name>",
+    "user": "<read-only-role-name>",
+    "serverMajor": 16,
+    "fingerprint": null
+  },
+  "acknowledge": {
+    "publicSchemaCreateFromPublic": false
+  },
+  "_notes": [
+    "Copy this file OUTSIDE the repository (e.g. into your evidence folder) and fill it in there.",
+    "It must never contain a password, URL or connection string: the toolkit refuses such fields.",
+    "Use the provider's DIRECT connection port (DigitalOcean: 25060), not the connection-pool port: the read-only session settings need a direct session.",
+    "expected.fingerprint: leave null for the first run; the launcher asks you to type the fingerprint printed by 'identify'.",
+    "acknowledge.publicSchemaCreateFromPublic: only for PostgreSQL < 15 databases where PUBLIC still holds CREATE on schema public; it is then reported as an item 7 finding instead of refusing."
+  ]
+}

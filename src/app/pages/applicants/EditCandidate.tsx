@@ -12,9 +12,9 @@ import { SuperUserTenantField, isSuperUser } from '../../components/ui/super-use
 import { toast } from 'sonner';
 import { usePermissions } from '../../hooks/usePermissions';
 
-const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1').replace('/api/v1', '');
 import { ApplicantFormSteps, EMPTY_FORM, getVisibleTabs, StepIndicator, FormSettings, DEFAULT_FORM_SETTINGS, ApplicantFormData } from '../../components/applicants/ApplicantFormSteps';
 import { joinPhone } from '../../data/phoneCodes';
+import { getProtectedImageUrl, invalidateProtectedImage } from '../../services/protectedImages';
 
 export function EditCandidate() {
   const { t } = useTranslation('pages');
@@ -33,6 +33,11 @@ export function EditCandidate() {
   const [existingPhotoUrl, setExistingPhotoUrl] = useState<string | undefined>();
   const [agencies, setAgencies] = useState<any[]>([]);
   const [agencyId, setAgencyId] = useState<string>('');
+  // The agency the record carried when it was loaded. It stays selectable
+  // even when it falls outside the strict SUPER filter below (e.g. a legacy
+  // agency without a company, BD-45), so opening and saving the form never
+  // silently drops an existing assignment — it never offers a NEW one.
+  const [loadedAgencyId, setLoadedAgencyId] = useState<string>('');
   const [tenantId, setTenantId] = useState<string>('');
   const [fieldErrs, setFieldErrs] = useState<Record<string, string>>({});
 
@@ -62,8 +67,12 @@ export function EditCandidate() {
       const appData = applicant.applicationData || EMPTY_FORM;
       setFormData(appData);
       setAgencyId(applicant.agencyId || '');
+      setLoadedAgencyId(applicant.agencyId || '');
       setTenantId(applicant.tenantId || '');
-      if (applicant.photoUrl) setExistingPhotoUrl(applicant.photoUrl.startsWith('http') ? applicant.photoUrl : `${API_BASE}${applicant.photoUrl}`);
+      // Phase 1.2 (BD-46): the photo is private — fetched with the session.
+      if ((applicant as any).hasPhoto ?? applicant.photoUrl) {
+        getProtectedImageUrl({ kind: 'applicant', id }).then((u) => { if (u) setExistingPhotoUrl(u); });
+      }
     }).catch(() => {
       toast.error(t('applicants.toast.loadFailed'));
     }).finally(() => setLoading(false));
@@ -112,11 +121,10 @@ export function EditCandidate() {
   const uploadPhotoIfNeeded = async () => {
     if (!photoFile || !id) return;
     try {
-      const updated = await applicantsApi.uploadPhoto(id, photoFile);
-      const resolvedUrl = updated.photoUrl?.startsWith('http')
-        ? updated.photoUrl
-        : `${API_BASE}${updated.photoUrl}`;
-      setExistingPhotoUrl(resolvedUrl);
+      await applicantsApi.uploadPhoto(id, photoFile);
+      invalidateProtectedImage({ kind: 'applicant', id });
+      const fresh = await getProtectedImageUrl({ kind: 'applicant', id });
+      if (fresh) setExistingPhotoUrl(fresh);
       setPhotoFile(null);
     } catch (photoErr: any) {
       toast.error(t('applicants.toast.savedButPhotoFailed', { error: photoErr?.message ?? tc('toast.errorGeneric') }));
@@ -257,7 +265,7 @@ export function EditCandidate() {
               <SelectContent>
                 <SelectItem value="none">{t('applicants.addPage.noAgency')}</SelectItem>
                 {agencies
-                  .filter((a) => !isSuperUser() || !tenantId || a.tenantId === tenantId || !a.tenantId)
+                  .filter((a) => (isSuperUser() ? (!!tenantId && a.tenantId === tenantId) : true) || (!!loadedAgencyId && a.id === loadedAgencyId))
                   .map((a) => (
                     <SelectItem key={a.id} value={a.id}>
                       {a.name}{!a.tenantId ? ' — (no tenant)' : ''}

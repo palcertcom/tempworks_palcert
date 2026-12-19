@@ -34,6 +34,7 @@ import { PrismaService } from '../../../src/prisma/prisma.service';
 import { PlatformAdminAccessService } from '../../../src/saas/platform-admin/platform-admin-access.service';
 import { PlatformAdminService } from '../../../src/saas/platform-admin/platform-admin.service';
 import { JwtStrategy } from '../../../src/auth/strategies/jwt.strategy';
+import { harnessAuthConfig } from './harness-auth-config';
 
 autoLoadEnv(__filename);
 
@@ -264,7 +265,7 @@ async function main(): Promise<void> {
       ok: t2IsPa === false, detail: `uTarget2.isPa=${t2IsPa}` });
 
     // 19 — JWT stamp reflects grant / revoke
-    const strategy = new JwtStrategy(prisma, access);
+    const strategy = new JwtStrategy(prisma, access, harnessAuthConfig());
     const jwtT3 = await strategy.validate({ sub: ID.uTarget3 });
     const jwtT2 = await strategy.validate({ sub: ID.uTarget2 });
     out.push({ name: '19. JWT stamp reflects grant/revoke at validate() time',

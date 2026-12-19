@@ -1,0 +1,187 @@
+{
+  "tool": "release-migrate",
+  "version": 1,
+  "command": "install",
+  "startedAt": "2026-12-06T07:10:40.161Z",
+  "steps": [
+    {
+      "step": "ENVIRONMENT",
+      "at": "2026-12-06T07:10:40.161Z",
+      "ok": true,
+      "checks": [
+        {
+          "check": "local-only flag",
+          "ok": true
+        },
+        {
+          "check": "NODE_ENV is not production",
+          "ok": true
+        },
+        {
+          "check": "loopback host",
+          "ok": true,
+          "host": "127.0.0.1"
+        },
+        {
+          "check": "disposable local database name",
+          "ok": true,
+          "database": "tw_local_legacy"
+        }
+      ]
+    },
+    {
+      "step": "RELEASE",
+      "at": "2026-12-06T07:10:40.177Z",
+      "ok": true,
+      "releaseSha": "6fe3a5c50f25966f9df0f2129210add8def42e3e",
+      "manifest": "consistent"
+    },
+    {
+      "step": "LOCK",
+      "at": "2026-12-06T07:10:40.188Z",
+      "ok": true,
+      "lock": "tempworks.release-migrate"
+    },
+    {
+      "step": "BASELINE",
+      "at": "2026-12-06T07:10:40.592Z",
+      "ok": true,
+      "catalogSha256": "7c119e6c9a2584fca2ea1c87e67d2bdf2588b13b69e14b873aa851c337ce7f35",
+      "postconditions": [
+        {
+          "name": "saas_phase249_attendance_locked_period_tenant",
+          "what": "column attendance_locked_periods.\"tenantId\" exists (text)",
+          "ok": true
+        },
+        {
+          "name": "saas_phase249_attendance_locked_period_tenant",
+          "what": "index attendance_locked_periods_tenantId_idx exists",
+          "ok": true
+        },
+        {
+          "name": "saas_phase249_attendance_locked_period_tenant",
+          "what": "no global unique (year, month) without tenant (old attendance_locked_periods_year_month_key absent)",
+          "ok": true
+        },
+        {
+          "name": "saas_phase249_attendance_locked_period_tenant",
+          "what": "unique index attendance_locked_periods_tenant_year_month_key on exactly (\"tenantId\", year, month)",
+          "ok": true
+        },
+        {
+          "name": "saas_phase249_attendance_locked_period_tenant",
+          "what": "partial unique index attendance_locked_periods_global_year_month_uq on (year, month) WHERE \"tenantId\" IS NULL",
+          "ok": true
+        }
+      ],
+      "recordedHistorical": 13,
+      "marker": "tempworks:baseline-verified:a800e19dbcf496a74acc86369b3ca1033c9fe86d4905436215e2ae5a1be574a5"
+    },
+    {
+      "step": "HISTORY",
+      "at": "2026-12-06T07:10:40.600Z",
+      "ok": true,
+      "table": true,
+      "applied": 13,
+      "problems": []
+    },
+    {
+      "step": "APPLY",
+      "at": "2026-12-06T07:10:43.624Z",
+      "ok": true,
+      "results": [
+        {
+          "name": "saas_p7a_1_startup_schema_consolidation",
+          "outcome": "APPLIED_VERIFIED",
+          "lockedTables": 43
+        },
+        {
+          "name": "saas_sec35_attendance_lock_isolation",
+          "outcome": "APPLIED_VERIFIED",
+          "lockedTables": 1
+        },
+        {
+          "name": "saas_tw006_contract_termination_document",
+          "outcome": "APPLIED_VERIFIED",
+          "lockedTables": 1
+        },
+        {
+          "name": "saas_bd32_unified_profile_notes",
+          "outcome": "APPLIED_VERIFIED",
+          "lockedTables": 2
+        },
+        {
+          "name": "saas_tw005_document_procurement",
+          "outcome": "APPLIED_VERIFIED",
+          "lockedTables": 0
+        },
+        {
+          "name": "saas_tw023_document_notification_mute",
+          "outcome": "APPLIED_VERIFIED",
+          "lockedTables": 1
+        },
+        {
+          "name": "saas_tw022_expiry_reminder_intervals",
+          "outcome": "APPLIED_VERIFIED",
+          "lockedTables": 2
+        },
+        {
+          "name": "saas_tw021_notification_delivery_controls",
+          "outcome": "APPLIED_VERIFIED",
+          "lockedTables": 1
+        },
+        {
+          "name": "saas_twp6_1_notification_reliability",
+          "outcome": "APPLIED_VERIFIED",
+          "lockedTables": 0
+        },
+        {
+          "name": "saas_twp6_2_document_requirement_refs",
+          "outcome": "APPLIED_VERIFIED",
+          "lockedTables": 4
+        },
+        {
+          "name": "saas_twp6_3_note_reminders",
+          "outcome": "APPLIED_VERIFIED",
+          "lockedTables": 3
+        },
+        {
+          "name": "saas_twp6_4_appointments",
+          "outcome": "APPLIED_VERIFIED",
+          "lockedTables": 4
+        },
+        {
+          "name": "saas_twp6_5_financial_batches",
+          "outcome": "APPLIED_VERIFIED",
+          "lockedTables": 3
+        }
+      ],
+      "refusal": null,
+      "executorSteps": 42
+    },
+    {
+      "step": "READINESS",
+      "at": "2026-12-06T07:10:43.914Z",
+      "ok": true,
+      "failures": [],
+      "failureCount": 0
+    }
+  ],
+  "outcome": "OK",
+  "pending": [
+    "saas_p7a_1_startup_schema_consolidation",
+    "saas_sec35_attendance_lock_isolation",
+    "saas_tw006_contract_termination_document",
+    "saas_bd32_unified_profile_notes",
+    "saas_tw005_document_procurement",
+    "saas_tw023_document_notification_mute",
+    "saas_tw022_expiry_reminder_intervals",
+    "saas_tw021_notification_delivery_controls",
+    "saas_twp6_1_notification_reliability",
+    "saas_twp6_2_document_requirement_refs",
+    "saas_twp6_3_note_reminders",
+    "saas_twp6_4_appointments",
+    "saas_twp6_5_financial_batches"
+  ],
+  "finishedAt": "2026-12-06T07:10:43.916Z"
+}

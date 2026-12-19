@@ -1,0 +1,49 @@
+{
+ "note": "executor-selftest on PostgreSQL 18.3 (unchanged test, after the contype n fix); on PostgreSQL 16.15: 157 passed, 0 failed",
+ "passed": 150,
+ "failed": 7,
+ "failures": [
+  {
+   "scenario": "C6",
+   "name": "ledger row referenced by a digest item cannot be deleted (23503)",
+   "ok": false,
+   "detail": {}
+  },
+  {
+   "scenario": "C8",
+   "name": "refs: a referenced document type cannot be hard-deleted (23503, RESTRICT)",
+   "ok": false,
+   "detail": {}
+  },
+  {
+   "scenario": "C9",
+   "name": "reminder: the parent note and the assignee cannot be hard-deleted (23503, RESTRICT)",
+   "ok": false,
+   "detail": {}
+  },
+  {
+   "scenario": "C9",
+   "name": "reminder: a reminder with history cannot be hard-deleted (23503, RESTRICT)",
+   "ok": false,
+   "detail": {}
+  },
+  {
+   "scenario": "C10",
+   "name": "appointment: the applicant, the employee and the responsible user cannot be hard-deleted (23503, RESTRICT)",
+   "ok": false,
+   "detail": {}
+  },
+  {
+   "scenario": "C10",
+   "name": "appointment: an appointment with history cannot be hard-deleted (23503, RESTRICT)",
+   "ok": false,
+   "detail": {}
+  },
+  {
+   "scenario": "C11",
+   "name": "financial record: batchId must reference an existing batch (23503); a batch with records cannot be hard-deleted (23503, RESTRICT)",
+   "ok": false,
+   "detail": {}
+  }
+ ]
+}

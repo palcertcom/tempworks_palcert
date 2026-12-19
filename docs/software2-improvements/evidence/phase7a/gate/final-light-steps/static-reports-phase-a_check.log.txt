@@ -1,0 +1,32 @@
+✓ backend: REPORT_SOURCE_PERMISSION map exported
+✓ backend: REPORTS_RUN_MAX_LIMIT exported
+✓ backend: REPORTS_PREVIEW_LIMIT exported
+✓ backend: assertSourcePermitted helper present
+✓ backend: assertColumnsNotEmpty helper present
+✓ backend: clampRunLimit helper present
+✓ backend: previewInline method present
+✓ backend: previewInline gates by source permission
+✓ backend: previewInline uses REPORTS_PREVIEW_LIMIT
+✓ backend: run() gates by source permission
+✓ backend: run() clamps the page limit
+✓ backend: create() rejects zero columns
+✓ backend: update() rejects zero columns
+✓ backend: executeReport() clamps the limit defensively
+✓ backend: getDataSources filters by caller permissions
+✓ backend: POST /reports/preview route gated by reports:read
+✓ backend: POST /reports/:id/run uses reports:read, not reports:create
+✓ backend: PUT /reports/:id carries an explicit @RequirePermission
+✓ backend: stale reports:create gate on run is removed
+✓ backend: PreviewReportDto class exported
+✓ frontend: reportsApi.preview() declared
+✓ frontend: ReportsDashboard calls reportsApi.preview
+✓ frontend: old "preview saves then runs" path is gone
+✓ frontend: Select All handler present
+✓ frontend: Deselect All handler present
+✓ frontend: Select All button uses i18n key
+✓ frontend: Deselect All button uses i18n key
+✓ frontend: preview hint copy uses i18n key
+✓ frontend: handleSave guards against zero columns
+✓ frontend: handlePreview guards against zero columns
+
+All reports-phase-a checks passed.

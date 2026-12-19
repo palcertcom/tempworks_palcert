@@ -37,7 +37,8 @@ export class CreateApplicantDto {
   @ApiPropertyOptional({ example: '1990-01-15' }) @IsOptional() @IsDateString() dateOfBirth?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() countryOfBirth?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() cityOfBirth?: string;
-  @ApiPropertyOptional() @IsOptional() @IsString() photoUrl?: string;
+  // Phase 1.2 (BD-46): photoUrl is server-owned (written only by the photo
+  // upload paths); a client can no longer point it at another stored object.
   @ApiPropertyOptional() @IsOptional() @IsBoolean() hasDrivingLicense?: boolean;
 
   // ── Status & assignment ─────────────────────────────────────────────────────

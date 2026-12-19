@@ -1,7 +1,9 @@
 import {
   Controller, Get, Post, Patch, Delete, Body, Param, UseGuards,
-  UseInterceptors, UploadedFile, BadRequestException, HttpCode, HttpStatus, Request,
+  UseInterceptors, UploadedFile, BadRequestException, HttpCode, HttpStatus, Request, Query, Res,
 } from '@nestjs/common';
+import { Response } from 'express';
+import { sendStoredFile } from '../common/storage/file-response';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryUpload, DOCUMENT_MIME } from '../common/storage/multer.config';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiParam, ApiBody, ApiConsumes } from '@nestjs/swagger';
@@ -83,6 +85,22 @@ export class EmployeeWorkHistoryController {
     @Request() req: any,
   ) {
     return this.service.addAttachment(employeeId, entryId, file, req.user?.id);
+  }
+
+  @Get(':entryId/attachments/:attachmentId/file')
+  @Roles(...READ_ROLES)
+  @RequirePermission('employees:read')
+  @ApiOperation({ summary: 'Stream a work history attachment (authorised, private, not cached)' })
+  async attachmentFile(
+    @Param('employeeId') employeeId: string,
+    @Param('entryId') entryId: string,
+    @Param('attachmentId') attachmentId: string,
+    @Query('download') download: string | undefined,
+    @Res() res: Response,
+    @Request() req: any,
+  ) {
+    const file = await this.service.readAttachmentFile(employeeId, entryId, attachmentId, req.user);
+    sendStoredFile(res, file, download === '1' || download === 'true' ? 'attachment' : 'inline');
   }
 
   @Delete(':entryId/attachments/:attachmentId')

@@ -1,0 +1,15 @@
+✓ backend rules: Passport requires issueDate + expiryDate
+✓ frontend rules: Passport requires issueDate + expiryDate
+✓ documents.service.ts async create(…) enforces required metadata
+✓ documents.service.ts async update(…) enforces required metadata
+✓ DocumentUpload.tsx: enforces per-type required metadata
+✓ EditDocument.tsx: enforces per-type required metadata
+✓ locale en: date-required validation messages present
+✓ locale ar: date-required validation messages present
+✓ locale de: date-required validation messages present
+✓ locale ru: date-required validation messages present
+✓ locale sk: date-required validation messages present
+✓ locale tr: date-required validation messages present
+✓ EmployeeDocumentExplorer.tsx: expiry renders doc.expiryDate via formatDate
+
+All document-metadata checks passed.

@@ -17,7 +17,9 @@
         "allCitizenships": "Tüm Vatandaşlıklar",
         "from": "Başlangıç",
         "to": "Bitiş",
-        "joinedFrom": "İşe başlama"
+        "joinedFrom": "İşe başlama",
+        "allJobCategories": "Tüm iş kategorileri",
+        "noJobCategory": "Kategorisiz"
       },
       "columns": {
         "contact": "İletişim",
@@ -223,7 +225,19 @@
           "nameRequired": "Lütfen bir belge adı girin",
           "uploaded": "Belge başarıyla yüklendi",
           "uploadFailed": "Belge yüklenemedi"
-        }
+        },
+        "viewActive": "Yalnızca etkin",
+        "viewArchived": "Yalnızca arşivlenmiş",
+        "viewAll": "Etkin + arşivlenmiş",
+        "archivedBadge": "Arşivlendi",
+        "archive": "Arşivle",
+        "archiveTitle": "Belge arşivlensin mi?",
+        "archiveBody": "\"{{name}}\" artık geçerli değil olarak işaretlenecek — geçmişte kalır ancak etkin listeden, uyum uyarılarından ve süre sayaçlarından çıkarılır.",
+        "archived": "Belge arşivlendi",
+        "archiveFailed": "Arşivleme başarısız",
+        "unarchive": "Etkin hale geri getir",
+        "unarchived": "Belge yeniden etkin",
+        "unarchiveFailed": "Geri yükleme başarısız"
       },
       "compliance": {
         "title": "Uyumluluk Durumu",
@@ -567,6 +581,13 @@
       "attachFile": "Dosya ekle",
       "edit": "Düzenle",
       "delete": "Sil"
+    },
+    "contracts": {
+      "terminationDocHelp": "Ayrı bir çalışan belgesi olarak kaydedilir (doğrulama bekliyor). Sözleşme kendi orijinal sözleşme belgesini korur.",
+      "contractDocLabel": "Sözleşme belgesi",
+      "terminationDocLabel": "Fesih belgesi",
+      "terminationDocType": "Fesih belgesi türü",
+      "terminationDocTypeAuto": "Yapılandırılmış fesih türü"
     }
   },
   "applicants": {
@@ -694,6 +715,7 @@
       "selectAtLeastOne": "En az bir aday seçin",
       "pickWorkflow": "Bir iş akışı seçin",
       "bulkAppliedCount": "Toplu işlem {{count}} adaya uygulandı",
+      "bulkPartial": "{{ok}} kayda uygulandı, {{failed}} kayıtta başarısız oldu. İlk hata: {{error}}",
       "bulkActionFailed": "Toplu işlem başarısız",
       "done": "Tamam",
       "searchPh": "Ad, e-posta, kimlik no ile ara…",
@@ -852,7 +874,8 @@
         "promoted": "Adaya yükseltildi",
         "promoteFailed": "Yükseltme başarısız",
         "financialSaved": "Finansal profil kaydedildi",
-        "financialFailed": "Finansal profil kaydedilemedi"
+        "financialFailed": "Finansal profil kaydedilemedi",
+        "emergencyRequired": "Lütfen acil durum kişisinin adını ve telefon numarasını girin"
       },
       "confirmDelete": {
         "title": "Başvuranı sil?",
@@ -1187,7 +1210,8 @@
         "converting": "Dönüştürülüyor…",
         "confirmConversion": "Dönüştürmeyi Onayla",
         "cancel": "İptal",
-        "missingAddressBanner": "Dönüştürmeden önce zorunlu adres alanlarını doldurun: {{fields}}."
+        "missingAddressBanner": "Dönüştürmeden önce zorunlu adres alanlarını doldurun: {{fields}}.",
+        "missingEmergencyBanner": "Dönüştürmeden önce bir acil durum kişisi gereklidir: {{fields}}."
       },
       "rejectDocDialog": {
         "title": "Belgeyi Reddet",
@@ -2402,7 +2426,7 @@
       },
       "uploadDocument": "Belge Yükle",
       "clearFilters": "Filtreleri temizle",
-      "searchPh": "Ad, belge numarası, kurumsal ID, düzenleyen ara…",
+      "searchPh": "Sahip adı, belge adı, belge no, iş kimliği, düzenleyen ara…",
       "docIdPh": "Belge ID (örn. DOCC2026…)",
       "docNumPh": "Fiziksel belge numarası",
       "ownerPh": "Sahip adı / ID",
@@ -2472,7 +2496,34 @@
       "viewDocument": "Belgeyi görüntüle",
       "download": "İndir",
       "edit": "Düzenle",
-      "delete": "Sil"
+      "delete": "Sil",
+      "revert": {
+        "action": "Beklemeye geri al",
+        "title": "Belgeyi yeniden incelemeye geri al",
+        "body": "{{name}} için \"{{status}}\" kararı geri alınacak ve belge yeniden incelemeye dönecek. Sahip, dosya ve belge bilgileri değişmez. Tamamlanmış iş akışı adımları geri alınmaz, inceleme için işaretlenir.",
+        "reasonLabel": "Gerekçe",
+        "reasonPh": "Kararın neden geri alındığını açıklayın…",
+        "confirm": "Beklemeye geri al",
+        "reverting": "Geri alınıyor…",
+        "reasonRequired": "Gerekçe zorunludur",
+        "done": "\"{{name}}\" yeniden incelemeye alındı"
+      },
+      "mute": {
+        "action": "Bildirimleri sessize al",
+        "badge": "Bildirimler sessizde",
+        "title": "Bu belgenin bildirimleri sessize alınsın mı?",
+        "body": "\"{{name}}\" için son kullanma hatırlatmaları, sessize alma kaldırılana veya belge yenilenene kadar durur. Belge sayaçlarda, uyum uyarılarında ve raporlarda görünmeye devam eder.",
+        "reasonLabel": "Neden",
+        "reasonPh": "Bu belge için hatırlatmalar neden durdurulmalı?",
+        "confirm": "Sessize al",
+        "muting": "Sessize alınıyor…",
+        "success": "Bu belgenin bildirimleri sessize alındı",
+        "failed": "Bildirim ayarı değiştirilemedi",
+        "unmute": "Bildirimleri sürdür",
+        "unmuteTitle": "Bildirimler sürdürülsün mü?",
+        "unmuteBody": "\"{{name}}\" için son kullanma hatırlatmaları bir sonraki taramadan itibaren sürer.",
+        "unmuteSuccess": "Bildirimler sürdürüldü"
+      }
     },
     "explorer": {
       "title": "Belge Gezgini",
@@ -2609,7 +2660,9 @@
         "pending": "Pending Review"
       },
       "unableToLoad": "Belge yüklenemedi",
-      "owner": "Sahibi"
+      "owner": "Sahibi",
+      "noFile": "Bu belgeye ekli dosya yok.",
+      "fileLoadFailed": "Dosya yüklenemedi."
     },
     "upload": {
       "title": "Belge Yükle",
@@ -2663,11 +2716,26 @@
       "saveChanges": "Save Changes",
       "loadFailed": "Failed to load document",
       "updateSuccess": "Document updated successfully",
-      "updateFailed": "Failed to update document"
+      "updateFailed": "Failed to update document",
+      "previewTitle": "Orijinal belge",
+      "showPreview": "Belge önizlemesini göster",
+      "hidePreview": "Belge önizlemesini gizle"
     },
     "compliancePage": {
       "deleteSuccess": "Belge silindi",
-      "deleteFailed": "Belge silinemedi"
+      "deleteFailed": "Belge silinemedi",
+      "viewActive": "Yalnızca etkin",
+      "viewArchived": "Yalnızca arşivlenmiş",
+      "viewAll": "Etkin + arşivlenmiş",
+      "archivedBadge": "Arşivlendi",
+      "archive": "Arşivle",
+      "archiveTitle": "Belge arşivlensin mi?",
+      "archiveBody": "\"{{name}}\" artık geçerli değil olarak işaretlenecek — geçmişte kalır ancak etkin listeden, uyum uyarılarından ve süre sayaçlarından çıkarılır.",
+      "archiveSuccess": "Belge arşivlendi",
+      "archiveFailed": "Arşivleme başarısız",
+      "unarchive": "Etkin hale geri getir",
+      "unarchiveSuccess": "Belge yeniden etkin",
+      "unarchiveFailed": "Geri yükleme başarısız"
     },
     "list": {
       "cols": {
@@ -2684,6 +2752,22 @@
         "issueDate": "Veriliş Tarihi",
         "entityType": "Varlık Türü"
       }
+    },
+    "archiveView": {
+      "label": "Arşiv görünümü",
+      "viewActive": "Yalnızca etkin",
+      "viewArchived": "Yalnızca arşivlenmiş",
+      "viewAll": "Etkin + arşivlenmiş",
+      "archivedBadge": "Arşivlendi",
+      "archive": "Arşivle",
+      "archiveHint": "Arşivle (artık geçerli değil)",
+      "archiveTitle": "Belge arşivlensin mi?",
+      "archiveBody": "\"{{name}}\" artık geçerli değil olarak işaretlenecek — geçmişte kalır ancak etkin listeden, uyum uyarılarından ve süre sayaçlarından çıkarılır.",
+      "archived": "Belge arşivlendi",
+      "archiveFailed": "Arşivleme başarısız",
+      "unarchive": "Etkin hale geri getir",
+      "unarchived": "Belge yeniden etkin",
+      "unarchiveFailed": "Geri yükleme başarısız"
     }
   },
   "compliance": {
@@ -2895,7 +2979,18 @@
       "workflowSettings": "Workflow Settings",
       "candidateIdPlaceholder": "Paste candidate UUID...",
       "notesPlaceholder": "e.g. Referred by agency...",
-      "noteWritePlaceholder": "Write a note..."
+      "noteWritePlaceholder": "Write a note...",
+      "candidatesTitle": "Bu iş akışındaki adaylar",
+      "colCandidate": "Aday",
+      "colStage": "Mevcut aşama",
+      "colDocuments": "Zorunlu belgeler",
+      "colLatestNotes": "Son notlar",
+      "colActions": "İşlemler",
+      "requiresApproval": "Onay gerektirir",
+      "approvalOnStagePage": "Aşama sayfasında onaylayın",
+      "completeStage": "Aşamayı tamamla",
+      "completing": "Tamamlanıyor…",
+      "completeBlockedDocs": "Önce tüm zorunlu belgeler doğrulanmalıdır"
     },
     "stage": {
       "title": "Aşama",
@@ -3069,7 +3164,11 @@
       "loadAccessFailed": "Failed to load access list",
       "grantFailed": "Failed to grant access",
       "revokeFailed": "Failed to revoke access",
-      "submitApprovalFailed": "Failed to submit approval"
+      "submitApprovalFailed": "Failed to submit approval",
+      "completeStageFailed": "Aşama tamamlanamadı.",
+      "addNoteFailed": "Not kaydedilemedi.",
+      "procurementFailed": "Temin durumu kaydedilemedi.",
+      "advanceFailed": "Aday seçilen aşamaya taşınamadı."
     },
     "toast": {
       "duplicated": "Created \"{{name}}\"",
@@ -3083,6 +3182,58 @@
       "revokeTitle": "Revoke access?",
       "revokeBody": "{{name}} will no longer be able to use \"{{workflow}}\".",
       "revokeConfirm": "Revoke"
+    },
+    "requirements": {
+      "title": "Zorunlu belgeler",
+      "none": "Zorunlu belge yok",
+      "countSatisfied": "{{satisfied}}/{{total}} doğrulandı",
+      "state": {
+        "SATISFIED": "Doğrulandı",
+        "IN_REVIEW": "İncelemede",
+        "MISSING_NONE": "Eksik",
+        "MISSING_REJECTED": "Reddedildi",
+        "MISSING_EXPIRED": "Süresi doldu",
+        "MISSING_UNRESOLVED": "Bilinmeyen belge türü",
+        "MISSING_TYPE_DELETED": "Belge türü silindi",
+        "MISSING_TYPE_MISSING": "Belge türü bulunamadı",
+        "MISSING_AMBIGUOUS": "Belirsiz belge türü",
+        "MISSING_INVALID_CONFIGURATION": "Geçersiz yapılandırma",
+        "MISSING_SOURCE_MISSING": "Gereksinim kaynağı bulunamadı",
+        "MISSING_SOURCE_TENANT_CONFLICT": "Gereksinim kaynağı başka bir şirkete ait"
+      },
+      "source": {
+        "STAGE": "Aşama: {{label}}",
+        "STAGE_TEMPLATE": "Aşama şablonu: {{label}}",
+        "JOB_TYPE": "İş türü: {{label}}",
+        "JOB_AD": "İş ilanı: {{label}}"
+      },
+      "procurement": "Temin",
+      "procurementNone": "Takip edilmiyor",
+      "procurementHint": "Temin yalnızca bilgi amaçlı takip edilir. Hiçbir belgeyi doğrulamaz ve hiçbir gereksinimi karşılamaz.",
+      "procurementSaved": "Temin durumu kaydedildi",
+      "procurementStatus": {
+        "REQUESTED": "Talep edildi",
+        "APPLIED": "Başvuruldu",
+        "IN_PROGRESS": "Devam ediyor",
+        "RECEIVED": "Alındı (doğrulanmadı)",
+        "CANCELLED": "İptal edildi"
+      }
+    },
+    "notes": {
+      "unknownAuthor": "Bilinmeyen yazar",
+      "stage": "Aşama: {{stage}}",
+      "profileNote": "Profil notu",
+      "private": "Özel",
+      "allTitle": "Tüm notlar — {{name}}",
+      "loadFailed": "Notlar yüklenemedi.",
+      "loading": "Notlar yükleniyor…",
+      "empty": "Henüz not yok",
+      "viewAll": "Tümünü gör ({{count}})"
+    },
+    "orphan": {
+      "deletedCandidate": "Silinmiş aday (geçmiş kayıt)",
+      "deletedEmployee": "Silinmiş çalışan (geçmiş kayıt)",
+      "readOnly": "Geçmiş kayıt — salt okunur"
     }
   },
   "vehicles": {
@@ -3809,6 +3960,38 @@
       "confirm": "{{month}} ayındaki {{name}} için tüm devam kayıtlarını sil. Geri alınamaz.",
       "success": "{{month}} ayında {{count}} kayıt sıfırlandı",
       "failed": "Sıfırlama başarısız"
+    },
+    "lock": {
+      "thisEmployee": "bu çalışan",
+      "titleLock": "Dönemi kilitle — {{period}}",
+      "titleUnlock": "Dönem kilidini aç — {{period}}",
+      "employeeOnly": "Bu dönem yalnızca {{name}} için kilitli.",
+      "conflictNotice": "Bu kilit başka bir kuruluş altında kaydedildi ve burada kaldırılamaz. Bu çalışanın devam kayıtlarını korumaya devam eder. Bir platform yöneticisine başvurun.",
+      "unlockHelp": "Kilidi açmak bu ayın devam kayıtlarının yeniden düzenlenmesine izin verir. Yalnızca dönem kapatıldıktan sonra bordro verilerini düzeltmeniz gerektiğinde kullanın.",
+      "lockHelp": "Kilitleme, bu çalışanın bu aya ait devam kayıtlarına ekleme, düzenleme veya silme yapılmasını engeller. Bordro kesinleştikten sonra kullanın.",
+      "tenantWideNotice": "Kuruluş genelindeki kilit, bu kuruluşun tüm çalışanlarının o aydaki devam kayıtlarında değişikliği engeller.",
+      "badgeTenant": "Kilitli (tüm kuruluş)",
+      "tenantWideActive": "Bu dönem kuruluşun tüm çalışanları için kilitli. Kilidi açmak dönemi hepsi için yeniden açar.",
+      "tenantWideOption": "Bunun yerine kuruluş genelinde kilit kaydet",
+      "tenantWideOptionHint": "Yalnızca {{name}} için {{period}} dönemini kilitlemek üzere işaretlemeyin.",
+      "reason": "Neden (isteğe bağlı)",
+      "reasonPlaceholder": "Ayın bordrosu kesinleşti",
+      "cancel": "İptal",
+      "lockButton": "Dönemi kilitle",
+      "unlockButton": "Kilidi aç",
+      "lockAction": "Dönemi kilitle",
+      "unlockAction": "Dönem kilidini aç",
+      "badgeEmployee": "Kilitli (bu çalışan)",
+      "badgeReadOnly": "Kilitli (salt okunur)",
+      "bannerTitle": "Dönem kilitli.",
+      "bannerBody": "{{period}} için devam düzenlemeleri devre dışı.",
+      "bannerUnlockHint": "Yeniden açmak için \"Dönem kilidini aç\" düğmesini kullanın.",
+      "bannerReadOnlyHint": "Bu kilidi yalnızca bir platform yöneticisi kaldırabilir.",
+      "toastLocked": "{{name}} için dönem kilitlendi — {{period}}",
+      "toastTenantWideLocked": "Kuruluş genelinde kilit kaydedildi — {{period}}",
+      "toastUnlocked": "{{name}} için dönem kilidi açıldı — {{period}}",
+      "failedLock": "Kilitleme başarısız",
+      "failedUnlock": "Kilit açma başarısız"
     }
   },
   "reports": {
@@ -3875,6 +4058,12 @@
       "ownedByMe": "Bana ait",
       "sharedWithMe": "Benimle paylaşıldı",
       "publicInTenant": "Kiracıda herkese açık"
+    },
+    "historicalOrphans": {
+      "title": "Geçmiş sahipsiz kayıtlar (ayrı gösterilir)",
+      "detail": "{{count}} devam kaydı, {{hours}} çalışma saati, artık mevcut olmayan çalışanlara ait.",
+      "explanation": "Bu geçmiş kayıtlar değiştirilmeden saklanır. Hiçbir çalışana atanmadıkları için yukarıdaki satır ve toplamlara dahil edilmez ve bordroda asla kullanılmaz.",
+      "withoutTenant": "Bunlardan {{count}} tanesi hiçbir kuruluşa ait değildir ve yalnızca platform yöneticileri tarafından görülebilir."
     }
   },
   "notifications": {
@@ -5077,6 +5266,64 @@
       "saving": "Saving…",
       "loading": "Loading…",
       "empty": "No maintenance types defined yet. Create one above."
+    },
+    "directZip": {
+      "saved": "ZIP indirmesi tamamlandı. Dosyayı cihazınızda saklayın.",
+      "download": "Yedek ZIP'i indir",
+      "info": "database.sql dosyasını bir ZIP içinde veya yüklenen dosyaları ayrı bir ZIP olarak indirin. Arşiv doğrudan cihazınıza aktarılır ve sunucuda saklanmaz. İndirme tamamlanana kadar bu sayfayı açık tutun. İndirme işlemleri aşağıda kaydedilir; arşivler cihazınızda kalır.",
+      "scope": "Dosya ZIP'i, hizmet veren örneğin güncel Spaces nesnelerini ve yüklemelerini içerir. Eksik dosyaları veya yalnızca başka bir örnekte bulunan dosyaları kurtaramaz. Veritabanı SQL'i, küme rolleri ve erişim izinleri olmadan şema ve verileri içerir. İndirilen arşivleri güvenli bir yerde saklayın.",
+      "legacy": "Aşağıdaki geçmiş ve geri yükleme denetimleri yalnızca sunucuda saklanan eski yedekler için geçerlidir.",
+      "description": "Cihazınıza kaydedilecek bir yedek seçin. Sunucuda hiçbir arşiv tutulmaz.",
+      "database": "Veritabanı — ZIP içinde database.sql",
+      "files": "Yüklenen dosyalar — tek ZIP",
+      "downloading": "İndiriliyor…",
+      "historyTitle": "Doğrudan ZIP indirme geçmişi",
+      "historyNote": "Son 50 işlem. Gönderildi, sunucunun gönderimi tamamladığı anlamına gelir; dosyanın cihaza kaydedilmesi doğrulanmaz. Burada hiçbir arşiv saklanmaz.",
+      "refresh": "Geçmişi yenile",
+      "historyError": "İndirme geçmişi yüklenemedi. Yenilemeyi deneyin.",
+      "when": "Başlangıç",
+      "who": "Oluşturan",
+      "type": "Yedek türü",
+      "result": "Sonuç",
+      "size": "Oluşturulan ZIP baytı",
+      "emptyHistory": "Henüz kaydedilmiş doğrudan indirme yok.",
+      "stateSTARTED": "Başlatıldı — sonuç bekleniyor",
+      "stateSTREAMED": "Sunucu tarafından gönderildi",
+      "stateFAILED": "Başarısız",
+      "stateCANCELLED": "Bağlantı kapandı / iptal edildi",
+      "stateUNKNOWN": "Sonuç bilinmiyor (kesintiye uğradı)",
+      "phasechoosing": "ZIP'in kaydedileceği yeri seçin…",
+      "phasepreparing": "Yedek hazırlanıyor — veri bekleniyor…",
+      "phasereceiving": "ZIP alınıyor ve kaydediliyor…",
+      "phasesaving": "Yerel indirme hazırlanıyor…",
+      "progressDetail": "{{size}} MiB alındı · {{seconds}} saniye geçti",
+      "noPercent": "Son ZIP boyutu henüz bilinmediğinden yüzde gösterilemiyor. Bu sayfayı açık tutun.",
+      "pageTitle": "Yedek indirmeleri",
+      "pageSubtitle": "Veritabanını ve yüklenen dosyaları ZIP arşivleri olarak indirin ve indirme etkinliğini inceleyin."
+    },
+    "reminderDays": {
+      "globalTitle": "Son kullanma hatırlatma aralıkları (tüm belge türleri)",
+      "globalHelp": "Son kullanma tarihinden kaç gün önce hatırlatma gönderileceği. Bir belge türü bu listeyi geçersiz kılabilir. Yalnızca ulaşılan en yakın aralık hatırlatma gönderir.",
+      "current": "Geçerli: {{days}} gün",
+      "sourceGlobal": "bir platform yöneticisi tarafından ayarlandı",
+      "sourceBuiltin": "yerleşik varsayılan",
+      "label": "Son kullanma tarihinden önceki günler",
+      "save": "Kaydet",
+      "reset": "Varsayılana sıfırla",
+      "saved": "Hatırlatma aralıkları kaydedildi",
+      "saveFailed": "Hatırlatma aralıkları kaydedilemedi",
+      "platformOnly": "Bu değerleri yalnızca bir platform yöneticisi değiştirebilir.",
+      "typeLabel": "Bu tür için hatırlatma aralıkları (son kullanma tarihinden önceki günler)",
+      "typePlaceholder": "Boş = genel aralıkları kullan",
+      "typeHelp": "1 ile 365 arasında, virgülle ayrılmış en fazla 6 farklı sayı, ör. 90, 30, 7.",
+      "error": {
+        "TOO_MANY": "En fazla 6 aralık.",
+        "NOT_AN_INTEGER": "Yalnızca tam sayı kullanın.",
+        "OUT_OF_RANGE": "Her aralık 1 ile 365 gün arasında olmalıdır.",
+        "DUPLICATE": "Her aralık yalnızca bir kez yer alabilir.",
+        "EMPTY": "En az bir aralık girin.",
+        "NOT_A_LIST": "Aralıkları sayı listesi olarak girin."
+      }
     }
   },
   "profile": {
@@ -5170,7 +5417,10 @@
         "Spanish": "Spanish (Español)",
         "Italian": "Italian (Italiano)",
         "Romanian": "Romanian (Română)",
-        "Ukrainian": "Ukrainian (Українська)"
+        "Ukrainian": "Ukrainian (Українська)",
+        "Slovak": "Slovak (Slovenčina)",
+        "Russian": "Russian (Русский)",
+        "Turkish": "Turkish (Türkçe)"
       },
       "timezones": {
         "UTC": "UTC (Coordinated Universal Time)",
@@ -5454,6 +5704,65 @@
         "payrollRef": "Bordro Ref.",
         "createdAt": "Oluşturuldu"
       }
+    },
+    "bulk": {
+      "button": "Toplu finansal işlem",
+      "selectFirst": "Önce listeden çalışanları seçin",
+      "tenantScopeRequired": "Toplu işlemleri kullanmak için kuruluş filtresinde yalnızca mevcut kuruluşunuzu gösterin",
+      "title": "Toplu finansal işlem",
+      "formDescription": "Seçilen {{n}} çalışanın her biri için aynı tür, tarih, tutar ve para biriminde bir işlem. Önizlemeyi onaylamadan hiçbir şey kaydedilmez.",
+      "payrollScope": "Her çalışan işlemi bordroya yansır ve kilitli bordro dönemlerine göre kontrol edilir. Çalışan primleri toplu işlemlere dahil değildir.",
+      "previewDescription": "Sunucunun hesapladığı önizlemeyi kontrol edin. Tüm toplu işlem ya birlikte kaydedilir ya da hiç kaydedilmez.",
+      "doneDescription": "Toplu işlem kaydedildi.",
+      "fields": {
+        "transactionType": "İşlem türü",
+        "selectType": "Bir tür seçin",
+        "transactionDate": "İşlem tarihi",
+        "currency": "Para birimi",
+        "amount": "Çalışan başına tutar",
+        "amountHelp": "Örneğin 125.50 (en fazla iki ondalık basamak).",
+        "description": "Açıklama (isteğe bağlı)"
+      },
+      "preview": {
+        "tenant": "Kuruluş",
+        "amountPerEmployee": "Çalışan başına tutar",
+        "employees": "Çalışanlar",
+        "eligibleOf": "{{n}} çalışandan {{eligible}} uygun",
+        "total": "Toplam tutar",
+        "lockedTitle": "Kilitli bordro dönemleri bu toplu işlemi engelliyor",
+        "lockTenant": "Kuruluş bordrosu {{period}} için kilitli",
+        "lockEmployee": "Çalışan bordrosu {{period}} için kilitli",
+        "affected": "etkilenen çalışan: {{n}}",
+        "allOrNothing": "Toplu işlem ya tamamen ya hiç uygulanır: etkilenen çalışanları seçimden çıkarın veya dönemin kilidinin açılmasını isteyin.",
+        "employee": "Çalışan",
+        "amount": "Tutar",
+        "state": "Durum",
+        "eligible": "Uygun",
+        "notEligible": "Uygun değil"
+      },
+      "result": {
+        "committed": "Tek bir toplu işlemde {{n}} finansal kayıt oluşturuldu.",
+        "replayed": "Bu toplu işlem zaten kaydedilmişti; ek kayıt oluşturulmadı.",
+        "batchId": "Toplu işlem kimliği",
+        "records": "Kayıtlar"
+      },
+      "actions": {
+        "cancel": "İptal",
+        "preview": "Önizle",
+        "back": "Geri",
+        "refresh": "Önizlemeyi yenile",
+        "confirm": "{{n}} çalışan için onayla",
+        "close": "Kapat"
+      },
+      "errors": {
+        "noSelection": "En az bir çalışan seçin.",
+        "typeRequired": "Bir işlem türü seçin.",
+        "dateRequired": "İşlem tarihini girin.",
+        "amountInvalid": "En fazla iki ondalık basamaklı, sıfırdan büyük bir tutar girin; örneğin 125.50.",
+        "currencyRequired": "Bir para birimi seçin.",
+        "previewFailed": "Önizleme hesaplanamadı.",
+        "confirmFailed": "Toplu işlem kaydedilmedi."
+      }
     }
   },
   "tenants": {
@@ -5549,7 +5858,15 @@
     "toastArchived": "Kiracı arşivlendi",
     "toastActivated": "Kiracı etkinleştirildi",
     "toastRestored": "Kiracı geri yüklendi",
-    "toastDeleted": "Kiracı silindi"
+    "toastDeleted": "Kiracı silindi",
+    "members": {
+      "cols": {
+        "tenantRole": "Bu kiracıdaki rol"
+      },
+      "homeRole": "Ana rol: {{role}}",
+      "noTenantRole": "Rol yok (yalnızca erişim)",
+      "toastRoleSet": "Kiracı rolü güncellendi"
+    }
   },
   "tenantFilter": {
     "tenant": "Kiracı",
@@ -5562,5 +5879,291 @@
   },
   "topbar": {
     "settings": "Ayarlar"
+  },
+  "profileNotes": {
+    "private": "Özel",
+    "privateToggle": "Özel not",
+    "privateHint": "Yalnızca size ve sahip kuruluşun yöneticilerine görünür.",
+    "stageSource": "İş akışı aşaması: {{stage}}",
+    "stageSourceUnnamed": "İş akışı aşaması",
+    "fromCandidate": "Aday profilinden",
+    "fromEmployee": "Çalışan profilinden",
+    "legacyReadOnly": "Geçmiş iş akışı notu — burada silinebilir ancak düzenlenemez."
+  },
+  "requirementRefs": {
+    "unresolvedTitle": "Eşleştirilemeyen yapılandırılmış belgeler: {{count}}",
+    "unresolvedHelp": "Bu girişler tam olarak tek bir etkin belge türünü göstermediğinden ilgili adım engelli kalır. Aşağıdan belge türlerini seçin; kaydettiğinizde bu girişler seçiminizle değiştirilir.",
+    "kind": {
+      "UNRESOLVED": "eşleşen belge türü yok",
+      "AMBIGUOUS": "birden fazla belge türüyle eşleşiyor",
+      "TYPE_DELETED": "belge türü silinmiş",
+      "MALFORMED": "okunamayan yapılandırma"
+    },
+    "noDocumentTypes": "Henüz yapılandırılmış belge türü yok.",
+    "inactive": "etkin değil"
+  },
+  "noteReminders": {
+    "title": "Hatırlatıcılar",
+    "add": "Hatırlatıcı ekle",
+    "addTitle": "Hatırlatıcı ekle",
+    "editTitle": "Hatırlatıcıyı yeniden planla veya yeniden ata",
+    "assignee": "Sorumlu kişi",
+    "assigneePlaceholder": "Bir kullanıcı seçin",
+    "noAssignees": "Bu notu görebilen ve atanabilecek bir kullanıcı yok.",
+    "date": "Tarih",
+    "time": "Saat",
+    "timeZoneHint": "Tarih ve saat {{zone}} saatine göredir. Hatırlatıcı, sorumlu kişiye bir kez, bildirim ayarlarına göre uygulama içinde ve e-postayla gönderilir. Not metni eklenmez.",
+    "ambiguousHint": "Saatler geri alındığı için bu saat o gün iki kez yaşanır. Hangisini kastettiğinizi seçip yeniden kaydedin.",
+    "ambiguousPlaceholder": "Zamanı seçin",
+    "earlier": "İlk kez (yaz saati)",
+    "later": "İkinci kez (standart saat)",
+    "save": "Kaydet",
+    "close": "Kapat",
+    "complete": "Tamamla",
+    "reschedule": "Değiştir",
+    "cancelReminder": "Hatırlatıcıyı iptal et",
+    "cancelTitle": "Hatırlatıcıyı iptal et",
+    "cancelReason": "Neden (isteğe bağlı)",
+    "keep": "Hatırlatıcıyı koru",
+    "history": "Geçmiş",
+    "historyTitle": "Hatırlatıcı geçmişi",
+    "historyEmpty": "Kayıtlı geçmiş yok.",
+    "status": {
+      "SCHEDULED": "Planlandı",
+      "COMPLETED": "Tamamlandı",
+      "CANCELLED": "İptal edildi"
+    },
+    "overdue": "Gecikmiş",
+    "delivered": "Gönderildi",
+    "suppressed": "Gönderilmedi: {{reason}}",
+    "suppressedReason": {
+      "NOTE_DELETED": "not silindi",
+      "OWNER_UNAVAILABLE": "profil artık kullanılamıyor",
+      "NOTE_TENANT_CONFLICT": "notun kuruluşu tutarsız",
+      "ASSIGNEE_INACTIVE": "sorumlu kişi artık aktif değil",
+      "ASSIGNEE_NOT_AUTHORIZED": "sorumlu kişinin artık bu profile erişimi yok",
+      "ASSIGNEE_NO_NOTE_ACCESS": "sorumlu kişi artık bu notu göremiyor"
+    },
+    "at": "{{date}} {{time}} ({{zone}})",
+    "assignedTo": "Atanan: {{name}}",
+    "action": {
+      "CREATED": "Oluşturuldu",
+      "RESCHEDULED": "Yeniden planlandı",
+      "REASSIGNED": "Yeniden atandı",
+      "COMPLETED": "Tamamlandı",
+      "CANCELLED": "İptal edildi",
+      "DISPATCHED": "Gönderildi",
+      "SUPPRESSED": "Gönderilmedi"
+    },
+    "systemActor": "Sistem",
+    "created": "Hatırlatıcı eklendi",
+    "updated": "Hatırlatıcı güncellendi",
+    "completed": "Hatırlatıcı tamamlandı",
+    "cancelled": "Hatırlatıcı iptal edildi",
+    "required": "Sorumlu kişi, tarih ve saat seçin.",
+    "loadFailed": "Hatırlatıcılar yüklenemedi."
+  },
+  "appointments": {
+    "tab": "Randevular",
+    "title": "Randevular",
+    "listTitle": "Randevular",
+    "listSubtitle": "Kuruluşunuzdaki aday, başvuru sahibi ve çalışanların randevuları. Randevuları kişinin profilinden ekleyin.",
+    "add": "Randevu ekle",
+    "addTitle": "Yeni randevu",
+    "editTitle": "Randevuyu düzenle",
+    "edit": "Düzenle",
+    "type": "Tür",
+    "typePlaceholder": "Tür seçin",
+    "typeDetail": "Ayrıntılar (isteğe bağlı)",
+    "date": "Tarih",
+    "time": "Saat",
+    "timeZoneHint": "Saatler {{zone}} saatine göredir.",
+    "location": "Yer",
+    "notes": "Notlar",
+    "responsible": "Sorumlu kullanıcı",
+    "responsiblePlaceholder": "Bir kullanıcı seçin",
+    "responsibleIs": "Sorumlu: {{name}}",
+    "noResponsible": "Bu kuruluşta bu kişiden sorumlu olabilecek kullanıcı yok.",
+    "reminder": "Sorumlu kullanıcı için hatırlatma",
+    "reminderDate": "Hatırlatma tarihi",
+    "reminderTime": "Hatırlatma saati",
+    "reminderHint": "Kullanıcının bildirim ayarlarına göre bu saatte veya sonrasında bir kez gönderilir. Yalnızca randevunun tarihi ve saati yer alır.",
+    "reminderRequired": "Hatırlatma tarihini ve saatini girin ya da hatırlatmayı kapatın.",
+    "reminderChanged": "hatırlatma değişti",
+    "reminderState": {
+      "PENDING": "bekliyor",
+      "SENT": "gönderildi",
+      "SUPPRESSED": "gönderilmedi",
+      "NOT_SENT": "gönderilmedi"
+    },
+    "suppressedReason": {
+      "OWNER_UNAVAILABLE": "kişi artık mevcut değil",
+      "TENANT_CONFLICT": "kuruluş çakışması",
+      "RESPONSIBLE_INACTIVE": "sorumlu kullanıcı aktif değil",
+      "RESPONSIBLE_NOT_AUTHORIZED": "sorumlu kullanıcının artık erişimi yok"
+    },
+    "ambiguousHint": "Bu saat o gün iki kez yaşanır (saatler geri alınır). Hangisini kastediyorsunuz?",
+    "ambiguousPlaceholder": "Hangisi olduğunu seçin",
+    "earlier": "İlk kez (yaz saati)",
+    "later": "İkinci kez (standart saat)",
+    "save": "Kaydet",
+    "close": "Kapat",
+    "required": "Türü, tarihi, saati ve sorumlu kullanıcıyı seçin.",
+    "created": "Randevu eklendi.",
+    "updated": "Randevu güncellendi.",
+    "completed": "Randevu tamamlandı.",
+    "cancelled": "Randevu iptal edildi.",
+    "loadFailed": "Randevular yüklenemedi.",
+    "saveFailed": "Randevu kaydedilemedi.",
+    "notPermitted": "Randevulara erişiminiz yok.",
+    "empty": "Henüz randevu yok.",
+    "none": "Filtrelere uyan randevu yok.",
+    "overdue": "Geçmiş",
+    "fromCandidate": "Aday aşamasından",
+    "complete": "Tamamla",
+    "cancelAppointment": "Randevuyu iptal et",
+    "cancelTitle": "Bu randevu iptal edilsin mi?",
+    "cancelHint": "Randevu ve geçmişi korunur; bekleyen hatırlatma gönderilmez.",
+    "cancelReason": "Neden (isteğe bağlı)",
+    "cancelledBecause": "İptal edildi: {{reason}}",
+    "keep": "Koru",
+    "history": "Geçmiş",
+    "historyTitle": "Randevu geçmişi",
+    "historyEmpty": "Henüz geçmiş yok.",
+    "systemActor": "Sistem",
+    "visaSection": "Vize randevu tarihleri",
+    "fromVisaRecord": "Vize kaydından (salt okunur)",
+    "types": {
+      "MEDICAL_EXAMINATION": "Sağlık muayenesi",
+      "POLICE_REGISTRATION": "Polis / ikamet kaydı",
+      "VISA_APPOINTMENT": "Vize randevusu",
+      "EMBASSY": "Büyükelçilik",
+      "INTERVIEW": "Mülakat",
+      "TRAINING": "Eğitim",
+      "DOCUMENT_SUBMISSION": "Belge teslimi",
+      "OTHER": "Diğer"
+    },
+    "status": {
+      "SCHEDULED": "Planlandı",
+      "COMPLETED": "Tamamlandı",
+      "CANCELLED": "İptal edildi"
+    },
+    "ownerType": {
+      "APPLICANT": "Aday / başvuru sahibi",
+      "EMPLOYEE": "Çalışan"
+    },
+    "action": {
+      "CREATED": "Oluşturuldu",
+      "UPDATED": "Güncellendi",
+      "RESCHEDULED": "Yeniden planlandı",
+      "REASSIGNED": "Sorumlu kullanıcı değişti",
+      "COMPLETED": "Tamamlandı",
+      "CANCELLED": "İptal edildi",
+      "CONVERTED": "Çalışan profiline taşındı",
+      "REMINDER_DISPATCHED": "Hatırlatma gönderildi",
+      "REMINDER_SUPPRESSED": "Hatırlatma gönderilmedi"
+    },
+    "field": {
+      "type": "tür",
+      "typeDetail": "ayrıntılar",
+      "location": "yer",
+      "notes": "notlar"
+    },
+    "filters": {
+      "person": "Kişi",
+      "personPlaceholder": "Ada göre ara",
+      "personType": "Kişi türü",
+      "type": "Tür",
+      "status": "Durum",
+      "responsible": "Sorumlu kullanıcı",
+      "from": "Başlangıç",
+      "to": "Bitiş",
+      "all": "Tümü",
+      "clear": "Filtreleri temizle"
+    },
+    "col": {
+      "when": "Tarih ve saat",
+      "person": "Kişi",
+      "type": "Tür",
+      "location": "Yer",
+      "responsible": "Sorumlu",
+      "status": "Durum",
+      "reminder": "Hatırlatma",
+      "actions": "İşlemler"
+    },
+    "totalCount": "Toplam: {{count}}",
+    "pageOf": "Sayfa {{page}} / {{pages}}",
+    "prev": "Önceki sayfa",
+    "next": "Sonraki sayfa"
+  },
+  "platformFinancialReview": {
+    "title": "Platform finansal incelemesi",
+    "subtitle": "Tüm kiracılardaki silinmemiş her finansal kaydın, saklanan ve türetilen kiracı sahipliğiyle salt okunur incelemesi.",
+    "platformWide": "Platform genelinde · salt okunur",
+    "denied": {
+      "title": "Kullanılamıyor",
+      "body": "Bu inceleme yalnızca finansal okuma iznine sahip platform operatörlerine açıktır."
+    },
+    "filters": {
+      "classification": "Sahiplik durumu",
+      "allActive": "Tüm etkin kayıtlar",
+      "tenant": "Kiracı",
+      "allTenants": "Tüm kiracılar",
+      "reset": "Tüm etkin kayıtlara dön",
+      "tenantSemantics": "Kiracı filtresi, saklanan kiracısı veya türetilen sahip kiracısı o kiracı olan kayıtları gösterir. Çakışan kayıtlar her iki kiracı altında görünür ve hiçbir kiracının toplamına dahil edilmez."
+    },
+    "classes": {
+      "MATCHING": "Eşleşen",
+      "INFERRED": "Damgasızdan çıkarılan",
+      "CONFLICT": "Çakışma",
+      "UNRESOLVED": "Çözümsüz"
+    },
+    "scope": {
+      "title": "Kapsam",
+      "platform": "Tüm kiracılar",
+      "tenant": "Kiracı: {{tenant}}",
+      "allClasses": "tüm sahiplik durumları",
+      "oneClass": "yalnızca: {{cls}}"
+    },
+    "counts": {
+      "scopeTotal_one": "Kapsamda {{count}} etkin kayıt",
+      "scopeTotal_other": "Kapsamda {{count}} etkin kayıt",
+      "conflictNote": "Her kayıt bir kez listelenir. Çakışan ve çözümsüz kayıtlar ayrı gösterilir ve tüm kiracı rakamlarının dışında tutulur."
+    },
+    "totals": {
+      "title": "Para birimine göre toplamlar (tüm filtrelenmiş küme)",
+      "bucket": "Grup",
+      "records": "Kayıtlar",
+      "note": "Toplamlar kesindir ve yalnızca bu sayfayı değil, filtrelenmiş kümenin tüm kayıtlarını kapsar. Para birimleri asla toplanmaz.",
+      "buckets": {
+        "attributed": "Bir kiracıya atanmış",
+        "conflict": "Çakışma (atanmamış)",
+        "unresolved": "Çözümsüz (atanmamış)"
+      }
+    },
+    "cols": {
+      "reference": "Referans",
+      "date": "Tarih",
+      "status": "Durum",
+      "currency": "Para birimi",
+      "disbursed": "Şirket tarafından ödenen",
+      "paid": "Çalışan/ajans tarafından ödenen",
+      "deducted": "Kesilen",
+      "storedTenant": "Saklanan kiracı",
+      "derivedTenant": "Türetilen sahip kiracı",
+      "classification": "Sahiplik durumu"
+    },
+    "loading": "Yükleniyor…",
+    "empty": "Bu filtrelerle eşleşen kayıt yok.",
+    "unknownTenant": "Bilinmeyen kiracı",
+    "notStamped": "Damgasız",
+    "notDerivable": "Türetilemiyor",
+    "ownerInconsistent": "Sahip tutarsız",
+    "parentSoftDeleted": "Sahip kaydı silinmiş (korundu)",
+    "pager": {
+      "summary": "Sayfa {{page}} / {{pages}} · {{total}} kayıt",
+      "previous": "Önceki",
+      "next": "Sonraki"
+    }
   }
 }

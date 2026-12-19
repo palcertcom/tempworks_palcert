@@ -5,7 +5,8 @@
  * Verifies that every permission string referenced in the frontend
  * (Sidebar permission fields, usePermissions canView/canEdit/...) and
  * backend (@RequirePermission decorators) is present in the canonical
- * seed at backend/prisma/seed.ts. Catches:
+ * permission catalog at backend/prisma/permissions/permission-catalog.json
+ * (Phase 7A-RBAC D-07: the seed registers exactly the catalog). Catches:
  *   • dead keys — referenced in code but never seeded (guaranteed 403)
  *   • frontend/backend mismatch on the Finance flow specifically
  *
@@ -31,19 +32,9 @@ function walk(dir, exts, files = []) {
   return files;
 }
 
-// ── 1. Canonical seeded permissions ──────────────────────────────────────────
-const seedSrc = readFileSync(join(ROOT, 'backend/prisma/seed.ts'), 'utf8');
-const seeded = new Set();
-// Generated CRUD keys: `${mod}:${action}` for every module × action.
-const modMatch = seedSrc.match(/const modules = \[([^\]]+)\]/);
-const actMatch = seedSrc.match(/const actions = \[([^\]]+)\]/);
-if (modMatch && actMatch) {
-  const modules = [...modMatch[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
-  const actions = [...actMatch[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
-  for (const m of modules) for (const a of actions) seeded.add(`${m}:${a}`);
-}
-// Special permissions declared explicitly.
-for (const m of seedSrc.matchAll(/name:\s*'([a-z_-]+:[a-z_-]+)'/gi)) seeded.add(m[1]);
+// ── 1. Canonical registered permissions (the catalog the seed installs) ─────
+const catalog = JSON.parse(readFileSync(join(ROOT, 'backend/prisma/permissions/permission-catalog.json'), 'utf8'));
+const seeded = new Set((catalog.permissions ?? []).map((p) => p.name));
 
 // ── 2. Backend @RequirePermission strings ────────────────────────────────────
 const backendFiles = walk(join(ROOT, 'backend/src'), ['.ts']);

@@ -1,5 +1,9 @@
 import { Injectable, NotFoundException, ConflictException, ForbiddenException, BadRequestException } from '@nestjs/common';
+import { assertIanaTimeZone, normalizeOwnLanguage, validateProfileNotificationPrefs } from './own-account-preferences';
+import { contentMatchesDeclared } from '../common/storage/content-sniff';
+import { guardString, guardBoolean, guardEnum, guardInt, guardStringArray } from '../common/validation/body-guards';
 import * as bcrypt from 'bcryptjs';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../common/storage/storage.service';
 import { AuditLogService } from '../logs/audit-log.service';
@@ -13,6 +17,11 @@ import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UpdatePreferencesDto } from './dto/update-preferences.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { PaginatedResponse } from '../common/dto/pagination-response.dto';
+import { canReachTenantRecord } from '../auth/tenant-authority';
+import { revalidateActorInTx } from '../auth/actor-revalidation';
+import { adminTenantsOf, assertAdministrationKept, lockTenantMembers, relatedTenantsOf } from '../tenants/tenant-admin-invariant';
+import { NewUserAssignment, NewUserAssignmentInput, NewUserCaller, resolveNewUserAssignment } from './new-user-assignment';
+import { imageNotFound } from '../common/storage/personal-image';
 
 // Fields that only System Admin / HR Manager can change
 const ADMIN_ONLY_FIELDS: (keyof UpdateUserDto)[] = [
@@ -142,10 +151,13 @@ export class UsersService {
       // Hide approved users whose allowManagerView override was
       // turned off by a Tempworks admin. Pending users and those
       // with allowManagerView=true (the default) stay visible.
-      where.OR = [
-        { approvalStatus: { not: 'APPROVED' } as any },
-        { allowManagerView: true },
-      ];
+      // Phase 1.2: AND-ed so a search cannot replace the visibility rule.
+      where.AND = [...(where.AND ?? []), {
+        OR: [
+          { approvalStatus: { not: 'APPROVED' } as any },
+          { allowManagerView: true },
+        ],
+      }];
     } else {
       if (callerRole !== 'System Admin') {
         where.AND = [{ role: { name: { not: 'System Admin' } } }];
@@ -197,7 +209,7 @@ export class UsersService {
         where,
         skip,
         take: Number(limit),
-        orderBy: { [sortBy]: sortOrder },
+        orderBy: [{ [sortBy]: sortOrder }, { id: sortOrder }],
         select: {
           ...this.fullUserSelect,
           role: { select: { id: true, name: true } },
@@ -248,12 +260,20 @@ export class UsersService {
     });
     if (!user) throw new NotFoundException({ code: 'USER.NOT_FOUND', message: 'User not found' });
 
+    // Phase 7A-RBAC (S-1): the principal reading ITS OWN account (GET
+    // /users/me, OwnAccount) is not subject to the user-directory visibility
+    // rules below — those decide which OTHER users a role may see. Without
+    // this, a user whose role in the selected tenant differs from its home
+    // role, or an approved agency user with allowManagerView=false, could
+    // not read its own profile.
+    const ownAccount = !!callerId && callerId === id;
+
     // Agency Managers can only view users inside their own agency
-    if (callerRole === 'Agency Manager' && user.agencyId !== callerAgencyId) {
+    if (!ownAccount && callerRole === 'Agency Manager' && user.agencyId !== callerAgencyId) {
       throw new NotFoundException({ code: 'USER.NOT_FOUND', message: 'User not found' });
     }
 
-    if (callerRole !== 'System Admin' && (user as any).role?.name === 'System Admin') {
+    if (!ownAccount && callerRole !== 'System Admin' && (user as any).role?.name === 'System Admin') {
       throw new NotFoundException({ code: 'USER.NOT_FOUND', message: 'User not found' });
     }
 
@@ -263,7 +283,7 @@ export class UsersService {
     // column is true so existing data keeps current visibility.
     const isExternalTenantCaller =
       callerRole !== 'System Admin' && callerAgencyIsSystem !== true;
-    if (isExternalTenantCaller && user.agencyId) {
+    if (!ownAccount && isExternalTenantCaller && user.agencyId) {
       const approval = (user as any).approvalStatus;
       const allowView = (user as any).allowManagerView;
       if (approval === 'APPROVED' && allowView === false) {
@@ -303,13 +323,69 @@ export class UsersService {
   // ---------------------------------------------------------------------------
   // Create user — sets PENDING status, empty password, sends activation email
   // ---------------------------------------------------------------------------
-  async create(dto: CreateUserDto, callerRole?: string, callerAgencyId?: string, actorId?: string, callerTenantId?: string | null) {
-    if (callerRole !== 'System Admin' && dto.roleId) {
-      const roleName = await this.getRoleName(dto.roleId);
-      if (roleName === 'System Admin') {
-        throw new ForbiddenException({ code: 'USER.SYSTEM_ADMIN_ONLY_CREATE', message: 'Only System Admins can create System Admin users' });
-      }
+  /** Phase 7A-RBAC (D-03): the route requirement re-checked inside each user's transaction. */
+  private static readonly CREATE_REQUIREMENT = { roles: ['System Admin', 'Agency Manager'], permissions: ['users:create'] } as const;
+  private static readonly IMPORT_REQUIREMENT = { roles: ['System Admin', 'HR Manager'], permissions: ['users:create'] } as const;
+
+  private static emailTaken(): ConflictException {
+    return new ConflictException({ code: 'USER.EMAIL_EXISTS', message: 'User with this email already exists' });
+  }
+
+  /**
+   * Phase 7A-RBAC (D-03): one new user = one transaction —
+   *   1. re-validate the caller on this connection (active account, session
+   *      tenant / platform level, same role, route requirement);
+   *   2. resolve role, agency and the ONE target tenant (new-user-assignment);
+   *   3. create the user;
+   *   4. create its membership in that tenant;
+   *   5. write the audit entry;
+   *   6. commit.
+   * Any failure (membership, audit, duplicate e-mail) rolls the user back.
+   * Nothing external (e-mail, notification) happens inside.
+   */
+  private async createUserInTx(
+    caller: NewUserCaller,
+    requirement: { roles: readonly string[]; permissions: readonly string[] },
+    input: NewUserAssignmentInput,
+    buildData: (a: NewUserAssignment) => Record<string, any>,
+    audit: (u: any, a: NewUserAssignment, membershipId: string) => Record<string, any>,
+    before?: (tx: any, a: NewUserAssignment) => Promise<void>,
+  ): Promise<any> {
+    try {
+      return await (this.prisma as any).$transaction(async (tx: any) => {
+        await revalidateActorInTx(tx, caller, { requirement });
+        const assignment = await resolveNewUserAssignment(tx, input, caller);
+        if (before) await before(tx, assignment);
+        const data = buildData(assignment);
+        if (await tx.user.findFirst({ where: { email: data.email }, select: { id: true } })) throw UsersService.emailTaken();
+        const user = await tx.user.create({
+          data,
+          include: { role: { select: { id: true, name: true } }, agency: { select: { id: true, name: true, tenantId: true } } },
+        });
+        const membership = await tx.tenantMembership.create({
+          data: { userId: user.id, tenantId: assignment.tenantId, status: 'ACTIVE', invitedBy: caller.id ?? null, joinedAt: new Date() },
+          select: { id: true },
+        });
+        await this.auditLog.logInTx(tx, {
+          userId: caller.id ?? undefined,
+          action: 'CREATE',
+          entity: 'User',
+          entityId: user.id,
+          tenantId: assignment.tenantId,
+          changes: { ...audit(user, assignment, membership.id), tenantId: assignment.tenantId, agencyId: assignment.agencyId, membershipId: membership.id },
+        } as any);
+        return user;
+      }, { timeout: 20000 });
+    } catch (err: any) {
+      if (err?.code === 'P2002') throw UsersService.emailTaken(); // concurrent duplicate submission
+      throw err;
     }
+  }
+
+  async create(dto: CreateUserDto, caller: NewUserCaller) {
+    const callerRole = caller?.role ?? undefined;
+    const callerAgencyId = caller?.agencyId ?? undefined;
+    const actorId = caller?.id ?? undefined;
 
     if (callerRole === 'Agency Manager') {
       if (!callerAgencyId) throw new ForbiddenException({ code: 'USER.AGENCY_NOT_ASSIGNED', message: 'Agency Manager has no agency assigned' });
@@ -321,30 +397,17 @@ export class UsersService {
       // what the client sent. Covers the case where the UI would have
       // posted a different roleId either deliberately or due to a stale
       // state.
-      const agencyUserRole = await this.prisma.role.findFirst({ where: { name: 'Agency User' } });
+      const agencyUserRole = await this.prisma.role.findFirst({ where: { name: 'Agency User', deletedAt: null } });
       if (!agencyUserRole) {
         throw new ForbiddenException({ code: 'USER.AGENCY_ROLE_MISSING', message: '"Agency User" role is not configured. Contact a System Administrator.' });
       }
       dto.roleId = agencyUserRole.id;
-
-      // Enforce max users per agency limit using per-agency setting
-      const agency = await this.prisma.agency.findUnique({ where: { id: callerAgencyId }, select: { maxUsersPerAgency: true } });
-      const maxUsers = (agency as any)?.maxUsersPerAgency ?? 10;
-      const currentCount = await this.prisma.user.count({ where: { agencyId: callerAgencyId, deletedAt: null } });
-      if (currentCount >= maxUsers) {
-        throw new ForbiddenException({
-          code: 'USER.AGENCY_MAX_USERS',
-          message: `Agency has reached the maximum user limit of ${maxUsers}. Contact a System Administrator to increase the limit.`,
-          params: { maxUsers },
-        });
-      }
     }
 
     const normalizedEmail = dto.email.trim().toLowerCase();
-    const existing = await this.prisma.user.findFirst({ where: { email: normalizedEmail } });
-    if (existing) throw new ConflictException({ code: 'USER.EMAIL_EXISTS', message: 'User with this email already exists' });
+    if (await this.prisma.user.findFirst({ where: { email: normalizedEmail }, select: { id: true } })) throw UsersService.emailTaken();
 
-    // Generate user number
+    // Generate user number (a sequence: a rolled-back creation leaves a gap)
     const userNumber = await this.getNextUserNumber();
 
     // Hash password if provided, otherwise empty hash (activated via email)
@@ -355,7 +418,6 @@ export class UsersService {
       if (!dto.status) initialStatus = 'ACTIVE';
     }
 
-    // Create user with all fields
     // Agency Manager submissions land in PENDING_APPROVAL until a Tempworks
     // admin approves. Admin/HR-created users are approved immediately.
     const approvalStatus: 'PENDING_APPROVAL' | 'APPROVED' =
@@ -363,16 +425,19 @@ export class UsersService {
     const approvedAt = approvalStatus === 'APPROVED' ? new Date() : null;
     const approvedById = approvalStatus === 'APPROVED' ? actorId ?? null : null;
 
-    const user = await this.prisma.user.create({
-      data: {
+    const user = await this.createUserInTx(
+      caller,
+      UsersService.CREATE_REQUIREMENT,
+      { roleId: dto.roleId, agencyId: dto.agencyId },
+      (a) => ({
         email: normalizedEmail,
         passwordHash,
         firstName: dto.firstName,
         middleName: dto.middleName,
         lastName: dto.lastName,
         phone: dto.phone,
-        roleId: dto.roleId,
-        agencyId: dto.agencyId,
+        roleId: a.roleId,
+        agencyId: a.agencyId,
         status: initialStatus as any,
         userNumber,
         createdById: actorId,
@@ -394,51 +459,30 @@ export class UsersService {
         // Preferences
         preferredLanguage: dto.preferredLanguage,
         timeZone: dto.timeZone,
-      },
-      include: { role: { select: { id: true, name: true } }, agency: { select: { id: true, name: true, tenantId: true } } },
-    });
-
-    // Phase 1B (#23 #24) — stamp tenant membership so the new user can
-    // log in via /auth/login-v2 and so all tenant-scoped queries find
-    // them. Resolve the target tenant in this order:
-    //   1. the new user's agency.tenantId (the agency they were just
-    //      pinned to is authoritative);
-    //   2. the caller's active tenant (covers SUPER creating a user
-    //      under their currently selected tenant).
-    // Membership creation is a "best effort that warns loudly" — if it
-    // fails, the user row still exists and the audit script will catch
-    // them; we don't want to silently roll back a successful user write.
-    try {
-      const targetTenantId =
-        (user as any).agency?.tenantId
-        ?? callerTenantId
-        ?? null;
-      if (targetTenantId) {
-        await (this.prisma as any).tenantMembership.upsert({
-          where: { userId_tenantId: { userId: user.id, tenantId: targetTenantId } },
-          create: { userId: user.id, tenantId: targetTenantId, status: 'ACTIVE', joinedAt: new Date() },
-          update: { status: 'ACTIVE' },
-        });
-      }
-    } catch (err: any) {
-      // eslint-disable-next-line no-console
-      console.warn(`users.create: failed to create TenantMembership for ${user.id}: ${err?.message ?? err}`);
-    }
-
-    await this.auditLog.log({
-      userId: actorId,
-      action: 'CREATE',
-      entity: 'User',
-      entityId: user.id,
-      changes: {
-        email: user.email,
-        role: (user as any).role?.name,
+      }),
+      (u) => ({
+        email: u.email,
+        role: u.role?.name,
         userNumber,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        status: user.status,
+        firstName: u.firstName,
+        lastName: u.lastName,
+        status: u.status,
+      }),
+      async (tx, a) => {
+        // Enforce max users per agency limit using per-agency setting (Agency Manager).
+        if (callerRole !== 'Agency Manager' || !a.agencyId) return;
+        const agency = await tx.agency.findUnique({ where: { id: a.agencyId }, select: { maxUsersPerAgency: true } });
+        const maxUsers = (agency as any)?.maxUsersPerAgency ?? 10;
+        const currentCount = await tx.user.count({ where: { agencyId: a.agencyId, deletedAt: null } });
+        if (currentCount >= maxUsers) {
+          throw new ForbiddenException({
+            code: 'USER.AGENCY_MAX_USERS',
+            message: `Agency has reached the maximum user limit of ${maxUsers}. Contact a System Administrator to increase the limit.`,
+            params: { maxUsers },
+          });
+        }
       },
-    });
+    );
 
     // Generate activation token and send email (fire-and-forget) only when no password was provided
     if (!dto.password) {
@@ -465,14 +509,107 @@ export class UsersService {
   // ---------------------------------------------------------------------------
   // Update
   // ---------------------------------------------------------------------------
-  async update(
-    id: string,
-    dto: UpdateUserDto,
-    callerRole?: string,
-    actorId?: string,
-    callerAgencyIsSystem?: boolean,
-  ) {
+  /** Phase 7A-RBAC (REV-082): the route requirements re-checked inside the account-change transaction. */
+  private static readonly UPDATE_REQUIREMENT = { roles: ['System Admin', 'HR Manager'], permissions: ['users:update'] } as const;
+  private static readonly DELETE_REQUIREMENT = { roles: ['System Admin'], permissions: ['users:delete'] } as const;
+  /** Account fields whose change can take tenant administration away from the user. */
+  private static readonly AUTHORITY_FIELDS = ['status', 'roleId', 'agencyId'] as const;
+
+  private static userNotFound(): NotFoundException {
+    return new NotFoundException({ code: 'USER.NOT_FOUND', message: 'User not found' });
+  }
+
+  /**
+   * Phase 7A-RBAC (REV-082) — one /users/:id account change (update or soft
+   * deletion) in ONE transaction, completing the approved D-01 protection:
+   *
+   *   1. when the change can affect tenant administration (deletion, or a
+   *      change of status, role or agency): the D-01 membership lock of every
+   *      tenant related to the target (home tenant + every membership
+   *      tenant), in ascending tenant-id order, BEFORE any row lock;
+   *   2. the actor and target user rows locked in ascending id order (actor
+   *      FOR SHARE, target FOR UPDATE), so two account changes cannot wait
+   *      on each other in a cycle;
+   *   3. the actor re-validated (active account, session tenant / platform
+   *      authority, same role, the route requirement against CURRENT grants);
+   *   4. the target re-read and kept within the caller's tenant (a target of
+   *      another company is not found); the tenants it administers read
+   *      under the locks (if its related tenants changed since the lock set
+   *      was computed, the transaction restarts with the new set);
+   *   5. the mutation;
+   *   6. the last-administrator invariant re-evaluated for every tenant the
+   *      target no longer administers (TENANT.LAST_ADMINISTRATOR, rollback);
+   *   7. the audit rows written with tx (an audit failure rolls back);
+   *   8. commit.
+   */
+  private async inUserAccountTx<T>(
+    targetId: string,
+    caller: NewUserCaller,
+    requirement: { roles: readonly string[]; permissions: readonly string[] },
+    guardAdministration: boolean,
+    fn: (tx: any, target: any, verifyAdministration: () => Promise<void>) => Promise<T>,
+  ): Promise<T> {
+    if (!caller?.id) throw new ForbiddenException({ code: 'AUTH.TENANT_ACCESS_REVOKED', message: 'Tenant access is no longer valid' });
+    const actorId = String(caller.id);
+    for (let attempt = 0; ; attempt++) {
+      const lockHint = guardAdministration ? await relatedTenantsOf(this.prisma, targetId) : [];
+      try {
+        return await (this.prisma as any).$transaction(async (tx: any) => {
+          const locked = guardAdministration ? await lockTenantMembers(tx, lockHint) : [];
+          for (const [rowId, mode] of UsersService.rowLockOrder(actorId, targetId)) {
+            if (mode === 'UPDATE') {
+              await tx.$queryRaw(Prisma.sql`SELECT u."id" FROM "users" u WHERE u."id" = ${rowId} FOR UPDATE`); // @tenant-reviewed: phase7a-rbac REV-082 target account row lock
+            } else {
+              await tx.$queryRaw(Prisma.sql`SELECT u."id" FROM "users" u WHERE u."id" = ${rowId} FOR SHARE`); // @tenant-reviewed: phase7a-rbac REV-082 actor account row lock
+            }
+          }
+          await revalidateActorInTx(tx, caller, { requirement });
+          const target = await tx.user.findFirst({
+            where: { id: targetId, deletedAt: null },
+            include: { role: { select: { id: true, name: true } }, agency: { select: { id: true, tenantId: true } } },
+          });
+          if (!target || !canReachTenantRecord(caller, target.agency?.tenantId ?? null)) throw UsersService.userNotFound();
+          let adminBefore: string[] = [];
+          if (guardAdministration) {
+            const related = await relatedTenantsOf(tx, targetId);
+            if (related.some((t) => !locked.includes(t))) throw new UsersService.LockSetChanged();
+            adminBefore = await adminTenantsOf(tx, targetId);
+          }
+          return fn(tx, target, async () => {
+            if (guardAdministration) await assertAdministrationKept(tx, targetId, adminBefore);
+          });
+        }, { timeout: 20000 });
+      } catch (err) {
+        if (err instanceof UsersService.LockSetChanged && attempt < 2) continue;
+        if (err instanceof UsersService.LockSetChanged) {
+          throw new ConflictException({ code: 'USER.CONCURRENT_CHANGE', message: 'The user was changed at the same time; please retry' });
+        }
+        throw err;
+      }
+    }
+  }
+
+  private static LockSetChanged = class extends Error {};
+
+  /** Actor (FOR SHARE) and target (FOR UPDATE) rows in ascending id order; one FOR UPDATE when they are the same. */
+  private static rowLockOrder(actorId: string, targetId: string): Array<[string, 'SHARE' | 'UPDATE']> {
+    if (actorId === targetId) return [[targetId, 'UPDATE']];
+    const rows: Array<[string, 'SHARE' | 'UPDATE']> = [[actorId, 'SHARE'], [targetId, 'UPDATE']];
+    return rows.sort((x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0));
+  }
+
+  /** A target outside the caller's tenant is not found (the same rule as the /users/:id sub-resources). */
+  private static assertReachable(caller: NewUserCaller, target: any): void {
+    if (!canReachTenantRecord(caller, target?.agency?.tenantId ?? null)) throw UsersService.userNotFound();
+  }
+
+  async update(id: string, dto: UpdateUserDto, caller: NewUserCaller) {
+    const callerRole = caller?.role ?? undefined;
+    const callerAgencyIsSystem = caller?.agencyIsSystem;
+    const actorId = caller?.id ?? undefined;
     const existing = await this.findOne(id, callerRole);
+    const reach = await this.prisma.user.findFirst({ where: { id, deletedAt: null }, select: { agency: { select: { tenantId: true } } } });
+    UsersService.assertReachable(caller, reach);
 
     if (callerRole !== 'System Admin' && existing.role?.name === 'System Admin') {
       throw new ForbiddenException({ code: 'USER.SYSTEM_ADMIN_ONLY_EDIT', message: 'Only System Admins can edit System Admin users' });
@@ -536,44 +673,66 @@ export class UsersService {
     if (updateData.dateOfBirth) updateData.dateOfBirth = new Date(updateData.dateOfBirth);
     if (updateData.startDate) updateData.startDate = new Date(updateData.startDate);
 
-    // If admin is moving the user out of ACTIVE, terminate every live session:
-    // null the refresh token so it can never be exchanged again. The JWT
-    // strategy already re-checks user.status on every request, so any
-    // outstanding access tokens are rejected on the next API call.
-    const statusChangedToNonActive =
-      updateData.status !== undefined
-      && updateData.status !== 'ACTIVE'
-      && existing.status !== updateData.status;
-    if (statusChangedToNonActive) {
-      updateData.refreshToken = null;
-    }
+    // Phase 7A-RBAC (REV-082): a change of status, role or agency can take
+    // tenant administration away from the user → the D-01 invariant applies.
+    const guardAdministration = UsersService.AUTHORITY_FIELDS.some((f) => updateData[f] !== undefined);
 
-    const user = await this.prisma.user.update({
-      where: { id },
-      data: updateData,
-      include: { role: { select: { id: true, name: true } }, agency: { select: { id: true, name: true } } },
-    });
+    return this.inUserAccountTx(id, caller, UsersService.UPDATE_REQUIREMENT, guardAdministration, async (tx, current, verifyAdministration) => {
+      if (callerRole !== 'System Admin' && current.role?.name === 'System Admin') {
+        throw new ForbiddenException({ code: 'USER.SYSTEM_ADMIN_ONLY_EDIT', message: 'Only System Admins can edit System Admin users' });
+      }
+      // Agency reassignment stays inside the caller's company (platform callers: any company).
+      if (updateData.agencyId !== undefined && updateData.agencyId !== null && updateData.agencyId !== current.agencyId) {
+        const agencies: Array<{ id: string; tenantId: string | null }> = await tx.$queryRaw(Prisma.sql`
+          SELECT g."id" AS "id", g."tenantId" AS "tenantId" FROM "agencies" g
+           WHERE g."id" = ${String(updateData.agencyId)} AND g."deletedAt" IS NULL FOR SHARE`); // @tenant-reviewed: phase7a-rbac REV-082 agency reassignment scope
+        if (!agencies[0]) throw new NotFoundException({ code: 'AGENCY.NOT_FOUND', message: 'Agency not found' });
+        if (!canReachTenantRecord(caller, agencies[0].tenantId)) {
+          throw new ForbiddenException({ code: 'AGENCY.CROSS_TENANT', message: 'The agency belongs to another tenant' });
+        }
+      }
 
-    await this.auditLog.log({
-      userId: actorId,
-      action: 'UPDATE',
-      entity: 'User',
-      entityId: id,
-      changes: updateData,
-    });
+      // If admin is moving the user out of ACTIVE, terminate every live session:
+      // null the refresh token so it can never be exchanged again. The JWT
+      // strategy already re-checks user.status on every request, so any
+      // outstanding access tokens are rejected on the next API call.
+      const statusChangedToNonActive =
+        updateData.status !== undefined
+        && updateData.status !== 'ACTIVE'
+        && current.status !== updateData.status;
+      if (statusChangedToNonActive) {
+        updateData.refreshToken = null;
+      }
 
-    if (statusChangedToNonActive) {
-      await this.auditLog.log({
+      const user = await tx.user.update({
+        where: { id },
+        data: updateData,
+        include: { role: { select: { id: true, name: true } }, agency: { select: { id: true, name: true } } },
+      });
+
+      await verifyAdministration();
+
+      await this.auditLog.logInTx(tx, {
         userId: actorId,
-        action: 'SESSIONS_TERMINATED',
+        action: 'UPDATE',
         entity: 'User',
         entityId: id,
-        changes: { reason: `Status changed to ${updateData.status}`, previousStatus: existing.status },
+        changes: updateData,
       });
-    }
 
-    const { passwordHash, refreshToken, ...result } = user as any;
-    return result;
+      if (statusChangedToNonActive) {
+        await this.auditLog.logInTx(tx, {
+          userId: actorId,
+          action: 'SESSIONS_TERMINATED',
+          entity: 'User',
+          entityId: id,
+          changes: { reason: `Status changed to ${updateData.status}`, previousStatus: current.status },
+        });
+      }
+
+      const { passwordHash, refreshToken, ...result } = user as any;
+      return result;
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -614,10 +773,11 @@ export class UsersService {
   // Update preferences
   // ---------------------------------------------------------------------------
   async updatePreferences(userId: string, dto: UpdatePreferencesDto, actorId?: string) {
+    // Phase 7A-RBAC (S-1): validated values only (own-account-preferences.ts).
     const updateData: any = {};
-    if (dto.preferredLanguage !== undefined) updateData.preferredLanguage = dto.preferredLanguage;
-    if (dto.timeZone !== undefined) updateData.timeZone = dto.timeZone;
-    if (dto.notificationPrefs !== undefined) updateData.notificationPrefs = dto.notificationPrefs;
+    if (dto.preferredLanguage !== undefined) updateData.preferredLanguage = normalizeOwnLanguage(dto.preferredLanguage);
+    if (dto.timeZone !== undefined) updateData.timeZone = assertIanaTimeZone(dto.timeZone);
+    if (dto.notificationPrefs !== undefined) updateData.notificationPrefs = validateProfileNotificationPrefs(dto.notificationPrefs);
 
     const user = await this.prisma.user.update({
       where: { id: userId },
@@ -647,6 +807,11 @@ export class UsersService {
     });
     if (!existing) throw new NotFoundException({ code: 'USER.NOT_FOUND', message: 'User not found' });
 
+    // Phase 7A-RBAC (S-1): the bytes must really be an image of the declared
+    // type (the multipart Content-Type is client-controlled).
+    if (!contentMatchesDeclared(file?.buffer, file?.mimetype)) {
+      throw new BadRequestException({ code: 'GENERIC.FILE_CONTENT_MISMATCH', message: 'The file content is not a supported image', params: { field: 'photo' } });
+    }
     const upload = await this.storage.uploadFile(file.buffer, {
       keyPrefix: `users/${userId}/avatars`,
       contentType: file.mimetype,
@@ -689,6 +854,10 @@ export class UsersService {
     if (!['NONE', 'SUPPORT', 'OPERATOR', 'SUPER'].includes(level)) {
       throw new BadRequestException({ code: 'PLATFORM_ADMIN.INVALID_LEVEL' });
     }
+    // Phase 7A (E3): checked BEFORE any write — a non-string reason used to
+    // make the platform audit insert fail (caught, silently) AFTER the level
+    // had changed, leaving a privilege change with no audit record.
+    guardString(reason, 'reason', { optional: true, nullable: true, max: 1000 });
     if (!actorUserId) {
       throw new ForbiddenException({ code: 'PLATFORM_ADMIN.MISSING_ACTOR' });
     }
@@ -784,19 +953,27 @@ export class UsersService {
   // ---------------------------------------------------------------------------
   // Grant/revoke permission override
   // ---------------------------------------------------------------------------
-  async setPermissionOverride(userId: string, permission: string, granted: boolean, actorId?: string) {
+  async setPermissionOverride(userId: string, permission: unknown, granted: unknown, actorId?: string) {
+    // Phase 7A (E3): `granted` must be a boolean (missing => the row was created
+    // with the DB default while the audit said PERMISSION_REVOKED) and the
+    // permission must exist in the permission catalogue.
+    guardString(permission, 'permission', { max: 100, nonEmpty: true });
+    guardBoolean(granted, 'granted');
+    if (!(await this.prisma.permission.findUnique({ where: { name: permission as string }, select: { id: true } }))) {
+      throw new BadRequestException({ code: 'VALIDATION.ENUM_INVALID', message: 'Unknown permission', params: { field: 'permission' } });
+    }
     const user = await this.prisma.user.findFirst({ where: { id: userId, deletedAt: null } });
     if (!user) throw new NotFoundException({ code: 'USER.NOT_FOUND', message: 'User not found' });
 
     const override = await this.prisma.agencyUserPermission.upsert({
-      where: { userId_permission: { userId, permission } },
-      create: { userId, permission, granted, grantedById: actorId },
-      update: { granted, grantedById: actorId },
+      where: { userId_permission: { userId, permission: permission as string } },
+      create: { userId, permission: permission as string, granted: granted as boolean, grantedById: actorId },
+      update: { granted: granted as boolean, grantedById: actorId },
     });
 
     await this.auditLog.log({
       userId: actorId,
-      action: granted ? 'PERMISSION_GRANTED' : 'PERMISSION_REVOKED',
+      action: granted === true ? 'PERMISSION_GRANTED' : 'PERMISSION_REVOKED',
       entity: 'User',
       entityId: userId,
       changes: { permission, granted },
@@ -856,8 +1033,13 @@ export class UsersService {
   // ---------------------------------------------------------------------------
   // Remove (soft delete)
   // ---------------------------------------------------------------------------
-  async remove(id: string, callerRole?: string, actorId?: string, callerAgencyIsSystem?: boolean) {
+  async remove(id: string, caller: NewUserCaller) {
+    const callerRole = caller?.role ?? undefined;
+    const callerAgencyIsSystem = caller?.agencyIsSystem;
+    const actorId = caller?.id ?? undefined;
     const existing = await this.findOne(id, callerRole);
+    const reach = await this.prisma.user.findFirst({ where: { id, deletedAt: null }, select: { agency: { select: { tenantId: true } } } });
+    UsersService.assertReachable(caller, reach);
 
     if (callerRole !== 'System Admin' && existing.role?.name === 'System Admin') {
       throw new ForbiddenException({ code: 'USER.SYSTEM_ADMIN_ONLY_DELETE', message: 'Only System Admins can delete System Admin users' });
@@ -877,59 +1059,90 @@ export class UsersService {
       }
     }
 
-    await this.prisma.user.update({ where: { id }, data: { deletedAt: new Date(), deletedBy: actorId ?? null } });
-
-    await this.auditLog.log({
-      userId: actorId,
-      action: 'DELETE',
-      entity: 'User',
-      entityId: id,
-      changes: { email: existing.email },
+    // Phase 7A-RBAC (REV-082): a soft deletion takes administration away in
+    // every tenant the user administers → the D-01 invariant applies.
+    return this.inUserAccountTx(id, caller, UsersService.DELETE_REQUIREMENT, true, async (tx, current, verifyAdministration) => {
+      await tx.user.update({ where: { id }, data: { deletedAt: new Date(), deletedBy: actorId ?? null } });
+      await verifyAdministration();
+      await this.auditLog.logInTx(tx, {
+        userId: actorId,
+        action: 'DELETE',
+        entity: 'User',
+        entityId: id,
+        changes: { email: current.email },
+      });
+      return { message: 'User deleted successfully' };
     });
-
-    return { message: 'User deleted successfully' };
   }
 
   // ---------------------------------------------------------------------------
   // Bulk import (CSV)
   // ---------------------------------------------------------------------------
-  async bulkImport(records: any[], actorId?: string): Promise<{ success: number; failed: number; errors: string[] }> {
+  /** Phase 7A (E3): upper bound of one bulk import request. */
+  static readonly BULK_IMPORT_MAX_RECORDS = 500;
+  private static readonly BULK_IMPORT_STRING_FIELDS = [
+    'email', 'firstName', 'middleName', 'lastName', 'phone', 'roleId', 'agencyId',
+    'dateOfBirth', 'gender', 'citizenship', 'jobTitle', 'department',
+  ] as const;
+
+  async bulkImport(
+    records: unknown,
+    caller: NewUserCaller,
+  ): Promise<{ success: number; failed: number; errors: string[]; rows: Array<{ row: number; ok: boolean; userId?: string; code?: string }> }> {
+    // Phase 7A (E3): a non-array body was a TypeError (500) and there was no
+    // size cap. Phase 7A-RBAC (D-03): every row is ONE transaction with the
+    // same assignment policy and membership creation as a single create; a
+    // rejected row reports a controlled reason and changes nothing; the
+    // import as a whole stays per-row (not all-or-nothing). Imported users
+    // are PENDING without a password (no activation e-mail, as before).
+    const actorId = caller?.id ?? undefined;
+    if (!Array.isArray(records)) {
+      throw new BadRequestException({ code: 'VALIDATION.ARRAY_EXPECTED', message: 'records must be a list', params: { field: 'records' } });
+    }
+    if (records.length > UsersService.BULK_IMPORT_MAX_RECORDS) {
+      throw new BadRequestException({ code: 'VALIDATION.MAX_VALUE', message: `At most ${UsersService.BULK_IMPORT_MAX_RECORDS} records per import`, params: { field: 'records', max: UsersService.BULK_IMPORT_MAX_RECORDS } });
+    }
     let success = 0;
     let failed = 0;
     const errors: string[] = [];
+    const rows: Array<{ row: number; ok: boolean; userId?: string; code?: string }> = [];
+    const reject = (i: number, code: string, message: string) => {
+      failed++;
+      errors.push(`Row ${i + 1}: ${message}`);
+      rows.push({ row: i + 1, ok: false, code });
+    };
 
     for (let i = 0; i < records.length; i++) {
-      const record = records[i];
-      const rowLabel = `Row ${i + 1}`;
+      const record: any = records[i];
+
+      if (!record || typeof record !== 'object' || Array.isArray(record)
+        || UsersService.BULK_IMPORT_STRING_FIELDS.some((f) => record[f] !== undefined && record[f] !== null && typeof record[f] !== 'string')) {
+        reject(i, 'VALIDATION.INVALID_RECORD', 'Invalid record (text values expected)');
+        continue;
+      }
 
       // Validate required fields
       if (!record.email || !record.firstName || !record.lastName || !record.roleId) {
-        failed++;
-        errors.push(`${rowLabel}: Missing required fields (email, firstName, lastName, roleId)`);
+        reject(i, 'VALIDATION.REQUIRED', 'Missing required fields (email, firstName, lastName, roleId)');
         continue;
       }
 
-      // Check for duplicate email
       const bulkEmail = record.email.trim().toLowerCase();
-      const existing = await this.prisma.user.findFirst({ where: { email: bulkEmail } });
-      if (existing) {
-        failed++;
-        errors.push(`${rowLabel}: User with email ${record.email} already exists`);
-        continue;
-      }
-
       try {
         const userNumber = await this.getNextUserNumber();
-        await this.prisma.user.create({
-          data: {
+        const user = await this.createUserInTx(
+          caller,
+          UsersService.IMPORT_REQUIREMENT,
+          { roleId: record.roleId, agencyId: record.agencyId, tenantId: record.tenantId },
+          (a) => ({
             email: bulkEmail,
             passwordHash: '',
             firstName: record.firstName,
             middleName: record.middleName,
             lastName: record.lastName,
             phone: record.phone,
-            roleId: record.roleId,
-            agencyId: record.agencyId,
+            roleId: a.roleId,
+            agencyId: a.agencyId,
             status: 'PENDING',
             userNumber,
             createdById: actorId,
@@ -938,12 +1151,17 @@ export class UsersService {
             citizenship: record.citizenship,
             jobTitle: record.jobTitle,
             department: record.department,
-          },
-        });
+          }),
+          (u) => ({ email: u.email, role: u.role?.name, userNumber, status: u.status, source: 'bulk-import', row: i + 1 }),
+        );
         success++;
+        rows.push({ row: i + 1, ok: true, userId: user.id });
       } catch (err: any) {
-        failed++;
-        errors.push(`${rowLabel}: ${err.message}`);
+        const code: string = err?.response?.code ?? 'USER.IMPORT_ROW_FAILED';
+        const known = typeof err?.getStatus === 'function' && err.getStatus() < 500;
+        reject(i, known ? code : 'USER.IMPORT_ROW_FAILED',
+          code === 'USER.EMAIL_EXISTS' ? `User with email ${record.email} already exists`
+            : known ? String(err?.response?.message ?? code) : 'The user could not be created');
       }
     }
 
@@ -964,24 +1182,29 @@ export class UsersService {
     // skipped row): HIGH so the inbox surfaces it above routine
     // traffic.
     const ok = failed === 0;
-    this.notifications.notifyAllUsers(
-      undefined, // user bulk-imports are platform-wide; no tenant narrowing.
-      NOTIF_EVENTS.SYSTEM_BULK_JOB_RESULT,
-      ok ? 'Bulk user import completed' : 'Bulk user import finished with errors',
-      ok
-        ? `${success} user(s) imported successfully.`
-        : `${success} imported, ${failed} failed. See system logs for row-level details.`,
-      'SYSTEM',
-      'bulk-users',
-      {
-        titleKey: 'events.systemBulkJobResult.title',
-        messageKey: 'events.systemBulkJobResult.body',
-        params: { jobId: 'bulk-users', success: ok, imported: success, failed, total: records.length },
-      },
-      ok ? 'NORMAL' : 'HIGH',
-    ).catch(() => undefined);
+    // Phase 1.3 (SEC-06): the result goes to the users of the importing
+    // actor's (home) tenant — not to every user of every tenant. An actor
+    // with no tenant (platform) is told alone.
+    const importTenant = actorId
+      ? ((await this.prisma.user.findUnique({ where: { id: actorId }, select: { agency: { select: { tenantId: true } } } }))?.agency?.tenantId ?? null)
+      : null;
+    const title = ok ? 'Bulk user import completed' : 'Bulk user import finished with errors';
+    const body = ok
+      ? `${success} user(s) imported successfully.`
+      : `${success} imported, ${failed} failed. See system logs for row-level details.`;
+    const i18n = {
+      titleKey: 'events.systemBulkJobResult.title',
+      messageKey: 'events.systemBulkJobResult.body',
+      params: { jobId: 'bulk-users', success: ok, imported: success, failed, total: records.length },
+    };
+    const priority = ok ? 'NORMAL' : 'HIGH';
+    if (importTenant) {
+      this.notifications.notifyAllUsers(importTenant, NOTIF_EVENTS.SYSTEM_BULK_JOB_RESULT, title, body, 'SYSTEM', 'bulk-users', i18n, priority).catch(() => undefined);
+    } else if (actorId) {
+      this.notifications.notifyUsers([actorId], NOTIF_EVENTS.SYSTEM_BULK_JOB_RESULT, title, body, 'SYSTEM', 'bulk-users', i18n, priority).catch(() => undefined);
+    }
 
-    return { success, failed, errors };
+    return { success, failed, errors, rows };
   }
 
   // ---------------------------------------------------------------------------
@@ -1047,11 +1270,59 @@ export class UsersService {
     return result;
   }
 
+  /**
+   * Phase 1.2 (BD-01/BD-03) — by-id user administration reaches only users
+   * whose home tenant is the caller's selected tenant (a platform principal
+   * whose level covers the request reaches every tenant). The "System Admin"
+   * role is a tenant administrator. A foreign user answers 404, like a
+   * missing one.
+   */
+  /**
+   * Phase 1.2 (BD-46): the stored avatar locator of `id`, for the
+   * authenticated avatar route. Visible to the user itself and to principals
+   * of the same tenant (the user's home tenant, or an ACTIVE membership of
+   * the caller's selected tenant); platform principals reach every tenant.
+   * Anything else is the generic image 404.
+   */
+  async avatarLocatorFor(caller: any, id: string): Promise<string | null> {
+    const target = await this.prisma.user.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true, photoUrl: true, agency: { select: { tenantId: true } } },
+    });
+    if (!target) throw imageNotFound();
+    if (caller?.id === target.id) return (target as any).photoUrl ?? null;
+    if (canReachTenantRecord(caller, (target as any).agency?.tenantId ?? null)) return (target as any).photoUrl ?? null;
+    const own = (caller?.tenantId ?? '').toString();
+    if (own) {
+      const m = await this.prisma.tenantMembership.findFirst({
+        where: { userId: target.id, tenantId: own, status: 'ACTIVE' as any },
+        select: { id: true },
+      });
+      if (m) return (target as any).photoUrl ?? null;
+    }
+    throw imageNotFound();
+  }
+
+  async assertUserReachable(caller: any, id: string): Promise<void> {
+    const target = await this.prisma.user.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true, agency: { select: { tenantId: true } } },
+    });
+    if (!target || !canReachTenantRecord(caller, (target as any).agency?.tenantId ?? null)) {
+      throw new NotFoundException({ code: 'USER.NOT_FOUND', message: 'User not found' });
+    }
+  }
+
   async setManagerOverride(
     id: string,
     flags: { allowManagerView?: boolean; allowManagerEdit?: boolean; allowManagerDelete?: boolean },
     actorId?: string,
   ) {
+    // Phase 7A (E3): a non-boolean flag is refused (it was silently ignored,
+    // so the caller was told the change succeeded when nothing changed).
+    for (const f of ['allowManagerView', 'allowManagerEdit', 'allowManagerDelete'] as const) {
+      guardBoolean((flags as any)?.[f], f, { optional: true });
+    }
     const existing = await this.prisma.user.findFirst({ where: { id, deletedAt: null } });
     if (!existing) throw new NotFoundException({ code: 'USER.NOT_FOUND', message: 'User not found' });
     const data: any = {};

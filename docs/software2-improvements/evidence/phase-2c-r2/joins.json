@@ -1,0 +1,48 @@
+{
+  "environment": {
+    "node": "v22.24.0",
+    "pg": "18.3 (Debian 18.3-1.pgdg13+1)",
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "memory": 10451402752,
+    "concurrency": 1,
+    "warmup": 1,
+    "seed": "p2c-ordinal-v1"
+  },
+  "trials": [
+    {
+      "label": "join-cap",
+      "cap": 10000,
+      "total": 10034,
+      "defaultMs": 286,
+      "directMs": 254
+    },
+    {
+      "label": "join-cap",
+      "cap": 1000,
+      "total": 10034,
+      "defaultMs": 143,
+      "directMs": 169
+    },
+    {
+      "label": "bounded-Excel",
+      "rows": 250,
+      "total": 10034,
+      "bytes": 11948,
+      "ms": 83
+    },
+    {
+      "label": "bounded-Word",
+      "rows": 250,
+      "total": 10034,
+      "bytes": 12178,
+      "ms": 147
+    },
+    {
+      "label": "bounded-Pdf",
+      "rows": 250,
+      "total": 10034,
+      "bytes": 12761,
+      "ms": 47
+    }
+  ]
+}

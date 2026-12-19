@@ -17,6 +17,14 @@
  *  13.  getStats respects tenant-bound RBAC scope
  *  14.  concurrent ALS frames remain isolated for stats + findAll
  *  15.  source-level: assertAuditReadAccess + auditTenantWhereForActor are wired
+ *
+ * Phase 2 Package E (legacy harness): the actors are now the principals the
+ * auth layer produces — real users of tenant A / B with their role and their
+ * SESSION tenant (SEC-30, BD-05); before, actors had a role name but no
+ * session tenant and read 0 rows. Case 10 no longer expects a role-name based
+ * global read: the role name (HR Manager / System Admin) grants no
+ * cross-tenant authority even with AUDIT_LOG_GLOBAL_READ_ENABLED=true; only a
+ * platform principal (a platform_admins row) reads the union (BD-01).
  */
 /* eslint-disable no-console */
 import { promises as fs } from 'fs';
@@ -31,6 +39,7 @@ import { FeatureFlagsService } from '../../../src/saas/feature-flags/feature-fla
 import { LogsService, FULL_ACCESS_ROLES } from '../../../src/logs/logs.service';
 import { TenantAuditLogService } from '../../../src/saas/audit/tenant-audit-log.service';
 import { TenantContext, withRequestContext, newRequestId } from '../../../src/saas/context/als';
+import { auditCallerScope, platformRequestPrincipal, tenantRequestPrincipal } from './lib/workflow-harness';
 
 autoLoadEnv(__filename);
 
@@ -100,8 +109,17 @@ async function main(): Promise<void> {
   const out: CaseResult[] = [];
   const PILOT = { TENANT_PRISMA_PILOT_ENABLED: 'true', TENANT_PRISMA_PILOT_MODULES: 'audit-logs' };
   const isoFilter = { entity: 'Phase256RBAC' };
-  const fullActor = (role: string, userId: string) => ({ role, userId, agencyId: undefined });
-  const tenantActor = { role: 'Recruiter', userId: userA, agencyId: undefined } as const;
+  // Phase 2 Package E (legacy harness): was `{ role, userId }` with no session tenant (0 rows under SEC-30); now the principals JwtStrategy produces: real HR Manager / Recruiter users of A and B with session tenant = home tenant (SEC-30, BD-05)
+  const hrA = auditCallerScope(await tenantRequestPrincipal(url, tA, { roleName: 'HR Manager' }));
+  const hrB = auditCallerScope(await tenantRequestPrincipal(url, tB, { roleName: 'HR Manager' }));
+  const recruiterA = auditCallerScope(await tenantRequestPrincipal(url, tA, { roleName: 'Recruiter' }));
+  const platform = auditCallerScope(await platformRequestPrincipal(url));
+  const fullActor = (role: string, userId: string) => {
+    const p = userId === userB ? hrB : hrA;
+    if (role !== p.role) throw new Error(`fixture principal role ${p.role} != ${role}`);
+    return p;
+  };
+  const tenantActor = recruiterA;
 
   // Helper that runs a fresh service inside a flag/ALS scope.
   async function runWith(envOverride: Record<string, string | undefined>, tid: string | null, slug: string,
@@ -122,8 +140,9 @@ async function main(): Promise<void> {
   }
 
   // 1, 2, 3 — tenant A scoped actor (Recruiter)
+  // Phase 2 Package E (legacy harness): cases 1-6, 9, 12, 14 now pass principals with a session tenant (was 0 rows under SEC-30) (SEC-30, BD-05)
   const r1: any = await runWith(PILOT, tA, 'a', (svc) =>
-    svc.findAll({ limit: 50 } as any, isoFilter, { ...tenantActor, userId: userA }));
+    svc.findAll({ limit: 50 } as any, isoFilter, tenantActor));
   // Recruiter sees only their own user's logs by default; that further restricts within tenant A.
   // Use HR Manager-like full-access role with global gate OFF to see all tenant A rows.
   const fullA: any = await runWith(PILOT, tA, 'a', (svc) =>
@@ -160,7 +179,7 @@ async function main(): Promise<void> {
   let case7Threw = false;
   try {
     await runWith(PILOT, null, '_', (svc) =>
-      svc.findAll({ limit: 50 } as any, isoFilter, { ...tenantActor, userId: userA }));
+      svc.findAll({ limit: 50 } as any, isoFilter, tenantActor));
   } catch (err: any) { case7Threw = /active tenant context/i.test(err?.message ?? ''); }
   out.push({ name: '7. READ_ROLES actor requires active tenant context in pilot mode',
     ok: case7Threw, detail: case7Threw ? 'ForbiddenException raised' : 'NOT REFUSED' });
@@ -179,12 +198,17 @@ async function main(): Promise<void> {
     ok: (fullA.data as any[]).every((r) => r.tenantId === tA), detail: 'all tenantA' });
 
   // 10 — FULL_ACCESS + global gate ON + ALS attached ⇒ sees global rows (incl. tenant B + NULL)
+  // Phase 2 Package E (legacy harness): was "FULL_ACCESS role name + global gate ⇒ union (B + NULL)", a role-name based global read; the role name grants no cross-tenant authority (tenant HR Manager with the gate ON still sees exactly its 3 tenant-A rows, no B, no NULL), and only the platform principal (platform_admins row) reads the union (BD-01, SEC-30, BD-05)
   const globalRead: any = await runWith({ ...PILOT, AUDIT_LOG_GLOBAL_READ_ENABLED: 'true' }, tA, 'a', (svc) =>
     svc.findAll({ limit: 50 } as any, isoFilter, fullActor('HR Manager', userA)));
-  const seesB = (globalRead.data as any[]).some((r) => r.tenantId === tB);
-  const seesNull = (globalRead.data as any[]).some((r) => r.action === 'RBAC_NULL');
-  out.push({ name: '10. FULL_ACCESS with explicit global gate ON sees global rows (B + NULL)',
-    ok: seesB && seesNull, detail: `count=${globalRead.data.length} hasB=${seesB} hasNull=${seesNull}` });
+  const roleOnlyA = globalRead.data.length === 3 && (globalRead.data as any[]).every((r) => r.tenantId === tA);
+  const platformRead: any = await runWith({ ...PILOT, AUDIT_LOG_GLOBAL_READ_ENABLED: 'true' }, tA, 'a', (svc) =>
+    svc.findAll({ limit: 50 } as any, isoFilter, platform));
+  const seesB = (platformRead.data as any[]).some((r) => r.tenantId === tB);
+  const seesNull = (platformRead.data as any[]).some((r) => r.action === 'RBAC_NULL');
+  out.push({ name: '10. global gate ON: FULL_ACCESS role name stays tenant-bound; only the platform principal sees global rows (B + NULL)',
+    ok: roleOnlyA && seesB && seesNull,
+    detail: `roleName=${globalRead.data.length} (onlyA=${roleOnlyA}) platform=${platformRead.data.length} hasB=${seesB} hasNull=${seesNull}` });
 
   // 11 — non-allowed role: source-level assertion on controller decorator
   const ctrlSrc = await fs.readFile(CTRL_SRC, 'utf8');
@@ -205,12 +229,16 @@ async function main(): Promise<void> {
     detail: `p1=${p1.data.length} p2=${p2.data.length}` });
 
   // 13 — getStats respects tenant-bound RBAC
+  // Phase 2 Package E (legacy harness): HR Manager principal with session tenant A (was 0 under SEC-30); the stats total must not exceed tenant A's own rows (SEC-30, BD-05)
   const statsA: any = await runWith(PILOT, tA, 'a', (svc) => svc.getStats(fullActor('HR Manager', userA)));
+  const tenantATotal = await (async () => { const c2 = pgClient(url); await c2.connect();
+    try { return Number((await c2.query<{ n: string }>(`SELECT COUNT(*)::text AS n FROM audit_logs WHERE "tenantId" = $1 AND "deletedAt" IS NULL`, [tA])).rows[0].n); }
+    finally { await c2.end(); } })();
   // statsA.byEntity should include 'Phase256RBAC' but only with tenant A counts.
   // Just verify total matches the tenant A subset via cross-check (>= 3 + maybe other phase256 rows).
   out.push({ name: '13. getStats respects tenant-bound RBAC scope',
-    ok: typeof statsA.total === 'number' && statsA.total >= 3,
-    detail: `total=${statsA.total}` });
+    ok: typeof statsA.total === 'number' && statsA.total >= 3 && statsA.total === tenantATotal,
+    detail: `total=${statsA.total} tenantA rows=${tenantATotal}` });
 
   // 14 — concurrent ALS frames isolated for findAll + getStats
   const [concA, concB]: any[] = await withFlags(PILOT, async () => {

@@ -40,6 +40,7 @@ import { TenantAuditLogService } from '../../../src/saas/audit/tenant-audit-log.
 import { DocumentsService } from '../../../src/documents/documents.service';
 import { DocumentIdService } from '../../../src/documents/document-id.service';
 import { TenantContext, withRequestContext, newRequestId } from '../../../src/saas/context/als';
+import { harnessDocumentCaller } from '../harness-document-caller';
 
 autoLoadEnv(__filename);
 
@@ -116,7 +117,7 @@ async function main(): Promise<void> {
       try {
         await withRequestContext({ requestId: newRequestId() }, async () => {
           TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-          await svc.readDocumentBytes(TENANT_B_DOC_1);
+          await svc.readDocumentBytes(TENANT_B_DOC_1, harnessDocumentCaller());
         });
         leaked = true;
       } catch (e) { errName = (e as Error).constructor.name; }
@@ -138,7 +139,7 @@ async function main(): Promise<void> {
     try {
       const r = await withRequestContext({ requestId: newRequestId() }, async () => {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-        return svc.readDocumentBytes(TENANT_A_DOC_1);
+        return svc.readDocumentBytes(TENANT_A_DOC_1, harnessDocumentCaller());
       });
       out.push({
         name: 'pilot ON, tenant A readDocumentBytes(tenantA-id) succeeds; 1 storage read',
@@ -158,7 +159,7 @@ async function main(): Promise<void> {
     try {
       const buf = await withRequestContext({ requestId: newRequestId() }, async () => {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-        return svc.createBulkDownloadArchive([TENANT_B_DOC_1, TENANT_B_DOC_2]);
+        return svc.createBulkDownloadArchive([TENANT_B_DOC_1, TENANT_B_DOC_2], harnessDocumentCaller());
       });
       const zip = new AdmZip(buf);
       out.push({
@@ -179,7 +180,7 @@ async function main(): Promise<void> {
     try {
       const buf = await withRequestContext({ requestId: newRequestId() }, async () => {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-        return svc.createBulkDownloadArchive([TENANT_A_DOC_1, TENANT_A_DOC_2, TENANT_B_DOC_1, TENANT_B_DOC_2]);
+        return svc.createBulkDownloadArchive([TENANT_A_DOC_1, TENANT_A_DOC_2, TENANT_B_DOC_1, TENANT_B_DOC_2], harnessDocumentCaller());
       });
       const zip = new AdmZip(buf);
       // Verify entries do NOT contain tenant B's expected file names
@@ -203,7 +204,7 @@ async function main(): Promise<void> {
     try {
       const buf = await withRequestContext({ requestId: newRequestId() }, async () => {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-        return svc.createBulkDownloadArchive([TENANT_A_DOC_1, TENANT_A_DOC_2]);
+        return svc.createBulkDownloadArchive([TENANT_A_DOC_1, TENANT_A_DOC_2], harnessDocumentCaller());
       });
       const zip = new AdmZip(buf);
       out.push({
@@ -222,7 +223,7 @@ async function main(): Promise<void> {
     const counters = { downloads: 0 };
     const svc = makeService(prisma, pilot, counters);
     try {
-      const buf = await svc.createBulkDownloadArchive([TENANT_A_DOC_1, TENANT_A_DOC_2, TENANT_B_DOC_1, TENANT_B_DOC_2]);
+      const buf = await svc.createBulkDownloadArchive([TENANT_A_DOC_1, TENANT_A_DOC_2, TENANT_B_DOC_1, TENANT_B_DOC_2], harnessDocumentCaller());
       const zip = new AdmZip(buf);
       out.push({
         name: 'pilot OFF: legacy archive of mixed ids returns 4 entries (gate disengages)',
@@ -245,14 +246,14 @@ async function main(): Promise<void> {
         withRequestContext({ requestId: newRequestId() }, async () => {
           TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
           await new Promise((r) => setTimeout(r, 5));
-          const buf = await svc.createBulkDownloadArchive([TENANT_A_DOC_1, TENANT_A_DOC_2, TENANT_B_DOC_1]);
+          const buf = await svc.createBulkDownloadArchive([TENANT_A_DOC_1, TENANT_A_DOC_2, TENANT_B_DOC_1], harnessDocumentCaller());
           const zip = new AdmZip(buf);
           seen.push({ tenant: tA, entries: zip.getEntries().length });
         }),
         withRequestContext({ requestId: newRequestId() }, async () => {
           TenantContext.attach({ id: tB, slug: 'b', name: 'B', status: 'ACTIVE', region: 'eu' });
           await new Promise((r) => setTimeout(r, 1));
-          const buf = await svc.createBulkDownloadArchive([TENANT_A_DOC_1, TENANT_B_DOC_1, TENANT_B_DOC_2]);
+          const buf = await svc.createBulkDownloadArchive([TENANT_A_DOC_1, TENANT_B_DOC_1, TENANT_B_DOC_2], harnessDocumentCaller());
           const zip = new AdmZip(buf);
           seen.push({ tenant: tB, entries: zip.getEntries().length });
         }),

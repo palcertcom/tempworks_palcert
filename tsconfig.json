@@ -1,0 +1,22 @@
+{
+  "//": "Phase 7A (E2, P7-QUALITY-GATE): type check of the whole frontend (src/**). Vite only transpiles; this config is used by `tsc --noEmit -p tsconfig.json` in the quality gate and CI. No file is excluded and no diagnostic is suppressed. Strictness matches the existing backend config (no strict null checks / implicit-any); tightening it is separate work.",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
+    "isolatedModules": true,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "strict": false,
+    "types": ["vite/client"],
+    "baseUrl": ".",
+    "paths": { "@/*": ["src/*"] }
+  },
+  "include": ["src"]
+}

@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo, useRef, type RefObject } from 'react';
 import { useNavigate, Link } from 'react-router';
+import { useNavigationOrigin } from '../../hooks/useNavigationContext';
 import { useTranslation } from 'react-i18next';
+import { ArchiveViewSelect, ArchivedBadge, ArchiveToggleButton, archiveParams, useDocumentArchive, type ArchiveView } from '../../components/documents/DocumentArchiveControls';
 import {
   Download, Eye, Search, FileArchive, FileDown, ArrowLeft,
   ArrowUp, ArrowDown, ArrowUpDown, Columns2, Check, X,
@@ -16,10 +18,13 @@ import { useSuperUserTenantFilter } from '../../hooks/useSuperUserTenantFilter';
 import { TenantFilterSelect } from '../../components/ui/tenant-filter-select';
 import { toast } from 'sonner';
 import { employeesApi, agenciesApi, documentsApi, applicantsApi } from '../../services/api';
+import { downloadProtectedDocument } from '../../services/protectedFiles';
 import { FilterSystem, Column, FilterRule, FilterPreset } from '../../components/filters/FilterSystem';
 import { formatDate } from '../../../i18n/formatters';
 import { DateInput } from '../../components/ui/date-input';
 import { getDocumentDisplayName } from '../../utils/documentDisplay';
+import { EMPLOYEE_FILTER_STATUSES } from '../../utils/employeeStatus';
+import { ProtectedImage } from '../../components/ui/protected-image';
 
 type SortOrder = 'asc' | 'desc';
 
@@ -182,19 +187,14 @@ function sortBy<T>(data: T[], key: keyof T | ((x: T) => any), order: SortOrder):
 }
 
 const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1').replace('/api/v1', '');
-const getFileUrl = (fileUrl: string) => {
-  if (!fileUrl) return '';
-  if (fileUrl.search(/https?:\/\/.*?(https?:\/\/)/) !== -1) {
-    return fileUrl.slice(fileUrl.indexOf('http', 1));
-  }
-  return /^https?:\/\//i.test(fileUrl) ? fileUrl : `${API_BASE}${fileUrl}`;
-};
+
 
 const employeeColumns: Column[] = [
   { id: 'name', label: 'Employee Name', type: 'text' },
   { id: 'email', label: 'Email', type: 'text' },
   { id: 'nationality', label: 'Citizenship', type: 'text' },
-  { id: 'status', label: 'Status', type: 'enum', options: ['ACTIVE', 'PENDING', 'INACTIVE', 'SUSPENDED'] },
+  // Phase 2 (BD-26): the same selectable statuses as the Employees list.
+  { id: 'status', label: 'Status', type: 'enum', options: [...EMPLOYEE_FILTER_STATUSES] },
 ];
 
 function triggerZipDownload(blob: Blob, filename: string) {
@@ -207,9 +207,11 @@ function triggerZipDownload(blob: Blob, filename: string) {
 }
 
 export function EmployeeDocumentExplorer() {
+  // Phase 2 (TW-003, BD-18): document links carry an opaque return context.
+  const docNav = useNavigationOrigin();
   const { t } = useTranslation('pages');
   const { t: tEnums } = useTranslation('enums');
-  const tDX = (key: string, opts?: any) => t(`documents.explorer.${key}`, opts);
+  const tDX = (key: string, opts?: Record<string, unknown>): string => t(`documents.explorer.${key}`, opts ?? {});
   const { t: tc } = useTranslation('common');
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<'employees' | 'applicants'>('employees');
@@ -243,6 +245,13 @@ export function EmployeeDocumentExplorer() {
   const [applicantDocuments, setApplicantDocuments] = useState<Record<string, any[]>>({});
   const [selectedApplicantDocs, setSelectedApplicantDocs] = useState<string[]>([]);
   const [applicantDocCounts, setApplicantDocCounts] = useState<Record<string, number>>({});
+  // Phase 3 (TW-008, BD-23): one archive view for both document panels,
+  // filtered server-side; changing it reloads the selected owners' documents.
+  const [docArchiveView, setDocArchiveView] = useState<ArchiveView>('active');
+  const [archiveReload, setArchiveReload] = useState(0);
+  const resetDocCaches = () => { setEmployeeDocuments({}); setApplicantDocuments({}); setArchiveReload(n => n + 1); };
+  const docArchive = useDocumentArchive(resetDocCaches);
+  useEffect(() => { resetDocCaches(); }, [docArchiveView]);
   const [appSearchQuery, setAppSearchQuery] = useState('');
   const [appStatusFilter, setAppStatusFilter] = useState('all');
   const [appNationalityFilter, setAppNationalityFilter] = useState('all');
@@ -349,7 +358,7 @@ export function EmployeeDocumentExplorer() {
     if (toLoad.length === 0) return;
     Promise.all(
       toLoad.map(id =>
-        documentsApi.getByEntity('APPLICANT', id)
+        documentsApi.getByEntity('APPLICANT', id, archiveParams(docArchiveView))
           .then((res: any) => ({ id, docs: res?.data ?? res ?? [] }))
           .catch(() => ({ id, docs: [] }))
       )
@@ -360,7 +369,7 @@ export function EmployeeDocumentExplorer() {
         return next;
       });
     });
-  }, [selectedApplicants]);
+  }, [selectedApplicants, archiveReload]);
 
   // Load documents when employee selection changes
   useEffect(() => {
@@ -368,7 +377,7 @@ export function EmployeeDocumentExplorer() {
     if (toLoad.length === 0) return;
     Promise.all(
       toLoad.map(id =>
-        documentsApi.getByEntity('EMPLOYEE', id)
+        documentsApi.getByEntity('EMPLOYEE', id, archiveParams(docArchiveView))
           .then((res: any) => ({ id, docs: res?.data ?? res ?? [] }))
           .catch(() => ({ id, docs: [] }))
       )
@@ -379,7 +388,7 @@ export function EmployeeDocumentExplorer() {
         return next;
       });
     });
-  }, [selectedEmployees]);
+  }, [selectedEmployees, archiveReload]);
 
   const nationalities = Array.from(new Set(employees.map(e => e.nationality).filter(Boolean)));
 
@@ -677,10 +686,7 @@ export function EmployeeDocumentExplorer() {
                 <SelectTrigger><SelectValue placeholder={tDX('statusPh')} /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">{tDX('allStatus')}</SelectItem>
-                  <SelectItem value="ACTIVE">{tEnums('employeeStatus.ACTIVE')}</SelectItem>
-                  <SelectItem value="PENDING">{tEnums('employeeStatus.PENDING')}</SelectItem>
-                  <SelectItem value="INACTIVE">{tEnums('employeeStatus.INACTIVE')}</SelectItem>
-                  <SelectItem value="SUSPENDED">{tEnums('employeeStatus.SUSPENDED')}</SelectItem>
+                  {EMPLOYEE_FILTER_STATUSES.map(st => <SelectItem key={st} value={st}>{tEnums(`employeeStatus.${st}`)}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -769,17 +775,17 @@ export function EmployeeDocumentExplorer() {
                       {empCols.name && (
                         <td className="p-4">
                           <div className="flex items-center gap-3">
-                            {emp.photoUrl ? (
-                              <img
-                                src={emp.photoUrl.startsWith('http') ? emp.photoUrl : `${API_BASE}${emp.photoUrl}`}
-                                alt={emp.firstName}
-                                className="w-8 h-8 rounded-full object-cover flex-shrink-0"
-                              />
-                            ) : (
-                              <div className="w-8 h-8 rounded-full bg-[#EFF6FF] flex items-center justify-center text-[#2563EB] text-sm font-semibold flex-shrink-0">
+                            <ProtectedImage
+                              imageRef={{ kind: 'employee', id: emp.id }}
+                              has={!!(emp.hasPhoto ?? emp.photoUrl)}
+                              alt={emp.firstName}
+                              className="w-8 h-8 rounded-full object-cover flex-shrink-0"
+                              fallback={(
+                                <div className="w-8 h-8 rounded-full bg-[#EFF6FF] flex items-center justify-center text-[#2563EB] text-sm font-semibold flex-shrink-0">
                                 {emp.firstName?.[0]}{emp.lastName?.[0]}
                               </div>
-                            )}
+                              )}
+                            />
                             <div>
                               <p className="font-medium">{emp.firstName} {emp.lastName}</p>
                               <p className="text-sm text-muted-foreground">{emp.email}</p>
@@ -882,6 +888,7 @@ export function EmployeeDocumentExplorer() {
                   className="ps-9"
                 />
               </div>
+              <ArchiveViewSelect value={docArchiveView} onChange={setDocArchiveView} testId="explorer-archive-view-emp" />
               <Select value={empDocsStatusFilter} onValueChange={setEmpDocsStatusFilter}>
                 <SelectTrigger className="w-44"><SelectValue placeholder={tDX('allStatuses')} /></SelectTrigger>
                 <SelectContent>
@@ -970,7 +977,7 @@ export function EmployeeDocumentExplorer() {
                           </td>
                         )}
                         {empDocsCols.type           && <td className="p-4">{doc.documentType?.name ?? '-'}</td>}
-                        {empDocsCols.status         && <td className="p-4">{getStatusBadge(doc.status)}</td>}
+                        {empDocsCols.status         && <td className="p-4"><div className="flex items-center gap-1 flex-wrap">{getStatusBadge(doc.status)}<ArchivedBadge doc={doc} /></div></td>}
                         {empDocsCols.expiry         && <td className="p-4">{doc.expiryDate ? formatDate(doc.expiryDate) : '-'}</td>}
                         {empDocsCols.docId          && <td className="p-4"><code className="text-xs bg-muted px-1.5 py-0.5 rounded font-mono">{doc.docId ?? '—'}</code></td>}
                         {empDocsCols.documentNumber && <td className="p-4 text-sm font-mono">{doc.documentNumber ?? '-'}</td>}
@@ -980,15 +987,14 @@ export function EmployeeDocumentExplorer() {
                           <div className="flex items-center gap-1">
                             {/* Phase 3 #10/#25 — View Document. */}
                             <Button size="sm" variant="ghost" className="h-7 w-7 p-0" asChild title={tDX('viewAction', { defaultValue: 'View document' })}>
-                              <Link to={`/dashboard/documents/${doc.id}`} aria-label={tDX('viewAction', { defaultValue: 'View document' })}>
+                              <Link to={`/dashboard/documents/${doc.id}${docNav.suffix}`} aria-label={tDX('viewAction', { defaultValue: 'View document' })}>
                                 <Eye className="w-4 h-4" />
                               </Link>
                             </Button>
-                            <Button size="sm" variant="ghost" asChild>
-                              <a href={getFileUrl(doc.fileUrl)} target="_blank" rel="noopener noreferrer" download>
-                                <Download className="w-4 h-4 me-1" />{tDX('downloadAction')}
-                              </a>
+                            <Button size="sm" variant="ghost" onClick={() => downloadProtectedDocument(doc)}>
+                              <Download className="w-4 h-4 me-1" />{tDX('downloadAction')}
                             </Button>
+                            <ArchiveToggleButton doc={doc} actions={docArchive} />
                           </div>
                         </td>
                       </tr>
@@ -1125,17 +1131,17 @@ export function EmployeeDocumentExplorer() {
                         {appCols.name && (
                           <td className="p-4">
                             <div className="flex items-center gap-3">
-                              {app.photoUrl ? (
-                                <img
-                                  src={app.photoUrl.startsWith('http') ? app.photoUrl : `${API_BASE}${app.photoUrl}`}
-                                  alt={app.firstName}
-                                  className="w-8 h-8 rounded-full object-cover flex-shrink-0"
-                                />
-                              ) : (
-                                <div className="w-8 h-8 rounded-full bg-[#F5F3FF] flex items-center justify-center text-[#7C3AED] text-sm font-semibold flex-shrink-0">
+                              <ProtectedImage
+                                imageRef={{ kind: 'applicant', id: app.id }}
+                                has={!!(app.hasPhoto ?? app.photoUrl)}
+                                alt={app.firstName}
+                                className="w-8 h-8 rounded-full object-cover flex-shrink-0"
+                                fallback={(
+                                  <div className="w-8 h-8 rounded-full bg-[#F5F3FF] flex items-center justify-center text-[#7C3AED] text-sm font-semibold flex-shrink-0">
                                   {app.firstName?.[0]}{app.lastName?.[0]}
                                 </div>
-                              )}
+                                )}
+                              />
                               <div>
                                 <p className="font-medium">{app.firstName} {app.lastName}</p>
                                 <p className="text-sm text-muted-foreground">{app.email}</p>
@@ -1233,6 +1239,7 @@ export function EmployeeDocumentExplorer() {
                     className="ps-9"
                   />
                 </div>
+                <ArchiveViewSelect value={docArchiveView} onChange={setDocArchiveView} testId="explorer-archive-view-app" />
                 <Select value={appDocsStatusFilter} onValueChange={setAppDocsStatusFilter}>
                   <SelectTrigger className="w-44"><SelectValue placeholder={tDX('allStatuses')} /></SelectTrigger>
                   <SelectContent>
@@ -1321,18 +1328,19 @@ export function EmployeeDocumentExplorer() {
                             </td>
                           )}
                           {appDocsCols.type           && <td className="p-4">{doc.documentType?.name ?? '-'}</td>}
-                          {appDocsCols.status         && <td className="p-4">{getStatusBadge(doc.status)}</td>}
+                          {appDocsCols.status         && <td className="p-4"><div className="flex items-center gap-1 flex-wrap">{getStatusBadge(doc.status)}<ArchivedBadge doc={doc} /></div></td>}
                           {appDocsCols.expiry         && <td className="p-4">{doc.expiryDate ? formatDate(doc.expiryDate) : '-'}</td>}
                           {appDocsCols.docId          && <td className="p-4"><code className="text-xs bg-muted px-1.5 py-0.5 rounded font-mono">{doc.docId ?? '—'}</code></td>}
                           {appDocsCols.documentNumber && <td className="p-4 text-sm font-mono">{doc.documentNumber ?? '-'}</td>}
                           {appDocsCols.uploadDate     && <td className="p-4 text-sm">{doc.createdAt ? formatDate(doc.createdAt) : '-'}</td>}
                           {appDocsCols.fileSize       && <td className="p-4 text-sm text-muted-foreground">{doc.fileSize != null ? tDX('fileSizeKb', { kb: (doc.fileSize / 1024).toFixed(1) }) : '-'}</td>}
                           <td className="p-4">
-                            <Button size="sm" variant="ghost" asChild>
-                              <a href={getFileUrl(doc.fileUrl)} target="_blank" rel="noopener noreferrer" download>
+                            <div className="flex items-center gap-1">
+                              <Button size="sm" variant="ghost" onClick={() => downloadProtectedDocument(doc)}>
                                 <Download className="w-4 h-4 me-1" />{tDX('downloadAction')}
-                              </a>
-                            </Button>
+                              </Button>
+                              <ArchiveToggleButton doc={doc} actions={docArchive} />
+                            </div>
                           </td>
                         </tr>
                       );

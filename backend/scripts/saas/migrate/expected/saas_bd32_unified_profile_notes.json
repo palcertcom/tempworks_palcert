@@ -1,0 +1,118 @@
+{
+  "columns": {
+    "profile_notes.deletedById": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "profile_notes.isPrivate": {
+      "data_type": "boolean",
+      "udt_name": "bool",
+      "is_nullable": "NO",
+      "column_default": "false",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "profile_notes.sourceType": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'PROFILE'::text",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "profile_notes.sourceStageNoteId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "profile_notes.workflowAssignmentId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "profile_notes.workflowProgressId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "profile_notes.workflowStageId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "profile_notes.workflowStageName": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "profile_notes.originalOwnerType": {
+      "data_type": "USER-DEFINED",
+      "udt_name": "ProfileNoteOwner",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "profile_notes.originalOwnerId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "profile_note_attachments.deletedAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "profile_note_attachments.deletedById": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    }
+  },
+  "tables": {},
+  "indexes": {
+    "profile_notes_sourceStageNoteId_key": "profile_notes:CREATE UNIQUE INDEX \"profile_notes_sourceStageNoteId_key\" ON profile_notes USING btree (\"sourceStageNoteId\")",
+    "profile_notes_workflowProgressId_idx": "profile_notes:CREATE INDEX \"profile_notes_workflowProgressId_idx\" ON profile_notes USING btree (\"workflowProgressId\")",
+    "profile_notes_originalOwnerType_originalOwnerId_idx": "profile_notes:CREATE INDEX \"profile_notes_originalOwnerType_originalOwnerId_idx\" ON profile_notes USING btree (\"originalOwnerType\", \"originalOwnerId\")"
+  },
+  "constraints": {
+    "profile_notes.profile_notes_source_type_chk": [
+      "profile_notes:c:CHECK ((\"sourceType\" = ANY (ARRAY['PROFILE'::text, 'WORKFLOW_STAGE'::text])))"
+    ],
+    "profile_notes.profile_notes_stage_source_chk": [
+      "profile_notes:c:CHECK (((\"sourceType\" <> 'WORKFLOW_STAGE'::text) OR (\"workflowProgressId\" IS NOT NULL)))"
+    ],
+    "profile_notes.profile_notes_original_owner_chk": [
+      "profile_notes:c:CHECK (((\"originalOwnerType\" IS NULL) = (\"originalOwnerId\" IS NULL)))"
+    ]
+  },
+  "enums": {}
+}

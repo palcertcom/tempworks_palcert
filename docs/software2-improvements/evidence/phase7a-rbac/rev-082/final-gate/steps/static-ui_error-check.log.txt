@@ -1,0 +1,15 @@
+✓ sonner.tsx: <Toaster> position="top-center"
+✓ error-banner.tsx: role/aria-live/export all present
+✓ src/app/pages/public/LoginPage.tsx: uses ErrorBanner
+✓ src/app/pages/public/ResetPasswordPage.tsx: uses ErrorBanner
+✓ src/app/pages/public/ActivationPage.tsx: uses ErrorBanner
+✓ src/app/pages/public/JobListings.tsx: uses ErrorBanner
+✓ src/app/pages/pipelines/WorkflowsPage.tsx: uses ErrorBanner
+✓ locale ar: errors.banner.{title,retry,dismiss} present
+✓ locale de: errors.banner.{title,retry,dismiss} present
+✓ locale en: errors.banner.{title,retry,dismiss} present
+✓ locale ru: errors.banner.{title,retry,dismiss} present
+✓ locale sk: errors.banner.{title,retry,dismiss} present
+✓ locale tr: errors.banner.{title,retry,dismiss} present
+
+All error-placement checks passed.

@@ -1,0 +1,916 @@
+{
+  "tool": "release-migrate",
+  "version": 1,
+  "command": "status",
+  "startedAt": "2026-12-13T16:53:37.412Z",
+  "steps": [
+    {
+      "step": "ENVIRONMENT",
+      "at": "2026-12-13T16:53:37.412Z",
+      "ok": true,
+      "checks": [
+        {
+          "check": "local-only flag",
+          "ok": true
+        },
+        {
+          "check": "NODE_ENV is not production",
+          "ok": true
+        },
+        {
+          "check": "loopback host",
+          "ok": true,
+          "host": "127.0.0.1"
+        },
+        {
+          "check": "disposable local database name",
+          "ok": true,
+          "database": "tw_local_cutover"
+        }
+      ]
+    },
+    {
+      "step": "RELEASE",
+      "at": "2026-12-13T16:53:37.426Z",
+      "ok": true,
+      "releaseSha": "b73df95a30ca579df47f218d8dd901dcfe1adaee",
+      "manifest": "consistent"
+    },
+    {
+      "step": "HISTORY",
+      "at": "2026-12-13T16:53:37.438Z",
+      "ok": true,
+      "table": true,
+      "applied": 13,
+      "problems": []
+    },
+    {
+      "step": "VERIFY",
+      "at": "2026-12-13T16:53:38.042Z",
+      "ok": false,
+      "results": [],
+      "refusal": {
+        "code": "PREFLIGHT_BLOCKED",
+        "detail": {
+          "name": "saas_p7a_1_startup_schema_consolidation",
+          "blockers": [
+            {
+              "code": "OBJECT_EXISTS_WITH_OTHER_DEFINITION",
+              "kind": "columns",
+              "object": "application_drafts.createdAt",
+              "found": {
+                "data_type": "timestamp with time zone",
+                "udt_name": "timestamptz",
+                "is_nullable": "NO",
+                "column_default": "now()",
+                "character_maximum_length": null,
+                "numeric_precision": null
+              },
+              "expected": {
+                "data_type": "timestamp without time zone",
+                "udt_name": "timestamp",
+                "is_nullable": "NO",
+                "column_default": "CURRENT_TIMESTAMP",
+                "character_maximum_length": null,
+                "numeric_precision": null
+              }
+            },
+            {
+              "code": "OBJECT_EXISTS_WITH_OTHER_DEFINITION",
+              "kind": "columns",
+              "object": "application_drafts.updatedAt",
+              "found": {
+                "data_type": "timestamp with time zone",
+                "udt_name": "timestamptz",
+                "is_nullable": "NO",
+                "column_default": "now()",
+                "character_maximum_length": null,
+                "numeric_precision": null
+              },
+              "expected": {
+                "data_type": "timestamp without time zone",
+                "udt_name": "timestamp",
+                "is_nullable": "NO",
+                "column_default": null,
+                "character_maximum_length": null,
+                "numeric_precision": null
+              }
+            },
+            {
+              "code": "OBJECT_EXISTS_WITH_OTHER_DEFINITION",
+              "kind": "columns",
+              "object": "financial_record_deductions.deductionDate",
+              "found": {
+                "data_type": "timestamp with time zone",
+                "udt_name": "timestamptz",
+                "is_nullable": "NO",
+                "column_default": null,
+                "character_maximum_length": null,
+                "numeric_precision": null
+              },
+              "expected": {
+                "data_type": "timestamp without time zone",
+                "udt_name": "timestamp",
+                "is_nullable": "NO",
+                "column_default": null,
+                "character_maximum_length": null,
+                "numeric_precision": null
+              }
+            },
+            {
+              "code": "OBJECT_EXISTS_WITH_OTHER_DEFINITION",
+              "kind": "columns",
+              "object": "financial_record_deductions.createdAt",
+              "found": {
+                "data_type": "timestamp with time zone",
+                "udt_name": "timestamptz",
+                "is_nullable": "NO",
+                "column_default": "now()",
+                "character_maximum_length": null,
+                "numeric_precision": null
+              },
+              "expected": {
+                "data_type": "timestamp without time zone",
+                "udt_name": "timestamp",
+                "is_nullable": "NO",
+                "column_default": "CURRENT_TIMESTAMP",
+                "character_maximum_length": null,
+                "numeric_precision": null
+              }
+            },
+            {
+              "code": "OBJECT_EXISTS_WITH_OTHER_DEFINITION",
+              "kind": "columns",
+              "object": "finance_transaction_types.createdAt",
+              "found": {
+                "data_type": "timestamp with time zone",
+                "udt_name": "timestamptz",
+                "is_nullable": "NO",
+                "column_default": "now()",
+                "character_maximum_length": null,
+                "numeric_precision": null
+              },
+              "expected": {
+                "data_type": "timestamp without time zone",
+                "udt_name": "timestamp",
+                "is_nullable": "NO",
+                "column_default": "CURRENT_TIMESTAMP",
+                "character_maximum_length": null,
+                "numeric_precision": null
+              }
+            },
+            {
+              "code": "OBJECT_EXISTS_WITH_OTHER_DEFINITION",
+              "kind": "columns",
+              "object": "finance_transaction_types.updatedAt",
+              "found": {
+                "data_type": "timestamp with time zone",
+                "udt_name": "timestamptz",
+                "is_nullable": "NO",
+                "column_default": "now()",
+                "character_maximum_length": null,
+                "numeric_precision": null
+              },
+              "expected": {
+                "data_type": "timestamp without time zone",
+                "udt_name": "timestamp",
+                "is_nullable": "NO",
+                "column_default": null,
+                "character_maximum_length": null,
+                "numeric_precision": null
+              }
+            },
+            {
+              "code": "OBJECT_EXISTS_WITH_OTHER_DEFINITION",
+              "kind": "columns",
+              "object": "attendance_locked_periods.lockedAt",
+              "found": {
+                "data_type": "timestamp with time zone",
+                "udt_name": "timestamptz",
+                "is_nullable": "NO",
+                "column_default": "now()",
+                "character_maximum_length": null,
+                "numeric_precision": null
+              },
+              "expected": {
+                "data_type": "timestamp without time zone",
+                "udt_name": "timestamp",
+                "is_nullable": "NO",
+                "column_default": "CURRENT_TIMESTAMP",
+                "character_maximum_length": null,
+                "numeric_precision": null
+              }
+            },
+            {
+              "code": "OBJECT_EXISTS_WITH_OTHER_DEFINITION",
+              "kind": "columns",
+              "object": "employee_work_history.createdAt",
+              "found": {
+                "data_type": "timestamp with time zone",
+                "udt_name": "timestamptz",
+                "is_nullable": "NO",
+                "column_default": "now()",
+                "character_maximum_length": null,
+                "numeric_precision": null
+              },
+              "expected": {
+                "data_type": "timestamp without time zone",
+                "udt_name": "timestamp",
+                "is_nullable": "NO",
+                "column_default": "CURRENT_TIMESTAMP",
+                "character_maximum_length": null,
+                "numeric_precision": null
+              }
+            },
+            {
+              "code": "OBJECT_EXISTS_WITH_OTHER_DEFINITION",
+              "kind": "columns",
+              "object": "employee_work_history.updatedAt",
+              "found": {
+                "data_type": "timestamp with time zone",
+                "udt_name": "timestamptz",
+                "is_nullable": "NO",
+                "column_default": "now()",
+                "character_maximum_length": null,
+                "numeric_precision": null
+              },
+              "expected": {
+                "data_type": "timestamp without time zone",
+                "udt_name": "timestamp",
+                "is_nullable": "NO",
+                "column_default": null,
+                "character_maximum_length": null,
+                "numeric_precision": null
+              }
+            },
+            {
+              "code": "OBJECT_EXISTS_WITH_OTHER_DEFINITION",
+              "kind": "columns",
+              "object": "employee_work_history.deletedAt",
+              "found": {
+                "data_type": "timestamp with time zone",
+                "udt_name": "timestamptz",
+                "is_nullable": "YES",
+                "column_default": null,
+                "character_maximum_length": null,
+                "numeric_precision": null
+              },
+              "expected": {
+                "data_type": "timestamp without time zone",
+                "udt_name": "timestamp",
+                "is_nullable": "YES",
+                "column_default": null,
+                "character_maximum_length": null,
+                "numeric_precision": null
+              }
+            },
+            {
+              "code": "OBJECT_EXISTS_WITH_OTHER_DEFINITION",
+              "kind": "columns",
+              "object": "employee_work_history_attachments.createdAt",
+              "found": {
+                "data_type": "timestamp with time zone",
+                "udt_name": "timestamptz",
+                "is_nullable": "NO",
+                "column_default": "now()",
+                "character_maximum_length": null,
+                "numeric_precision": null
+              },
+              "expected": {
+                "data_type": "timestamp without time zone",
+                "udt_name": "timestamp",
+                "is_nullable": "NO",
+                "column_default": "CURRENT_TIMESTAMP",
+                "character_maximum_length": null,
+                "numeric_precision": null
+              }
+            },
+            {
+              "code": "OBJECT_EXISTS_WITH_OTHER_DEFINITION",
+              "kind": "columns",
+              "object": "employee_work_history_attachments.deletedAt",
+              "found": {
+                "data_type": "timestamp with time zone",
+                "udt_name": "timestamptz",
+                "is_nullable": "YES",
+                "column_default": null,
+                "character_maximum_length": null,
+                "numeric_precision": null
+              },
+              "expected": {
+                "data_type": "timestamp without time zone",
+                "udt_name": "timestamp",
+                "is_nullable": "YES",
+                "column_default": null,
+                "character_maximum_length": null,
+                "numeric_precision": null
+              }
+            },
+            {
+              "code": "OBJECT_EXISTS_WITH_OTHER_DEFINITION",
+              "kind": "columns",
+              "object": "work_history_event_types.createdAt",
+              "found": {
+                "data_type": "timestamp with time zone",
+                "udt_name": "timestamptz",
+                "is_nullable": "NO",
+                "column_default": "now()",
+                "character_maximum_length": null,
+                "numeric_precision": null
+              },
+              "expected": {
+                "data_type": "timestamp without time zone",
+                "udt_name": "timestamp",
+                "is_nullable": "NO",
+                "column_default": "CURRENT_TIMESTAMP",
+                "character_maximum_length": null,
+                "numeric_precision": null
+              }
+            },
+            {
+              "code": "OBJECT_EXISTS_WITH_OTHER_DEFINITION",
+              "kind": "columns",
+              "object": "work_history_event_types.updatedAt",
+              "found": {
+                "data_type": "timestamp with time zone",
+                "udt_name": "timestamptz",
+                "is_nullable": "NO",
+                "column_default": "now()",
+                "character_maximum_length": null,
+                "numeric_precision": null
+              },
+              "expected": {
+                "data_type": "timestamp without time zone",
+                "udt_name": "timestamp",
+                "is_nullable": "NO",
+                "column_default": null,
+                "character_maximum_length": null,
+                "numeric_precision": null
+              }
+            },
+            {
+              "code": "OBJECT_EXISTS_WITH_OTHER_DEFINITION",
+              "kind": "columns",
+              "object": "company_export_profiles.updatedAt",
+              "found": {
+                "data_type": "timestamp without time zone",
+                "udt_name": "timestamp",
+                "is_nullable": "NO",
+                "column_default": "CURRENT_TIMESTAMP",
+                "character_maximum_length": null,
+                "numeric_precision": null
+              },
+              "expected": {
+                "data_type": "timestamp without time zone",
+                "udt_name": "timestamp",
+                "is_nullable": "NO",
+                "column_default": null,
+                "character_maximum_length": null,
+                "numeric_precision": null
+              }
+            },
+            {
+              "code": "OBJECT_EXISTS_WITH_OTHER_DEFINITION",
+              "kind": "columns",
+              "object": "employment_contracts.id",
+              "found": {
+                "data_type": "uuid",
+                "udt_name": "uuid",
+                "is_nullable": "NO",
+                "column_default": "gen_random_uuid()",
+                "character_maximum_length": null,
+                "numeric_precision": null
+              },
+              "expected": {
+                "data_type": "text",
+                "udt_name": "text",
+                "is_nullable": "NO",
+                "column_default": null,
+                "character_maximum_length": null,
+                "numeric_precision": null
+              }
+            },
+            {
+              "code": "OBJECT_EXISTS_WITH_OTHER_DEFINITION",
+              "kind": "columns",
+              "object": "employment_contracts.createdAt",
+              "found": {
+                "data_type": "timestamp without time zone",
+                "udt_name": "timestamp",
+                "is_nullable": "NO",
+                "column_default": "now()",
+                "character_maximum_length": null,
+                "numeric_precision": null
+              },
+              "expected": {
+                "data_type": "timestamp without time zone",
+                "udt_name": "timestamp",
+                "is_nullable": "NO",
+                "column_default": "CURRENT_TIMESTAMP",
+                "character_maximum_length": null,
+                "numeric_precision": null
+              }
+            },
+            {
+              "code": "OBJECT_EXISTS_WITH_OTHER_DEFINITION",
+              "kind": "columns",
+              "object": "employment_contracts.updatedAt",
+              "found": {
+                "data_type": "timestamp without time zone",
+                "udt_name": "timestamp",
+                "is_nullable": "NO",
+                "column_default": "now()",
+                "character_maximum_length": null,
+                "numeric_precision": null
+              },
+              "expected": {
+                "data_type": "timestamp without time zone",
+                "udt_name": "timestamp",
+                "is_nullable": "NO",
+                "column_default": null,
+                "character_maximum_length": null,
+                "numeric_precision": null
+              }
+            },
+            {
+              "code": "OBJECT_EXISTS_WITH_OTHER_DEFINITION",
+              "kind": "constraints",
+              "object": "applicants.applicants_createdById_fkey",
+              "found": [
+                "applicants:f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON DELETE SET NULL"
+              ],
+              "expected": [
+                "applicants:f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+              ]
+            },
+            {
+              "code": "OBJECT_EXISTS_WITH_OTHER_DEFINITION",
+              "kind": "constraints",
+              "object": "employees.employees_createdById_fkey",
+              "found": [
+                "employees:f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON DELETE SET NULL"
+              ],
+              "expected": [
+                "employees:f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+              ]
+            },
+            {
+              "code": "OBJECT_EXISTS_WITH_OTHER_DEFINITION",
+              "kind": "constraints",
+              "object": "financial_record_deductions.financial_record_deductions_financialRecordId_fkey",
+              "found": [
+                "financial_record_deductions:f:FOREIGN KEY (\"financialRecordId\") REFERENCES financial_records(id) ON DELETE CASCADE"
+              ],
+              "expected": [
+                "financial_record_deductions:f:FOREIGN KEY (\"financialRecordId\") REFERENCES financial_records(id) ON UPDATE CASCADE ON DELETE CASCADE"
+              ]
+            },
+            {
+              "code": "OBJECT_EXISTS_WITH_OTHER_DEFINITION",
+              "kind": "constraints",
+              "object": "attendance_locked_periods.attendance_locked_periods_lockedById_fkey",
+              "found": [
+                "attendance_locked_periods:f:FOREIGN KEY (\"lockedById\") REFERENCES users(id) ON DELETE SET NULL"
+              ],
+              "expected": [
+                "attendance_locked_periods:f:FOREIGN KEY (\"lockedById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+              ]
+            },
+            {
+              "code": "OBJECT_EXISTS_WITH_OTHER_DEFINITION",
+              "kind": "constraints",
+              "object": "employee_work_history.employee_work_history_employeeId_fkey",
+              "found": [
+                "employee_work_history:f:FOREIGN KEY (\"employeeId\") REFERENCES employees(id) ON DELETE CASCADE"
+              ],
+              "expected": [
+                "employee_work_history:f:FOREIGN KEY (\"employeeId\") REFERENCES employees(id) ON UPDATE CASCADE ON DELETE CASCADE"
+              ]
+            },
+            {
+              "code": "OBJECT_EXISTS_WITH_OTHER_DEFINITION",
+              "kind": "constraints",
+              "object": "employee_work_history.employee_work_history_createdById_fkey",
+              "found": [
+                "employee_work_history:f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON DELETE SET NULL"
+              ],
+              "expected": [
+                "employee_work_history:f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+              ]
+            },
+            {
+              "code": "OBJECT_EXISTS_WITH_OTHER_DEFINITION",
+              "kind": "constraints",
+              "object": "employee_work_history.employee_work_history_approvedById_fkey",
+              "found": [
+                "employee_work_history:f:FOREIGN KEY (\"approvedById\") REFERENCES users(id) ON DELETE SET NULL"
+              ],
+              "expected": [
+                "employee_work_history:f:FOREIGN KEY (\"approvedById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+              ]
+            },
+            {
+              "code": "OBJECT_EXISTS_WITH_OTHER_DEFINITION",
+              "kind": "constraints",
+              "object": "employee_work_history_attachments.employee_work_history_attachments_workHistoryId_fkey",
+              "found": [
+                "employee_work_history_attachments:f:FOREIGN KEY (\"workHistoryId\") REFERENCES employee_work_history(id) ON DELETE CASCADE"
+              ],
+              "expected": [
+                "employee_work_history_attachments:f:FOREIGN KEY (\"workHistoryId\") REFERENCES employee_work_history(id) ON UPDATE CASCADE ON DELETE CASCADE"
+              ]
+            },
+            {
+              "code": "OBJECT_EXISTS_WITH_OTHER_DEFINITION",
+              "kind": "constraints",
+              "object": "employee_work_history_attachments.employee_work_history_attachments_uploadedById_fkey",
+              "found": [
+                "employee_work_history_attachments:f:FOREIGN KEY (\"uploadedById\") REFERENCES users(id) ON DELETE SET NULL"
+              ],
+              "expected": [
+                "employee_work_history_attachments:f:FOREIGN KEY (\"uploadedById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+              ]
+            },
+            {
+              "code": "OBJECT_EXISTS_WITH_OTHER_DEFINITION",
+              "kind": "enums",
+              "object": "AttendanceStatus",
+              "found": [
+                "PRESENT",
+                "ABSENT",
+                "LATE",
+                "ON_LEAVE",
+                "HALF_DAY",
+                "HOLIDAY",
+                "OFF",
+                "VACATION",
+                "SICK",
+                "UNPAID_LEAVE",
+                "PAID_LEAVE"
+              ],
+              "expected": [
+                "PRESENT",
+                "ABSENT",
+                "OFF",
+                "VACATION",
+                "SICK",
+                "UNPAID_LEAVE",
+                "PAID_LEAVE",
+                "LATE",
+                "ON_LEAVE",
+                "HALF_DAY",
+                "HOLIDAY"
+              ]
+            },
+            {
+              "code": "OBJECT_EXISTS_WITH_OTHER_DEFINITION",
+              "kind": "enums",
+              "object": "CandidateProgressStatus",
+              "found": [
+                "ACTIVE",
+                "COMPLETED",
+                "SKIPPED",
+                "BLOCKED",
+                "IN_PROGRESS"
+              ],
+              "expected": [
+                "ACTIVE",
+                "IN_PROGRESS",
+                "COMPLETED",
+                "SKIPPED",
+                "BLOCKED"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "step": "READINESS",
+      "at": "2026-12-13T16:53:38.306Z",
+      "ok": false,
+      "failures": [
+        {
+          "code": "MIGRATION_NOT_APPLIED",
+          "object": "saas_p7a_1_startup_schema_consolidation"
+        },
+        {
+          "code": "MIGRATION_NOT_APPLIED",
+          "object": "saas_sec35_attendance_lock_isolation"
+        },
+        {
+          "code": "MIGRATION_NOT_APPLIED",
+          "object": "saas_tw006_contract_termination_document"
+        },
+        {
+          "code": "MIGRATION_NOT_APPLIED",
+          "object": "saas_bd32_unified_profile_notes"
+        },
+        {
+          "code": "MIGRATION_NOT_APPLIED",
+          "object": "saas_tw005_document_procurement"
+        },
+        {
+          "code": "MIGRATION_NOT_APPLIED",
+          "object": "saas_tw023_document_notification_mute"
+        },
+        {
+          "code": "MIGRATION_NOT_APPLIED",
+          "object": "saas_tw022_expiry_reminder_intervals"
+        },
+        {
+          "code": "MIGRATION_NOT_APPLIED",
+          "object": "saas_tw021_notification_delivery_controls"
+        },
+        {
+          "code": "MIGRATION_NOT_APPLIED",
+          "object": "saas_twp6_1_notification_reliability"
+        },
+        {
+          "code": "MIGRATION_NOT_APPLIED",
+          "object": "saas_twp6_2_document_requirement_refs"
+        },
+        {
+          "code": "MIGRATION_NOT_APPLIED",
+          "object": "saas_twp6_3_note_reminders"
+        },
+        {
+          "code": "MIGRATION_NOT_APPLIED",
+          "object": "saas_twp6_4_appointments"
+        },
+        {
+          "code": "MIGRATION_NOT_APPLIED",
+          "object": "saas_twp6_5_financial_batches"
+        },
+        {
+          "code": "MIGRATION_NOT_APPLIED",
+          "object": "saas_p7a_rbac_1_role_permission_history"
+        },
+        {
+          "code": "ENUM_INCOMPATIBLE",
+          "object": "AttendanceStatus",
+          "expected": [
+            "PRESENT",
+            "ABSENT",
+            "OFF",
+            "VACATION",
+            "SICK",
+            "UNPAID_LEAVE",
+            "PAID_LEAVE",
+            "LATE",
+            "ON_LEAVE",
+            "HALF_DAY",
+            "HOLIDAY"
+          ],
+          "found": [
+            "PRESENT",
+            "ABSENT",
+            "LATE",
+            "ON_LEAVE",
+            "HALF_DAY",
+            "HOLIDAY",
+            "OFF",
+            "VACATION",
+            "SICK",
+            "UNPAID_LEAVE",
+            "PAID_LEAVE"
+          ]
+        },
+        {
+          "code": "ENUM_INCOMPATIBLE",
+          "object": "CandidateProgressStatus",
+          "expected": [
+            "ACTIVE",
+            "IN_PROGRESS",
+            "COMPLETED",
+            "SKIPPED",
+            "BLOCKED"
+          ],
+          "found": [
+            "ACTIVE",
+            "COMPLETED",
+            "SKIPPED",
+            "BLOCKED",
+            "IN_PROGRESS"
+          ]
+        },
+        {
+          "code": "ENUM_MISSING",
+          "object": "DocumentProcurementStatus"
+        },
+        {
+          "code": "ENUM_INCOMPATIBLE",
+          "object": "NotificationType",
+          "expected": [
+            "INFO",
+            "WARNING",
+            "ERROR",
+            "SUCCESS",
+            "COMPLIANCE",
+            "DOCUMENT_EXPIRY",
+            "WORKFLOW",
+            "SYSTEM",
+            "FINANCIAL",
+            "VEHICLE_MOT_EXPIRING",
+            "VEHICLE_TAX_EXPIRING",
+            "VEHICLE_INSURANCE_EXPIRING",
+            "VEHICLE_REGISTRATION_EXPIRING",
+            "VEHICLE_TACHOGRAPH_EXPIRING",
+            "VEHICLE_ATP_EXPIRING",
+            "VEHICLE_PRESSURE_TEST_DUE",
+            "VEHICLE_SERVICE_DUE",
+            "VEHICLE_SERVICE_OVERDUE"
+          ],
+          "found": [
+            "INFO",
+            "WARNING",
+            "ERROR",
+            "SUCCESS",
+            "COMPLIANCE",
+            "DOCUMENT_EXPIRY",
+            "WORKFLOW",
+            "SYSTEM",
+            "FINANCIAL"
+          ]
+        },
+        {
+          "code": "CONSTRAINT_INCOMPATIBLE",
+          "object": "activation_tokens.activation_tokens_userId_fkey",
+          "expected": "f:FOREIGN KEY (\"userId\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE",
+          "found": "f:FOREIGN KEY (\"userId\") REFERENCES users(id) ON DELETE CASCADE"
+        },
+        {
+          "code": "CONSTRAINT_MISSING",
+          "object": "agencies.agencies_managerId_fkey"
+        },
+        {
+          "code": "CONSTRAINT_MISSING",
+          "object": "agency_memberships.agency_memberships_membershipId_fkey"
+        },
+        {
+          "code": "COLUMN_INCOMPATIBLE",
+          "object": "agency_permission_overrides.createdAt",
+          "expected": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP",
+          "found": "timestamp without time zone NOT NULL DEFAULT now()"
+        },
+        {
+          "code": "COLUMN_INCOMPATIBLE",
+          "object": "agency_permission_overrides.updatedAt",
+          "expected": "timestamp(3) without time zone NOT NULL",
+          "found": "timestamp without time zone NOT NULL DEFAULT now()"
+        },
+        {
+          "code": "CONSTRAINT_INCOMPATIBLE",
+          "object": "agency_permission_overrides.agency_permission_overrides_agencyId_fkey",
+          "expected": "f:FOREIGN KEY (\"agencyId\") REFERENCES agencies(id) ON UPDATE CASCADE ON DELETE CASCADE",
+          "found": "f:FOREIGN KEY (\"agencyId\") REFERENCES agencies(id) ON DELETE CASCADE"
+        },
+        {
+          "code": "INDEX_MISSING",
+          "object": "agency_permission_overrides.agency_permission_overrides_agencyId_idx"
+        },
+        {
+          "code": "COLUMN_INCOMPATIBLE",
+          "object": "agency_split_progress.started_at",
+          "expected": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP",
+          "found": "timestamp(3) without time zone NOT NULL DEFAULT now()"
+        },
+        {
+          "code": "COLUMN_INCOMPATIBLE",
+          "object": "agency_user_permissions.updatedAt",
+          "expected": "timestamp(3) without time zone NOT NULL",
+          "found": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP"
+        },
+        {
+          "code": "CONSTRAINT_INCOMPATIBLE",
+          "object": "agency_user_permissions.agency_user_permissions_userId_fkey",
+          "expected": "f:FOREIGN KEY (\"userId\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE",
+          "found": "f:FOREIGN KEY (\"userId\") REFERENCES users(id) ON DELETE CASCADE"
+        },
+        {
+          "code": "COLUMN_INCOMPATIBLE",
+          "object": "applicants.approvedAt",
+          "expected": "timestamp(3) without time zone",
+          "found": "timestamp without time zone"
+        },
+        {
+          "code": "CONSTRAINT_INCOMPATIBLE",
+          "object": "applicants.applicants_createdById_fkey",
+          "expected": "f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL",
+          "found": "f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON DELETE SET NULL"
+        },
+        {
+          "code": "CONSTRAINT_MISSING",
+          "object": "applicants.applicants_ownerUserId_fkey"
+        },
+        {
+          "code": "INDEX_MISSING",
+          "object": "applicants.applicants_jobAdId_idx"
+        },
+        {
+          "code": "COLUMN_INCOMPATIBLE",
+          "object": "application_drafts.createdAt",
+          "expected": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP",
+          "found": "timestamp with time zone NOT NULL DEFAULT now()"
+        },
+        {
+          "code": "COLUMN_INCOMPATIBLE",
+          "object": "application_drafts.updatedAt",
+          "expected": "timestamp(3) without time zone NOT NULL",
+          "found": "timestamp with time zone NOT NULL DEFAULT now()"
+        },
+        {
+          "code": "CONSTRAINT_MISSING",
+          "object": "application_drafts.application_drafts_createdById_fkey"
+        },
+        {
+          "code": "INDEX_MISSING",
+          "object": "application_drafts.application_drafts_jobAdId_idx"
+        },
+        {
+          "code": "TABLE_MISSING",
+          "object": "appointment_events"
+        },
+        {
+          "code": "TABLE_MISSING",
+          "object": "appointments"
+        },
+        {
+          "code": "COLUMN_INCOMPATIBLE",
+          "object": "attendance_locked_periods.lockedAt",
+          "expected": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP",
+          "found": "timestamp with time zone NOT NULL DEFAULT now()"
+        },
+        {
+          "code": "CONSTRAINT_INCOMPATIBLE",
+          "object": "attendance_locked_periods.attendance_locked_periods_lockedById_fkey",
+          "expected": "f:FOREIGN KEY (\"lockedById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL",
+          "found": "f:FOREIGN KEY (\"lockedById\") REFERENCES users(id) ON DELETE SET NULL"
+        },
+        {
+          "code": "INDEX_MISSING",
+          "object": "attendance_locked_periods.attendance_locked_periods_employee_month_uq"
+        },
+        {
+          "code": "INDEX_MISSING",
+          "object": "attendance_locked_periods.attendance_locked_periods_legacy_global_month_uq"
+        },
+        {
+          "code": "INDEX_MISSING",
+          "object": "attendance_locked_periods.attendance_locked_periods_tenant_month_uq"
+        },
+        {
+          "code": "INDEX_MISSING",
+          "object": "attendance_locked_periods.attendance_locked_periods_tenant_year_month_idx"
+        },
+        {
+          "code": "CONSTRAINT_MISSING",
+          "object": "attendance_records.attendance_records_createdById_fkey"
+        },
+        {
+          "code": "CONSTRAINT_MISSING",
+          "object": "attendance_records.attendance_records_employeeId_fkey"
+        },
+        {
+          "code": "CONSTRAINT_MISSING",
+          "object": "attendance_records.attendance_records_updatedById_fkey"
+        },
+        {
+          "code": "INDEX_MISSING",
+          "object": "audit_logs.audit_logs_tenantId_createdAt_idx"
+        },
+        {
+          "code": "COLUMN_INCOMPATIBLE",
+          "object": "candidate_delete_requests.updatedAt",
+          "expected": "timestamp(3) without time zone NOT NULL",
+          "found": "timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP"
+        },
+        {
+          "code": "CONSTRAINT_INCOMPATIBLE",
+          "object": "candidate_delete_requests.candidate_delete_requests_candidateId_fkey",
+          "expected": "f:FOREIGN KEY (\"candidateId\") REFERENCES applicants(id) ON UPDATE CASCADE ON DELETE RESTRICT",
+          "found": "f:FOREIGN KEY (\"candidateId\") REFERENCES applicants(id)"
+        }
+      ],
+      "failureCount": 249
+    }
+  ],
+  "outcome": "OK",
+  "pending": [
+    "saas_p7a_1_startup_schema_consolidation",
+    "saas_sec35_attendance_lock_isolation",
+    "saas_tw006_contract_termination_document",
+    "saas_bd32_unified_profile_notes",
+    "saas_tw005_document_procurement",
+    "saas_tw023_document_notification_mute",
+    "saas_tw022_expiry_reminder_intervals",
+    "saas_tw021_notification_delivery_controls",
+    "saas_twp6_1_notification_reliability",
+    "saas_twp6_2_document_requirement_refs",
+    "saas_twp6_3_note_reminders",
+    "saas_twp6_4_appointments",
+    "saas_twp6_5_financial_batches",
+    "saas_p7a_rbac_1_role_permission_history"
+  ],
+  "finishedAt": "2026-12-13T16:53:38.308Z"
+}

@@ -1,0 +1,2201 @@
+{
+  "at": "2026-12-07T04:25:25.740Z",
+  "rbacProfile": "B",
+  "runnerExit": 0,
+  "nodeTestExit": 0,
+  "nodeTestSignal": null,
+  "nodeTestTimedOut": false,
+  "manifest": {
+    "declared": 86,
+    "executed": 86,
+    "missing": [],
+    "unexpected": [],
+    "duplicates": []
+  },
+  "counts": {
+    "PASS": 86,
+    "XFAIL": 0,
+    "FAIL": 0,
+    "XPASS": 0,
+    "SETUP_ERROR": 0,
+    "INFRA_ERROR": 0,
+    "OBSERVED": 0,
+    "BLOCKED": 0
+  },
+  "problems": [],
+  "fixture": {
+    "rbacProfile": {
+      "profile": "B",
+      "catalogSha256": "219636bdb00fbd1c4e92ffcf1be1765ac5c1eba1043bbc0fa5f1eaf89ca015ff",
+      "catalogMatrix": "D02_FINAL_2026_12_06",
+      "approvedDefaultsSha256": "1d19d7e5fd6d10b7d8a4c4b5432021c597e531113c0642cd5dff253d077f6dd7",
+      "approvedDefaultGrants": 263,
+      "persistedBuiltInSha256": "1d19d7e5fd6d10b7d8a4c4b5432021c597e531113c0642cd5dff253d077f6dd7",
+      "persistedBuiltInGrants": 263,
+      "explicitGrants": {},
+      "equalsApprovedDefaults": true,
+      "documentedTestRoles": [
+        "SECFIX Attendance Clerk",
+        "SECFIX Employee Reader"
+      ]
+    },
+    "status": "qualified",
+    "blockedAreas": [],
+    "qualifiedAreas": [],
+    "qualifications": [
+      {
+        "id": "B3:saas_phase249_attendance_locked_period_tenant",
+        "status": "verified-postconditions",
+        "areas": []
+      }
+    ]
+  },
+  "postRunChecks": [],
+  "distinctFindingsReproduced": [],
+  "egress": {
+    "blocked": 8,
+    "rebinds": 4,
+    "byRole": {
+      "selftest:tcp-connect": 2,
+      "selftest:udp-send": 2,
+      "selftest:dns-resolve4": 2,
+      "selftest:listen-rebind": 2,
+      "server:listen-rebind": 2,
+      "tests:tcp-connect": 1,
+      "tests:dns-promises-lookup": 1
+    },
+    "hosts": [
+      "tcp-connect 198.51.100.7:443",
+      "udp-send 198.51.100.7",
+      "dns-resolve4 example.org",
+      "tcp-connect 192.0.2.1:443",
+      "dns-promises-lookup example.com"
+    ]
+  },
+  "steps": [
+    {
+      "name": "exclusive fixture lock acquired",
+      "ok": true
+    },
+    {
+      "name": "manifest: 841 tests declared, 841 found in tests/; RBAC profile B executes 86",
+      "ok": true,
+      "detail": "{\"problems\":[],\"onlyInManifest\":[],\"onlyInFiles\":[]}"
+    },
+    {
+      "name": "self-tests (pure): 181 pass, 0 fail",
+      "ok": true
+    },
+    {
+      "name": "fixture build (exit 0)",
+      "ok": true
+    },
+    {
+      "name": "fixture status: qualified",
+      "ok": true,
+      "detail": "blocked: "
+    },
+    {
+      "name": "database identity: tw_secfix_main as tw_secfix on 127.0.0.1/32:54329 (PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)), marker + instance token verified",
+      "ok": true
+    },
+    {
+      "name": "self-tests (live): 14 pass, 0 fail",
+      "ok": true
+    },
+    {
+      "name": "server http://127.0.0.1:39123 (NODE_ENV=production, pilot flags absent, egress guard on); listening sockets: 127.0.0.1:39123",
+      "ok": true
+    },
+    {
+      "name": "node --test exit 0",
+      "ok": true
+    }
+  ],
+  "results": [
+    {
+      "id": "GUARD-EGRESS-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "harness",
+      "title": "the test process itself cannot reach a non-loopback host or resolve a public name",
+      "sec": [],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [],
+      "at": "2026-12-07T04:25:05.574Z"
+    },
+    {
+      "id": "GUARD-ENV-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "harness",
+      "title": "guard refuses shells and child environments carrying real-environment, PG*, proxy or cloud variables",
+      "sec": [],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [],
+      "at": "2026-12-07T04:25:05.566Z"
+    },
+    {
+      "id": "GUARD-OVERRIDE-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "harness",
+      "title": "an environment override cannot redirect the server to another database, origin or guard",
+      "sec": [],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [],
+      "at": "2026-12-07T04:25:05.568Z"
+    },
+    {
+      "id": "GUARD-PILOT-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "harness",
+      "title": "the production-mode server refuses to start with a tenant-pilot flag",
+      "sec": [
+        "SEC-03"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [],
+      "at": "2026-12-07T04:25:05.567Z"
+    },
+    {
+      "id": "GUARD-URL-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "harness",
+      "title": "guard refuses non-loopback hosts, other ports, unapproved databases and other roles",
+      "sec": [],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [],
+      "at": "2026-12-07T04:25:05.564Z"
+    },
+    {
+      "id": "P7AR-APPLICANT-TENANT-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "applicants",
+      "title": "every /applicants/:id route hides a record of another tenant from a tenant caller (read, update, status, financial, delete), stamped or by agency; owning tenant and SUPER keep access",
+      "sec": [
+        "SEC-07",
+        "SEC-11"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "GET /applicants/uuid → 404 APPLICANT.NOT_FOUND",
+        "GET /applicants/uuid → 404 APPLICANT.NOT_FOUND",
+        "GET /applicants/uuid/financial → 404 APPLICANT.NOT_FOUND",
+        "GET /applicants/uuid/agency-history → 404 APPLICANT.NOT_FOUND",
+        "PATCH /applicants/uuid → 404 APPLICANT.NOT_FOUND",
+        "PATCH /applicants/uuid/status → 404 APPLICANT.NOT_FOUND",
+        "DELETE /applicants/uuid → 404 APPLICANT.NOT_FOUND",
+        "DELETE /applicants/uuid → 404 APPLICANT.NOT_FOUND",
+        "GET /applicants/uuid → 200",
+        "GET /applicants/uuid → 200",
+        "POST /auth/login → 200",
+        "GET /applicants/uuid → 200",
+        "GET /applicants/AP_A_CAND → 200"
+      ],
+      "at": "2026-12-07T04:25:16.877Z"
+    },
+    {
+      "id": "P7AR-C4-BULK-DOWNLOAD-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "documents",
+      "title": "bulk download is a read: Read Only (documents:read, no documents:create) downloads; without documents:read it is refused",
+      "sec": [
+        "D-02",
+        "BD-07"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /documents/bulk-download → 200",
+        "POST /documents/bulk-download → 403 GENERIC.FORBIDDEN"
+      ],
+      "at": "2026-12-07T04:25:17.000Z"
+    },
+    {
+      "id": "P7AR-C4-REPORT-EXPORT-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "reports",
+      "title": "report export is reports:export: HR exports with it and is refused without it even while holding reports:create",
+      "sec": [
+        "D-02",
+        "BD-07"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /reports → 201",
+        "POST /reports/uuid/export → 201",
+        "POST /reports/uuid/export → 403 GENERIC.FORBIDDEN"
+      ],
+      "at": "2026-12-07T04:25:17.082Z"
+    },
+    {
+      "id": "P7AR-D01-ADMIN-DEFINITION-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "tenants",
+      "title": "an inactive account or a removed membership is not an active administrator: it does not keep the last real administrator removable",
+      "sec": [
+        "D-01"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "PUT /tenants/uuid/memberships/uuid/role → 200",
+        "DELETE /tenants/uuid/memberships/uuid → 409 TENANT.LAST_ADMINISTRATOR",
+        "PUT /tenants/uuid/memberships/uuid/role → 200"
+      ],
+      "at": "2026-12-07T04:25:10.066Z"
+    },
+    {
+      "id": "P7AR-D01-AUDIT-ROLLBACK-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "tenants",
+      "title": "a failure writing the membership audit row rolls the membership change back (audit in the same transaction)",
+      "sec": [
+        "D-01"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "DELETE /tenants/uuid/memberships/uuid → 500 GENERIC.UNEXPECTED",
+        "PUT /tenants/uuid/memberships/uuid/role → 500 GENERIC.UNEXPECTED"
+      ],
+      "at": "2026-12-07T04:25:11.376Z"
+    },
+    {
+      "id": "P7AR-D01-AUTHORIZED-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "tenants",
+      "title": "a company administrator (System Admin + tenants:manage-members, tenant selected) lists, grants, assigns a tenant role and revokes; each change is audited with actor, target, tenant, previous and new state",
+      "sec": [
+        "D-01"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /auth/login → 200",
+        "GET /tenants/uuid/memberships → 200",
+        "POST /tenants/uuid/memberships → 201",
+        "PUT /tenants/uuid/memberships/uuid/role → 200",
+        "DELETE /tenants/uuid/memberships/uuid → 200"
+      ],
+      "at": "2026-12-07T04:25:08.525Z"
+    },
+    {
+      "id": "P7AR-D01-CONCURRENT-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "tenants",
+      "title": "two concurrent removals of the last two administrators (platform SUPER) and two administrators removing each other never leave the tenant without an active administrator",
+      "sec": [
+        "D-01"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "DELETE /tenants/uuid/memberships/uuid → 200",
+        "DELETE /tenants/uuid/memberships/uuid → 200",
+        "DELETE /tenants/uuid/memberships/uuid → 200",
+        "DELETE /tenants/uuid/memberships/uuid → 409 TENANT.LAST_ADMINISTRATOR",
+        "POST /tenants/uuid/memberships → 201",
+        "POST /tenants/uuid/memberships → 201",
+        "DELETE /tenants/uuid/memberships/uuid → 200",
+        "POST /auth/login → 200",
+        "POST /auth/login → 200",
+        "DELETE /tenants/uuid/memberships/uuid → 200",
+        "DELETE /tenants/uuid/memberships/uuid → 403 AUTH.TENANT_ACCESS_REVOKED"
+      ],
+      "at": "2026-12-07T04:25:11.282Z"
+    },
+    {
+      "id": "P7AR-D01-FOREIGN-TENANT-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "tenants",
+      "title": "a company administrator of tenant A cannot list, grant, revoke or assign roles in another tenant",
+      "sec": [
+        "D-01",
+        "BD-05"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /auth/login → 200",
+        "GET /tenants/uuid/memberships → 403 TENANT.NOT_A_MEMBER",
+        "POST /tenants/uuid/memberships → 403 TENANT.NOT_A_MEMBER",
+        "DELETE /tenants/uuid/memberships/uuid → 403 TENANT.NOT_A_MEMBER",
+        "PUT /tenants/uuid/memberships/uuid/role → 403 TENANT.NOT_A_MEMBER"
+      ],
+      "at": "2026-12-07T04:25:09.609Z"
+    },
+    {
+      "id": "P7AR-D01-HIERARCHY-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "tenants",
+      "title": "a company administrator cannot revoke or change the tenant role of a SUPER PlatformAdmin member",
+      "sec": [
+        "D-01",
+        "Phase 3.17"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /tenants/uuid/memberships → 201",
+        "DELETE /tenants/uuid/memberships/U_PLATFORM → 403 TENANT.SUPER_REVOKE_REQUIRES_SUPER",
+        "PUT /tenants/uuid/memberships/U_PLATFORM/role → 403 TENANT.SUPER_ROLE_CHANGE_REQUIRES_SUPER"
+      ],
+      "at": "2026-12-07T04:25:11.778Z"
+    },
+    {
+      "id": "P7AR-D01-LAST-ADMIN-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "tenants",
+      "title": "the last active administrator of a tenant cannot be removed or demoted (also not by platform SUPER: no recovery exception); with a second administrator the change is allowed",
+      "sec": [
+        "D-01"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "DELETE /tenants/uuid/memberships/uuid → 409 TENANT.LAST_ADMINISTRATOR",
+        "PUT /tenants/uuid/memberships/uuid/role → 409 TENANT.LAST_ADMINISTRATOR",
+        "PUT /tenants/uuid/memberships/uuid/role → 200",
+        "PUT /tenants/uuid/memberships/uuid/role → 200",
+        "DELETE /tenants/uuid/memberships/uuid → 409 TENANT.LAST_ADMINISTRATOR",
+        "PUT /tenants/uuid/memberships/uuid/role → 200",
+        "PUT /tenants/uuid/memberships/uuid/role → 200"
+      ],
+      "at": "2026-12-07T04:25:09.952Z"
+    },
+    {
+      "id": "P7AR-D01-NO-PERMISSION-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "tenants",
+      "title": "System Admin without tenants:manage-members (and any other role) is refused every membership route; nothing changes",
+      "sec": [
+        "D-01",
+        "BD-07"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "GET /tenants/uuid/memberships → 403 GENERIC.FORBIDDEN",
+        "DELETE /tenants/uuid/memberships/uuid → 403 GENERIC.FORBIDDEN",
+        "PUT /tenants/uuid/memberships/uuid/role → 403 GENERIC.FORBIDDEN",
+        "POST /tenants/uuid/memberships → 403 GENERIC.FORBIDDEN",
+        "POST /auth/login → 200",
+        "GET /tenants/uuid/memberships → 403 GENERIC.FORBIDDEN",
+        "POST /auth/login → 200",
+        "DELETE /tenants/uuid/memberships/uuid → 403 GENERIC.FORBIDDEN"
+      ],
+      "at": "2026-12-07T04:25:09.080Z"
+    },
+    {
+      "id": "P7AR-D01-PLATFORM-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "tenants",
+      "title": "platform SUPER holding System Admin + tenants:manage-members manages a foreign tenant; OPERATOR and SUPPORT are refused (insufficient level), with no change",
+      "sec": [
+        "D-01",
+        "REV-081",
+        "BD-01"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "GET /tenants/uuid/memberships → 200",
+        "POST /tenants/uuid/memberships → 201",
+        "POST /auth/login → 200",
+        "GET /tenants/uuid/memberships → 403 TENANT.NOT_A_MEMBER",
+        "DELETE /tenants/uuid/memberships/uuid → 403 TENANT.NOT_A_MEMBER",
+        "POST /auth/login → 200",
+        "GET /tenants/uuid/memberships → 403 TENANT.NOT_A_MEMBER",
+        "DELETE /tenants/uuid/memberships/uuid → 403 TENANT.NOT_A_MEMBER",
+        "DELETE /tenants/uuid/memberships/uuid → 200"
+      ],
+      "at": "2026-12-07T04:25:09.440Z"
+    },
+    {
+      "id": "P7AR-D01-REVOCATION-EFFECT-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "tenants",
+      "title": "a revoked membership is refused on the member's next request; a re-grant restores access",
+      "sec": [
+        "D-01",
+        "SEC-12"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "GET /auth/me → 200",
+        "DELETE /tenants/uuid/memberships/uuid → 200",
+        "GET /employees?limit=1 → 401 AUTH.TENANT_ACCESS_REVOKED",
+        "POST /tenants/uuid/memberships → 201"
+      ],
+      "at": "2026-12-07T04:25:11.479Z"
+    },
+    {
+      "id": "P7AR-D01-ROLE-ASSIGNMENT-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "tenants",
+      "title": "a role granting a permission the administrator does not hold, or a deleted role, cannot be assigned; a role within the administrator's own permissions can",
+      "sec": [
+        "D-01"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "PUT /tenants/uuid/memberships/uuid/role → 403 TENANT.ROLE_ASSIGNMENT_FORBIDDEN",
+        "PUT /tenants/uuid/memberships/uuid/role → 404 ROLE.NOT_FOUND",
+        "PUT /tenants/uuid/memberships/uuid/role → 200",
+        "PUT /tenants/uuid/memberships/uuid/role → 200"
+      ],
+      "at": "2026-12-07T04:25:11.626Z"
+    },
+    {
+      "id": "P7AR-D01-SELF-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "tenants",
+      "title": "nobody revokes, re-grants or changes the role of their own membership (tenant admin and platform SUPER)",
+      "sec": [
+        "D-01"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "DELETE /tenants/uuid/memberships/uuid → 403 TENANT.SELF_REVOKE_FORBIDDEN",
+        "PUT /tenants/uuid/memberships/uuid/role → 403 TENANT.SELF_MODIFICATION_FORBIDDEN",
+        "POST /tenants/uuid/memberships → 403 TENANT.SELF_MODIFICATION_FORBIDDEN",
+        "POST /tenants/uuid/memberships → 403 TENANT.SELF_MODIFICATION_FORBIDDEN"
+      ],
+      "at": "2026-12-07T04:25:09.663Z"
+    },
+    {
+      "id": "P7AR-D01-STALE-PERMISSION-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "tenants",
+      "title": "a membership change parked behind the tenant lock is refused when tenants:manage-members is revoked before it runs (checked inside the transaction)",
+      "sec": [
+        "D-01",
+        "B4"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "DELETE /tenants/uuid/memberships/uuid → 403 AUTH.CAPABILITY_REVOKED"
+      ],
+      "at": "2026-12-07T04:25:11.695Z"
+    },
+    {
+      "id": "P7AR-D03-ACTIVATED-SCOPE-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "users",
+      "title": "an imported user cannot sign in while PENDING; once activated it sees only its authorized tenant's records",
+      "sec": [
+        "D-03",
+        "BD-05"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /users/bulk-import → 201",
+        "POST /auth/login → 401 AUTH.INVALID_CREDENTIALS",
+        "POST /auth/login → 200",
+        "GET /auth/me → 200",
+        "GET /employees?limit=500 → 200"
+      ],
+      "at": "2026-12-07T04:25:13.438Z"
+    },
+    {
+      "id": "P7AR-D03-AGENCY-MANAGER-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "users",
+      "title": "an Agency Manager's new user is forced into the manager's agency and role and joins that agency's tenant only",
+      "sec": [
+        "D-03"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /auth/login → 200",
+        "POST /users → 201"
+      ],
+      "at": "2026-12-07T04:25:12.233Z"
+    },
+    {
+      "id": "P7AR-D03-AUDIT-ROLLBACK-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "users",
+      "title": "a failure writing the creation audit entry rolls back the user and its membership",
+      "sec": [
+        "D-03"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /users → 500 GENERIC.UNEXPECTED"
+      ],
+      "at": "2026-12-07T04:25:13.097Z"
+    },
+    {
+      "id": "P7AR-D03-BULK-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "users",
+      "title": "bulk import keeps per-row results: valid rows commit with their membership, a foreign agency, an invalid role, a System Admin role from HR, a duplicate and a tenant conflict are rejected with controlled reasons and leave nothing behind",
+      "sec": [
+        "D-03"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /auth/login → 200",
+        "POST /users/bulk-import → 201"
+      ],
+      "at": "2026-12-07T04:25:12.438Z"
+    },
+    {
+      "id": "P7AR-D03-DUPLICATE-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "users",
+      "title": "two concurrent submissions of the same new user create one user (the other 409 USER.EMAIL_EXISTS); a resubmission is refused the same way",
+      "sec": [
+        "D-03"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /users → 201",
+        "POST /users → 409 USER.EMAIL_EXISTS",
+        "POST /users → 409 USER.EMAIL_EXISTS"
+      ],
+      "at": "2026-12-07T04:25:13.160Z"
+    },
+    {
+      "id": "P7AR-D03-FOREIGN-AGENCY-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "users",
+      "title": "a company administrator cannot create a user in another company's agency",
+      "sec": [
+        "D-03",
+        "BD-05"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /users → 403 AGENCY.CROSS_TENANT"
+      ],
+      "at": "2026-12-07T04:25:12.466Z"
+    },
+    {
+      "id": "P7AR-D03-HISTORICAL-UNCHANGED-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "users",
+      "title": "creating and importing users neither backfills nor reassigns historical unlinked accounts (read-only inventory unchanged)",
+      "sec": [
+        "D-03",
+        "BD-45"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /users → 201",
+        "POST /users/bulk-import → 201"
+      ],
+      "at": "2026-12-07T04:25:13.641Z"
+    },
+    {
+      "id": "P7AR-D03-INVALID-ROLE-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "users",
+      "title": "an unknown or deleted role is refused with a controlled 400 and writes nothing",
+      "sec": [
+        "D-03"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /users → 400 USER.ROLE_INVALID",
+        "POST /users → 400 USER.ROLE_INVALID"
+      ],
+      "at": "2026-12-07T04:25:12.515Z"
+    },
+    {
+      "id": "P7AR-D03-MEMBERSHIP-ROLLBACK-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "users",
+      "title": "a failure creating the membership rolls the user back (single creation and bulk row)",
+      "sec": [
+        "D-03"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /users → 500 GENERIC.UNEXPECTED",
+        "POST /users/bulk-import → 201"
+      ],
+      "at": "2026-12-07T04:25:13.062Z"
+    },
+    {
+      "id": "P7AR-D03-PLATFORM-TARGET-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "users",
+      "title": "a platform caller must name the target company through the agency: without one it is refused; with a tenant-B agency the user joins tenant B only",
+      "sec": [
+        "D-03",
+        "BD-01"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /auth/login → 200",
+        "POST /users → 400 USER.TARGET_TENANT_REQUIRED",
+        "POST /users → 201"
+      ],
+      "at": "2026-12-07T04:25:12.998Z"
+    },
+    {
+      "id": "P7AR-D03-SINGLE-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "users",
+      "title": "a single creation commits the user, exactly one ACTIVE membership in the agency's tenant and one audit entry naming tenant and membership",
+      "sec": [
+        "D-03"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /auth/login → 200",
+        "POST /users → 201"
+      ],
+      "at": "2026-12-07T04:25:12.088Z"
+    },
+    {
+      "id": "P7AR-E1-EXPLICIT-GRANT-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "rbac",
+      "title": "a deliberately introduced explicit grant (HR attendance:lock, Finance finance:bulk-create) opens exactly that operation; its revocation closes it again at once",
+      "sec": [
+        "E1",
+        "R-02",
+        "D-07"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /attendance/locked-periods → 201",
+        "DELETE /attendance/locked-periods/uuid → 200",
+        "POST /attendance/locked-periods → 403 GENERIC.FORBIDDEN",
+        "POST /finance/bulk/preview → 200",
+        "POST /finance/bulk/preview → 403 GENERIC.FORBIDDEN"
+      ],
+      "at": "2026-12-07T04:25:17.737Z"
+    },
+    {
+      "id": "P7AR-E1-EXPLICIT-ONLY-REFUSED-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "rbac",
+      "title": "on the defaults, the explicit-only operations are refused: payroll lock (attendance:lock) for System Admin, HR and Finance; bulk finance (finance:bulk-create) for Finance and System Admin",
+      "sec": [
+        "E1",
+        "R-02",
+        "D-02"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /auth/login → 200",
+        "POST /attendance/locked-periods → 403 GENERIC.FORBIDDEN",
+        "POST /attendance/locked-periods → 403 GENERIC.FORBIDDEN",
+        "POST /auth/login → 200",
+        "POST /attendance/locked-periods → 403 GENERIC.FORBIDDEN",
+        "POST /attendance/locked-periods → 403 GENERIC.FORBIDDEN",
+        "POST /auth/login → 200",
+        "POST /attendance/locked-periods → 403 GENERIC.FORBIDDEN",
+        "POST /attendance/locked-periods → 403 GENERIC.FORBIDDEN",
+        "POST /finance/bulk/preview → 403 GENERIC.FORBIDDEN",
+        "POST /finance/bulk/preview → 403 GENERIC.FORBIDDEN"
+      ],
+      "at": "2026-12-07T04:25:17.621Z"
+    },
+    {
+      "id": "P7AR-E1-PROFILE-B-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "rbac",
+      "title": "Profile B: the persisted built-in grants equal the approved fresh-installation matrix, by name and by hash, with no test-only grant",
+      "sec": [
+        "E1",
+        "D-02",
+        "D-07"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [],
+      "at": "2026-12-07T04:25:17.247Z"
+    },
+    {
+      "id": "P7AR-E2-AGENCY-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "rbac",
+      "title": "Agency Manager / Agency User: own-agency candidates and the deletion request; no direct deletion, no decision, no internal finance, workflow or documents",
+      "sec": [
+        "E2",
+        "R-10",
+        "D-02"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /auth/login → 200",
+        "GET /applicants?limit=500 → 200",
+        "POST /applicants → 201",
+        "POST /applicants/uuid/delete-request → 201",
+        "DELETE /applicants/uuid → 403 GENERIC.FORBIDDEN",
+        "PATCH /applicants/delete-requests/uuid → 403 GENERIC.FORBIDDEN",
+        "GET /finance?limit=5 → 403 GENERIC.FORBIDDEN",
+        "GET /workflows → 403 GENERIC.FORBIDDEN",
+        "GET /documents?limit=5 → 403 GENERIC.FORBIDDEN",
+        "GET /workflow/work-permits → 403 GENERIC.FORBIDDEN",
+        "POST /applicants/uuid/delete-request → 404 APPLICANT.NOT_FOUND",
+        "POST /auth/login → 200",
+        "POST /applicants/uuid/delete-request → 201",
+        "DELETE /applicants/uuid → 403 GENERIC.FORBIDDEN"
+      ],
+      "at": "2026-12-07T04:25:19.213Z"
+    },
+    {
+      "id": "P7AR-E2-COMPLIANCE-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "rbac",
+      "title": "Compliance Officer: documents and verification, compliance operations, work permits and visas, agency reads; no finance",
+      "sec": [
+        "E2",
+        "R-08",
+        "D-02"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /auth/login → 200",
+        "POST /documents/uuid/verify → 201",
+        "GET /documents?limit=5 → 200",
+        "GET /compliance/dashboard → 200",
+        "GET /compliance/alerts → 200",
+        "GET /agencies → 200",
+        "GET /workflow/work-permits → 200",
+        "GET /workflow/visas → 200",
+        "POST /workflow/work-permits → 201",
+        "POST /workflow/visas → 201",
+        "GET /finance?limit=5 → 403 GENERIC.FORBIDDEN",
+        "GET /finance/constants → 403 GENERIC.FORBIDDEN",
+        "POST /finance → 403 GENERIC.FORBIDDEN",
+        "POST /workflows → 403 GENERIC.FORBIDDEN"
+      ],
+      "at": "2026-12-07T04:25:18.658Z"
+    },
+    {
+      "id": "P7AR-E2-FINANCE-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "rbac",
+      "title": "Finance: finance operations and finance reports; no documents, no fleet, no bulk finance without finance:bulk-create, no payroll lock without attendance:lock",
+      "sec": [
+        "E2",
+        "R-09",
+        "R-02",
+        "D-02"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /finance → 201",
+        "GET /finance?limit=5 → 200",
+        "GET /finance/constants → 200",
+        "GET /finance/export → 200",
+        "POST /reports → 201",
+        "POST /reports → 403 REPORT.SOURCE_FORBIDDEN",
+        "GET /documents?limit=5 → 403 GENERIC.FORBIDDEN",
+        "GET /documents/kpis → 403 GENERIC.FORBIDDEN",
+        "GET /vehicles?limit=5 → 403 GENERIC.FORBIDDEN",
+        "GET /compliance/alerts → 403 GENERIC.FORBIDDEN",
+        "POST /finance/bulk/preview → 403 GENERIC.FORBIDDEN",
+        "POST /attendance/locked-periods → 403 GENERIC.FORBIDDEN"
+      ],
+      "at": "2026-12-07T04:25:18.818Z"
+    },
+    {
+      "id": "P7AR-E2-HR-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "rbac",
+      "title": "HR Manager: applicants, workflow templates and assignment, attendance create and correction, reports create and export, compliance, finance READ, fleet per grants; no finance mutation, no platform settings",
+      "sec": [
+        "E2",
+        "R-03",
+        "D-02"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /applicants → 201",
+        "POST /workflows → 201",
+        "POST /workflows/assign → 201",
+        "POST /attendance → 201",
+        "PATCH /attendance/uuid → 200",
+        "POST /reports → 201",
+        "POST /reports/uuid/export → 201",
+        "GET /compliance/dashboard → 200",
+        "GET /finance?limit=5 → 200",
+        "GET /vehicles?limit=5 → 200",
+        "GET /employees?limit=5 → 200",
+        "GET /documents?limit=5 → 200",
+        "POST /finance → 403 GENERIC.FORBIDDEN",
+        "GET /vehicles/export/excel → 403 GENERIC.FORBIDDEN",
+        "PATCH /settings → 403 AUTH.PLATFORM_ADMIN_REQUIRED",
+        "POST /settings/job-types → 403 AUTH.PLATFORM_ADMIN_REQUIRED"
+      ],
+      "at": "2026-12-07T04:25:18.068Z"
+    },
+    {
+      "id": "P7AR-E2-READ-ONLY-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "rbac",
+      "title": "Read Only: approved business reads and own-account self-service; no mutation; no finance, logs, users, roles or sensitive settings",
+      "sec": [
+        "E2",
+        "R-11",
+        "S-1"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /auth/login → 200",
+        "GET /employees?limit=5 → 200",
+        "GET /applicants?limit=5 → 200",
+        "GET /documents?limit=5 → 200",
+        "GET /workflows → 200",
+        "GET /compliance/dashboard → 200",
+        "GET /reports → 200",
+        "GET /agencies → 200",
+        "GET /workflow/work-permits → 200",
+        "GET /users/me → 200",
+        "PATCH /users/preferences → 200",
+        "PATCH /users/preferences → 200",
+        "GET /finance?limit=5 → 403 GENERIC.FORBIDDEN",
+        "GET /logs → 403 GENERIC.FORBIDDEN",
+        "GET /users → 403 GENERIC.FORBIDDEN",
+        "GET /roles → 403 GENERIC.FORBIDDEN"
+      ],
+      "at": "2026-12-07T04:25:19.605Z"
+    },
+    {
+      "id": "P7AR-E2-RECRUITER-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "rbac",
+      "title": "Recruiter: candidates, pipeline assignment and progression, notes, attendance READ; no attendance write, no finance, no fleet",
+      "sec": [
+        "E2",
+        "R-07",
+        "D-02"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /auth/login → 200",
+        "POST /applicants → 201",
+        "POST /workflows/assign → 201",
+        "POST /workflows/assignments/uuid/advance → 201",
+        "POST /profile-notes → 201",
+        "GET /attendance/employees/uuid?year=2045&month=5 → 200",
+        "POST /attendance → 403 GENERIC.FORBIDDEN",
+        "GET /finance?limit=5 → 403 GENERIC.FORBIDDEN",
+        "GET /vehicles?limit=5 → 403 GENERIC.FORBIDDEN",
+        "GET /finance/constants → 403 GENERIC.FORBIDDEN",
+        "POST /finance → 403 GENERIC.FORBIDDEN"
+      ],
+      "at": "2026-12-07T04:25:18.349Z"
+    },
+    {
+      "id": "P7AR-E2-SYSTEM-ADMIN-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "rbac",
+      "title": "System Admin: tenant administration works; no implicit platform authority; explicit-only permissions enforced; a revocation is effective at once",
+      "sec": [
+        "E2",
+        "D-01",
+        "REV-081",
+        "D-07"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "GET /users → 200",
+        "GET /roles → 200",
+        "GET /tenants/T_A/memberships → 200",
+        "GET /logs → 200",
+        "GET /recycle-bin → 200",
+        "GET /company-profiles → 200",
+        "PATCH /settings → 403 AUTH.PLATFORM_ADMIN_REQUIRED",
+        "POST /roles → 403 AUTH.PLATFORM_ADMIN_REQUIRED",
+        "DELETE /logs → 403 AUTH.PLATFORM_ADMIN_REQUIRED",
+        "POST /settings/job-types → 403 AUTH.PLATFORM_ADMIN_REQUIRED",
+        "POST /attendance/locked-periods → 403 GENERIC.FORBIDDEN",
+        "GET /employees?limit=5 → 200",
+        "GET /employees?limit=5 → 403 GENERIC.FORBIDDEN",
+        "GET /employees?limit=5 → 200"
+      ],
+      "at": "2026-12-07T04:25:19.825Z"
+    },
+    {
+      "id": "P7AR-E3-PLATFORM-CONFIDENTIAL-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "rbac",
+      "title": "platform administrators do not read another user's private profile notes; below the level that covers a method, tenant ownership applies (SUPPORT edits nothing, OPERATOR deletes nothing in another tenant)",
+      "sec": [
+        "E3",
+        "REV-040",
+        "BD-30"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /profile-notes → 201",
+        "GET /profile-notes?ownerType=CANDIDATE&ownerId=uuid → 200",
+        "GET /profile-notes?ownerType=CANDIDATE&ownerId=uuid&tenantId=T_A → 200",
+        "POST /auth/login → 200",
+        "GET /profile-notes?ownerType=CANDIDATE&ownerId=uuid → 200",
+        "GET /profile-notes?ownerType=CANDIDATE&ownerId=uuid&tenantId=T_A → 200",
+        "POST /auth/login → 200",
+        "GET /profile-notes?ownerType=CANDIDATE&ownerId=uuid → 200",
+        "GET /profile-notes?ownerType=CANDIDATE&ownerId=uuid&tenantId=T_A → 200",
+        "GET /profile-notes?ownerType=CANDIDATE&ownerId=uuid → 200",
+        "GET /profile-notes?ownerType=CANDIDATE&ownerId=uuid → 200",
+        "PATCH /employees/E_B3 → 403 GENERIC.FORBIDDEN",
+        "DELETE /applicants/uuid → 404 APPLICANT.NOT_FOUND"
+      ],
+      "at": "2026-12-07T04:25:21.046Z"
+    },
+    {
+      "id": "P7AR-E3-PLATFORM-LEVELS-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "rbac",
+      "title": "SUPPORT reads across tenants but changes nothing; OPERATOR performs operator actions but not SUPER ones; SUPER performs SUPER actions",
+      "sec": [
+        "E3",
+        "REV-081",
+        "REV-039"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /auth/login → 200",
+        "GET /documents?limit=500&tenantId=T_B → 200",
+        "POST /settings/job-types → 403 AUTH.PLATFORM_ADMIN_REQUIRED",
+        "POST /auth/login → 200",
+        "POST /settings/job-types → 201",
+        "GET /backup/schedule → 403 AUTH.PLATFORM_ADMIN_REQUIRED",
+        "POST /auth/login → 200",
+        "GET /backup/schedule → 200"
+      ],
+      "at": "2026-12-07T04:25:20.559Z"
+    },
+    {
+      "id": "P7AR-E3-PLATFORM-NEEDS-ROLE-AND-PERMISSION-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "rbac",
+      "title": "a platform level is necessary, never sufficient: OPERATOR without the declared permission, or without a listed role, is refused",
+      "sec": [
+        "E3",
+        "REV-081",
+        "B6"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /settings/job-types → 403 GENERIC.FORBIDDEN",
+        "POST /settings/job-types → 403 GENERIC.FORBIDDEN"
+      ],
+      "at": "2026-12-07T04:25:20.576Z"
+    },
+    {
+      "id": "P7AR-R01-AGENCY-CREATE-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "agencies",
+      "title": "creating an agency is System Admin + agencies:create; HR is refused",
+      "sec": [
+        "R-01",
+        "D-02"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /agencies → 403 GENERIC.FORBIDDEN",
+        "POST /agencies → 201"
+      ],
+      "at": "2026-12-07T04:25:16.963Z"
+    },
+    {
+      "id": "P7AR-R04-COMPANY-PROFILES-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "company-profiles",
+      "title": "company profiles: System Admin manages; HR, Compliance and Finance read; none of them writes; Recruiter and Read Only are refused",
+      "sec": [
+        "R-04",
+        "D-02"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /company-profiles → 201",
+        "GET /company-profiles → 200",
+        "GET /company-profiles/uuid → 200",
+        "POST /company-profiles → 403 GENERIC.FORBIDDEN",
+        "PATCH /company-profiles/uuid → 403 GENERIC.FORBIDDEN",
+        "DELETE /company-profiles/uuid → 403 GENERIC.FORBIDDEN",
+        "POST /auth/login → 200",
+        "GET /company-profiles → 200",
+        "GET /company-profiles/uuid → 200",
+        "POST /company-profiles → 403 GENERIC.FORBIDDEN",
+        "PATCH /company-profiles/uuid → 403 GENERIC.FORBIDDEN",
+        "DELETE /company-profiles/uuid → 403 GENERIC.FORBIDDEN",
+        "POST /auth/login → 200",
+        "GET /company-profiles → 200",
+        "GET /company-profiles/uuid → 200",
+        "POST /company-profiles → 403 GENERIC.FORBIDDEN"
+      ],
+      "at": "2026-12-07T04:25:15.793Z"
+    },
+    {
+      "id": "P7AR-R05-GLOBAL-CATALOG-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "recycle-bin",
+      "title": "a tenant System Admin cannot restore a global catalog entry (document type): platform authority is required",
+      "sec": [
+        "R-05",
+        "BD-01"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /recycle-bin/DOCUMENT_TYPE/uuid/restore → 403 AUTH.PLATFORM_ADMIN_REQUIRED"
+      ],
+      "at": "2026-12-07T04:25:15.866Z"
+    },
+    {
+      "id": "P7AR-R05-RESTORE-PERMISSIONS-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "recycle-bin",
+      "title": "restore needs recycle-bin:restore AND the original record's permission (applicants:delete for a candidate)",
+      "sec": [
+        "R-05",
+        "BD-07"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /recycle-bin/APPLICANT/uuid/restore → 403 GENERIC.FORBIDDEN",
+        "POST /recycle-bin/APPLICANT/uuid/restore → 403 RECYCLE_BIN.ORIGINAL_RECORD_FORBIDDEN"
+      ],
+      "at": "2026-12-07T04:25:15.851Z"
+    },
+    {
+      "id": "P7AR-R05-RESTORE-ROLES-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "recycle-bin",
+      "title": "restore is the company System Admin's: HR and Compliance are refused; System Admin restores",
+      "sec": [
+        "R-05",
+        "D-02"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /recycle-bin/APPLICANT/uuid/restore → 403 GENERIC.FORBIDDEN",
+        "POST /recycle-bin/APPLICANT/uuid/restore → 403 GENERIC.FORBIDDEN",
+        "POST /recycle-bin/APPLICANT/uuid/restore → 201"
+      ],
+      "at": "2026-12-07T04:25:15.828Z"
+    },
+    {
+      "id": "P7AR-R06-FLEET-EXPORT-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "vehicles",
+      "title": "fleet export is the action-specific vehicles:export: Compliance (vehicles:read only) is refused; HR exports only with an explicit grant; Finance has no automatic fleet access",
+      "sec": [
+        "R-06",
+        "D-02"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "GET /vehicles/export/excel → 403 GENERIC.FORBIDDEN",
+        "GET /vehicles/maintenance/records/export/excel → 403 GENERIC.FORBIDDEN",
+        "GET /vehicles → 403 GENERIC.FORBIDDEN",
+        "GET /vehicles/export/excel → 403 GENERIC.FORBIDDEN",
+        "GET /vehicles/export/excel → 200"
+      ],
+      "at": "2026-12-07T04:25:17.131Z"
+    },
+    {
+      "id": "P7AR-R07-RECRUITER-ATTENDANCE-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "attendance",
+      "title": "a Recruiter reads attendance but cannot create, update, delete or attach files to it",
+      "sec": [
+        "R-07",
+        "D-02"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "GET /attendance/employees/uuid?year=2041&month=3 → 200",
+        "POST /attendance → 403 GENERIC.FORBIDDEN",
+        "POST /attendance → 201",
+        "PATCH /attendance/uuid → 403 GENERIC.FORBIDDEN",
+        "DELETE /attendance/uuid → 403 GENERIC.FORBIDDEN",
+        "POST /documents/upload → 403 DOCUMENT.ACTION_NOT_PERMITTED",
+        "POST /documents/upload → 201"
+      ],
+      "at": "2026-12-07T04:25:15.971Z"
+    },
+    {
+      "id": "P7AR-R08-COMPLIANCE-CASES-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "workflow",
+      "title": "Compliance creates work-permit and visa cases; it cannot create, copy or delete workflow templates; a Recruiter cannot administer templates either",
+      "sec": [
+        "R-08",
+        "D-02"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /workflow/work-permits → 201",
+        "POST /workflow/visas → 201",
+        "POST /workflows → 403 GENERIC.FORBIDDEN",
+        "POST /workflows/uuid/copy → 403 GENERIC.FORBIDDEN",
+        "PATCH /workflows/uuid/archive → 403 GENERIC.FORBIDDEN",
+        "DELETE /workflows/uuid → 403 GENERIC.FORBIDDEN",
+        "POST /workflows → 403 GENERIC.FORBIDDEN",
+        "POST /workflows/uuid/copy → 403 GENERIC.FORBIDDEN",
+        "PATCH /workflows/uuid/archive → 403 GENERIC.FORBIDDEN",
+        "DELETE /workflows/uuid → 403 GENERIC.FORBIDDEN"
+      ],
+      "at": "2026-12-07T04:25:16.066Z"
+    },
+    {
+      "id": "P7AR-R09-FINANCE-DOCUMENTS-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "documents",
+      "title": "Finance has no blanket document access: list, detail, file, bulk ZIP and the compliance dashboard are refused; the employee profile carries no document of the employee",
+      "sec": [
+        "R-09",
+        "D-02"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "GET /documents?limit=5 → 403 GENERIC.FORBIDDEN",
+        "GET /documents/D_A1 → 404 DOCUMENT.NOT_FOUND",
+        "GET /documents/D_A1/file → 404 DOCUMENT.NOT_FOUND",
+        "POST /documents/bulk-download → 403 GENERIC.FORBIDDEN",
+        "GET /compliance/dashboard → 403 GENERIC.FORBIDDEN",
+        "GET /employees/E_A1 → 200"
+      ],
+      "at": "2026-12-07T04:25:16.129Z"
+    },
+    {
+      "id": "P7AR-R09-REPORT-SOURCES-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "reports",
+      "title": "Finance cannot reach document or compliance data through combined report sources (Employees + Documents, work permits, visas, compliance); finance and employee-only sources stay available; HR keeps the combined sources",
+      "sec": [
+        "R-09",
+        "D-02"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /reports → 403 REPORT.SOURCE_FORBIDDEN",
+        "POST /reports/preview → 403 REPORT.SOURCE_FORBIDDEN",
+        "POST /reports → 403 REPORT.SOURCE_FORBIDDEN",
+        "POST /reports/preview → 403 REPORT.SOURCE_FORBIDDEN",
+        "POST /reports → 403 REPORT.SOURCE_FORBIDDEN",
+        "POST /reports/preview → 403 REPORT.SOURCE_FORBIDDEN",
+        "POST /reports → 403 REPORT.SOURCE_FORBIDDEN",
+        "POST /reports/preview → 403 REPORT.SOURCE_FORBIDDEN",
+        "POST /reports → 403 REPORT.SOURCE_FORBIDDEN",
+        "POST /reports/preview → 403 REPORT.SOURCE_FORBIDDEN",
+        "POST /reports → 403 REPORT.SOURCE_FORBIDDEN",
+        "POST /reports/preview → 403 REPORT.SOURCE_FORBIDDEN",
+        "GET /reports/data-sources → 200",
+        "POST /reports → 201",
+        "POST /reports → 201"
+      ],
+      "at": "2026-12-07T04:25:16.330Z"
+    },
+    {
+      "id": "P7AR-R10-AGENCY-USER-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "applicants",
+      "title": "an Agency User submits for its own agency's candidate with applicants:request-delete and without applicants:delete",
+      "sec": [
+        "R-10"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /auth/login → 200",
+        "POST /applicants/uuid/delete-request → 201"
+      ],
+      "at": "2026-12-07T04:25:14.056Z"
+    },
+    {
+      "id": "P7AR-R10-CONCURRENT-REVIEW-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "applicants",
+      "title": "two concurrent decisions on one request: exactly one wins and the stored state is the winner's",
+      "sec": [
+        "R-10",
+        "REV-080"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /applicants/uuid/delete-request → 201",
+        "PATCH /applicants/delete-requests/uuid → 200",
+        "PATCH /applicants/delete-requests/uuid → 400 APPLICANT.DELETE_REQUEST_REVIEWED"
+      ],
+      "at": "2026-12-07T04:25:15.205Z"
+    },
+    {
+      "id": "P7AR-R10-FOREIGN-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "applicants",
+      "title": "a deletion request for another agency's or another tenant's candidate is refused as not found and writes nothing",
+      "sec": [
+        "R-10",
+        "SEC-30"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /applicants/uuid/delete-request → 404 APPLICANT.NOT_FOUND",
+        "POST /applicants/uuid/delete-request → 404 APPLICANT.NOT_FOUND"
+      ],
+      "at": "2026-12-07T04:25:14.080Z"
+    },
+    {
+      "id": "P7AR-R10-QUEUE-TENANT-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "applicants",
+      "title": "the deletion-request review queue holds only the session tenant's requests (stamped or agency-derived tenant): another tenant's candidate names and requesters are never listed",
+      "sec": [
+        "R-10",
+        "BD-05"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /applicants/delete-requests?limit=500 → 201",
+        "POST /applicants/delete-requests?limit=500 → 201",
+        "POST /applicants/delete-requests?limit=500 → 201"
+      ],
+      "at": "2026-12-07T04:25:15.143Z"
+    },
+    {
+      "id": "P7AR-R10-REVIEW-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "applicants",
+      "title": "System Admin approves: the candidate is soft-deleted (never physically), the decision is audited, a second decision is refused; a tenant-B administrator cannot decide",
+      "sec": [
+        "R-10"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /applicants/uuid/delete-request → 201",
+        "POST /auth/login → 200",
+        "PATCH /applicants/delete-requests/uuid → 404 APPLICANT.DELETE_REQUEST_NOT_FOUND",
+        "POST /auth/login → 200",
+        "PATCH /applicants/delete-requests/uuid → 200",
+        "PATCH /applicants/delete-requests/uuid → 400 APPLICANT.DELETE_REQUEST_REVIEWED"
+      ],
+      "at": "2026-12-07T04:25:15.094Z"
+    },
+    {
+      "id": "P7AR-R10-REVOCATION-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "applicants",
+      "title": "a revocation of applicants:request-delete that commits while a submission waits refuses it inside the transaction",
+      "sec": [
+        "R-10",
+        "REV-080"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /applicants/uuid/delete-request → 403 AUTH.CAPABILITY_REVOKED"
+      ],
+      "at": "2026-12-07T04:25:14.821Z"
+    },
+    {
+      "id": "P7AR-R10-ROLE-AND-PERMISSION-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "applicants",
+      "title": "submitting needs an agency role AND applicants:request-delete: HR (with applicants:delete) and an Agency Manager without the permission are refused",
+      "sec": [
+        "R-10",
+        "BD-07"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /auth/login → 200",
+        "POST /applicants/uuid/delete-request → 403 GENERIC.FORBIDDEN",
+        "POST /applicants/uuid/delete-request → 403 GENERIC.FORBIDDEN"
+      ],
+      "at": "2026-12-07T04:25:14.196Z"
+    },
+    {
+      "id": "P7AR-R10-SELF-REVIEW-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "applicants",
+      "title": "nobody decides a deletion request they submitted",
+      "sec": [
+        "R-10"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "PATCH /applicants/delete-requests/uuid → 403 APPLICANT.DELETE_REQUEST_SELF_REVIEW"
+      ],
+      "at": "2026-12-07T04:25:15.160Z"
+    },
+    {
+      "id": "P7AR-R10-SUBMIT-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "applicants",
+      "title": "an Agency Manager submits a deletion request for its own agency's candidate; the candidate stays live; a second pending request is refused; submitting never deletes or decides",
+      "sec": [
+        "R-10",
+        "D-02"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /auth/login → 200",
+        "POST /applicants/uuid/delete-request → 201",
+        "POST /applicants/uuid/delete-request → 400 APPLICANT.DELETE_REQUEST_PENDING",
+        "DELETE /applicants/uuid → 403 GENERIC.FORBIDDEN",
+        "PATCH /applicants/delete-requests/uuid → 403 GENERIC.FORBIDDEN"
+      ],
+      "at": "2026-12-07T04:25:13.928Z"
+    },
+    {
+      "id": "P7AR-R11-READ-ONLY-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "rbac",
+      "title": "Read Only reads business modules but not users, audit logs, roles or finance",
+      "sec": [
+        "R-11",
+        "D-02"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "GET /employees?limit=1 → 200",
+        "GET /applicants?limit=1 → 200",
+        "GET /users?limit=1 → 403 GENERIC.FORBIDDEN",
+        "GET /logs?limit=1 → 403 GENERIC.FORBIDDEN",
+        "GET /roles → 403 GENERIC.FORBIDDEN",
+        "GET /finance?limit=1 → 403 GENERIC.FORBIDDEN"
+      ],
+      "at": "2026-12-07T04:25:16.939Z"
+    },
+    {
+      "id": "P7AR-REV082-AGENCY-OVERRIDE-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "agencies",
+      "title": "an agency override denying tenants:manage-members that would leave the company without an administrator is refused (409), also for platform SUPER; with an administrator not depending on the override it is allowed and removable; other overrides are unaffected",
+      "sec": [
+        "D-01",
+        "REV-082"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /agencies/uuid/permission-overrides → 409 TENANT.LAST_ADMINISTRATOR",
+        "POST /agencies/uuid/permission-overrides → 409 TENANT.LAST_ADMINISTRATOR",
+        "POST /agencies/uuid/permission-overrides → 201",
+        "DELETE /agencies/uuid/permission-overrides/tenants:manage-members → 200",
+        "POST /agencies/uuid/permission-overrides → 201",
+        "DELETE /agencies/uuid/permission-overrides/employees:read → 200"
+      ],
+      "at": "2026-12-07T04:25:24.310Z"
+    },
+    {
+      "id": "P7AR-REV082-AUDIT-ROLLBACK-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "users",
+      "title": "a failure writing the UPDATE, SESSIONS_TERMINATED or DELETE audit row rolls the account change back (audit in the same transaction)",
+      "sec": [
+        "REV-082"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "PATCH /users/uuid → 500 GENERIC.UNEXPECTED",
+        "PATCH /users/uuid → 500 GENERIC.UNEXPECTED",
+        "DELETE /users/uuid → 500 GENERIC.UNEXPECTED"
+      ],
+      "at": "2026-12-07T04:25:24.020Z"
+    },
+    {
+      "id": "P7AR-REV082-CONCURRENT-MEMBERSHIP-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "users",
+      "title": "a concurrent user deactivation and membership revocation of the last two administrators wait on the same tenant lock and cannot leave the company without an administrator",
+      "sec": [
+        "D-01",
+        "REV-082"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "DELETE /tenants/uuid/memberships/uuid → 200",
+        "PATCH /users/uuid → 409 TENANT.LAST_ADMINISTRATOR"
+      ],
+      "at": "2026-12-07T04:25:23.246Z"
+    },
+    {
+      "id": "P7AR-REV082-CONCURRENT-USERS-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "users",
+      "title": "two concurrent user-administration requests (deactivation + demotion by platform SUPER; two administrators deactivating each other) cannot defeat the invariant",
+      "sec": [
+        "D-01",
+        "REV-082"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "PATCH /users/uuid → 200",
+        "PATCH /users/uuid → 409 TENANT.LAST_ADMINISTRATOR",
+        "POST /auth/login → 200",
+        "POST /auth/login → 200",
+        "PATCH /users/uuid → 200",
+        "PATCH /users/uuid → 403 AUTH.TENANT_ACCESS_REVOKED"
+      ],
+      "at": "2026-12-07T04:25:23.650Z"
+    },
+    {
+      "id": "P7AR-REV082-DEACTIVATE-LAST-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "users",
+      "title": "deactivating (SUSPENDED, INACTIVE, TERMINATED) the last active administrator of a company through /users/:id is refused (409 TENANT.LAST_ADMINISTRATOR), also for platform SUPER and for the administrator itself; nothing changes, no session is terminated, nothing is audited",
+      "sec": [
+        "D-01",
+        "REV-082"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /auth/login → 200",
+        "POST /auth/login → 200",
+        "PATCH /users/uuid → 409 TENANT.LAST_ADMINISTRATOR",
+        "PATCH /users/uuid → 409 TENANT.LAST_ADMINISTRATOR",
+        "PATCH /users/uuid → 409 TENANT.LAST_ADMINISTRATOR",
+        "PATCH /users/uuid → 409 TENANT.LAST_ADMINISTRATOR"
+      ],
+      "at": "2026-12-07T04:25:21.858Z"
+    },
+    {
+      "id": "P7AR-REV082-DELETE-LAST-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "users",
+      "title": "soft-deleting the last active administrator of a company is refused (409 TENANT.LAST_ADMINISTRATOR) for platform SUPER and the administrator itself; the user is not deleted and nothing is audited",
+      "sec": [
+        "D-01",
+        "REV-082"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "DELETE /users/uuid → 409 TENANT.LAST_ADMINISTRATOR",
+        "DELETE /users/uuid → 409 TENANT.LAST_ADMINISTRATOR"
+      ],
+      "at": "2026-12-07T04:25:21.927Z"
+    },
+    {
+      "id": "P7AR-REV082-FOREIGN-TENANT-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "users",
+      "title": "a System Admin of another company cannot deactivate, edit or delete a user (404 USER.NOT_FOUND), and an administrator cannot move its user into another company's agency (403 AGENCY.CROSS_TENANT); nothing changes",
+      "sec": [
+        "REV-082",
+        "BD-05"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /auth/login → 200",
+        "PATCH /users/uuid → 404 USER.NOT_FOUND",
+        "PATCH /users/uuid → 404 USER.NOT_FOUND",
+        "DELETE /users/uuid → 404 USER.NOT_FOUND",
+        "PATCH /users/uuid → 403 AGENCY.CROSS_TENANT"
+      ],
+      "at": "2026-12-07T04:25:23.838Z"
+    },
+    {
+      "id": "P7AR-REV082-GLOBAL-IMPACT-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "roles",
+      "title": "a deliberate global revocation of tenants:manage-members from System Admin (Roles UI) is NOT silently refused or restored (pending product-owner decision) but its audit row names the companies it leaves without an administrator; the read-only impact tool reports the same for a change set and writes nothing",
+      "sec": [
+        "D-01",
+        "D-07",
+        "REV-082"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "PATCH /roles/uuid → 200",
+        "PATCH /roles/uuid → 200"
+      ],
+      "at": "2026-12-07T04:25:25.649Z"
+    },
+    {
+      "id": "P7AR-REV082-LEGIT-USER-MGMT-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "users",
+      "title": "existing user management still works: HR edits and suspends / reactivates a non-administrator, System Admin soft-deletes a non-administrator (audited), an HR Manager cannot delete",
+      "sec": [
+        "REV-082",
+        "BD-07"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /auth/login → 200",
+        "PATCH /users/uuid → 200",
+        "PATCH /users/uuid → 200",
+        "PATCH /users/uuid → 200",
+        "DELETE /users/uuid → 403 GENERIC.FORBIDDEN",
+        "DELETE /users/uuid → 200"
+      ],
+      "at": "2026-12-07T04:25:22.706Z"
+    },
+    {
+      "id": "P7AR-REV082-MEMBERSHIP-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "tenants",
+      "title": "membership administration is unchanged on the canonical policy: revoking R2's only administrator is refused, a non-administrator membership is revoked and re-granted, audited",
+      "sec": [
+        "D-01",
+        "REV-082"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "DELETE /tenants/uuid/memberships/uuid → 409 TENANT.LAST_ADMINISTRATOR",
+        "PUT /tenants/uuid/memberships/uuid/role → 409 TENANT.LAST_ADMINISTRATOR",
+        "DELETE /tenants/uuid/memberships/uuid → 200",
+        "POST /tenants/uuid/memberships → 201"
+      ],
+      "at": "2026-12-07T04:25:24.121Z"
+    },
+    {
+      "id": "P7AR-REV082-MULTI-TENANT-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "users",
+      "title": "a user administering two companies (home role in R1, membership role in R2) is protected in EACH: its deactivation / deletion is refused while it is the only administrator of R2 although R1 keeps another; a home-role change that only affects R1 is allowed; with a second administrator in R2 the deactivation succeeds",
+      "sec": [
+        "D-01",
+        "REV-082"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /auth/login → 200",
+        "PATCH /users/uuid → 409 TENANT.LAST_ADMINISTRATOR",
+        "DELETE /users/uuid → 409 TENANT.LAST_ADMINISTRATOR",
+        "PATCH /users/uuid → 200",
+        "PATCH /users/uuid → 200",
+        "PATCH /users/uuid → 409 TENANT.LAST_ADMINISTRATOR",
+        "PATCH /users/uuid → 200",
+        "PATCH /users/uuid → 200"
+      ],
+      "at": "2026-12-07T04:25:23.141Z"
+    },
+    {
+      "id": "P7AR-REV082-NON-LAST-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "users",
+      "title": "with two administrators, one may be deactivated (session terminated, UPDATE + SESSIONS_TERMINATED audited), demoted, reactivated and restored; then the now-last administrator is protected",
+      "sec": [
+        "D-01",
+        "REV-082"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /auth/login → 200",
+        "POST /auth/login → 200",
+        "PATCH /users/uuid → 200",
+        "PATCH /users/uuid → 409 TENANT.LAST_ADMINISTRATOR",
+        "PATCH /users/uuid → 200",
+        "PATCH /users/uuid → 200",
+        "PATCH /users/uuid → 200"
+      ],
+      "at": "2026-12-07T04:25:22.440Z"
+    },
+    {
+      "id": "P7AR-REV082-REVOKED-ACTOR-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "users",
+      "title": "an administrator whose account is suspended while its request waits on the tenant lock cannot complete the change (403 AUTH.TENANT_ACCESS_REVOKED, re-validated in the transaction); nothing changes",
+      "sec": [
+        "REV-082",
+        "B4"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "PATCH /users/uuid → 403 AUTH.TENANT_ACCESS_REVOKED"
+      ],
+      "at": "2026-12-07T04:25:23.899Z"
+    },
+    {
+      "id": "P7AR-REV082-ROLE-LAST-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "users",
+      "title": "a global role change or an agency reassignment that removes the last active administrator of a company is refused (409); nothing changes",
+      "sec": [
+        "D-01",
+        "REV-082"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "PATCH /users/uuid → 409 TENANT.LAST_ADMINISTRATOR",
+        "PATCH /users/uuid → 409 TENANT.LAST_ADMINISTRATOR",
+        "PATCH /users/uuid → 409 TENANT.LAST_ADMINISTRATOR"
+      ],
+      "at": "2026-12-07T04:25:22.022Z"
+    },
+    {
+      "id": "P7AR-S1-ELIGIBILITY-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "own-account",
+      "title": "own-account routes keep account and tenant eligibility: revoked membership, disabled account and a tenantless non-platform principal are refused",
+      "sec": [
+        "S-1",
+        "BD-45",
+        "SEC-01"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "GET /users/me → 200",
+        "PATCH /users/profile → 401 AUTH.TENANT_ACCESS_REVOKED",
+        "GET /users/me → 401 AUTH.ACCOUNT_STATUS",
+        "POST /auth/login → 200",
+        "GET /users/me → 403 TENANT.ASSOCIATION_REQUIRED",
+        "PATCH /users/profile → 403 TENANT.ASSOCIATION_REQUIRED",
+        "PATCH /users/preferences → 403 TENANT.ASSOCIATION_REQUIRED"
+      ],
+      "at": "2026-12-07T04:25:07.900Z"
+    },
+    {
+      "id": "P7AR-S1-IDENTITY-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "own-account",
+      "title": "own-account routes are identity-bound: a user id in the body or query never selects another account",
+      "sec": [
+        "S-1"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "PATCH /users/profile?userId=U_A_HR&id=U_A_HR → 200",
+        "GET /users/me?userId=U_A_HR&id=U_A_HR → 200",
+        "PATCH /users/preferences → 200"
+      ],
+      "at": "2026-12-07T04:25:07.364Z"
+    },
+    {
+      "id": "P7AR-S1-NO-ADMIN-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "own-account",
+      "title": "own-account access opens no user administration: roles without users:* still cannot list, read, edit, create or upload for other users",
+      "sec": [
+        "S-1",
+        "BD-07"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "GET /users → 403 GENERIC.FORBIDDEN",
+        "GET /users/U_A_HR → 403 GENERIC.FORBIDDEN",
+        "PATCH /users/U_A_HR → 403 GENERIC.FORBIDDEN",
+        "POST /users → 403 GENERIC.FORBIDDEN",
+        "GET /users/U_A_HR/permissions → 403 GENERIC.FORBIDDEN",
+        "GET /users → 403 GENERIC.FORBIDDEN",
+        "GET /users/U_A_HR → 403 GENERIC.FORBIDDEN",
+        "PATCH /users/U_A_HR → 403 GENERIC.FORBIDDEN",
+        "POST /users → 403 GENERIC.FORBIDDEN",
+        "GET /users/U_A_HR/permissions → 403 GENERIC.FORBIDDEN",
+        "GET /users → 403 GENERIC.FORBIDDEN",
+        "GET /users/U_A_HR → 403 GENERIC.FORBIDDEN",
+        "PATCH /users/U_A_HR → 403 GENERIC.FORBIDDEN",
+        "POST /users → 403 GENERIC.FORBIDDEN",
+        "GET /users/U_A_HR/permissions → 403 GENERIC.FORBIDDEN"
+      ],
+      "at": "2026-12-07T04:25:08.039Z"
+    },
+    {
+      "id": "P7AR-S1-PHOTO-VALIDATION-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "own-account",
+      "title": "own photo: non-image bytes declared as an image and non-image types are refused; another tenant cannot retrieve the photo",
+      "sec": [
+        "S-1",
+        "BD-46"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /users/me/photo → 400 GENERIC.FILE_CONTENT_MISMATCH",
+        "POST /users/me/photo → 400 GENERIC.BAD_REQUEST",
+        "POST /users/me/photo → 201",
+        "POST /auth/login → 200",
+        "GET /users/U_A_COMPLIANCE/avatar → 404 IMAGE.NOT_FOUND"
+      ],
+      "at": "2026-12-07T04:25:07.756Z"
+    },
+    {
+      "id": "P7AR-S1-PREFS-VALIDATION-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "own-account",
+      "title": "invalid language, invalid time zone and invalid notification preference payloads are refused (400) and nothing is stored",
+      "sec": [
+        "S-1",
+        "SEC-25"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "PATCH /users/preferences → 400 VALIDATION.ENUM_INVALID",
+        "PATCH /users/preferences → 400 VALIDATION.ENUM_INVALID",
+        "PATCH /users/preferences → 400 VALIDATION.ENUM_INVALID",
+        "PATCH /users/preferences → 400 VALIDATION.INVALID",
+        "PATCH /users/preferences → 400 VALIDATION.INVALID",
+        "PATCH /users/preferences → 400 VALIDATION.INVALID",
+        "PATCH /users/preferences → 400 VALIDATION.UNKNOWN_FIELD",
+        "PATCH /users/preferences → 400 VALIDATION.TYPE_INVALID",
+        "PATCH /users/preferences → 400 VALIDATION.INVALID",
+        "PATCH /users/preferences → 400 VALIDATION.INVALID",
+        "PATCH /users/preferences → 200",
+        "PATCH /users/preferences → 200",
+        "PATCH /users/preferences → 200",
+        "PATCH /users/preferences → 200",
+        "PATCH /users/preferences → 200",
+        "PATCH /users/preferences → 200"
+      ],
+      "at": "2026-12-07T04:25:07.595Z"
+    },
+    {
+      "id": "P7AR-S1-RESTRICTED-FIELDS-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "own-account",
+      "title": "role, status, tenant, agency, e-mail, platform level, permissions, memberships, password hash and session-security state cannot be written through own-account routes",
+      "sec": [
+        "S-1"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "PATCH /users/profile → 200",
+        "PATCH /users/me/profile → 200",
+        "PATCH /users/preferences → 200"
+      ],
+      "at": "2026-12-07T04:25:07.410Z"
+    },
+    {
+      "id": "P7AR-S1-ROLES-01",
+      "outcome": "PASS",
+      "reason": null,
+      "kind": "security",
+      "area": "own-account",
+      "title": "each of the eight standard roles reads and updates its own profile and preferences, uploads its own private photo and retrieves it — without any users:* permission",
+      "sec": [
+        "S-1",
+        "BD-07",
+        "BD-46"
+      ],
+      "expectedFailure": null,
+      "qualifiedBy": [],
+      "error": null,
+      "notes": [],
+      "requests": [
+        "POST /auth/login → 200",
+        "GET /users/me → 200",
+        "PATCH /users/profile → 200",
+        "PATCH /users/me/profile → 200",
+        "PATCH /users/preferences → 200",
+        "POST /users/me/photo → 201",
+        "GET /users/U_A_SYSADMIN/avatar → 200",
+        "POST /auth/login → 200",
+        "GET /users/me → 200",
+        "PATCH /users/profile → 200",
+        "PATCH /users/me/profile → 200",
+        "PATCH /users/preferences → 200",
+        "POST /users/me/photo → 201",
+        "GET /users/U_A_HR/avatar → 200",
+        "POST /auth/login → 200",
+        "GET /users/me → 200"
+      ],
+      "at": "2026-12-07T04:25:07.316Z"
+    }
+  ]
+}

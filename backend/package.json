@@ -211,9 +211,8 @@
     "@nestjs/schedule": "^4.1.2",
     "@nestjs/swagger": "^7.3.1",
     "@nestjs/throttler": "^5.1.2",
-    "@prisma/adapter-pg": "^7.0.0",
-    "@prisma/client": "^7.0.0",
-    "@types/nodemailer": "^8.0.0",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
     "adm-zip": "^0.5.16",
     "bcryptjs": "^2.4.3",
     "class-transformer": "^0.5.1",
@@ -222,7 +221,6 @@
     "docx": "^9.6.1",
     "exceljs": "^4.4.0",
     "multer": "^1.4.5-lts.1",
-    "nodemailer": "^8.0.4",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
     "passport-local": "^1.0.0",
@@ -256,5 +254,25 @@
   },
   "prisma": {
     "seed": "ts-node scripts/seed/index.ts"
+  },
+  "overrides": {
+    "@nestjs/platform-express": {
+      "multer": "2.5.0",
+      "body-parser": "1.20.9"
+    },
+    "@prisma/config": {
+      "effect": "3.22.6"
+    },
+    "@nestjs/cli": {
+      "glob": "10.5.0"
+    },
+    "@angular-devkit/core": {
+      "picomatch": "4.0.7"
+    },
+    "exceljs": {
+      "unzipper": "0.12.5"
+    },
+    "js-yaml": "4.3.2",
+    "lodash": "4.18.1"
   }
 }

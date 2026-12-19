@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useParams, useNavigate } from 'react-router';
+import { useNavigationOrigin, useUrlTab } from '../../hooks/useNavigationContext';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Edit, Mail, Phone, MapPin, Calendar, FileText, Shield, Briefcase, Clock, Award, GraduationCap, TrendingUp, ChevronRight, Trash2, Download, Upload, X, DollarSign, Plus, UserCircle, RefreshCw, Archive, ArchiveRestore, Paperclip } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
@@ -14,6 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { toast } from 'sonner';
 import { confirm } from '../../components/ui/ConfirmDialog';
 import { employeesApi, documentsApi, settingsApi, employeeWorkflowApi, agenciesApi, workflowApi, tenantsApi, getCurrentUser } from '../../services/api';
+import { downloadProtectedDocument } from '../../services/protectedFiles';
 import { usePermissions } from '../../hooks/usePermissions';
 import { FinancialRecordsTab } from '../../components/finance/FinancialRecordsTab';
 import { ApplicationDataView } from '../../components/applicants/ApplicationDataView';
@@ -28,8 +30,13 @@ import { Checkbox } from '../../components/ui/checkbox';
 import { formatPhoneDisplay } from '../../data/phoneCodes';
 import { getDocumentDisplayName } from '../../utils/documentDisplay';
 import { ProfileNotesList } from '../../components/profile-notes/ProfileNotesList';
+import { ProfileAppointments } from '../../components/appointments/ProfileAppointments';
+import { ProtectedImage } from '../../components/ui/protected-image';
+import { daysUntilExpiry } from '../../utils/documentExpiry';
 
-const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1').replace('/api/v1', '');
+
+/** Phase 2 (TW-003): profile tabs a return link may reopen. */
+const EMPLOYEE_URL_TABS = ['overview', 'application', 'documents', 'contracts', 'compliance', 'notes'] as const;
 
 export function EmployeeProfile() {
   const { id } = useParams();
@@ -40,10 +47,14 @@ export function EmployeeProfile() {
   const currentUser = getCurrentUser();
   // Permission-based: matches the `finance:read` permission seeded on
   // Finance/HR Manager roles and ticked in the Roles UI for custom
-  // roles. System Admin bypasses via usePermissions.
+  // roles (Phase 7A, BD-07: System Admin needs the permission too).
   const isFinanceOrAdmin = canView('finance');
   const [employee, setEmployee] = useState<any>(null);
-  const [activeTab, setActiveTab] = useState<string>('overview');
+  // Phase 2 (TW-003, BD-18): the tab is URL-addressable so returning from a
+  // document (or a refresh) reopens it.
+  const [activeTab, setActiveTab] = useUrlTab(EMPLOYEE_URL_TABS, 'overview');
+  // Phase 2 (TW-003): document links carry an opaque return context.
+  const docNav = useNavigationOrigin();
   const scrollToAppSection = (sectionId: string) => {
     setActiveTab('application');
     requestAnimationFrame(() => {
@@ -88,7 +99,8 @@ export function EmployeeProfile() {
   const [, setAssignment] = useState<any>(null);
   const [, setAllWorkflows] = useState<any[]>([]);
 
-  const canManageAgencyAccess = currentUser?.role === 'System Admin' || currentUser?.role === 'HR Manager';
+  // Phase 7A (BD-07): a listed role AND employees:manage-agency-access (as on the server).
+  const canManageAgencyAccess = (currentUser?.role === 'System Admin' || currentUser?.role === 'HR Manager') && can('employees', 'manage-agency-access');
   const [agencyAccess, setAgencyAccess] = useState<any[]>([]);
   const [grantAgencyId, setGrantAgencyId] = useState<string>('');
   const [grantNotes, setGrantNotes] = useState<string>('');
@@ -401,17 +413,17 @@ export function EmployeeProfile() {
         <CardContent className="p-6">
           <div className="flex items-start gap-6">
             <div className="w-24 h-24 rounded-full overflow-hidden flex-shrink-0">
-              {employee.photoUrl ? (
-                <img
-                  src={employee.photoUrl.startsWith('http') ? employee.photoUrl : `${(import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1').replace('/api/v1', '')}${employee.photoUrl}`}
-                  alt={`${employee.firstName} ${employee.lastName}`}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="w-full h-full bg-[#EFF6FF] flex items-center justify-center text-[#2563EB] text-3xl font-semibold">
-                  {employee.firstName?.[0]}{employee.lastName?.[0]}
-                </div>
-              )}
+              <ProtectedImage
+                imageRef={{ kind: 'employee', id: employee.id }}
+                has={!!(employee.hasPhoto ?? employee.photoUrl)}
+                alt={`${employee.firstName} ${employee.lastName}`}
+                className="w-full h-full object-cover"
+                fallback={(
+                  <div className="w-full h-full bg-[#EFF6FF] flex items-center justify-center text-[#2563EB] text-3xl font-semibold">
+                    {employee.firstName?.[0]}{employee.lastName?.[0]}
+                  </div>
+                )}
+              />
             </div>
             <div className="flex-1">
               <div className="flex items-start justify-between">
@@ -510,6 +522,7 @@ export function EmployeeProfile() {
               <DollarSign className="w-3 h-3 me-1" />{t('pages:employees.profile.tabs.financial')}
             </TabsTrigger>
           )}
+          <TabsTrigger value="appointments" data-testid="tab-appointments">{t('pages:appointments.tab')}</TabsTrigger>
           <TabsTrigger value="notes">{t('pages:employees.profile.tabs.notes')}</TabsTrigger>
         </TabsList>
 
@@ -892,13 +905,11 @@ export function EmployeeProfile() {
                             </Button>
                           )
                         )}
-                        <Button variant="ghost" size="sm" asChild>
-                          <a href={`${doc.fileUrl?.startsWith('http') ? '' : API_BASE}${doc.fileUrl}`} target="_blank" rel="noopener noreferrer" download>
-                            <Download className="w-4 h-4 me-1" />{t('pages:employees.profile.documents.download')}
-                          </a>
+                        <Button variant="ghost" size="sm" onClick={() => downloadProtectedDocument(doc)}>
+                          <Download className="w-4 h-4 me-1" />{t('pages:employees.profile.documents.download')}
                         </Button>
                         <Button variant="ghost" size="sm" asChild>
-                          <Link to={`/dashboard/documents/${doc.id}`}>{t('pages:employees.profile.documents.view')}</Link>
+                          <Link to={`/dashboard/documents/${doc.id}${docNav.suffix}`}>{t('pages:employees.profile.documents.view')}</Link>
                         </Button>
                       </div>
                     </div>
@@ -973,7 +984,7 @@ export function EmployeeProfile() {
                 <div className="space-y-3">
                   {documents.map((doc: any) => {
                     const daysLeft = doc.expiryDate
-                      ? Math.ceil((new Date(doc.expiryDate).getTime() - Date.now()) / 86400000)
+                      ? daysUntilExpiry(doc.expiryDate)
                       : null;
                     return (
                       <div key={doc.id} className="flex items-center justify-between p-4 border rounded-lg">
@@ -986,8 +997,8 @@ export function EmployeeProfile() {
                             {enumLabel('documentStatus', doc.status)}
                           </Badge>
                           {daysLeft !== null && (
-                            <p className={`text-xs mt-1 ${daysLeft <= 0 ? 'text-[#EF4444]' : daysLeft <= 30 ? 'text-[#F59E0B]' : 'text-muted-foreground'}`}>
-                              {daysLeft <= 0
+                            <p className={`text-xs mt-1 ${daysLeft < 0 ? 'text-[#EF4444]' : daysLeft <= 30 ? 'text-[#F59E0B]' : 'text-muted-foreground'}`}>
+                              {daysLeft < 0
                                 ? t('pages:employees.profile.compliance.expiredAgo', { count: Math.abs(daysLeft) })
                                 : t('pages:employees.profile.compliance.daysRemaining', { count: daysLeft })}
                             </p>
@@ -1060,6 +1071,10 @@ export function EmployeeProfile() {
         )}
 
         {/* Notes */}
+        <TabsContent value="appointments">
+          <ProfileAppointments ownerType="EMPLOYEE" ownerId={id!} />
+        </TabsContent>
+
         <TabsContent value="notes">
           <ProfileNotesList ownerType="EMPLOYEE" ownerId={id!} canWrite={canEdit('employees')} />
         </TabsContent>

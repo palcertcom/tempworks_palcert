@@ -1,4 +1,4 @@
-import { IsOptional, IsString, IsIn, IsInt, Min, Max, IsUUID, IsBoolean, ArrayNotEmpty, IsArray } from 'class-validator';
+import { IsOptional, IsString, IsIn, IsInt, Min, Max, IsUUID, IsBoolean, ArrayNotEmpty, IsArray, ArrayMaxSize, ValidateNested } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type, Transform } from 'class-transformer';
 import { PaginationDto } from '../../common/dto/pagination.dto';
@@ -66,8 +66,23 @@ export class UpdateAttendanceDto {
   @ApiPropertyOptional() @IsOptional() @IsString() notes?: string;
 }
 
+/** Phase 6 (BD-42): at most this many rows per POST /attendance/bulk request. */
+export const MAX_BULK_ATTENDANCE_RECORDS = 500;
+
+/**
+ * Phase 6 (BD-42) — POST /attendance/bulk. `records` previously carried no
+ * validator, so the global ValidationPipe (whitelist: true) stripped it and
+ * every request answered 400. Each row is now validated as an
+ * UpsertAttendanceDto (nested), the list is non-empty and bounded. The
+ * attendance semantics are unchanged: the service validates the whole
+ * request (strict dates, every employee through the tenant / agency
+ * mutation gate) before any write and enforces the payroll locks per row.
+ */
 export class BulkUpsertAttendanceDto {
-  @ApiProperty({ type: [UpsertAttendanceDto] }) records: UpsertAttendanceDto[];
+  @ApiProperty({ type: [UpsertAttendanceDto], maxItems: MAX_BULK_ATTENDANCE_RECORDS })
+  @IsArray() @ArrayNotEmpty() @ArrayMaxSize(MAX_BULK_ATTENDANCE_RECORDS)
+  @ValidateNested({ each: true }) @Type(() => UpsertAttendanceDto)
+  records: UpsertAttendanceDto[];
 }
 
 /** Applies one status + time template to every date in an inclusive

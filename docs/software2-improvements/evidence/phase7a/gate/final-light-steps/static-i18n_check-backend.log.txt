@@ -1,0 +1,2 @@
+✓ Backend locale parity: 5 locales × 2 namespaces match English.
+✓ Backend tServer / notification keys: every literal in 325 .ts files resolves to an EN catalog entry.

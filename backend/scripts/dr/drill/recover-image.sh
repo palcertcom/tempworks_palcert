@@ -79,7 +79,7 @@ new S3Client({endpoint:'http://127.0.0.1:$S3_PORT',region:'us-east-1',forcePathS
     -e DO_SPACES_REGION=us-east-1 -e DO_SPACES_BUCKET=rec-uploads -e DO_SPACES_ACCESS_KEY="$S3_ACCESS_KEY" \
     -e DO_SPACES_SECRET_KEY="$S3_SECRET_KEY" -e DO_SPACES_FORCE_PATH_STYLE=1 -e DO_SPACES_PUBLIC_URL="http://127.0.0.1:$S3_PORT/rec-uploads" \
     "$IMG" bash scripts/dr/restore.sh "/srv/restore/$pkg" --target-url "$TGT" --create-db --roles --yes \
-    --source-location "s3://dr-offsite/dr/snapshots/$pkg/" >"$EV/recover-restore.log" 2>&1 \
+    --source-location "s3://dr-offsite/dr/snapshots/$pkg/" --storage-target-bucket rec-uploads >"$EV/recover-restore.log" 2>&1 \
     || { tail -40 "$EV/recover-restore.log"; die "restore failed"; }
   grep -E "✓|RESTORE OK|remap|catalog|LOGIN roles|ALTER ROLE" "$EV/recover-restore.log" | sed 's/^.*\[dr\] //' | tail -16
   record_time recover_restore "$(dur "$t" "$(now)")"

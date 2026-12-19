@@ -98,5 +98,15 @@
     "minutesAgo": "pred {{count}} min",
     "hoursAgo": "pred {{count}} h",
     "daysAgo": "pred {{count}} d"
+  },
+  "scope": {
+    "documentsActive": "Počítadlá dokumentov: {{name}} (aktívny nájomca)",
+    "documentsSelected": "Počítadlá dokumentov: {{name}} (vybraný nájomca)",
+    "documentsAll": "Počítadlá dokumentov: všetci oprávnení nájomcovia ({{count}}: {{names}})",
+    "documentsPlatformAll": "Počítadlá dokumentov: všetci nájomcovia (platforma)",
+    "otherActive": "Údaje o zamestnancoch, uchádzačoch a pracovných postupoch: {{name}} (aktívny nájomca)",
+    "otherPlatformAll": "Údaje o zamestnancoch, uchádzačoch a pracovných postupoch: všetci nájomcovia (platforma)",
+    "documentScopeLabel": "Rozsah počítadiel dokumentov",
+    "allAuthorizedOption": "Všetci oprávnení nájomcovia"
   }
 }

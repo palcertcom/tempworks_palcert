@@ -1,0 +1,8 @@
+Release artifacts built by the REV-082 local gate (steps 03 and 05) on commit 2de4c0b.
+Tree hash = sha256 of the sorted `sha256sum` listing of every file in the directory.
+
+backend/dist   tree sha256 042aa35d9c6069a4d858d936cba81c2a5897303049c9284afa94f3f6d7a5088e  (1572 files)
+backend/dist/src/main.js   sha256 6ac6be3b853856e0db624902e6a3e9d8b1d375a2350c520a67eff61c4d4a74c2
+dist (frontend) tree sha256 aad54deeba9ef0ed30b6bad90d5e5b7f746d6f8db4092a7ac23033ac0d29e923  (54 files)
+
+Local build only. Nothing was published or deployed.

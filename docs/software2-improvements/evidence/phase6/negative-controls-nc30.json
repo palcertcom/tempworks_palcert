@@ -1,0 +1,61 @@
+{
+  "startedAt": "2026-12-05T13:08:06.169Z",
+  "controls": [
+    {
+      "id": "NC-30",
+      "priority": "incorrect document ownership (in-app scanner)",
+      "gate": "a document whose tenant stamp conflicts with its owner reminds nobody in-app (REV-070)",
+      "mutation": "the document-stamp / owner-tenant conflict check is skipped (the owner tenant wins silently)",
+      "mutatedFiles": [
+        "dist/src/notifications/document-reminder-eligibility.js"
+      ],
+      "testFiles": [
+        "48-phase6-notification-reliability.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-INAPP-OWNERSHIP-01"
+      ],
+      "caughtBy": [
+        "P6-INAPP-OWNERSHIP-01"
+      ],
+      "caughtHow": [
+        "P6-INAPP-OWNERSHIP-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-INAPP-OWNERSHIP-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-INAPP-OWNERSHIP-01:ASSERTION",
+      "counts": {
+        "PASS": 17,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P6-INAPP-OWNERSHIP-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [FOREIGN_STAMP_SILENT] foreign-stamped: 32 notification(s)"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 119
+    }
+  ],
+  "restored": {
+    "testFiles": [
+      "48-phase6-notification-reliability.test.mjs"
+    ],
+    "counts": {
+      "PASS": 18
+    },
+    "notPassing": [],
+    "loadFailures": 0,
+    "green": true
+  },
+  "finishedAt": "2026-12-05T13:12:06.745Z"
+}

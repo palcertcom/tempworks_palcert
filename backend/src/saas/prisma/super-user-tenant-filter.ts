@@ -1,13 +1,18 @@
 import { BadRequestException } from '@nestjs/common';
+import { hasPlatformAuthority, narrowTenantSelection } from '../../auth/tenant-authority';
 
 /**
  * SUPER USER tenant filter for list endpoints (Applicants / Candidates /
  * Employees / Users-style screens).
  *
  * Security contract — the backend is the final authority:
- *   • Only platform admins (caller.agencyIsSystem === true) may scope a
- *     list to an arbitrary tenant. For every other caller the requested
- *     tenantId is IGNORED and their existing agency/tenant scoping stands.
+ *   • Only platform admins (caller.agencyIsSystem === true: a PlatformAdmin
+ *     row whose level covers the request — Phase 1.2, BD-01) may scope a
+ *     list to an arbitrary tenant. For every other caller the authorized
+ *     scope is the selected (session) tenant and their existing agency/tenant
+ *     scoping stands: a requested tenantId equal to it is a no-op, any OTHER
+ *     requested tenantId is REJECTED with 403 TENANT.SELECTION_NOT_AUTHORIZED
+ *     (Phase 1.2, BD-05: a selection only narrows, never widens).
  *   • A platform admin with NO tenantId gets the unscoped (all-tenants)
  *     view — that is the "All Tenants" selection.
  *   • A platform admin with a tenantId gets only that tenant's records.
@@ -23,24 +28,27 @@ import { BadRequestException } from '@nestjs/common';
  * caller asking for all tenants).
  */
 /** True when the caller is allowed to scope a list to an arbitrary
- *  tenant: either a PlatformAdmin (agencyIsSystem === true) OR a user
- *  whose role is 'System Admin'. The latter covers cross-tenant admin
- *  accounts that aren't stamped with an explicit PlatformAdmin row.
- *  Centralised so every helper below agrees on the definition. */
+ *  tenant: a PlatformAdmin whose level covers the request
+ *  (agencyIsSystem === true, resolved server-side by JwtStrategy).
+ *  Phase 1.2 (BD-01, approved 2026-12-04): the "System Admin" role NAME is a
+ *  tenant administrator and is no longer platform authority. Centralised so
+ *  every helper below agrees on the definition. */
 export function isPlatformAuthority(
   caller: { agencyIsSystem?: boolean; role?: string } | undefined,
 ): boolean {
-  if (!caller) return false;
-  if (caller.agencyIsSystem === true) return true;
-  const role = (caller.role ?? '').toString().trim().toLowerCase();
-  return role === 'system admin';
+  return hasPlatformAuthority(caller);
 }
 
+type TenantCaller = { agencyIsSystem?: boolean; role?: string; tenantId?: string | null } | undefined;
+
 export function buildSuperUserTenantWhere(
-  caller: { agencyIsSystem?: boolean; role?: string } | undefined,
+  caller: TenantCaller,
   requestedTenantId: string | undefined | null,
 ): { OR: Array<Record<string, unknown>> } | null {
-  if (!isPlatformAuthority(caller)) return null; // non-platform: ignore entirely
+  if (!isPlatformAuthority(caller)) {
+    narrowTenantSelection(caller, requestedTenantId); // BD-05: rejects a foreign selection
+    return null; // non-platform: own scoping stands
+  }
   const tenantId = (requestedTenantId ?? '').trim();
   if (!tenantId) return null; // all-tenants view
   return { OR: [{ tenantId }, { agency: { tenantId } }] };
@@ -55,10 +63,13 @@ export function buildSuperUserTenantWhere(
  * OR-form with "Unknown argument `agency`".
  */
 export function buildSuperUserTenantWhereDirect(
-  caller: { agencyIsSystem?: boolean; role?: string } | undefined,
+  caller: TenantCaller,
   requestedTenantId: string | undefined | null,
 ): { tenantId: string } | null {
-  if (!isPlatformAuthority(caller)) return null;
+  if (!isPlatformAuthority(caller)) {
+    narrowTenantSelection(caller, requestedTenantId); // BD-05: rejects a foreign selection
+    return null;
+  }
   const tenantId = (requestedTenantId ?? '').trim();
   if (!tenantId) return null;
   return { tenantId };
@@ -66,17 +77,21 @@ export function buildSuperUserTenantWhereDirect(
 
 /**
  * Validate that a SUPER USER-supplied tenantId refers to a real tenant.
- * No-op for non-platform callers (their tenantId is ignored anyway) and
- * when no tenantId was supplied. Throws a clear 400 otherwise.
+ * For non-platform callers a tenantId other than their selected tenant is
+ * rejected (403, BD-05). No-op when no tenantId was supplied. Throws a clear
+ * 400 for an unknown tenant otherwise.
  *
  * `tenantDelegate` is `prisma.tenant` (the global, non-pilot client).
  */
 export async function assertRequestedTenantExists(
-  caller: { agencyIsSystem?: boolean; role?: string } | undefined,
+  caller: TenantCaller,
   requestedTenantId: string | undefined | null,
   tenantDelegate: { findUnique: (args: any) => Promise<any> },
 ): Promise<void> {
-  if (!isPlatformAuthority(caller)) return;
+  if (!isPlatformAuthority(caller)) {
+    narrowTenantSelection(caller, requestedTenantId); // BD-05: 403 for a foreign selection
+    return;
+  }
   const tenantId = (requestedTenantId ?? '').trim();
   if (!tenantId) return;
   const found = await tenantDelegate.findUnique({ where: { id: tenantId }, select: { id: true } });

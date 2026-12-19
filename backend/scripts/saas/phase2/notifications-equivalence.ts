@@ -6,11 +6,16 @@
  * preferences upsert/update (intentionally legacy-only).
  *
  * Output: backend/reports/saas/phase2/notifications-equivalence.{json,md}
+ *
+ * Phase 2 Package E (legacy harness, fixture error): the Phase 2.10 rows
+ * (`phase210-notifications-extension.sql`) were never present on the current
+ * schema, so cases 5 / 7 / 10 ran against an empty table. The harness now seeds
+ * them itself (`seedNotificationFixture`) and pins tenant A / user A to the
+ * seeded owner instead of an unordered `LIMIT 1`. No expectation changed.
  */
 /* eslint-disable no-console */
 import { promises as fs } from 'fs';
 import path from 'path';
-import { Client } from 'pg';
 import { autoLoadEnv, formatDatabaseUrlMissingMessage } from './../phase1/reconciliation/lib/env';
 import { classifyRuntimeEnv, isStagingClassification } from '../../../src/saas/tenancy/env-safety';
 import { PrismaService } from '../../../src/prisma/prisma.service';
@@ -21,6 +26,7 @@ import { NotificationsService } from '../../../src/notifications/notifications.s
 import {
   TenantContext, withRequestContext, newRequestId,
 } from '../../../src/saas/context/als';
+import { seedNotificationFixture } from './lib/workflow-harness';
 
 autoLoadEnv(__filename);
 
@@ -69,7 +75,8 @@ async function snapshot(flagsOverride: Record<string, string | undefined>,
       const high = await svc.wasHighBalanceAlertRecentlySent(relatedEntityId);
       let errorOnMissingMark = 'no-error';
       try {
-        await svc.markAsRead('00000000-0000-0000-0000-deaddeaddead');
+        // Phase 1.3 (SEC-29): markAsRead takes the recipient; a missing id is still refused.
+        await svc.markAsRead('00000000-0000-0000-0000-deaddeaddead', userA);
       } catch (e) { errorOnMissingMark = (e as Error).constructor.name; }
       const prefs = await svc.getOrCreatePreferences(userA);
       return {
@@ -104,18 +111,8 @@ async function main(): Promise<void> {
     console.error(`[notifications-equivalence] refusing on classification=${env.classification}`);
     process.exit(3);
   }
-  const c = new Client({ connectionString: url, ssl: /127\.0\.0\.1|localhost/.test(url) ? false : { rejectUnauthorized: false } });
-  await c.connect();
-  const ts = await c.query<{ id: string }>(
-    `SELECT t.id FROM tenants t
-       WHERE EXISTS (SELECT 1 FROM users u WHERE u."agencyId" IN (SELECT id FROM agencies WHERE "tenantId" = t.id::text))
-       ORDER BY t.name`);
-  const tA = ts.rows[0]?.id;
-  const ua = await c.query<{ id: string }>(
-    `SELECT u.id FROM users u WHERE u."agencyId" IN (SELECT id FROM agencies WHERE "tenantId" = $1::text) LIMIT 1`,
-    [tA]);
-  const userA = ua.rows[0]?.id;
-  await c.end();
+  // Phase 2 Package E (legacy harness): fixture error — seed the Phase 2.10 rows and pin tenant A / user A to their owner (was: unseeded table + unordered `LIMIT 1` user) (phase210 fixture)
+  const { tA, userA } = await seedNotificationFixture(url);
   if (!tA || !userA) { console.error('[notifications-equivalence] need tenant + user'); process.exit(3); }
 
   const out: CaseResult[] = [];
@@ -162,7 +159,9 @@ async function main(): Promise<void> {
     detail: `legacy=${legacy.highBalanceProbe} pilot=${pilot.highBalanceProbe}`,
   });
   out.push({
-    name: 'markAsRead(missing-id): pilot raises NotFoundException; legacy raises Prisma error',
+    // Phase 1.3 (SEC-29): the recipient gate now refuses a missing id with
+    // NotFoundException in legacy mode too; the assertion (refused in both modes) is unchanged.
+    name: 'markAsRead(missing-id): pilot raises NotFoundException; legacy refuses (NotFoundException since Phase 1.3)',
     ok: pilot.errorOnMissingMark === 'NotFoundException'
       && legacy.errorOnMissingMark.length > 0 && legacy.errorOnMissingMark !== 'no-error',
     detail: `legacy=${legacy.errorOnMissingMark} pilot=${pilot.errorOnMissingMark}`,

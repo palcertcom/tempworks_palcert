@@ -1,109 +1,92 @@
 import {
-  Controller, Get, Post, Delete, Body, Param, Req, UseGuards, ForbiddenException,
+  Controller, Get, Post, Put, Delete, Body, Param, Req, UseGuards, ForbiddenException, BadRequestException,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { CurrentUser } from '../common/decorators/current-user.decorator';
-import { PrismaService } from '../prisma/prisma.service';
-import { TenantsService } from './tenants.service';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { RequirePermission } from '../auth/decorators/require-permission.decorator';
+import { PlatformAction, hasPlatformAuthority } from '../auth/tenant-authority';
+import { MembershipCaller, TenantsService } from './tenants.service';
+import { guardString } from '../common/validation/body-guards';
 
 /**
- * Phase 3.17 — Tenant membership management with a relaxed RBAC model.
+ * Tenant membership administration.
  *
- * Membership endpoints are now reachable by either:
- *   - a PlatformAdmin SUPER (manage any tenant), or
- *   - the tenant's own System Admin (manage only their own tenant).
+ * Phase 7A-RBAC (D-01, approved 2026-12-06) replaces the Phase 3.17 role-name
+ * check (PlatformAdmin SUPER, or role name "System Admin" in the session
+ * tenant, no permission) with the BD-07 rule used everywhere else:
  *
- * The TenantsController still owns the rest of the tenant surface and
- * keeps its PlatformAdmin-only gate; only the three membership routes
- * are split out here so a tenant manager can grant/revoke access to
- * their own tenant without needing PlatformAdmin.
+ *   - the company-administrator role (System Admin) AND the explicit
+ *     effective permission `tenants:manage-members`, resolved for the role
+ *     the caller holds in the selected tenant (RolesGuard);
+ *   - a tenant caller manages ONLY its selected tenant (path tenant = session
+ *     tenant, current ACTIVE membership / home tenant — TenantsService);
+ *   - a platform caller needs PlatformAdmin level SUPER AND the same role and
+ *     permission (REV-081 composition: the level is necessary, never
+ *     sufficient on its own);
+ *   - every mutation is re-validated, guarded (self-modification, SUPER
+ *     hierarchy, role escalation, last active administrator) and audited in
+ *     one transaction (TenantsService.inMembershipTx).
  *
  * @tenant-reviewed: phase317-multi-tenant-login
  */
 @ApiTags('Tenant Members')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('System Admin')
+@RequirePermission('tenants:manage-members')
+@PlatformAction('SUPER')
 @Controller('tenants/:id/memberships')
 export class TenantMembersController {
-  constructor(
-    private readonly tenants: TenantsService,
-    private readonly prisma: PrismaService,
-  ) {}
+  constructor(private readonly tenants: TenantsService) {}
 
-  /**
-   * Authorize the caller for membership operations on tenant `tenantId`.
-   * Either PlatformAdmin SUPER OR a tenant System Admin who already has
-   * an ACTIVE membership in the target tenant.
-   */
-  private async assertCanManage(req: any, tenantId: string): Promise<'SUPER' | 'TENANT_ADMIN'> {
-    const callerId: string | undefined = req?.user?.id ?? req?.user?.sub;
-    if (!callerId) throw new ForbiddenException({ code: 'TENANT.MISSING_ACTOR' });
+  private static callerOf(req: any): MembershipCaller {
+    const u = req?.user ?? {};
+    return {
+      id: u.id ?? null, tenantId: u.tenantId ?? null, membershipId: u.membershipId ?? null,
+      agencyId: u.agencyId ?? null, agencyIsSystem: u.agencyIsSystem === true,
+      requiredPlatformLevel: u.requiredPlatformLevel ?? null, roleId: u.roleId ?? null, roleSource: u.roleSource,
+    };
+  }
 
-    // SUPER PlatformAdmin: green light for every tenant.
-    const pa = await (this.prisma as any).platformAdmin.findUnique({
-      where: { userId: callerId }, select: { level: true },
-    }).catch(() => null);
-    if (pa?.level === 'SUPER') return 'SUPER';
-
-    // Tenant System Admin path: caller must hold the "System Admin" role
-    // AND already be an ACTIVE member of the target tenant. The tenant
-    // role today is global (User.roleId) — once we move roles into
-    // MembershipRole this check becomes "role within this tenant".
-    const callerRole = req?.user?.role;
-    if (callerRole !== 'System Admin') {
-      throw new ForbiddenException({ code: 'TENANT.NOT_PLATFORM_ADMIN_OR_TENANT_ADMIN' });
-    }
-    const membership = await (this.prisma as any).tenantMembership.findUnique({
-      where: { userId_tenantId: { userId: callerId, tenantId } },
-      select: { status: true },
-    }).catch(() => null);
-    // Fallback for first-time System Admin in their primary tenant:
-    // accept the legacy agency.tenantId pin so a tenant admin who has
-    // not yet logged in via /auth/login-v2 once (the auto-backfill path)
-    // can still manage their tenant.
-    let allowed = membership?.status === 'ACTIVE';
-    if (!allowed) {
-      const user = await (this.prisma as any).user.findUnique({
-        where: { id: callerId },
-        select: { agency: { select: { tenantId: true } } },
-      }).catch(() => null);
-      allowed = user?.agency?.tenantId === tenantId;
-    }
-    if (!allowed) {
-      throw new ForbiddenException({ code: 'TENANT.NOT_A_MEMBER' });
-    }
-    return 'TENANT_ADMIN';
+  /** A tenant caller reads only its selected tenant; a platform caller (SUPER) any tenant. */
+  private static assertScope(req: any, tenantId: string): void {
+    if (hasPlatformAuthority(req?.user)) return;
+    if ((req?.user?.tenantId ?? null) !== tenantId) throw new ForbiddenException({ code: 'TENANT.NOT_A_MEMBER' });
   }
 
   @Get()
-  @ApiOperation({ summary: 'List tenant memberships (SUPER or in-tenant System Admin)' })
+  @ApiOperation({ summary: 'List tenant memberships (System Admin + tenants:manage-members in the tenant, or platform SUPER with both)' })
   async list(@Param('id') id: string, @Req() req: any) {
-    await this.assertCanManage(req, id);
+    TenantMembersController.assertScope(req, id);
     return this.tenants.listMemberships(id);
   }
 
   @Post()
-  @ApiOperation({ summary: 'Grant tenant membership to a user (SUPER or in-tenant System Admin)' })
-  async grant(
-    @Param('id') id: string,
-    @Body() body: { userId: string },
-    @CurrentUser('id') actorId: string,
-    @Req() req: any,
-  ) {
-    await this.assertCanManage(req, id);
-    return this.tenants.grantMembership(id, body.userId, actorId);
+  @ApiOperation({ summary: 'Grant tenant membership to a user' })
+  async grant(@Param('id') id: string, @Body() body: { userId: string }, @Req() req: any) {
+    // Phase 7A (E3): an object userId reached findUnique as a filter (500).
+    guardString(body?.userId, 'userId', { max: 64, nonEmpty: true });
+    return this.tenants.grantMembership(id, body.userId, TenantMembersController.callerOf(req));
   }
 
   @Delete(':userId')
-  @ApiOperation({ summary: 'Revoke tenant membership from a user (SUPER or in-tenant System Admin)' })
-  async revoke(
+  @ApiOperation({ summary: 'Revoke tenant membership from a user' })
+  async revoke(@Param('id') id: string, @Param('userId') userId: string, @Req() req: any) {
+    return this.tenants.revokeMembership(id, userId, TenantMembersController.callerOf(req));
+  }
+
+  @Put(':userId/role')
+  @ApiOperation({ summary: 'Set the role a member holds in this tenant. Body: { roleId: string | null }' })
+  async setRole(
     @Param('id') id: string,
     @Param('userId') userId: string,
-    @CurrentUser('id') actorId: string,
+    @Body() body: { roleId?: string | null },
     @Req() req: any,
   ) {
-    await this.assertCanManage(req, id);
-    return this.tenants.revokeMembership(id, userId, actorId);
+    const roleId = body?.roleId ?? null;
+    if (roleId !== null && typeof roleId !== 'string') throw new BadRequestException({ code: 'ROLE.INVALID' });
+    return this.tenants.setMembershipRole(id, userId, roleId || null, TenantMembersController.callerOf(req));
   }
 }

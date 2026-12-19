@@ -1,0 +1,38 @@
+::group::15-dependency-audit
+frontend-full     total 0 (critical 0, high 0, moderate 0, low 0)
+frontend-runtime  total 0 (critical 0, high 0, moderate 0, low 0)
+backend-full      total 27 (critical 0, high 2, moderate 22, low 3)
+backend-runtime   total 16 (critical 0, high 1, moderate 15, low 0)
+
+OPEN residuals (documented, not accepted — doc 71): 25 of 25 still reported
+  OPEN  moderate OPEN_RUNTIME  @nestjs/core GHSA-36xv-jgw5-4q75
+  OPEN  high     OPEN_RUNTIME  adm-zip GHSA-7q85-xj36-vmfc
+  OPEN  high     OPEN_RUNTIME  adm-zip GHSA-8238-w5pm-2374
+  OPEN  moderate OPEN_RUNTIME  adm-zip GHSA-c6fg-446q-cg94
+  OPEN  high     OPEN_RUNTIME  adm-zip GHSA-j5f4-cc29-5x44
+  OPEN  moderate OPEN_RUNTIME  adm-zip GHSA-p634-w6r4-rjp2
+  OPEN  high     OPEN_RUNTIME  adm-zip GHSA-rcw4-f5rp-g42v
+  OPEN  moderate OPEN_RUNTIME  adm-zip GHSA-vwc7-r8mq-g2x9
+  OPEN  high     OPEN_RUNTIME  adm-zip GHSA-xcpc-8h2w-3j85
+  OPEN  moderate OPEN_RUNTIME  ajv GHSA-2g4f-4pwh-qvx6
+  OPEN  moderate OPEN_RUNTIME  file-type GHSA-5v7r-6r5c-r473
+  OPEN  moderate OPEN_RUNTIME  file-type GHSA-j47w-4g3g-c36v
+  OPEN  moderate OPEN_RUNTIME  glob GHSA-3g3m-2fjr-6pw4
+  OPEN  moderate OPEN_RUNTIME  glob GHSA-c6wh-w8c3-cv3g
+  OPEN  moderate OPEN_DEV_ONLY minimatch GHSA-c859-jr93-m5j4
+  OPEN  moderate OPEN_DEV_ONLY minimatch GHSA-g3hv-75wg-m249
+  OPEN  moderate OPEN_RUNTIME  qs GHSA-4mjr-xmp4-gh2g
+  OPEN  moderate OPEN_RUNTIME  qs GHSA-6pq8-jhm2-2vcw
+  OPEN  moderate OPEN_RUNTIME  qs GHSA-q8mj-m7cp-5q26
+  OPEN  moderate OPEN_RUNTIME  qs GHSA-x5fp-wj9c-mxmx
+  OPEN  low      OPEN_DEV_ONLY tmp GHSA-52f5-9888-hmc6
+  OPEN  high     OPEN_DEV_ONLY tmp GHSA-ph9p-34f9-6g65
+  OPEN  moderate OPEN_RUNTIME  uuid GHSA-w5hq-g745-h8pq
+  OPEN  low      OPEN_DEV_ONLY webpack GHSA-38r7-794h-5758
+  OPEN  low      OPEN_DEV_ONLY webpack GHSA-8fgc-7cc6-rx7x
+  OPEN  high     OPEN_RUNTIME  multer (direct dependency; npm audit does not flag the 1.4.5-lts.2 prerelease line, the published multer advisories cover it; only memoryStorage with size limits is used; the fix is multer 2.x (a major) — separate approval (BD-14), doc 71)
+
+dependency audit gate: OK (no undocumented advisory)
+::endgroup::
+15-dependency-audit exit=0 seconds=2
+release gate: all requested steps passed (dependency-audit)

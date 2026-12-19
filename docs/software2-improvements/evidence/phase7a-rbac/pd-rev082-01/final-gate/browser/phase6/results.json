@@ -1,0 +1,269 @@
+[
+  {
+    "id": "P6BR-01-REMINDER-CREATE",
+    "title": "one SCHEDULED reminder, 06.03.2027 09:00 Europe/Bratislava = 08:00Z, assignee and creator the HR user, CREATED event; the row shows it",
+    "outcome": "PASS",
+    "observed": {
+      "n": 1,
+      "remindAt": "2027-03-06T08:00:00.000Z",
+      "assignee": true,
+      "events": [
+        "CREATED"
+      ],
+      "zone": "Date and time in Europe/Bratislava time. The reminder is sent once to the assignee, in the app and by e-mail according to their notification settings. The note text is not included.",
+      "rowText": "2027-03-06 09:00 (Europe/Bratislava)\nAssigned to Fixture U_A_HR\nScheduled\nComplete\nReschedule\nCancel reminder\nHistory",
+      "toast": "Reminder added"
+    }
+  },
+  {
+    "id": "P6BR-02-REMINDER-ASSIGN",
+    "title": "the picker lists the administrator; the reminder is assigned to it (version 2, REASSIGNED event by the HR user), time unchanged; the row shows the new assignee",
+    "outcome": "PASS",
+    "observed": {
+      "options": [
+        "Fixture U_2FA",
+        "Fixture U_A_AGENCY",
+        "Fixture U_A_AGENCY_RO",
+        "Fixture U_A_COMPLIANCE",
+        "Fixture U_A_EMPREADER",
+        "Fixture U_A_FINANCE",
+        "Fixture U_A_HR",
+        "Fixture U_A_NOMEMBER",
+        "Fixture U_A_READONLY",
+        "Fixture U_A_RECRUITER",
+        "Fixture U_A_SYSADMIN",
+        "Fixture U_DIFFROLE",
+        "Fixture U_MEMBER_NOROLE",
+        "Fixture U_MULTI",
+        "Fixture U_PA_OPERATOR",
+        "Fixture U_PA_SUPPORT",
+        "Fixture U_REVOKE",
+        "Fixture U_SUSPENDED_B",
+        "Fixture U_TRI",
+        "Fixture U_TRI_REV"
+      ],
+      "assignee": true,
+      "version": 2,
+      "events": [
+        "CREATED",
+        "REASSIGNED"
+      ],
+      "rowText": "2027-03-06 09:00 (Europe/Bratislava)\nAssigned to Fixture U_A_SYSADMIN\nScheduled\nComplete\nReschedule\nCancel reminder\nHistory"
+    }
+  },
+  {
+    "id": "P6BR-03-PRIVATE-ASSIGNEE-REFUSED",
+    "title": "picker: author and administrator, never the non-author HR Manager; forged request → 400 NOTE_REMINDER.ASSIGNEE_NOT_AUTHORIZED; the toast is the controlled message; no reminder stored",
+    "outcome": "PASS",
+    "observed": {
+      "options": [
+        "Fixture U_A_HR",
+        "Fixture U_A_SYSADMIN",
+        "Fixture U_PA_OPERATOR",
+        "Fixture U_PA_SUPPORT"
+      ],
+      "status": 400,
+      "code": "NOTE_REMINDER.ASSIGNEE_NOT_AUTHORIZED",
+      "toast": "The chosen user cannot see this note, so the reminder cannot be assigned to them.",
+      "stored": 0
+    }
+  },
+  {
+    "id": "P6BR-04-REMINDER-COMPLETE-CANCEL",
+    "title": "COMPLETED (completedBy HR) and CANCELLED (reason stored); events COMPLETED / CANCELLED; badges and history show it; nothing deleted",
+    "outcome": "PASS",
+    "observed": {
+      "complete": "COMPLETED",
+      "cancel": "CANCELLED",
+      "reason": "P6BR synthetic: follow-up no longer needed",
+      "badges": [
+        "Completed",
+        "Cancelled"
+      ],
+      "history": "Created\nFixture U_A_HR\n12/7/2026, 9:14:40 AM\nCancelled\nFixture U_A_HR\nP6BR synthetic: follow-up no longer needed\n12/7/2026, 9:14:49 AM"
+    }
+  },
+  {
+    "id": "P6BR-05-APPT-CANDIDATE",
+    "title": "one SCHEDULED APPLICANT appointment: 15.04.2027 10:30 Bratislava (08:30Z), reminder 14.04.2027 09:00 (07:00Z), responsible HR, CREATED event; shown on the profile",
+    "outcome": "PASS",
+    "observed": {
+      "n": 1,
+      "startsAt": "2027-04-15T08:30:00.000Z",
+      "reminderAt": "2027-04-14T07:00:00.000Z",
+      "events": [
+        "CREATED"
+      ],
+      "rowText": "Medical examination\nScheduled\n2027-04-15 10:30 (Europe/Bratislava)\nP6BR Synthetic Clinic\nResponsible: Fixture U_A_HR\n2027-04-14 09:00\n· pending\n\nP6BR synthetic:"
+    }
+  },
+  {
+    "id": "P6BR-06-APPT-EMPLOYEE",
+    "title": "one SCHEDULED EMPLOYEE appointment 20.04.2027 13:00 (11:00Z), responsible the administrator, no reminder; shown on the profile",
+    "outcome": "PASS",
+    "observed": {
+      "n": 1,
+      "startsAt": "2027-04-20T11:00:00.000Z",
+      "rowText": "Police / residence registration\nScheduled\n2027-04-20 13:00 (Europe/Bratislava)\nP6BR Synthetic Office\nResponsible: Fixture U_A_SYSADMIN\nComplete\nEdit\nCancel appo"
+    }
+  },
+  {
+    "id": "P6BR-07-APPT-EDIT-CANCEL",
+    "title": "rescheduled to 21.04.2027 14:15 (12:15Z) with the new location (version 2), then CANCELLED with the reason (version 3); events kept; row not deleted",
+    "outcome": "PASS",
+    "observed": {
+      "startsAt": "2027-04-21T12:15:00.000Z",
+      "location": "P6BR Synthetic Office, room 2",
+      "versions": [
+        2,
+        3
+      ],
+      "status": "CANCELLED",
+      "events": [
+        "CREATED",
+        "RESCHEDULED",
+        "UPDATED",
+        "CANCELLED"
+      ],
+      "badge": "Cancelled"
+    }
+  },
+  {
+    "id": "P6BR-08-APPT-LIST-FILTER",
+    "title": "employee search: 0 rows under the default status Scheduled (its only appointment is cancelled), 1 under All; status Cancelled: 1 (the cancelled one); status Scheduled: 0; candidate search + person type Candidate: 1, + Employee: 0",
+    "outcome": "PASS",
+    "observed": {
+      "byDefault": 0,
+      "all": 1,
+      "cancelled": 1,
+      "scheduled": 0,
+      "cand": 1,
+      "candAsEmp": 0
+    }
+  },
+  {
+    "id": "P6BR-09-CONVERSION-PRESERVES",
+    "title": "same appointment id, schedule, reminder, responsible user, notes and status, version + 1 (an edit based on the candidate-stage version is stale, as P6-APT-CONVERSION-01), now EMPLOYEE-owned with the applicant kept as provenance and a CONVERTED event; the note reminder is unchanged; both visible on the employee profile",
+    "outcome": "PASS",
+    "observed": {
+      "emp": true,
+      "versions": [
+        1,
+        2
+      ],
+      "owner": "EMPLOYEE",
+      "provenance": true,
+      "events": [
+        "CREATED",
+        "CONVERTED"
+      ],
+      "aptRow": "Medical examination\nScheduled\nFrom candidate stage\n2027-04-15 10:30 (Europe/Bratislava)\nP6BR Synthetic Clinic\nResponsibl",
+      "remRow": "2027-04-10 08:30 (Europe/Bratislava)\nAssigned to Fixture U_A_HR\nScheduled\nComplete\nReschedule\nCancel reminder\nHistory"
+    }
+  },
+  {
+    "id": "P6BR-10-BULK-SELECT",
+    "title": "the bulk button is disabled with no selection and counts the 3 selected employees; the dialog opens",
+    "outcome": "PASS",
+    "observed": {
+      "before": "Bulk financial transaction (0)",
+      "after": "Bulk financial transaction (3)",
+      "disabledBefore": true,
+      "visible": true
+    }
+  },
+  {
+    "id": "P6BR-11-BULK-PREVIEW",
+    "title": "the screen shows the server total 37.02 EUR (3 × 12.34) and 3 of 3 eligible; confirm enabled; no financial record written by the preview",
+    "outcome": "PASS",
+    "observed": {
+      "serverTotal": "37.02",
+      "shown": "37.02 EUR",
+      "eligible": 3,
+      "confirmEnabled": true,
+      "written": 0
+    }
+  },
+  {
+    "id": "P6BR-12-BULK-CONFIRM",
+    "title": "3 records of 12.34 EUR in tenant A sharing one batch; batch total 37.02, 3 employees, actor the administrator; one aggregate audit row; the dialog shows the result",
+    "outcome": "PASS",
+    "observed": {
+      "records": 3,
+      "batch": {
+        "total": "37.02",
+        "n": 3
+      },
+      "audit": 1,
+      "result": "3 financial records were created in one batch.\n\nBatch ID\n1cb387b6-43a4-41ab-94bd-f984f9914069\nTotal amount\n37.02 EUR\nRecords\n3"
+    }
+  },
+  {
+    "id": "P6BR-13-BULK-LOCKED",
+    "title": "the dialog lists the 06.2027 lock of one employee and keeps Confirm disabled; a confirmation is refused 400 FINANCE.PERIOD_LOCKED; no record written",
+    "outcome": "PASS",
+    "observed": {
+      "issues": "Locked payroll periods prevent this batch\n\nEmployee payroll locked for 06.2027 — employees affected: 1\n\nThe batch is all-or-nothing: remove the affected employees from the selection or ask for the per",
+      "confirmDisabled": true,
+      "confirm": "400 FINANCE.PERIOD_LOCKED",
+      "written": 0
+    }
+  },
+  {
+    "id": "P6BR-14-BULK-UNAUTHORIZED",
+    "title": "without finance:bulk-create the button is absent; after revocation the confirmation is refused 403 (GENERIC.FORBIDDEN from the permission guard or FINANCE.BULK_NOT_PERMITTED), shown as the localized message of that code and not the framework text \"Forbidden resource\"; no record written",
+    "outcome": "PASS",
+    "observed": {
+      "buttonsWithout": 0,
+      "status": 403,
+      "code": "GENERIC.FORBIDDEN",
+      "errText": "You do not have permission to perform this action.",
+      "written": 0
+    }
+  },
+  {
+    "id": "P6BR-15-LOCALIZED-ERRORS",
+    "title": "German and Arabic toasts equal errors.json for NOTE_REMINDER.ASSIGNEE_NOT_AUTHORIZED (no English, no code); Arabic page dir=rtl; nothing stored",
+    "outcome": "PASS",
+    "observed": {
+      "de": "Der gewählte Benutzer kann diese Notiz nicht sehen, daher kann ihm die Erinnerung nicht zugewiesen werden.",
+      "ar": "المستخدم المختار لا يمكنه رؤية هذه الملاحظة، لذا لا يمكن إسناد التذكير إليه.",
+      "dirAr": "rtl",
+      "stored": 0
+    }
+  },
+  {
+    "id": "P6BR-16-DOCTYPE-RENAME",
+    "title": "renamed in the browser; the job type shows the new name (was the old); the stored reference is the same row and id, RESOLVED; a candidate of the job type still requires the type",
+    "outcome": "PASS",
+    "observed": {
+      "name": "P6BR Medical Fitness 2050o (renamed)",
+      "before": true,
+      "after": true,
+      "refSame": true,
+      "requirement": {
+        "state": "MISSING",
+        "name": "P6BR Medical Fitness 2050o (renamed)"
+      },
+      "reqStatus": 200
+    }
+  },
+  {
+    "id": "P6BR-17-RTL",
+    "title": "dir=rtl on desktop and phone; reminder row, appointment card, list and bulk preview in Arabic with no English UI words; the bulk dialog fits the 390 px screen; nothing committed",
+    "outcome": "PASS",
+    "observed": {
+      "dir": "rtl",
+      "mdir": "rtl",
+      "english": {
+        "rem": null,
+        "apt": null,
+        "list": null,
+        "bulk": null
+      },
+      "fits": true,
+      "dialogX": 16,
+      "dialogW": 358
+    }
+  }
+]

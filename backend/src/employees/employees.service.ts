@@ -1,4 +1,34 @@
-import { Injectable, NotFoundException, ConflictException, ForbiddenException, Logger, Optional } from '@nestjs/common';
+import { personSearchWhere, EMPLOYEE_NAME_FIELDS, EMPLOYEE_IDENTIFIER_FIELDS } from '../common/search/name-search';
+import { EmployeeStatus } from '@prisma/client';
+
+/** Stored employee statuses (BD-26: the UI hides INACTIVE; the API keeps every stored value queryable). */
+export const EMPLOYEE_STATUSES = Object.values(EmployeeStatus) as readonly string[];
+
+export type EmployeeListQuery = PaginationDto & {
+  agencyId?: string; status?: string; nationality?: string; driversOnly?: boolean | string; tenantId?: string;
+  createdFrom?: string; createdTo?: string;
+  /** Phase 3 (TW-013, BD-28): a JobType id, or NONE for "No Category". */
+  jobTypeId?: string;
+};
+
+/** Phase 3 (TW-013, BD-28): sentinel for employees without a job category. */
+export const NO_JOB_CATEGORY = 'NONE';
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Phase 2: validated creation-date range (YYYY-MM-DD, inclusive). Null when absent. */
+function createdRange(from?: string, to?: string): { gte?: Date; lte?: Date } | null {
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  const parse = (v: string, end: boolean): Date => {
+    const d = new Date(`${v}T${end ? '23:59:59.999' : '00:00:00.000'}Z`);
+    if (!day.test(v) || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v) {
+      throw new BadRequestException({ code: 'EMPLOYEE.DATE_INVALID', message: `Invalid date ${String(v).slice(0, 40)}` });
+    }
+    return d;
+  };
+  if (!from && !to) return null;
+  return { ...(from ? { gte: parse(from, false) } : {}), ...(to ? { lte: parse(to, true) } : {}) };
+}
+import { Injectable, NotFoundException, ConflictException, ForbiddenException, BadRequestException, Logger, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../common/storage/storage.service';
 import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
@@ -12,6 +42,9 @@ import { PaginationDto } from '../common/dto/pagination.dto';
 import { PaginatedResponse } from '../common/dto/pagination-response.dto';
 import * as ExcelJS from 'exceljs';
 import { tServer, ServerLocale } from '../common/i18n/server-translate';
+import { DocumentAccessPolicy, DocumentCaller } from '../documents/document-access.policy';
+import { sessionTenantRecordWhere } from '../auth/tenant-authority';
+import { guardString, guardBoolean } from '../common/validation/body-guards';
 
 /**
  * Phase 2.33 — Employees reads-first TenantPrisma pilot.
@@ -38,7 +71,35 @@ export class EmployeesService {
     private storage: StorageService,
     private pilot: PilotPrismaAccessor,
     @Optional() private notifications?: NotificationsService,
-  ) {}
+  ) {
+    this.documentAccess = new DocumentAccessPolicy(legacyPrisma);
+  }
+
+  /** Phase 1.1-B (SEC-07) — document sub-resources decide through the central document policy. */
+  private readonly documentAccess: DocumentAccessPolicy;
+
+  /**
+   * Phase 1.1-B (SEC-07) — gate for /employees/:id/documents|compliance|
+   * certifications. The employee's tenant must be the caller's selected
+   * tenant (platform: any) — the same owner-authoritative rule as the
+   * document endpoints, independent of the inert pilot scope. The existing
+   * agency-actor rules of findOne() still apply on top. Returns the extra
+   * Document predicate for a legacy owner without a tenant.
+   */
+  private async documentOwnerScope(id: string, actor: any, caller: DocumentCaller): Promise<Record<string, any>> {
+    await this.findOne(id, actor);
+    const owner = await this.documentAccess.ownerOf(this.legacyPrisma, 'EMPLOYEE', id);
+    if (caller.kind === 'user' && !caller.platform) {
+      if (!owner.exists || (owner.tenantId && owner.tenantId !== caller.selectedTenantId)) {
+        throw new NotFoundException('Employee not found');
+      }
+    }
+    // Phase 1.1-C (REV-027 / REV-029): exactly the documents the caller may
+    // READ through the document endpoints — read capability (employees:read
+    // alone grants no document access; attendance:read only ATTENDANCE
+    // files), owner-authoritative tenant, conflicting metadata excluded.
+    return { AND: [await this.documentAccess.listScope(caller)] };
+  }
 
   /** Same staff group used by the applicants module — HR Manager runs
    *  status transitions; Recruiter wants to know their hires went on
@@ -91,12 +152,25 @@ export class EmployeesService {
     return !!actor && !!actor.agencyId && actor.agencyIsSystem !== true;
   }
 
-  async findAll(
-    query: PaginationDto & { agencyId?: string; status?: string; nationality?: string; driversOnly?: boolean; tenantId?: string },
-    actor?: { role?: string; agencyId?: string; agencyIsSystem?: boolean },
-  ) {
-    const { page = 1, limit = 20, search, sortBy = 'createdAt', sortOrder = 'desc', agencyId, status, nationality, driversOnly } = query;
-    const skip = (Number(page) - 1) * Number(limit);
+  /**
+   * Phase 2 (TW-010 / TW-011 / TW-014) — the ONE list predicate shared by
+   * the list, its total, the KPI counters and the filter-set export: agency
+   * visibility and grants, tenant scope (selected tenant or the authorized
+   * aggregate set, BD-05), search, status, agency, nationality, drivers-only
+   * and creation-date range. Every part is AND-ed with the scope.
+   */
+  private async listWhere(
+    query: EmployeeListQuery,
+    actor?: { role?: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null; readTenants?: any[] },
+  ): Promise<any> {
+    const { search, agencyId, status, nationality, driversOnly } = query;
+    // Phase 2 (BD-26): a status outside the stored enum is a validation
+    // error (400), not a database error (500). Historical statuses
+    // (INACTIVE) remain valid query values; only the UI hides them.
+    if (status !== undefined && status !== null && status !== '' && !(EMPLOYEE_STATUSES as readonly string[]).includes(String(status))) {
+      throw new BadRequestException({ code: 'EMPLOYEE.STATUS_INVALID', message: `Invalid employee status ${String(status).slice(0, 40)}`, params: { allowed: EMPLOYEE_STATUSES.join(', ') } });
+    }
+    const created = createdRange(query.createdFrom, query.createdTo);
 
     const where: any = { deletedAt: null, ...this.scope().tenantWhere() }; // @tenant-reviewed: phase233-pilot-scope
 
@@ -117,19 +191,22 @@ export class EmployeesService {
         select: { employeeId: true },
       });
       const allowedIds = grants.map(g => g.employeeId);
-      where.OR = [
-        { agencyId: actor!.agencyId! },
-        ...(allowedIds.length > 0 ? [{ id: { in: allowedIds } }] : []),
-      ];
+      // Phase 1.2 (BD-05, SEC-04): the visibility scope is an AND-ed
+      // predicate, so a search or the drivers filter (both OR lists) can
+      // only narrow it — never replace it.
+      where.AND = [...(where.AND ?? []), {
+        OR: [
+          { agencyId: actor!.agencyId! },
+          ...(allowedIds.length > 0 ? [{ id: { in: allowedIds } }] : []),
+        ],
+      }];
     }
-    if (search) {
-      where.OR = [
-        { firstName: { contains: search, mode: 'insensitive' } },
-        { lastName: { contains: search, mode: 'insensitive' } },
-        { email: { contains: search, mode: 'insensitive' } },
-        { licenseNumber: { contains: search, mode: 'insensitive' } },
-      ];
-    }
+    // Phase 2 (BD-16, BD-29): normalised full-name search (every word in
+    // first or last name) OR employee number / e-mail / licence number.
+    // AND-ed: it narrows the agency, tenant and grant predicates, never
+    // replaces them.
+    const searchWhere = personSearchWhere(search, { nameFields: EMPLOYEE_NAME_FIELDS, identifierFields: EMPLOYEE_IDENTIFIER_FIELDS });
+    if (searchWhere) where.AND = [...(where.AND ?? []), searchWhere];
     if (agencyId) where.agencyId = agencyId;
     if (status) where.status = status;
     if (nationality) where.nationality = { contains: nationality, mode: 'insensitive' };
@@ -138,22 +215,75 @@ export class EmployeesService {
     await assertRequestedTenantExists(actor, query.tenantId, this.legacyPrisma.tenant);
     const tenantPredicate = buildSuperUserTenantWhere(actor, query.tenantId);
     if (tenantPredicate) where.AND = [...(where.AND ?? []), tenantPredicate];
+    // Phase 1.2 (BD-05): a non-platform caller sees the tenant it is working
+    // in — its home-agency employees and its agency's grants do not follow
+    // it into another tenant (multi-membership users).
+    const sessionPredicate = sessionTenantRecordWhere(actor);
+    if (sessionPredicate) where.AND = [...(where.AND ?? []), sessionPredicate];
 
-    if (driversOnly) {
+    // Phase 2: a query string 'false' no longer counts as true.
+    if (driversOnly === true || driversOnly === 'true') {
       // Include employees who have a licence field OR any job type assigned
-      // (job type covers cases like "Flatbed Driver" with no licence yet entered)
-      where.OR = [
-        ...(where.OR ?? []),
-        { licenseNumber:  { not: null } },
-        { licenseCategory: { not: null } },
-        { jobTypeId:      { not: null } },
-      ];
+      // (job type covers cases like "Flatbed Driver" with no licence yet entered).
+      // Phase 1.2 (SEC-04): AND-ed with the search, never merged into it
+      // (merging made "search OR any driver" match every driver).
+      where.AND = [...(where.AND ?? []), {
+        OR: [
+          { licenseNumber:  { not: null } },
+          { licenseCategory: { not: null } },
+          { jobTypeId:      { not: null } },
+        ],
+      }];
     }
+
+    if (created) where.AND = [...(where.AND ?? []), { createdAt: created }];
+
+    // Phase 3 (TW-013, BD-28): job category filter, server-side and before
+    // pagination, so the list, its total, the KPI counters and the
+    // filter-set export all respect it. NONE = no category assigned. An
+    // unknown or deleted category is a validation error, never "match all".
+    const jobTypeId = query.jobTypeId;
+    if (jobTypeId !== undefined && jobTypeId !== null && jobTypeId !== '') {
+      if (jobTypeId === NO_JOB_CATEGORY) {
+        where.AND = [...(where.AND ?? []), { jobTypeId: null }];
+      } else {
+        const valid = typeof jobTypeId === 'string' && UUID_RE.test(jobTypeId)
+          && !!(await this.legacyPrisma.jobType.findFirst({ where: { id: jobTypeId, deletedAt: null }, select: { id: true } })); // @tenant-reviewed: phase3-job-category (global catalog, existence only)
+        if (!valid) {
+          throw new BadRequestException({ code: 'EMPLOYEE.JOB_CATEGORY_INVALID', message: 'Unknown job category', params: { jobTypeId: String(jobTypeId).slice(0, 40) } });
+        }
+        where.AND = [...(where.AND ?? []), { jobTypeId }];
+      }
+    }
+    return where;
+  }
+
+  /** Phase 3 (TW-013, BD-28): a written job category must exist (not deleted). */
+  private async assertJobCategory(jobTypeId: unknown): Promise<void> {
+    if (jobTypeId === undefined || jobTypeId === null) return;
+    const ok = typeof jobTypeId === 'string' && UUID_RE.test(jobTypeId)
+      && !!(await this.legacyPrisma.jobType.findFirst({ where: { id: jobTypeId, deletedAt: null }, select: { id: true } })); // @tenant-reviewed: phase3-job-category (global catalog, existence only)
+    if (!ok) throw new BadRequestException({ code: 'EMPLOYEE.JOB_CATEGORY_INVALID', message: 'Unknown job category', params: { jobTypeId: String(jobTypeId).slice(0, 40) } });
+  }
+
+  async findAll(
+    query: EmployeeListQuery,
+    actor?: { role?: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null; readTenants?: any[] },
+  ) {
+    const { page = 1, limit = 20, sortBy = 'createdAt', sortOrder = 'desc' } = query;
+    const skip = (Number(page) - 1) * Number(limit);
+    const where = await this.listWhere(query, actor);
+    const allowedSorts = ['createdAt', 'updatedAt', 'firstName', 'lastName', 'email', 'status', 'employeeNumber', 'nationality'];
+    const orderField = allowedSorts.includes(String(sortBy)) ? String(sortBy) : 'createdAt';
+    const orderDir = sortOrder === 'asc' ? 'asc' : 'desc';
 
     const [data, total] = await Promise.all([
       this.prisma.employee.findMany({ // @tenant-reviewed: phase233-pilot-scope
         where, skip, take: Number(limit),
-        orderBy: { [sortBy]: sortOrder },
+        // `id` breaks ties: without a unique last key, rows with equal sort
+        // values have no defined order, and OFFSET pages can repeat or skip
+        // a row (AGG-PAGINATION-01; doc 100 §18 item 9). Query-only change.
+        orderBy: [{ [orderField]: orderDir }, { id: orderDir }],
         include: {
           agency:   { select: { id: true, name: true, tenantId: true } },
           jobType:  { select: { id: true, name: true } },
@@ -163,6 +293,27 @@ export class EmployeesService {
     ]);
 
     return PaginatedResponse.create(data, total, page, limit);
+  }
+
+  /**
+   * Phase 2 (BD-25, TW-010) — Employees page counters for exactly the
+   * applied filters (same predicate as the list and its total). `total` is
+   * the list total; the status tiles count inside it.
+   */
+  async kpis(
+    query: EmployeeListQuery,
+    actor?: { role?: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null; readTenants?: any[] },
+  ) {
+    const where = await this.listWhere(query, actor);
+    const and = (extra: any) => ({ ...where, AND: [...(where.AND ?? []), extra] });
+    const [total, active, onboarding, pending, onLeave] = await Promise.all([
+      this.prisma.employee.count({ where }), // @tenant-reviewed: phase233-pilot-scope
+      this.prisma.employee.count({ where: and({ status: 'ACTIVE' }) }), // @tenant-reviewed: phase233-pilot-scope
+      this.prisma.employee.count({ where: and({ status: 'ONBOARDING' }) }), // @tenant-reviewed: phase233-pilot-scope
+      this.prisma.employee.count({ where: and({ status: 'PENDING' }) }), // @tenant-reviewed: phase233-pilot-scope
+      this.prisma.employee.count({ where: and({ status: 'ON_LEAVE' }) }), // @tenant-reviewed: phase233-pilot-scope
+    ]);
+    return { total, active, onboarding, pending, onLeave };
   }
 
   async findOne(
@@ -235,6 +386,12 @@ export class EmployeesService {
     dto: { notes?: string; canView?: boolean; canEdit?: boolean } = {},
     actorId?: string,
   ) {
+    // Phase 7A (E3): typed body ("false" or an object agencyId was a 500 at
+    // the upsert, after the object had matched as a Prisma filter).
+    guardString(agencyId, 'agencyId', { max: 64, nonEmpty: true });
+    guardBoolean(dto?.canView, 'canView', { optional: true });
+    guardBoolean(dto?.canEdit, 'canEdit', { optional: true });
+    guardString(dto?.notes, 'notes', { optional: true, nullable: true, max: 2000 });
     // Phase 2.34 — both target sides are tenant-gated in pilot mode.
     // In legacy mode the gates collapse to plain by-id lookups
     // (`tenantWhere()` → `{}`) — byte-equivalent to pre-2.34 behaviour
@@ -266,6 +423,10 @@ export class EmployeesService {
     dto: { canView?: boolean; canEdit?: boolean; notes?: string },
     actorId?: string,
   ) {
+    // Phase 7A (E3): typed body (a non-boolean flag was a 500).
+    guardBoolean(dto?.canView, 'canView', { optional: true });
+    guardBoolean(dto?.canEdit, 'canEdit', { optional: true });
+    guardString(dto?.notes, 'notes', { optional: true, nullable: true, max: 2000 });
     // Phase 2.34 — gate both sides BEFORE the access-row lookup so a
     // foreign-tenant employee or agency cannot drive any update.
     await this.findEmployeeOrFail(employeeId);
@@ -340,6 +501,7 @@ export class EmployeesService {
       await this.assertAgencyInTenant(resolvedAgencyId, actor);
     }
 
+    await this.assertJobCategory((dto as any).jobTypeId);
     const tdata = this.scope().tenantData();
     const employee = await this.legacyPrisma.employee.create({ // @tenant-reviewed: phase234-pilot-scope (writes tenantId via scope.tenantData)
       data: {
@@ -434,6 +596,7 @@ export class EmployeesService {
     // sent straight to the API. Platform admins bypass (they reassign
     // tenants explicitly via applySuperTenantReassignment).
     await this.assertAgencyInTenant((dto as any).agencyId, actor);
+    await this.assertJobCategory((dto as any).jobTypeId);
     // SUPER-only tenant reassignment (strips tenantId for everyone else).
     // On a tenant change, a foreign agency is dropped to stay consistent.
     await applySuperTenantReassignment(this.legacyPrisma, _actorId, data, (existing as any).agencyId);
@@ -663,8 +826,8 @@ export class EmployeesService {
     return updated;
   }
 
-  async getDocuments(id: string, archived?: string) {
-    await this.findOne(id);
+  async getDocuments(id: string, archived: string | undefined, actor: any, caller: DocumentCaller) {
+    const column = await this.documentOwnerScope(id, actor, caller);
     // Archive view: default hides archived ("No longer valid") docs so
     // the profile Documents tab shows only the active set. 'archived'
     // shows only archived; 'all' shows both.
@@ -686,6 +849,7 @@ export class EmployeesService {
       where: {
         deletedAt: null,
         ...archivedPredicate,
+        ...column,
         OR: [
           { entityType: 'EMPLOYEE', entityId: id },
           ...(attendanceIds.length
@@ -707,19 +871,19 @@ export class EmployeesService {
     });
   }
 
-  async getCompliance(id: string) {
-    await this.findOne(id);
+  async getCompliance(id: string, actor: any, caller: DocumentCaller) {
+    const column = await this.documentOwnerScope(id, actor, caller);
     const [docs, alerts] = await Promise.all([
-      this.prisma.document.findMany({ where: { entityType: 'EMPLOYEE', entityId: id, deletedAt: null }, include: { documentType: true } }), // @tenant-reviewed: phase233-pilot-scope-precheck
+      this.prisma.document.findMany({ where: { entityType: 'EMPLOYEE', entityId: id, deletedAt: null, ...column }, include: { documentType: true } }),
       this.prisma.complianceAlert.findMany({ where: { entityType: 'EMPLOYEE', entityId: id }, orderBy: { severity: 'desc' } }),               // @tenant-reviewed: phase233-pilot-scope-precheck
     ]);
     return { documents: docs, alerts };
   }
 
-  async getCertifications(id: string) {
-    await this.findOne(id);
-    return this.prisma.document.findMany({ // @tenant-reviewed: phase233-pilot-scope-precheck
-      where: { entityType: 'EMPLOYEE', entityId: id, deletedAt: null, documentType: { category: 'certification' } },
+  async getCertifications(id: string, actor: any, caller: DocumentCaller) {
+    const column = await this.documentOwnerScope(id, actor, caller);
+    return this.prisma.document.findMany({
+      where: { entityType: 'EMPLOYEE', entityId: id, deletedAt: null, ...column, documentType: { category: 'certification' } },
       include: { documentType: true },
       orderBy: { createdAt: 'desc' },
     });
@@ -761,8 +925,8 @@ export class EmployeesService {
   // those specific rows (for the "Export to Excel" button which always
   // runs on the selected set). Returns a workbook Buffer ready to stream.
   async exportExcel(
-    query: PaginationDto & { agencyId?: string; status?: string; nationality?: string },
-    actor?: { role?: string; agencyId?: string; agencyIsSystem?: boolean },
+    query: EmployeeListQuery,
+    actor?: { role?: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null; readTenants?: any[] },
     ids?: string[],
     locale: ServerLocale = 'en',
   ): Promise<Buffer> {
@@ -770,13 +934,25 @@ export class EmployeesService {
 
     if (ids && ids.length > 0) {
       const where: any = { id: { in: ids }, deletedAt: null, ...this.scope().tenantWhere() }; // @tenant-reviewed: phase233-pilot-scope
+      // Phase 1.3 (REV-038, BD-05): a selected-rows export has exactly the
+      // visibility of the list — the tenant scope (selected tenant or the
+      // authorized aggregate set) AND the agency visibility (own agency or
+      // an explicit canView grant). Before, it used grants only and no
+      // tenant scope, so it disagreed with the list in both directions.
+      const sessionPredicate = sessionTenantRecordWhere(actor);
+      if (sessionPredicate) where.AND = [...(where.AND ?? []), sessionPredicate];
       if (this.isExternalActor(actor)) {
         const grants = await this.prisma.employeeAgencyAccess.findMany({ // @tenant-reviewed: phase233-pilot-scope-precheck
           where: { agencyId: actor!.agencyId!, canView: true },
           select: { employeeId: true },
         });
-        const allowedIds = new Set(grants.map(g => g.employeeId));
-        where.id = { in: ids.filter(i => allowedIds.has(i)) };
+        const allowedIds = grants.map(g => g.employeeId);
+        where.AND = [...(where.AND ?? []), {
+          OR: [
+            { agencyId: actor!.agencyId! },
+            ...(allowedIds.length > 0 ? [{ id: { in: allowedIds } }] : []),
+          ],
+        }];
       }
       items = await this.prisma.employee.findMany({ // @tenant-reviewed: phase233-pilot-scope
         where,

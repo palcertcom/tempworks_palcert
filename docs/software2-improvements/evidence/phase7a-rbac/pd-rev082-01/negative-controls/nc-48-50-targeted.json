@@ -1,0 +1,324 @@
+{
+  "startedAt": "2026-12-07T08:31:02.690Z",
+  "artifact": {
+    "path": "dist",
+    "treeSha256Before": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+    "files": 1575,
+    "mainSha256": "6ac6be3b853856e0db624902e6a3e9d8b1d375a2350c520a67eff61c4d4a74c2",
+    "treeSha256After": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+    "unchanged": true
+  },
+  "controls": [
+    {
+      "id": "NC-48",
+      "priority": "global revocation removes the last administrator (Roles UI)",
+      "gate": "a Roles UI revocation of tenants:manage-members that would leave a previously administered active company without an administrator is refused in its transaction (PD-REV082-01)",
+      "mutation": "the Roles UI applies the requested grant difference without the last-administrator evaluation",
+      "testFiles": [
+        "72-pd-rev082-01-global-admin.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P7AR-PD082-ROLES-UI-REFUSED-01"
+      ],
+      "caughtBy": [
+        "P7AR-PD082-ROLES-UI-REFUSED-01"
+      ],
+      "caughtHow": [
+        "P7AR-PD082-ROLES-UI-REFUSED-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P7AR-PD082-ROLES-UI-REFUSED-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P7AR-PD082-ROLES-UI-REFUSED-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "FAIL": 8,
+        "PASS": 3,
+        "SETUP_ERROR": 1
+      },
+      "notPassing": [
+        {
+          "id": "P7AR-PD082-ROLES-UI-REFUSED-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [REFUSED] global revocation of the administrator capability: 200/"
+        },
+        {
+          "id": "P7AR-PD082-SAFE-REVOCATION-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [IMPACT_AUDITED] the safe revocation audit lacks the evaluated impact"
+        },
+        {
+          "id": "P7AR-PD082-CONCURRENT-DEACTIVATION-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [OUTCOMES] deactivation 200/, global revocation 200/"
+        },
+        {
+          "id": "P7AR-PD082-CONCURRENT-MEMBERSHIP-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [SERIALIZED] the global revocation did not wait for the membership revocation"
+        },
+        {
+          "id": "P7AR-PD082-CONCURRENT-OVERRIDE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [OUTCOMES] override 201/, global revocation 200/"
+        },
+        {
+          "id": "P7AR-PD082-GLOBAL-FIRST-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [OUTCOMES] last administrator 200/, non-administrator 403/AUTH.TENANT_ACCESS_REVOKED"
+        },
+        {
+          "id": "P7AR-PD082-UNAUTHORIZED-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [DENIED] company administrator, global revocation: 401/AUTH.ACCOUNT_STATUS"
+        },
+        {
+          "id": "P7AR-PD082-TENANT-LOCAL-01",
+          "outcome": "SETUP_ERROR",
+          "violation": null,
+          "reason": "login of G2_ADMIN failed: HTTP 401"
+        },
+        {
+          "id": "P7AR-PD082-AGENCY-REASSIGN-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [LAST_ADMIN_KEPT] agency reassignment removing K's only administrator: 200/"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-48/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-48/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-48",
+        "copyBaseSha256": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "mutations": [
+          {
+            "file": "dist/src/roles/roles.service.js",
+            "originalSha256": "8b03dfadc9b5ab34f73eb385b1c276287d1b16e1adad6bbd10736b7af85e1de3",
+            "mutatedSha256": "1151f24effb0617c95f2494cad06a1679daade115626ccf3a32382aeb70506b4"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeTreeSha256After": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 43
+    },
+    {
+      "id": "NC-49",
+      "priority": "global revocation removes the last administrator (change set)",
+      "gate": "a permission change set that would leave a previously administered active company without an administrator is refused on its final state and rolled back completely (PD-REV082-01, A7-17)",
+      "mutation": "permission-core applies the change-set entries without the administration guard",
+      "testFiles": [
+        "scripts/permissions/tests/permission-safety.test.mjs"
+      ],
+      "expectedToCatch": [
+        "A7-17"
+      ],
+      "caughtBy": [
+        "A7-17"
+      ],
+      "caughtHow": [
+        "A7-17:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "A7-17",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "A7-17:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "A7-17",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "{\"operation\":\"P5_APPLY_CHANGE_SET\",\"id\":\"cs-pd-last-admin\",\"checksum\":\"0a3ab1fd836ee9d2818195029e6cc8ddf5cf4705a836680109361bb5df643e1f\",\"applied\":3,\"administrationImpact\":null,\"before\":{\"189161cf-9e42-41e1-bf33-7bf843d110fe\":[\"agencies:cre"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-49",
+      "testsDistDir": "test/security/.work/nc/NC-49/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-49",
+        "copyBaseSha256": "b95703a2d99d2e3a7674cf0aa2971417b1664b352d1c07a6ff373806423e8757",
+        "mutations": [
+          {
+            "file": "prisma/permissions/permission-core.cjs",
+            "originalSha256": "e25c089b7dae19559ac72c9190f181310253899941349c976c34ff70a7c394d8",
+            "mutatedSha256": "3101a8e56af8fad139c7d252f16dd58390c4756c8b6882dccac16349985c0943"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "b95703a2d99d2e3a7674cf0aa2971417b1664b352d1c07a6ff373806423e8757",
+        "authoritativeTreeSha256After": "b95703a2d99d2e3a7674cf0aa2971417b1664b352d1c07a6ff373806423e8757",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 6
+    },
+    {
+      "id": "NC-50",
+      "priority": "global and tenant-local administration changes interleave",
+      "gate": "tenant-local administration changes take the administration lock SHARED before their company locks, so a global grant change (EXCLUSIVE) waits for them and is evaluated on the committed state (PD-REV082-01 coordination)",
+      "mutation": "lockTenantMembers no longer takes the shared administration lock",
+      "testFiles": [
+        "72-pd-rev082-01-global-admin.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P7AR-PD082-CONCURRENT-DEACTIVATION-01",
+        "P7AR-PD082-CONCURRENT-MEMBERSHIP-01",
+        "P7AR-PD082-CONCURRENT-OVERRIDE-01"
+      ],
+      "caughtBy": [
+        "P7AR-PD082-CONCURRENT-DEACTIVATION-01",
+        "P7AR-PD082-CONCURRENT-MEMBERSHIP-01",
+        "P7AR-PD082-CONCURRENT-OVERRIDE-01"
+      ],
+      "caughtHow": [
+        "P7AR-PD082-CONCURRENT-DEACTIVATION-01:FAIL:ASSERTION",
+        "P7AR-PD082-CONCURRENT-MEMBERSHIP-01:FAIL:ASSERTION",
+        "P7AR-PD082-CONCURRENT-OVERRIDE-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P7AR-PD082-CONCURRENT-DEACTIVATION-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P7AR-PD082-CONCURRENT-MEMBERSHIP-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P7AR-PD082-CONCURRENT-OVERRIDE-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P7AR-PD082-CONCURRENT-DEACTIVATION-01:ASSERTION, P7AR-PD082-CONCURRENT-MEMBERSHIP-01:ASSERTION, P7AR-PD082-CONCURRENT-OVERRIDE-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 8,
+        "FAIL": 3,
+        "SETUP_ERROR": 1
+      },
+      "notPassing": [
+        {
+          "id": "P7AR-PD082-CONCURRENT-DEACTIVATION-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [SERIALIZED] the global revocation did not wait for the tenant-local change"
+        },
+        {
+          "id": "P7AR-PD082-CONCURRENT-MEMBERSHIP-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [SERIALIZED] the global revocation did not wait for the membership revocation"
+        },
+        {
+          "id": "P7AR-PD082-CONCURRENT-OVERRIDE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [SERIALIZED] the global revocation did not wait for the agency override"
+        },
+        {
+          "id": "P7AR-PD082-GLOBAL-FIRST-01",
+          "outcome": "SETUP_ERROR",
+          "violation": null,
+          "reason": "the tenant-local changes did not wait for the exclusive administration lock"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-50/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-50/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-50",
+        "copyBaseSha256": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "mutations": [
+          {
+            "file": "dist/src/tenants/tenant-admin-invariant.js",
+            "originalSha256": "db5a73c58a6512ea9454f77dcb3449365df3e783deb3116a9a1cb7da785f687c",
+            "mutatedSha256": "6d613d7bd8517ef91513388fa0b61c5a501729e0fbc787abc4e3caa6a2cf1df1"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeTreeSha256After": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 74
+    }
+  ],
+  "restored": {
+    "note": "run on the authoritative, never-mutated dist",
+    "testFiles": [
+      "72-pd-rev082-01-global-admin.test.mjs"
+    ],
+    "counts": {
+      "PASS": 12
+    },
+    "notPassing": [],
+    "loadFailures": 0,
+    "green": true
+  },
+  "restoredSource": {
+    "note": "run on the authoritative, never-mutated source",
+    "testFiles": [
+      "scripts/permissions/tests/permission-safety.test.mjs"
+    ],
+    "counts": {
+      "PASS": 21
+    },
+    "notPassing": [],
+    "loadFailures": 0,
+    "sourceUnchanged": true,
+    "green": true
+  },
+  "restoredSourceCopy": {
+    "note": "run in an unmutated disposable source copy",
+    "testFiles": [
+      "scripts/permissions/tests/permission-safety.test.mjs"
+    ],
+    "counts": {
+      "PASS": 21
+    },
+    "notPassing": [],
+    "error": null,
+    "disposed": true,
+    "authoritativeUnchanged": true,
+    "green": true
+  },
+  "finishedAt": "2026-12-07T08:34:20.413Z",
+  "finishReason": "end of run",
+  "copiesDisposed": true
+}
