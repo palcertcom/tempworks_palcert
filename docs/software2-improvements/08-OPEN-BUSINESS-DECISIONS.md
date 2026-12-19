@@ -398,3 +398,15 @@ The product owner approved the Phase 2A decisions on 2026-12-19 ("TempWorks Phas
 | ID | Question | Alternatives | Recommendation (proposal only) | Blocks | Status |
 |---|---|---|---|---|---|
 | PHASE2B-CUTOVER | When should the default engine's legacy unscoped platform view of finance reports (68 for the platform creator, audited since Phase 2B) be replaced by the selected-tenant view (safe engine, PD-1 = A)? | (a) together with enabling `TENANT_SAFE_REPORTS_ENABLED`; (b) earlier, as a default-engine change; (c) keep while the flag is OFF | (a), after the independent review has been used to resolve the 14 conflict records operationally | Enabling the flag; any change to the legacy platform path | Open (future decision, `107` §9) |
+
+### 5.2 Phase 2C engineering checkpoint · 2026-12-19
+
+| Decision | Owner direction | Implementation and synthetic evidence | Operational authority |
+|---|---|---|---|
+| Phase 2B | Accept fb5ec76 as engineering baseline | Prior evidence retained. See 108 for a time-zone-sensitive baseline check. | No release acceptance |
+| PHASE2B-CUTOVER | A in principle. Ordinary platform finance follows the selected tenant at a future authorized switch. | OFF still has the audited global view. Direct calls check the narrower view. | Switch, timing, reconciliation and rollout withheld |
+| Grouping | Valid groups and single summaries in the inactive implementation | Implemented for supported fields. Monetary operations require currency scope. See 108. | No activation |
+| Review | OPERATOR or SUPER with effective finance:read, excluding SUPPORT | Guard policy unchanged. Review validation failures audited, private caching prohibited. | No grants or data changes |
+| Performance and audit | Fictional benchmarking and route-local denial handling | Benchmarked to 100,000. Review latency needs investigation. Guard-level logging remains open. | No real workload, DDL or active query redesign |
+
+The direct document_types catalog, currency-less costs, review performance and audit coverage before the service require separate decisions. No Phase 2D authorization.

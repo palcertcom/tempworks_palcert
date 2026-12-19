@@ -22,7 +22,7 @@ import { AGENCY_SCOPED_TABLES, agencyScopeSql, reportAgencyScope } from './repor
 import { recordPlatformFinanceRead } from '../finance/platform-finance-audit';
 import { responseColumnType } from './report-column-type';
 import { MoneyColumnSpec, fitFontSize, formatMoneyCell, moneyColumnOf, moneyText } from './report-money-format';
-import { aggregateOf, assertReportShapeValid, groupedOrderTerms, reportShape } from './report-shape';
+import { aggregateOf, assertReportShapeValid, groupedOrderTerms, type ShapeColumn } from './report-shape';
 import { tServer, ServerLocale } from '../common/i18n/server-translate';
 import { inReportSnapshot } from './report-snapshot';
 import { HistoricalOrphanSummary, orphanRuleFor, orphanSummaryOf, orphanSummarySelect, parentExistsSql, parentMissingSql } from './historical-orphans';
@@ -1412,42 +1412,16 @@ export class ReportsService {
     }
     const user = UserContext.optional?.() ?? null;
 
-    // Doc 105 PR-04 (a): a stored column the safe registry does not know is
-    // refused with a 400 before any SQL is composed. The legacy engine leaves
-    // such a column out silently; the composer would throw a plain Error (500).
-    for (const c of (report.columns ?? []) as any[]) {
-      const name = c?.columnName ?? c;
-      if (name && !m.def.fields[name]) {
-        throw new BadRequestException({
-          code: 'REPORT.COLUMN_UNKNOWN',
-          message: `The column "${String(name).slice(0, 80)}" is not available for this data source.`,
-          params: { column: String(name).slice(0, 80) },
-        });
-      }
-    }
-
-    // Doc 104 RP-D6 (a): the composer has no GROUP BY and no aggregate, so a
-    // grouped or aggregate-only report would come back as ungrouped rows. It is
-    // refused instead, and never falls back silently to the legacy engine. The
-    // shape is the RP-D3 definition (only columns known to the source count).
-    if (reportShape((report.columns ?? []) as any[], m.def.fields) !== 'plain') {
-      throw new BadRequestException({
-        code: 'REPORT.TENANT_SAFE_GROUPING_UNSUPPORTED',
-        message: 'Grouped and summary reports are not available in tenant-safe mode.',
-      });
-    }
-
     // Doc 104 RP-D9 (a): the stored filter format (fieldName / operator /
     // value / value2 / valueType), read as the legacy engine reads it. A filter
     // the composer cannot apply is refused with a 400, never dropped.
     const filters = safeFiltersOf(report.filters ?? [], m.def.fields);
-    const cols: string[] = (report.columns ?? []).map((c: any) => c.columnName ?? c).filter(Boolean);
-    // Doc 104 RP-D5: the saved sort keys, in their stored order. As in the
-    // legacy engine, a key whose field the source does not know is skipped and
-    // any direction other than DESC means ASC.
+    // Preserve the stored shape. The composer validates the projection
+    // against the safe source registry before opening the snapshot.
+    const cols: (string | ShapeColumn)[] = report.columns ?? [];
     const sorts = ((report.sorting ?? []) as any[])
-      .filter((s: any) => s && m.def.fields[s.columnName])
-      .map((s: any) => ({ field: s.columnName as string, direction: (s.direction === 'DESC' ? 'DESC' : 'ASC') as 'ASC' | 'DESC' }));
+      .filter(s => s && Object.prototype.hasOwnProperty.call(m.def.fields, s.columnName))
+      .map(s => ({ field: s.columnName, direction: s.direction === 'DESC' ? 'DESC' : 'ASC' }));
 
     // Phase 2 Package E (REV-045): stored tenant and ownership must agree on
     // the primary table and on every tenant-owned joined table. A joined row
@@ -1527,9 +1501,12 @@ export class ReportsService {
       columns: composed.columns.map((c: { key: string; label: string; type: string }) => ({
         ...c, label: storedHeading.get(c.key) ?? c.label, type: responseColumnType(c.type, legacyFields[c.key]?.type),
       })),
-      rows,
+      rows: composed.shape === 'plain' ? rows : rows.map(row => Object.fromEntries(
+        Object.entries(row).map(([key, value]) => [key, typeof value === 'bigint'
+          ? (Number.isSafeInteger(Number(value)) ? Number(value) : value.toString()) : value]),
+      )),
       total,
-      primaryTotal,
+      ...(composed.shape === 'plain' ? { primaryTotal } : {}),
       page: composed.page,
       limit: composed.limit,
       ...(historicalOrphans ? { historicalOrphans } : {}),

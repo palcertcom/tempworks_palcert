@@ -10,6 +10,8 @@
  * in `backend/src/reports/reports.service.ts` runs them through a
  * single `$queryRawUnsafe` call (annotated `@tenant-reviewed`).
  */
+import type { ShapeColumn, ReportShape } from '../../../reports/report-shape';
+import { reportProjection } from './report-projection';
 import { SourceDef } from '../source-def.types';
 import { buildTenantSafeWhere, BuildContext, UserFilter } from '../where-builder';
 import { colRef, ident } from '../sql-guards';
@@ -19,7 +21,7 @@ export interface ComposeRequest {
   def: SourceDef;
   filters?: UserFilter[];
   /** Field names from `SourceDef.fields`. Empty = all fields. */
-  columns?: string[];
+  columns?: (string | ShapeColumn)[];
   /** Page is 1-indexed. */
   page?: number;
   limit?: number;
@@ -45,8 +47,9 @@ export interface ComposeRequest {
 
 export interface ComposedReportSql {
   sql: string;
+  shape: ReportShape;
   /**
-   * `SELECT count(*)::int AS n, <primary count>::int AS "primaryTotal" FROM …`.
+   * For plain rows only: `SELECT count(*)::int AS n, <primary count>::int AS "primaryTotal" FROM …`.
    * `n` counts the rows the data query returns; `primaryTotal` the distinct
    * primary rows (doc 104 RP-D2 parity with the legacy engine).
    */
@@ -72,22 +75,16 @@ export function composeReportSql(req: ComposeRequest, ctx: BuildContext): Compos
     }
   }
 
-  // Export allow-list (when configured).
-  const exportAllowed = def.exportFields ? new Set(def.exportFields) : null;
+  const saved = req.sorts?.length ? req.sorts : (req.sort ? [req.sort] : []);
+  const projection = reportProjection(def, req.columns,
+    saved.map(s => ({ columnName: s.field, direction: s.direction })), req.filters ?? []);
+  const { columns: selectCols, select: selectExpr, groupBy, shape } = projection;
 
   const built = buildTenantSafeWhere(def, req.filters ?? [], ctx);
   // The tenant term stays first; engine terms follow it, before user filters' effect is evaluated (AND is commutative).
   const where = req.engineTerms?.length
     ? { sql: [built.sql, ...req.engineTerms.map((t) => `(${t})`)].join(' AND '), params: built.params }
     : built;
-
-  const selectCols = (req.columns?.length ? req.columns : Object.keys(def.fields));
-  const selectExpr = selectCols.map((c) => {
-    const f = def.fields[c];
-    if (!f) throw new Error(`unknown column: ${JSON.stringify(c)}`);
-    if (exportAllowed && !exportAllowed.has(c)) throw new Error(`column not exportable: ${JSON.stringify(c)}`);
-    return `${colRef(f.alias, f.dbCol)} AS ${ident(c)}`;
-  }).join(', ');
 
   // Render joins using the structural builder. Track aliases as we go
   // so each join can only equate tenants with already-introduced ones.
@@ -105,6 +102,33 @@ export function composeReportSql(req: ComposeRequest, ctx: BuildContext): Compos
   const fromClause = `${ident(def.primaryTable)} ${ident(def.primaryAlias)}`
     + (joinFragments.length ? ' ' + joinFragments.join(' ') : '');
 
+  const orderTerms = shape === 'plain' ? plainOrder(req, def, joinAliases) : projection.order;
+  const orderBy = orderTerms.length ? ` ORDER BY ${orderTerms.join(', ')}` : '';
+
+  const page  = Math.max(1, req.page ?? 1);
+  const limit = Math.min(MAX_LIMIT, Math.max(1, req.limit ?? 100));
+  const offset = req.offset !== undefined ? Math.max(0, Math.floor(Number(req.offset) || 0)) : (page - 1) * limit;
+
+  const fromWhere = `${fromClause} WHERE ${where.sql}`;
+  const primaryCount = joinAliases.length ? `count(DISTINCT ${colRef(def.primaryAlias, 'id')})` : 'count(*)';
+  const sql      = `SELECT ${selectExpr} FROM ${fromWhere}${groupBy}${orderBy} LIMIT ${limit} OFFSET ${offset}`;
+  // The grouped count is over the whole filtered population, not the
+  // page. The aggregate subquery yields one row even for empty input.
+  const countSql = shape !== 'plain'
+    ? `SELECT count(*)::int AS n FROM (SELECT ${shape === 'grouped' ? '1' : 'count(*)'} FROM ${fromWhere}${groupBy}) AS report_groups`
+    : `SELECT count(*)::int AS n, ${primaryCount}::int AS "primaryTotal" FROM ${fromWhere}`;
+
+  return {
+    shape, sql, countSql, fromWhere, params: where.params,
+    columns: selectCols.map((c) => ({
+      key: c, label: def.fields[c]?.label ?? c, type: def.fields[c]?.type ?? 'string',
+    })),
+    page, limit,
+  };
+}
+
+
+function plainOrder(req: ComposeRequest, def: SourceDef, joinAliases: string[]): string[] {
   // Sort (doc 104 RP-D5). The saved sort keys (`sorts`), else `sort`, else
   // def.defaultSort; every field must be in def.fields, and in def.sortFields
   // when that list exists. Without any of them the order is the legacy
@@ -129,22 +153,5 @@ export function composeReportSql(req: ComposeRequest, ctx: BuildContext): Compos
   // NULL-extended row of an unmatched parent. Direction follows the first key.
   const keyDir = requested.length ? requested[0].direction : 'DESC';
   for (const alias of [def.primaryAlias, ...joinAliases]) orderTerms.push(`${colRef(alias, 'id')} ${keyDir}`);
-  const orderBy = ` ORDER BY ${orderTerms.join(', ')}`;
-
-  const page  = Math.max(1, req.page ?? 1);
-  const limit = Math.min(MAX_LIMIT, Math.max(1, req.limit ?? 100));
-  const offset = req.offset !== undefined ? Math.max(0, Math.floor(Number(req.offset) || 0)) : (page - 1) * limit;
-
-  const fromWhere = `${fromClause} WHERE ${where.sql}`;
-  const primaryCount = joinAliases.length ? `count(DISTINCT ${colRef(def.primaryAlias, 'id')})` : 'count(*)';
-  const sql      = `SELECT ${selectExpr} FROM ${fromWhere}${orderBy} LIMIT ${limit} OFFSET ${offset}`;
-  const countSql = `SELECT count(*)::int AS n, ${primaryCount}::int AS "primaryTotal" FROM ${fromWhere}`;
-
-  return {
-    sql, countSql, fromWhere, params: where.params,
-    columns: selectCols.map((c) => ({
-      key: c, label: def.fields[c]?.label ?? c, type: def.fields[c]?.type ?? 'string',
-    })),
-    page, limit,
-  };
+  return orderTerms;
 }

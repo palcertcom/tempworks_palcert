@@ -7,9 +7,8 @@
 //          key (the primary id, then each joined table's id, in the direction
 //          of the first key). The count statement returns `n` (the rows) and
 //          `primaryTotal` (the distinct primary rows), as the legacy engine.
-//   RP-D6  a grouped or aggregate-only report is refused with
-//          400 REPORT.TENANT_SAFE_GROUPING_UNSUPPORTED before any SQL runs
-//          (it used to come back as ungrouped rows).
+//   RP-D6  Phase 2C replaces the blanket refusal with exact grouped output.
+//          An invalid grouped definition still fails before the first read.
 //   RP-D7  the unwired TenantSafeReportsService builds its statement with the
 //          same composer (it used to build its own, with no row key).
 //   RP-D9  a stored report filter (fieldName / operator / value / value2 /
@@ -232,21 +231,39 @@ secTest('D104-RPD5-COMPOSER-ALL-SOURCES-01', { area: 'reports', sec: ['DOC104-RP
 
 // ── RP-D6 ────────────────────────────────────────────────────────────────────
 
-secTest('D104-RPD6-SAFE-GROUPED-REFUSED-01', { area: 'reports', sec: ['DOC104-RP-D6'], title: 'safe runtime: a grouped or aggregate-only report is refused with 400 REPORT.TENANT_SAFE_GROUPING_UNSUPPORTED before any SQL runs (it came back as ungrouped rows); a plain report still runs' }, async () => {
-  const cases = [
-    ['grouped', [{ columnName: 'lastName', isGrouped: true }, { columnName: 'id', isAggregated: true, aggregationType: 'COUNT' }]],
-    ['aggregate-only', [{ columnName: 'id', isAggregated: true, aggregationType: 'COUNT' }]],
-    ['grouped column only', [{ columnName: 'lastName', isGrouped: true }]],
-  ];
-  for (const [what, columns] of cases) {
-    const rec = safeService();
-    const { svc } = rec;
-    let err;
-    try { await inTenantA(() => svc.executeReport({ dataSource: 'employees', columns, filters: BY_MARK, sorting: [] }, { page: 1, limit: 10 }, { id: ids.U_A_SYSADMIN, tenantId: ids.T_A })); } catch (e) { err = e; }
-    violation('REFUSED_400', err?.getStatus?.() === 400, `${what}: ${err ? `HTTP ${err.getStatus?.()} ${err.message}` : 'ran without error'}`);
-    violation('CODE', err?.getResponse?.()?.code === 'REPORT.TENANT_SAFE_GROUPING_UNSUPPORTED', `${what}: code ${err?.getResponse?.()?.code}`);
-    violation('NO_SQL', rec.all.length === 0, `${what}: ${rec.all.map((c) => c.kind).join(',')} ran before the refusal`);
+secTest('D104-RPD6-SAFE-GROUPED-01', { area: 'reports', sec: ['DOC104-RP-D6'], title: 'safe runtime returns only the expected tenant group or summary, never the raw population, and refuses invalid shapes before SQL' }, async () => {
+  const group = { columnName: 'lastName', isGrouped: true };
+  const count = { columnName: 'id', isAggregated: true, aggregationType: 'COUNT' };
+  for (const [columns, expected] of [
+    [[group, count], { lastName: MARK, id: N_A }],
+    [[count], { id: N_A }],
+    [[group], { lastName: MARK }],
+  ]) {
+    const result = await runSafe({ ...EMP([]), columns }, 1, 10);
+    violation('ONLY_EXPECTED_GROUP', result.total === 1 && !('primaryTotal' in result)
+      && JSON.stringify(result.rows) === JSON.stringify([expected]), 'unexpected group, count or raw rows');
   }
+  const license = { ...EMP([]), columns: [{ columnName: 'licenseCategory', isGrouped: true }, count] };
+  const first = await runSafe(license, 1, 1);
+  const last = await runSafe(license, 2, 1);
+  violation('NULL_GROUP', first.total === 2 && first.rows.length === 1 && first.rows[0].licenseCategory === 'Rps104-L'
+    && first.rows[0].id === 3 && last.total === 2 && last.rows.length === 1
+    && last.rows[0].licenseCategory === null && last.rows[0].id === 6, 'missing license or null group');
+  const joined = { dataSource: 'employees_documents', sorting: [], columns: [
+    { columnName: 'empId', isGrouped: true }, { ...count, columnName: 'docName' }],
+    filters: [{ fieldName: 'empLastName', operator: 'eq', value: MARK, valueType: 'string' }] };
+  const result = await runSafe(joined, 1, 20);
+  const amounts = new Map(result.rows.map(row => [row.empId, row.docName]));
+  violation('JOIN_COUNTS', result.total === N_A && S.emp.every((id, i) => amounts.get(id) === ([3, 3, 1][i] ?? 0)),
+    'each visible parent occurs once, and COUNT(child) ignores null rows');
+  const rec = safeService();
+  let err;
+  try {
+    await inTenantA(() => rec.svc.executeReportTenantSafe(
+      { ...EMP([]), columns: [group, { columnName: 'firstName' }] }, {}, { id: ids.U_A_SYSADMIN, tenantId: ids.T_A }));
+  } catch (e) { err = e; }
+  violation('REFUSED_400', err?.getStatus?.() === 400 && err?.getResponse?.()?.code === 'REPORT.GROUPING_INVALID', 'incomplete grouping');
+  violation('NO_SQL', rec.all.length === 0, 'invalid grouping reached SQL');
   // Positive control: a column flagged as aggregated without a function is a plain column (RP-D3 definition).
   const p = await runSafe({ ...EMP([]), columns: [{ columnName: 'id', isAggregated: true, aggregationType: null }] }, 1, 20);
   violation('PLAIN_RUNS', p.total === N_A && sameSet(p.rows.map((r) => r.id), S.emp), `plain control: total ${p.total}`);

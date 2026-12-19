@@ -1,4 +1,4 @@
-import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Header, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -39,6 +39,7 @@ export class PlatformFinancialReviewController {
   constructor(private readonly review: PlatformFinancialReviewService) {}
 
   @Get()
+  @Header('Cache-Control', 'private, no-store')
   @PlatformOnly('OPERATOR')
   @RequirePermission('finance:read')
   @ApiOperation({ summary: 'Platform-wide, read-only review of non-deleted financial records with stored vs derived tenant ownership (OPERATOR/SUPER + finance:read; audited)' })

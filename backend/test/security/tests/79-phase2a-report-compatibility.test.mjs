@@ -550,7 +550,7 @@ secTest('P2A-B01-EXACT-DECIMALS', { area: 'reports', sec: ['PHASE2A-B', 'DOC105-
   }
 });
 
-secTest('P2A-B02-TOTALS-BY-CURRENCY', { area: 'reports', sec: ['PHASE2A-B', 'RP-D3'], title: 'grouped totals by currency are exact sums of the visible records per currency (never across currencies): 52 records for the tenant-scoped caller in the default engine, 68 in the historical engine and for the platform creator; the safe runtime refuses grouping (doc 104 RP-D6)' }, async (ctx) => {
+secTest('P2A-B02-TOTALS-BY-CURRENCY', { area: 'reports', sec: ['PHASE2A-B', 'RP-D3'], title: 'grouped totals by currency are exact sums of the visible records per currency (never across currencies): 52 records for the tenant-scoped caller in the default engine, 68 in the historical engine and for the platform creator; direct safe totals use only the selected tenant (Phase 2C)' }, async (ctx) => {
   const grouped = asDefinition(await loadReport('R6'), {
     columns: [col('currency', { isGrouped: true }), col('companyDisbursedAmount', { isAggregated: true, aggregationType: 'SUM' }), col('deductionAmount', { isAggregated: true, aggregationType: 'SUM' })],
     filters: [{ fieldName: 'description', operator: 'eq', value: P2A_MARK, valueType: 'string' }], sorting: [{ columnName: 'currency', direction: 'ASC' }],
@@ -568,10 +568,14 @@ secTest('P2A-B02-TOTALS-BY-CURRENCY', { area: 'reports', sec: ['PHASE2A-B', 'RP-
     return by;
   };
   const shapes = [];
-  for (const [engine, who, idsSet] of [['def', 'FIN', FIN.r52], ['def', 'CREATOR', FIN.all68], ['hist', 'CREATOR', FIN.all68]]) {
+  for (const [engine, who, idsSet] of [['def', 'FIN', FIN.r52], ['def', 'CREATOR', FIN.all68], ['hist', 'CREATOR', FIN.all68], ['safe', 'FIN', FIN.r52], ['safe', 'O_HR', FIN.o2]]) {
     const r = await page(engine, grouped, caller(who));
     need(r.out, `${engine} ${who}: ${JSON.stringify(r.err)}`);
     const want = expect(idsSet);
+    if (engine === 'safe') {
+      violation('FULL_COUNT_AND_ORDER', r.out.total === Object.keys(want).length && !('primaryTotal' in r.out)
+        && JSON.stringify(r.out.rows.map(x => x.currency)) === JSON.stringify(Object.keys(want).sort()), who);
+    }
     const keyA = Object.keys(r.out.rows[0] ?? {}).find((k) => /companyDisbursed/i.test(k));
     const keyC = Object.keys(r.out.rows[0] ?? {}).find((k) => /deduction/i.test(k));
     shapes.push(`${engine}/${who}: ${JSON.stringify(Object.keys(r.out.rows[0] ?? {}))}`);
@@ -583,8 +587,36 @@ secTest('P2A-B02-TOTALS-BY-CURRENCY', { area: 'reports', sec: ['PHASE2A-B', 'RP-
       violation('EXACT_SUM_NULLABLE', exact(row[keyC], w.c === null ? null : w.c.toFixed(2)), `${engine} ${who} ${row.currency}: SUM deduction ${row[keyC]} != ${w.c?.toFixed(2)}`);
     }
   }
-  const s = await page('safe', grouped, caller('FIN'));
-  violation('SAFE_REFUSES_GROUPING', s.err?.code === 'REPORT.TENANT_SAFE_GROUPING_UNSUPPORTED', `safe grouped: ${JSON.stringify(s.err ?? s.out?.rows?.length)}`);
+  // Invoke the existing writers on a safe result directly. No HTTP flag
+  // or rerouting is involved. The default HTTP exports are checked in B03.
+  const direct = await page('safe', grouped, caller('FIN'));
+  const writer = new X.RS(prisma, FLAGS_OFF);
+  const args = [grouped, direct.out.columns, direct.out.rows, 'en'];
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load((await writer.toExcel(...args)).buffer);
+  const sheet = book.worksheets[0];
+  const header = sheet.getColumn(2).values.indexOf('currency');
+  const word = await wordRows((await writer.toWord(...args)).buffer);
+  const pdf = await writer.toPdf(...args);
+  violation('DIRECT_FORMATS', header === 5 && sheet.getRow(header).getCell(3).value === 'companyDisbursedAmount'
+    && word[0][1].text === 'currency' && word[0][2].text === 'companyDisbursedAmount'
+    && pdf.buffer.subarray(0, 5).toString() === '%PDF-', 'summary export header or PDF signature');
+  for (const [i, row] of direct.out.rows.entries()) {
+    const line = sheet.getRow(header + i + 1);
+    const amount = expect(FIN.r52)[row.currency].a.toFixed(2);
+    violation('DIRECT_EXCEL', line.getCell(2).value === row.currency && line.getCell(3).numFmt === '0.00'
+      && typeof line.getCell(3).value === 'number' && line.getCell(3).value.toFixed(2) === amount, row.currency);
+    violation('DIRECT_WORD', word[i + 1][1].text === row.currency && word[i + 1][2].text === amount && word[i + 1][2].right, row.currency);
+  }
+  const amounts = grouped.columns.slice(1);
+  const mixed = await page('safe', { ...grouped, columns: amounts, sorting: [] }, caller('FIN'));
+  violation('NO_MIXED_TOTAL', mixed.err?.status === 400 && mixed.err?.code === 'REPORT.TENANT_SAFE_GROUPING_UNSUPPORTED', 'mixed-currency sum');
+  for (const [currency, w] of Object.entries(expect(FIN.r52))) {
+    const summary = await page('safe', { ...grouped, columns: amounts, sorting: [],
+      filters: [...grouped.filters, { fieldName: 'currency', operator: 'eq', value: currency }] }, caller('FIN'));
+    violation('ONE_CURRENCY', summary.out?.total === 1 && summary.out.rows.length === 1
+      && exact(summary.out.rows[0].companyDisbursedAmount, w.a.toFixed(2)), currency);
+  }
   ctx.note(`${shapes.join(' | ')}; historical grouped without sort: ${JSON.stringify(EVID.diffs.historicalGroupedWithoutSort)}; default: ${JSON.stringify(EVID.diffs.defaultGroupedWithoutSort)}`);
 });
 
@@ -770,6 +802,11 @@ secTest('P2A-C05-BD10-SHARING', { area: 'reports', sec: ['PHASE2A-C', 'BD-10', '
   const roles = await q(`SELECT r.name, bool_or(p.name = 'reports:read') rr, bool_or(p.name = 'documents:read') dr FROM roles r JOIN role_permissions rp ON rp."roleId" = r.id JOIN permissions p ON p.id = rp."permissionId"
     WHERE r.name IN ('Agency Manager', 'Agency User') AND r."deletedAt" IS NULL GROUP BY r.name`);
   violation('AGENCY_ROLES_NO_REPORTS', roles.length > 0 && roles.every((r) => !r.rr && !r.dr), JSON.stringify(roles));
+  const grouped = await page('safe', { dataSource: 'employees_documents', sorting: [], filters: [],
+    columns: [col('empId', { isGrouped: true }), col('docNumber', { isAggregated: true, aggregationType: 'COUNT' })] }, caller('AGHR'));
+  const groups = grouped.out?.rows.filter(row => EMP_IDS.has(row.empId)) ?? [];
+  violation('AGENCY_GROUPS', groups.length === 6 && sameSet(set(groups.map(row => row.empId)), want), 'expected five agency employees and one grant');
+  violation('BD10_GROUPS', groups.find(row => row.empId === M.emp.R0.id)?.docNumber === joined.length, 'grouped count of visible documents for grant');
   EVID.counts.C05 = { safeEmployees: got.size, grantedEmployeeJoinedDocs: joined.length, documentsListed: listed.size };
   ctx.note(JSON.stringify(EVID.counts.C05));
 });
@@ -871,6 +908,16 @@ secTest('P2A-E01-ATTENDANCE-ORPHANS', { area: 'reports', sec: ['PHASE2A-E', 'DOC
     } else {
       violation('TENANT_ORPHANS_NOT_ATTRIBUTED', !h2 || (h2.count === 0 && h2.withoutTenantOwnership === undefined), `${engine} ${who}@${t}: ${JSON.stringify(h2)}`);
     }
+  }
+  const historical = await page('def', { ...rep, columns: [col('id', { isAggregated: true, aggregationType: 'COUNT' })],
+    filters: [{ fieldName: 'id', operator: 'in', value: [...ATT_IDS].join(',') }] }, caller('CREATOR', 'R'));
+  violation('HISTORICAL_HOURS', historical.out?.historicalOrphans?.count === 152
+    && historical.out.historicalOrphans.workingHours === 870 && historical.out.rows[0].id === attWant.live.size,
+    JSON.stringify(historical.out?.historicalOrphans ?? historical.err));
+  for (const [who, t, ids] of [['HR', 'R', attWant.R], ['O_HR', 'O', attWant.O]]) {
+    const result = await page('safe', { ...rep, columns: [col('id', { isAggregated: true, aggregationType: 'COUNT' })],
+      filters: [{ fieldName: 'id', operator: 'in', value: [...ATT_IDS].join(',') }] }, caller(who, t));
+    violation('SUMMARY_NO_ORPHANS', result.out?.rows[0]?.id === ids.size && !result.out.historicalOrphans?.count, who);
   }
   EVID.counts.E01 = res;
   ctx.note(JSON.stringify(res).slice(0, 380));

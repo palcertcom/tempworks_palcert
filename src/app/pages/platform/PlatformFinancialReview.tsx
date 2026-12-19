@@ -51,7 +51,6 @@ function Amount({ value, currency }: { value: string | null | undefined; currenc
 }
 
 export function PlatformFinancialReview() {
-  const { t } = useTranslation('pages');
   const { user: ctxUser } = useAuthContext();
   const user = ctxUser ?? getCurrentUser();
   const tenantVersion = useTenantSyncVersion();
@@ -59,6 +58,13 @@ export function PlatformFinancialReview() {
   // Everything that defines "who is looking": a change discards the data.
   const identityKey = `${user?.id ?? ''}|${(user as any)?.activeTenantId ?? ''}|${(user as any)?.platformAdmin?.level ?? 'NONE'}|${allowed ? 1 : 0}|${tenantVersion}`;
 
+  // Remount synchronously. A late response for the previous principal
+  // cannot populate either the rows or the tenant picker of this view.
+  return <ReviewSession key={identityKey} allowed={allowed} />;
+}
+
+function ReviewSession({ allowed }: { allowed: boolean }) {
+  const { t } = useTranslation('pages');
   const [classFilter, setClassFilter] = useState<ClassFilter>('ALL');
   const [tenantFilter, setTenantFilter] = useState<string>('');
   const [page, setPage] = useState(1);
@@ -69,22 +75,19 @@ export function PlatformFinancialReview() {
   const [denied, setDenied] = useState(false);
   const seq = useRef(0);
 
-  // Identity / tenant / authority changed → drop every held response.
-  useEffect(() => {
-    seq.current++;
-    setData(null); setTenants([]); setError(null); setDenied(false);
-    setPage(1); setClassFilter('ALL'); setTenantFilter('');
-  }, [identityKey]);
-
   useEffect(() => {
     if (!allowed) return;
-    tenantsApi.list({ limit: 100 }).then((r) => setTenants(r.data ?? [])).catch(() => setTenants([]));
-  }, [allowed, identityKey]);
+    let active = true;
+    tenantsApi.list({ limit: 100 })
+      .then(r => { if (active) setTenants(r.data ?? []); })
+      .catch(() => { if (active) setTenants([]); });
+    return () => { active = false; };
+  }, [allowed]);
 
   const load = useCallback(() => {
     if (!allowed) return;
     const mine = ++seq.current;
-    setLoading(true); setError(null);
+    setLoading(true); setError(null); setData(null);
     platformFinancialReviewApi.list({ page, pageSize: PAGE_SIZE, classification: classFilter, tenantId: tenantFilter || undefined })
       .then((res) => { if (mine === seq.current) { setData(res); setDenied(false); } })
       .catch((err: any) => {
@@ -96,7 +99,10 @@ export function PlatformFinancialReview() {
       .finally(() => { if (mine === seq.current) setLoading(false); });
   }, [allowed, page, classFilter, tenantFilter]);
 
-  useEffect(() => { load(); }, [load, identityKey]);
+  useEffect(() => {
+    load();
+    return () => { seq.current++; };
+  }, [load]);
 
   const tenantName = useMemo(() => new Map(tenants.map((x) => [x.id, x.name])), [tenants]);
   const nameOf = (id: string | null | undefined, name?: string | null) => (id ? (name ?? tenantName.get(id) ?? t('platformFinancialReview.unknownTenant')) : null);

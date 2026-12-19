@@ -374,6 +374,53 @@ try {
       await q(`DELETE FROM tenant_memberships WHERE id = $1`, [newId]);
     }
   });
+  await guarded('P2CBR-01-EMPTY-RESET', 'empty filter and reset on mobile', async () => {
+    const s = await session('CREATOR', { lang: 'en', viewport: { width: 390, height: 844 } });
+    try {
+      await visit(s.page, PATH);
+      const initial = await rowIds(s.page);
+      await pick(s.page, 'pfr-class-filter', EN.classes.UNRESOLVED);
+      const empty = await tid(s.page, 'pfr-empty').isVisible() && !(await rowIds(s.page)).length;
+      await shot(s.page, 'p2c-empty-en-mobile');
+      await tid(s.page, 'pfr-reset').click();
+      await settle(s.page);
+      const same = JSON.stringify(initial) === JSON.stringify(await rowIds(s.page));
+      check('P2CBR-01-EMPTY-RESET', 'unresolved filter is empty, reset restores first page',
+        empty && same && initial.length === 25 && await dirOf(s.page) !== 'rtl', { empty, same });
+    } finally { await s.ctx.close(); }
+  });
+
+  await guarded('P2CBR-02-STALE', 'out-of-order review responses', async () => {
+    const s = await session('CREATOR', { lang: 'ar' });
+    let resume;
+    const pending = new Promise(resolve => { resume = resolve; });
+    let seen = false;
+    try {
+      await visit(s.page, PATH);
+      // Delay transport only. Both requests go to the real OFF-mode server.
+      await s.page.route('**/platform/financial-review*', async route => {
+        if (new URL(route.request().url()).searchParams.get('classification') === 'CONFLICT') {
+          seen = true;
+          await pending;
+        }
+        await route.fallback();
+      });
+      await pick(s.page, 'pfr-class-filter', AR.classes.CONFLICT);
+      const loading = await tid(s.page, 'pfr-loading').isVisible() && !(await rowIds(s.page)).length;
+      await tid(s.page, 'pfr-reset').click();
+      await tid(s.page, 'pfr-rows').waitFor();
+      const currentRows = await rowIds(s.page);
+      const response = s.page.waitForResponse(r => r.url().includes('classification=CONFLICT') && r.status() === 200);
+      resume();
+      await response;
+      await settle(s.page);
+      const unchanged = JSON.stringify(currentRows) === JSON.stringify(await rowIds(s.page));
+      await shot(s.page, 'p2c-stale-ar');
+      check('P2CBR-02-STALE', 'late conflict response cannot overwrite the reset view',
+        seen && loading && currentRows.length === 25 && unchanged, { seen, loading, unchanged });
+    } finally { resume(); await s.ctx.close(); }
+  });
+
 } finally {
   await browser.close().catch(() => {});
   await removePhase2aFixture(M).catch((e) => console.log(`fixture cleanup: ${e.message}`));

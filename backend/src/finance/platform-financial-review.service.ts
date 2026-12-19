@@ -117,12 +117,16 @@ export class PlatformFinancialReviewService {
     try {
       parsed = await this.parse(q);
     } catch (e: any) {
-      // A refused tenant selection is a denial of an authorized principal:
-      // record it (best effort — no data is released either way).
-      if (e?.response?.code === 'TENANT.SELECTION_NOT_AUTHORIZED') {
+      // Only the two expected parse failures of an already authorized
+      // principal. Do not persist the supplied filter or mask the denial.
+      const tenantDenied = e?.response?.code === 'TENANT.SELECTION_NOT_AUTHORIZED';
+      if (tenantDenied || e?.response?.code === 'VALIDATION.INVALID') {
         await recordPlatformFinanceRead(this.prisma, {
           actorId: actor.id, action: 'PLATFORM_FINANCIAL_REVIEW_READ', outcome: 'DENIED', tenantId: null,
-          metadata: { scope: 'tenant', reason: 'tenant-selection-refused' }, ip: actor.ip, userAgent: actor.userAgent,
+          metadata: tenantDenied
+            ? { scope: 'tenant', reason: 'tenant-selection-refused' }
+            : { scope: 'review', reason: 'invalid-review-query' },
+          ip: actor.ip, userAgent: actor.userAgent,
         }).catch(() => undefined);
       }
       throw e;

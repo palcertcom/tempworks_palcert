@@ -354,7 +354,7 @@
     "GROUPING_INVALID": "Gruplanmış veya özet bir raporda her sütun gruplanmış ya da toplanmış olmalıdır. \"{{column}}\" sütununu değiştirin.",
     "SORT_NOT_GROUPED": "Gruplanmış veya özet bir rapor yalnızca gruplanmış ya da toplanmış bir sütuna göre sıralanabilir. \"{{column}}\" sıralamasını değiştirin.",
     "AGGREGATION_INVALID": "\"{{column}}\" sütununda desteklenmeyen bir toplama işlevi var.",
-    "TENANT_SAFE_GROUPING_UNSUPPORTED": "Gruplanmış ve özet raporlar bu modda çalıştırılamaz. Gruplamayı ve toplama işlevlerini kaldırın veya bir yöneticiye başvurun.",
+    "TENANT_SAFE_GROUPING_UNSUPPORTED": "Tutarları para birimine göre gruplandırın veya tek bir para birimi seçin. Para birimi alanı yoksa tutarlar için yalnızca COUNT kullanılabilir.",
     "COLUMN_UNKNOWN": "\"{{column}}\" sütunu bu veri kaynağı için kullanılamaz. Rapordan kaldırın.",
     "FILTER_FIELD_UNKNOWN": "\"{{field}}\" filtre alanı bu veri kaynağı için kullanılamaz. Filtreyi kaldırın veya değiştirin.",
     "FILTER_OPERATOR_UNSUPPORTED": "\"{{field}}\" filtresi desteklenmeyen bir operatör kullanıyor. Filtreyi değiştirin.",

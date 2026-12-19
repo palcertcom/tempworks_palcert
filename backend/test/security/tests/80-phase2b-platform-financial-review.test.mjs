@@ -306,6 +306,7 @@ secTest('P2B-A02-REVOCATION-BETWEEN-REQUESTS', { area: 'finance', sec: ['PHASE2B
 secTest('P2B-A03-INVALID-PARAMETERS', { area: 'finance', sec: ['PHASE2B-5'], title: 'invalid page, page size and classification are refused with 400 VALIDATION.INVALID before any financial read; a malformed or unknown tenant is refused with the non-disclosing TENANT.SELECTION_NOT_AUTHORIZED (audited as DENIED); no all-tenants switch exists (an unknown parameter does not widen anything)' }, async () => {
   for (const query of [{ page: 0 }, { page: 'x' }, { pageSize: 101 }, { pageSize: 0 }, { pageSize: '-5' }, { classification: 'EVERYTHING' }]) {
     const r = await review('CREATOR', query);
+    expectAudit('CREATOR', 'PLATFORM_FINANCIAL_REVIEW_READ', 'DENIED');
     violation('INVALID_400', r.status === 400 && codeOf(r) === 'VALIDATION.INVALID' && noFinanceLeak(r), `${JSON.stringify(query)}: HTTP ${r.status} ${codeOf(r)}`);
   }
   for (const tenantId of ['00000000-0000-4000-8000-00000000dead', "x' OR '1'='1", 'a'.repeat(65)]) {
@@ -315,6 +316,7 @@ secTest('P2B-A03-INVALID-PARAMETERS', { area: 'finance', sec: ['PHASE2B-5'], tit
   }
   const r = await review('CREATOR', { allTenants: 'true', bypass: '1', pageSize: 100 });
   expectAudit('CREATOR', 'PLATFORM_FINANCIAL_REVIEW_READ', 'ALLOWED');
+  violation('NO_STORE', /private/.test(r.headers['cache-control']) && /no-store/.test(r.headers['cache-control']), 'review must not be cached');
   violation('NO_SWITCH', ok2(r) && payloadOf(r).scope.kind === 'platform', `extra parameters: HTTP ${r.status}`);
 });
 
@@ -496,6 +498,10 @@ secTest('P2B-B05-UNRESOLVED-NEVER-GUESSED', { area: 'finance', sec: ['PHASE2A-PD
 
 // ═══ Group C — audit ═══════════════════════════════════════════════════════
 secTest('P2B-C01-AUDIT-FAIL-CLOSED-REVIEW', { area: 'finance', sec: ['PHASE2B-5', 'PHASE2B-3.4'], title: 'when the audit entry cannot be recorded the review fails closed: 503 FINANCE.PLATFORM_AUDIT_UNAVAILABLE, no rows, counts, totals or tenant data in the response' }, async () => {
+  for (const [query, status] of [[{ page: 0 }, 400], [{ tenantId: 'bad id' }, 403]]) {
+    const denied = await withAuditFailure(() => review('CREATOR', query));
+    violation('ORIGINAL_DENIAL', denied.status === status && noFinanceLeak(denied), 'audit outage masked a refused request');
+  }
   const r = await withAuditFailure(() => review('CREATOR', { pageSize: 100 }, { app5xxCode: AUDIT_CODE }));
   violation('FAIL_CLOSED_503', r.status === 503 && codeOf(r) === AUDIT_CODE, `HTTP ${r.status} ${codeOf(r)}`);
   violation('NO_DATA_RELEASED', noFinanceLeak(r) && !payloadOf(r)?.rows && !payloadOf(r)?.totals && !bodyText(r).includes(M.T.R), 'data in the fail-closed response');
