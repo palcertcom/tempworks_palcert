@@ -62,6 +62,23 @@ const FIN = {
 const finById = new Map(M.fin.map((f) => [f.id, f]));
 const expectedClass = (f) => (f.cat === 'conflict' ? 'CONFLICT' : f.cat === 'via-parent-other-tenant' ? 'INFERRED' : 'MATCHING');
 const expectedDerived = (f) => (f.cat === 'conflict' || f.cat === 'via-parent-other-tenant' ? M.T.O : M.T.R);
+/** Independent model of a non-fixture record: owner tenant and class (REV-045). */
+const OWNER_CONFLICT = Symbol('owner-conflict');
+function modelBackground(r) {
+  const consistent = (stamp, owner) => (stamp != null && owner != null && stamp !== owner ? OWNER_CONFLICT : (stamp ?? owner));
+  const person = (id, t, at) => (id == null ? null : consistent(t ?? null, at ?? null));
+  let owner = null;
+  if (r.et === 'EMPLOYEE') owner = person(r.e_id, r.e_t, r.e_at);
+  else if (r.et === 'APPLICANT') owner = person(r.ap_id, r.ap_t, r.ap_at);
+  else if (r.et === 'AGENCY') owner = r.ag_id == null ? null : r.ag_t;
+  else if (r.et === 'ATTENDANCE') owner = r.ar_id == null ? null : consistent(r.ar_t ?? null, person(r.re_id, r.re_t, r.re_at));
+  const cls = owner === OWNER_CONFLICT ? 'CONFLICT'
+    : (r.stored != null && owner != null && r.stored !== owner) ? 'CONFLICT'
+      : owner == null ? 'UNRESOLVED' : r.stored == null ? 'INFERRED' : 'MATCHING';
+  return { stored: r.stored, owner: owner === OWNER_CONFLICT ? null : owner, cls };
+}
+const BG = () => EVID.fixture.background;
+const bgCount = (cls) => BG().filter((r) => r.cls === cls).length;
 const AMT = [['companyDisbursed', 'a'], ['employeeOrAgencyPaid', 'b'], ['deducted', 'c']];
 /** Exact per-currency sums of the model rows (null deduction counts as 0, as SUM ignores NULL). */
 function modelTotals(rows) {
@@ -199,14 +216,27 @@ before(async () => {
   need(ME.SUPPORT.perms.has('finance:read') && ME.SUPPORT.level === 'SUPPORT', 'SUPPORT: SUPPORT level with finance:read (denial must come from the level)');
   need(ME.SYSADMIN.perms.has('finance:read') && ME.SYSADMIN.level === 'NONE', 'SYSADMIN: tenant System Admin with finance:read, no platform authority');
   need(ME.FIN.perms.has('finance:read') && ME.FIN.level === 'NONE', 'FIN: Finance with finance:read, no platform authority');
-  // Non-fixture (seed) financial records: their classification is derived
-  // here independently (stored tenant = employee tenant = agency tenant).
-  const seed = await q(`SELECT fr.id, fr.currency, fr."companyDisbursedAmount"::text a, fr."employeeOrAgencyPaidAmount"::text b, fr."deductionAmount"::text c,
-      (fr."entityType"::text = 'EMPLOYEE' AND fr."tenantId" IS NOT NULL AND fr."tenantId" = e."tenantId" AND e."tenantId" = ag."tenantId") AS matching
-    FROM financial_records fr LEFT JOIN employees e ON e.id = fr."entityId" LEFT JOIN agencies ag ON ag.id = e."agencyId"
+  // Non-fixture ("background") financial records: the seed and whatever earlier
+  // test files of the same suite run left behind. Their class is derived here
+  // independently, in JS, from the raw tenant facts (REV-045 rule), never read
+  // back from the service.
+  const bg = await q(`SELECT fr.id, fr.currency, fr."companyDisbursedAmount"::text a, fr."employeeOrAgencyPaidAmount"::text b, fr."deductionAmount"::text c,
+      fr."entityType"::text et, fr."tenantId" stored,
+      e.id e_id, e."tenantId" e_t, ea."tenantId" e_at,
+      ap.id ap_id, ap."tenantId" ap_t, apa."tenantId" ap_at,
+      ag.id ag_id, ag."tenantId" ag_t,
+      ar.id ar_id, ar."tenantId" ar_t, re.id re_id, re."tenantId" re_t, rea."tenantId" re_at
+    FROM financial_records fr
+    LEFT JOIN employees e ON fr."entityType"::text = 'EMPLOYEE' AND e.id = fr."entityId" LEFT JOIN agencies ea ON ea.id = e."agencyId"
+    LEFT JOIN applicants ap ON fr."entityType"::text = 'APPLICANT' AND ap.id = fr."entityId" LEFT JOIN agencies apa ON apa.id = ap."agencyId"
+    LEFT JOIN agencies ag ON fr."entityType"::text = 'AGENCY' AND ag.id = fr."entityId"
+    LEFT JOIN attendance_records ar ON fr."entityType"::text = 'ATTENDANCE' AND ar.id = fr."entityId"
+    LEFT JOIN employees re ON re.id = ar."employeeId" LEFT JOIN agencies rea ON rea.id = re."agencyId"
     WHERE fr."deletedAt" IS NULL AND NOT (fr.id = ANY($1::text[]))`, [M.fin.map((f) => f.id)]);
-  need(seed.every((s) => s.matching), `seed financial records are expected to be tenant-consistent: ${seed.filter((s) => !s.matching).length} are not`);
-  EVID.fixture.seed = seed.map((s) => ({ id: s.id, currency: s.currency, a: s.a, b: s.b, c: s.c }));
+  EVID.fixture.background = bg.map((r) => { const m = modelBackground(r); return { id: r.id, currency: r.currency, a: r.a, b: r.b, c: r.c, ...m }; });
+  // Fixture fact (checked, not assumed): no background record touches the synthetic tenants.
+  const touching = EVID.fixture.background.filter((r) => [M.T.R, M.T.O].includes(r.stored) || [M.T.R, M.T.O].includes(r.owner));
+  need(touching.length === 0, `${touching.length} non-fixture financial records reference the synthetic tenants`);
   S0 = await snapshot();
   AUDIT0 = await auditState();
   EVID.preservation.before = { S0, audit: AUDIT0 };
@@ -292,8 +322,8 @@ secTest('P2B-A03-INVALID-PARAMETERS', { area: 'finance', sec: ['PHASE2B-5'], tit
 secTest('P2B-B01-POPULATION-AND-CLASSES', { area: 'finance', sec: ['PHASE2A-PD-1', 'PHASE2B-4', 'PHASE2B-5'], title: 'the platform view lists every one of the 68 active synthetic records exactly once (the deleted record never; the record of a soft-deleted parent kept, marked), each in the class the model predicts: 52 MATCHING, 2 INFERRED (stored empty, derived O), exactly 14 CONFLICT (stored R, derived O); stored and derived tenant shown separately; only the approved fields' }, async (ctx) => {
   const { first, rows, pages } = await reviewAll('CREATOR');
   for (let i = 0; i < pages.length; i++) expectAudit('CREATOR', 'PLATFORM_FINANCIAL_REVIEW_READ', 'ALLOWED');
-  const seedN = EVID.fixture.seed.length;
-  violation('TOTAL_COUNT', first.counts.total === 68 + seedN && rows.length === first.counts.total, `total ${first.counts.total}, rows ${rows.length}, expected ${68 + seedN}`);
+  const bgN = BG().length;
+  violation('TOTAL_COUNT', first.counts.total === 68 + bgN && rows.length === first.counts.total, `total ${first.counts.total}, rows ${rows.length}, expected ${68 + bgN}`);
   const ids = rows.map((r) => r.id);
   violation('NO_DUPLICATES', new Set(ids).size === ids.length, 'duplicate rows across pages');
   const p2a = rows.filter((r) => finById.has(r.id));
@@ -312,34 +342,51 @@ secTest('P2B-B01-POPULATION-AND-CLASSES', { area: 'finance', sec: ['PHASE2A-PD-1
     if (!ok) wrong++;
   }
   violation('CLASS_PER_ROW', wrong === 0, `${wrong} synthetic rows differ from the model`);
-  violation('SEED_MATCHING', rows.filter((r) => !finById.has(r.id)).every((r) => r.classification === 'MATCHING'), 'a seed record is not MATCHING');
-  violation('COUNTS', first.counts.MATCHING === 52 + seedN && first.counts.INFERRED === 2 && first.counts.CONFLICT === 14 && first.counts.UNRESOLVED === 0,
+  const bgById = new Map(BG().map((r) => [r.id, r]));
+  const bgRows = rows.filter((r) => !finById.has(r.id));
+  violation('BACKGROUND_CLASS_PER_ROW', bgRows.length === bgN && bgRows.every((r) => bgById.get(r.id)?.cls === r.classification
+    && r.storedTenantId === bgById.get(r.id).stored && r.derivedTenantId === bgById.get(r.id).owner), 'a non-fixture record differs from the independent model');
+  violation('COUNTS', first.counts.MATCHING === 52 + bgCount('MATCHING') && first.counts.INFERRED === 2 + bgCount('INFERRED')
+    && first.counts.CONFLICT === 14 + bgCount('CONFLICT') && first.counts.UNRESOLVED === bgCount('UNRESOLVED'),
     `counts ${JSON.stringify(first.counts)}`);
   const fieldsOk = rows.every((r) => JSON.stringify(Object.keys(r).sort()) === JSON.stringify(ROW_FIELDS));
   violation('APPROVED_FIELDS_ONLY', fieldsOk, `row keys ${Object.keys(rows[0] ?? {}).sort().join(',')}`);
   const names = M.employees.flatMap((e) => [e.firstName, e.lastName]).filter((x) => x && x.length > 3);
   violation('NO_PERSON_NAMES', !names.some((n) => JSON.stringify(rows).includes(n)), 'a person name is in the review response');
   violation('PLATFORM_SCOPE_LABEL', first.scope.kind === 'platform' && first.scope.tenantId === null, `scope ${JSON.stringify(first.scope)}`);
-  EVID.review.platform = { counts: first.counts, pages: pages.length, examples: ['MATCHING', 'INFERRED', 'CONFLICT'].map((c) => {
+  EVID.review.platform = { counts: first.counts, background: { MATCHING: bgCount('MATCHING'), INFERRED: bgCount('INFERRED'), CONFLICT: bgCount('CONFLICT'), UNRESOLVED: bgCount('UNRESOLVED') }, pages: pages.length, examples: ['MATCHING', 'INFERRED', 'CONFLICT'].map((c) => {
     const r = p2a.find((x) => x.classification === c); return r && { reference: r.reference, classification: c, stored: r.storedTenantId === M.T.R ? 'R' : r.storedTenantId ? 'O' : null, derived: r.derivedTenantId === M.T.R ? 'R' : 'O' };
   }) };
   ctx.note(`counts ${JSON.stringify(first.counts)}; ${pages.length} pages`);
 });
 
 secTest('P2B-B02-CONFLICTS-ONLY', { area: 'finance', sec: ['PHASE2A-PD-1', 'PHASE2B-5'], title: 'the conflicts-only view returns exactly the 14 conflict records (and nothing else, also platform-wide), its totals hold only the conflict bucket, and the scope counts still show every class' }, async () => {
+  // Platform-wide: exactly the 14 synthetic conflicts plus the background
+  // records the independent model classifies CONFLICT (none in a fresh fixture).
   const r = await review('CREATOR', { classification: 'CONFLICT', pageSize: 100 });
   expectAudit('CREATOR', 'PLATFORM_FINANCIAL_REVIEW_READ', 'ALLOWED');
   need(ok2(r), `HTTP ${r.status}`);
   const b = payloadOf(r);
-  violation('EXACTLY_14', b.counts.total === 14 && b.rows.length === 14 && sameSet(set(b.rows.map((x) => x.id)), FIN.conflict14), `total ${b.counts.total}, rows ${b.rows.length}`);
+  const bgConflicts = BG().filter((x) => x.cls === 'CONFLICT');
+  const expIds = set([...FIN.conflict14, ...bgConflicts.map((x) => x.id)]);
+  violation('EXACTLY_14', b.counts.total === 14 + bgConflicts.length && b.rows.length === b.counts.total && sameSet(set(b.rows.map((x) => x.id)), expIds)
+    && sameSet(set(b.rows.filter((x) => finById.has(x.id)).map((x) => x.id)), FIN.conflict14), `total ${b.counts.total}, rows ${b.rows.length}, background conflicts ${bgConflicts.length}`);
   violation('ONLY_CONFLICT', b.rows.every((x) => x.classification === 'CONFLICT' && x.attributedTenantId === null), 'a non-conflict row in the conflicts-only view');
-  const exp = modelTotals(M.fin.filter((f) => f.cat === 'conflict'));
+  const exp = modelTotals([...M.fin.filter((f) => f.cat === 'conflict'), ...bgConflicts]);
   const okTotals = b.totals.every((t) => bucketMatches(t.conflict, exp[t.currency]) && bucketMatches(t.attributed, null) && bucketMatches(t.unresolved, null))
     && Object.keys(exp).every((c) => b.totals.some((t) => t.currency === c));
   violation('CONFLICT_TOTALS_EXACT', okTotals, `totals ${JSON.stringify(b.totals)}`);
-  violation('SCOPE_COUNTS_KEPT', b.counts.scopeTotal === 68 + EVID.fixture.seed.length && b.counts.CONFLICT === 14, `scope ${b.counts.scopeTotal}`);
+  violation('SCOPE_COUNTS_KEPT', b.counts.scopeTotal === 68 + BG().length && b.counts.CONFLICT === 14 + bgConflicts.length, `scope ${b.counts.scopeTotal}`);
   violation('NO_ATTRIBUTION_OF_CONFLICTS', b.byTenant.length === 0, `byTenant ${b.byTenant.length}`);
-  EVID.review.conflictsOnly = { total: b.counts.total, totals: b.totals };
+  // Within the synthetic tenant: exactly those 14, nothing else.
+  const rt = await review('CREATOR', { classification: 'CONFLICT', tenantId: M.T.R, pageSize: 100 });
+  expectAudit('CREATOR', 'PLATFORM_FINANCIAL_REVIEW_READ', 'ALLOWED', M.T.R);
+  const bt = payloadOf(rt);
+  violation('EXACTLY_14_IN_TENANT', ok2(rt) && bt.counts.total === 14 && bt.rows.length === 14 && sameSet(set(bt.rows.map((x) => x.id)), FIN.conflict14), `tenant R conflicts ${bt?.counts?.total}`);
+  const exp14 = modelTotals(M.fin.filter((f) => f.cat === 'conflict'));
+  violation('CONFLICT_TOTALS_EXACT_IN_TENANT', bt.totals.every((t) => bucketMatches(t.conflict, exp14[t.currency]) && bucketMatches(t.attributed, null) && bucketMatches(t.unresolved, null))
+    && Object.keys(exp14).every((c) => bt.totals.some((t) => t.currency === c)), `tenant R totals ${JSON.stringify(bt.totals)}`);
+  EVID.review.conflictsOnly = { total: b.counts.total, tenantR: bt.counts.total, totals: bt.totals };
 });
 
 secTest('P2B-B03-TENANT-FILTER-AND-EXACT-TOTALS', { area: 'finance', sec: ['PHASE2A-PD-1', 'PHASE2B-5', 'PHASE2A-B'], title: 'tenant filter T = rows whose stored OR derived tenant is T: R → 52 MATCHING + 14 CONFLICT, O → 2 INFERRED + the same 14 CONFLICT; per-currency totals are exact decimal sums over the whole filtered set (not the page), attributed and conflict separated, and conflict amounts never enter any tenant attribution' }, async (ctx) => {
@@ -371,12 +418,17 @@ secTest('P2B-B03-TENANT-FILTER-AND-EXACT-TOTALS', { area: 'finance', sec: ['PHAS
     violation('TENANT_ATTRIBUTION_EXCLUDES_CONFLICTS', byTOk, `${tk} byTenant ${JSON.stringify(byT)}`);
     EVID.review[`tenant${tk}`] = { counts: b.counts, totals: b.totals };
   }
-  // Unfiltered: attributed = synthetic MATCHING + INFERRED + seed; conflict = the 14.
+  // Unfiltered: attributed = synthetic MATCHING + INFERRED + background MATCHING/INFERRED;
+  // conflict = the 14 + background CONFLICT; unresolved = background UNRESOLVED.
   const all = await review('SUPER', { pageSize: 1 });
   expectAudit('SUPER', 'PLATFORM_FINANCIAL_REVIEW_READ', 'ALLOWED');
   const b = payloadOf(all);
-  const attrAll = modelTotals([...M.fin.filter((f) => !f.deleted && f.cat !== 'conflict'), ...EVID.fixture.seed]);
-  const okAll = Object.keys(attrAll).every((cur) => { const t = b.totals.find((x) => x.currency === cur); return t && bucketMatches(t.attributed, attrAll[cur]) && bucketMatches(t.conflict, conflictExp[cur]); });
+  const attrAll = modelTotals([...M.fin.filter((f) => !f.deleted && f.cat !== 'conflict'), ...BG().filter((x) => x.cls === 'MATCHING' || x.cls === 'INFERRED')]);
+  const confAll = modelTotals([...M.fin.filter((f) => f.cat === 'conflict'), ...BG().filter((x) => x.cls === 'CONFLICT')]);
+  const unresAll = modelTotals(BG().filter((x) => x.cls === 'UNRESOLVED'));
+  const curs = Object.keys({ ...attrAll, ...confAll, ...unresAll });
+  const okAll = b.totals.length === curs.length && curs.every((cur) => { const t = b.totals.find((x) => x.currency === cur);
+    return t && bucketMatches(t.attributed, attrAll[cur]) && bucketMatches(t.conflict, confAll[cur]) && bucketMatches(t.unresolved, unresAll[cur]); });
   violation('PLATFORM_TOTALS_EXACT', ok2(all) && okAll, `platform totals ${JSON.stringify(b?.totals)}`);
   ctx.note(`R/O filters and platform totals exact in ${Object.keys(attrAll).length} currencies`);
 });
@@ -403,7 +455,7 @@ secTest('P2B-B04-PAGING-STABLE', { area: 'finance', sec: ['PHASE2B-5', 'AGG-PAGI
   violation('BEYOND_LAST_EMPTY', ok2(beyond) && payloadOf(beyond).rows.length === 0 && payloadOf(beyond).counts.total === 66, `beyond: ${payloadOf(beyond)?.rows?.length}`);
   const back = await review('CREATOR', { pageSize: 1 });
   expectAudit('CREATOR', 'PLATFORM_FINANCIAL_REVIEW_READ', 'ALLOWED');
-  violation('BACK_TO_ALL', payloadOf(back).scope.kind === 'platform' && payloadOf(back).counts.total === 68 + EVID.fixture.seed.length, 'no way back to all records');
+  violation('BACK_TO_ALL', payloadOf(back).scope.kind === 'platform' && payloadOf(back).counts.total === 68 + BG().length, 'no way back to all records');
 });
 
 // ═══ Group C — audit ═══════════════════════════════════════════════════════
