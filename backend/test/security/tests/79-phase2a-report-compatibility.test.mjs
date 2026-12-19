@@ -522,7 +522,8 @@ secTest('P2A-A11-SAFE-VS-HISTORICAL-PLATFORM', { area: 'reports', sec: ['PHASE2A
   violation('SAFE_SELECTED_TENANT_52', !!s.out && sameSet(p2aFinIds(s.out.rows), FIN.r52), `safe ${s.out ? p2aFinIds(s.out.rows).size : JSON.stringify(s.err)}`);
   violation('SAFE_NO_CONFLICT', !!s.out && [...FIN.conflict14].every((id) => !p2aFinIds(s.out.rows).has(id)), 'safe returned a conflict record');
   const nt = await all('safe', def, caller('CREATOR', null));
-  violation('SAFE_NO_CONTEXT_REFUSED', !!nt.err && !nt.out, `safe without tenant context: ${JSON.stringify(nt.err ?? nt.out?.total)}`);
+  violation('SAFE_NO_CONTEXT_REFUSED', !!nt.err && !nt.out && nt.err.status === 400 && nt.err.code === 'REPORT.TENANT_CONTEXT_REQUIRED',
+    `safe without tenant context: ${JSON.stringify(nt.err ?? nt.out?.total)}`);
   EVID.diffs.financePlatform = { historical: p2aFinIds(h.out.rows).size, default: p2aFinIds(d.out.rows).size, safe: s.out ? p2aFinIds(s.out.rows).size : s.err, decision: 'PD-1 = A' };
 });
 
