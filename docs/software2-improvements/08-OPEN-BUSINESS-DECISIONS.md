@@ -370,3 +370,15 @@ These items were recorded as release blockers in `76` §4.3. **Phase 7A-RBAC (20
 | AO-D22 | Security scope of the compatibility rollback build | compatibility patches + the security fixes the CRB needs for its own guarantees (`102` §16.3 P-8) | AO-1D2 | Open |
 | AO-D23 | Immutable, digest-pinned images | CI-built image in a registry, deployed by digest; `deploy_on_push` off; deployment rights limited | AO-1E1 | Open |
 | AO-D24 | Confirmation of UNVERIFIED production facts (application role, ownership, no transaction pooler) | request under a separate DB-07 authorization before AO-1F | AO-1F | Open |
+
+## 5. Report compatibility on synthetic data (Phase 2A, 2026-12-19; `106`)
+
+Phase 2A (testing and documentation only) reproduced the aggregate inventory of 2026-12-13 synthetically and ran the historical engine (`1a0280f`), the default engine (flag OFF) and the tenant-safe runtime (direct call) against it. With the flag OFF the platform creator of the stored finance report gets 68 records and tenant users get 52, as expected. Three findings need a decision before `TENANT_SAFE_REPORTS_ENABLED` is enabled or the list query changes. None needs a database change. `106` §19, §20.
+
+| ID | Question | Alternatives | Recommendation (proposal only) | Blocks | Status |
+|---|---|---|---|---|---|
+| PHASE2A-PD-1 | What should a platform caller see in a report on the tenant-safe runtime? | (a) the selected tenant only, by the ownership rule: the finance creator sees 52 (current implementation); the 14 conflict records then reach nobody through reports. (b) the default engine's unscoped platform view: 68 | (a) if conflict records are reconciled outside reports; otherwise (b) | Enabling the flag anywhere | Open |
+| PHASE2A-PD-2 | A pre-existing cross-tenant share row (new ones are refused) lists the report, with its definition, to the other tenant's user; run, preview and export are refused. Keep it? | (a) yes, as today; (b) the list applies the run's tenant fence (application only; share rows untouched) | (b) | A list-query change (separate authorization) | Open |
+| PHASE2A-PD-4 | Should the default engine apply the PR-03 agency scope? Today a partner-agency HR user sees 49 employees in the default engine and 6 in the safe runtime | (a) no agency restriction in the default engine (today); (b) list parity in both engines | Decide together with PD-1 | Enabling the flag; any default-engine change | Open |
+
+PD-3 (BD-10 sharing) was withdrawn: `P2A-C05` shows BD-10 preserved. Findings P2A-F4 … F6 (`106` §19) are information only: the historical grouping failure and export permission gap are already fixed in the current engine; orphan accounting follows doc 100 F-4.
