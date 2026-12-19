@@ -751,15 +751,21 @@ secTest('P2A-C05-BD10-SHARING', { area: 'reports', sec: ['PHASE2A-C', 'BD-10', '
   const want = set(M.employees.filter((e) => !e.deleted && e.owner === 'R' && (e.agency === M.AG.R2 || e.id === M.emp.R0.id)).map((e) => e.id));
   violation('GRANTED_EMPLOYEE_VISIBLE', sameSet(got, want), `safe AGHR employees: ${got.size} vs ${want.size}`);
   violation('NO_VIEW_FALSE_GRANT', !got.has(M.emp.R1.id), 'canView = false grant opened R1');
-  const docs = await all('safe', await loadReport('R4'), caller('AGHR'));
-  need(docs.out, `safe employees_documents: ${JSON.stringify(docs.err)}`);
-  const joined = docs.out.rows.filter((x) => x.empId === M.emp.R0.id && x.docNumber).map((x) => x.docNumber);
   const list = await api('GET', `/documents?entityType=EMPLOYEE&entityId=${M.emp.R0.id}`, { token: TOK.AGHR });
   need(ok2(list), `documents list: HTTP ${list.status}`);
   const listed = new Set(listOf(list).filter((d) => d.entityId === M.emp.R0.id).map((d) => d.documentNumber));
-  violation('REPORT_NOT_WIDER_THAN_DOCUMENT_LIST', joined.every((n) => listed.has(n)), `joined ${joined.length}, listed ${listed.size}`);
-  const r1 = docs.out.rows.filter((x) => x.empId === M.emp.R1.id);
-  violation('NO_DOCS_VIA_VIEW_FALSE_GRANT', r1.length === 0, `R1 rows ${r1.length}`);
+  // Phase 2B PD-4: the default engine applies the same agency policy, so BD-10
+  // is asserted for both engines (before: safe runtime only).
+  let joined = [];
+  for (const engine of ['safe', 'def']) {
+    const docs = await all(engine, await loadReport('R4'), caller('AGHR'));
+    need(docs.out, `${engine} employees_documents: ${JSON.stringify(docs.err)}`);
+    const j = docs.out.rows.filter((x) => x.empId === M.emp.R0.id && x.docNumber).map((x) => x.docNumber);
+    if (engine === 'safe') joined = j;
+    violation('REPORT_NOT_WIDER_THAN_DOCUMENT_LIST', j.every((n) => listed.has(n)), `${engine}: joined ${j.length}, listed ${listed.size}`);
+    const r1 = docs.out.rows.filter((x) => x.empId === M.emp.R1.id);
+    violation('NO_DOCS_VIA_VIEW_FALSE_GRANT', r1.length === 0, `${engine}: R1 rows ${r1.length}`);
+  }
   const roles = await q(`SELECT r.name, bool_or(p.name = 'reports:read') rr, bool_or(p.name = 'documents:read') dr FROM roles r JOIN role_permissions rp ON rp."roleId" = r.id JOIN permissions p ON p.id = rp."permissionId"
     WHERE r.name IN ('Agency Manager', 'Agency User') AND r."deletedAt" IS NULL GROUP BY r.name`);
   violation('AGENCY_ROLES_NO_REPORTS', roles.length > 0 && roles.every((r) => !r.rr && !r.dr), JSON.stringify(roles));

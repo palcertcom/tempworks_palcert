@@ -462,6 +462,23 @@ secTest('P2B-D01-TENANT-OVERRIDE-VALIDATED', { area: 'reports', sec: ['PHASE2A-P
   violation('CREATOR_SEES_OWN', ok2(own) && JSON.stringify(payloadOf(own)).includes(reportId('R6')), `HTTP ${own.status}`);
 });
 
+secTest('P2B-D02-NO-TENANT-NEVER-VALIDATES-SHARE', { area: 'reports', sec: ['PHASE2A-PD-2', 'SEC-08'], title: 'PD-2: a session without a selected tenant never gains a report through a share — with a (temporary, disposable) share row of the tenant-R report for the user without membership, the report is neither listed nor runnable (non-disclosing refusal); the share row itself is untouched by the request' }, async (ctx) => {
+  const rid = reportId('R5');
+  await q(`INSERT INTO report_shares SELECT * FROM jsonb_populate_record(NULL::report_shares,
+      (SELECT to_jsonb(s) || jsonb_build_object('userId', $1::text) FROM report_shares s WHERE s."reportId" = $2 ORDER BY s."userId" LIMIT 1))`, [M.users.NOTENANT.id, rid]);
+  try {
+    const list = await api('GET', '/reports?limit=100', { token: TOK.NOTENANT });
+    violation('NOT_LISTED_WITHOUT_TENANT', !JSON.stringify(payloadOf(list) ?? '').includes(rid), `list HTTP ${list.status}`);
+    const run = await api('POST', `/reports/${rid}/run`, { token: TOK.NOTENANT, body: { page: 1, limit: 10 } });
+    violation('NOT_RUNNABLE_WITHOUT_TENANT', !ok2(run) && [403, 404].includes(run.status) && !JSON.stringify(run.body ?? '').includes('P2A'), `run HTTP ${run.status} ${codeOf(run)}`);
+    const still = await one(`SELECT count(*)::int n FROM report_shares WHERE "reportId" = $1 AND "userId" = $2`, [rid, M.users.NOTENANT.id]);
+    violation('SHARE_ROW_KEPT', still.n === 1, `share rows ${still.n}`);
+    ctx.note(`list ${list.status}, run ${run.status}`);
+  } finally {
+    await q(`DELETE FROM report_shares WHERE "reportId" = $1 AND "userId" = $2`, [rid, M.users.NOTENANT.id]);
+  }
+});
+
 // ═══ Group G — preservation ═════════════════════════════════════════════════
 secTest('P2B-G01-NO-DATA-OR-SCHEMA-CHANGE', { area: 'finance', sec: ['PHASE2B-3', 'DB-01', 'DB-02', 'DB-05'], title: 'read-only: schema metadata and full-row fingerprints of 28 business, identity and authority tables are identical before and after every test above (including the temporarily removed and restored authority rows); the only new rows anywhere in platform_audit_logs are the accounted audit entries' }, async (ctx) => {
   const S1 = await snapshot();
