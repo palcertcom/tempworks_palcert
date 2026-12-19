@@ -26,7 +26,12 @@ Phase 2B implements the three approved report-access decisions and adds a separa
 - **PD-4 = B.** The default engine applies the same PR-03(a) agency policy (`report-agency-scope.ts`) as the safe engine, before filtering, grouping, aggregation, sorting, paging and export. The partner-agency HR user now sees **6** employees in both engines (5 own + 1 `canView` grant). The **49** is historical.
 - **Disclosure.** The legacy unscoped platform path of the default engine stays as it was while the flag is OFF (68 for the platform creator). It is now audited and fails closed. Replacing it is a **future cutover decision** (§9).
 
-Results: ⟨RESULTS-SUMMARY⟩
+**Results** (synthetic disposable fixtures only; §10):
+- Test 80 (14) and test 79 (34): all PASS. The three former OBSERVED decision probes are now binding tests.
+- Negative controls NC-121 … NC-156: **36/36 CAUGHT**.
+- Browser suite `--phases=2b`: **12/12** in English and Arabic.
+- Full release gate on PostgreSQL **18.3**: all 16 steps exit 0. On PostgreSQL **16**: all 16 steps exit 0 (16.15; same counts as 18.3: Profile A 945 PASS + 3 pre-existing OBSERVED, Profile B 98, browser 122, legacy 22, migrations, backup/restore 11/11, private storage 5/5, dependency audit OK). The first PG16 attempt failed at step 11 because of how version 18 was hidden, not because of a defect, and the whole gate was re-run (§10.2).
+- Preservation: no schema or data change, every pre-existing audit row byte-identical, Phase 2A evidence untouched (§11).
 
 ## 2. Baseline and approval
 
@@ -135,7 +140,7 @@ There is no change for PD-3. BD-10 is asserted in both engines (§4.4) and by NC
 
 ## 6. Population, classification and totals
 
-**Population:** every financial record with `deletedAt IS NULL`. A record whose parent person is soft-deleted or missing is kept and marked (`parentState`).
+**Population:** every financial record with `deletedAt IS NULL`. A record whose parent is soft-deleted or missing is kept. `parentState` is `ACTIVE` or `SOFT_DELETED`; it is `null` when the parent row does not exist, and such a record is UNRESOLVED (test `P2B-B05`).
 
 **Ownership:** the derivation the report engines use (`report-tenant-scope.ts`, `financialRecordOwnershipSql`).
 - **Stored tenant:** the `tenantId` column.
@@ -162,11 +167,50 @@ There is no change for PD-3. BD-10 is asserted in both engines (§4.4) and by NC
 
 ### 6.1 Classification examples (fictional fixture)
 
-⟨CLASS-EXAMPLES⟩
+Taken from the review response of test `P2B-B01` (fictional references, tenants R = Redwater Staffing (fictional), O = Oakmoor Labour (fictional)):
+
+| Reference | Stored tenant | Derived owner tenant | Class | Attributed to |
+|---|---|---|---|---|
+| `P2A-PR-052` | R | R (employee of an R agency) | MATCHING | R |
+| `P2A-PR-068` | — (empty) | O (employee of an O agency) | INFERRED | O |
+| `P2A-PR-066` | R | O (employee of an O agency) | CONFLICT | none |
+| record of the soft-deleted employee | R | R | MATCHING, `parentState = SOFT_DELETED` | R |
+| the deleted record (`deletedAt` set) | — | — | not listed | — |
+
+UNRESOLVED (owner not determinable) does not occur in the Phase 2A fixture: every synthetic record has a resolvable parent. Test `P2B-B05` therefore adds one temporary fictional record, `P2B-UNRESOLVED-01` (stored R, EMPLOYEE parent that does not exist), and removes it afterwards. It is:
+- UNRESOLVED, with stored tenant R, derived tenant none, attributed to none, `parentState = null`;
+- listed under the tenant filter R (stored tenant) and under the UNRESOLVED class filter;
+- totalled only in the unresolved group, so tenant R's attributed totals stay those of its 52 records.
+
+Test 80 also classifies every non-fixture record of the suite database with an independent model; all 36 are MATCHING (§10).
 
 ### 6.2 Fixture results (test `P2B-B01` … `B04`)
 
-⟨REVIEW-RESULTS⟩
+All figures come from one review response each, checked against the fixture model with exact decimal comparison.
+
+| View | Total | MATCHING | INFERRED | CONFLICT | UNRESOLVED |
+|---|---|---|---|---|---|
+| Platform (all tenants), full suite database | 104 = 68 synthetic + 36 non-fixture | 52 + 36 | 2 | **14** | 0 |
+| Platform, browser fixture (screenshots) | 70 = 68 + 2 | 54 | 2 | **14** | 0 |
+| Conflicts only, platform | **14** | — | — | 14 | — |
+| Conflicts only, tenant R | **14** (the same ids) | — | — | 14 | — |
+| Tenant filter R | 66 | 52 | 0 | 14 | 0 |
+| Tenant filter O | 16 | 0 | 2 | 14 | 0 |
+
+The 68 synthetic active records are each listed exactly once. The 14 conflicts are the 14 stored-R / owner-O records of the inventory.
+
+**Exact totals** (company disbursed / employee or agency paid / deducted), whole filtered set:
+
+| View | Group | EUR | ILS | USD |
+|---|---|---|---|---|
+| Tenant R | attributed | 18 · 49382757.69 / −251.54 / 0.00 | 17 · 998.75 / 500005003.55 / −61.06 | 17 · 400006254.06 / 61728436.59 / 449382716.56 |
+| Tenant R | conflict (not attributed) | 4 · 12345689.42 / 249.69 / 0.00 | 5 · 249.89 / 100001251.19 / −12.18 | 5 · 100001250.99 / 12345699.92 / 212345679.08 |
+| Tenant O | attributed | 1 · 12345678.91 / 1500.00 / 0.00 | — | 1 · 99999999.99 / 0.00 / 12345678.91 |
+| Tenant O | conflict (not attributed) | the same 14 as tenant R | | |
+
+- The conflict amounts never enter either tenant's attributed totals or the per-tenant attribution (`byTenant`).
+- Totals were checked with a page size of 5, so they cannot be page totals.
+- Paging: the 66 rows of tenant R walked in pages of 5 are complete, disjoint and identical to one large page. Repeated reads of a page are identical. A page beyond the last is empty and keeps the total.
 
 ## 7. Review page (UI)
 
@@ -225,11 +269,106 @@ Replacing it with the selected-tenant view (the safe engine, PD-1 = A) is a **fu
 
 ## 10. Tests and results
 
-⟨TEST-RESULTS⟩
+Outcome categories are reported separately. **PASS** means the assertion held. **FAIL** means it did not. **XFAIL** is a recorded known defect. **OBSERVED** is a probe that records without asserting. **SKIPPED** means the test did not run. **BLOCKED** means the check could not meet the §3 conditions. **NOT RUN** means it was not attempted.
+
+### 10.1 Local results (this machine, disposable instances)
+
+| Check | Command / scope | Result |
+|---|---|---|
+| Test 80 (new, 14 tests) | `P2B-A01…A03`, `B01…B05`, `C01…C03`, `D01`, `D02`, `G01` | **14 PASS** |
+| Test 79 (Phase 2A, 34 tests) | 3 former OBSERVED probes now binding: `P2A-A11-SAFE-VS-HISTORICAL-PLATFORM`, `P2A-D02-CROSS-TENANT-SHARE-LISTING`, `P2A-F04-DEFAULT-AGENCY-SCOPE`; `C01/C02` updated for PD-4; `C05` checks BD-10 in both engines; the legacy-68 and safe-52 tests stay separate | **34 PASS, 0 OBSERVED** |
+| Regression, one run | files 28, 52, 60, 73, 74, 75, 76, 77, 78, 79, 80 | **151 PASS / 151** (node `--test` summary, before `P2B-B05` was added; `evidence/phase-2b/phase2b-tests-result.txt`) |
+| Tests 79 + 80 after `B05` and the tightened `A11` | | **48 PASS / 48** |
+| Negative controls NC-139 … NC-156 (new) | each control mutates a disposable copy of `dist`; the authoritative build is hashed before and after | **18/18 CAUGHT**; unmutated run GREEN (48); authoritative dist unchanged |
+| Negative controls NC-121 … NC-138 (Phase 2A) and NC-146/148/149/154 re-run on the final test 79 | | **22/22 CAUGHT**; unmutated run GREEN (34); authoritative dist unchanged. Together: **NC-121 … NC-156, 36/36 CAUGHT** on the final tests |
+| Browser `--phases=2b` (new suite, Chromium) | EN and AR: navigation, direct-access denial, platform view, read-only, conflicts-only, tenant filter, paging, RTL and six locales, revocation, audit failure, sign-out, tenant switch | **12 PASS / 12** |
+| Manifest | `node test/security/lib/manifest.mjs --write` | 961 tests |
+
+**Correction recorded during the phase.** An intermediate regression run reported "138 PASS" from the development runner, but test 80 had failed in its `before` hook (node: 151 tests, 13 failing). Test 80 had assumed that every financial record outside the fixture was a tenant-consistent employee record, which is false once other test files have run in the same database. Test 80 now classifies those records with an independent model (commit `5ae7da1`). All later figures are node's own summaries.
+
+**Browser limit.** In `P2BBR-11` (tenant switch), the fixture role in the second tenant also holds `finance:read`. The switch therefore showed fresh data was fetched, but not the "entry disappears" branch. Losing `finance:read` in the browser is covered by `P2BBR-08` (revocation) and over HTTP by `P2B-A01` (`MULTI_O`) and `A02`.
+
+**New negative controls (NC-139 … NC-156)**
+
+| NC | Mutation | Caught by |
+|---|---|---|
+| 139 | `@PlatformOnly('OPERATOR')` removed from the review | `P2B-A01` |
+| 140 | `@RequirePermission('finance:read')` removed | `P2B-A01`, `A02` |
+| 141 | audit failure swallowed | `P2B-C01`, `C02` |
+| 142 | unscoped platform finance report not audited | `P2B-C02`, `C03` |
+| 143 | stored ≠ derived classified MATCHING | `P2B-B01`, `B02` |
+| 144 | conflict rows summed into the attributed bucket | `P2B-B02`, `B03` |
+| 145 | conflicts attributed to a tenant | `P2B-B02`, `B03` |
+| 146 | share branch without the tenant fence | `P2A-D02-CROSS-TENANT-SHARE-LISTING` |
+| 147 | a missing tenant validates a share | `P2B-D02` |
+| 148 | agency term dropped from the default engine | `P2A-F04` |
+| 149 | `canView` condition dropped (invalid grants) | `P2A-F04`, `P2A-C05` |
+| 150 | attachment locators added to review rows | `P2B-B01` |
+| 151 | totals over the page instead of the filtered set | `P2B-B03` |
+| 152 | an UPDATE inside the review | `P2B-G01` |
+| 153 | tenant filter on the stored tenant only | `P2B-B03` |
+| 154 | safe engine falls back to the default engine | `P2A-A11-SAFE-VS-HISTORICAL-PLATFORM` |
+| 155 | tenant override not validated | `P2B-D01` |
+| 156 | an undeterminable owner classified MATCHING | `P2B-B05` |
+
+**Static and build checks** (local, then again in both gates, §10.2): backend `tsc` exit 0, backend build exit 0, frontend `tsc` exit 0, frontend build exit 0; static checks 28/28 PASS; API-error localization 183/183; `saas:validate` all 6 suites pass; mutation-body guard OK. The new error codes (`REPORT.TENANT_CONTEXT_REQUIRED`, `FINANCE.PLATFORM_AUDIT_UNAVAILABLE`, `TENANT.SELECTION_NOT_AUTHORIZED`, `VALIDATION.INVALID`) are present in all six locales.
+
+### 10.2 Full release gate (`backend/scripts/ci/release-gate.sh all`)
+
+Both gates ran `bash backend/scripts/ci/release-gate.sh all` on commit `3bfe50b` (the final code; later commits change only documentation and evidence). Each ran on fresh disposable loopback PostgreSQL instances with synthetic data and `GATE_EVIDENCE` outside the repository (not committed). Node v22.23.5, Chromium via the pre-installed Playwright. Summaries: `evidence/phase-2b/gate-pg18-summary.txt`, `gate-pg16-summary.txt`.
+
+| Step | PG 18.3: exit / s | PG 16.15: exit / s | Result (both gates) |
+|---|---|---|---|
+| 01 install | 0 / 26 | 0 / 29 | |
+| 02 backend `tsc` | 0 / 18 | 0 / 19 | |
+| 03 backend build | 0 / 24 | 0 / 26 | |
+| 04 frontend `tsc` | 0 / 23 | 0 / 24 | |
+| 05 frontend build | 0 / 14 | 0 / 15 | |
+| 06 static checks | 0 / 3 | 0 / 4 | 28 PASS / 0 FAIL; API-error localization 183/183 |
+| 07 mutation-body | 0 / 1 | 0 / 1 | 36 controllers; 47 unvalidated, all inventoried and reviewed (unchanged) |
+| 08 self-tests | 0 / 10 | 0 / 10 | 187 pass; manifest 961 declared = 961 found; Profile A executes 948 |
+| 09 security suite, Profile A | 0 / 510 | 0 / 482 | 948/948 executed: **945 PASS, 0 FAIL, 0 XFAIL, 0 XPASS, 0 SETUP/INFRA ERROR, 0 BLOCKED, 3 OBSERVED** (pre-existing `BD09-DOC-MISMATCH`, `BD09-DOC-NULL-TENANT`, `BD09-WF-ASSIGNMENT-MISMATCH`, not Phase 2B). P2A 34/34 PASS, P2B 14/14 PASS |
+| 09b security suite, Profile B | 0 / 70 | 0 / 74 | 98/98 PASS; default grants equal the approved defaults (263, same SHA-256) |
+| 10 legacy harnesses | 0 / 185 | 0 / 195 | 22/22 |
+| 11 migrations | 0 / 131 | 0 / 124 | install + verify + status PASS; re-install refused |
+| 12 browser | 0 / 1744 | 0 / 1711 | 122 PASS / 0 FAIL (phases 2: 14, 3: 33, 4: 19, 5: 14, 6: 17, 7a: 5, 7a-rbac: 20) |
+| 13 backup/restore | 0 / 122 | 0 / 127 | 11/11 checks; the RR-01 control detects the defect |
+| 14 private storage | 0 / 0 | 0 / 0 | 5/5 |
+| 15 dependency audit | 0 / 6 | 0 / 3 | OK: only the pre-existing, documented advisories |
+| 16 evidence | 0 / 0 | 0 / 0 | |
+| **Gate exit** | **0** | **0** | |
+
+The gate's browser step runs the release phases (2, 3, 4, 5, 6, 7a, 7a-rbac); the release configuration was not changed. The new `--phases=2b` suite therefore ran separately (§10.1, 12/12).
+
+**PostgreSQL 16 isolation.** The machine has PostgreSQL 16 and 18 installed side by side, and the harness uses the highest version directory. The PG16 gate therefore ran in a private mount namespace where `/usr/lib/postgresql` held only `16`; the host was not changed. The suite logs `PostgreSQL 16.15` and the drill's `pg_dump` reports 16.15. **First PG16 attempt (superseded):** steps 01–10 exited 0 (suite on 16.15: 945 PASS / 3 OBSERVED). Step 11 then exited 1, because that attempt had hidden version 18 behind an empty directory, which the harness still selected (`initdb` not found). This was a harness-isolation problem, not an application or test defect. The whole gate was re-run from step 01 with the corrected isolation: exit 0 (table above).
+
+**Stopped runs (recorded honestly).** One earlier PG18 gate was stopped to fix test 80 (§10.1 correction), and a second at step 2 to tighten the `A11` assertion. One negative-control run was stopped because a test file changed mid-run; its leftover suite instance was destroyed through the identity-checked teardown. Every result reported here comes from a complete run on the final tests.
+
+### 10.3 CI
+
+GitHub Actions workflow `release-gate` (ubuntu-24.04; runs the same `release-gate.sh` steps one by one, on the PostgreSQL server binaries the runner provides; the workflow file is unchanged).
+
+| Commit | Run | Event | Result |
+|---|---|---|---|
+| `3bfe50b` (final code, the commit under both local gates) | 50479372956 | push | **success**: job `gate`, all steps 1–16 success (11:02 → 11:41 UTC) |
+| `3bfe50b` | 50479378043 | pull_request | **success**: job `gate` (11:02 → 11:40 UTC) |
+| `b162624` (superseded) | 50478040883 / 50478046110 | push / pull_request | cancelled by the workflow's concurrency group when `3bfe50b` was pushed; not a failure |
+
+The documentation and evidence commit that adds this section starts a new run. Its result is reported in the PR #1 body and the phase report, not in this file, to avoid an endless doc-update loop. Local results (§10.1), the full local gates (§10.2) and CI are separate results; none of them stands in for another. Nothing was deployed: the manual `backend-image` workflow was not started.
 
 ## 11. Preservation proof
 
-⟨PRESERVATION⟩
+| Item | Proof |
+|---|---|
+| Schema | `git diff 559ee73 -- backend/prisma` is empty; no migration added; no DDL anywhere in the change. Test `P2B-G01` and `P2A-G01` compare schema metadata (columns, types, nullability, defaults, constraints, indexes, triggers, enums, sequences) before and after: equal |
+| Business data | `P2B-G01`: full-row SHA-256 fingerprints and counts of 28 business, identity and authority tables equal before and after all tests (`evidence/phase-2b/phase2b-results.json`, `preservation`) |
+| Temporarily removed authority rows (A02) | restored byte-identically (part of the fingerprints) |
+| Temporary test rows (D02 share, B05 orphan record) | inserted only in the disposable database, removed afterwards, verified absent; fingerprints equal |
+| Share rows | `P2A-D02-CROSS-TENANT-SHARE-LISTING`: every `report_shares` row equal before and after; the historical cross-tenant share row kept |
+| Audit | `P2B-C03`: the 13 pre-existing `platform_audit_logs` rows are byte-identical (SHA-256); 38 new rows, each matching one audited request: `PLATFORM_FINANCIAL_REVIEW_READ` 32 ALLOWED + 3 DENIED, `PLATFORM_FINANCE_REPORT_PREVIEW/RUN/EXPORT` 1 each; none for a refused or failed request |
+| Amounts and formats | Phase 1 tests 78 (10) pass unchanged; `P2A-B01` exact decimals in all engines |
+| Phase 2A evidence | `git diff 559ee73 -- docs/software2-improvements/evidence/phase-2a` and doc 106 empty |
+| Configuration | no change to `flags.ts`, environment files, deployment or CI files, `package.json` or lockfiles (`evidence/phase-2b/diff-check.txt`) |
 
 ## 12. Assumptions
 
@@ -261,7 +400,16 @@ Replacing it with the selected-tenant view (the safe engine, PD-1 = A) is a **fu
 
 ## 15. Evidence files (`evidence/phase-2b/`, `screenshots/phase-2b/`)
 
-⟨EVIDENCE⟩
+| File | Content |
+|---|---|
+| `evidence/phase-2b/phase2b-tests-result.txt` | regression run (151 tests) with every P2A/P2B test and title |
+| `evidence/phase-2b/phase2b-results.json` | test 80 evidence: access matrix, review counts and exact totals, audit accounting (no amounts in the audit), fingerprints before and after |
+| `evidence/phase-2b/phase2b-negative-controls-result.txt` | NC-139 … NC-156 and the re-run of NC-121 … NC-138 |
+| `evidence/phase-2b/phase2b-browser-result.txt`, `phase2b-browser-results.json` | browser suite, 12 scenarios |
+| `evidence/phase-2b/gate-pg18-summary.txt`, `gate-pg16-summary.txt` | release gate step exit codes, durations and versions |
+| `evidence/phase-2b/validation-result.txt` | static checks, tsc, builds, `saas:validate`, localization |
+| `evidence/phase-2b/diff-check.txt` | changed files vs `559ee73` and the protected-path checks |
+| `screenshots/phase-2b/p2b-*.png` (16) | fictional data: navigation (OPERATOR, SUPPORT), denied, platform view and rows, conflicts-only, tenant filter, page 2, Arabic desktop / 390 px / conflicts-only, revoked, audit failure (EN, AR), after sign-out, after tenant switch |
 
 ## 16. Prohibited actions not taken
 

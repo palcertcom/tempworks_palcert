@@ -1,0 +1,20 @@
+Phase 2B browser acceptance (backend/test/browser/phase2b-acceptance.mjs)
+Command: cd backend && NODE_PATH=$(npm root -g) node test/browser/run-acceptance.mjs <out> --phases=2b
+Real SPA (production build, VITE_API_URL=http://127.0.0.1:39125/api/v1) against the production-mode API on a fresh disposable
+loopback PostgreSQL fixture; Chromium (pre-installed Playwright); synthetic fictional data; exit 0.
+Result: 12 PASS, 0 FAIL
+
+PASS P2BBR-01-NAVIGATION — the Financial Review entry is shown to the OPERATOR and SUPER administrators with finance:read and hidden from SUPPORT, OPERATOR without finance:read, tenant System Admin, Finance and partner-agency HR ({"CREATOR":true,"SUPER":true,"SUPPORT":false,"PA_REC":false,"SYSADMIN":false,"FIN":false,"AGHR":false})
+PASS P2BBR-02-DIRECT-ACCESS-DENIED — typing the URL shows the localized denied state with no rows and no successful review response; the API refuses the same users (403) ({"SUPPORT":{"denied":1,"rows":0,"ok200":0,"http":403},"PA_REC":{"denied":1,"rows":0,"ok200":0,"http":403},"SYSADMIN":{"denied":1,"rows":0,"ok200":0,"http":403},"FIN":{"denied":1,"rows":0,"ok200":0,"http":403}})
+PASS P2BBR-03-PLATFORM-VIEW — the page is labelled platform-wide and read-only, shows the scope, the class counts (52 + seed matching, 2 inferred, 14 conflict, 0 unresolved), per-currency totals with a separate conflict group, and a first page of 25 rows; no edit, export or delete control ({"badge":"Platform-wide · read-only","counts":{"MATCHING":54,"INFERRED":2,"CONFLICT":14,"UNRESOLVED":0},"totals":6,"conflictTotals":3,"rows":25})
+PASS P2BBR-03b-READ-ONLY — no export, edit, delete, save or download control on the page ({"mutatingButtons":0})
+PASS P2BBR-04-CONFLICTS-ONLY — the conflicts-only view lists exactly the 14 conflict records (all marked conflict), its attributed totals are zero, and the reset control returns to all 25-row pages ({"rows":14,"back":25})
+PASS P2BBR-05-TENANT-FILTER — the tenant filter explains its semantics; Oakmoor shows its 2 inferred records and the 14 conflicts (stored Redwater, derived Oakmoor), no matching record, and the scope names the tenant ({"note":1,"rows":16,"counts":{"INFERRED":2,"CONFLICT":14,"MATCHING":0}})
+PASS P2BBR-06-PAGING — next shows a disjoint second page of 25, previous returns the identical first page; the pager states page and total ({"p1":25,"p2":25,"summary":"Page 2 of 3 · 70 records\nPrevious\nNext"})
+PASS P2BBR-07-ARABIC-RTL — Arabic renders RTL (desktop and 390 px) with an Arabic title and navigation entry; amounts stay LTR; all six locales carry the page, navigation and error texts ({"dir":"rtl","mdir":"rtl","title":true,"amountDirs":["ltr"],"locales":{"en":true,"ar":true,"de":true,"sk":true,"ru":true,"tr":true}})
+PASS P2BBR-08-REVOCATION — after finance:read is removed from the role, the next page request is refused and the page drops every row and shows the denied state ({"before":25,"after":0,"denied":1})
+PASS P2BBR-09-AUDIT-FAILURE — when the audit entry cannot be recorded the API answers 503 and the page shows the localized error (English and Arabic) with no rows, counts or amounts ({"en":{"message":true,"rows":0,"statuses":[503],"noAmounts":true},"ar":{"message":true,"rows":0,"statuses":[503],"noAmounts":true}})
+PASS P2BBR-10-SIGN-OUT — after sign-out and sign-in as another user (Finance, no platform authority) in the same browser, the page is denied with no rows; no review data is kept in browser storage ({"before":25,"loggedOut":true,"after":0,"denied":1})
+PASS P2BBR-11-TENANT-SWITCH — switching the selected tenant re-evaluates finance:read with the role of the new tenant: without it the entry disappears and the page is denied with no rows; with it the data is fetched afresh ({"before":25,"switched":true,"oRoleHasFinance":true,"after":25,"denied":0,"navShown":true})
+
+12 / 12 PASS
