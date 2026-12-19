@@ -1383,6 +1383,14 @@ export const CONTROLS = [
     files: ['80-phase2b-platform-financial-review.test.mjs'],
     expect: ['P2B-D01-TENANT-OVERRIDE-VALIDATED'],
   },
+  {
+    id: 'NC-156', priority: 'Phase 2B: guessed owner',
+    gate: 'a record whose owner cannot be determined is UNRESOLVED, never guessed or attributed',
+    mutation: 'an undeterminable owner is classified MATCHING',
+    edits: [{ file: 'finance/platform-financial-review.service.js', find: `WHEN b."owner" IS NULL THEN 'UNRESOLVED'`, replace: `WHEN b."owner" IS NULL THEN 'MATCHING'` }],
+    files: ['80-phase2b-platform-financial-review.test.mjs'],
+    expect: ['P2B-B05-UNRESOLVED-NEVER-GUESSED'],
+  },
 ];
 
 const summarize = (res) => {

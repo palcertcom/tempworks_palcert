@@ -947,6 +947,7 @@ export const MANIFEST = Object.freeze([
   { id: 'P2B-B02-CONFLICTS-ONLY', file: '80-phase2b-platform-financial-review.test.mjs', kind: 'security' },
   { id: 'P2B-B03-TENANT-FILTER-AND-EXACT-TOTALS', file: '80-phase2b-platform-financial-review.test.mjs', kind: 'security' },
   { id: 'P2B-B04-PAGING-STABLE', file: '80-phase2b-platform-financial-review.test.mjs', kind: 'security' },
+  { id: 'P2B-B05-UNRESOLVED-NEVER-GUESSED', file: '80-phase2b-platform-financial-review.test.mjs', kind: 'security' },
   { id: 'P2B-C01-AUDIT-FAIL-CLOSED-REVIEW', file: '80-phase2b-platform-financial-review.test.mjs', kind: 'security' },
   { id: 'P2B-C02-UNSCOPED-PLATFORM-FINANCE-REPORT-AUDITED', file: '80-phase2b-platform-financial-review.test.mjs', kind: 'security' },
   { id: 'P2B-C03-AUDIT-ACCOUNTING', file: '80-phase2b-platform-financial-review.test.mjs', kind: 'security' },

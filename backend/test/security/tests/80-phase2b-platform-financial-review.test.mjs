@@ -458,6 +458,42 @@ secTest('P2B-B04-PAGING-STABLE', { area: 'finance', sec: ['PHASE2B-5', 'AGG-PAGI
   violation('BACK_TO_ALL', payloadOf(back).scope.kind === 'platform' && payloadOf(back).counts.total === 68 + BG().length, 'no way back to all records');
 });
 
+secTest('P2B-B05-UNRESOLVED-NEVER-GUESSED', { area: 'finance', sec: ['PHASE2A-PD-1', 'PHASE2B-5', 'REV-045'], title: 'a record whose owner cannot be determined (parent missing) is UNRESOLVED: shown with its stored tenant and no derived tenant, never attributed, totalled only in the unresolved group, listed under the tenant filter of its stored tenant and by the UNRESOLVED class filter; the (temporary, disposable) record is removed afterwards' }, async (ctx) => {
+  // A fictional orphan: a copy of a synthetic conflict record (stored R) whose
+  // EMPLOYEE parent does not exist. financial_records.entityId has no FK.
+  const tpl = M.fin.find((f) => f.cat === 'conflict');
+  const id = '00000000-0000-4000-8000-00000000b205';
+  await q(`INSERT INTO financial_records SELECT * FROM jsonb_populate_record(NULL::financial_records,
+      (SELECT to_jsonb(f) || jsonb_build_object('id', $1::text, 'entityId', '00000000-0000-4000-8000-0000000b2050'::text, 'payrollReference', 'P2B-UNRESOLVED-01'::text, 'batchId', NULL)
+         FROM financial_records f WHERE f.id = $2))`, [id, tpl.id]);
+  try {
+    const exp = modelTotals([{ ...tpl }]);
+    const u = await review('CREATOR', { classification: 'UNRESOLVED', pageSize: 100 });
+    expectAudit('CREATOR', 'PLATFORM_FINANCIAL_REVIEW_READ', 'ALLOWED');
+    need(ok2(u), `HTTP ${u.status}`);
+    const b = payloadOf(u);
+    const row = b.rows.find((x) => x.id === id);
+    violation('CLASSIFIED_UNRESOLVED', b.counts.UNRESOLVED === 1 + bgCount('UNRESOLVED') && row?.classification === 'UNRESOLVED', `UNRESOLVED ${b.counts.UNRESOLVED}, row ${row?.classification}`);
+    violation('NOT_GUESSED', row?.storedTenantId === M.T.R && row?.derivedTenantId === null && row?.attributedTenantId === null && row?.parentState === null,
+      `stored ${row?.storedTenantId === M.T.R}, derived ${row?.derivedTenantId}, attributed ${row?.attributedTenantId}, parent ${row?.parentState}`);
+    const t = await review('CREATOR', { tenantId: M.T.R, pageSize: 5 });
+    expectAudit('CREATOR', 'PLATFORM_FINANCIAL_REVIEW_READ', 'ALLOWED', M.T.R);
+    const bt = payloadOf(t);
+    violation('UNDER_STORED_TENANT', ok2(t) && bt.counts.total === 67 && bt.counts.UNRESOLVED === 1 && bt.counts.MATCHING === 52 && bt.counts.CONFLICT === 14, `tenant R counts ${JSON.stringify(bt?.counts)}`);
+    const attrR = modelTotals(M.fin.filter((f) => !f.deleted && f.cat !== 'conflict' && f.cat !== 'via-parent-other-tenant'));
+    const okBuckets = bt.totals.every((x) => bucketMatches(x.unresolved, exp[x.currency]) && bucketMatches(x.attributed, attrR[x.currency]));
+    violation('UNRESOLVED_TOTALS_SEPARATE', okBuckets, `tenant R totals ${JSON.stringify(bt.totals)}`);
+    violation('NOT_IN_ATTRIBUTION', bt.byTenant.every((x) => x.tenantId === M.T.R) && Object.keys(attrR).every((cur) => {
+      const x = bt.byTenant.find((y) => y.currency === cur); return x && x.count === attrR[cur].count;
+    }), `byTenant ${JSON.stringify(bt.byTenant)}`);
+    ctx.note(`orphan record UNRESOLVED; tenant R ${JSON.stringify(bt.counts)}`);
+  } finally {
+    await q(`DELETE FROM financial_records WHERE id = $1 AND "payrollReference" = 'P2B-UNRESOLVED-01'`, [id]);
+  }
+  const gone = await one(`SELECT count(*)::int n FROM financial_records WHERE id = $1`, [id]);
+  need(gone.n === 0, 'temporary orphan record not removed');
+});
+
 // ═══ Group C — audit ═══════════════════════════════════════════════════════
 secTest('P2B-C01-AUDIT-FAIL-CLOSED-REVIEW', { area: 'finance', sec: ['PHASE2B-5', 'PHASE2B-3.4'], title: 'when the audit entry cannot be recorded the review fails closed: 503 FINANCE.PLATFORM_AUDIT_UNAVAILABLE, no rows, counts, totals or tenant data in the response' }, async () => {
   const r = await withAuditFailure(() => review('CREATOR', { pageSize: 100 }, { app5xxCode: AUDIT_CODE }));
