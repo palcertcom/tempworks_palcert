@@ -628,3 +628,7 @@ CI on the original AO-1A head `6cf2ef6` (runs 49805739510 `pull_request`, 498057
 ### 2026-12-19 · Phase 2C development checkpoint
 
 [108 — report compatibility and cutover readiness](108-PHASE-2C-REPORT-COMPATIBILITY-AND-CUTOVER-READINESS.md) records the inactive grouped composer, exact monetary checks, review denial handling, isolated verification and scale findings. Operational HOLD. The existing authenticated default route remains unchanged. See [evidence](evidence/phase-2c/) for the measured scope and open checks. No migration, activation, merge or release.
+
+### 2026-12-19 · Phase 2C financial review and regression verification
+
+[109](109-PHASE-2C-FINANCIAL-REVIEW-VERIFICATION.md) records the shared financial review query. All 33 paired service responses matched. At 100,000 fictional records the first-page median was 425 ms across 20 paired samples. Both PostgreSQL versions passed the 953-case Profile A with three existing observations and 98/98 Profile B. All 47 distinct server controls and the separate delayed-response browser control detected the intended regression. [Evidence](evidence/phase-2c-r2/). Operational HOLD. No switch, database changes, merge or deployment.

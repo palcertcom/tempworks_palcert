@@ -1,0 +1,309 @@
+{
+  "baseline": "ed2f522",
+  "environment": {
+    "node": "v22.24.0",
+    "pg": "18.3 (Debian 18.3-1.pgdg13+1)",
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "memory": 10451402752,
+    "concurrency": 1,
+    "warmup": 1,
+    "seed": "p2c-ordinal-v1"
+  },
+  "scope": "Same synthetic population of 100000 plus 36 seed records. One untimed warmup pair per case, then alternate service order. Deep equality of complete responses. Shared compute under concurrent test load.",
+  "summary": [
+    {
+      "label": "review-all",
+      "trials": 20,
+      "before": 19823.71,
+      "after": 425.065,
+      "savingPct": 97.86
+    },
+    {
+      "label": "review-conflicts",
+      "trials": 5,
+      "before": 16521.4,
+      "after": 315.53,
+      "savingPct": 98.09
+    },
+    {
+      "label": "review-tenant",
+      "trials": 5,
+      "before": 17465.94,
+      "after": 422.92,
+      "savingPct": 97.58
+    },
+    {
+      "label": "review-deep",
+      "trials": 3,
+      "before": 25379.94,
+      "after": 434.79,
+      "savingPct": 98.29
+    }
+  ],
+  "pairs": [
+    {
+      "label": "review-all",
+      "pair": 1,
+      "beforeMs": 32102.78,
+      "afterMs": 545.07,
+      "returned": 25,
+      "equal": true
+    },
+    {
+      "label": "review-all",
+      "pair": 2,
+      "beforeMs": 24545.55,
+      "afterMs": 879.01,
+      "returned": 25,
+      "equal": true
+    },
+    {
+      "label": "review-all",
+      "pair": 3,
+      "beforeMs": 19521.16,
+      "afterMs": 533.92,
+      "returned": 25,
+      "equal": true
+    },
+    {
+      "label": "review-all",
+      "pair": 4,
+      "beforeMs": 19666.67,
+      "afterMs": 355.39,
+      "returned": 25,
+      "equal": true
+    },
+    {
+      "label": "review-all",
+      "pair": 5,
+      "beforeMs": 20313.25,
+      "afterMs": 359.58,
+      "returned": 25,
+      "equal": true
+    },
+    {
+      "label": "review-all",
+      "pair": 6,
+      "beforeMs": 21318.29,
+      "afterMs": 411.73,
+      "returned": 25,
+      "equal": true
+    },
+    {
+      "label": "review-all",
+      "pair": 7,
+      "beforeMs": 19535.5,
+      "afterMs": 356.52,
+      "returned": 25,
+      "equal": true
+    },
+    {
+      "label": "review-all",
+      "pair": 8,
+      "beforeMs": 20211.38,
+      "afterMs": 498.57,
+      "returned": 25,
+      "equal": true
+    },
+    {
+      "label": "review-all",
+      "pair": 9,
+      "beforeMs": 20121.6,
+      "afterMs": 424.43,
+      "returned": 25,
+      "equal": true
+    },
+    {
+      "label": "review-all",
+      "pair": 10,
+      "beforeMs": 19692.83,
+      "afterMs": 396.85,
+      "returned": 25,
+      "equal": true
+    },
+    {
+      "label": "review-all",
+      "pair": 11,
+      "beforeMs": 20923.67,
+      "afterMs": 519.26,
+      "returned": 25,
+      "equal": true
+    },
+    {
+      "label": "review-all",
+      "pair": 12,
+      "beforeMs": 18909.72,
+      "afterMs": 417,
+      "returned": 25,
+      "equal": true
+    },
+    {
+      "label": "review-all",
+      "pair": 13,
+      "beforeMs": 18032.15,
+      "afterMs": 372.67,
+      "returned": 25,
+      "equal": true
+    },
+    {
+      "label": "review-all",
+      "pair": 14,
+      "beforeMs": 18028.18,
+      "afterMs": 397.43,
+      "returned": 25,
+      "equal": true
+    },
+    {
+      "label": "review-all",
+      "pair": 15,
+      "beforeMs": 17648.42,
+      "afterMs": 393.9,
+      "returned": 25,
+      "equal": true
+    },
+    {
+      "label": "review-all",
+      "pair": 16,
+      "beforeMs": 18566.01,
+      "afterMs": 584.92,
+      "returned": 25,
+      "equal": true
+    },
+    {
+      "label": "review-all",
+      "pair": 17,
+      "beforeMs": 19954.59,
+      "afterMs": 582.85,
+      "returned": 25,
+      "equal": true
+    },
+    {
+      "label": "review-all",
+      "pair": 18,
+      "beforeMs": 21079.38,
+      "afterMs": 429.34,
+      "returned": 25,
+      "equal": true
+    },
+    {
+      "label": "review-all",
+      "pair": 19,
+      "beforeMs": 20110.23,
+      "afterMs": 425.7,
+      "returned": 25,
+      "equal": true
+    },
+    {
+      "label": "review-all",
+      "pair": 20,
+      "beforeMs": 19449.18,
+      "afterMs": 471.03,
+      "returned": 25,
+      "equal": true
+    },
+    {
+      "label": "review-conflicts",
+      "pair": 1,
+      "beforeMs": 16346.24,
+      "afterMs": 552.09,
+      "returned": 25,
+      "equal": true
+    },
+    {
+      "label": "review-conflicts",
+      "pair": 2,
+      "beforeMs": 19440.71,
+      "afterMs": 983.96,
+      "returned": 25,
+      "equal": true
+    },
+    {
+      "label": "review-conflicts",
+      "pair": 3,
+      "beforeMs": 16521.4,
+      "afterMs": 315.53,
+      "returned": 25,
+      "equal": true
+    },
+    {
+      "label": "review-conflicts",
+      "pair": 4,
+      "beforeMs": 14855.97,
+      "afterMs": 222.74,
+      "returned": 25,
+      "equal": true
+    },
+    {
+      "label": "review-conflicts",
+      "pair": 5,
+      "beforeMs": 18392.96,
+      "afterMs": 306.65,
+      "returned": 25,
+      "equal": true
+    },
+    {
+      "label": "review-tenant",
+      "pair": 1,
+      "beforeMs": 17465.94,
+      "afterMs": 839.75,
+      "returned": 25,
+      "equal": true
+    },
+    {
+      "label": "review-tenant",
+      "pair": 2,
+      "beforeMs": 16615.47,
+      "afterMs": 395.26,
+      "returned": 25,
+      "equal": true
+    },
+    {
+      "label": "review-tenant",
+      "pair": 3,
+      "beforeMs": 17505.76,
+      "afterMs": 431.14,
+      "returned": 25,
+      "equal": true
+    },
+    {
+      "label": "review-tenant",
+      "pair": 4,
+      "beforeMs": 16789.01,
+      "afterMs": 377.77,
+      "returned": 25,
+      "equal": true
+    },
+    {
+      "label": "review-tenant",
+      "pair": 5,
+      "beforeMs": 17548.79,
+      "afterMs": 422.92,
+      "returned": 25,
+      "equal": true
+    },
+    {
+      "label": "review-deep",
+      "pair": 1,
+      "beforeMs": 26646.52,
+      "afterMs": 434.79,
+      "returned": 2,
+      "equal": true
+    },
+    {
+      "label": "review-deep",
+      "pair": 2,
+      "beforeMs": 25295.34,
+      "afterMs": 507.86,
+      "returned": 2,
+      "equal": true
+    },
+    {
+      "label": "review-deep",
+      "pair": 3,
+      "beforeMs": 25379.94,
+      "afterMs": 426.59,
+      "returned": 2,
+      "equal": true
+    }
+  ]
+}

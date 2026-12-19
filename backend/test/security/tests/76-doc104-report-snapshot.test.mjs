@@ -85,8 +85,10 @@ async function run(report, { safe, between } = {}) {
       if (between && !fired) { fired = true; await between(); }
     },
   });
-  const svc = new M.ReportsService(client, FLAGS(!!safe));
-  const exec = () => svc.executeReport(report, { page: 1, limit: 100 }, CALLER);
+  const direct = safe && (report === GROUPED || report === AGG_ONLY);
+  const svc = new M.ReportsService(client, FLAGS(!!safe && !direct));
+  const exec = () => direct ? svc.executeReportTenantSafe(report, { page: 1, limit: 100 }, CALLER)
+    : svc.executeReport(report, { page: 1, limit: 100 }, CALLER);
   let out, err;
   try { out = safe ? await M.withRequestContext({ requestId: 'rps104s', tenant: TENANT_A() }, exec) : await exec(); } catch (e) { err = e; }
   return { out, err, calls, probes, fired };
@@ -110,6 +112,8 @@ secTest('D104-RPD8-ONE-SNAPSHOT-01', { area: 'reports', sec: ['DOC104-RP-D8'], t
     ['legacy aggregate-only', AGG_ONLY, false, 1],
     ['legacy attendance (orphan summary)', ATTENDANCE, false, 3],
     ['safe plain', PLAIN, true, 2],
+    ['direct grouped', GROUPED, true, 2],
+    ['direct aggregate-only', AGG_ONLY, true, 2],
     ['safe attendance (orphan summary)', ATTENDANCE, true, 3],
   ];
   for (const [what, report, safe, nQueries] of cases) {
@@ -139,6 +143,8 @@ secTest('D104-RPD8-WRITE-BETWEEN-STATEMENTS-01', { area: 'reports', sec: ['DOC10
     ['legacy plain, insert', PLAIN, false, insertOne, 'rows'],
     ['legacy plain, soft delete', PLAIN, false, softDeleteOne, 'rows'],
     ['legacy grouped, insert (a new group)', GROUPED, false, insertOne, 'groups'],
+    ['direct grouped, insert', GROUPED, true, insertOne, 'groups'],
+    ['direct grouped, soft delete', GROUPED, true, softDeleteOne, 'groups'],
     ['safe plain, insert', PLAIN, true, insertOne, 'rows'],
     ['safe plain, soft delete', PLAIN, true, softDeleteOne, 'rows'],
   ];

@@ -1,0 +1,620 @@
+{
+  "baseline": "ed2f52202857da9ea017a8e724d8533bb5f9d53a",
+  "environment": {
+    "node": "v22.24.0",
+    "pg": "18.3 (Debian 18.3-1.pgdg13+1)",
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "memory": 10451402752,
+    "concurrency": 1,
+    "warmup": 1,
+    "seed": "p2c-ordinal-v1"
+  },
+  "unit": "service call in ms including audit, excluding HTTP and rendering",
+  "notes": [
+    "Shared worker with competing jobs, no production data. Repeated fictional parent identities.",
+    "Before used the original review-only cases. Per-tenant report benchmarks omitted from baseline rerun.",
+    "Sample sizes differ. Before p95 is the maximum. Three-reader times measure the batch. visible is the R report population, not the review population."
+  ],
+  "comparison": [
+    {
+      "size": 68,
+      "name": "review-all",
+      "medianBeforeMs": 52.09,
+      "medianAfterMs": 7.95,
+      "p95AfterMs": 10.72,
+      "beforeSamples": 5,
+      "afterSamples": 20,
+      "reductionPct": 84.74
+    },
+    {
+      "size": 68,
+      "name": "review-conflicts",
+      "medianBeforeMs": 60.98,
+      "medianAfterMs": 7.21,
+      "p95AfterMs": 10.46,
+      "beforeSamples": 5,
+      "afterSamples": 20,
+      "reductionPct": 88.18
+    },
+    {
+      "size": 68,
+      "name": "review-tenant",
+      "medianBeforeMs": 45.67,
+      "medianAfterMs": 6.52,
+      "p95AfterMs": 8.71,
+      "beforeSamples": 5,
+      "afterSamples": 20,
+      "reductionPct": 85.72
+    },
+    {
+      "size": 10000,
+      "name": "review-all",
+      "medianBeforeMs": 774.62,
+      "medianAfterMs": 40.5,
+      "p95AfterMs": 48.61,
+      "beforeSamples": 5,
+      "afterSamples": 20,
+      "reductionPct": 94.77
+    },
+    {
+      "size": 10000,
+      "name": "review-conflicts",
+      "medianBeforeMs": 560.31,
+      "medianAfterMs": 33.1,
+      "p95AfterMs": 40.2,
+      "beforeSamples": 5,
+      "afterSamples": 20,
+      "reductionPct": 94.09
+    },
+    {
+      "size": 10000,
+      "name": "review-tenant",
+      "medianBeforeMs": 784.25,
+      "medianAfterMs": 41.52,
+      "p95AfterMs": 148.28,
+      "beforeSamples": 5,
+      "afterSamples": 20,
+      "reductionPct": 94.71
+    },
+    {
+      "size": 100000,
+      "name": "review-all",
+      "medianBeforeMs": 7295.54,
+      "medianAfterMs": 412.54,
+      "p95AfterMs": 538.11,
+      "beforeSamples": 3,
+      "afterSamples": 20,
+      "reductionPct": 94.35
+    },
+    {
+      "size": 100000,
+      "name": "review-conflicts",
+      "medianBeforeMs": 13164.18,
+      "medianAfterMs": 277.15,
+      "p95AfterMs": 480.25,
+      "beforeSamples": 3,
+      "afterSamples": 20,
+      "reductionPct": 97.89
+    },
+    {
+      "size": 100000,
+      "name": "review-tenant",
+      "medianBeforeMs": 14770.19,
+      "medianAfterMs": 384.37,
+      "p95AfterMs": 644.85,
+      "beforeSamples": 3,
+      "afterSamples": 20,
+      "reductionPct": 97.4
+    }
+  ],
+  "before": [
+    {
+      "size": 68,
+      "label": "review-all",
+      "n": 5,
+      "medianMs": 52.09,
+      "p95Ms": 68.09,
+      "rows": 25,
+      "visible": 52,
+      "rssMiB": 274,
+      "errors": 0
+    },
+    {
+      "size": 68,
+      "label": "review-conflicts",
+      "n": 5,
+      "medianMs": 60.98,
+      "p95Ms": 68.07,
+      "rows": 14,
+      "visible": 52,
+      "rssMiB": 228,
+      "errors": 0
+    },
+    {
+      "size": 68,
+      "label": "review-tenant",
+      "n": 5,
+      "medianMs": 45.67,
+      "p95Ms": 48.93,
+      "rows": 25,
+      "visible": 52,
+      "rssMiB": 228,
+      "errors": 0
+    },
+    {
+      "size": 10000,
+      "label": "review-all",
+      "n": 5,
+      "medianMs": 774.62,
+      "p95Ms": 943.08,
+      "rows": 25,
+      "visible": 7648,
+      "rssMiB": 233,
+      "errors": 0
+    },
+    {
+      "size": 10000,
+      "label": "review-conflicts",
+      "n": 5,
+      "medianMs": 560.31,
+      "p95Ms": 611.42,
+      "rows": 25,
+      "visible": 7648,
+      "rssMiB": 233,
+      "errors": 0
+    },
+    {
+      "size": 10000,
+      "label": "review-tenant",
+      "n": 5,
+      "medianMs": 784.25,
+      "p95Ms": 937.93,
+      "rows": 25,
+      "visible": 7648,
+      "rssMiB": 233,
+      "errors": 0
+    },
+    {
+      "size": 100000,
+      "label": "review-all",
+      "n": 3,
+      "medianMs": 7295.54,
+      "p95Ms": 7862.97,
+      "rows": 25,
+      "visible": 76480,
+      "rssMiB": 237,
+      "errors": 0
+    },
+    {
+      "size": 100000,
+      "label": "review-conflicts",
+      "n": 3,
+      "medianMs": 13164.18,
+      "p95Ms": 13411.4,
+      "rows": 25,
+      "visible": 76480,
+      "rssMiB": 203,
+      "errors": 0
+    },
+    {
+      "size": 100000,
+      "label": "review-tenant",
+      "n": 3,
+      "medianMs": 14770.19,
+      "p95Ms": 15090.51,
+      "rows": 25,
+      "visible": 76480,
+      "rssMiB": 204,
+      "errors": 0
+    }
+  ],
+  "after": [
+    {
+      "size": 68,
+      "label": "default-first",
+      "n": 20,
+      "medianMs": 7.06,
+      "p95Ms": 14.1,
+      "rows": 25,
+      "visible": 52,
+      "rssMiB": 236,
+      "errors": 0
+    },
+    {
+      "size": 68,
+      "label": "direct-first",
+      "n": 20,
+      "medianMs": 16.04,
+      "p95Ms": 24.85,
+      "rows": 25,
+      "visible": 52,
+      "rssMiB": 230,
+      "errors": 0
+    },
+    {
+      "size": 68,
+      "label": "default-deep",
+      "n": 20,
+      "medianMs": 6.3,
+      "p95Ms": 15,
+      "rows": 2,
+      "visible": 52,
+      "rssMiB": 234,
+      "errors": 0
+    },
+    {
+      "size": 68,
+      "label": "direct-deep",
+      "n": 20,
+      "medianMs": 12.25,
+      "p95Ms": 21.39,
+      "rows": 2,
+      "visible": 52,
+      "rssMiB": 234,
+      "errors": 0
+    },
+    {
+      "size": 68,
+      "label": "default-group",
+      "n": 20,
+      "medianMs": 8.53,
+      "p95Ms": 15.11,
+      "rows": 3,
+      "visible": 52,
+      "rssMiB": 235,
+      "errors": 0
+    },
+    {
+      "size": 68,
+      "label": "direct-group",
+      "n": 20,
+      "medianMs": 12.44,
+      "p95Ms": 17.37,
+      "rows": 3,
+      "visible": 52,
+      "rssMiB": 238,
+      "errors": 0
+    },
+    {
+      "size": 68,
+      "label": "default-EUR",
+      "n": 20,
+      "medianMs": 3.54,
+      "p95Ms": 6.41,
+      "rows": 1,
+      "visible": 52,
+      "rssMiB": 238,
+      "errors": 0
+    },
+    {
+      "size": 68,
+      "label": "direct-EUR",
+      "n": 20,
+      "medianMs": 12.68,
+      "p95Ms": 17.41,
+      "rows": 1,
+      "visible": 52,
+      "rssMiB": 238,
+      "errors": 0
+    },
+    {
+      "size": 68,
+      "label": "review-all",
+      "n": 20,
+      "medianMs": 7.95,
+      "p95Ms": 10.72,
+      "rows": 25,
+      "visible": 52,
+      "rssMiB": 240,
+      "errors": 0
+    },
+    {
+      "size": 68,
+      "label": "review-conflicts",
+      "n": 20,
+      "medianMs": 7.21,
+      "p95Ms": 10.46,
+      "rows": 14,
+      "visible": 52,
+      "rssMiB": 242,
+      "errors": 0
+    },
+    {
+      "size": 68,
+      "label": "review-tenant",
+      "n": 20,
+      "medianMs": 6.52,
+      "p95Ms": 8.71,
+      "rows": 25,
+      "visible": 52,
+      "rssMiB": 242,
+      "errors": 0
+    },
+    {
+      "size": 68,
+      "label": "review-deep",
+      "n": 20,
+      "medianMs": 6.58,
+      "p95Ms": 10.46,
+      "rows": 20,
+      "visible": 52,
+      "rssMiB": 244,
+      "errors": 0
+    },
+    {
+      "size": 10000,
+      "label": "default-first",
+      "n": 20,
+      "medianMs": 122.21,
+      "p95Ms": 150,
+      "rows": 25,
+      "visible": 7648,
+      "rssMiB": 249,
+      "errors": 0
+    },
+    {
+      "size": 10000,
+      "label": "direct-first",
+      "n": 20,
+      "medianMs": 137.5,
+      "p95Ms": 218.09,
+      "rows": 25,
+      "visible": 7648,
+      "rssMiB": 249,
+      "errors": 0
+    },
+    {
+      "size": 10000,
+      "label": "default-deep",
+      "n": 20,
+      "medianMs": 106.91,
+      "p95Ms": 147.71,
+      "rows": 23,
+      "visible": 7648,
+      "rssMiB": 250,
+      "errors": 0
+    },
+    {
+      "size": 10000,
+      "label": "direct-deep",
+      "n": 20,
+      "medianMs": 112.15,
+      "p95Ms": 142.46,
+      "rows": 23,
+      "visible": 7648,
+      "rssMiB": 250,
+      "errors": 0
+    },
+    {
+      "size": 10000,
+      "label": "default-group",
+      "n": 20,
+      "medianMs": 103.03,
+      "p95Ms": 169.66,
+      "rows": 3,
+      "visible": 7648,
+      "rssMiB": 252,
+      "errors": 0
+    },
+    {
+      "size": 10000,
+      "label": "direct-group",
+      "n": 20,
+      "medianMs": 131.59,
+      "p95Ms": 150.74,
+      "rows": 3,
+      "visible": 7648,
+      "rssMiB": 252,
+      "errors": 0
+    },
+    {
+      "size": 10000,
+      "label": "default-EUR",
+      "n": 20,
+      "medianMs": 20.06,
+      "p95Ms": 24.6,
+      "rows": 1,
+      "visible": 7648,
+      "rssMiB": 254,
+      "errors": 0
+    },
+    {
+      "size": 10000,
+      "label": "direct-EUR",
+      "n": 20,
+      "medianMs": 39.6,
+      "p95Ms": 47.29,
+      "rows": 1,
+      "visible": 7648,
+      "rssMiB": 254,
+      "errors": 0
+    },
+    {
+      "size": 10000,
+      "label": "review-all",
+      "n": 20,
+      "medianMs": 40.5,
+      "p95Ms": 48.61,
+      "rows": 25,
+      "visible": 7648,
+      "rssMiB": 254,
+      "errors": 0
+    },
+    {
+      "size": 10000,
+      "label": "review-conflicts",
+      "n": 20,
+      "medianMs": 33.1,
+      "p95Ms": 40.2,
+      "rows": 25,
+      "visible": 7648,
+      "rssMiB": 254,
+      "errors": 0
+    },
+    {
+      "size": 10000,
+      "label": "review-tenant",
+      "n": 20,
+      "medianMs": 41.52,
+      "p95Ms": 148.28,
+      "rows": 25,
+      "visible": 7648,
+      "rssMiB": 254,
+      "errors": 0
+    },
+    {
+      "size": 10000,
+      "label": "review-deep",
+      "n": 20,
+      "medianMs": 42.23,
+      "p95Ms": 55.69,
+      "rows": 2,
+      "visible": 7648,
+      "rssMiB": 254,
+      "errors": 0
+    },
+    {
+      "size": 100000,
+      "label": "default-first",
+      "n": 3,
+      "medianMs": 915.43,
+      "p95Ms": 1074.07,
+      "rows": 25,
+      "visible": 76480,
+      "rssMiB": 256,
+      "errors": 0
+    },
+    {
+      "size": 100000,
+      "label": "direct-first",
+      "n": 3,
+      "medianMs": 915.81,
+      "p95Ms": 1114.09,
+      "rows": 25,
+      "visible": 76480,
+      "rssMiB": 256,
+      "errors": 0
+    },
+    {
+      "size": 100000,
+      "label": "default-deep",
+      "n": 3,
+      "medianMs": 937.03,
+      "p95Ms": 976,
+      "rows": 5,
+      "visible": 76480,
+      "rssMiB": 256,
+      "errors": 0
+    },
+    {
+      "size": 100000,
+      "label": "direct-deep",
+      "n": 3,
+      "medianMs": 1016.39,
+      "p95Ms": 1045.12,
+      "rows": 5,
+      "visible": 76480,
+      "rssMiB": 256,
+      "errors": 0
+    },
+    {
+      "size": 100000,
+      "label": "default-group",
+      "n": 3,
+      "medianMs": 1115.7,
+      "p95Ms": 1155.1,
+      "rows": 3,
+      "visible": 76480,
+      "rssMiB": 256,
+      "errors": 0
+    },
+    {
+      "size": 100000,
+      "label": "direct-group",
+      "n": 3,
+      "medianMs": 1177.03,
+      "p95Ms": 1183.51,
+      "rows": 3,
+      "visible": 76480,
+      "rssMiB": 256,
+      "errors": 0
+    },
+    {
+      "size": 100000,
+      "label": "default-EUR",
+      "n": 3,
+      "medianMs": 489.37,
+      "p95Ms": 508.11,
+      "rows": 1,
+      "visible": 76480,
+      "rssMiB": 256,
+      "errors": 0
+    },
+    {
+      "size": 100000,
+      "label": "direct-EUR",
+      "n": 3,
+      "medianMs": 631.96,
+      "p95Ms": 643.8,
+      "rows": 1,
+      "visible": 76480,
+      "rssMiB": 256,
+      "errors": 0
+    },
+    {
+      "size": 100000,
+      "label": "review-all",
+      "n": 20,
+      "medianMs": 412.54,
+      "p95Ms": 538.11,
+      "rows": 25,
+      "visible": 76480,
+      "rssMiB": 256,
+      "errors": 0
+    },
+    {
+      "size": 100000,
+      "label": "review-conflicts",
+      "n": 20,
+      "medianMs": 277.15,
+      "p95Ms": 480.25,
+      "rows": 25,
+      "visible": 76480,
+      "rssMiB": 256,
+      "errors": 0
+    },
+    {
+      "size": 100000,
+      "label": "review-tenant",
+      "n": 20,
+      "medianMs": 384.37,
+      "p95Ms": 644.85,
+      "rows": 25,
+      "visible": 76480,
+      "rssMiB": 209,
+      "errors": 0
+    },
+    {
+      "size": 100000,
+      "label": "parallel-3-tenant",
+      "n": 5,
+      "medianMs": 554.29,
+      "p95Ms": 946.22,
+      "rows": 25,
+      "visible": 76480,
+      "rssMiB": 214,
+      "errors": 0
+    },
+    {
+      "size": 100000,
+      "label": "review-deep",
+      "n": 20,
+      "medianMs": 526.6,
+      "p95Ms": 772.61,
+      "rows": 2,
+      "visible": 76480,
+      "rssMiB": 215,
+      "errors": 0
+    }
+  ]
+}

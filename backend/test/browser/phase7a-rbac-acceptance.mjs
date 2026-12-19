@@ -125,7 +125,13 @@ const settle = (page, ms = 1500) => page.waitForLoadState('networkidle').catch((
 const shot = (page, name) => page.screenshot({ path: join(OUT, `${name}.png`), fullPage: false });
 const tokenFor = async (label) => { const r = await login(label); if (!r.accessToken) throw new Error(`login ${label}: ${r.status}`); return r.accessToken; };
 const visit = async (page, path, ms = 1800) => { await page.goto(`${SPA}${path}`); await settle(page, ms); return new URL(page.url()).pathname; };
-const navHrefs = (page) => page.$$eval('aside a[href]', (as) => [...new Set(as.map((a) => a.getAttribute('href')))]);
+// The dashboard URL and network idle can both precede the sidebar commit.
+// Wait for the actual desktop navigation before checking the whole access list.
+async function navHrefs(page) {
+  const links = page.locator('aside a[href]');
+  await links.first().waitFor({ state: 'visible', timeout: 15000 });
+  return links.evaluateAll(as => [...new Set(as.map(a => a.getAttribute('href')))]);
+}
 // Expandable groups (Vehicles) render as a button, not a link: matched by their localized label.
 const navLabels = async (page) => (await page.locator('aside').allInnerTexts().catch(() => [])).join('\n');
 const D = (p) => `/dashboard${p}`;

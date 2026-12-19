@@ -120,7 +120,11 @@ secTest('P7A-LEGACY-DEFERRAL-01', { area: 'notifications', sec: ['TW-021', 'REV-
     violation('KEY_REMOVED', (await q(`SELECT 1 FROM system_settings WHERE key = $1`, [LEGACY])).length === 0, 'the legacy key survived its adoption');
     const second = await cron.adoptLegacyDeferral();
     violation('ADOPTED_ONCE', second.adopted === null && !second.invalid, `second pass: ${JSON.stringify(second)}`);
-    violation('ADOPTED_ONCE', (await one(`SELECT count(*)::int n FROM notification_digest_runs WHERE "scheduledFor" = $1::timestamptz`, [until])).n === 1, 'more than one run for the legacy instant');
+    // Prisma stores scheduledFor as a UTC TIMESTAMP(3) without a zone.
+    // Make the comparison independent of the fixture server's local zone.
+    const atInstant = await one(`SELECT count(*)::int n FROM notification_digest_runs
+      WHERE "scheduledFor" = ($1::timestamptz AT TIME ZONE 'UTC')`, [until]);
+    violation('ADOPTED_ONCE', atInstant.n === 1, `expected one run for the legacy instant, got ${atInstant.n}`);
     // The regular cron of that day reuses the adopted run (one slot, one run).
     const regular = await cron.ensureRun(new Date('2035-03-05T07:30:00.000Z'));
     violation('ADOPTED_ONCE', regular?.slotKey === slot && regular.scheduledFor.toISOString() === until, `regular run of the day: ${JSON.stringify(regular)}`);

@@ -51,6 +51,8 @@ secTest('P2C-02-PAGES', { area: 'reports', sec: ['PHASE2C'], title: 'multiple gr
   const columns = [group('lastName'), group('firstName'), agg('id')];
   const options = { sorts: [{ field: 'id', direction: 'DESC' }] };
   const full = compose('employees', columns, options);
+  violation('GROUP_CLAUSE', full.sql.includes(' GROUP BY "e"."lastName", "e"."firstName" ORDER BY ')
+    && full.countSql.includes(' GROUP BY "e"."lastName", "e"."firstName"'), 'data and count need both grouping keys');
   const expected = await q('SELECT "lastName","firstName",count(id) AS id FROM employees WHERE "tenantId"=$1 AND "deletedAt" IS NULL GROUP BY "lastName","firstName" ORDER BY count(id) DESC, "lastName" DESC, "firstName" DESC', [ids.T_A]);
   violation('ORDER', full.sql.includes('ORDER BY COUNT(e."id") DESC, e."lastName" DESC, e."firstName" DESC') && expected.length > 2, 'group key or count sort missing');
   const limit = expected.length - 1;

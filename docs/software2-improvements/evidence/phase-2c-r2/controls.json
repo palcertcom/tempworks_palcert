@@ -1,0 +1,459 @@
+[
+  {
+    "artifact": "6d145b42726be2af3eeec24c787c5cdaefaff538812ee3ec2c01bcb788d8755f",
+    "unchanged": true,
+    "copiesDisposed": true,
+    "restored": {
+      "PASS": 14
+    },
+    "checks": [
+      {
+        "id": "NC-139",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2B-A01-REVIEW-ACCESS-MATRIX"
+        ],
+        "verdictReason": "P2B-A01-REVIEW-ACCESS-MATRIX:ASSERTION"
+      },
+      {
+        "id": "NC-140",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2B-A01-REVIEW-ACCESS-MATRIX",
+          "P2B-A02-REVOCATION-BETWEEN-REQUESTS"
+        ],
+        "verdictReason": "P2B-A01-REVIEW-ACCESS-MATRIX:ASSERTION, P2B-A02-REVOCATION-BETWEEN-REQUESTS:ASSERTION"
+      },
+      {
+        "id": "NC-141",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2B-C01-AUDIT-FAIL-CLOSED-REVIEW",
+          "P2B-C02-UNSCOPED-PLATFORM-FINANCE-REPORT-AUDITED"
+        ],
+        "verdictReason": "P2B-C01-AUDIT-FAIL-CLOSED-REVIEW:ASSERTION, P2B-C02-UNSCOPED-PLATFORM-FINANCE-REPORT-AUDITED:ASSERTION"
+      },
+      {
+        "id": "NC-142",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2B-C02-UNSCOPED-PLATFORM-FINANCE-REPORT-AUDITED",
+          "P2B-C03-AUDIT-ACCOUNTING"
+        ],
+        "verdictReason": "P2B-C02-UNSCOPED-PLATFORM-FINANCE-REPORT-AUDITED:ASSERTION, P2B-C03-AUDIT-ACCOUNTING:ASSERTION"
+      },
+      {
+        "id": "NC-143",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2B-B01-POPULATION-AND-CLASSES",
+          "P2B-B02-CONFLICTS-ONLY"
+        ],
+        "verdictReason": "P2B-B01-POPULATION-AND-CLASSES:ASSERTION, P2B-B02-CONFLICTS-ONLY:ASSERTION"
+      },
+      {
+        "id": "NC-144",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2B-B02-CONFLICTS-ONLY",
+          "P2B-B03-TENANT-FILTER-AND-EXACT-TOTALS"
+        ],
+        "verdictReason": "P2B-B02-CONFLICTS-ONLY:ASSERTION, P2B-B03-TENANT-FILTER-AND-EXACT-TOTALS:ASSERTION"
+      },
+      {
+        "id": "NC-145",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2B-B02-CONFLICTS-ONLY",
+          "P2B-B03-TENANT-FILTER-AND-EXACT-TOTALS"
+        ],
+        "verdictReason": "P2B-B02-CONFLICTS-ONLY:ASSERTION, P2B-B03-TENANT-FILTER-AND-EXACT-TOTALS:ASSERTION"
+      },
+      {
+        "id": "NC-147",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2B-D02-NO-TENANT-NEVER-VALIDATES-SHARE"
+        ],
+        "verdictReason": "P2B-D02-NO-TENANT-NEVER-VALIDATES-SHARE:ASSERTION"
+      },
+      {
+        "id": "NC-150",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2B-B01-POPULATION-AND-CLASSES"
+        ],
+        "verdictReason": "P2B-B01-POPULATION-AND-CLASSES:ASSERTION"
+      },
+      {
+        "id": "NC-151",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2B-B03-TENANT-FILTER-AND-EXACT-TOTALS"
+        ],
+        "verdictReason": "P2B-B03-TENANT-FILTER-AND-EXACT-TOTALS:ASSERTION"
+      },
+      {
+        "id": "NC-152",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2B-G01-NO-DATA-OR-SCHEMA-CHANGE"
+        ],
+        "verdictReason": "P2B-G01-NO-DATA-OR-SCHEMA-CHANGE:ASSERTION"
+      },
+      {
+        "id": "NC-153",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2B-B03-TENANT-FILTER-AND-EXACT-TOTALS"
+        ],
+        "verdictReason": "P2B-B03-TENANT-FILTER-AND-EXACT-TOTALS:ASSERTION"
+      },
+      {
+        "id": "NC-155",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2B-D01-TENANT-OVERRIDE-VALIDATED"
+        ],
+        "verdictReason": "P2B-D01-TENANT-OVERRIDE-VALIDATED:ASSERTION"
+      },
+      {
+        "id": "NC-156",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2B-B05-UNRESOLVED-NEVER-GUESSED"
+        ],
+        "verdictReason": "P2B-B05-UNRESOLVED-NEVER-GUESSED:ASSERTION"
+      },
+      {
+        "id": "NC-161",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2B-C03-AUDIT-ACCOUNTING"
+        ],
+        "verdictReason": "P2B-C03-AUDIT-ACCOUNTING:ASSERTION"
+      }
+    ]
+  },
+  {
+    "artifact": "6d145b42726be2af3eeec24c787c5cdaefaff538812ee3ec2c01bcb788d8755f",
+    "unchanged": true,
+    "copiesDisposed": true,
+    "restored": {
+      "PASS": 35
+    },
+    "checks": [
+      {
+        "id": "NC-121",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2A-A03-DEFAULT-TENANT-52"
+        ],
+        "verdictReason": "P2A-A03-DEFAULT-TENANT-52:ASSERTION"
+      },
+      {
+        "id": "NC-122",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2A-A03-DEFAULT-TENANT-52",
+          "P2A-A04-CONFLICTS-EXCLUDED"
+        ],
+        "verdictReason": "P2A-A03-DEFAULT-TENANT-52:ASSERTION, P2A-A04-CONFLICTS-EXCLUDED:ASSERTION"
+      },
+      {
+        "id": "NC-123",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2A-A07-ROLE-NAME-NOT-PLATFORM"
+        ],
+        "verdictReason": "P2A-A07-ROLE-NAME-NOT-PLATFORM:ASSERTION"
+      },
+      {
+        "id": "NC-124",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2A-A05-OTHER-TENANT-EXCLUDED"
+        ],
+        "verdictReason": "P2A-A05-OTHER-TENANT-EXCLUDED:ASSERTION"
+      },
+      {
+        "id": "NC-125",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2A-A02-DEFAULT-PLATFORM-68"
+        ],
+        "verdictReason": "P2A-A02-DEFAULT-PLATFORM-68:ASSERTION"
+      },
+      {
+        "id": "NC-126",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2A-F01-PERSONA-MATRIX"
+        ],
+        "verdictReason": "P2A-F01-PERSONA-MATRIX:ASSERTION"
+      },
+      {
+        "id": "NC-127",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2A-F01-PERSONA-MATRIX"
+        ],
+        "verdictReason": "P2A-F01-PERSONA-MATRIX:ASSERTION"
+      },
+      {
+        "id": "NC-128",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2A-A09-PRIVATE-FINANCE",
+          "P2A-D01-UNSTAMPED-PRIVATE"
+        ],
+        "verdictReason": "P2A-A09-PRIVATE-FINANCE:ASSERTION, P2A-D01-UNSTAMPED-PRIVATE:ASSERTION"
+      },
+      {
+        "id": "NC-129",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2A-C01-EMPLOYEE-DOCUMENTS"
+        ],
+        "verdictReason": "P2A-C01-EMPLOYEE-DOCUMENTS:ASSERTION"
+      },
+      {
+        "id": "NC-130",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2A-C01-EMPLOYEE-DOCUMENTS"
+        ],
+        "verdictReason": "P2A-C01-EMPLOYEE-DOCUMENTS:ASSERTION"
+      },
+      {
+        "id": "NC-131",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2A-A10-RUN-EXPORT-PARITY"
+        ],
+        "verdictReason": "P2A-A10-RUN-EXPORT-PARITY:ASSERTION"
+      },
+      {
+        "id": "NC-132",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2A-B01-EXACT-DECIMALS"
+        ],
+        "verdictReason": "P2A-B01-EXACT-DECIMALS:ASSERTION"
+      },
+      {
+        "id": "NC-133",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2A-B03-EXPORT-FORMAT"
+        ],
+        "verdictReason": "P2A-B03-EXPORT-FORMAT:ASSERTION"
+      },
+      {
+        "id": "NC-134",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2A-A09-PRIVATE-FINANCE"
+        ],
+        "verdictReason": "P2A-A09-PRIVATE-FINANCE:ASSERTION"
+      }
+    ]
+  },
+  {
+    "artifact": "6d145b42726be2af3eeec24c787c5cdaefaff538812ee3ec2c01bcb788d8755f",
+    "unchanged": true,
+    "copiesDisposed": true,
+    "restored": {
+      "PASS": 62
+    },
+    "checks": [
+      {
+        "id": "NC-68",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "D104-RPD6-SAFE-GROUPED-01"
+        ],
+        "verdictReason": "D104-RPD6-SAFE-GROUPED-01:ASSERTION"
+      },
+      {
+        "id": "NC-86",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "D105-PR04-UNKNOWN-COLUMN-01"
+        ],
+        "verdictReason": "D105-PR04-UNKNOWN-COLUMN-01:ASSERTION"
+      },
+      {
+        "id": "NC-103",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "D105-PR06-DECIMAL-PRECISION-01"
+        ],
+        "verdictReason": "D105-PR06-DECIMAL-PRECISION-01:ASSERTION"
+      },
+      {
+        "id": "NC-135",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2A-E01-ATTENDANCE-ORPHANS"
+        ],
+        "verdictReason": "P2A-E01-ATTENDANCE-ORPHANS:ASSERTION"
+      },
+      {
+        "id": "NC-136",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2A-E01-ATTENDANCE-ORPHANS"
+        ],
+        "verdictReason": "P2A-E01-ATTENDANCE-ORPHANS:ASSERTION"
+      },
+      {
+        "id": "NC-137",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2A-G01-NO-DATA-OR-SCHEMA-CHANGE"
+        ],
+        "verdictReason": "P2A-G01-NO-DATA-OR-SCHEMA-CHANGE:ASSERTION"
+      },
+      {
+        "id": "NC-138",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2A-G01-NO-DATA-OR-SCHEMA-CHANGE"
+        ],
+        "verdictReason": "P2A-G01-NO-DATA-OR-SCHEMA-CHANGE:ASSERTION"
+      },
+      {
+        "id": "NC-146",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2A-D02-CROSS-TENANT-SHARE-LISTING"
+        ],
+        "verdictReason": "P2A-D02-CROSS-TENANT-SHARE-LISTING:ASSERTION"
+      },
+      {
+        "id": "NC-148",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2A-F04-DEFAULT-AGENCY-SCOPE"
+        ],
+        "verdictReason": "P2A-F04-DEFAULT-AGENCY-SCOPE:ASSERTION"
+      },
+      {
+        "id": "NC-149",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2A-F04-DEFAULT-AGENCY-SCOPE",
+          "P2A-C05-BD10-SHARING"
+        ],
+        "verdictReason": "P2A-F04-DEFAULT-AGENCY-SCOPE:ASSERTION, P2A-C05-BD10-SHARING:ASSERTION"
+      },
+      {
+        "id": "NC-154",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2A-A11-SAFE-VS-HISTORICAL-PLATFORM"
+        ],
+        "verdictReason": "P2A-A11-SAFE-VS-HISTORICAL-PLATFORM:ASSERTION"
+      },
+      {
+        "id": "NC-157",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2C-02-PAGES"
+        ],
+        "verdictReason": "P2C-02-PAGES:ASSERTION"
+      },
+      {
+        "id": "NC-158",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2C-03-EMPTY"
+        ],
+        "verdictReason": "P2C-03-EMPTY:ASSERTION"
+      },
+      {
+        "id": "NC-159",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2C-04-REFUSALS"
+        ],
+        "verdictReason": "P2C-04-REFUSALS:ASSERTION"
+      },
+      {
+        "id": "NC-160",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2C-02-PAGES"
+        ],
+        "verdictReason": "P2C-02-PAGES:ASSERTION"
+      }
+    ]
+  },
+  {
+    "artifact": "6d145b42726be2af3eeec24c787c5cdaefaff538812ee3ec2c01bcb788d8755f",
+    "unchanged": true,
+    "copiesDisposed": true,
+    "restored": {
+      "PASS": 18
+    },
+    "checks": [
+      {
+        "id": "NC-157",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2C-02-PAGES"
+        ],
+        "verdictReason": "P2C-02-PAGES:ASSERTION"
+      },
+      {
+        "id": "NC-158",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2C-03-EMPTY"
+        ],
+        "verdictReason": "P2C-03-EMPTY:ASSERTION"
+      },
+      {
+        "id": "NC-159",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2C-04-REFUSALS"
+        ],
+        "verdictReason": "P2C-04-REFUSALS:ASSERTION"
+      },
+      {
+        "id": "NC-160",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2C-02-PAGES"
+        ],
+        "verdictReason": "P2C-02-PAGES:ASSERTION"
+      },
+      {
+        "id": "NC-162",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2C-02-PAGES"
+        ],
+        "verdictReason": "P2C-02-PAGES:ASSERTION"
+      },
+      {
+        "id": "NC-163",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2C-03-EMPTY"
+        ],
+        "verdictReason": "P2C-03-EMPTY:ASSERTION"
+      },
+      {
+        "id": "NC-164",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2B-B01-POPULATION-AND-CLASSES"
+        ],
+        "verdictReason": "P2B-B01-POPULATION-AND-CLASSES:ASSERTION"
+      }
+    ]
+  }
+]

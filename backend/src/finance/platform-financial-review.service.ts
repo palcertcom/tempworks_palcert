@@ -135,13 +135,13 @@ export class PlatformFinancialReviewService {
 
     const own = financialRecordOwnershipSql('fr');
     const conflict = OWNER_TENANT_CONFLICT;
-    // One CTE: the population with stored / derived tenant and its class.
+    // Resolve each distinct (type, id) once per request, including missing
+    // and soft-deleted parents. Materialization prevents PostgreSQL from
+    // expanding correlated ownership lookups into every CASE and aggregate.
+    // Only the selected page needs references, labels and transaction details.
     const base = Prisma.sql`
-      WITH base AS (
-        SELECT fr."id", fr."entityType", fr."transactionDate", fr."transactionType", fr."status",
-               fr."currency", fr."payrollReference",
-               fr."companyDisbursedAmount", fr."employeeOrAgencyPaidAmount", fr."deductionAmount",
-               ${Prisma.raw(own.stored)} AS "stored",
+      WITH owners AS MATERIALIZED (
+        SELECT fr."entityType", fr."entityId",
                ${Prisma.raw(own.owner)} AS "owner",
                (CASE fr."entityType"::text
                   WHEN 'EMPLOYEE'  THEN (SELECT CASE WHEN x."deletedAt" IS NULL THEN 'ACTIVE' ELSE 'SOFT_DELETED' END FROM "employees" x WHERE x.id = fr."entityId")
@@ -149,7 +149,16 @@ export class PlatformFinancialReviewService {
                   WHEN 'AGENCY'    THEN (SELECT CASE WHEN x."deletedAt" IS NULL THEN 'ACTIVE' ELSE 'SOFT_DELETED' END FROM "agencies" x WHERE x.id = fr."entityId")
                   WHEN 'ATTENDANCE' THEN (SELECT 'ACTIVE' FROM "attendance_records" x WHERE x.id = fr."entityId")
                   ELSE NULL END) AS "parentState"
+        FROM (
+          SELECT DISTINCT "entityType", "entityId"
+          FROM "financial_records" WHERE "deletedAt" IS NULL
+        ) fr
+      ), base AS (
+        SELECT fr."id", fr."transactionDate", fr."currency",
+               fr."companyDisbursedAmount", fr."employeeOrAgencyPaidAmount", fr."deductionAmount",
+               ${Prisma.raw(own.stored)} AS "stored", o."owner", o."parentState"
         FROM "financial_records" fr
+        LEFT JOIN owners o ON o."entityType" = fr."entityType" AND o."entityId" = fr."entityId"
         WHERE fr."deletedAt" IS NULL
       ), cls AS (
         SELECT b.*,
@@ -160,17 +169,26 @@ export class PlatformFinancialReviewService {
                   WHEN b."stored" IS NULL THEN 'INFERRED'
                   ELSE 'MATCHING' END) AS "cls"
         FROM base b
-      ), scoped AS (
+      ), scoped AS MATERIALIZED (
         SELECT c.*, (CASE WHEN c."cls" IN ('MATCHING', 'INFERRED') THEN c."owner" ELSE NULL END) AS "attributed"
         FROM cls c
         WHERE ${tenantId ? Prisma.sql`(c."stored" = ${tenantId} OR c."owner" = ${tenantId})` : Prisma.sql`TRUE`}
       )`;
     const classWhere = classification ? Prisma.sql`s."cls" = ${classification}` : Prisma.sql`TRUE`;
 
-    const snap = await inReportSnapshot(this.prisma, async (db) => {
-      const counts = await db.$queryRaw<Array<{ cls: string; n: number }>>`${base}
-        SELECT s."cls" AS cls, count(*)::int AS n FROM scoped s GROUP BY s."cls"`;
-      const totals = await db.$queryRaw<Array<{ currency: string; bucket: string; n: number; disbursed: string; paid: string; deducted: string }>>`${base}
+    // Reduce in PostgreSQL. Only the small result sets cross the wire.
+    // Numeric amounts are text before JSON encoding, never JS floats.
+    type Amounts = { currency: string; n: number; disbursed: string; paid: string; deducted: string };
+    type Snapshot = {
+      counts: { cls: ReviewClass; n: number }[];
+      totals: (Amounts & { bucket: 'ATTRIBUTED' | 'CONFLICT' | 'UNRESOLVED' })[];
+      byTenant: (Amounts & { tenantId: string; tenantName: string | null })[];
+      rows: { id: string; transactionDate: number; ownerInconsistent: boolean | null }[];
+    };
+    const [snap] = await inReportSnapshot(this.prisma, db => db.$queryRaw<Snapshot[]>`${base},
+      class_counts AS (
+        SELECT s."cls" AS cls, count(*)::int AS n FROM scoped s GROUP BY s."cls"
+      ), totals AS (
         SELECT s."currency" AS currency,
                (CASE WHEN s."cls" IN ('MATCHING', 'INFERRED') THEN 'ATTRIBUTED' ELSE s."cls" END) AS bucket,
                count(*)::int AS n,
@@ -178,17 +196,23 @@ export class PlatformFinancialReviewService {
                COALESCE(SUM(s."employeeOrAgencyPaidAmount"), 0.00)::text AS paid,
                COALESCE(SUM(s."deductionAmount"), 0.00)::text AS deducted
         FROM scoped s WHERE ${classWhere}
-        GROUP BY 1, 2 ORDER BY 1, 2`;
-      const byTenant = await db.$queryRaw<Array<{ tenantId: string; tenantName: string | null; currency: string; n: number; disbursed: string; paid: string; deducted: string }>>`${base}
+        GROUP BY 1, 2
+      ), tenant_totals AS (
         SELECT s."attributed" AS "tenantId", t."name" AS "tenantName", s."currency" AS currency, count(*)::int AS n,
                COALESCE(SUM(s."companyDisbursedAmount"), 0.00)::text AS disbursed,
                COALESCE(SUM(s."employeeOrAgencyPaidAmount"), 0.00)::text AS paid,
                COALESCE(SUM(s."deductionAmount"), 0.00)::text AS deducted
         FROM scoped s LEFT JOIN "tenants" t ON t.id = s."attributed"
         WHERE s."attributed" IS NOT NULL AND ${classWhere}
-        GROUP BY 1, 2, 3 ORDER BY 2 NULLS LAST, 1, 3`;
-      const rows = await db.$queryRaw<any[]>`${base}
-        SELECT s."id", s."payrollReference" AS "reference", s."entityType", s."transactionDate", s."transactionType", s."status",
+        GROUP BY 1, 2, 3
+      ), selected_page AS (
+        SELECT * FROM scoped s WHERE ${classWhere}
+        ORDER BY s."transactionDate" DESC, s."id" ASC
+        LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
+      ), page_rows AS (
+        SELECT s."id", fr."payrollReference" AS "reference", fr."entityType",
+               (EXTRACT(EPOCH FROM s."transactionDate") * 1000)::bigint AS "transactionDate",
+               fr."transactionType", fr."status",
                s."currency",
                s."companyDisbursedAmount"::text AS "companyDisbursedAmount",
                s."employeeOrAgencyPaidAmount"::text AS "employeeOrAgencyPaidAmount",
@@ -198,14 +222,16 @@ export class PlatformFinancialReviewService {
                td."name" AS "derivedTenantName",
                (s."owner" = ${conflict}) AS "ownerInconsistent",
                s."cls" AS "classification", s."attributed" AS "attributedTenantId", s."parentState"
-        FROM scoped s
+        FROM selected_page s
+        JOIN "financial_records" fr ON fr.id = s.id
         LEFT JOIN "tenants" ts ON ts.id = s."stored"
         LEFT JOIN "tenants" td ON td.id = (CASE WHEN s."owner" = ${conflict} THEN NULL ELSE s."owner" END)
-        WHERE ${classWhere}
-        ORDER BY s."transactionDate" DESC, s."id" ASC
-        LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`;
-      return { counts, totals, byTenant, rows };
-    });
+      )
+      SELECT COALESCE((SELECT json_agg(c) FROM class_counts c), '[]') AS counts,
+             COALESCE((SELECT json_agg(t ORDER BY t.currency, t.bucket) FROM totals t), '[]') AS totals,
+             COALESCE((SELECT json_agg(t ORDER BY t."tenantName" NULLS LAST, t."tenantId", t.currency)
+                       FROM tenant_totals t), '[]') AS "byTenant",
+             COALESCE((SELECT json_agg(p ORDER BY p."transactionDate" DESC, p."id") FROM page_rows p), '[]') AS rows`);
 
     const classCounts: Record<ReviewClass, number> = { MATCHING: 0, INFERRED: 0, CONFLICT: 0, UNRESOLVED: 0 };
     for (const c of snap.counts) if ((REVIEW_CLASSES as readonly string[]).includes(c.cls)) classCounts[c.cls as ReviewClass] = Number(c.n);
@@ -241,7 +267,7 @@ export class PlatformFinancialReviewService {
       counts: { total, scopeTotal, ...classCounts },
       totals: Object.entries(currencies).sort(([a], [b]) => a.localeCompare(b)).map(([currency, v]) => ({ currency, ...v })),
       byTenant: snap.byTenant.map((t) => ({ tenantId: t.tenantId, tenantName: t.tenantName, currency: t.currency, count: Number(t.n), companyDisbursed: t.disbursed, employeeOrAgencyPaid: t.paid, deducted: t.deducted })),
-      rows: snap.rows.map((r) => ({ ...r, ownerInconsistent: !!r.ownerInconsistent })),
+      rows: snap.rows.map((r) => ({ ...r, transactionDate: new Date(r.transactionDate), ownerInconsistent: !!r.ownerInconsistent })),
       meta: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) },
     };
   }

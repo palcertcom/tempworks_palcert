@@ -33,6 +33,7 @@ try {
   const { PrismaClient, Prisma } = backendRequire('@prisma/client');
   const { PrismaPg } = backendRequire('@prisma/adapter-pg');
   pool = new pg.Pool({ connectionString: url, max: 3 });
+  const joinsOnly = process.argv[3] === '--joins-only';
   const plansOnly = process.argv[3] === '--plans-only';
   const statements = [];
   prisma = new PrismaClient({ adapter: new PrismaPg(pool), log: plansOnly ? [{ emit: 'event', level: 'query' }] : [] });
@@ -64,8 +65,58 @@ try {
   const background = initial.counts.total - sample.length;
   const log = data => console.log('P2C ' + JSON.stringify(data));
   log({ node: process.version, pg: db.version, cpu: cpus()[0].model, memory: totalmem(), concurrency: 1, warmup: 1, seed: 'p2c-ordinal-v1' });
+  // A deliberately skewed join, separate from the latency population.
+  // Check true format caps on the data path. Bound writer samples to keep
+  // resource use independent of the number of joined rows.
+  if (joinsOnly) {
+    const { REPORTS_EXPORT_MAX_ROWS, exportTruncationOf } = dist('reports/reports.service');
+    const parent = model.emp.R0.id;
+    const existing = model.docs.filter(d => d.ownerId === parent && !d.deleted);
+    const extra = 10025;
+    assert.equal(existing.length, 9);
+    const total = extra + existing.length;
+    await cloneMany('documents', existing[0].id, Array.from({ length: extra }, (_, i) => ({
+      id: pid('p2c-child-' + i), documentNumber: 'P2CB-' + String(i).padStart(5, '0'),
+    })));
+    const doc = { columnName: 'docNumber', displayName: 'Document', isGrouped: true };
+    const employee = { columnName: 'empId', displayName: 'Count', isAggregated: true, aggregationType: 'COUNT' };
+    const report = { name: 'Fictional documents', dataSource: 'employees_documents',
+      columns: [doc, employee], filters: [filter('empId', parent)], sorting: [{ columnName: 'docNumber', direction: 'ASC' }] };
+    const read = (direct, limit, page = 1) => direct
+      ? withRequestContext({ tenant, requestId: 'p2c-join' }, () =>
+        reports.executeReportTenantSafe(report, { page, limit }, caller, limit))
+      : reports.executeReport(report, { page, limit }, caller, limit);
+    for (const cap of new Set(Object.values(REPORTS_EXPORT_MAX_ROWS))) {
+      const timed = [];
+      for (const direct of [false, true]) {
+        const start = performance.now();
+        const page = await read(direct, cap);
+        const ms = Math.round(performance.now() - start);
+        assert.equal(page.total, total);
+        assert.equal(page.rows.length, cap);
+        assert.ok(page.rows.every(r => Number(r.empId) === 1));
+        assert.deepEqual(exportTruncationOf(page.rows.length, page.total), { returned: cap, total });
+        const tail = await read(direct, cap, Math.ceil(total / cap));
+        assert.equal(tail.rows.length, total % cap);
+        const keys = [...page.rows, ...tail.rows].map(r => r.docNumber);
+        assert.equal(new Set(keys).size, keys.length);
+        timed.push({ ms, keys });
+      }
+      assert.deepEqual(timed[0].keys, timed[1].keys);
+      log({ label: 'join-cap', cap, total, defaultMs: timed[0].ms, directMs: timed[1].ms });
+    }
+    const small = await read(true, 250);
+    for (const format of ['Excel', 'Word', 'Pdf']) {
+      const t = performance.now();
+      const file = await reports['to' + format](report, small.columns, small.rows, 'en', undefined,
+        exportTruncationOf(small.rows.length, small.total));
+      assert.ok(file.buffer.length > 500);
+      log({ label: 'bounded-' + format, rows: small.rows.length, total, bytes: file.buffer.length,
+        ms: Math.round(performance.now() - t) });
+    }
+  }
   let prior = sample.length;
-  for (const size of plansOnly ? [10000] : [68, 10000, 100000]) {
+  for (const size of joinsOnly ? [] : plansOnly ? [10000] : [68, 10000, 100000]) {
     for (let i = prior; i < size; i += 400) {
       const batch = [];
       for (let j = i; j < Math.min(i + 400, size); j++) {
@@ -104,6 +155,7 @@ try {
           metrics.push({ ms: plan['Execution Time'], nodes });
         }
         assert.ok(metrics.length > 0, 'no financial query captured');
+        if (label.startsWith('review-')) assert.equal(metrics.length, 1, 'one shared financial read');
         log({ label, size, metrics });
         return warm;
       }
@@ -140,13 +192,41 @@ try {
         () => reports.executeReportTenantSafe(report, opts, caller)), check);
       if (shape === 'first' || shape === 'deep') assert.deepEqual(a.rows.map(r => r.id), b.rows.map(r => r.id));
     }
-    for (const [label, query] of Object.entries({ all: {}, conflicts: { classification: 'CONFLICT' }, tenant: { tenantId: tenant.id } })) {
-      await measure('review-' + label, () => review.review({ ...query, pageSize: 25 }, { id: model.users.CREATOR.id }), r => {
-        if (label === 'all') assert.equal(r.counts.total, size + background);
-        if (label === 'conflicts') assert.ok(r.rows.every(x => x.classification === 'CONFLICT'));
-        if (label === 'tenant') assert.ok(r.rows.every(x => [x.storedTenantId, x.derivedTenantId].includes(tenant.id)));
-        assert.equal(r.rows.length, Math.min(25, r.counts.total));
-      }, Math.min(5, reps));
+    let first;
+    const actor = { id: model.users.CREATOR.id };
+    const queries = { all: {}, conflicts: { classification: 'CONFLICT' }, tenant: { tenantId: tenant.id },
+      deep: { page: Math.ceil((size + background) / 25) } };
+    for (const [label, query] of Object.entries(queries)) {
+      const baseline = await measure('review-' + label, () => review.review({ ...query, pageSize: 25 }, actor), r => {
+        if (label === 'all' || label === 'deep') assert.equal(r.counts.total, size + background);
+        if (label === 'conflicts') {
+          assert.equal(r.counts.total, first.counts.CONFLICT);
+          assert.ok(r.rows.every(x => x.classification === 'CONFLICT'));
+          assert.equal(r.byTenant.length, 0);
+        }
+        if (label === 'tenant') {
+          assert.ok(r.rows.every(x => [x.storedTenantId, x.derivedTenantId].includes(tenant.id)));
+          assert.ok(r.byTenant.every(t => t.tenantId === tenant.id));
+        }
+        if (label === 'deep') {
+          assert.deepEqual(r.counts, first.counts);
+          assert.deepEqual(r.totals, first.totals);
+          assert.deepEqual(r.byTenant, first.byTenant);
+          assert.ok(!r.rows.some(x => first.rows.some(y => x.id === y.id)));
+        }
+        const sums = r.totals.reduce((n, t) => n + t.attributed.count + t.conflict.count + t.unresolved.count, 0);
+        assert.equal(sums, r.counts.total);
+        assert.equal(r.rows.length, Math.min(25, r.counts.total - ((query.page ?? 1) - 1) * 25));
+      }, 20);
+      if (label === 'all') first = baseline;
+      if (!plansOnly && size === 100000 && label === 'tenant') {
+        // Three independent readers on the same pool. No UI or route overrides.
+        await measure('parallel-3-tenant', async () => {
+          const responses = await Promise.all(Array.from({ length: 3 }, () => review.review(query, actor)));
+          for (const response of responses) assert.deepEqual(response, baseline);
+          return responses[0];
+        }, r => assert.deepEqual(r, baseline), 5);
+      }
     }
   }
 } finally {

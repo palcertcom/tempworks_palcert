@@ -410,3 +410,7 @@ The product owner approved the Phase 2A decisions on 2026-12-19 ("TempWorks Phas
 | Performance and audit | Fictional benchmarking and route-local denial handling | Benchmarked to 100,000. Review latency needs investigation. Guard-level logging remains open. | No real workload, DDL or active query redesign |
 
 The direct document_types catalog, currency-less costs, review performance and audit coverage before the service require separate decisions. No Phase 2D authorization.
+
+### 5.3 Phase 2C · Financial review follow-up, 19 December 2026
+
+The owner subsequently authorized improving the financial review and completing synthetic checks. [109](109-PHASE-2C-FINANCIAL-REVIEW-VERIFICATION.md) records the application-only optimization to one shared financial query, paired comparison and further validation. This supersedes the query-design restriction in §5.2 for this implementation only. The access policy, default routing, disabled switch, historical data and independent audit boundary are unchanged. Live performance targets, real-data review, guard-level logging and all operational approvals remain open. **HOLD**.

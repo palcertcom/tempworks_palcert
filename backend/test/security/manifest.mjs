@@ -931,6 +931,7 @@ export const MANIFEST = Object.freeze([
   { id: 'P2A-C05-BD10-SHARING', file: '79-phase2a-report-compatibility.test.mjs', kind: 'security' },
   { id: 'P2A-D01-UNSTAMPED-PRIVATE', file: '79-phase2a-report-compatibility.test.mjs', kind: 'security' },
   { id: 'P2A-D02-SHARED-REPORT', file: '79-phase2a-report-compatibility.test.mjs', kind: 'security' },
+  { id: 'P2C-05-SHARE-LEVELS', file: '79-phase2a-report-compatibility.test.mjs', kind: 'security' },
   { id: 'P2A-D02-CROSS-TENANT-SHARE-LISTING', file: '79-phase2a-report-compatibility.test.mjs', kind: 'security' },
   { id: 'P2A-D03-DEFINITIONS-AND-ORDER', file: '79-phase2a-report-compatibility.test.mjs', kind: 'security' },
   { id: 'P2A-E01-ATTENDANCE-ORPHANS', file: '79-phase2a-report-compatibility.test.mjs', kind: 'security' },

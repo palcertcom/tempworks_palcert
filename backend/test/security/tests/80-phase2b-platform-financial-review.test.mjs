@@ -351,6 +351,12 @@ secTest('P2B-B01-POPULATION-AND-CLASSES', { area: 'finance', sec: ['PHASE2A-PD-1
   violation('COUNTS', first.counts.MATCHING === 52 + bgCount('MATCHING') && first.counts.INFERRED === 2 + bgCount('INFERRED')
     && first.counts.CONFLICT === 14 + bgCount('CONFLICT') && first.counts.UNRESOLVED === bgCount('UNRESOLVED'),
     `counts ${JSON.stringify(first.counts)}`);
+  // JSON aggregation must preserve the previous UTC millisecond timestamp,
+  // including the secondary ID ordering for tied dates across page boundaries.
+  const ordered = await q(`SELECT id, (EXTRACT(EPOCH FROM "transactionDate") * 1000)::bigint AS ms
+    FROM financial_records WHERE "deletedAt" IS NULL ORDER BY "transactionDate" DESC, id ASC`);
+  violation('ORDER_AND_UTC', ordered.length === rows.length && rows.every((r, i) =>
+    ordered[i].id === r.id && r.transactionDate === new Date(Number(ordered[i].ms)).toISOString()), 'date or page order changed');
   const fieldsOk = rows.every((r) => JSON.stringify(Object.keys(r).sort()) === JSON.stringify(ROW_FIELDS));
   violation('APPROVED_FIELDS_ONLY', fieldsOk, `row keys ${Object.keys(rows[0] ?? {}).sort().join(',')}`);
   const names = M.employees.flatMap((e) => [e.firstName, e.lastName]).filter((x) => x && x.length > 3);

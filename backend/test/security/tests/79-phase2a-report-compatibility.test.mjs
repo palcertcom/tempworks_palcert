@@ -21,6 +21,7 @@
 // a reason that is a product decision, a decision probe records it
 // (OBSERVED, never pass or fail). Group G proves that nothing of the data the
 // tests read changed: the fixture is built and removed outside that window.
+import { pdfTable } from '../lib/pdf-table.mjs';
 import { after, before } from 'node:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -598,6 +599,9 @@ secTest('P2A-B02-TOTALS-BY-CURRENCY', { area: 'reports', sec: ['PHASE2A-B', 'RP-
   const header = sheet.getColumn(2).values.indexOf('currency');
   const word = await wordRows((await writer.toWord(...args)).buffer);
   const pdf = await writer.toPdf(...args);
+  const table = pdfTable(pdf.buffer, grouped.columns.map(c => c.displayName));
+  violation('DIRECT_PDF_LAYOUT', table.rows.length === direct.out.rows.length && !table.overflow.length,
+    'missing headings, lost rows or clipped PDF amount');
   violation('DIRECT_FORMATS', header === 5 && sheet.getRow(header).getCell(3).value === 'companyDisbursedAmount'
     && word[0][1].text === 'currency' && word[0][2].text === 'companyDisbursedAmount'
     && pdf.buffer.subarray(0, 5).toString() === '%PDF-', 'summary export header or PDF signature');
@@ -606,6 +610,8 @@ secTest('P2A-B02-TOTALS-BY-CURRENCY', { area: 'reports', sec: ['PHASE2A-B', 'RP-
     const amount = expect(FIN.r52)[row.currency].a.toFixed(2);
     violation('DIRECT_EXCEL', line.getCell(2).value === row.currency && line.getCell(3).numFmt === '0.00'
       && typeof line.getCell(3).value === 'number' && line.getCell(3).value.toFixed(2) === amount, row.currency);
+    violation('DIRECT_PDF_VALUES', table.rows[i]?.cells[0] === row.currency && table.rows[i]?.cells[1] === amount
+      && table.rows[i]?.cells[2] === (expect(FIN.r52)[row.currency].c?.toFixed(2) ?? ''), row.currency);
     violation('DIRECT_WORD', word[i + 1][1].text === row.currency && word[i + 1][2].text === amount && word[i + 1][2].right, row.currency);
   }
   const amounts = grouped.columns.slice(1);
@@ -840,6 +846,37 @@ secTest('P2A-D02-SHARED-REPORT', { area: 'reports', sec: ['PHASE2A-D', 'SEC-08']
     const r = await runHttp(who, 'R5');
     violation('NON_READER_DENIED', [403, 404].includes(r.status) && noLeak(r), `${who}: HTTP ${r.status}`);
   }
+});
+
+// Exercise all access ranks without changing any stored share or role.
+// The real HTTP list and run checks above and below cover the persisted fence.
+secTest('P2C-05-SHARE-LEVELS', { area: 'reports', sec: ['PHASE2C'], title: 'the same-tenant rank, revocation and public fallback respect the tenant fence' }, async () => {
+  const report = await loadReport('R5');
+  const levels = ['VIEW', 'RUN', 'EDIT', 'SHARE'];
+  let permission = null;
+  const svc = new X.RS({ reportShare: { findUnique: async () => permission && { permission } } }, FLAGS_OFF);
+  const check = async (who, rank, def = report) => {
+    for (const [i, level] of levels.entries()) {
+      let status = 200;
+      try { await svc.assertReportAccessOrThrow(def, caller(who), level); }
+      catch (e) { status = e.getStatus?.(); }
+      violation('SHARE_BOUNDARY', status === (i < rank ? 200 : 404), who + ' ' + level + ' ' + status);
+    }
+  };
+  for (const [i, level] of levels.entries()) {
+    permission = level;
+    await check('SHARED', i + 1);
+    await check('O_HR', 0);
+  }
+  permission = null;
+  await check('SHARED', 0);
+  await check('SYSADMIN', 4);
+  const visible = { ...report, visibility: 'PUBLIC_IN_TENANT' };
+  svc.resolveCallerPermissions = async () => new Set(['reports:read']);
+  await check('SHARED', 2, visible);
+  await check('O_HR', 0, visible);
+  svc.resolveCallerPermissions = async () => new Set();
+  await check('SHARED', 0, visible);
 });
 
 // Phase 2B (PHASE2A-PD-2 = B, approved 2026-12-19; doc 107 §8): binding.
