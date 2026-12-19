@@ -29,14 +29,18 @@ import { join } from 'node:path';
 import { secTest, violation, need } from '../lib/harness.mjs';
 import { api, payloadOf, switchTenant } from '../lib/http.mjs';
 import { q, one, closeDb } from '../lib/db.mjs';
-import { WORK_DIR, backendRequire, readEnvFile } from '../lib/paths.mjs';
+import { pathToFileURL } from 'node:url';
+import { DIST_DIR, WORK_DIR, backendRequire, readEnvFile, dbUrl } from '../lib/paths.mjs';
+import { APPROVED_DATABASES } from '../lib/safety.mjs';
 import { phase2aModel, buildPhase2aFixture, removePhase2aFixture } from '../lib/phase2a-fixture.mjs';
 
 const M = phase2aModel();
 const TOK = {};
 const ME = {};
 const EVID = { access: {}, review: {}, audit: {}, preservation: {}, fixture: {} };
-let D, S0, AUDIT0;
+let D, S0, AUDIT0, pool, prisma;
+const dist = (p) => import(pathToFileURL(join(DIST_DIR, 'src', p)).href);
+const FLAGS_OFF = { tenantSafeReportsEnabled: () => false, tenantContextRequiredForSafeReports: () => true };
 const AUDIT_CODE = 'FINANCE.PLATFORM_AUDIT_UNAVAILABLE';
 const REASON = 'phase2b-platform-financial-read';
 const ROW_FIELDS = ['id', 'reference', 'entityType', 'transactionDate', 'transactionType', 'status', 'currency', 'companyDisbursedAmount', 'employeeOrAgencyPaidAmount',
@@ -173,6 +177,13 @@ async function withoutRow(table, where, params, fn) {
 before(async () => {
   EVID.fixture.build = await buildPhase2aFixture(M);
   D = backendRequire('@prisma/client').Prisma.Decimal;
+  {
+    const { Pool } = backendRequire('pg');
+    const { PrismaPg } = backendRequire('@prisma/adapter-pg');
+    const { PrismaClient } = backendRequire('@prisma/client');
+    pool = new Pool({ connectionString: dbUrl(readEnvFile(), APPROVED_DATABASES.main), max: 2 });
+    prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
+  }
   for (const key of Object.keys(M.users)) TOK[key] = await loginAs(key);
   const sw = await switchTenant(TOK.MULTI2, M.T.O);
   need(sw.status < 300 && sw.accessToken, `switch-tenant MULTI2 → O: HTTP ${sw.status}`);
@@ -208,6 +219,8 @@ after(async () => {
     writeFileSync(join(dir, 'phase2b-results.json'), JSON.stringify(EVID, null, 2));
     await removePhase2aFixture(M);
   } finally {
+    await prisma?.$disconnect().catch(() => {});
+    await pool?.end().catch(() => {});
     await closeDb();
   }
 });
@@ -471,9 +484,19 @@ secTest('P2B-D02-NO-TENANT-NEVER-VALIDATES-SHARE', { area: 'reports', sec: ['PHA
     violation('NOT_LISTED_WITHOUT_TENANT', !JSON.stringify(payloadOf(list) ?? '').includes(rid), `list HTTP ${list.status}`);
     const run = await api('POST', `/reports/${rid}/run`, { token: TOK.NOTENANT, body: { page: 1, limit: 10 } });
     violation('NOT_RUNNABLE_WITHOUT_TENANT', !ok2(run) && [403, 404].includes(run.status) && !JSON.stringify(run.body ?? '').includes('P2A'), `run HTTP ${run.status} ${codeOf(run)}`);
+    // The HTTP layer already refuses a session without a tenant before the
+    // report service runs; the service's own access predicate must refuse it
+    // too (defence in depth): asserted in-process.
+    const { ReportsService } = await dist('reports/reports.service.js');
+    const svc = new ReportsService(prisma, FLAGS_OFF);
+    const where = await svc.accessibleReportsWhere({ id: M.users.NOTENANT.id, tenantId: null, roleId: ME.NOTENANT.roleId, roleSource: 'home' });
+    const visible = await prisma.report.count({ where: { AND: [where, { id: rid }] } });
+    violation('SERVICE_PREDICATE_REFUSES_NO_TENANT', visible === 0, `service access predicate admits the shared report without a tenant (${visible})`);
+    const control = await svc.accessibleReportsWhere({ id: M.users.SHARED.id, tenantId: M.T.R, roleId: ME.SHARED.roleId, roleSource: 'home' });
+    need((await prisma.report.count({ where: { AND: [control, { id: rid }] } })) === 1, 'control: the in-tenant share must admit the report');
     const still = await one(`SELECT count(*)::int n FROM report_shares WHERE "reportId" = $1 AND "userId" = $2`, [rid, M.users.NOTENANT.id]);
     violation('SHARE_ROW_KEPT', still.n === 1, `share rows ${still.n}`);
-    ctx.note(`list ${list.status}, run ${run.status}`);
+    ctx.note(`list ${list.status}, run ${run.status}, service predicate ${visible}`);
   } finally {
     await q(`DELETE FROM report_shares WHERE "reportId" = $1 AND "userId" = $2`, [rid, M.users.NOTENANT.id]);
   }

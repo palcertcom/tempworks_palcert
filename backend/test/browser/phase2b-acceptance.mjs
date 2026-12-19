@@ -89,7 +89,7 @@ const browser = await chromium.launch();
 /** Review responses seen by a page: [status, url]. */
 function watchReview(page) {
   const seen = [];
-  page.on('response', (r) => { if (r.url().includes('/platform/financial-review')) seen.push(r.status()); });
+  page.on('response', (r) => { if (r.url().startsWith(`${API}/api/v1/platform/financial-review`)) seen.push(r.status()); });
   return seen;
 }
 async function signIn(page, key, company = 'p2a-redwater') {
@@ -256,7 +256,7 @@ try {
     const s = await session('CREATOR', { lang: 'ar' });
     await visit(s.page, PATH, 2500);
     const dir = await dirOf(s.page);
-    const title = await s.page.locator('h1').first().innerText();
+    const title = await s.page.locator('[data-testid="pfr-page"] h1').first().innerText();
     const navText = (await s.page.locator('aside').allInnerTexts()).join('\n');
     const amountDirs = await s.page.$$eval('[data-testid="pfr-rows"] span[dir]', (xs) => [...new Set(xs.map((x) => x.getAttribute('dir')))]);
     await shot(s.page, 'p2b-07-platform-view-ar');
@@ -268,7 +268,8 @@ try {
     const mdir = await dirOf(m.page);
     await shot(m.page, 'p2b-07-platform-view-ar-mobile');
     await m.ctx.close();
-    const keys = (o, p = '') => Object.entries(o).flatMap(([k, v]) => (typeof v === 'object' ? keys(v, `${p}${k}.`) : [`${p}${k}`]));
+    // Plural forms differ per language (i18next: ar has six, sk/ru four): compare the base keys.
+    const keys = (o, p = '') => [...new Set(Object.entries(o).flatMap(([k, v]) => (typeof v === 'object' ? keys(v, `${p}${k}.`) : [`${p}${k.replace(/_(zero|one|two|few|many|other)$/, '')}`])))];
     const enKeys = keys(EN).sort().join();
     const locales = Object.fromEntries(LOCALES.map((l) => {
       const p = JSONOF(l, 'pages').platformFinancialReview ?? {};
