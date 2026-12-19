@@ -101,6 +101,7 @@ Status legend:
 | 2026-12-07 | PD-REV082-01 | Refuse global permission changes / change sets that remove a company's last authorized administrator; no automatic restore; recovery of companies without an administrator pending; local implementation and tests only | Product owner | `87` §1 (verbatim Arabic); `88` |
 | 2026-12-07 | P7B-READ-ONLY | Phase 7B read-only operational assessment per `74`; sanitized reports and proposals only; backup restore and migration rehearsal on a restored copy excluded | Product owner | `87` §2 (verbatim Arabic); `89` – `94` (executed: BLOCKED, no read-only access provided) |
 | 2026-12-04 | BD-47 | No confidential storage locators in responses | Product owner | `32` |
+| 2026-12-19 | PHASE2A-PD-1 / PD-2 / PD-4 (PD-3 withdrawn) | PD-1 = A plus independent platform financial review; PD-2 = B; PD-4 = B; BD-10 preserved | Product owner | `08` §5.1; `107` |
 
 The six approvals of 2026-12-04 **do not** authorise deployment, any production change, the migration of production files or a database backfill. BD-02, BD-06, BD-07, BD-08, BD-09, BD-44 and BD-45 remain pending, as do every other open entry above.
 
@@ -377,8 +378,23 @@ Phase 2A (testing and documentation only) reproduced the aggregate inventory of 
 
 | ID | Question | Alternatives | Recommendation (proposal only) | Blocks | Status |
 |---|---|---|---|---|---|
-| PHASE2A-PD-1 | What should a platform caller see in a report on the tenant-safe runtime? | (a) the selected tenant only, by the ownership rule: the finance creator sees 52 (current implementation); the 14 conflict records then reach nobody through reports. (b) the default engine's unscoped platform view: 68 | (a) if conflict records are reconciled outside reports; otherwise (b) | Enabling the flag anywhere | Open |
-| PHASE2A-PD-2 | A pre-existing cross-tenant share row (new ones are refused) lists the report, with its definition, to the other tenant's user; run, preview and export are refused. Keep it? | (a) yes, as today; (b) the list applies the run's tenant fence (application only; share rows untouched) | (b) | A list-query change (separate authorization) | Open |
-| PHASE2A-PD-4 | Should the default engine apply the PR-03 agency scope? Today a partner-agency HR user sees 49 employees in the default engine and 6 in the safe runtime | (a) no agency restriction in the default engine (today); (b) list parity in both engines | Decide together with PD-1 | Enabling the flag; any default-engine change | Open |
+| PHASE2A-PD-1 | What should a platform caller see in a report on the tenant-safe runtime? | (a) the selected tenant only, by the ownership rule: the finance creator sees 52 (current implementation); the 14 conflict records then reach nobody through reports. (b) the default engine's unscoped platform view: 68 | (a) if conflict records are reconciled outside reports; otherwise (b) | Enabling the flag anywhere | **Approved 2026-12-19: A plus independent financial review** (§5.1) |
+| PHASE2A-PD-2 | A pre-existing cross-tenant share row (new ones are refused) lists the report, with its definition, to the other tenant's user; run, preview and export are refused. Keep it? | (a) yes, as today; (b) the list applies the run's tenant fence (application only; share rows untouched) | (b) | A list-query change (separate authorization) | **Approved 2026-12-19: B** (§5.1) |
+| PHASE2A-PD-4 | Should the default engine apply the PR-03 agency scope? Today a partner-agency HR user sees 49 employees in the default engine and 6 in the safe runtime | (a) no agency restriction in the default engine (today); (b) list parity in both engines | Decide together with PD-1 | Enabling the flag; any default-engine change | **Approved 2026-12-19: B** (§5.1) |
 
 PD-3 (BD-10 sharing) was withdrawn: `P2A-C05` shows BD-10 preserved. Findings P2A-F4 … F6 (`106` §19) are information only: the historical grouping failure and export permission gap are already fixed in the current engine; orphan accounting follows doc 100 F-4.
+
+### 5.1 Phase 2B: approval, implementation and verification (2026-12-19; `107`)
+
+The product owner approved the Phase 2A decisions on 2026-12-19 ("TempWorks Phase 2B — Report access and independent platform financial review"). Approval, implementation and verification are tracked separately. The Phase 2A rows and evidence above stay as recorded.
+
+| ID | Approved option (2026-12-19) | Implementation | Verification |
+|---|---|---|---|
+| PHASE2A-PD-1 | **A plus independent financial review.** The safe engine always uses the selected authorized tenant, platform callers included. A separate read-only financial review serves authorized platform administrators (OPERATOR/SUPER + `finance:read`, SUPPORT excluded: assumption, `107` §5) | **Implemented on the branch**: safe-engine fallback removed; `GET /platform/financial-review` + page; audit through `platform_audit_logs`, fail closed; unscoped platform finance preview/run/export audited (`107` §4.1, §5–§8) | ⟨V-PD1⟩ |
+| PHASE2A-PD-2 | **B.** A historical cross-tenant share confers no visibility; all share rows retained | **Implemented on the branch**: share branch fenced to the selected tenant in the query; no tenant → no share branch; platform tenant override validated (`107` §4.3) | ⟨V-PD2⟩ |
+| PHASE2A-PD-4 | **B.** PR-03(a) list visibility applies to the default engine too | **Implemented on the branch**: shared `report-agency-scope.ts` predicate in the default engine before filtering, grouping, aggregation, sorting, paging and export (`107` §4.4) | ⟨V-PD4⟩ |
+| PHASE2A-PD-3 | **Withdrawn.** BD-10 preserved (an employee grant never implies document access) | No change | `P2A-C05` in both engines; NC-149 |
+
+| ID | Question | Alternatives | Recommendation (proposal only) | Blocks | Status |
+|---|---|---|---|---|---|
+| PHASE2B-CUTOVER | When should the default engine's legacy unscoped platform view of finance reports (68 for the platform creator, audited since Phase 2B) be replaced by the selected-tenant view (safe engine, PD-1 = A)? | (a) together with enabling `TENANT_SAFE_REPORTS_ENABLED`; (b) earlier, as a default-engine change; (c) keep while the flag is OFF | (a), after the independent review has been used to resolve the 14 conflict records operationally | Enabling the flag; any change to the legacy platform path | Open (future decision, `107` §9) |
