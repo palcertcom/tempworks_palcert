@@ -7,7 +7,7 @@
 | Baseline | `a14e35e` = Phase 1 delivery `f132e0e` plus a documentation-only commit (§2) |
 | Historical reference | `1a0280f` (`backend/src/reports/reports.service.ts`, §7) |
 | Database policy | Additive-only DB-01 … DB-07. Every database used here was created for one test build and discarded with it. No production, restored-production or pre-existing database was opened. |
-| Evidence | `evidence/phase-2a/` (§16, §17). Synthetic identifiers only. |
+| Evidence | `evidence/phase-2a/`: `phase2a-tests-result.txt` (34 tests with notes), `phase2a-results.json` (measured counts, differences, preservation hashes), `phase2a-negative-controls-result.txt`, `historical-engine-provenance.txt`, `validation-result.txt`. Synthetic identifiers only. |
 
 ## 1. Executive summary
 
@@ -17,7 +17,7 @@ A synthetic data set reproduces the aggregate inventory of 2026-12-13 (§4) exac
 - **B** the current default engine with the flag OFF (what production would run);
 - **C** the tenant-safe runtime, called directly in-process (the flag stays off).
 
-34 tests ran: **31 PASS, 3 OBSERVED (decision probes), 0 FAIL**. 18 negative controls NC-121 … NC-138 (§17).
+34 tests ran: **31 PASS, 3 OBSERVED (decision probes), 0 FAIL**. 18 negative controls NC-121 … NC-138: **18 CAUGHT** (§17).
 
 The answers to the questions of the authorization:
 
@@ -106,7 +106,7 @@ Also equal: documents 868 non-deleted / 45 deleted, conflicts 107 / 4; employee 
 3. **Historical engine wiring.** The `1a0280f` service runs against today's helpers in `dist` (Prisma client, money formatting, registry). Its query building, access rules and paging are its own. Differences that stem only from helpers it imports are not visible.
 4. **Historical access.** The historical service is called in-process; its HTTP stack (guards of that time) is not rebuilt. Access rules are compared at the service level (§7).
 5. **Safe runtime.** Called directly with a request context, never through the flag (authorization §4 C). It is therefore tested, not "NOT TESTED".
-6. **The 2 seed finance records** of the standard fixture (other tenants) appear in every unscoped view. Counts above are synthetic rows; totals with the seed rows are given where they matter (70).
+6. **Non-synthetic rows.** The standard fixture holds 2 finance records of other tenants, which appear in every unscoped view. Counts in this document are synthetic rows; totals including other rows are those of test 79 run alone (70). In the regression run, earlier test files add their own records first, so the unscoped totals in `phase2a-tests-result.txt` are larger (104); the synthetic counts are identical.
 7. **One instance, one PostgreSQL version** (the harness' installed version). The 16 and 18.3 matrix of the full gate was not re-run (§19, limitations).
 
 ## 7. Historical engine behaviour (`1a0280f`)
@@ -256,17 +256,40 @@ HTTP persona matrix (`P2A-F01`): `POST /reports/preview` with the definition of 
 
 | Measured | Before = after |
 |---|---|
-| Schema metadata: columns, types, nullability, defaults, constraints with validation state, indexes, triggers, enums, sequences | 3,227 items, SHA-256 `05d1f8d8431781ad23a62ea188a367554834ed0f8a9c26c3f65d07198aaf2c9e` |
-| Full-row SHA-256 and count of 27 tables (tenants, agencies, employees, applicants, documents, financial and attendance records, compliance alerts, vehicles, maintenance, the five report tables, agency grants, memberships, membership roles, platform admins, the three workflow tables, contracts, roles, role permissions, permissions, document types) | 6,846 rows, every hash equal |
+| Schema metadata: columns, types, nullability, defaults, constraints with validation state, indexes, triggers, enums, sequences | 3,227 items; equal before and after in both runs (SHA-256 `05d1f8d8…` test 79 alone, `9c0d029b…` regression run) |
+| Full-row SHA-256 and count of 27 tables (tenants, agencies, employees, applicants, documents, financial and attendance records, compliance alerts, vehicles, maintenance, the five report tables, agency grants, memberships, membership roles, platform admins, the three workflow tables, contracts, roles, role permissions, permissions, document types) | every hash equal: 6,846 rows (test 79 alone), 6,969 rows (regression run) |
 | Tenant stamps, amounts, orphan references, report definitions and `deletedAt` of every synthetic row | equal |
 
-Per-table hashes: `evidence/phase-2a/phase2a-results.json` (`preservation`). NC-137 (a tenant backfill) and NC-138 (a timestamp touch on export) show the check detects a change (§17).
+Two runs were measured: test 79 alone on a fresh fixture, and the regression run of files 28, 52, 60, 73 … 79 on another fresh fixture, where the earlier files leave their own rows and objects behind before test 79 starts (hence the different hashes and counts, and 104 instead of 70 finance rows in the unscoped view; the 68 synthetic records are the same). In each run, before = after. Per-table hashes of the regression run: `evidence/phase-2a/phase2a-results.json` (`preservation`). NC-137 (a tenant backfill) and NC-138 (a timestamp touch on export) show the check detects a change (§17).
 
 ## 17. Negative-control results
 
 Each control edits a disposable copy of the compiled application (`dist`), starts a fresh fixture, runs test file 79, and reverts by discarding the copy. The source tree and every pre-existing database stay untouched. A control counts as CAUGHT only when the edit was applied (its anchor found exactly once) and an expected test failed.
 
-<!-- NC-RESULTS -->
+**Result: 18 of 18 CAUGHT** (0 NOT_CAUGHT, 0 NOT_APPLIED). After the 18 runs the runner re-ran test file 79 on the authoritative, never-mutated build: 31 PASS, 3 OBSERVED, green. The tree hash of `dist` was the same before and after (`cd30ee7ec3a504d2…`, 1608 files); all copies were disposed.
+
+| ID | Required mutation (authorization §NC) | Edit on the disposable copy | Behaviour change observed | Caught by | Verdict |
+|---|---|---|---|---|---|
+| NC-121 | 1 tenant predicate removed | tableTenantPredicate returns no predicate (tenant callers become unscoped) | `[TENANT_52] FIN: 70 rows, total 70 {"missing":0,"extra":18}` | `P2A-A03-DEFAULT-TENANT-52` | **CAUGHT** |
+| NC-122 | 2 ownership conflict check removed | the consistency expression becomes COALESCE(stamp, owner): conflicting rows count for their stamp | `[TENANT_52] FIN: 66 rows, total 66 {"missing":0,"extra":14}` | `P2A-A03-DEFAULT-TENANT-52`, `P2A-A04-CONFLICTS-EXCLUDED` | **CAUGHT** |
+| NC-123 | 3 platform authority from role name | reportTenantOf also treats the role name "System Admin" as platform authority | `[PREVIEW_TOTAL_52] TADMIN: total 70` | `P2A-A07-ROLE-NAME-NOT-PLATFORM` | **CAUGHT** |
+| NC-124 | 4 cross-tenant financial record included | the default engine also admits every row whose stored tenantId is NULL, whoever owns it | `[TENANT_52] FIN: 54 rows, total 54 {"missing":0,"extra":2}` | `P2A-A05-OTHER-TENANT-EXCLUDED` | **CAUGHT** |
+| NC-125 | 5 platform rows wrongly excluded | reportTenantOf ignores platform authority (platform callers are scoped to their selected tenant) | `[DEFAULT_PLATFORM_68] HTTP: 52 {"missing":16,"extra":0}` | `P2A-A02-DEFAULT-PLATFORM-68` | **CAUGHT** |
+| NC-126 | 6 missing finance:read | the finance source loses its permission requirement | `[SOURCE_FORBIDDEN] PA_REC finance preview: HTTP 201 null` | `P2A-F01-PERSONA-MATRIX` | **CAUGHT** |
+| NC-127 | 7 missing documents:read | employees_documents loses its joined documents:read requirement and documents_with_type needs employees:read instead | `[DENIED] FIN employees_documents: HTTP 201` | `P2A-F01-PERSONA-MATRIX` | **CAUGHT** |
+| NC-128 | 8 unauthorized private report access | any same-tenant caller with reports:read, and anyone for an untenanted report, gets RUN access | `[SYSADMIN_NO_PRIVATE] SYSADMIN run R6: HTTP 201` | `P2A-A09-PRIVATE-FINANCE`, `P2A-D01-UNSTAMPED-PRIVATE` | **CAUGHT** |
+| NC-129 | 9 incorrect LEFT JOIN | a tenant-scoped join becomes an INNER JOIN | `[TENANT_VIEW_EXACT] def SYSADMIN@R: {"parentsMissing":1,"parentsExtra":0,"docsMissing":0,"docsExtra":0,"equal":false}` | `P2A-C01-EMPLOYEE-DOCUMENTS` | **CAUGHT** |
+| NC-130 | 10 joined-document leakage | the joined table loses its tenant predicate | `[TENANT_VIEW_EXACT] def O_HR@O: {"parentsMissing":0,"parentsExtra":0,"docsMissing":5,"docsExtra":86,"equal":false}` | `P2A-C01-EMPLOYEE-DOCUMENTS` | **CAUGHT** |
+| NC-131 | 11 duplicate financial records | the export repeats its first row | `[EXPORT_SET] CREATOR R6: 69 synthetic rows {"missing":0,"extra":0}` | `P2A-A10-RUN-EXPORT-PARITY` | **CAUGHT** |
+| NC-132 | 12 decimal precision loss | the default engine turns every Decimal into a single-precision float | `[EXACT_AMOUNT] def P2A-PR-001 employeeOrAgencyPaidAmount: got 0.20000000298023224, stored 0.20` | `P2A-B01-EXACT-DECIMALS` | **CAUGHT** |
+| NC-133 | 13 incorrect monetary formatting | Excel money cells get a one-decimal grouped format | `[NUMFMT] P2A-PR-001 companyDisbursedAmount: numFmt #,##0.0` | `P2A-B03-EXPORT-FORMAT` | **CAUGHT** |
+| NC-134 | 14 unauthorized export | export skips the report access check | `[PRIVATE_DENIED] HR export: HTTP 201` | `P2A-A09-PRIVATE-FINANCE` | **CAUGHT** |
+| NC-135 | 15 incorrect orphan attribution | the parent-exists term is always true: orphan records become ordinary rows | `[ROWS_EXACT] def CREATOR@R: 4919 vs 4767` | `P2A-E01-ATTENDANCE-ORPHANS` | **CAUGHT** |
+| NC-136 | 16 silent exclusion of historical attendance from orphan accounting | the separate orphan count is always 0 | `[PLATFORM_ORPHAN_SUMMARY] def CREATOR: {"count":0,"workingHours":870,"explanationCode":"REPORT.HISTORICAL_ORPHANS_SEPARATE","explanation":"Historical attendance record…` | `P2A-E01-ATTENDANCE-ORPHANS` | **CAUGHT** |
+| NC-137 | 17 unauthorized tenantId backfill | run back-fills attendance_records.tenantId from the employee | `[ROWS_UNCHANGED] changed: attendance_records 4924→4924` | `P2A-G01-NO-DATA-OR-SCHEMA-CHANGE` | **CAUGHT** |
+| NC-138 | 18 unintended data modification | export moves updatedAt of every exported financial record by one millisecond | `[ROWS_UNCHANGED] changed: financial_records 71→71` | `P2A-G01-NO-DATA-OR-SCHEMA-CHANGE` | **CAUGHT** |
+
+Each mutation executed: its anchor was found exactly once in the copy (otherwise the runner reports NOT_APPLIED), and the "behaviour change" column quotes the first failing assertion of the mutated run. Every mutation was removed by discarding its copy.
 
 Evidence: `evidence/phase-2a/phase2a-negative-controls-result.txt`.
 
@@ -341,7 +364,19 @@ Nothing of the above is started.
 
 What ran in this phase:
 
-<!-- VALIDATION -->
+| Check | Result |
+|---|---|
+| Test file 79 alone, fresh fixture | 34 tests: 31 PASS, 3 OBSERVED, 0 FAIL |
+| Regression: security files 28, 52, 60, 73, 74, 75, 76, 77, 78, 79 on a fresh fixture | 138 tests: 135 PASS, 3 OBSERVED (the Phase 2A probes), 0 FAIL; files 28 … 78 unchanged at 104/104 PASS |
+| Negative controls NC-121 … NC-138 | 18/18 CAUGHT; unmutated rerun green; `dist` unchanged |
+| Backend `tsc --noEmit` | exit 0 |
+| `saas:validate` | all 6 suites pass (`reports-scaffolding` 41) |
+| Static checks (release-gate step 6) | 28/28 PASS, API-error localization 183/183 |
+| Mutation-body guard | OK |
+| `node --check` of every changed test file | OK |
+| Manifest | regenerated: 947 tests (913 + 34) |
+
+Not run, because this phase changes no application, frontend, schema or dependency file, and the full release gate would run steps outside the authorized scope: frontend type check and build, the complete Profile A and Profile B suites, browser checks, legacy harnesses, migrations, backup/restore, private storage, dependency audit, the PostgreSQL 16 / 18.3 matrix. Evidence: `evidence/phase-2a/validation-result.txt`.
 
 ## 22. Explicit confirmation of prohibited actions not taken
 
