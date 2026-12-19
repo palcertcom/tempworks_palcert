@@ -414,3 +414,7 @@ The direct document_types catalog, currency-less costs, review performance and a
 ### 5.3 Phase 2C · Financial review follow-up, 19 December 2026
 
 The owner subsequently authorized improving the financial review and completing synthetic checks. [109](109-PHASE-2C-FINANCIAL-REVIEW-VERIFICATION.md) records the application-only optimization to one shared financial query, paired comparison and further validation. This supersedes the query-design restriction in §5.2 for this implementation only. The access policy, default routing, disabled switch, historical data and independent audit boundary are unchanged. Live performance targets, real-data review, guard-level logging and all operational approvals remain open. **HOLD**.
+
+### 5.4 Phase 2C engineering acceptance and dependency maintenance · 19 December 2026
+
+The owner accepted the engineering checkpoint at `fb13d62` ([109](109-PHASE-2C-FINANCIAL-REVIEW-VERIFICATION.md)) and requested attention to the outstanding security findings. [110](110-DEPENDENCY-MAINTENANCE.md) records the compatible BD-14 changes. Incompatible major upgrades and acceptance of residual risk remain separate decisions. All operational approvals remain open, including the report switch, database work, merge and deployment. **HOLD**.

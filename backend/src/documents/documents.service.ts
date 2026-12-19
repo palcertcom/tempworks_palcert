@@ -4,7 +4,7 @@ import {
 import { guardAttendanceRecordMutation } from '../attendance/payroll-lock.enforcement';
 import { expiredWhere, expiringSoonWhere, validWhere } from './document-expiry';
 import { resolveRequiredDocuments, subjectKey } from './required-documents.resolver';
-import AdmZip = require('adm-zip');
+import JSZip = require('jszip');
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService, StoredFileUnavailableError } from '../common/storage/storage.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -2072,7 +2072,7 @@ export class DocumentsService {
 
   // ── Phase 1.1-C (REV-031): bulk ZIP resource limits ─────────────────────
   //
-  // The archive is built in memory (adm-zip; no new dependency), so every
+  // The archive is built in memory, so every
   // dimension that drives memory and time is bounded and configurable:
   //   DOCUMENT_BULK_MAX_FILES        files per request       (default 500, = DTO max)
   //   DOCUMENT_BULK_MAX_FILE_BYTES   bytes per file          (default 25 MiB)
@@ -2080,14 +2080,14 @@ export class DocumentsService {
   //   DOCUMENT_BULK_TIMEOUT_MS       wall time per request   (default 120 s)
   //   DOCUMENT_BULK_MAX_CONCURRENT   archives per instance   (default 2)
   //                                  and 1 per user at a time
-  // Worst-case memory per instance ≈ MAX_CONCURRENT × 2 × MAX_TOTAL_BYTES.
+  // Budget for source buffers, compressed chunks and the final output buffer.
   // Sizes are pre-checked from the stored `fileSize` before any storage read
   // and enforced again on the bytes actually read. A cancelled request
   // (client disconnect) stops between files; nothing is written to disk, so
   // there is nothing to clean up beyond releasing the buffers.
   //
   // Phase 1.2 (REV-036) — known limits, documented rather than changed:
-  //   * SYNCHRONOUS: the archive is assembled in memory and sent when
+  //   * BUFFERED: the archive is assembled in memory and sent when
   //     complete (no streaming); an in-flight storage read is not aborted
   //     on cancellation, only the next one is prevented.
   //   * PER INSTANCE: the concurrency counters are process-local. With N
@@ -2163,7 +2163,7 @@ export class DocumentsService {
         nameMap[eid] = this.sanitize(await this.resolveEntityName(d.entityType as string, eid) || d.entityType);
       }));
 
-      const zip = new AdmZip();
+      const zip = new JSZip();
       const usedPaths = new Set<string>();
       let total = 0;
       for (const doc of docs) {
@@ -2212,7 +2212,7 @@ export class DocumentsService {
           throw DocumentsService.bulkError(413, 'DOCUMENT.BULK_TOO_LARGE', 'The selected documents exceed the archive size limit', { maxBytes: limits.maxTotalBytes });
         }
         const entityFolder = nameMap[doc.entityId] || 'Unknown';
-        const typeFolder   = this.sanitize((doc as any).documentType?.name || 'Documents');
+        const typeFolder   = this.sanitize((doc as any).documentType?.name || 'Documents') || 'Documents';
         const extMatch     = /\.([A-Za-z0-9]{1,10})$/.exec(locator || '');
         const ext          = extMatch ? `.${extMatch[1]}` : '';
         const baseName     = ((doc as any).docId ? this.sanitize((doc as any).docId) : this.sanitize(doc.name)) || 'document';
@@ -2223,10 +2223,13 @@ export class DocumentsService {
           entryPath = `${entityFolder}/${typeFolder}/${baseName}_${counter}${ext}`;
         }
         usedPaths.add(entryPath);
-        zip.addFile(entryPath, content);
+        zip.file(entryPath, content, { createFolders: false });
       }
       checkpoint();
-      return zip.toBuffer();
+      // Keep the concurrency slot until compression finishes or fails.
+      const archive = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+      checkpoint();
+      return archive;
     } finally {
       DocumentsService.bulkActive--;
       DocumentsService.bulkActiveUsers.delete(userKey);

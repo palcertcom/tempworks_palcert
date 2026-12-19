@@ -19,7 +19,7 @@ import {
   LockPeriodDto,
   ATTENDANCE_STATUSES,
 } from './dto/attendance.dto';
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'node:crypto';
 import { hasPlatformAuthority, recordTenantOf, sessionTenantRecordWhere } from '../auth/tenant-authority';
 import { authorizedTenantRoles } from '../auth/tenant-authority';
 import {
@@ -745,7 +745,7 @@ export class AttendanceService {
       (ci, co, bi, bo, ii, io) => this.calcWorkingHours(ci, co, bi, bo, ii, io),
     );
 
-    const id = uuidv4();
+    const id = randomUUID();
     // Phase 1.3 (SEC-10): a new record is attributed to its employee's tenant
     // (pilot stamp when active, else the employee's owner tenant).
     const pilotTenantData = this.scope().tenantData(); // @tenant-reviewed: phase248-attendance-mutation-pilot (stamps tenantId on create when pilot active)

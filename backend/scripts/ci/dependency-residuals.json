@@ -1,7 +1,7 @@
 {
-  "_comment": "Phase 7A (BD-14) \u2014 the advisories that remained after the approved minimal, same-major remediation (doc 71 \u00a72). Each is OPEN: not accepted, not hidden. scripts/ci/dependency-audit.mjs fails on any advisory NOT listed here (a new advisory, or a fixed one that came back) and prints every listed one. Removing an entry requires the fix to land; an incompatible major upgrade needs separate approval (BD-14).",
+  "_comment": "BD-14, doc 110. Open advisories after compatible updates. New advisories and severity increases fail the gate. Incompatible major upgrades require separate approval.",
   "workspace": "backend",
-  "auditedAt": "2026-12-06",
+  "auditedAt": "2026-12-19",
   "residuals": [
     {
       "advisory": "GHSA-36xv-jgw5-4q75",
@@ -9,79 +9,7 @@
       "severity": "moderate",
       "range": "<=11.1.17",
       "status": "OPEN_RUNTIME",
-      "reason": "Fixed only in a newer @nestjs/core than the installed 11.x line allows without lifting every @nestjs/* package together (not a same-major minimal fix under BD-14); reachability and the upgrade are assessed in doc 71."
-    },
-    {
-      "advisory": "GHSA-7q85-xj36-vmfc",
-      "package": "adm-zip",
-      "severity": "high",
-      "range": "<0.6.1",
-      "status": "OPEN_RUNTIME",
-      "reason": "Only used to WRITE archives the application builds itself (backup/export); never parses an untrusted ZIP. The fix is adm-zip 0.6.x, a 0.x major: needs separate approval (BD-14)."
-    },
-    {
-      "advisory": "GHSA-8238-w5pm-2374",
-      "package": "adm-zip",
-      "severity": "high",
-      "range": "<=0.6.0",
-      "status": "OPEN_RUNTIME",
-      "reason": "Only used to WRITE archives the application builds itself (backup/export); never parses an untrusted ZIP. The fix is adm-zip 0.6.x, a 0.x major: needs separate approval (BD-14)."
-    },
-    {
-      "advisory": "GHSA-c6fg-446q-cg94",
-      "package": "adm-zip",
-      "severity": "moderate",
-      "range": "<=0.6.0",
-      "status": "OPEN_RUNTIME",
-      "reason": "Only used to WRITE archives the application builds itself (backup/export); never parses an untrusted ZIP. The fix is adm-zip 0.6.x, a 0.x major: needs separate approval (BD-14)."
-    },
-    {
-      "advisory": "GHSA-j5f4-cc29-5x44",
-      "package": "adm-zip",
-      "severity": "high",
-      "range": "<=0.6.0",
-      "status": "OPEN_RUNTIME",
-      "reason": "Only used to WRITE archives the application builds itself (backup/export); never parses an untrusted ZIP. The fix is adm-zip 0.6.x, a 0.x major: needs separate approval (BD-14)."
-    },
-    {
-      "advisory": "GHSA-p634-w6r4-rjp2",
-      "package": "adm-zip",
-      "severity": "moderate",
-      "range": "<=0.6.0",
-      "status": "OPEN_RUNTIME",
-      "reason": "Only used to WRITE archives the application builds itself (backup/export); never parses an untrusted ZIP. The fix is adm-zip 0.6.x, a 0.x major: needs separate approval (BD-14)."
-    },
-    {
-      "advisory": "GHSA-rcw4-f5rp-g42v",
-      "package": "adm-zip",
-      "severity": "high",
-      "range": "<=0.6.0",
-      "status": "OPEN_RUNTIME",
-      "reason": "Only used to WRITE archives the application builds itself (backup/export); never parses an untrusted ZIP. The fix is adm-zip 0.6.x, a 0.x major: needs separate approval (BD-14)."
-    },
-    {
-      "advisory": "GHSA-vwc7-r8mq-g2x9",
-      "package": "adm-zip",
-      "severity": "moderate",
-      "range": ">=0.5.9 <=0.6.0",
-      "status": "OPEN_RUNTIME",
-      "reason": "Only used to WRITE archives the application builds itself (backup/export); never parses an untrusted ZIP. The fix is adm-zip 0.6.x, a 0.x major: needs separate approval (BD-14)."
-    },
-    {
-      "advisory": "GHSA-xcpc-8h2w-3j85",
-      "package": "adm-zip",
-      "severity": "high",
-      "range": "<0.6.0",
-      "status": "OPEN_RUNTIME",
-      "reason": "Only used to WRITE archives the application builds itself (backup/export); never parses an untrusted ZIP. The fix is adm-zip 0.6.x, a 0.x major: needs separate approval (BD-14)."
-    },
-    {
-      "advisory": "GHSA-2g4f-4pwh-qvx6",
-      "package": "ajv",
-      "severity": "moderate",
-      "range": ">=7.0.0-alpha.0 <8.18.0",
-      "status": "OPEN_RUNTIME",
-      "reason": "Transitive (schema tooling); the $data option is not used with untrusted schemas. No same-major fix reachable through the parent without a major upgrade."
+      "reason": "Nest 10.4.22. Fix requires coordinated Nest major upgrade and HTTP compatibility review."
     },
     {
       "advisory": "GHSA-5v7r-6r5c-r473",
@@ -89,7 +17,7 @@
       "severity": "moderate",
       "range": ">=13.0.0 <21.3.1",
       "status": "OPEN_RUNTIME",
-      "reason": "Transitive; the fixed line is a new major of the parent. Upload type detection does not parse ASF; tracked in doc 71."
+      "reason": "Pinned by @nestjs/common 10.4.22. Review with the coordinated Nest upgrade."
     },
     {
       "advisory": "GHSA-j47w-4g3g-c36v",
@@ -97,15 +25,15 @@
       "severity": "moderate",
       "range": ">=20.0.0 <=21.3.1",
       "status": "OPEN_RUNTIME",
-      "reason": "Transitive; the fixed line is a new major of the parent. Upload type detection does not parse ASF; tracked in doc 71."
+      "reason": "Pinned by @nestjs/common 10.4.22. Review with the coordinated Nest upgrade."
     },
     {
       "advisory": "GHSA-3g3m-2fjr-6pw4",
       "package": "glob",
       "severity": "moderate",
       "range": ">=9.0.0 <13.0.7",
-      "status": "OPEN_RUNTIME",
-      "reason": "Transitive via archiver / rimraf; no AbortSignal or brace-root use with untrusted input. Fix needs parent majors."
+      "status": "OPEN_DEV_ONLY",
+      "reason": "Nest CLI uses glob 10.5.0. Incompatible API changes require separate review."
     },
     {
       "advisory": "GHSA-c6wh-w8c3-cv3g",
@@ -113,7 +41,7 @@
       "severity": "moderate",
       "range": "<=14.0.5",
       "status": "OPEN_RUNTIME",
-      "reason": "Transitive via archiver / rimraf; no AbortSignal or brace-root use with untrusted input. Fix needs parent majors."
+      "reason": "Nest CLI uses glob 10.5.0. ExcelJS also resolves glob 7.2.3 through archiver-utils. Incompatible API changes require separate review."
     },
     {
       "advisory": "GHSA-c859-jr93-m5j4",
@@ -132,85 +60,13 @@
       "reason": "Development tooling only (not in the runtime tree)."
     },
     {
-      "advisory": "GHSA-4mjr-xmp4-gh2g",
-      "package": "qs",
-      "severity": "moderate",
-      "range": ">=2.2.5 <6.16.0",
-      "status": "OPEN_RUNTIME",
-      "reason": "Transitive via express / body-parser at the newest version their ranges allow; the stringify paths are not used with comma arrays. Tracked in doc 71."
-    },
-    {
-      "advisory": "GHSA-6pq8-jhm2-2vcw",
-      "package": "qs",
-      "severity": "moderate",
-      "range": ">=6.7.0 <=6.16.0",
-      "status": "OPEN_RUNTIME",
-      "reason": "Transitive via express / body-parser at the newest version their ranges allow; the stringify paths are not used with comma arrays. Tracked in doc 71."
-    },
-    {
-      "advisory": "GHSA-q8mj-m7cp-5q26",
-      "package": "qs",
-      "severity": "moderate",
-      "range": ">=6.11.1 <=6.15.1",
-      "status": "OPEN_RUNTIME",
-      "reason": "Transitive via express / body-parser at the newest version their ranges allow; the stringify paths are not used with comma arrays. Tracked in doc 71."
-    },
-    {
-      "advisory": "GHSA-x5fp-wj9c-mxmx",
-      "package": "qs",
-      "severity": "moderate",
-      "range": ">=6.14.2 <=6.15.3",
-      "status": "OPEN_RUNTIME",
-      "reason": "Transitive via express / body-parser at the newest version their ranges allow; the stringify paths are not used with comma arrays. Tracked in doc 71."
-    },
-    {
-      "advisory": "GHSA-52f5-9888-hmc6",
-      "package": "tmp",
-      "severity": "low",
-      "range": "<=0.2.3",
-      "status": "OPEN_DEV_ONLY",
-      "reason": "Development tooling only (external-editor / inquirer under @nestjs/cli)."
-    },
-    {
-      "advisory": "GHSA-ph9p-34f9-6g65",
-      "package": "tmp",
-      "severity": "high",
-      "range": "<0.2.6",
-      "status": "OPEN_DEV_ONLY",
-      "reason": "Development tooling only (external-editor / inquirer under @nestjs/cli)."
-    },
-    {
       "advisory": "GHSA-w5hq-g745-h8pq",
       "package": "uuid",
       "severity": "moderate",
       "range": "<11.1.1",
       "status": "OPEN_RUNTIME",
-      "reason": "Direct; v3/v5/v6 with a caller buffer are not used (only v4 without buf). The fixed line is a new major: needs separate approval."
-    },
-    {
-      "advisory": "GHSA-38r7-794h-5758",
-      "package": "webpack",
-      "severity": "low",
-      "range": ">=5.49.0 <5.104.0",
-      "status": "OPEN_DEV_ONLY",
-      "reason": "Development build tooling only; buildHttp is not enabled."
-    },
-    {
-      "advisory": "GHSA-8fgc-7cc6-rx7x",
-      "package": "webpack",
-      "severity": "low",
-      "range": ">=5.49.0 <=5.104.0",
-      "status": "OPEN_DEV_ONLY",
-      "reason": "Development build tooling only; buildHttp is not enabled."
+      "reason": "Only ExcelJS still resolves uuid 8.3.2. Application callers use node:crypto and the scheduler resolves 11.1.1."
     }
   ],
-  "manual": [
-    {
-      "package": "multer",
-      "version": "1.4.5-lts.2",
-      "severity": "high",
-      "status": "OPEN_RUNTIME",
-      "note": "direct dependency; npm audit does not flag the 1.4.5-lts.2 prerelease line, the published multer advisories cover it; only memoryStorage with size limits is used; the fix is multer 2.x (a major) \u2014 separate approval (BD-14), doc 71"
-    }
-  ]
+  "manual": []
 }

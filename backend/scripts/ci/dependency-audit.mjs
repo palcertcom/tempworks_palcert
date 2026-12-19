@@ -7,6 +7,7 @@
 // full tree and runtime tree (--omit=dev). Fails when:
 //   * an audit cannot run or returns unparsable output (never "no findings");
 //   * the frontend has any advisory (it had none after BD-14);
+//   * the retired Multer 1.x line returns, including its unreported LTS prereleases;
 //   * the backend has an advisory that is NOT in dependency-residuals.json
 //     (new, or a fixed one that came back), or a listed one got more severe.
 // Every listed residual is PRINTED as OPEN: the gate does not accept them, it
@@ -45,6 +46,14 @@ function audit(cwd, label, omitDev) {
 }
 
 const problems = [];
+// npm audit missed 1.4.5-lts.2. Check the resolved lock tree, including nested
+// packages and npm aliases, independently of the registry's advisory ranges.
+const lock = JSON.parse(readFileSync(join(BACKEND, 'package-lock.json'), 'utf8'));
+for (const [path, pkg] of Object.entries(lock.packages)) {
+  if ((path.endsWith('node_modules/multer') || pkg.name === 'multer') && /^1\./.test(pkg.version)) {
+    problems.push(`backend: retired multer ${pkg.version} at ${path} (BD-14)`);
+  }
+}
 const runs = [];
 try {
   for (const [cwd, ws] of [[ROOT, 'frontend'], [BACKEND, 'backend']]) {
@@ -63,7 +72,7 @@ for (const r of runs) {
   }
 }
 const seen = new Set(runs.filter((r) => r.ws === 'backend').flatMap((r) => [...r.advisories.keys()]));
-console.log(`\nOPEN residuals (documented, not accepted — doc 71): ${listed.residuals.filter((r) => seen.has(r.advisory)).length} of ${listed.residuals.length} still reported`);
+console.log(`\nOPEN residuals (documented, not accepted — doc 110): ${listed.residuals.filter((r) => seen.has(r.advisory)).length} of ${listed.residuals.length} still reported`);
 for (const r of listed.residuals) console.log(`  ${seen.has(r.advisory) ? 'OPEN ' : 'GONE '} ${r.severity.padEnd(8)} ${r.status.padEnd(13)} ${r.package} ${r.advisory}`);
 for (const m of listed.manual ?? []) console.log(`  OPEN  ${m.severity.padEnd(8)} ${m.status.padEnd(13)} ${m.package} (${m.note})`);
 const gone = listed.residuals.filter((r) => runs.length && !seen.has(r.advisory));

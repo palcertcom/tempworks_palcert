@@ -143,9 +143,11 @@ check('cross-tenant attachment download is denied', [403, 404].includes(crossFil
   const r = await fetch(`${API}/documents/bulk-download`, { method: 'POST',
     headers: { Authorization: `Bearer ${hrA}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ ids: [alphaDoc.id, betaDoc.id] }) });
-  const AdmZip = createRequire(import.meta.url)('adm-zip');
-  const entries = r.status === 200 ? new AdmZip(Buffer.from(await r.arrayBuffer())).getEntries().filter((e) => !e.isDirectory) : [];
-  check('bulk ZIP download excludes the other tenant\'s file', r.status === 200 && entries.length === 1, `HTTP ${r.status}, ${entries.length} file(s)`);
+  const JSZip = createRequire(import.meta.url)('jszip');
+  const archive = r.status === 200 ? await JSZip.loadAsync(await r.arrayBuffer(), { checkCRC32: true }) : null;
+  const entries = archive ? Object.values(archive.files).filter((e) => !e.dir) : [];
+  const onlyAlpha = entries.length === 1 && sha(await entries[0].async('nodebuffer')) === alphaDoc.sha256;
+  check('bulk ZIP download excludes the other tenant\'s file', r.status === 200 && onlyAlpha, `HTTP ${r.status}, ${entries.length} file(s)`);
 }
 
 // ── 3. existing attachments + recovery point ───────────────────────────────────

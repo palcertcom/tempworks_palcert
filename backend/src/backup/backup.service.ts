@@ -21,7 +21,7 @@ import { spawn, ChildProcess } from 'child_process';
 import { Readable, PassThrough } from 'stream';
 import * as path from 'path';
 import * as fs from 'fs';
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'node:crypto';
 
 // Cross-instance advisory lock (shared with the storage purge worker).
 import { BACKUP_ADVISORY_LOCK_KEY, connectLockClient, backupRunningAnywhere } from './backup-lock';
@@ -354,7 +354,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
 
     // Cross-instance lock, held by a dedicated connection for the whole job.
     const lock = await this.acquireLock();
-    const id = uuidv4();
+    const id = randomUUID();
     const record = await (this.prisma as any).systemBackup.create({
       data: {
         id,
@@ -381,7 +381,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
   /** Run a backup synchronously (used by the restore safety backup, under an
    *  already-held lock). Returns the finalised catalog row. */
   private async doBackupSync(kind: string, dto: CreateBackupDto, userId?: string, userEmail?: string, lock: Client | null = null): Promise<any> {
-    const id = uuidv4();
+    const id = randomUUID();
     await (this.prisma as any).systemBackup.create({
       data: {
         id, fileName: `(pending ${kind} backup)`, filePath: '',
@@ -603,7 +603,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
     if (!['DATABASE', 'FILES'].includes(kind)) throw new BadRequestException('Expected DATABASE or FILES');
     const tools = kind === 'DATABASE' ? resolvePgTools(await this.serverMajor()) : null;
     const lock = await this.acquireLock();
-    const exportId = uuidv4();
+    const exportId = randomUUID();
     const fileName = `tempworks-${kind.toLowerCase()}-${exportId}.zip`;
     let bytes = 0;
     let reported = false;
@@ -783,7 +783,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
       const allIds = new Set<string>((await (this.prisma as any).systemBackup.findMany({ select: { id: true } })).map((r: any) => r.id));
       for (const snap of remote.values()) {
         if (known.has(snap.package)) continue;
-        const id = snap.catalogId && !allIds.has(snap.catalogId) ? snap.catalogId : uuidv4();
+        const id = snap.catalogId && !allIds.has(snap.catalogId) ? snap.catalogId : randomUUID();
         if (snap.catalogId && allIds.has(snap.catalogId)) {
           // The row exists (e.g. RUNNING inside a restored catalog): finalise it.
           await (this.prisma as any).systemBackup.update({ where: { id: snap.catalogId }, data: {

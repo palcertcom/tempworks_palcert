@@ -5,6 +5,7 @@
 // re-pointed while the archive is being built is never read from its stale
 // state. Interleavings are forced by the stubs, not by timing.
 import { test } from 'node:test';
+import { Readable } from 'node:stream';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
@@ -48,7 +49,7 @@ function harness({ onRead }) {
     },
   };
   svc.resolveEntityName = async () => 'Employee One';
-  return { svc, state };
+  return { svc, state, rows };
 }
 
 const caller = { kind: 'user', userId: 'u-selftest', role: 'HR Manager', tenantId: 't1' };
@@ -84,4 +85,58 @@ test('REV-036: the per-user and per-instance slots are released after a failure'
   const { svc: again } = harness({});
   const zip = readZip(await again.createBulkDownloadArchive(['d2'], caller));
   assert.equal(zip.length, 1);
+});
+
+test('BD-14: ZIP entries keep exact bytes, distinct names and no extra directory records', async () => {
+  const { svc, rows } = harness({});
+  rows.d2.docId = rows.d1.docId;
+  rows.d3.documentType.name = 'وثيقة';
+  const zip = readZip(await svc.createBulkDownloadArchive(['d1', 'd2', 'd3', 'd1'], caller));
+  assert.deepEqual(zip.map(e => [e.name, e.data]), [
+    ['Employee_One/Passport/DOC-1.pdf', Buffer.from('content of documents/new-d1.pdf')],
+    ['Employee_One/Passport/DOC-1_2.pdf', Buffer.from('content of documents/d2.pdf')],
+    ['Employee_One/Documents/DOC-3.pdf', Buffer.from('content of documents/d3.pdf')],
+  ]);
+  assert.deepEqual(readZip(await svc.createBulkDownloadArchive([], caller)), []);
+});
+
+test('BD-14: compression retains the user slot and checks cancellation before returning', async (t) => {
+  const { svc } = harness({});
+  const ac = new AbortController();
+  const started = Promise.withResolvers();
+  const finish = Promise.withResolvers();
+  const generate = t.mock.method(req('jszip').prototype, 'generateAsync', () => {
+    started.resolve();
+    return finish.promise;
+  }, { times: 1 });
+  const first = svc.createBulkDownloadArchive(['d1'], caller, ac.signal);
+  await Promise.race([started.promise, first.then(() => assert.fail('returned before compression'))]);
+  try {
+    await assert.rejects(svc.createBulkDownloadArchive(['d2'], caller), e => e.getStatus() === 429);
+    ac.abort();
+  } finally {
+    generate.mock.restore();
+    finish.resolve(Buffer.alloc(0));
+  }
+  await assert.rejects(first, e => e.getStatus() === 499);
+  assert.equal(readZip(await svc.createBulkDownloadArchive(['d2'], caller)).length, 1);
+});
+
+test('BD-14: Nest multipart buffers in memory and enforces the MIME and size limits', async () => {
+  const { memoryUpload } = req(join(BACKEND_DIR, 'dist', 'src', 'common', 'storage', 'multer.config.js'));
+  const { FileInterceptor } = req('@nestjs/platform-express');
+  const Upload = FileInterceptor('file', memoryUpload({ maxBytes: 8, mimeTypes: ['application/pdf'] }));
+  const upload = new Upload({ storage: { _handleFile() { assert.fail('unexpected module storage'); } } });
+  async function send(type, data) {
+    const body = Buffer.from(`--fixture\r\nContent-Disposition: form-data; name="file"; filename="a.pdf"\r\nContent-Type: ${type}\r\n\r\n${data}\r\n--fixture--\r\n`);
+    const request = Readable.from([body]);
+    request.headers = { 'content-type': 'multipart/form-data; boundary=fixture', 'content-length': String(body.length) };
+    const context = { switchToHttp: () => ({ getRequest: () => request, getResponse: () => ({}) }) };
+    return upload.intercept(context, { handle: () => request.file });
+  }
+  const file = await send('application/pdf', 'bytes');
+  assert.deepEqual(file.buffer, Buffer.from('bytes'));
+  assert.equal(file.path, undefined);
+  await assert.rejects(send('text/plain', 'bytes'), e => e.getStatus() === 400);
+  await assert.rejects(send('application/pdf', '123456789'), e => e.getStatus() === 413);
 });

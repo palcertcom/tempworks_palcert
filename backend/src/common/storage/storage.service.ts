@@ -9,9 +9,8 @@ import {
   GetObjectCommand,
 } from '@aws-sdk/client-s3';
 import { promises as fs, constants as fsConstants } from 'fs';
-import { createHash } from 'crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { extname, join, resolve, sep } from 'path';
-import { v4 as uuidv4 } from 'uuid';
 import { PrismaService } from '../../prisma/prisma.service';
 import { aclForClass, classifyStorageKey, StorageAssetClass } from './storage-asset-policy';
 
@@ -110,7 +109,7 @@ export class StorageService implements OnModuleInit {
   private async enqueuePurge(objectKey: string, originalRef: string, legacyLocal: boolean): Promise<void> {
     await this.prisma!.$executeRawUnsafe(
       `INSERT INTO "storage_purge_queue" ("id","objectKey","originalRef","driver","legacyLocal") VALUES ($1,$2,$3,$4,$5)`,
-      uuidv4(), objectKey, originalRef, this.driver, legacyLocal,
+      randomUUID(), objectKey, originalRef, this.driver, legacyLocal,
     );
   }
 
@@ -167,7 +166,7 @@ export class StorageService implements OnModuleInit {
   buildKey(keyPrefix: string, originalName: string, filename?: string): string {
     const prefix = keyPrefix.replace(/^\/+|\/+$/g, '');
     const ext = this.safeExt(originalName);
-    const base = filename || `${uuidv4()}${ext}`;
+    const base = filename || `${randomUUID()}${ext}`;
     return `${prefix}/${base}`;
   }
 
