@@ -1,0 +1,71 @@
+{
+  "evidenceClass": "SYNTHETIC_LOCAL",
+  "toolkitRevision": "5157fbdd2c94adbadbf6e44b78ff23c9ee6862f1",
+  "item": 7,
+  "id": "7b-07",
+  "title": "Database role capabilities",
+  "method": "Q-07 + preflight (effective privileges)",
+  "manualInputRequired": [],
+  "facts": {
+    "roles": [
+      {
+        "role": "dbrole-187fabe8e0",
+        "providerDefaultAdmin": false,
+        "databaseOwner": true,
+        "ownsTables": false,
+        "declaredApplicationRole": false,
+        "superuser": true,
+        "createRole": true,
+        "createDb": true,
+        "replication": true,
+        "bypassRls": true,
+        "canLogin": true,
+        "elevatedPredefined": [
+          "pg_checkpoint",
+          "pg_create_subscription",
+          "pg_execute_server_program",
+          "pg_read_server_files",
+          "pg_signal_backend",
+          "pg_use_reserved_connections",
+          "pg_write_all_data",
+          "pg_write_server_files"
+        ]
+      },
+      {
+        "role": "dbrole-b957c09983",
+        "providerDefaultAdmin": false,
+        "databaseOwner": false,
+        "ownsTables": true,
+        "declaredApplicationRole": true,
+        "superuser": false,
+        "createRole": false,
+        "createDb": true,
+        "replication": false,
+        "bypassRls": false,
+        "canLogin": true,
+        "elevatedPredefined": []
+      }
+    ],
+    "applicationRolesDeclared": 1,
+    "publicPrivileges": {
+      "database": [
+        "TEMPORARY",
+        "CONNECT"
+      ],
+      "schemaPublic": [
+        "USAGE"
+      ]
+    },
+    "assessmentRole": "ACCEPTED",
+    "assessmentRoleWarnings": [
+      "DATABASE_TEMPORARY"
+    ]
+  },
+  "reasons": [
+    "2 owner / application role(s) with elevated attributes (proposal: narrow; no role is changed in 7B)"
+  ],
+  "status": "FINDING",
+  "basis": [
+    "OBSERVED"
+  ]
+}

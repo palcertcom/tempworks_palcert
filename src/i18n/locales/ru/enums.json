@@ -291,6 +291,7 @@
     "APPLICANT": "Кандидат",
     "EMPLOYEE": "Сотрудник",
     "VEHICLE": "ТС",
-    "AGENCY": "Агентство"
+    "AGENCY": "Агентство",
+    "CANDIDATE": "Кандидат"
   }
 }

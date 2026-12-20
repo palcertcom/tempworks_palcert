@@ -1,18 +1,18 @@
 import {
-  Injectable, NotFoundException, BadRequestException, ForbiddenException, Logger, Optional, Inject, forwardRef,
+  Injectable, NotFoundException, BadRequestException, ConflictException, ForbiddenException, Logger, Optional, Inject, forwardRef, HttpException,
 } from '@nestjs/common';
-import { join } from 'path';
-import { promises as fs } from 'fs';
-import AdmZip = require('adm-zip');
+import { guardAttendanceRecordMutation } from '../attendance/payroll-lock.enforcement';
+import { expiredWhere, expiringSoonWhere, validWhere } from './document-expiry';
+import { resolveRequiredDocuments, subjectKey } from './required-documents.resolver';
+import JSZip = require('jszip');
 import { PrismaService } from '../prisma/prisma.service';
-import { StorageService } from '../common/storage/storage.service';
+import { StorageService, StoredFileUnavailableError } from '../common/storage/storage.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NOTIF_EVENTS } from '../notifications/notification-events';
 import { DocumentIdService } from './document-id.service';
 import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
 import { TenantAuditLogService } from '../saas/audit/tenant-audit-log.service';
 import { getPilotScope, PilotScope } from '../saas/prisma/tenant-pilot-scope';
-import { activeTenantWhere } from '../saas/prisma/active-tenant-where';
 import { buildSuperUserTenantWhereDirect, assertRequestedTenantExists } from '../saas/prisma/super-user-tenant-filter';
 import { CreateDocumentDto } from './dto/create-document.dto';
 import { VerifyDocumentDto, VerifyActionEnum } from './dto/verify-document.dto';
@@ -22,7 +22,45 @@ import { PaginationDto } from '../common/dto/pagination.dto';
 import { PaginatedResponse } from '../common/dto/pagination-response.dto';
 import { assertDocumentMetadata } from './document-metadata-rules';
 import { ContractsService } from '../contracts/contracts.service';
+import { publicApplicationMaxUploads } from '../applicants/public-application-capability';
 import { decodeUploadFilename } from '../common/storage/multer.config';
+import { contentMatchesDeclared, photoMimeOf } from '../common/storage/content-sniff';
+import {
+  DocumentAccessPolicy, DocumentCaller, DocumentPrincipal, OWNER_ENTITY_TYPES, actorIdOf, documentPrincipal } from './document-access.policy';
+import { DOCUMENT_EDITABLE_FIELDS, UpdateDocumentMetadataDto } from './dto/update-document-metadata.dto';
+import {
+  normalizeSearchTerm, personSearchWhere, textSearchWhere,
+  EMPLOYEE_NAME_FIELDS, APPLICANT_NAME_FIELDS, USER_NAME_FIELDS,
+} from '../common/search/name-search';
+import { Prisma } from '@prisma/client';
+
+/**
+ * Phase 2 (BD-15): upper bound for the owners one search term may resolve
+ * to (per owner kind). A broader term (e.g. one letter in a large tenant) is
+ * refused with a localized "refine your search" error instead of building an
+ * unbounded id list.
+ */
+export const OWNER_SEARCH_LIMIT = 5000;
+/** Phase 2 (BD-17): upper bound of the candidate-id list used by the Applicant / Candidate filter. */
+const TIER_FILTER_LIMIT = 20000;
+/** Document fields matched by the main search box (pre-Phase-2 behaviour, kept). */
+const DOCUMENT_TEXT_FIELDS = ['name', 'documentNumber', 'docId', 'issuer'] as const;
+/** Compliance view → stored statuses (the former client-side page filter, now server-side). */
+export const DOCUMENT_COMPLIANCE_STATUSES: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  COMPLIANT: ['VERIFIED'],
+  AT_RISK: ['EXPIRING_SOON'],
+  PENDING: ['PENDING'],
+  NON_COMPLIANT: ['REJECTED', 'EXPIRED'],
+});
+
+/** Phase 1.2 (REV-034): an application still in its public-submission lifecycle. */
+const PUBLIC_UPLOAD_LIFECYCLE = { deletedAt: null, tier: 'LEAD' as any, status: 'NEW' as any };
+const publicPhotoAlreadySet = () => new ConflictException({
+  code: 'DOCUMENT.PUBLIC_PHOTO_ALREADY_SET',
+  message: 'The application photo has already been uploaded',
+});
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Roles that receive document notifications
 const DOC_NOTIFY_ROLES = ['System Admin', 'HR Manager', 'Compliance Officer'];
@@ -69,7 +107,13 @@ export class DocumentsService {
     // directly keep their existing arity; guarded with `?.` at the
     // call site. forwardRef resolves the two-way Documents↔Contracts link.
     @Optional() @Inject(forwardRef(() => ContractsService)) private readonly contracts?: ContractsService,
-  ) {}
+  ) {
+    // Phase 1.1-B — the central document access policy. Built from the
+    // legacy (non-pilot) client so its decisions never depend on the pilot.
+    this.access = new DocumentAccessPolicy(legacyPrisma);
+  }
+
+  private readonly access: DocumentAccessPolicy;
 
   /** Pilot-aware Prisma surface used by READ paths only. Mutation
    *  paths use `legacyPrisma` directly. */
@@ -84,26 +128,24 @@ export class DocumentsService {
   // ── Helpers ────────────────────────────────────────────────────────────────
 
   /**
-   * Read a stored document's bytes for the bulk-download ZIP. Handles
-   * both Spaces public URLs (HTTP fetch) and legacy `/uploads/...`
-   * paths (local fs read), so the archive keeps working during the
-   * gradual migration window.
+   * Phase 1.1-B (SEC-02 iii) — read a stored document's bytes through the
+   * single safe reader (StorageService.readStoredFile): storage-root and
+   * symlink containment for local files, approved storage endpoints only
+   * for remote objects (read by key through the S3 client, no URL fetch,
+   * no redirects), size limit and timeout. Historical `/uploads/...` rows
+   * keep working. Any refusal surfaces as a generic 404; the stored
+   * reference is never echoed to the client.
    */
-  private async fetchDocumentBuffer(fileUrl: string): Promise<Buffer> {
-    if (/^https?:\/\//i.test(fileUrl)) {
-      const res = await fetch(fileUrl);
-      if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${fileUrl}`);
-      return Buffer.from(await res.arrayBuffer());
+  private async readFile(doc: { id: string; fileUrl: string | null }): Promise<Buffer> {
+    try {
+      return await this.storage.readStoredFile(doc.fileUrl);
+    } catch (err) {
+      if (err instanceof StoredFileUnavailableError) {
+        this.logger.warn(`document ${doc.id}: stored file refused (${err.reason})`);
+        throw new NotFoundException({ code: 'DOCUMENT.FILE_UNAVAILABLE', message: 'Document file is not available', params: { id: doc.id } });
+      }
+      throw err;
     }
-    // Legacy `/uploads/<rest>` URLs are served by express.static from
-    // `<cwd>/uploads`. Mirror that exact mapping here so the bulk-download
-    // ZIP keeps working for historical rows during the Spaces migration.
-    const rel = fileUrl.startsWith('/uploads/')
-      ? fileUrl.slice('/uploads/'.length)
-      : fileUrl.replace(/^\/+/, '');
-    const diskPath = join(process.cwd(), 'uploads', rel);
-    await fs.access(diskPath);
-    return fs.readFile(diskPath);
   }
 
   private sanitize(raw: string): string {
@@ -113,165 +155,173 @@ export class DocumentsService {
       .replace(/^_|_$/g, '');
   }
 
+  /** Request principal of a user principal, or a clear error for internal callers on paths that need a person. */
+  private requireUser(caller: DocumentCaller): DocumentPrincipal {
+    if (caller.kind !== 'user') throw new BadRequestException({ code: 'DOCUMENT.USER_REQUIRED', message: 'This operation requires a signed-in user' });
+    return caller;
+  }
+
+  /** The raw request user for the existing list-override helpers (undefined for internal callers). */
+  private rawUser(caller: DocumentCaller): any {
+    return caller.kind === 'user' ? caller.raw : undefined;
+  }
+
   /**
-   * Phase 2.21 — STORAGE GUARD. Resolves the owner entity by id with
-   * the active pilot scope (tenant predicate when active). Raises
-   * NotFoundException if the entity does not belong to the caller's
-   * tenant — BEFORE the upload path touches object storage.
-   *
-   * Legacy mode (`tenantWhere()` returns `{}`) reduces to a plain
-   * by-id lookup — same behaviour as pre-2.21.
+   * Phase 1.1-B — all list-shaped reads (findAll / getKpis) share this:
+   * the explicit `?tenantId=` override is a PlatformAdmin-only narrowing
+   * (Phase 1.2, BD-01/BD-05 approved: the role name no longer counts; a
+   * non-platform caller selecting another tenant gets 403), otherwise the
+   * central policy's owner-authoritative list scope applies.
    */
   /**
-   * Resolve the tenantId of a Document's owning entity. Documents inherit
-   * their tenant from the person/agency they belong to, NOT from whichever
-   * tenant the uploader was active on. Returns null when the entity has
-   * no tenantId stamped (legacy / global rows).
+   * Phase 1.3 (REV-038, BD-05): an aggregate read ("All Tenants" for a
+   * non-platform principal) is the union of the per-tenant list scopes, each
+   * evaluated with the role the principal holds IN that tenant (general vs
+   * attendance-only document read differs per role). Without an aggregate
+   * scope this is the selected tenant's scope, unchanged.
    */
+  private async aggregateListScope(caller: DocumentCaller, raw: any): Promise<any> {
+    const tenants = caller.kind === 'user' && !caller.platform && Array.isArray(raw?.readTenants) ? raw.readTenants : null;
+    if (!tenants) return this.access.listScope(caller);
+    if (tenants.length === 0) return { id: { in: [] } };
+    const parts = await Promise.all(tenants.map((t: any) => this.access.listScope(documentPrincipal({
+      ...raw, tenantId: t.tenantId, roleId: t.roleId, role: t.roleName, roleSource: t.source, readTenants: undefined,
+    }))));
+    return parts.length === 1 ? parts[0] : { OR: parts };
+  }
+
+  private async listWhere(filter: FilterDocumentsDto, caller: DocumentCaller, base: any): Promise<any> {
+    // REV-028 closed by BD-01: only PlatformAdmin authority overrides; the
+    // former DOCUMENT_LIST_OVERRIDE_AUTHORITY switch is removed.
+    const raw = this.rawUser(caller);
+    await assertRequestedTenantExists(raw, filter.tenantId, this.legacyPrisma.tenant);
+    // Document has no `agency` relation — use the direct-only variant.
+    const superTenantPredicate = buildSuperUserTenantWhereDirect(raw, filter.tenantId);
+    const where: any = { ...base, ...this.scope().tenantWhere() };
+    // Phase 2 (BD-15, BD-16): search, owner, verifier and owner-lifecycle
+    // predicates are AND-ed — they narrow the authorized scope below and
+    // never replace it. Applied before pagination, for list, total and KPIs.
+    const searchParts = await this.searchPredicates(filter, caller, raw, (superTenantPredicate as any)?.tenantId ?? null);
+    if (searchParts.length) where.AND = [...(where.AND ?? []), ...searchParts];
+    if (!superTenantPredicate) {
+      where.AND = [...(where.AND ?? []), await this.aggregateListScope(caller, raw)];
+      return where;
+    }
+    // Inherit tenancy from the owning entity for legacy docs whose own
+    // tenantId is null or was stamped to the uploader's wrong-tenant
+    // session. Pull entity IDs in the requested tenant once and OR them
+    // alongside the direct tenantId match.
+    const targetTenantId = (superTenantPredicate as any).tenantId as string;
+    const [emps, apps, agencies] = await Promise.all([
+      this.prisma.employee.findMany({ where: { tenantId: targetTenantId }, select: { id: true } }),
+      this.prisma.applicant.findMany({ where: { tenantId: targetTenantId }, select: { id: true } }),
+      this.prisma.agency.findMany({ where: { tenantId: targetTenantId }, select: { id: true } }),
+    ]);
+    const entityOr: any[] = [];
+    if (emps.length)     entityOr.push({ entityType: 'EMPLOYEE',  entityId: { in: emps.map(e => e.id) } });
+    if (apps.length)     entityOr.push({ entityType: 'APPLICANT', entityId: { in: apps.map(a => a.id) } });
+    if (agencies.length) entityOr.push({ entityType: 'AGENCY',    entityId: { in: agencies.map(a => a.id) } });
+    where.AND = [...(where.AND ?? []), { OR: [superTenantPredicate, ...entityOr] }];
+    return where;
+  }
+
   /**
-   * True when the caller is entitled to read documents generally —
-   * either a built-in document role or a custom role/agency holding
-   * the `documents:read` permission. Callers who only hold
-   * `attendance:read` return false here and are restricted (by the
-   * read paths) to ATTENDANCE-linked documents, so an attendance
-   * manager can open a day's proof file without gaining access to
-   * every employee/applicant document.
+   * Phase 2 (BD-15) — the tenants an owner-name lookup is bounded to: the
+   * platform-selected tenant, the caller's authorized aggregate set, or its
+   * session tenant. `null` = no bound (platform principal without a tenant,
+   * or a legacy unscoped session). The bound only limits the size of the id
+   * list; authorization comes from the document scope that is AND-ed after.
    */
-  private static readonly BUILTIN_DOC_ROLES = new Set([
-    'System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Finance', 'Read Only',
-  ]);
-  private async hasGeneralDocumentReadAccess(caller?: any): Promise<boolean> {
-    if (!caller) return false;
-    const role = (caller.role ?? '').toString().trim();
-    if (DocumentsService.BUILTIN_DOC_ROLES.has(role)) return true;
-    if (!caller.id) return false;
-    const u = await this.legacyPrisma.user.findUnique({
-      where: { id: caller.id },
-      select: { role: { select: { permissions: { select: { permission: { select: { name: true } } } } } } },
-    });
-    let allowed = (u?.role?.permissions ?? []).some((rp: any) => rp.permission?.name === 'documents:read');
-    if (caller.agencyId) {
-      const overrides = await this.legacyPrisma.agencyPermissionOverride.findMany({
-        where: { agencyId: caller.agencyId, permission: 'documents:read' },
-        select: { allow: true },
+  private ownerTenantBound(caller: DocumentCaller, raw: any, platformTenant: string | null): string[] | null {
+    if (caller.kind !== 'user') return null;
+    if (platformTenant) return [platformTenant];
+    if (!caller.platform && Array.isArray(raw?.readTenants)) return raw.readTenants.map((t: any) => t.tenantId);
+    return caller.selectedTenantId ? [caller.selectedTenantId] : null;
+  }
+
+  /**
+   * Phase 2 (BD-15, BD-16) — document ids-by-owner predicate for a person
+   * search: EMPLOYEE and APPLICANT (applicants and candidates) owners that
+   * are not soft-deleted and whose name contains every word of the term
+   * (optionally also their person number). Returns a Document `where`.
+   */
+  private async ownerMatch(term: string, withNumbers: boolean, bound: string[] | null): Promise<Record<string, any>> {
+    const tenantBound = bound ? { OR: [{ tenantId: { in: bound } }, { tenantId: null, agency: { tenantId: { in: bound } } }] } : null;
+    const empSearch = personSearchWhere(term, { nameFields: EMPLOYEE_NAME_FIELDS, identifierFields: withNumbers ? ['employeeNumber'] : [] });
+    const appSearch = personSearchWhere(term, { nameFields: APPLICANT_NAME_FIELDS, identifierFields: withNumbers ? ['candidateNumber', 'leadNumber'] : [] });
+    const [emps, apps] = await Promise.all([
+      this.legacyPrisma.employee.findMany({ // @tenant-reviewed: phase2-search-owner-ids (ids only; the document scope is AND-ed)
+        where: { deletedAt: null, AND: [empSearch, ...(tenantBound ? [tenantBound] : [])] } as any,
+        select: { id: true }, take: OWNER_SEARCH_LIMIT + 1,
+      }),
+      this.legacyPrisma.applicant.findMany({ // @tenant-reviewed: phase2-search-owner-ids (ids only; the document scope is AND-ed)
+        where: { deletedAt: null, AND: [appSearch, ...(tenantBound ? [tenantBound] : [])] } as any,
+        select: { id: true }, take: OWNER_SEARCH_LIMIT + 1,
+      }),
+    ]);
+    if (emps.length > OWNER_SEARCH_LIMIT || apps.length > OWNER_SEARCH_LIMIT) {
+      throw new BadRequestException({ code: 'DOCUMENT.SEARCH_TOO_BROAD', message: 'The search matches too many people; please refine it', params: { limit: OWNER_SEARCH_LIMIT } });
+    }
+    const or: any[] = [];
+    if (emps.length) or.push({ entityType: 'EMPLOYEE', entityId: { in: emps.map((e) => e.id) } });
+    if (apps.length) or.push({ entityType: 'APPLICANT', entityId: { in: apps.map((a) => a.id) } });
+    return or.length ? { OR: or } : { id: { in: [] } };
+  }
+
+  /**
+   * Phase 2 (BD-15) — ids of live documents whose EMPLOYEE / APPLICANT owner
+   * is soft-deleted. Such documents are excluded from Documents & Compliance
+   * (list, totals, KPIs). Read-only; the documents themselves are unchanged.
+   */
+  private async deletedOwnerDocumentIds(): Promise<string[]> {
+    const rows: Array<{ id: string }> = await this.legacyPrisma.$queryRaw(Prisma.sql`
+      SELECT d."id" FROM "documents" d
+        LEFT JOIN "employees"  e ON d."entityType" = 'EMPLOYEE'  AND e."id" = d."entityId"
+        LEFT JOIN "applicants" a ON d."entityType" = 'APPLICANT' AND a."id" = d."entityId"
+      WHERE d."deletedAt" IS NULL AND (e."deletedAt" IS NOT NULL OR a."deletedAt" IS NOT NULL)`);
+    return rows.map((r) => r.id);
+  }
+
+  /** Phase 2 (BD-15, BD-16): AND-parts for search, owner search, verifier search and owner lifecycle. */
+  private async searchPredicates(filter: FilterDocumentsDto, caller: DocumentCaller, raw: any, platformTenant: string | null): Promise<any[]> {
+    const parts: any[] = [];
+    const bound = this.ownerTenantBound(caller, raw, platformTenant);
+    const search = normalizeSearchTerm(filter.search);
+    if (search) {
+      // Main search: the document's own fields OR its owner's name.
+      parts.push({ OR: [textSearchWhere(search, DOCUMENT_TEXT_FIELDS)!, await this.ownerMatch(search, false, bound)] });
+    }
+    const ownerSearch = normalizeSearchTerm((filter as any).ownerSearch);
+    if (ownerSearch) parts.push(await this.ownerMatch(ownerSearch, true, bound));
+    const verifierSearch = normalizeSearchTerm((filter as any).verifierSearch);
+    if (verifierSearch) {
+      const users = await this.legacyPrisma.user.findMany({ // @tenant-reviewed: phase2-search-verifier-ids (ids only; the document scope is AND-ed)
+        where: personSearchWhere(verifierSearch, { nameFields: USER_NAME_FIELDS }) as any,
+        select: { id: true }, take: OWNER_SEARCH_LIMIT + 1,
       });
-      for (const o of overrides) allowed = o.allow;
+      if (users.length > OWNER_SEARCH_LIMIT) {
+        throw new BadRequestException({ code: 'DOCUMENT.SEARCH_TOO_BROAD', message: 'The search matches too many people; please refine it', params: { limit: OWNER_SEARCH_LIMIT } });
+      }
+      parts.push({ verifiedById: { in: users.map((u) => u.id) } });
     }
-    return allowed;
-  }
-
-  /**
-   * Guard the document read paths: callers without general document
-   * access (e.g. an attendance manager who only holds attendance:read)
-   * may only reach ATTENDANCE-linked documents. Throws the same 404 the
-   * tenant gate uses so we don't leak the existence of other docs.
-   *
-   * NOTE: when `caller` is undefined this is an internal server-to-server
-   * call (verify / update / renew / remove all reuse findOne with no
-   * caller — their own controller endpoints carry the required permission
-   * check). Bypass the gate in that case, otherwise legitimate write
-   * actions on EMPLOYEE/APPLICANT docs would 404 themselves.
-   */
-  private async assertReadableByCaller(entityType: string, id: string, caller?: any): Promise<void> {
-    if (!caller) return; // internal call
-    if (entityType === 'ATTENDANCE') return; // attendance:read (verified by the controller) suffices
-    if (await this.hasGeneralDocumentReadAccess(caller)) return;
-    throw new NotFoundException({ code: 'DOCUMENT.NOT_FOUND', message: `Document ${id} not found`, params: { id } });
-  }
-
-  /**
-   * Tenant gate for a document, decided by its OWNING ENTITY (same rule as
-   * findOne). Enforced regardless of the pilot/legacy Prisma mode: in the
-   * default legacy mode scope().tenantWhere() is `{}`, so without this the
-   * byte-streaming and bulk-ZIP paths served other tenants' files by id.
-   * SUPER (agencyIsSystem) bypasses. Returns false when the caller is in a
-   * different tenant than the document's entity.
-   */
-  private async isSameTenantAsCaller(entityType: string, entityId: string, caller?: any): Promise<boolean> {
-    if (!caller || caller?.agencyIsSystem === true) return true;
-    const callerTenantId = (caller?.tenantId ?? '').toString().trim() || null;
-    if (!callerTenantId) return true;
-    const entityTenantId = await this.resolveEntityTenantId(entityType, entityId);
-    return !entityTenantId || entityTenantId === callerTenantId;
-  }
-
-  private async resolveEntityTenantId(entityType: string, entityId: string): Promise<string | null> {
-    switch (entityType) {
-      case 'EMPLOYEE': {
-        const e: any = await this.prisma.employee.findUnique({ where: { id: entityId }, select: { tenantId: true } });
-        return e?.tenantId ?? null;
-      }
-      case 'APPLICANT': {
-        const a: any = await this.prisma.applicant.findUnique({ where: { id: entityId }, select: { tenantId: true } });
-        return a?.tenantId ?? null;
-      }
-      case 'AGENCY': {
-        const ag: any = await this.prisma.agency.findUnique({ where: { id: entityId }, select: { tenantId: true } });
-        return ag?.tenantId ?? null;
-      }
-      case 'USER': {
-        const u: any = await this.prisma.user.findUnique({ where: { id: entityId }, select: { agency: { select: { tenantId: true } } } });
-        return u?.agency?.tenantId ?? null;
-      }
-      case 'ATTENDANCE': {
-        const rec: any = await (this.prisma as any).attendanceRecord.findUnique({
-          where: { id: entityId },
-          select: { tenantId: true, employee: { select: { tenantId: true } } },
-        });
-        return rec?.tenantId ?? rec?.employee?.tenantId ?? null;
-      }
-      default:
-        return null;
-    }
-  }
-
-  private async assertEntityOwnedByActiveTenant(entityType: string, entityId: string): Promise<void> {
-    const t = this.scope().tenantWhere();
-    let found: { id: string } | null = null;
-    switch (entityType) {
-      case 'EMPLOYEE':
-        found = await this.prisma.employee.findFirst({ where: { id: entityId, ...t }, select: { id: true } }); // @tenant-reviewed: phase221-storage-guard
-        break;
-      case 'APPLICANT':
-        found = await this.prisma.applicant.findFirst({ where: { id: entityId, ...t }, select: { id: true } }); // @tenant-reviewed: phase221-storage-guard
-        break;
-      case 'AGENCY':
-        found = await this.prisma.agency.findFirst({ where: { id: entityId, ...t }, select: { id: true } }); // @tenant-reviewed: phase221-storage-guard
-        break;
-      case 'USER':
-        found = await this.prisma.user.findFirst({ where: { id: entityId, ...t }, select: { id: true } }); // @tenant-reviewed: phase221-storage-guard
-        break;
-      case 'ATTENDANCE': {
-        // Phase 2C (#32) — supporting attendance documents. The
-        // attendance record carries tenantId in pilot mode AND the
-        // parent employee's tenant in legacy mode (via the FK), so we
-        // resolve through the employee's tenant predicate.
-        const rec: any = await (this.prisma as any).attendanceRecord.findFirst({
-          where: { id: entityId },
-          select: { id: true, employeeId: true, tenantId: true },
-        });
-        if (rec) {
-          // If pilot is active and the record carries a tenantId, just
-          // gate against it. Otherwise gate against the parent employee.
-          if ((t as any).tenantId && rec.tenantId && (t as any).tenantId === rec.tenantId) {
-            found = { id: rec.id };
-          } else if (!(t as any).tenantId) {
-            const emp = await this.prisma.employee.findFirst({ where: { id: rec.employeeId, ...t }, select: { id: true } });
-            if (emp) found = { id: rec.id };
-          }
-        }
-        break;
-      }
-      default:
-        throw new BadRequestException({ code: 'DOCUMENT.ENTITY_TYPE_INVALID', message: `Invalid entityType ${entityType}` });
-    }
-    if (!found) {
-      throw new NotFoundException({
-        code: 'DOCUMENT.ENTITY_NOT_FOUND',
-        message: `Entity ${entityId} not found`,
-        params: { entityType, entityId },
+    // Phase 2 (BD-17): Applicant (= not a candidate) / Candidate owner filter,
+    // read live from Applicant.tier within the caller's tenant bound.
+    if (filter.entityType === 'APPLICANT' || filter.entityType === 'CANDIDATE') {
+      const tenantBound = bound ? { OR: [{ tenantId: { in: bound } }, { tenantId: null, agency: { tenantId: { in: bound } } }] } : {};
+      const candidates = await this.legacyPrisma.applicant.findMany({ // @tenant-reviewed: phase2-tier-filter-ids (ids only; the document scope is AND-ed)
+        where: { tier: 'CANDIDATE' as any, ...tenantBound } as any,
+        select: { id: true }, take: TIER_FILTER_LIMIT + 1,
       });
+      if (candidates.length > TIER_FILTER_LIMIT) {
+        throw new BadRequestException({ code: 'DOCUMENT.FILTER_TOO_BROAD', message: 'Too many candidates to filter by; narrow the tenant selection', params: { limit: TIER_FILTER_LIMIT } });
+      }
+      const candidateIds = candidates.map((a) => a.id);
+      parts.push({ entityType: 'APPLICANT' });
+      parts.push(filter.entityType === 'CANDIDATE' ? { entityId: { in: candidateIds } } : { entityId: { notIn: candidateIds } });
     }
+    const deletedOwnerDocs = await this.deletedOwnerDocumentIds();
+    if (deletedOwnerDocs.length) parts.push({ id: { notIn: deletedOwnerDocs } });
+    return parts;
   }
 
   private async resolveEntityName(entityType: string, entityId: string): Promise<string> {
@@ -319,33 +369,22 @@ export class DocumentsService {
     else if (filter.archived === 'all') { /* no archive predicate */ }
     else where.archivedAt = null;
 
-    if (filter.search) {
-      where.OR = [
-        { name:           { contains: filter.search, mode: 'insensitive' } },
-        { documentNumber: { contains: filter.search, mode: 'insensitive' } },
-        { docId:          { contains: filter.search, mode: 'insensitive' } },
-        { issuer:         { contains: filter.search, mode: 'insensitive' } },
-      ];
-    }
+    // Phase 2 (BD-15): the text / owner search is built in listWhere
+    // (searchPredicates) and AND-ed; it never occupies the top-level OR.
+    // Phase 2 (BD-22): computed expiry states use the shared Bratislava rule
+    // (document-expiry.ts) — the same predicate as the KPIs and the
+    // dashboard counters. AND-ed so no other OR is dissolved.
     if (filter.status === 'EXPIRING_SOON') {
-      // Computed state — the dashboard tile counts docs whose
-      // expiryDate falls in (now, +60d]. Match that here so clicking
-      // the tile lands on the same set.
-      const now = new Date();
-      const fwd60 = new Date(now.getTime() + 60 * 24 * 60 * 60 * 1000);
-      where.expiryDate = { not: null, gt: now, lte: fwd60 };
+      where.AND = [...(where.AND ?? []), expiringSoonWhere(new Date())];
     } else if (filter.status === 'EXPIRED') {
-      // Stored EXPIRED status OR live expiryDate already past — either
-      // qualifies. Use AND so an existing search-OR isn't dissolved.
-      where.AND = [
-        ...(where.AND ?? []),
-        { OR: [{ status: 'EXPIRED' as any }, { expiryDate: { lt: new Date() } }] },
-      ];
+      where.AND = [...(where.AND ?? []), expiredWhere(new Date())];
     } else if (filter.status) {
       where.status = filter.status;
     }
     if (filter.documentTypeId) where.documentTypeId = filter.documentTypeId;
-    if (filter.entityType)     where.entityType     = filter.entityType;
+    // Phase 2 (BD-17): APPLICANT / CANDIDATE need the owner's tier and are
+    // resolved in searchPredicates (async, tenant-bounded).
+    if (filter.entityType && filter.entityType !== 'APPLICANT' && filter.entityType !== 'CANDIDATE') where.entityType = filter.entityType;
     if (filter.entityId)       where.entityId       = filter.entityId;
     if (filter.uploadedById)   where.uploadedById   = filter.uploadedById;
     if (filter.verifiedById)   where.verifiedById   = filter.verifiedById;
@@ -359,12 +398,21 @@ export class DocumentsService {
     if (filter.issueDateFrom || filter.issueDateTo) {
       where.issueDate = {};
       if (filter.issueDateFrom) where.issueDate.gte = new Date(filter.issueDateFrom);
-      if (filter.issueDateTo)   where.issueDate.lte = new Date(filter.issueDateTo);
+      // A date-only upper bound includes that whole day (the former
+      // client-side filter compared against 23:59:59 of that day).
+      if (filter.issueDateTo)   where.issueDate.lte = /^\d{4}-\d{2}-\d{2}$/.test(filter.issueDateTo) ? new Date(`${filter.issueDateTo}T23:59:59.999Z`) : new Date(filter.issueDateTo);
     }
     if (filter.expiryDateFrom || filter.expiryDateTo) {
-      where.expiryDate = {};
-      if (filter.expiryDateFrom) where.expiryDate.gte = new Date(filter.expiryDateFrom);
-      if (filter.expiryDateTo)   where.expiryDate.lte = new Date(filter.expiryDateTo);
+      // Phase 2: AND-ed so it combines with the EXPIRING_SOON window instead
+      // of replacing it.
+      const range: any = {};
+      if (filter.expiryDateFrom) range.gte = new Date(filter.expiryDateFrom);
+      if (filter.expiryDateTo)   range.lte = new Date(filter.expiryDateTo);
+      where.AND = [...(where.AND ?? []), { expiryDate: range }];
+    }
+    const compliance = (filter as any).compliance as string | undefined;
+    if (compliance && DOCUMENT_COMPLIANCE_STATUSES[compliance]) {
+      where.AND = [...(where.AND ?? []), { status: { in: DOCUMENT_COMPLIANCE_STATUSES[compliance] as any } }];
     }
 
     return where;
@@ -372,45 +420,11 @@ export class DocumentsService {
 
   // ── CRUD ───────────────────────────────────────────────────────────────────
 
-  async findAll(filter: FilterDocumentsDto, caller?: any) {
+  async findAll(filter: FilterDocumentsDto, caller: DocumentCaller) {
     const { page = 1, limit = 20, sortBy = 'createdAt', sortOrder = 'desc' } = filter;
     const skip  = (Number(page) - 1) * Number(limit);
     const t = this.scope().tenantWhere();
-    // Phase F2 (SPIKE-010) — accept SUPER USER ?tenantId= override.
-    // Helpers gate by `caller.agencyIsSystem === true`; everyone else's
-    // value is silently dropped and the existing scope() + activeTenant
-    // predicates stand.
-    await assertRequestedTenantExists(caller, filter.tenantId, this.legacyPrisma.tenant);
-    // Document has no `agency` relation — use the direct-only variant.
-    const superTenantPredicate = buildSuperUserTenantWhereDirect(caller, filter.tenantId);
-    // Phase 2 (#5) — enforce active tenant even when read-pilot is off.
-    // When SUPER picks an explicit per-page tenant override, that override
-    // wins over the session's active tenant (otherwise the two predicates
-    // ANDed together collapse to zero rows whenever they differ).
-    const where: any = {
-      ...this.buildWhere(filter), ...t,
-      ...(superTenantPredicate ? {} : activeTenantWhere(caller)),
-    };
-    if (superTenantPredicate) {
-      // Inherit tenancy from the owning entity for legacy docs whose own
-      // tenantId is null or was stamped to the uploader's wrong-tenant
-      // session. Pull entity IDs in the requested tenant once and OR them
-      // alongside the direct tenantId match.
-      const targetTenantId = (superTenantPredicate as any).tenantId as string;
-      const [emps, apps, agencies] = await Promise.all([
-        this.prisma.employee.findMany({ where: { tenantId: targetTenantId }, select: { id: true } }),
-        this.prisma.applicant.findMany({ where: { tenantId: targetTenantId }, select: { id: true } }),
-        this.prisma.agency.findMany({ where: { tenantId: targetTenantId }, select: { id: true } }),
-      ]);
-      const entityOr: any[] = [];
-      if (emps.length)     entityOr.push({ entityType: 'EMPLOYEE',  entityId: { in: emps.map(e => e.id) } });
-      if (apps.length)     entityOr.push({ entityType: 'APPLICANT', entityId: { in: apps.map(a => a.id) } });
-      if (agencies.length) entityOr.push({ entityType: 'AGENCY',    entityId: { in: agencies.map(a => a.id) } });
-      where.AND = [
-        ...(where.AND ?? []),
-        { OR: [superTenantPredicate, ...entityOr] },
-      ];
-    }
+    const where = await this.listWhere(filter, caller, this.buildWhere(filter));
 
     // Validate sort field to prevent injection
     const allowedSorts = [
@@ -420,12 +434,12 @@ export class DocumentsService {
     const orderField = allowedSorts.includes(sortBy) ? sortBy : 'createdAt';
 
     const [items, total] = await Promise.all([
-      this.prisma.document.findMany({ // @tenant-reviewed: phase220-pilot-scope
+      this.prisma.document.findMany({
         where, skip, take: Number(limit),
-        orderBy: { [orderField]: sortOrder },
+        orderBy: [{ [orderField]: sortOrder }, { id: sortOrder }],
         include: this.docInclude,
       }),
-      this.prisma.document.count({ where }), // @tenant-reviewed: phase220-pilot-scope
+      this.prisma.document.count({ where }),
     ]);
 
     // Batch-resolve owner names to avoid N+1 queries
@@ -433,7 +447,7 @@ export class DocumentsService {
     const appIds = [...new Set(items.filter(d => d.entityType === 'APPLICANT').map(d => d.entityId))];
     const [emps, apps] = await Promise.all([
       empIds.length ? this.prisma.employee.findMany({ where: { id: { in: empIds }, ...t }, select: { id: true, firstName: true, lastName: true, employeeNumber: true } }) : [], // @tenant-reviewed: phase220-pilot-scope
-      appIds.length ? this.prisma.applicant.findMany({ where: { id: { in: appIds }, ...t }, select: { id: true, firstName: true, lastName: true, candidateNumber: true, leadNumber: true } }) : [], // @tenant-reviewed: phase220-pilot-scope
+      appIds.length ? this.prisma.applicant.findMany({ where: { id: { in: appIds }, ...t }, select: { id: true, firstName: true, lastName: true, candidateNumber: true, leadNumber: true, tier: true } }) : [], // @tenant-reviewed: phase220-pilot-scope
     ]);
     const empMap = Object.fromEntries(emps.map(e => [e.id, e]));
     const appMap = Object.fromEntries(apps.map(a => [a.id, a]));
@@ -441,170 +455,215 @@ export class DocumentsService {
     const enriched = items.map(doc => {
       if (doc.entityType === 'EMPLOYEE') {
         const e = empMap[doc.entityId];
-        return { ...doc, ownerName: e ? `${e.firstName} ${e.lastName}` : null, ownerSystemId: e?.employeeNumber ?? null };
+        return { ...doc, ownerName: e ? `${e.firstName} ${e.lastName}` : null, ownerSystemId: e?.employeeNumber ?? null, ownerTier: null };
       }
       if (doc.entityType === 'APPLICANT') {
         const a = appMap[doc.entityId];
-        return { ...doc, ownerName: a ? `${a.firstName} ${a.lastName}` : null, ownerSystemId: a?.candidateNumber ?? a?.leadNumber ?? null };
+        // Phase 2 (BD-17): the owner's tier lets the UI label Applicant vs Candidate.
+        return { ...doc, ownerName: a ? `${a.firstName} ${a.lastName}` : null, ownerSystemId: a?.candidateNumber ?? a?.leadNumber ?? null, ownerTier: (a as any)?.tier ?? null };
       }
-      return { ...doc, ownerName: null, ownerSystemId: null };
+      return { ...doc, ownerName: null, ownerSystemId: null, ownerTier: null };
     });
 
     return PaginatedResponse.create(enriched, total, page, limit);
   }
 
   /**
-   * KPI counters for the list page tiles. Re-uses findAll's WHERE
-   * construction (tenant scope + filters) but ignores the `status`
-   * filter so the four tiles always sum to the visible list when
-   * no other status filter is active.
+   * KPI counters for the list page tiles. Same WHERE construction as
+   * findAll (listWhere) but ignores the `status` filter so the four tiles
+   * always sum to the visible list when no other status filter is active.
    *
    * `expiringSoon` and `expired` are computed from `expiryDate`
    * (matching the dashboard widget definition), not from the stored
    * status column — which is usually VERIFIED/PENDING even when the
    * doc is past expiry.
    */
-  async getKpis(filter: FilterDocumentsDto, caller?: any) {
-    const t = this.scope().tenantWhere();
-    await assertRequestedTenantExists(caller, filter.tenantId, this.legacyPrisma.tenant);
-    const superTenantPredicate = buildSuperUserTenantWhereDirect(caller, filter.tenantId);
-
+  async getKpis(filter: FilterDocumentsDto, caller: DocumentCaller) {
     // Strip status from the filter so each tile can apply its own.
-    const baseFilter = { ...filter, status: undefined };
-    const where: any = {
-      ...this.buildWhere(baseFilter), ...t,
-      ...(superTenantPredicate ? {} : activeTenantWhere(caller)),
-    };
-    if (superTenantPredicate) {
-      const targetTenantId = (superTenantPredicate as any).tenantId as string;
-      const [emps, apps, agencies] = await Promise.all([
-        this.prisma.employee.findMany({ where: { tenantId: targetTenantId }, select: { id: true } }),
-        this.prisma.applicant.findMany({ where: { tenantId: targetTenantId }, select: { id: true } }),
-        this.prisma.agency.findMany({ where: { tenantId: targetTenantId }, select: { id: true } }),
-      ]);
-      const entityOr: any[] = [];
-      if (emps.length)     entityOr.push({ entityType: 'EMPLOYEE',  entityId: { in: emps.map(e => e.id) } });
-      if (apps.length)     entityOr.push({ entityType: 'APPLICANT', entityId: { in: apps.map(a => a.id) } });
-      if (agencies.length) entityOr.push({ entityType: 'AGENCY',    entityId: { in: agencies.map(a => a.id) } });
-      where.AND = [...(where.AND ?? []), { OR: [superTenantPredicate, ...entityOr] }];
-    }
+    const baseFilter = { ...filter, status: undefined, compliance: undefined } as FilterDocumentsDto;
+    const where = await this.listWhere(filter, caller, this.buildWhere(baseFilter));
 
+    // Phase 2 (BD-22): one clock reading and the shared Bratislava predicates.
     const now = new Date();
-    const fwd60 = new Date(now.getTime() + 60 * 24 * 60 * 60 * 1000);
+    const and = (extra: any) => ({ ...where, AND: [...(where.AND ?? []), extra] });
 
     const [valid, expiringSoon, expired, pending, total] = await Promise.all([
-      // VERIFIED and not currently expired and not in the 60-day window
-      this.prisma.document.count({ where: { ...where, status: 'VERIFIED' as any, OR: [{ expiryDate: null }, { expiryDate: { gt: fwd60 } }] } }),
-      // expiryDate in (now, +60d]
-      this.prisma.document.count({ where: { ...where, expiryDate: { not: null, gt: now, lte: fwd60 } } }),
-      // expiryDate < now OR stored EXPIRED
-      this.prisma.document.count({ where: { ...where, OR: [{ status: 'EXPIRED' as any }, { expiryDate: { lt: now } }] } }),
-      this.prisma.document.count({ where: { ...where, status: 'PENDING' as any } }),
+      // VERIFIED, no expiry or an expiry date after the soon-window
+      this.prisma.document.count({ where: and(validWhere(now)) }),
+      // expiry date today … today + 60 (Bratislava)
+      this.prisma.document.count({ where: and(expiringSoonWhere(now)) }),
+      // expiry date before today (Bratislava) OR stored EXPIRED
+      this.prisma.document.count({ where: and(expiredWhere(now)) }),
+      this.prisma.document.count({ where: and({ status: 'PENDING' as any }) }),
       this.prisma.document.count({ where }),
     ]);
 
     return { valid, expiringSoon, expired, pending, total };
   }
 
-  async findOne(id: string, caller?: any) {
+  /**
+   * Phase 2 (TW-007, BD-22) — the expiry figures shown on the dashboard,
+   * computed with exactly the list / KPI predicate (same scope, lifecycle,
+   * deleted-owner exclusion and Bratislava expiry rule). The dashboard card
+   * therefore always equals the Documents & Compliance list it opens.
+   * `expiredDocuments` are the first `take` rows of that same expired list.
+   */
+  async expiryOverview(filter: FilterDocumentsDto, caller: DocumentCaller, take = 5) {
+    const k = await this.getKpis(filter, caller);
+    const expiredFilter = { ...filter, status: 'EXPIRED', compliance: undefined } as FilterDocumentsDto;
+    const where = await this.listWhere(expiredFilter, caller, this.buildWhere(expiredFilter));
+    const expiredDocuments = await this.prisma.document.findMany({ // @tenant-reviewed: phase2-expiry-overview (listWhere scope)
+      where,
+      orderBy: [{ expiryDate: 'desc' }, { id: 'asc' }],
+      take,
+      include: { documentType: { select: { name: true, code: true } } },
+    });
+    return { ...k, expiredDocuments };
+  }
+
+  /**
+   * Phase 3 (TW-007, approved dashboard decision 1.1) — the dashboard's
+   * document counters, from a dedicated document endpoint instead of the
+   * mixed dashboard. Every figure is the Documents & Compliance list's own
+   * (listWhere: the same authorized tenant scope, per-tenant role evaluation
+   * for an aggregate read, lifecycle exclusions and the shared Bratislava
+   * expiry rule), so a card always equals the list it opens.
+   *
+   * `scope` names the population the figures were computed for:
+   *   ACTIVE          the session tenant;
+   *   SELECTED        one explicitly selected tenant (a member's other
+   *                   tenant, or a platform principal's selection);
+   *   ALL_AUTHORIZED  every tenant in which the caller may read documents
+   *                   (BD-05, evaluated per tenant by RolesGuard);
+   *   PLATFORM_ALL    a platform principal without a selection (every tenant).
+   */
+  async dashboardCounters(filter: FilterDocumentsDto, caller: DocumentCaller, opts: { scopeAll: boolean }) {
+    const raw = this.rawUser(caller);
+    const user = this.requireUser(caller);
+    const ov = await this.expiryOverview(filter, caller, 5);
+    let mode: 'ACTIVE' | 'SELECTED' | 'ALL_AUTHORIZED' | 'PLATFORM_ALL';
+    let tenantIds: string[] = [];
+    if (user.platform) {
+      const sel = (filter.tenantId ?? '').trim();
+      if (sel) { mode = 'SELECTED'; tenantIds = [sel]; } else { mode = 'PLATFORM_ALL'; }
+    } else if (Array.isArray(raw?.readTenants)) {
+      tenantIds = raw.readTenants.map((t: any) => t.tenantId);
+      mode = opts.scopeAll ? 'ALL_AUTHORIZED' : 'SELECTED';
+    } else {
+      mode = 'ACTIVE';
+      tenantIds = user.selectedTenantId ? [user.selectedTenantId] : [];
+    }
+    const tenants = tenantIds.length
+      ? await this.legacyPrisma.tenant.findMany({ where: { id: { in: tenantIds } }, select: { id: true, name: true }, orderBy: { name: 'asc' } }) // @tenant-reviewed: phase3-dashboard-scope (names of the caller's own authorized tenants)
+      : [];
+    // Owner display names of the (already authorized) expired rows.
+    const docs = ov.expiredDocuments as any[];
+    const eIds = docs.filter((d) => d.entityType === 'EMPLOYEE').map((d) => d.entityId);
+    const aIds = docs.filter((d) => d.entityType === 'APPLICANT').map((d) => d.entityId);
+    const [emps, apps] = await Promise.all([
+      eIds.length ? this.legacyPrisma.employee.findMany({ where: { id: { in: eIds } }, select: { id: true, firstName: true, lastName: true } }) : [], // @tenant-reviewed: phase3-dashboard-owner-names (ids of authorized documents)
+      aIds.length ? this.legacyPrisma.applicant.findMany({ where: { id: { in: aIds } }, select: { id: true, firstName: true, lastName: true } }) : [], // @tenant-reviewed: phase3-dashboard-owner-names (ids of authorized documents)
+    ]);
+    const names = new Map<string, string>([...emps, ...apps].map((o: any) => [o.id, `${o.firstName} ${o.lastName}`]));
+    return {
+      counters: { valid: ov.valid, expiringSoon: ov.expiringSoon, expired: ov.expired, pending: ov.pending, total: ov.total },
+      expiredDocuments: docs.map((d) => ({
+        id: d.id, docId: d.docId ?? null, name: d.name, expiryDate: d.expiryDate, status: d.status,
+        entityType: d.entityType, entityId: d.entityId, ownerName: names.get(d.entityId) ?? null,
+        documentType: d.documentType ?? null, tenantId: d.tenantId ?? null,
+      })),
+      scope: { mode, tenants },
+    };
+  }
+
+  async findOne(id: string, caller: DocumentCaller) {
+    // Phase 1.1-B — the central policy decides (owner-authoritative tenant,
+    // attendance-only restriction, lifecycle) before any row is returned.
+    await this.access.authorize(caller, id, 'read');
     const t = this.scope().tenantWhere();
-    // Look up by id first; tenant isolation is enforced by gating on the
-    // owning entity below (same approach as findByEntity). Filtering on
-    // doc.tenantId here would 404 legacy / mis-stamped docs that still
-    // belong to a person the caller can reach.
-    const doc = await this.prisma.document.findFirst({ // @tenant-reviewed: phase220-pilot-scope
+    const doc = await this.prisma.document.findFirst({
       where: { id, deletedAt: null, ...t },
       include: {
         ...this.docInclude,
         renewals: { select: { id: true, docId: true, name: true, status: true, createdAt: true } },
       },
     });
-    if (!doc) throw new NotFoundException({ code: 'DOCUMENT.NOT_FOUND', message: `Document ${id} not found`, params: { id } });
-
-    // Permission scope: a caller who reached this endpoint via
-    // attendance:read only (no general documents:read) may view only
-    // ATTENDANCE-linked documents.
-    await this.assertReadableByCaller(doc.entityType as string, id, caller);
-
-    // Tenant gate via entity (SUPER bypasses).
-    if (!(await this.isSameTenantAsCaller(doc.entityType as string, doc.entityId, caller))) {
-      throw new NotFoundException({ code: 'DOCUMENT.NOT_FOUND', message: `Document ${id} not found`, params: { id } });
-    }
+    if (!doc) throw DocumentAccessPolicy.notFound(id);
 
     // Resolve the owning entity (employee/applicant) so the View page can
-    // show owner name + system id. Tenant-scoped identically to the list.
-    let ownerName: string | null = null;
-    let ownerSystemId: string | null = null;
-    if (doc.entityType === 'EMPLOYEE') {
-      const e = await this.prisma.employee.findFirst({ where: { id: doc.entityId, ...t }, select: { firstName: true, lastName: true, employeeNumber: true } }); // @tenant-reviewed: phase220-pilot-scope
-      if (e) { ownerName = `${e.firstName} ${e.lastName}`; ownerSystemId = e.employeeNumber ?? null; }
-    } else if (doc.entityType === 'APPLICANT') {
-      const a = await this.prisma.applicant.findFirst({ where: { id: doc.entityId, ...t }, select: { firstName: true, lastName: true, candidateNumber: true, leadNumber: true } }); // @tenant-reviewed: phase220-pilot-scope
-      if (a) { ownerName = `${a.firstName} ${a.lastName}`; ownerSystemId = a.candidateNumber ?? a.leadNumber ?? null; }
-    }
-    return { ...doc, ownerName, ownerSystemId };
+    // show owner name + system id.
+    return { ...doc, ...(await this.ownerFields(doc)) };
   }
 
   /**
-   * Reads a single document's bytes for the same-origin file proxy.
-   * Uses the same fetch path as the bulk-download archive so URL repair
-   * and legacy `/uploads/...` handling stay in one place.
+   * Owner display fields of a document (name + system id), as the detail
+   * view shows them. Phase 2 (TW-009): also used by the verify / reject /
+   * revert responses so the list row keeps its owner after an action.
    */
-  async readDocumentBytes(id: string, caller?: any): Promise<{ buffer: Buffer; mimeType: string; name: string }> {
+  private async ownerFields(doc: { entityType: any; entityId: string }): Promise<{ ownerName: string | null; ownerSystemId: string | null; ownerTier: string | null }> {
     const t = this.scope().tenantWhere();
-    // findFirst (was findUnique) so the metadata lookup is tenant-
-    // scoped in pilot mode. The storage byte fetch uses only the URL
-    // returned by this lookup, so a cross-tenant id can never reach
-    // a foreign file's bytes.
-    const doc = await this.prisma.document.findFirst({ // @tenant-reviewed: phase222-download-guard (metadata gates storage read; cross-tenant ids never reach fetchDocumentBuffer)
-      where: { id, deletedAt: null, ...t },
-      select: { id: true, name: true, fileUrl: true, mimeType: true, entityType: true, entityId: true },
-    });
-    if (!doc) throw new NotFoundException({ code: 'DOCUMENT.NOT_FOUND', message: `Document ${id} not found`, params: { id } });
-    // Same permission scope as findOne: attendance-only callers may
-    // stream ATTENDANCE-linked files only.
-    await this.assertReadableByCaller(doc.entityType as string, id, caller);
-    // Same tenant gate as findOne — the byte stream must never be weaker
-    // than the metadata endpoint.
-    if (!(await this.isSameTenantAsCaller(doc.entityType as string, doc.entityId, caller))) {
-      throw new NotFoundException({ code: 'DOCUMENT.NOT_FOUND', message: `Document ${id} not found`, params: { id } });
+    if (doc.entityType === 'EMPLOYEE') {
+      const e = await this.prisma.employee.findFirst({ where: { id: doc.entityId, ...t }, select: { firstName: true, lastName: true, employeeNumber: true } }); // @tenant-reviewed: phase220-pilot-scope
+      if (e) return { ownerName: `${e.firstName} ${e.lastName}`, ownerSystemId: e.employeeNumber ?? null, ownerTier: null };
+    } else if (doc.entityType === 'APPLICANT') {
+      const a = await this.prisma.applicant.findFirst({ where: { id: doc.entityId, ...t }, select: { firstName: true, lastName: true, candidateNumber: true, leadNumber: true, tier: true } }); // @tenant-reviewed: phase220-pilot-scope
+      if (a) return { ownerName: `${a.firstName} ${a.lastName}`, ownerSystemId: a.candidateNumber ?? a.leadNumber ?? null, ownerTier: (a as any).tier ?? null };
     }
+    return { ownerName: null, ownerSystemId: null, ownerTier: null };
+  }
+
+  /** Reads a single document's bytes for the same-origin file proxy (preview / download). */
+  async readDocumentBytes(id: string, caller: DocumentCaller): Promise<{ buffer: Buffer; mimeType: string; name: string }> {
+    // Phase 1.1-C (REV-032): the decision and the stored locator come from
+    // ONE consistent snapshot (document FOR SHARE, owner FOR SHARE), so a
+    // concurrent ownership / tenant change or file replacement cannot slip
+    // between them. Reading the object afterwards cannot be transactional
+    // with PostgreSQL: a revocation that commits after this point does not
+    // stop this one in-flight read; every later request is re-authorised.
+    const t = this.scope().tenantWhere();
+    const doc = await this.access.withSharedDocument(caller, id, 'download', (tx) =>
+      tx.document.findFirst({
+        where: { id, deletedAt: null, ...t },
+        select: { id: true, name: true, fileUrl: true, mimeType: true },
+      }));
+    if (!doc) throw DocumentAccessPolicy.notFound(id);
     if (!doc.fileUrl) throw new NotFoundException({ code: 'DOCUMENT.FILE_MISSING', message: 'Document has no file', params: { id } });
-    const buffer = await this.fetchDocumentBuffer(doc.fileUrl);
+    const buffer = await this.readFile(doc);
     return { buffer, mimeType: doc.mimeType ?? 'application/octet-stream', name: doc.name ?? 'document' };
   }
 
-  async findByEntity(entityType: string, entityId: string, pagination: PaginationDto, caller?: any) {
+  /**
+   * Documents of one owner (profile Documents tab, Document Explorer).
+   * Owner-authoritative: the owner must exist and belong to the caller's
+   * selected tenant (platform: any). A legacy owner without a tenant is
+   * decided by the documents' own tenant column — the same rule as the
+   * detail endpoint. Explicit agency grants do not widen this (BD-10).
+   * A foreign or missing owner yields an empty page (unchanged contract).
+   */
+  async findByEntity(entityType: string, entityId: string, pagination: PaginationDto, caller: DocumentCaller) {
     const { page = 1, limit = 50 } = pagination;
     const skip  = (Number(page) - 1) * Number(limit);
-    // Archive view (query param `archived`): default hides archived docs
-    // so the profile's Documents tab shows only the active set.
+    const empty = () => PaginatedResponse.create([], 0, page, limit);
+    if (!(OWNER_ENTITY_TYPES as readonly string[]).includes(entityType)) return empty();
     const archivedView = (pagination as any).archived as string | undefined;
     const archivedPredicate: any =
       archivedView === 'archived' ? { archivedAt: { not: null } } :
       archivedView === 'all'      ? {} :
                                     { archivedAt: null };
-    // Tenant gate is on the entity, not on doc.tenantId. Legacy or
-    // mis-stamped doc.tenantId would otherwise hide rows belonging to
-    // a person whose profile the caller has full access to. SUPER may
-    // see any entity's docs; non-SUPER must match the entity's tenant
-    // (or pass through when the entity has no tenant stamped).
-    const isSuper = caller?.agencyIsSystem === true;
-    if (!isSuper) {
-      const entityTenantId = await this.resolveEntityTenantId(entityType, entityId);
-      const callerTenantId = (caller?.tenantId ?? '').toString().trim() || null;
-      if (entityTenantId && callerTenantId && entityTenantId !== callerTenantId) {
-        return PaginatedResponse.create([], 0, page, limit);
-      }
+    const owner = await this.access.ownerOf(this.legacyPrisma, entityType, entityId);
+    if (caller.kind === 'user' && !caller.platform) {
+      if (!owner.exists || owner.conflict) return empty();
+      if (owner.tenantId && owner.tenantId !== caller.selectedTenantId) return empty();
     }
-    // Base filter: documents owned directly by the entity.
-    // For EMPLOYEE entities we also include proof files attached to
-    // any of the employee's attendance days (entityType=ATTENDANCE),
-    // so the Document Explorer & Employee Documents tab show every
-    // file linked to the person in one place.
-    let where: any = { entityType: entityType as any, entityId, deletedAt: null, ...archivedPredicate };
+    // Phase 1.1-C (REV-027 / REV-029): the same read scope as list / detail
+    // (capability, owner-authoritative tenant, conflicts excluded).
+    const columnPredicate: any = { AND: [await this.access.listScope(caller)] };
+    // Base filter: documents owned directly by the entity. For EMPLOYEE
+    // entities we also include proof files attached to any of the
+    // employee's attendance days (entityType=ATTENDANCE).
+    let where: any = { entityType: entityType as any, entityId, deletedAt: null, ...archivedPredicate, ...columnPredicate };
     if (entityType === 'EMPLOYEE') {
-      const attRecords = await (this.prisma as any).attendanceRecord.findMany({ // @tenant-reviewed: phase220-pilot-scope (parent employee already tenant-gated above)
+      const attRecords = await (this.prisma as any).attendanceRecord.findMany({
         where: { employeeId: entityId },
         select: { id: true },
       });
@@ -613,6 +672,7 @@ export class DocumentsService {
         where = {
           deletedAt: null,
           ...archivedPredicate,
+          ...columnPredicate,
           OR: [
             { entityType: 'EMPLOYEE', entityId },
             { entityType: 'ATTENDANCE' as any, entityId: { in: attendanceIds } },
@@ -621,12 +681,12 @@ export class DocumentsService {
       }
     }
     const [items, total] = await Promise.all([
-      this.prisma.document.findMany({ // @tenant-reviewed: phase220-pilot-scope
+      this.prisma.document.findMany({
         where, skip, take: Number(limit),
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         include: this.docInclude,
       }),
-      this.prisma.document.count({ where }), // @tenant-reviewed: phase220-pilot-scope
+      this.prisma.document.count({ where }),
     ]);
     return PaginatedResponse.create(items, total, page, limit);
   }
@@ -658,6 +718,36 @@ export class DocumentsService {
     // Recover UTF-8 names multer decoded as latin1 (the public apply
     // form often sends the raw filename).
     name = decodeUploadFilename(name);
+    // Phase 1.1-B — the target applicant must exist (live) BEFORE any
+    // storage write, and the id must be a UUID so it can never shape a
+    // storage path. The document's tenant is the applicant's tenant
+    // (owner-authoritative, SEC-13) — never NULL by default. Binding the
+    // upload to the applicant's own application session (SEC-15) is done
+    // by the controller (Phase 1.1-C): the request must carry the upload
+    // capability issued by the submit response for this applicant id.
+    if (!UUID_RE.test(entityId ?? '')) {
+      throw new NotFoundException({ code: 'DOCUMENT.ENTITY_NOT_FOUND', message: 'Applicant not found', params: { entityId } });
+    }
+    // Phase 1.2 (REV-034): the capability only covers an application that is
+    // still in its public-submission lifecycle (a LEAD in status NEW).
+    // Anything else answers like a missing applicant. The document inherits
+    // the applicant's tenant exactly (BD-03: never an implicit master
+    // tenant). A legacy pilot-off submission without a job ad has no tenant;
+    // that existing public-apply behaviour is preserved and recorded as a
+    // residual (docs/tempworks-improvements/27).
+    const applicantOwner = await this.legacyPrisma.applicant.findFirst({
+      where: { id: entityId, ...PUBLIC_UPLOAD_LIFECYCLE }, select: { id: true, tenantId: true },
+    });
+    if (!applicantOwner) {
+      throw new NotFoundException({ code: 'DOCUMENT.ENTITY_NOT_FOUND', message: 'Applicant not found', params: { entityId } });
+    }
+    // Phase 1.2 (REV-034): the bytes must really be the declared file type
+    // (magic bytes), checked before any storage write.
+    const isPhoto = !!documentTypeName?.toLowerCase().includes('photo');
+    const photoMime = isPhoto ? photoMimeOf(file.buffer) : null;
+    if (isPhoto ? !photoMime : !contentMatchesDeclared(file.buffer, file.mimetype)) {
+      throw new BadRequestException({ code: 'DOCUMENT.CONTENT_TYPE_MISMATCH', message: 'The file content does not match an accepted file type' });
+    }
     // Profile photo short-circuit ─────────────────────────────────────────
     // The public /apply form uploads the applicant's profile photo via
     // the same endpoint as supporting documents. It isn't a compliance
@@ -667,7 +757,7 @@ export class DocumentsService {
     // first-available fallback below mis-classifies the photo as the
     // oldest type (typically Passport), producing a ghost entry in the
     // Documents tab like "Profile Photo · Passport".
-    if (documentTypeName?.toLowerCase().includes('photo')) {
+    if (isPhoto) {
       // Phase 2.21 — when an ALS tenant IS attached (rare for the
       // public flow), validate the applicant belongs to it before
       // touching storage. When no ALS tenant, the pilot scope is
@@ -677,14 +767,45 @@ export class DocumentsService {
         const owner = await this.prisma.applicant.findFirst({ where: { id: entityId, ...t }, select: { id: true } }); // @tenant-reviewed: phase221-storage-guard
         if (!owner) throw new NotFoundException({ code: 'DOCUMENT.ENTITY_NOT_FOUND', message: `Applicant ${entityId} not found`, params: { entityId } });
       }
+      // Phase 1.2 (REV-034): ONE photo per public application. The public
+      // form sets the photo once, right after submit; the capability cannot
+      // replace it (bounded object creation). Checked before the write and
+      // enforced atomically by the conditional update: of two concurrent
+      // first uploads exactly one sets the photo; the loser's NEW object is
+      // removed. The existing (historical) photo object is never deleted.
+      const current = await this.legacyPrisma.applicant.findFirst({ where: { id: entityId }, select: { photoUrl: true } });
+      if (current?.photoUrl) throw publicPhotoAlreadySet();
       const upload = await this.storage.uploadFile(file.buffer, {
         keyPrefix: `applicants/${entityId}/photos`,
-        contentType: file.mimetype,
+        contentType: photoMime!,
         originalName: file.originalname,
         inline: true,
       });
-      await this.legacyPrisma.applicant.updateMany({ where: { id: entityId }, data: { photoUrl: upload.url } }); // @tenant-reviewed: phase221-pilot-scope-precheck (storage guard above gates the photo write)
-      return { id: null, photoUrl: upload.url, name, mimeType: file.mimetype, fileSize: file.size };
+      let set = 0;
+      try {
+        const r = await this.legacyPrisma.applicant.updateMany({ // @tenant-reviewed: phase221-pilot-scope-precheck (storage guard above gates the photo write)
+          where: { id: entityId, photoUrl: null, ...PUBLIC_UPLOAD_LIFECYCLE },
+          data: { photoUrl: upload.url },
+        });
+        set = r.count;
+      } catch (err) {
+        await this.discardNewObject(upload.url);
+        throw err;
+      }
+      if (set !== 1) {
+        await this.discardNewObject(upload.url);
+        throw publicPhotoAlreadySet();
+      }
+      return { id: null, hasPhoto: true, name, mimeType: photoMime, fileSize: file.size };
+    }
+
+    // Phase 1.1-C (SEC-15): bound the number of documents a public upload
+    // capability can attach to one applicant while it is valid.
+    const existingDocs = await this.legacyPrisma.document.count({
+      where: { entityType: 'APPLICANT', entityId, deletedAt: null },
+    });
+    if (existingDocs >= publicApplicationMaxUploads()) {
+      throw new HttpException({ code: 'DOCUMENT.PUBLIC_UPLOAD_LIMIT', message: 'Upload limit reached for this application' }, 429);
     }
 
     // Section-key → canonical DocumentType-name hints. The public form
@@ -775,9 +896,25 @@ export class DocumentsService {
     });
     const fileUrl = upload.url;
 
-    // Generate doc ID inside a transaction
-    const tdataPub = this.scope().tenantData();
-    const document = await this.legacyPrisma.$transaction(async (tx) => { // @tenant-reviewed: phase221-pilot-scope (writes tenantId via scope.tenantData when ALS attached; no-op for public flow)
+    // Phase 1.2 (REV-034): the per-application document limit is enforced
+    // ATOMICALLY. Concurrent uploads for one applicant serialise on a
+    // transaction-scoped advisory lock; the lifecycle and the count are
+    // re-read under it, so N parallel requests can never exceed the limit.
+    // A request that loses (limit reached, lifecycle changed, DB error)
+    // removes the object IT just created; existing objects are untouched.
+    const tdataPub = { tenantId: applicantOwner.tenantId ?? null };
+    let document: any;
+    try {
+     document = await this.legacyPrisma.$transaction(async (tx) => { // @tenant-reviewed: phase221-pilot-scope (writes tenantId via scope.tenantData when ALS attached; no-op for public flow)
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'tw:public-upload:' + entityId}, 0))`;
+      const live = await tx.applicant.findFirst({ where: { id: entityId, ...PUBLIC_UPLOAD_LIFECYCLE }, select: { tenantId: true } });
+      if (!live || (live.tenantId ?? null) !== (applicantOwner.tenantId ?? null)) {
+        throw new NotFoundException({ code: 'DOCUMENT.ENTITY_NOT_FOUND', message: 'Applicant not found', params: { entityId } });
+      }
+      const count = await tx.document.count({ where: { entityType: 'APPLICANT', entityId, deletedAt: null } });
+      if (count >= publicApplicationMaxUploads()) {
+        throw new HttpException({ code: 'DOCUMENT.PUBLIC_UPLOAD_LIMIT', message: 'Upload limit reached for this application' }, 429);
+      }
       const docId = await this.documentIdService.generate(entityId, 'APPLICANT', docType!.id, tx);
       return tx.document.create({
         data: {
@@ -795,20 +932,40 @@ export class DocumentsService {
         },
         include: this.docInclude,
       });
-    });
+     });
+    } catch (err) {
+      await this.discardNewObject(fileUrl);
+      throw err;
+    }
 
     return document;
   }
 
-  // ── Authenticated upload ───────────────────────────────────────────────────
+  /**
+   * Phase 1.2 (REV-034): remove an object THIS request created and never
+   * referenced (its database write failed or lost a race). Immediate, not
+   * deferred — nothing can point at it. Never used for existing objects.
+   */
+  private async discardNewObject(locator: string): Promise<void> {
+    try { await this.storage.deleteNow(locator); } catch { /* best effort; reported by the orphan inventory */ }
+  }
 
-  async create(
-    dto: CreateDocumentDto,
-    file: Express.Multer.File,
-    uploadedById: string,
-    callerTenantId?: string | null,
-    opts?: { skipContractSync?: boolean },
-  ) {
+  /**
+   * Phase 4 (REV-058) — the three steps of an authenticated upload, exposed
+   * so a caller that must create the document row inside ITS OWN database
+   * transaction (contract termination) uses exactly the same rules as
+   * `create`:
+   *   1. prepareAuthenticatedUpload — type, per-type metadata, upload
+   *      capability and owner attach check, before storage is touched;
+   *   2. storeNewUploadObject — writes the new private object;
+   *   3. insertUploadedDocumentInTx — owner re-checked FOR SHARE and the row
+   *      inserted in the caller's transaction.
+   * If the caller's transaction fails, it must call
+   * `discardUncommittedUploadObject` for the object of step 2 (nothing can
+   * reference it). Existing objects are never deleted.
+   */
+  async prepareAuthenticatedUpload(dto: CreateDocumentDto, caller: DocumentCaller) {
+    this.requireUser(caller);
     const docType = await this.prisma.documentType.findUnique({ where: { id: dto.documentTypeId } }); // @tenant-reviewed: phase220-global
     if (!docType) throw new NotFoundException({ code: 'DOCUMENT.TYPE_NOT_FOUND', message: 'Document type not found' });
 
@@ -820,14 +977,17 @@ export class DocumentsService {
       documentNumber: dto.documentNumber,
     });
 
-    // Phase 2.21 — STORAGE GUARD. Validate that the owner entity
-    // belongs to the active tenant BEFORE touching object storage.
-    // In legacy mode (`tenantWhere()` returns `{}`) the lookup matches
-    // by id alone — same as pre-2.21. In pilot mode a cross-tenant
-    // entityId raises 404 before any file bytes are uploaded.
-    await this.assertEntityOwnedByActiveTenant(dto.entityType, dto.entityId);
+    // Phase 1.1-B (SEC-14) — the owner entity must exist and belong to the
+    // caller's selected tenant (platform: any) BEFORE object storage is
+    // touched, in every mode (was pilot-only). Re-checked under lock below.
+    // Phase 1.1-C (REV-027): the caller must hold the upload capability in
+    // the service too (indirect paths such as contract-with-document).
+    await this.access.assertCapability(caller, 'upload', dto.entityType);
+    await this.access.assertCanAttach(caller, dto.entityType, dto.entityId);
+    return docType;
+  }
 
-    const entityName  = await this.resolveEntityName(dto.entityType, dto.entityId);
+  async storeNewUploadObject(dto: CreateDocumentDto, docType: { name: string }, file: Express.Multer.File): Promise<string> {
     const safeDocType = this.sanitize(docType.name) || 'Others';
     const upload = await this.storage.uploadFile(file.buffer, {
       keyPrefix: `documents/${dto.entityType}/${dto.entityId}/${safeDocType}`,
@@ -835,45 +995,75 @@ export class DocumentsService {
       originalName: file.originalname,
       inline: file.mimetype === 'application/pdf' || file.mimetype.startsWith('image/'),
     });
-    const fileUrl = upload.url;
+    return upload.url;
+  }
 
-    const tdata = this.scope().tenantData();
-    // Documents inherit tenant from their owning entity (Employee, Applicant,
-    // etc.) — NOT from whichever tenant the uploader was active on. A SUPER
-    // admin uploading a doc for a TempWorks s.r.o employee while their own
-    // session is on TempWorks Europe must produce a TempWorks s.r.o-tagged
-    // document, otherwise it disappears for that employee's tenant.
-    const entityTenantId = await this.resolveEntityTenantId(dto.entityType, dto.entityId);
-    const doc = await this.legacyPrisma.$transaction(async (tx) => { // @tenant-reviewed: phase221-pilot-scope (writes tenantId via scope.tenantData; entity pre-validated)
-      const docId = await this.documentIdService.generate(dto.entityId, dto.entityType, dto.documentTypeId, tx);
-      return tx.document.create({
-        data: {
-          docId,
-          name:           dto.name,
-          documentTypeId: dto.documentTypeId,
-          entityType:     dto.entityType as any,
-          entityId:       dto.entityId,
-          fileUrl,
-          mimeType:  file.mimetype,
-          fileSize:  file.size,
-          status:    'PENDING',
-          issueDate:      dto.issueDate      ? new Date(dto.issueDate)   : undefined,
-          expiryDate:     dto.expiryDate     ? new Date(dto.expiryDate)  : undefined,
-          issuer:         dto.issuer,
-          issueCountry:   (dto as any).issueCountry,
-          documentNumber: dto.documentNumber,
-          notes:          dto.notes,
-          uploadedById,
-          ...tdata,
-          // tenantId precedence: pilot scope → entity → caller. Entity wins
-          // over caller so cross-tenant uploads by SUPER tag correctly.
-          ...(!(tdata as any).tenantId
-            ? { tenantId: entityTenantId ?? callerTenantId ?? null }
-            : {}),
-        },
-        include: this.docInclude,
-      });
+  async insertUploadedDocumentInTx(tx: any, dto: CreateDocumentDto, file: Express.Multer.File, fileUrl: string, caller: DocumentCaller) {
+    const uploadedById = this.requireUser(caller).userId;
+    const owner = await this.access.assertCanAttach(caller, dto.entityType, dto.entityId, tx, true);
+    // Phase 4 (BD-41-B, REV-055): uploading a supporting document to an
+    // attendance record of a locked payroll month is an attendance change.
+    if (dto.entityType === 'ATTENDANCE') await guardAttendanceRecordMutation(tx, dto.entityId);
+    const ownerTenantId = owner.tenantId ?? null;
+    const docId = await this.documentIdService.generate(dto.entityId, dto.entityType, dto.documentTypeId, tx);
+    return tx.document.create({
+      data: {
+        docId,
+        name:           dto.name,
+        documentTypeId: dto.documentTypeId,
+        entityType:     dto.entityType as any,
+        entityId:       dto.entityId,
+        fileUrl,
+        mimeType:  file.mimetype,
+        fileSize:  file.size,
+        status:    'PENDING',
+        issueDate:      dto.issueDate      ? new Date(dto.issueDate)   : undefined,
+        expiryDate:     dto.expiryDate     ? new Date(dto.expiryDate)  : undefined,
+        issuer:         dto.issuer,
+        issueCountry:   (dto as any).issueCountry,
+        documentNumber: dto.documentNumber,
+        notes:          dto.notes,
+        uploadedById,
+        tenantId: ownerTenantId,
+      },
+      include: this.docInclude,
     });
+  }
+
+  /** Phase 4 (REV-058): remove an object created by THIS request whose
+   *  database transaction failed. Never used for existing objects. */
+  async discardUncommittedUploadObject(locator: string): Promise<void> {
+    await this.discardNewObject(locator);
+  }
+
+  // ── Authenticated upload ───────────────────────────────────────────────────
+
+  async create(
+    dto: CreateDocumentDto,
+    file: Express.Multer.File,
+    caller: DocumentCaller,
+    opts?: { skipContractSync?: boolean },
+  ) {
+    const uploadedById = this.requireUser(caller).userId;
+    const docType = await this.prepareAuthenticatedUpload(dto, caller);
+    const entityName = await this.resolveEntityName(dto.entityType, dto.entityId);
+    const fileUrl = await this.storeNewUploadObject(dto, docType, file);
+
+    // Documents inherit tenant from their owning entity (Employee, Applicant,
+    // etc.) — NOT from whichever tenant the uploader was active on, and
+    // never from a caller fallback (SEC-13). The owner is re-checked FOR
+    // SHARE inside the transaction so a concurrent owner reassignment
+    // cannot slip between the decision and the insert (3.6).
+    let doc: any;
+    try {
+      doc = await this.legacyPrisma.$transaction(async (tx) => this.insertUploadedDocumentInTx(tx, dto, file, fileUrl, caller));
+    } catch (e) {
+      // Phase 4: the object was created by this request and nothing
+      // references it, so it is removed (as in the public upload path).
+      await this.discardNewObject(fileUrl);
+      throw e;
+    }
+    const ownerTenantId: string | null = doc.tenantId ?? null;
 
     // @tenant-reviewed: phase230-audit-log-pilot
     await this.tenantAuditLog.write({
@@ -918,7 +1108,7 @@ export class DocumentsService {
             severity:  daysUntilExpiry <= 7 ? 'CRITICAL' : daysUntilExpiry <= 14 ? 'HIGH' : 'MEDIUM',
             message:   `Document "${dto.name}" (${doc.docId}) expires in ${daysUntilExpiry} days`,
             status:    'OPEN', dueDate: expiry,
-            ...tdata,
+            tenantId:  ownerTenantId,
           },
         });
         // Fire expiring-soon or already-expired notification
@@ -987,49 +1177,57 @@ export class DocumentsService {
 
   // ── Update metadata ────────────────────────────────────────────────────────
 
-  async update(id: string, updateData: any, updatedById?: string) {
-    const existing = await this.findOne(id);
+  /**
+   * Phase 1.1-B (SEC-02, SEC-05) — metadata edit. Only the allow-listed
+   * fields of UpdateDocumentMetadataDto can change (the controller already
+   * rejected any other key). Authorisation and the write happen in one
+   * transaction with the document locked FOR UPDATE and its owner FOR
+   * SHARE; the update is additionally conditional on the document still
+   * being live.
+   */
+  async update(id: string, updateData: UpdateDocumentMetadataDto, caller: DocumentCaller) {
+    const actorId = actorIdOf(caller);
+    const changes: Record<string, unknown> = {};
+    for (const k of DOCUMENT_EDITABLE_FIELDS) if (k in updateData) changes[k] = (updateData as any)[k];
 
-    // Resolve the document's effective type after this update (it may be
-    // changing documentTypeId) and validate the merged metadata against
-    // the per-type rules. Absent keys keep the stored value, so editing
-    // an unrelated field on a Passport still requires its dates to be
-    // present — and clearing a required date is rejected.
-    let effectiveType: { code?: string | null; name?: string | null } | null =
-      (existing as any).documentType ?? null;
-    if (updateData.documentTypeId && updateData.documentTypeId !== (existing as any).documentTypeId) {
-      effectiveType = await this.prisma.documentType.findUnique({ where: { id: updateData.documentTypeId } }); // @tenant-reviewed: phase220-global
-    }
-    const pick = (key: string) => (key in updateData ? updateData[key] : (existing as any)[key]);
-    assertDocumentMetadata(effectiveType, {
-      issueDate: pick('issueDate'),
-      expiryDate: pick('expiryDate'),
-      documentNumber: pick('documentNumber'),
+    const doc = await this.access.withLockedDocument(caller, id, 'update', async (tx) => {
+      const existing: any = await tx.document.findUnique({ where: { id }, include: { documentType: true } });
+      // Resolve the document's effective type after this update (it may be
+      // changing documentTypeId) and validate the merged metadata against
+      // the per-type rules. Absent keys keep the stored value, so editing
+      // an unrelated field on a Passport still requires its dates to be
+      // present — and clearing a required date is rejected.
+      let effectiveType: { code?: string | null; name?: string | null } | null = existing.documentType ?? null;
+      if (changes.documentTypeId && changes.documentTypeId !== existing.documentTypeId) {
+        effectiveType = await tx.documentType.findFirst({ where: { id: changes.documentTypeId as string, deletedAt: null } }); // @tenant-reviewed: phase220-global
+        if (!effectiveType) throw new NotFoundException({ code: 'DOCUMENT.TYPE_NOT_FOUND', message: 'Document type not found' });
+      }
+      const pick = (key: string) => (key in changes ? changes[key] : existing[key]);
+      assertDocumentMetadata(effectiveType, {
+        issueDate: pick('issueDate') as any,
+        expiryDate: pick('expiryDate') as any,
+        documentNumber: pick('documentNumber') as any,
+      });
+
+      const data: Record<string, unknown> = { ...changes };
+      // Date fields: a present-but-empty value is an intentional clear
+      // (→ null); a present non-empty value converts to a Date. Absent
+      // keys are left untouched.
+      if ('issueDate' in changes) data.issueDate = changes.issueDate ? new Date(changes.issueDate as string) : null;
+      if ('expiryDate' in changes) data.expiryDate = changes.expiryDate ? new Date(changes.expiryDate as string) : null;
+      const r = await tx.document.updateMany({ where: { id, deletedAt: null }, data });
+      if (r.count !== 1) throw DocumentAccessPolicy.notFound(id);
+      return tx.document.findUnique({ where: { id }, include: this.docInclude });
     });
 
-    const data: any = { ...updateData };
-    // Date fields: a present-but-empty value is an intentional clear
-    // (→ null); a present non-empty value converts to a Date. Absent
-    // keys are left untouched so a partial update never nulls metadata
-    // the user didn't edit. Also guards against Prisma rejecting '' on
-    // a DateTime column.
-    if ('issueDate' in updateData) {
-      data.issueDate = updateData.issueDate ? new Date(updateData.issueDate) : null;
-    }
-    if ('expiryDate' in updateData) {
-      data.expiryDate = updateData.expiryDate ? new Date(updateData.expiryDate) : null;
-    }
-    // Prevent overwriting docId via update
-    delete data.docId;
-    const doc = await this.legacyPrisma.document.update({ where: { id }, data, include: this.docInclude }); // @tenant-reviewed: phase221-pilot-scope-precheck (findOne above is tenant-scoped)
-    if (updatedById) {
+    if (actorId) {
       // @tenant-reviewed: phase230-audit-log-pilot
       await this.tenantAuditLog.write({
-        userId: updatedById,
+        userId: actorId,
         action: 'UPDATE',
         entity: 'Document',
         entityId: id,
-        changes: updateData,
+        changes: changes as any,
       });
     }
 
@@ -1037,15 +1235,16 @@ export class DocumentsService {
     // metadata edits. Only fills when the employee's licenseNumber
     // is empty, so editing the document number later never
     // overwrites a value the user has already entered.
+    // (Both keys are editable, so presence in the validated DTO equals presence in `changes`.)
     if ('documentNumber' in updateData || 'documentTypeId' in updateData) {
-      try { await this.syncLicenseNumberFromDrivingLicenseDocument(id, updatedById); }
+      try { await this.syncLicenseNumberFromDrivingLicenseDocument(id, actorId); }
       catch (e) { this.logger.warn(`license auto-fill (update) failed: ${(e as any)?.message ?? e}`); }
     }
 
     // Keep the linked contract record in sync when the document's
     // effective dates or type change (Issue → start, Expiry → end).
-    if ('issueDate' in updateData || 'expiryDate' in updateData || 'documentTypeId' in updateData) {
-      await this.contracts?.syncFromDocument(id, updatedById);
+    if ('issueDate' in changes || 'expiryDate' in changes || 'documentTypeId' in changes) {
+      await this.contracts?.syncFromDocument(id, actorId);
     }
 
     return doc;
@@ -1172,39 +1371,54 @@ export class DocumentsService {
 
   // ── Verify / reject ────────────────────────────────────────────────────────
 
-  async verify(id: string, dto: VerifyDocumentDto, verifiedById: string) {
-    const doc = await this.findOne(id);
-
-    if (doc.status !== 'PENDING') {
-      throw new BadRequestException({
-        code: 'DOCUMENT.ALREADY_VERIFIED',
-        message: `Document is already ${doc.status.charAt(0) + doc.status.slice(1).toLowerCase()} and cannot be re-verified`,
-        params: { status: doc.status.toLowerCase() },
-      });
-    }
-
+  async verify(id: string, dto: VerifyDocumentDto, caller: DocumentCaller) {
+    const verifiedById = this.requireUser(caller).userId;
     const isApprove = dto.action === VerifyActionEnum.VERIFY;
     const newStatus = isApprove ? 'VERIFIED' : 'REJECTED';
 
-    const updated = await this.legacyPrisma.document.update({ // @tenant-reviewed: phase221-pilot-scope-precheck (findOne above is tenant-scoped)
-      where: { id },
-      data: {
-        status:          newStatus as any,
-        verifiedById,
-        verifiedAt:      new Date(),
-        rejectionReason: isApprove ? null : (dto.reason ?? null),
-        notes:           dto.reason
-          ? `${(doc as any).notes || ''}\n[${isApprove ? 'Approved' : 'Rejected'}] ${dto.reason}`.trim()
-          : (doc as any).notes,
-      },
-      include: this.docInclude,
+    // Phase 1.1-B (SEC-05) — authorise, check state and write under one
+    // lock; the status change is conditional on the document still being
+    // PENDING, so two concurrent decisions cannot both win.
+    const { doc, updated, resolvedAlerts } = await this.access.withLockedDocument(caller, id, 'verify', async (tx) => {
+      const doc: any = await tx.document.findUnique({ where: { id }, include: this.docInclude });
+      if (doc.status !== 'PENDING') {
+        throw new BadRequestException({
+          code: 'DOCUMENT.ALREADY_VERIFIED',
+          message: `Document is already ${doc.status.charAt(0) + doc.status.slice(1).toLowerCase()} and cannot be re-verified`,
+          params: { status: doc.status.toLowerCase() },
+        });
+      }
+      const r = await tx.document.updateMany({
+        where: { id, status: 'PENDING' as any, deletedAt: null },
+        data: {
+          status:          newStatus as any,
+          verifiedById,
+          verifiedAt:      new Date(),
+          rejectionReason: isApprove ? null : (dto.reason ?? null),
+          notes:           dto.reason
+            ? `${doc.notes || ''}\n[${isApprove ? 'Approved' : 'Rejected'}] ${dto.reason}`.trim()
+            : doc.notes,
+        },
+      });
+      if (r.count !== 1) throw new ConflictException({ code: 'DOCUMENT.STATE_CHANGED', message: 'The document changed; reload and try again', params: { id } });
+      // Approval resolves the document's OPEN alerts (unchanged). Phase 3
+      // (REV-051): any new decision (verify or reject) also completes the
+      // review asked for by a verification reversal, open or acknowledged.
+      const resolved = await tx.complianceAlert.updateMany({ // @tenant-reviewed: phase3-revert-alert (alerts of this authorized document)
+        where: {
+          documentId: id,
+          OR: [
+            ...(isApprove ? [{ status: 'OPEN' as any }] : []),
+            { alertType: 'DOCUMENT_VERIFICATION_REVERTED', status: { in: ['OPEN', 'ACKNOWLEDGED'] as any } },
+          ],
+        },
+        data: { status: 'RESOLVED', resolvedAt: new Date(), resolvedById: verifiedById },
+      });
+      const updated = await tx.document.findUnique({ where: { id }, include: this.docInclude });
+      return { doc, updated, resolvedAlerts: resolved.count };
     });
 
     if (isApprove) {
-      await this.legacyPrisma.complianceAlert.updateMany({ // @tenant-reviewed: phase221-pilot-scope-precheck (parent document tenant-checked above)
-        where: { documentId: id, status: 'OPEN' },
-        data: { status: 'RESOLVED', resolvedAt: new Date(), resolvedById: verifiedById },
-      });
       await this.checkAndAutoCompleteStage(doc.entityType as string, doc.entityId, verifiedById);
     }
 
@@ -1214,7 +1428,7 @@ export class DocumentsService {
       action: isApprove ? 'VERIFY_DOCUMENT' : 'REJECT_DOCUMENT',
       entity: 'Document',
       entityId: id,
-      changes: { status: newStatus, docId: (doc as any).docId, reason: dto.reason },
+      changes: { status: newStatus, docId: (doc as any).docId, reason: dto.reason, resolvedAlerts },
     });
 
     // Spec §4.11 — Documents & Compliance: notify the uploader + the
@@ -1275,7 +1489,213 @@ export class DocumentsService {
       ).catch(e => this.logger.error('Doc rejection notification error:', e));
     }
 
-    return updated;
+    // Phase 2 (TW-009): the same owner fields as the detail / list mapping,
+    // so the row the frontend replaces keeps its owner.
+    return { ...updated, ...(await this.ownerFields(updated as any)) };
+  }
+
+  /**
+   * Phase 2 (BD-24, approved 2026-12-04) — return a VERIFIED or REJECTED
+   * document to PENDING.
+   *   - Own permission (documents:revert-verification), checked by the
+   *     central policy under a row lock; tenant / owner scope as for verify.
+   *   - Conditional update on the status read under the lock: a concurrent
+   *     verify / revert gets 409 DOCUMENT.STATE_CHANGED, never a double write.
+   *   - Owner, tenant, file and metadata are not touched; only the decision
+   *     fields (status, verifier, verified-at, rejection reason) are cleared.
+   *   - A full audit record (actor, tenant, document, previous / new status,
+   *     reason, time) is written in the same transaction.
+   *   - Compliance figures are derived from the live status, so they are
+   *     recalculated by construction; an OPEN compliance alert (the existing
+   *     flagging mechanism) asks for review, and says so when a completed
+   *     workflow stage required this document type. No workflow is rolled
+   *     back automatically.
+   */
+  async revertVerification(id: string, dto: { reason: string }, caller: DocumentCaller) {
+    const actorId = this.requireUser(caller).userId;
+    const reason = String(dto?.reason ?? '').trim();
+    if (!reason) {
+      throw new BadRequestException({ code: 'DOCUMENT.REVERT_REASON_REQUIRED', message: 'A reason is required to return a document to pending' });
+    }
+    const revertedAt = new Date();
+    const result = await this.access.withLockedDocument(caller, id, 'revert-verification', async (tx, _facts, owner) => {
+      const doc: any = await tx.document.findUnique({ where: { id }, include: { documentType: { select: { name: true } } } });
+      if (doc.archivedAt || !['VERIFIED', 'REJECTED'].includes(doc.status)) {
+        throw new BadRequestException({
+          code: 'DOCUMENT.REVERT_NOT_ALLOWED',
+          message: doc.archivedAt
+            ? 'An archived document cannot be returned to pending'
+            : `Only a verified or rejected document can be returned to pending (current status: ${doc.status})`,
+          params: { status: doc.status, archived: !!doc.archivedAt },
+        });
+      }
+      const previousStatus = doc.status as string;
+      const r = await tx.document.updateMany({
+        where: { id, status: previousStatus as any, deletedAt: null, archivedAt: null },
+        data: { status: 'PENDING' as any, verifiedById: null, verifiedAt: null, rejectionReason: null },
+      });
+      if (r.count !== 1) throw new ConflictException({ code: 'DOCUMENT.STATE_CHANGED', message: 'The document changed; reload and try again', params: { id } });
+
+      // Phase 3 (REV-050): completed workflow stages of the SAME owner (in
+      // the owner's tenant) that required this document type — modern
+      // workflows and the legacy stage templates. Flag only; nothing is
+      // rolled back (BD-24).
+      const ownerTenantId: string | null = owner?.tenantId ?? doc.tenantId ?? null;
+      const impacted = await this.workflowImpactOf(tx, doc, ownerTenantId);
+      const workflowReview = impacted.length > 0;
+
+      // Phase 3 (REV-051): one open review alert per document. A repeated
+      // reversal updates the open (or acknowledged) alert instead of adding
+      // a duplicate; severity only rises. Attributed to the owner's tenant.
+      const alertTypeRevert = 'DOCUMENT_VERIFICATION_REVERTED';
+      const message = `Verification of ${doc.docId ? `document ${doc.docId}` : 'a document'} was returned to pending`
+        + (workflowReview ? '; review the workflow stages that relied on it' : '');
+      const severity = workflowReview ? 'HIGH' : 'MEDIUM';
+      const existingAlert: any = await tx.complianceAlert.findFirst({ // @tenant-reviewed: phase3-revert-alert (alerts of this authorized document)
+        where: { documentId: id, alertType: alertTypeRevert, status: { in: ['OPEN', 'ACKNOWLEDGED'] as any } },
+        orderBy: { createdAt: 'asc' },
+      });
+      let alertId: string;
+      let alertAction: 'CREATED' | 'UPDATED';
+      if (existingAlert) {
+        const keep = existingAlert.severity === 'CRITICAL' || (existingAlert.severity === 'HIGH' && severity === 'MEDIUM');
+        await tx.complianceAlert.update({ // @tenant-reviewed: phase3-revert-alert
+          where: { id: existingAlert.id },
+          data: {
+            severity: (keep ? existingAlert.severity : severity) as any,
+            message, status: 'OPEN' as any,
+            entityType: doc.entityType, entityId: doc.entityId,
+            tenantId: ownerTenantId,
+          },
+        });
+        alertId = existingAlert.id; alertAction = 'UPDATED';
+      } else {
+        const created = await tx.complianceAlert.create({ // @tenant-reviewed: phase2-revert-flag (owner tenant)
+          data: {
+            entityType: doc.entityType, entityId: doc.entityId, documentId: id,
+            alertType: alertTypeRevert, severity: severity as any, status: 'OPEN' as any,
+            message, tenantId: ownerTenantId,
+          },
+        });
+        alertId = created.id; alertAction = 'CREATED';
+      }
+      await tx.auditLog.create({ // @tenant-reviewed: phase2-revert-audit (document tenant)
+        data: {
+          userId: actorId,
+          action: 'REVERT_DOCUMENT_VERIFICATION',
+          entity: 'Document',
+          entityId: id,
+          changes: {
+            tenantId: doc.tenantId ?? null,
+            docId: doc.docId ?? null,
+            previousStatus,
+            newStatus: 'PENDING',
+            reason,
+            revertedAt: revertedAt.toISOString(),
+            previousVerifiedById: doc.verifiedById ?? null,
+            previousVerifiedAt: doc.verifiedAt ? new Date(doc.verifiedAt).toISOString() : null,
+            workflowReview,
+            affectedStages: impacted,
+            complianceAlert: { id: alertId, action: alertAction },
+          } as any,
+          ...(ownerTenantId ? { tenantId: ownerTenantId } : {}),
+        },
+      });
+      const updated = await tx.document.findUnique({ where: { id }, include: this.docInclude });
+      return { updated, previousStatus, workflowReview, affectedStageCount: impacted.length };
+    });
+    return {
+      ...result.updated,
+      ...(await this.ownerFields(result.updated as any)),
+      revert: { previousStatus: result.previousStatus, workflowReview: result.workflowReview, affectedStageCount: result.affectedStageCount },
+    };
+  }
+
+  /**
+   * Phase 3 (REV-050): completed workflow stages that required `doc`'s
+   * document type for the same owner, inside the owner's tenant only.
+   *   - Candidate workflows (CandidateWorkflowAssignment → COMPLETED
+   *     CandidateStageProgress → WorkflowStage.requiredDocs). For an
+   *     employee document also the candidate workflows of the applicant
+   *     that was converted into this employee.
+   *   - Employee workflows (EmployeeWorkflowAssignment → approved stages,
+   *     or every stage of a COMPLETED assignment).
+   *   - Legacy stage templates (EmployeeStage COMPLETED; an applicant past
+   *     the template in its legacy stage order).
+   * Withdrawn assignments, other owners, other tenants' workflows and
+   * optional (isRequired = false) requirements are ignored.
+   */
+  private async workflowImpactOf(tx: any, doc: any, ownerTenantId: string | null): Promise<Array<{ source: string; workflowId: string | null; stageId: string }>> {
+    const out: Array<{ source: string; workflowId: string | null; stageId: string }> = [];
+    const typeId: string | null = doc.documentTypeId ?? null;
+    const typeName: string | null = doc.documentType?.name ?? null;
+    const inTenant = ownerTenantId
+      ? { OR: [{ tenantId: ownerTenantId }, { tenantId: null, workflow: { OR: [{ tenantId: ownerTenantId }, { tenantId: null }] } }] }
+      : { tenantId: null, workflow: { tenantId: null } };
+    const needsType = typeId ? { requiredDocs: { some: { documentTypeId: typeId, isRequired: true } } } : null;
+
+    let candidateIds: string[] = [];
+    if (doc.entityType === 'APPLICANT') candidateIds = [doc.entityId];
+    else if (doc.entityType === 'EMPLOYEE') {
+      const src = await tx.applicant.findMany({ // @tenant-reviewed: phase3-revert-impact (source applicant of the authorized employee, same tenant)
+        where: { convertedToEmployeeId: doc.entityId, ...(ownerTenantId ? { tenantId: ownerTenantId } : { tenantId: null }) },
+        select: { id: true },
+      });
+      candidateIds = src.map((a: any) => a.id);
+    }
+    if (needsType && candidateIds.length) {
+      const rows = await tx.candidateStageProgress.findMany({ // @tenant-reviewed: phase3-revert-impact (owner + tenant filtered)
+        where: {
+          status: 'COMPLETED',
+          stage: needsType,
+          assignment: { candidateId: { in: candidateIds }, status: { in: ['ACTIVE', 'COMPLETED'] }, AND: [inTenant] },
+        },
+        select: { stageId: true, assignment: { select: { workflowId: true } } },
+      });
+      for (const r of rows) out.push({ source: 'CANDIDATE_WORKFLOW', workflowId: r.assignment.workflowId, stageId: r.stageId });
+    }
+    if (needsType && doc.entityType === 'EMPLOYEE') {
+      const a = await tx.employeeWorkflowAssignment.findFirst({ // @tenant-reviewed: phase3-revert-impact (owner + tenant filtered)
+        where: { employeeId: doc.entityId, status: { in: ['ACTIVE', 'COMPLETED'] }, AND: [inTenant] },
+        select: { workflowId: true, status: true },
+      });
+      if (a) {
+        const stages = await tx.workflowStage.findMany({ // @tenant-reviewed: phase3-revert-impact (stages of the owner's assignment)
+          where: {
+            workflowId: a.workflowId, ...needsType,
+            ...(a.status === 'COMPLETED' ? {} : { employeeStageApprovals: { some: { employeeId: doc.entityId } } }),
+          },
+          select: { id: true },
+        });
+        for (const st of stages) out.push({ source: 'EMPLOYEE_WORKFLOW', workflowId: a.workflowId, stageId: st.id });
+      }
+    }
+    if (typeName || typeId) {
+      // Phase 6 (P6-DOCUMENT-TYPE-SCHEMA): a template with stable references
+      // requires the type BY ID; a template without references by its name list.
+      const refTpl = typeId
+        ? await tx.documentRequirementRef.findMany({ where: { sourceKind: 'STAGE_TEMPLATE', documentTypeId: typeId }, select: { sourceId: true } }) // @tenant-reviewed: phase6-document-type-refs (global templates)
+        : [];
+      const byName = typeName
+        ? await tx.stageTemplate.findMany({ where: { requirementsDocuments: { has: typeName }, requirementRefs: { none: {} } }, select: { id: true, order: true } }) // @tenant-reviewed: phase2-revert-flag (global templates)
+        : [];
+      const byRef = refTpl.length
+        ? await tx.stageTemplate.findMany({ where: { id: { in: refTpl.map((r: any) => r.sourceId) } }, select: { id: true, order: true } }) // @tenant-reviewed: phase6-document-type-refs (global templates)
+        : [];
+      const templates = [...new Map([...byName, ...byRef].map((t: any) => [t.id, t])).values()];
+      if (templates.length && doc.entityType === 'EMPLOYEE') {
+        const done = await tx.employeeStage.findMany({ // @tenant-reviewed: phase2-revert-flag (owner gated by the policy)
+          where: { employeeId: doc.entityId, stageId: { in: templates.map((x: any) => x.id) }, status: 'COMPLETED' },
+          select: { stageId: true },
+        });
+        for (const d of done) out.push({ source: 'LEGACY_STAGE', workflowId: null, stageId: d.stageId });
+      } else if (templates.length && doc.entityType === 'APPLICANT') {
+        const a = await tx.applicant.findUnique({ where: { id: doc.entityId }, select: { currentWorkflowStage: { select: { order: true } } } }); // @tenant-reviewed: phase2-revert-flag (owner gated by the policy)
+        const cur = a?.currentWorkflowStage?.order;
+        if (typeof cur === 'number') for (const t of templates) if (t.order < cur) out.push({ source: 'LEGACY_STAGE', workflowId: null, stageId: t.id });
+      }
+    }
+    return out;
   }
 
   // ── Renew a document ───────────────────────────────────────────────────────
@@ -1293,20 +1713,25 @@ export class DocumentsService {
     originalId: string,
     dto: RenewDocumentDto,
     file: Express.Multer.File | undefined,
-    renewedById: string,
+    caller: DocumentCaller,
   ) {
-    const original = await this.findOne(originalId);
+    const renewedById = this.requireUser(caller).userId;
+    // Phase 1.1-B (SEC-05) — authorise BEFORE the new file reaches storage;
+    // re-authorised under lock in the transaction below.
+    await this.access.authorize(caller, originalId, 'renew');
 
     // Renewal now requires a new file — the whole point is to replace the
-    // expiring/expired document with the fresh copy. (Previously the old
-    // file reference was reused; that led to renewals with no new scan.)
+    // expiring/expired document with the fresh copy.
     if (!file) {
       throw new BadRequestException({ code: 'DOCUMENT.RENEWAL_FILE_REQUIRED', message: 'A new document file is required to renew.' });
     }
 
-    const safeDocType = this.sanitize((original as any).documentType?.name) || 'Others';
+    const pre: any = await this.legacyPrisma.document.findUnique({
+      where: { id: originalId }, select: { entityType: true, entityId: true, documentType: { select: { name: true } } },
+    });
+    const safeDocType = this.sanitize(pre?.documentType?.name) || 'Others';
     const upload = await this.storage.uploadFile(file.buffer, {
-      keyPrefix: `documents/${original.entityType}/${original.entityId}/${safeDocType}`,
+      keyPrefix: `documents/${pre.entityType}/${pre.entityId}/${safeDocType}`,
       contentType: file.mimetype,
       originalName: decodeUploadFilename(file.originalname),
       inline: file.mimetype === 'application/pdf' || file.mimetype.startsWith('image/'),
@@ -1315,16 +1740,18 @@ export class DocumentsService {
     const mimeType = file.mimetype;
     const fileSize = file.size;
 
-    const tdataRenew = this.scope().tenantData();
-    const alreadyArchived = !!(original as any).archivedAt;
-    const renewed = await this.legacyPrisma.$transaction(async (tx) => { // @tenant-reviewed: phase221-pilot-scope (findOne tenant gate above; renewal row carries tenantId via scope.tenantData)
+    let original: any;
+    let alreadyArchived = false;
+    const renewed = await this.access.withLockedDocument(caller, originalId, 'renew', async (tx, facts, owner) => {
+      original = await tx.document.findUnique({ where: { id: originalId } });
+      alreadyArchived = !!original.archivedAt;
       const docId = await this.documentIdService.generate(
         original.entityId, original.entityType as string, original.documentTypeId, tx,
       );
       const created = await tx.document.create({
         data: {
           docId,
-          name:           dto.name ?? `${(original as any).name} (Renewal)`,
+          name:           dto.name ?? `${original.name} (Renewal)`,
           documentTypeId: original.documentTypeId,
           entityType:     original.entityType,
           entityId:       original.entityId,
@@ -1332,23 +1759,40 @@ export class DocumentsService {
           status:         'PENDING',
           issueDate:      dto.issueDate      ? new Date(dto.issueDate)  : undefined,
           expiryDate:     dto.expiryDate     ? new Date(dto.expiryDate) : undefined,
-          issuer:         dto.issuer         ?? (original as any).issuer,
-          issueCountry:   dto.issueCountry   ?? (original as any).issueCountry,
-          documentNumber: dto.documentNumber ?? (original as any).documentNumber,
+          issuer:         dto.issuer         ?? original.issuer,
+          issueCountry:   dto.issueCountry   ?? original.issueCountry,
+          documentNumber: dto.documentNumber ?? original.documentNumber,
           notes:          dto.notes,
           renewedFromId:  originalId,
           uploadedById:   renewedById,
-          ...tdataRenew,
+          // Owner-authoritative tenant (SEC-13): renewals no longer write NULL.
+          tenantId:       owner.tenantId ?? facts.tenantId ?? null,
         },
         include: this.docInclude,
       });
-      // Auto-archive the superseded original in the same transaction —
-      // the new copy is now the current document; the old one drops out
-      // of the active/highlighted set but stays in history.
+      // Auto-archive the superseded original in the same transaction.
       if (!alreadyArchived) {
+        const archivedAt = new Date();
+        const ar = await tx.document.updateMany({
+          where: { id: originalId, archivedAt: null, deletedAt: null },
+          data: { archivedAt, archivedBy: renewedById },
+        });
+        if (ar.count === 1) await this.closeArchivedDocumentAlerts(tx, originalId, renewedById, archivedAt, 'renewed');
+      }
+      // Phase 5 (TW-023): a mute ends with the renewal — the new document is
+      // never muted, and the original's mute is cleared (audited; the
+      // earlier mute stays in the audit history).
+      if (original.notificationsMutedAt) {
         await tx.document.update({
           where: { id: originalId },
-          data: { archivedAt: new Date(), archivedBy: renewedById },
+          data: { notificationsMutedAt: null, notificationsMutedById: null, notificationsMuteReason: null },
+        });
+        await tx.auditLog.create({ // @tenant-reviewed: phase5-mute-audit (document owner tenant)
+          data: {
+            userId: renewedById ?? null, action: 'DOCUMENT_NOTIFICATIONS_UNMUTED', entity: 'Document', entityId: originalId,
+            changes: { cause: 'RENEWED', renewedBy: created.id, previous: { mutedAt: original.notificationsMutedAt.toISOString(), mutedById: original.notificationsMutedById ?? null, reason: original.notificationsMuteReason ?? null } } as any,
+            ...((owner?.tenantId ?? facts.tenantId) ? { tenantId: owner?.tenantId ?? facts.tenantId } : {}),
+          },
         });
       }
       return created;
@@ -1402,50 +1846,215 @@ export class DocumentsService {
   // expired-but-not-yet-replaced document (e.g. awaiting a new TRC) stays
   // active until the operator archives it.
 
-  async archive(id: string, actorId?: string) {
-    const doc = await this.findOne(id); // tenant-scoped lookup / 404
-    if ((doc as any).archivedAt) return { message: 'Document already archived', id };
-    await this.legacyPrisma.document.update({ // @tenant-reviewed: phase221-pilot-scope-precheck (findOne above is tenant-scoped)
-      where: { id },
-      data: { archivedAt: new Date(), archivedBy: actorId ?? null },
+  /**
+   * Phase 3 (TW-008, BD-23) — archive / restore are a reversible lifecycle
+   * state, distinct from soft delete (recycle bin), permanent database
+   * deletion and physical storage destruction (none of which happen here:
+   * the stored object, id, owner, verification data and metadata are kept).
+   * The state change and its audit row are written in ONE transaction
+   * under the document's row lock: actor, owner tenant, document id,
+   * operation, previous and new state, timestamp.
+   */
+  /**
+   * Phase 5 (BD-38): an archived document raises no notifications. In the
+   * archiving transaction its OPEN / ACKNOWLEDGED compliance alerts are
+   * RESOLVED with a note (rows kept: history preserved) and its PENDING
+   * expiry e-mails are CANCELLED (rows kept). Queued rows of any other kind
+   * are re-checked by the e-mail worker before delivery.
+   */
+  private async closeArchivedDocumentAlerts(
+    tx: Prisma.TransactionClient, id: string, actorId: string | undefined | null, at: Date, cause: 'archived' | 'renewed',
+  ) {
+    await tx.complianceAlert.updateMany({ // @tenant-reviewed: phase5-archive-alerts (alerts of this authorized, locked document)
+      where: { documentId: id, status: { in: ['OPEN', 'ACKNOWLEDGED'] as any } },
+      data: { status: 'RESOLVED' as any, resolvedAt: at, resolvedById: actorId ?? null, notes: cause === 'renewed' ? 'Document renewed and archived' : 'Document archived' },
     });
-    if (actorId) {
-      // @tenant-reviewed: phase230-audit-log-pilot
-      await this.tenantAuditLog.write({
-        userId: actorId, action: 'ARCHIVE_DOCUMENT', entity: 'Document', entityId: id,
-        changes: { docId: (doc as any).docId, name: (doc as any).name },
-      });
-    }
-    return { message: 'Document archived', id };
+    await tx.$executeRawUnsafe(
+      `UPDATE "notification_email_outbox" SET "status" = 'CANCELLED', "lastError" = $2
+        WHERE "documentId" = $1 AND "status" = 'PENDING' AND ("eventClass" = 'EXPIRY' OR "eventType" IN ('DOCUMENT_EXPIRING_SOON','DOCUMENT_EXPIRED'))`,
+      id, `document ${cause}`,
+    );
   }
 
-  async unarchive(id: string, actorId?: string) {
-    const doc = await this.findOne(id);
-    if (!(doc as any).archivedAt) return { message: 'Document is not archived', id };
-    await this.legacyPrisma.document.update({ // @tenant-reviewed: phase221-pilot-scope-precheck (findOne above is tenant-scoped)
-      where: { id },
-      data: { archivedAt: null, archivedBy: null },
+  private async writeArchiveAudit(
+    tx: Prisma.TransactionClient, actorId: string | undefined, id: string,
+    operation: 'ARCHIVE' | 'UNARCHIVE', doc: any, ownerTenantId: string | null, at: Date,
+  ) {
+    await tx.auditLog.create({ // @tenant-reviewed: phase3-archive-audit (document owner tenant)
+      data: {
+        userId: actorId ?? null,
+        action: operation === 'ARCHIVE' ? 'ARCHIVE_DOCUMENT' : 'UNARCHIVE_DOCUMENT',
+        entity: 'Document',
+        entityId: id,
+        changes: {
+          operation,
+          docId: doc.docId ?? null,
+          name: doc.name ?? null,
+          ownerType: doc.entityType ?? null,
+          ownerId: doc.entityId ?? null,
+          previousState: { archived: !!doc.archivedAt, archivedAt: doc.archivedAt ? new Date(doc.archivedAt).toISOString() : null, archivedBy: doc.archivedBy ?? null },
+          newState: operation === 'ARCHIVE'
+            ? { archived: true, archivedAt: at.toISOString(), archivedBy: actorId ?? null }
+            : { archived: false, archivedAt: null, archivedBy: null },
+          at: at.toISOString(),
+        } as any,
+        ...(ownerTenantId ? { tenantId: ownerTenantId } : {}),
+      },
     });
-    if (actorId) {
-      await this.tenantAuditLog.write({
-        userId: actorId, action: 'UNARCHIVE_DOCUMENT', entity: 'Document', entityId: id,
-        changes: { docId: (doc as any).docId, name: (doc as any).name },
+  }
+
+  async archive(id: string, caller: DocumentCaller) {
+    const actorId = actorIdOf(caller);
+    const res = await this.access.withLockedDocument(caller, id, 'archive', async (tx, _facts, owner) => {
+      const doc: any = await tx.document.findUnique({
+        where: { id }, select: { docId: true, name: true, archivedAt: true, archivedBy: true, entityType: true, entityId: true, tenantId: true },
       });
+      if (doc.archivedAt) return { doc, changed: false };
+      const at = new Date();
+      const r = await tx.document.updateMany({
+        where: { id, archivedAt: null, deletedAt: null },
+        data: { archivedAt: at, archivedBy: actorId ?? null },
+      });
+      if (r.count !== 1) return { doc, changed: false };
+      await this.closeArchivedDocumentAlerts(tx, id, actorId, at, 'archived');
+      await this.writeArchiveAudit(tx, actorId, id, 'ARCHIVE', doc, owner?.tenantId ?? doc.tenantId ?? null, at);
+      return { doc, changed: true };
+    });
+    if (!res.changed) return { message: 'Document already archived', id, changed: false };
+    return { message: 'Document archived', id, changed: true };
+  }
+
+  /**
+   * Phase 5 (TW-023, BD-38) — mute the expiry reminders of ONE document.
+   * Same capability as editing the document ('update': System Admin / HR
+   * Manager / Compliance Officer or documents:update, in the document
+   * owner's tenant), decided under the document row lock. A reason
+   * (1–500 characters) is mandatory and audited. Archived or deleted
+   * documents cannot be muted (they raise no reminders anyway).
+   *
+   * Effect, in the same transaction:
+   *   - expiry reminders (in-app scan, digest row, expiry emails) stop for
+   *     this document;
+   *   - its PENDING expiry emails in the outbox are CANCELLED (kept);
+   *   - notifications already delivered are left untouched;
+   *   - the document stays in counters, compliance alerts and compliance
+   *     reports (BD-38: muting is not hiding).
+   * Unmute restores reminders from the next scan.
+   */
+  async muteNotifications(id: string, reason: string, caller: DocumentCaller) {
+    const actorId = actorIdOf(caller);
+    const text = String(reason ?? '').trim();
+    if (!text || text.length > 500) {
+      throw new BadRequestException({ code: 'DOCUMENT.MUTE_REASON_REQUIRED', message: 'A reason (1 to 500 characters) is required to mute notifications for a document.' });
     }
-    return { message: 'Document restored to active', id };
+    return this.access.withLockedDocument(caller, id, 'update', async (tx, _facts, owner) => {
+      const doc: any = await tx.document.findUnique({
+        where: { id }, select: { docId: true, name: true, archivedAt: true, deletedAt: true, tenantId: true, notificationsMutedAt: true, notificationsMuteReason: true },
+      });
+      if (doc.archivedAt || doc.deletedAt) {
+        throw new ConflictException({ code: 'DOCUMENT.MUTE_NOT_ACTIVE', message: 'Only an active document can be muted; archived and deleted documents raise no reminders.' });
+      }
+      const at = new Date();
+      await tx.document.update({ where: { id }, data: { notificationsMutedAt: at, notificationsMutedById: actorId ?? null, notificationsMuteReason: text } });
+      // BD-38: a muted document stays in counters and compliance reports —
+      // its compliance alerts are NOT closed (they are compliance records,
+      // not notifications); only the reminders stop.
+      const openAlerts = await tx.complianceAlert.count({ // @tenant-reviewed: phase5-mute (alerts of this authorized, locked document)
+        where: { documentId: id, status: { in: ['OPEN', 'ACKNOWLEDGED'] as any } },
+      });
+      const outbox = await tx.$executeRawUnsafe(
+        `UPDATE "notification_email_outbox" SET "status" = 'CANCELLED', "lastError" = 'document notifications muted'
+          WHERE "documentId" = $1 AND "status" = 'PENDING' AND ("eventClass" = 'EXPIRY' OR "eventType" IN ('DOCUMENT_EXPIRING_SOON','DOCUMENT_EXPIRED'))`,
+        id,
+      );
+      const tenantId = owner?.tenantId ?? doc.tenantId ?? null;
+      await tx.auditLog.create({ // @tenant-reviewed: phase5-mute-audit (document owner tenant)
+        data: {
+          userId: actorId ?? null, action: 'DOCUMENT_NOTIFICATIONS_MUTED', entity: 'Document', entityId: id,
+          changes: {
+            docId: doc.docId ?? null, reason: text, at: at.toISOString(),
+            previous: doc.notificationsMutedAt ? { mutedAt: new Date(doc.notificationsMutedAt).toISOString(), reason: doc.notificationsMuteReason ?? null } : null,
+            openAlertsKept: openAlerts, pendingEmailsCancelled: outbox,
+          } as any,
+          ...(tenantId ? { tenantId } : {}),
+        },
+      });
+      return { id, muted: true, mutedAt: at.toISOString(), reason: text, openAlertsKept: openAlerts, pendingEmailsCancelled: outbox };
+    });
+  }
+
+  /** Phase 5 (TW-023): lift the mute (same capability, audited; reminders resume from the next scan). */
+  async unmuteNotifications(id: string, caller: DocumentCaller) {
+    const actorId = actorIdOf(caller);
+    return this.access.withLockedDocument(caller, id, 'update', async (tx, _facts, owner) => {
+      const doc: any = await tx.document.findUnique({
+        where: { id }, select: { docId: true, tenantId: true, notificationsMutedAt: true, notificationsMutedById: true, notificationsMuteReason: true },
+      });
+      if (!doc.notificationsMutedAt) return { id, muted: false, changed: false };
+      await tx.document.update({ where: { id }, data: { notificationsMutedAt: null, notificationsMutedById: null, notificationsMuteReason: null } });
+      const tenantId = owner?.tenantId ?? doc.tenantId ?? null;
+      await tx.auditLog.create({ // @tenant-reviewed: phase5-mute-audit (document owner tenant)
+        data: {
+          userId: actorId ?? null, action: 'DOCUMENT_NOTIFICATIONS_UNMUTED', entity: 'Document', entityId: id,
+          changes: { cause: 'MANUAL', docId: doc.docId ?? null, previous: { mutedAt: new Date(doc.notificationsMutedAt).toISOString(), mutedById: doc.notificationsMutedById ?? null, reason: doc.notificationsMuteReason ?? null } } as any,
+          ...(tenantId ? { tenantId } : {}),
+        },
+      });
+      return { id, muted: false, changed: true };
+    });
+  }
+
+  async unarchive(id: string, caller: DocumentCaller) {
+    const actorId = actorIdOf(caller);
+    const res = await this.access.withLockedDocument(caller, id, 'unarchive', async (tx, _facts, owner) => {
+      const doc: any = await tx.document.findUnique({
+        where: { id }, select: { docId: true, name: true, archivedAt: true, archivedBy: true, entityType: true, entityId: true, tenantId: true, renewedFromId: true },
+      });
+      if (!doc.archivedAt) return { doc, changed: false };
+      // Renewal chain: a document superseded by a live renewal cannot be
+      // restored — two active documents of one chain would be ambiguous
+      // (which one is current?). The successor is never re-archived or
+      // changed here; the operator archives it first if the original is
+      // really the valid one again.
+      const successor = await tx.document.findFirst({
+        where: { renewedFromId: id, deletedAt: null, archivedAt: null }, select: { id: true },
+      });
+      const predecessor = !successor && doc.renewedFromId
+        ? await tx.document.findFirst({ where: { id: doc.renewedFromId, deletedAt: null, archivedAt: null }, select: { id: true } })
+        : null;
+      if (successor || predecessor) {
+        throw new ConflictException({
+          code: 'DOCUMENT.RESTORE_SUPERSEDED',
+          message: 'Another document of this renewal chain is active; archive it first to restore this document',
+          params: { activeChainDocumentId: (successor ?? predecessor)!.id, relation: successor ? 'RENEWAL' : 'ORIGINAL' },
+        });
+      }
+      const at = new Date();
+      const r = await tx.document.updateMany({
+        where: { id, archivedAt: { not: null }, deletedAt: null },
+        data: { archivedAt: null, archivedBy: null },
+      });
+      if (r.count !== 1) return { doc, changed: false };
+      await this.writeArchiveAudit(tx, actorId, id, 'UNARCHIVE', doc, owner?.tenantId ?? doc.tenantId ?? null, at);
+      return { doc, changed: true };
+    });
+    if (!res.changed) return { message: 'Document is not archived', id, changed: false };
+    return { message: 'Document restored to active', id, changed: true };
   }
 
   // ── Delete (soft) ──────────────────────────────────────────────────────────
 
-  async remove(id: string, deletedById?: string) {
-    const doc = await this.findOne(id);
-
-    // Restriction: approved documents require explicit bypass
-    if ((doc as any).status === 'VERIFIED') {
-      // Allow System Admin via service; controller should check role before calling
-    }
-
-    await this.legacyPrisma.document.update({ where: { id }, data: { deletedAt: new Date(), deletedBy: deletedById ?? null } }); // @tenant-reviewed: phase221-pilot-scope-precheck (findOne above is tenant-scoped)
+  async remove(id: string, caller: DocumentCaller) {
+    const deletedById = actorIdOf(caller);
+    const doc: any = await this.access.withLockedDocument(caller, id, 'delete', async (tx) => {
+      const doc = await tx.document.findUnique({ where: { id }, select: { docId: true, name: true } });
+      const r = await tx.document.updateMany({
+        where: { id, deletedAt: null },
+        data: { deletedAt: new Date(), deletedBy: deletedById ?? null },
+      });
+      if (r.count !== 1) throw DocumentAccessPolicy.notFound(id);
+      return doc;
+    });
     if (deletedById) {
       // @tenant-reviewed: phase230-audit-log-pilot
       await this.tenantAuditLog.write({
@@ -1453,7 +2062,7 @@ export class DocumentsService {
         action: 'DELETE',
         entity: 'Document',
         entityId: id,
-        changes: { docId: (doc as any).docId, name: (doc as any).name },
+        changes: { docId: doc.docId, name: doc.name },
       });
     }
     return { message: 'Document deleted' };
@@ -1461,64 +2070,187 @@ export class DocumentsService {
 
   // ── Bulk download as ZIP ───────────────────────────────────────────────────
 
-  async createBulkDownloadArchive(ids: string[], caller?: any): Promise<Buffer> {
-    // Phase 2.22 — DOWNLOAD GUARD. Pre-filter the requested id list
-    // by the active tenant BEFORE issuing any storage reads. In legacy
-    // mode the spread is `{}` and the lookup matches by id alone (same
-    // as pre-2.22). In pilot mode foreign-tenant ids are silently
-    // dropped; the storage loop below only sees URLs the active
-    // tenant owns.
-    const t = this.scope().tenantWhere();
-    const found = await this.prisma.document.findMany({ // @tenant-reviewed: phase222-download-guard (tenant pre-filter on id list; foreign ids never reach fetchDocumentBuffer)
-      where: { id: { in: ids }, deletedAt: null, ...t },
-      include: { documentType: { select: { name: true } } },
-    });
-    // Entity-tenant gate (enforced in legacy mode too): foreign-tenant ids are
-    // dropped before any storage read.
-    const docs: typeof found = [];
-    for (const d of found) {
-      if (await this.isSameTenantAsCaller(d.entityType as string, d.entityId, caller)) docs.push(d);
-    }
-    const entityIds = [...new Set(docs.map(d => d.entityId))];
-    const nameMap: Record<string, string> = {};
-    await Promise.all(entityIds.map(async (eid) => {
-      const d = docs.find(x => x.entityId === eid)!;
-      nameMap[eid] = this.sanitize(await this.resolveEntityName(d.entityType as string, eid) || d.entityType);
-    }));
+  // ── Phase 1.1-C (REV-031): bulk ZIP resource limits ─────────────────────
+  //
+  // The archive is built in memory, so every
+  // dimension that drives memory and time is bounded and configurable:
+  //   DOCUMENT_BULK_MAX_FILES        files per request       (default 500, = DTO max)
+  //   DOCUMENT_BULK_MAX_FILE_BYTES   bytes per file          (default 25 MiB)
+  //   DOCUMENT_BULK_MAX_TOTAL_BYTES  uncompressed bytes total (default 100 MiB)
+  //   DOCUMENT_BULK_TIMEOUT_MS       wall time per request   (default 120 s)
+  //   DOCUMENT_BULK_MAX_CONCURRENT   archives per instance   (default 2)
+  //                                  and 1 per user at a time
+  // Budget for source buffers, compressed chunks and the final output buffer.
+  // Sizes are pre-checked from the stored `fileSize` before any storage read
+  // and enforced again on the bytes actually read. A cancelled request
+  // (client disconnect) stops between files; nothing is written to disk, so
+  // there is nothing to clean up beyond releasing the buffers.
+  //
+  // Phase 1.2 (REV-036) — known limits, documented rather than changed:
+  //   * BUFFERED: the archive is assembled in memory and sent when
+  //     complete (no streaming); an in-flight storage read is not aborted
+  //     on cancellation, only the next one is prevented.
+  //   * PER INSTANCE: the concurrency counters are process-local. With N
+  //     API instances the effective cap is N × MAX_CONCURRENT archives and
+  //     a user may hold one archive per instance. A cluster-wide limit
+  //     needs shared state (not introduced: no new dependency/schema).
+  //   * Authorisation is decided twice: for every id before any read, and
+  //     again for each document immediately before its bytes are read
+  //     (revocation, deletion, owner/tenant moves and replaced files during
+  //     the build are honoured). The window left is the single storage
+  //     read itself.
+  static bulkLimits() {
+    const num = (v: string | undefined, d: number) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.floor(n) : d; };
+    return {
+      maxFiles: Math.min(num(process.env.DOCUMENT_BULK_MAX_FILES, 500), 500),
+      maxFileBytes: num(process.env.DOCUMENT_BULK_MAX_FILE_BYTES, 25 * 1024 * 1024),
+      maxTotalBytes: num(process.env.DOCUMENT_BULK_MAX_TOTAL_BYTES, 100 * 1024 * 1024),
+      timeoutMs: num(process.env.DOCUMENT_BULK_TIMEOUT_MS, 120_000),
+      maxConcurrent: num(process.env.DOCUMENT_BULK_MAX_CONCURRENT, 2),
+    };
+  }
 
-    const zip = new AdmZip();
-    const usedPaths = new Set<string>();
-    for (const doc of docs) {
-      let content: Buffer;
-      try {
-        content = await this.fetchDocumentBuffer(doc.fileUrl);
-      } catch {
-        continue;
-      }
-      const entityFolder = nameMap[doc.entityId] || 'Unknown';
-      const typeFolder   = this.sanitize((doc as any).documentType?.name || 'Documents');
-      const ext          = doc.fileUrl.includes('.') ? '.' + doc.fileUrl.split('.').pop()! : '';
-      const baseName     = ((doc as any).docId ? this.sanitize((doc as any).docId) : this.sanitize(doc.name)) || 'document';
-      let entryPath      = `${entityFolder}/${typeFolder}/${baseName}${ext}`;
-      if (usedPaths.has(entryPath)) {
-        let counter = 2;
-        while (usedPaths.has(`${entityFolder}/${typeFolder}/${baseName}_${counter}${ext}`)) counter++;
-        entryPath = `${entityFolder}/${typeFolder}/${baseName}_${counter}${ext}`;
-      }
-      usedPaths.add(entryPath);
-      zip.addFile(entryPath, content);
+  private static bulkActive = 0;
+  private static bulkActiveUsers = new Set<string>();
+
+  private static bulkError(status: 413 | 429 | 503 | 499, code: string, message: string, params?: Record<string, unknown>): HttpException {
+    return new HttpException({ statusCode: status, code, message, ...(params ? { params } : {}) }, status);
+  }
+
+  async createBulkDownloadArchive(ids: string[], caller: DocumentCaller, signal?: AbortSignal): Promise<Buffer> {
+    const limits = DocumentsService.bulkLimits();
+    const unique = [...new Set(ids)];
+    if (unique.length > limits.maxFiles) {
+      throw DocumentsService.bulkError(413, 'DOCUMENT.BULK_TOO_MANY_FILES', `At most ${limits.maxFiles} documents per archive`, { max: limits.maxFiles });
     }
-    return zip.toBuffer();
+    const userKey = caller.kind === 'user' ? caller.userId : `internal:${caller.purpose}`;
+    if (DocumentsService.bulkActive >= limits.maxConcurrent || DocumentsService.bulkActiveUsers.has(userKey)) {
+      throw DocumentsService.bulkError(429, 'DOCUMENT.BULK_BUSY', 'Another archive is being prepared; try again shortly');
+    }
+    DocumentsService.bulkActive++;
+    DocumentsService.bulkActiveUsers.add(userKey);
+    const deadline = Date.now() + limits.timeoutMs;
+    const checkpoint = () => {
+      if (signal?.aborted) throw DocumentsService.bulkError(499, 'DOCUMENT.BULK_CANCELLED', 'Archive request cancelled');
+      if (Date.now() > deadline) throw DocumentsService.bulkError(503, 'DOCUMENT.BULK_TIMEOUT', 'The archive took too long to prepare; select fewer documents');
+    };
+    try {
+      // Phase 1.1-B — every id goes through the same decision as the single
+      // file proxy; ids the caller may not read are dropped BEFORE any
+      // storage read (same "silently skipped" contract as before).
+      const allowed: string[] = [];
+      for (const id of unique) {
+        checkpoint();
+        try { await this.access.authorize(caller, id, 'download'); allowed.push(id); }
+        catch (err) { if (!(err instanceof NotFoundException)) throw err; }
+      }
+      const docs = allowed.length ? await this.legacyPrisma.document.findMany({
+        where: { id: { in: allowed }, deletedAt: null },
+        include: { documentType: { select: { name: true } } },
+      }) : [];
+      // Pre-check from stored sizes before reading anything.
+      const declared = docs.reduce((n, d) => n + Math.max(0, Number((d as any).fileSize) || 0), 0);
+      if (declared > limits.maxTotalBytes) {
+        throw DocumentsService.bulkError(413, 'DOCUMENT.BULK_TOO_LARGE', 'The selected documents exceed the archive size limit', { maxBytes: limits.maxTotalBytes });
+      }
+      if (docs.some((d) => (Number((d as any).fileSize) || 0) > limits.maxFileBytes)) {
+        throw DocumentsService.bulkError(413, 'DOCUMENT.BULK_FILE_TOO_LARGE', 'A selected document exceeds the per-file archive limit', { maxBytes: limits.maxFileBytes });
+      }
+      const entityIds = [...new Set(docs.map(d => d.entityId))];
+      const nameMap: Record<string, string> = {};
+      await Promise.all(entityIds.map(async (eid) => {
+        const d = docs.find(x => x.entityId === eid)!;
+        nameMap[eid] = this.sanitize(await this.resolveEntityName(d.entityType as string, eid) || d.entityType);
+      }));
+
+      const zip = new JSZip();
+      const usedPaths = new Set<string>();
+      let total = 0;
+      for (const doc of docs) {
+        checkpoint();
+        // Phase 1.2 (REV-036): re-decide IMMEDIATELY before this document's
+        // bytes are read. The archive is built over many seconds; a document
+        // deleted, moved to another owner or tenant, or whose caller lost the
+        // capability (membership suspended, role changed) since the first
+        // pass is skipped — same "silently skipped" contract as the first
+        // pass. The locator is re-read with the decision so a replaced file
+        // is never served from a stale row.
+        let locator: string | null = null;
+        try {
+          await this.access.authorize(caller, doc.id, 'download');
+          const fresh = await this.legacyPrisma.document.findFirst({ // @tenant-reviewed: rev036-revalidated-by-policy
+            where: { id: doc.id, deletedAt: null, entityType: doc.entityType, entityId: doc.entityId },
+            select: { fileUrl: true },
+          });
+          locator = fresh?.fileUrl ?? null;
+        } catch (err) {
+          if (!(err instanceof NotFoundException) && !(err instanceof ForbiddenException)) throw err;
+        }
+        if (!locator) {
+          this.logger.warn(`bulk archive: document ${doc.id} skipped (no longer authorised or available)`);
+          continue;
+        }
+        checkpoint();
+        let content: Buffer;
+        try {
+          content = await this.storage.readStoredFile(locator, {
+            maxBytes: limits.maxFileBytes,
+            timeoutMs: Math.max(1_000, Math.min(20_000, deadline - Date.now())),
+          });
+        } catch (err) {
+          if (err instanceof StoredFileUnavailableError) {
+            if (err.reason === 'too-large') {
+              throw DocumentsService.bulkError(413, 'DOCUMENT.BULK_FILE_TOO_LARGE', 'A selected document exceeds the per-file archive limit', { maxBytes: limits.maxFileBytes });
+            }
+            this.logger.warn(`bulk archive: document ${doc.id} skipped (${err.reason})`);
+            continue;
+          }
+          throw err;
+        }
+        total += content.length;
+        if (total > limits.maxTotalBytes) {
+          throw DocumentsService.bulkError(413, 'DOCUMENT.BULK_TOO_LARGE', 'The selected documents exceed the archive size limit', { maxBytes: limits.maxTotalBytes });
+        }
+        const entityFolder = nameMap[doc.entityId] || 'Unknown';
+        const typeFolder   = this.sanitize((doc as any).documentType?.name || 'Documents') || 'Documents';
+        const extMatch     = /\.([A-Za-z0-9]{1,10})$/.exec(locator || '');
+        const ext          = extMatch ? `.${extMatch[1]}` : '';
+        const baseName     = ((doc as any).docId ? this.sanitize((doc as any).docId) : this.sanitize(doc.name)) || 'document';
+        let entryPath      = `${entityFolder}/${typeFolder}/${baseName}${ext}`;
+        if (usedPaths.has(entryPath)) {
+          let counter = 2;
+          while (usedPaths.has(`${entityFolder}/${typeFolder}/${baseName}_${counter}${ext}`)) counter++;
+          entryPath = `${entityFolder}/${typeFolder}/${baseName}_${counter}${ext}`;
+        }
+        usedPaths.add(entryPath);
+        zip.file(entryPath, content, { createFolders: false });
+      }
+      checkpoint();
+      // Keep the concurrency slot until compression finishes or fails.
+      const archive = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+      checkpoint();
+      return archive;
+    } finally {
+      DocumentsService.bulkActive--;
+      DocumentsService.bulkActiveUsers.delete(userKey);
+    }
   }
 
   // ── Expiring documents ─────────────────────────────────────────────────────
 
-  async getExpiringDocuments(days = 30) {
-    const threshold = new Date();
-    threshold.setDate(threshold.getDate() + days);
+  async getExpiringDocuments(days: number, caller: DocumentCaller) {
+    const n = Math.min(Math.max(Math.trunc(Number(days) || 30), 1), 3650);
     const t = this.scope().tenantWhere();
-    return this.prisma.document.findMany({ // @tenant-reviewed: phase220-pilot-scope
-      where: { deletedAt: null, archivedAt: null, status: { notIn: ['REJECTED'] }, expiryDate: { not: null, lte: threshold, gte: new Date() }, ...t },
+    // Phase 1.1-B (SEC-07) — was unscoped with the pilot off.
+    const scope = await this.access.listScope(caller);
+    const deletedOwnerDocs = await this.deletedOwnerDocumentIds();
+    return this.prisma.document.findMany({
+      where: {
+        deletedAt: null, archivedAt: null, status: { notIn: ['REJECTED'] }, ...t,
+        // Phase 2 (BD-22): expiry date today … today + n (Bratislava);
+        // documents of a deleted owner are excluded, as in the list.
+        AND: [scope, expiringSoonWhere(new Date(), n), ...(deletedOwnerDocs.length ? [{ id: { notIn: deletedOwnerDocs } }] : [])],
+      },
       include: this.docInclude,
       orderBy: { expiryDate: 'asc' },
     });
@@ -1538,6 +2270,14 @@ export class DocumentsService {
     roleId: string,
     perms: Partial<{ canUpload: boolean; canView: boolean; canEdit: boolean; canDelete: boolean; canRenew: boolean }>,
   ) {
+    // Phase 1.1-B (SEC-21 document paths): unknown ids answer 404 instead of
+    // surfacing a foreign-key error as HTTP 500. Global config: no tenant.
+    const [type, role] = await Promise.all([
+      this.legacyPrisma.documentType.findFirst({ where: { id: documentTypeId, deletedAt: null }, select: { id: true } }),
+      this.legacyPrisma.role.findUnique({ where: { id: roleId }, select: { id: true } }),
+    ]);
+    if (!type) throw new NotFoundException({ code: 'DOCUMENT.TYPE_NOT_FOUND', message: 'Document type not found', params: { documentTypeId } });
+    if (!role) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Role not found', params: { roleId } });
     return this.legacyPrisma.documentTypePermission.upsert({ // @tenant-reviewed: phase220-excluded-mutation
       where: { documentTypeId_roleId: { documentTypeId, roleId } },
       create: { documentTypeId, roleId, ...perms },
@@ -1549,24 +2289,37 @@ export class DocumentsService {
 
   private async checkAndAutoCompleteStage(entityType: string, entityId: string, actorId: string) {
     let currentStageId: string | null = null;
+    let person: any = null;
     if (entityType === 'EMPLOYEE') {
       const s = await this.legacyPrisma.employeeStage.findFirst({ where: { employeeId: entityId, status: 'IN_PROGRESS' } }); // @tenant-reviewed: phase220-excluded-mutation
       currentStageId = s?.stageId ?? null;
+      person = await this.legacyPrisma.employee.findUnique({ where: { id: entityId }, select: { jobTypeId: true, tenantId: true, agency: { select: { tenantId: true } } } }); // @tenant-reviewed: phase4-required-docs (owner of the verified document)
     } else if (entityType === 'APPLICANT') {
-      const a = await this.legacyPrisma.applicant.findUnique({ where: { id: entityId, deletedAt: null }, select: { currentWorkflowStageId: true } }); // @tenant-reviewed: phase220-excluded-mutation
+      const a = await this.legacyPrisma.applicant.findUnique({ where: { id: entityId, deletedAt: null }, select: { currentWorkflowStageId: true, jobTypeId: true, jobAdId: true, tenantId: true, agency: { select: { tenantId: true } } } }); // @tenant-reviewed: phase220-excluded-mutation
       currentStageId = a?.currentWorkflowStageId ?? null;
+      person = a;
     }
-    if (!currentStageId) return;
+    if (!currentStageId || !person) return;
 
-    const stage = await this.legacyPrisma.stageTemplate.findUnique({ where: { id: currentStageId }, select: { id: true, order: true, requirementsDocuments: true } }); // @tenant-reviewed: phase220-excluded-mutation
-    if (!stage || stage.requirementsDocuments.length === 0) return;
+    const stage = await this.legacyPrisma.stageTemplate.findUnique({ where: { id: currentStageId }, select: { id: true, order: true, requirementsDocuments: true, requirementsApprovals: true, requirementsActions: true } }); // @tenant-reviewed: phase220-excluded-mutation
+    // Phase 6: a template's requirements may be stable references (by id).
+    const refCount = stage ? await this.legacyPrisma.documentRequirementRef.count({ where: { sourceKind: 'STAGE_TEMPLATE', sourceId: stage.id } }) : 0; // @tenant-reviewed: phase6-document-type-refs (global template)
+    if (!stage || (stage.requirementsDocuments.length === 0 && refCount === 0)) return;
+    // Phase 4 (BD-31): an automatic transition never bypasses a mandatory
+    // approval or action. Legacy stage templates have no approval record, so
+    // a template that names approvals / actions is never auto-completed.
+    if ((stage.requirementsApprovals ?? []).length > 0 || (stage.requirementsActions ?? []).length > 0) return;
 
-    const verifiedDocs = await this.legacyPrisma.document.findMany({ // @tenant-reviewed: phase220-excluded-mutation
-      where: { entityType: entityType as any, entityId, status: 'VERIFIED', deletedAt: null },
-      include: { documentType: { select: { name: true } } },
-    });
-    const verifiedNames = new Set((verifiedDocs as any[]).map(d => d.documentType.name));
-    if (!stage.requirementsDocuments.every(r => verifiedNames.has(r))) return;
+    // Phase 4 (BD-20): the canonical resolver decides — template + job type +
+    // job ad requirements, VERIFIED, owned, in tenant, not expired / archived
+    // / deleted. PENDING or procurement never satisfies.
+    const subject = {
+      kind: entityType as 'APPLICANT' | 'EMPLOYEE', id: entityId,
+      tenantId: person.tenantId ?? person.agency?.tenantId ?? null,
+      jobTypeId: person.jobTypeId ?? null, jobAdId: person.jobAdId ?? null, stageTemplateId: stage.id,
+    };
+    const resolved = (await resolveRequiredDocuments(this.legacyPrisma, [subject])).get(subjectKey(subject));
+    if (!resolved || !resolved.complete) return;
 
     const nextStage = await this.legacyPrisma.stageTemplate.findFirst({ where: { order: { gt: stage.order }, isActive: true }, orderBy: { order: 'asc' } }); // @tenant-reviewed: phase220-excluded-mutation
 

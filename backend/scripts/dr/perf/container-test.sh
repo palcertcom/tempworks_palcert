@@ -4,11 +4,11 @@
 # it (apps-s-1vcpu-1gb: 1 GiB memory, 1 vCPU; PORT injected; NODE_ENV set by
 # the App Spec) against the perf-env.sh dataset (PostgreSQL 18 + S3 SIMULATOR).
 #
-#   1. non-baselined, non-empty DB  → `prisma migrate deploy` fails → the
-#      container exits non-zero and the server never starts (same semantics
-#      as the current run command)
-#   2. baselined DB (all migrations recorded) → "No pending migrations" → app
-#      listens on $PORT=8080
+#   1. a copy of the DB WITHOUT migration history → the read-only schema
+#      readiness check refuses → the container exits non-zero and the server
+#      never starts (Phase 7A L-1: the container never migrates)
+#   2. the DB as installed by the release tool (perf-env.sh) → "Schema
+#      ready" → app listens on $PORT=8080
 #   3. NODE_ENV=production vs development: startup log diff
 #   4. full streaming snapshot INSIDE the running container: peak cgroup RSS,
 #      peak temp disk, OOM events
@@ -28,7 +28,7 @@ PGBIN=/usr/lib/postgresql/18/bin
 DBURL="${DATABASE_URL/127.0.0.1/pg-managed.internal}"
 log() { printf '\n== %s\n' "$*"; }
 common=(--network host --add-host pg-managed.internal:127.0.0.1 --memory 1g --memory-swap 1g --cpus 1
-  -e DATABASE_URL="$DBURL" -e PORT=8080 -e JWT_SECRET=container-test-only -e JWT_REFRESH_SECRET=container-test-only-2
+  -e DATABASE_URL="$DBURL" -e PORT=8080 -e JWT_SECRET="$(head -c 48 /dev/urandom | base64 | tr -dc A-Za-z0-9)" -e JWT_REFRESH_SECRET="$(head -c 48 /dev/urandom | base64 | tr -dc A-Za-z0-9)" -e JWT_REFRESH_DIGEST_SECRET="$(head -c 48 /dev/urandom | base64 | tr -dc A-Za-z0-9)" -e FINANCE_PREVIEW_SECRET="$(head -c 48 /dev/urandom | base64 | tr -dc A-Za-z0-9)"
   -e UPLOAD_STORAGE_DRIVER=spaces -e DO_SPACES_ENDPOINT -e DO_SPACES_REGION -e DO_SPACES_BUCKET -e DO_SPACES_ACCESS_KEY
   -e DO_SPACES_SECRET_KEY -e DO_SPACES_PUBLIC_URL -e DO_SPACES_FORCE_PATH_STYLE
   -e BACKUP_SPACES_ENDPOINT -e BACKUP_SPACES_REGION -e BACKUP_SPACES_BUCKET -e BACKUP_SPACES_ACCESS_KEY
@@ -36,20 +36,17 @@ common=(--network host --add-host pg-managed.internal:127.0.0.1 --memory 1g --me
 cg() { echo "/sys/fs/cgroup/memory/docker/$(docker inspect -f '{{.Id}}' "$1")"; }
 wait_port() { for _ in $(seq 1 90); do curl -s -o /dev/null "http://127.0.0.1:$1/api/docs" && return 0; sleep 1; done; return 1; }
 
-# Throwaway perf DB: start from "schema present, no migration history".
-PGPASSWORD=perf_pw $PGBIN/psql -h 127.0.0.1 -p "${PERF_PG:-58500}" -U perf_app -d perf -qc 'DROP TABLE IF EXISTS _prisma_migrations'
-log "1. non-baselined DB: migrate deploy must fail and the server must not start"
+# Phase 7A (L-1): scenario 1 runs on a COPY of the perf DB without its
+# migration history; the perf DB itself keeps the real history written by the
+# release tool (no history is ever fabricated with `migrate resolve`).
+PGPASSWORD=perf_pw $PGBIN/psql -h 127.0.0.1 -p "${PERF_PG:-58500}" -U perf_app -d postgres -qc 'DROP DATABASE IF EXISTS perf_nohist' -c 'CREATE DATABASE perf_nohist TEMPLATE perf'
+PGPASSWORD=perf_pw $PGBIN/psql -h 127.0.0.1 -p "${PERF_PG:-58500}" -U perf_app -d perf_nohist -qc 'DROP TABLE _prisma_migrations'
+log "1. DB without migration history: the readiness check must refuse and the server must not start"
 docker rm -f tw-ct >/dev/null 2>&1
-docker run --name tw-ct "${common[@]}" -e NODE_ENV=development "$IMG" >"$EV/1-unbaselined.log" 2>&1; rc=$?
-grep -E "P3005|Error|entrypoint" "$EV/1-unbaselined.log" | head -4
-echo "container exit status: $rc ; server started: $(grep -c 'API running' "$EV/1-unbaselined.log")"
+docker run --name tw-ct "${common[@]}" -e DATABASE_URL="${DBURL%/perf*}/perf_nohist?sslmode=disable" -e NODE_ENV=development "$IMG" >"$EV/1-no-history.log" 2>&1; rc=$?
+grep -E "HISTORY_MISSING|NOT ready|entrypoint" "$EV/1-no-history.log" | head -4
+echo "container exit status: $rc ; server started: $(grep -c 'API running' "$EV/1-no-history.log")"
 docker rm -f tw-ct >/dev/null
-
-log "2. baseline the DB (record every migration as applied — as on production)"
-for m in $(ls -d "$HERE/../../../prisma/migrations"/*/ | xargs -n1 basename); do
-  docker run --rm "${common[@]}" --entrypoint npx "$IMG" --no-install prisma migrate resolve --applied "$m" >>"$EV/2-baseline.log" 2>&1
-done
-echo "recorded: $(PGPASSWORD=perf_pw $PGBIN/psql -h 127.0.0.1 -p "${PERF_PG:-58500}" -U perf_app -d perf -tAc 'SELECT count(*) FROM _prisma_migrations')"
 
 for mode in development production; do
   log "3. start with NODE_ENV=$mode (1 GiB, 1 vCPU, PORT=8080)"
@@ -58,7 +55,7 @@ for mode in development production; do
   if wait_port 8080; then echo "listening on 8080: yes"; else echo "listening on 8080: NO"; fi
   sleep 3
   docker logs tw-ct 2>&1 | sed 's/\x1b\[[0-9;]*m//g' >"$EV/3-start-$mode.log"
-  grep -E "entrypoint|No pending|API running|refusing|classification|ERROR" "$EV/3-start-$mode.log" | sed -E 's/^\[Nest\] [0-9]+  - [^ ]+ [^ ]+ [AP]M +//' | head -8
+  grep -E "entrypoint|Schema ready|API running|refusing|classification|ERROR" "$EV/3-start-$mode.log" | sed -E 's/^\[Nest\] [0-9]+  - [^ ]+ [^ ]+ [AP]M +//' | head -8
   docker exec tw-ct node -e "const e=require('/app/dist/src/saas/tenancy/env-safety.js');const c=e.classifyRuntimeEnv();console.log('env-safety: NODE_ENV='+c.nodeEnv+' classification='+c.classification+' stagingFeatures='+e.isStagingClassification(c.classification))" | tee "$EV/3-classification-$mode.txt"
   [ "$mode" = production ] || docker rm -f tw-ct >/dev/null
 done

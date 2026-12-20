@@ -1,6 +1,10 @@
 /**
  * Phase 2.27 — workflow mutation equivalence harness.
  *
+ *   Phase 1.3 REV-043: updated to the approved tenant-authorization semantics —
+ *   setup (fixture), legacy calls in a tenant principal; cases 1, 5, 8 (BD-03/BD-05).
+ *   Each change is commented `Phase 1.3 REV-043` at the case.
+ *
  *   1. updateEmployeeWorkflowStage mutates status (legacy + pilot)
  *   2. setEmployeeCurrentStage upserts an IN_PROGRESS row
  *   3. createWorkPermit shape preserved
@@ -26,6 +30,7 @@ import { FeatureFlagsService } from '../../../src/saas/feature-flags/feature-fla
 import { TenantAuditLogService } from '../../../src/saas/audit/tenant-audit-log.service';
 import { WorkflowService } from '../../../src/workflow/workflow.service';
 import { TenantContext, withRequestContext, newRequestId } from '../../../src/saas/context/als';
+import { asWorkflowPrincipal, tenantPrincipal, setupLegacyWorkflowFixture } from './lib/workflow-harness';
 
 autoLoadEnv(__filename);
 
@@ -59,13 +64,15 @@ async function main(): Promise<void> {
     console.error(`[workflow-mutation-equivalence] refusing on classification=${env.classification}`);
     process.exit(3);
   }
-  const c = new Client({ connectionString: url, ssl: /127\.0\.0\.1|localhost/.test(url) ? false : { rejectUnauthorized: false } });
-  await c.connect();
-  const ts = await c.query<{ id: string }>(
-    `SELECT t.id FROM tenants t WHERE EXISTS (SELECT 1 FROM employees e WHERE e."tenantId" = t.id::text) ORDER BY t.name`);
-  const tA = ts.rows[0]?.id;
-  await c.end();
-  if (!tA) { console.error('need tenant A'); process.exit(3); }
+  // Phase 1.3 REV-043 (fixture error): apply the fixture extensions whose ids
+  // this harness hard-codes (employee eeeeeeea, stages st01/st02, actor us01)
+  // and use their tenant A (was: the first tenant by name).
+  const { tA } = await setupLegacyWorkflowFixture(url);
+  // Phase 1.3 REV-043 (BD-05): the "legacy" (pilot OFF) mutations used to run
+  // with no principal. The policy now fails closed without one, so the legacy
+  // calls run inside a tenant-A request principal (WorkflowPrincipalInterceptor
+  // frame), and the no-principal call is asserted to be refused.
+  const principalA = await tenantPrincipal(url, tA);
 
   const out: CaseResult[] = [];
   const createdPermitIds: string[] = [];
@@ -80,8 +87,13 @@ async function main(): Promise<void> {
     const pilot = new PilotPrismaAccessor(prisma, new TenantPrismaService(prisma, ff), ff);
     const svc = makeService(prisma, pilot);
     try {
-      const u = await svc.updateEmployeeWorkflowStage(TENANT_A_EMP, '00000000-0000-0000-0000-00000000st01', { status: 'IN_PROGRESS', notes: `legacy-${stamp}` } as any, SYS_USER);
-      out.push({ name: 'updateEmployeeWorkflowStage (legacy) mutates notes', ok: (u as any).notes === `legacy-${stamp}`, detail: `notes=${(u as any).notes}` });
+      // Phase 1.3 REV-043 (BD-05): no principal ⇒ refused (NotFound), notes untouched.
+      let none = 'no-error';
+      try { await svc.updateEmployeeWorkflowStage(TENANT_A_EMP, '00000000-0000-0000-0000-00000000st01', { status: 'IN_PROGRESS', notes: `none-${stamp}` } as any, SYS_USER); }
+      catch (e) { none = (e as Error).constructor.name; }
+      const after: any = await (prisma as any).employeeStage.findUnique({ where: { employeeId_stageId: { employeeId: TENANT_A_EMP, stageId: '00000000-0000-0000-0000-00000000st01' } } });
+      const u = await asWorkflowPrincipal(principalA, () => svc.updateEmployeeWorkflowStage(TENANT_A_EMP, '00000000-0000-0000-0000-00000000st01', { status: 'IN_PROGRESS', notes: `legacy-${stamp}` } as any, SYS_USER));
+      out.push({ name: 'updateEmployeeWorkflowStage (legacy) mutates notes (tenant A principal; no principal refused)', ok: (u as any).notes === `legacy-${stamp}` && none === 'NotFoundException' && after?.notes !== `none-${stamp}`, detail: `notes=${(u as any).notes} noPrincipal=${none}` });
     } finally { await prisma.$disconnect(); }
   });
   await withFlags({ TENANT_PRISMA_PILOT_ENABLED: 'true', TENANT_PRISMA_PILOT_MODULES: 'workflow' }, async () => {
@@ -116,13 +128,19 @@ async function main(): Promise<void> {
 
   // 3+4 — createWorkPermit in both modes
   let lwp: any = null, pwp: any = null;
+  let lwpNone = 'no-error';
   await withFlags({ TENANT_PRISMA_PILOT_ENABLED: 'false' }, async () => {
     const prisma = new PrismaService();
     const ff = new FeatureFlagsService();
     const pilot = new PilotPrismaAccessor(prisma, new TenantPrismaService(prisma, ff), ff);
     const svc = makeService(prisma, pilot);
     try {
-      lwp = await svc.createWorkPermit({ employeeId: TENANT_A_EMP, permitType: `LEGACY-${stamp}`, applicationDate: new Date().toISOString(), expiryDate: new Date(Date.now() + 1e10).toISOString() } as any, SYS_USER);
+      // Phase 1.3 REV-043 (BD-05): no principal ⇒ refused before any write.
+      try {
+        const leaked: any = await svc.createWorkPermit({ employeeId: TENANT_A_EMP, permitType: `NONE-${stamp}`, applicationDate: new Date().toISOString(), expiryDate: new Date(Date.now() + 1e10).toISOString() } as any, SYS_USER);
+        if (leaked?.id) createdPermitIds.push(leaked.id);
+      } catch (e) { lwpNone = (e as Error).constructor.name; }
+      lwp = await asWorkflowPrincipal(principalA, () => svc.createWorkPermit({ employeeId: TENANT_A_EMP, permitType: `LEGACY-${stamp}`, applicationDate: new Date().toISOString(), expiryDate: new Date(Date.now() + 1e10).toISOString() } as any, SYS_USER));
       createdPermitIds.push(lwp.id);
     } finally { await prisma.$disconnect(); }
   });
@@ -145,8 +163,13 @@ async function main(): Promise<void> {
   await verify.connect();
   const lwpRow = await verify.query<{ tenantId: string | null }>(`SELECT "tenantId" FROM work_permits WHERE id=$1`, [lwp.id]);
   const pwpRow = await verify.query<{ tenantId: string | null }>(`SELECT "tenantId" FROM work_permits WHERE id=$1`, [pwp.id]);
+  const lwpNoneRows = await verify.query<{ n: string }>(`SELECT COUNT(*)::text AS n FROM work_permits WHERE "permitType"=$1`, [`NONE-${stamp}`]);
   await verify.end();
-  out.push({ name: 'createWorkPermit legacy: tenantId NULL', ok: lwpRow.rows[0]?.tenantId === null, detail: `tenantId=${lwpRow.rows[0]?.tenantId}` });
+  // Phase 1.3 REV-043 (BD-03, BD-05): was "legacy (pilot OFF) create ⇒
+  // tenantId NULL". New rows are stamped with the OWNER's tenant, never NULL
+  // because the pilot is off (BD-03; `28` §3, `29` rows 42–43), and a create
+  // with no principal is refused with nothing written (BD-05).
+  out.push({ name: 'createWorkPermit legacy (pilot OFF): tenantId = owner tenant A (was NULL); no principal refused, no row', ok: lwpRow.rows[0]?.tenantId === tA && lwpNone === 'NotFoundException' && lwpNoneRows.rows[0].n === '0', detail: `tenantId=${lwpRow.rows[0]?.tenantId} noPrincipal=${lwpNone} rows=${lwpNoneRows.rows[0].n}` });
   out.push({ name: 'createWorkPermit pilot: tenantId=A', ok: pwpRow.rows[0]?.tenantId === tA, detail: `tenantId=${pwpRow.rows[0]?.tenantId}` });
 
   // 5 — updateWorkPermit
@@ -166,13 +189,19 @@ async function main(): Promise<void> {
 
   // 6 — createVisa in both modes
   let lvs: any = null, pvs: any = null;
+  let lvsNone = 'no-error';
   await withFlags({ TENANT_PRISMA_PILOT_ENABLED: 'false' }, async () => {
     const prisma = new PrismaService();
     const ff = new FeatureFlagsService();
     const pilot = new PilotPrismaAccessor(prisma, new TenantPrismaService(prisma, ff), ff);
     const svc = makeService(prisma, pilot);
     try {
-      lvs = await svc.createVisa({ entityType: 'EMPLOYEE', entityId: TENANT_A_EMP, visaType: `LEGACY-${stamp}`, applicationDate: new Date().toISOString() } as any, SYS_USER);
+      // Phase 1.3 REV-043 (BD-05): no principal ⇒ refused before any write.
+      try {
+        const leaked: any = await svc.createVisa({ entityType: 'EMPLOYEE', entityId: TENANT_A_EMP, visaType: `NONE-${stamp}`, applicationDate: new Date().toISOString() } as any, SYS_USER);
+        if (leaked?.id) createdVisaIds.push(leaked.id);
+      } catch (e) { lvsNone = (e as Error).constructor.name; }
+      lvs = await asWorkflowPrincipal(principalA, () => svc.createVisa({ entityType: 'EMPLOYEE', entityId: TENANT_A_EMP, visaType: `LEGACY-${stamp}`, applicationDate: new Date().toISOString() } as any, SYS_USER));
       createdVisaIds.push(lvs.id);
     } finally { await prisma.$disconnect(); }
   });
@@ -193,8 +222,12 @@ async function main(): Promise<void> {
   await verify2.connect();
   const lvsRow = await verify2.query<{ tenantId: string | null }>(`SELECT "tenantId" FROM visas WHERE id=$1`, [lvs.id]);
   const pvsRow = await verify2.query<{ tenantId: string | null }>(`SELECT "tenantId" FROM visas WHERE id=$1`, [pvs.id]);
+  const lvsNoneRows = await verify2.query<{ n: string }>(`SELECT COUNT(*)::text AS n FROM visas WHERE "visaType"=$1`, [`NONE-${stamp}`]);
   await verify2.end();
-  out.push({ name: 'createVisa shape preserved + tenantId NULL legacy / set pilot', ok: !!lvs?.id && !!pvs?.id && lvsRow.rows[0]?.tenantId === null && pvsRow.rows[0]?.tenantId === tA, detail: `legacy.tid=${lvsRow.rows[0]?.tenantId} pilot.tid=${pvsRow.rows[0]?.tenantId}` });
+  // Phase 1.3 REV-043 (BD-03, BD-05): was "tenantId NULL legacy". The legacy
+  // (pilot OFF) create is stamped with the owner's tenant A; with no
+  // principal it is refused and nothing is written.
+  out.push({ name: 'createVisa shape preserved + tenantId = owner tenant A legacy (was NULL) / set pilot; no principal refused', ok: !!lvs?.id && !!pvs?.id && lvsRow.rows[0]?.tenantId === tA && pvsRow.rows[0]?.tenantId === tA && lvsNone === 'NotFoundException' && lvsNoneRows.rows[0].n === '0', detail: `legacy.tid=${lvsRow.rows[0]?.tenantId} pilot.tid=${pvsRow.rows[0]?.tenantId} noPrincipal=${lvsNone} rows=${lvsNoneRows.rows[0].n}` });
 
   // 7 — updateVisa
   await withFlags({ TENANT_PRISMA_PILOT_ENABLED: 'true', TENANT_PRISMA_PILOT_MODULES: 'workflow' }, async () => {

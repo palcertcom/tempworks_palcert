@@ -1,0 +1,1184 @@
+{
+ "outcome": "PLANNED",
+ "releaseSha": "b73df95a30ca579df47f218d8dd901dcfe1adaee",
+ "history": {
+  "historical": 13,
+  "releaseApplied": []
+ },
+ "planSha256": "75d283df4ee8e3b81e17c5b17de0edf7a7086790b5233835b4402ce216e25efb",
+ "plan": {
+  "tool": "reconcile-production-schema",
+  "specId": "production-r1",
+  "specSha256": "60de91212bb94bd85057fe59f44a87643e9480b2d2728cf7d19b87bd8ec9b25b",
+  "database": "tw_local_cutover",
+  "serverVersion": "18.3",
+  "state": "BEFORE",
+  "statementsSha256": "bab789eb39b527540f6aa9b40aa8c898bf611e1356acd209d4f964aeca0d7f8d",
+  "checks": [
+   {
+    "id": "R1-001/enum-values/attendance_records.interruptionStatus",
+    "kind": "enum-values",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-001/rows/attendance_records.interruptionStatus",
+    "kind": "rows",
+    "expect": "report",
+    "value": {
+     "nulls": 4911,
+     "total": 4919,
+     "labels": {
+      "OFF": 1,
+      "PRESENT": 6,
+      "ON_LEAVE": 1
+     }
+    }
+   },
+   {
+    "id": "R1-001/enum-values/attendance_records.status",
+    "kind": "enum-values",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-001/rows/attendance_records.status",
+    "kind": "rows",
+    "expect": "report",
+    "value": {
+     "nulls": 0,
+     "total": 4919,
+     "labels": {
+      "OFF": 1,
+      "PRESENT": 4917,
+      "ON_LEAVE": 1
+     }
+    }
+   },
+   {
+    "id": "R1-002/enum-values/candidate_stage_progress.status",
+    "kind": "enum-values",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-002/rows/candidate_stage_progress.status",
+    "kind": "rows",
+    "expect": "report",
+    "value": {
+     "nulls": 0,
+     "total": 3,
+     "labels": {
+      "ACTIVE": 1,
+      "BLOCKED": 1,
+      "COMPLETED": 1
+     }
+    }
+   },
+   {
+    "id": "R1-004/sub-millisecond/agency_permission_overrides.createdAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 3
+   },
+   {
+    "id": "R1-005/sub-millisecond/agency_permission_overrides.updatedAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 3
+   },
+   {
+    "id": "R1-008/sub-millisecond/applicants.approvedAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 3
+   },
+   {
+    "id": "R1-009/sub-millisecond/application_drafts.createdAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 3
+   },
+   {
+    "id": "R1-009/non-finite/application_drafts.createdAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-010/sub-millisecond/application_drafts.updatedAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 3
+   },
+   {
+    "id": "R1-010/non-finite/application_drafts.updatedAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-011/sub-millisecond/attendance_locked_periods.lockedAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 3
+   },
+   {
+    "id": "R1-011/non-finite/attendance_locked_periods.lockedAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-017/sub-millisecond/candidate_workflow_assignments.assignedAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 3
+   },
+   {
+    "id": "R1-017/non-finite/candidate_workflow_assignments.assignedAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-018/sub-millisecond/candidate_workflow_assignments.completedAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 2
+   },
+   {
+    "id": "R1-018/non-finite/candidate_workflow_assignments.completedAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 1
+   },
+   {
+    "id": "R1-020/sub-millisecond/employee_agency_access.grantedAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 3
+   },
+   {
+    "id": "R1-021/sub-millisecond/employee_work_history.createdAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 3
+   },
+   {
+    "id": "R1-021/non-finite/employee_work_history.createdAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-022/sub-millisecond/employee_work_history.deletedAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 3
+   },
+   {
+    "id": "R1-022/non-finite/employee_work_history.deletedAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-023/sub-millisecond/employee_work_history.updatedAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 3
+   },
+   {
+    "id": "R1-023/non-finite/employee_work_history.updatedAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-024/sub-millisecond/employee_work_history_attachments.createdAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 3
+   },
+   {
+    "id": "R1-024/non-finite/employee_work_history_attachments.createdAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-025/sub-millisecond/employee_work_history_attachments.deletedAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 3
+   },
+   {
+    "id": "R1-025/non-finite/employee_work_history_attachments.deletedAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-026/sub-millisecond/employee_workflow_assignments.assignedAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 3
+   },
+   {
+    "id": "R1-026/non-finite/employee_workflow_assignments.assignedAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-027/sub-millisecond/employee_workflow_assignments.completedAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 3
+   },
+   {
+    "id": "R1-027/non-finite/employee_workflow_assignments.completedAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-028/enum-values/employee_workflow_assignments.status",
+    "kind": "enum-values",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-032/sub-millisecond/finance_transaction_types.createdAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 3
+   },
+   {
+    "id": "R1-032/non-finite/finance_transaction_types.createdAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-033/sub-millisecond/finance_transaction_types.updatedAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 3
+   },
+   {
+    "id": "R1-033/non-finite/finance_transaction_types.updatedAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-034/sub-millisecond/financial_record_deductions.createdAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 3
+   },
+   {
+    "id": "R1-034/non-finite/financial_record_deductions.createdAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-035/sub-millisecond/financial_record_deductions.deductionDate",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 3
+   },
+   {
+    "id": "R1-035/non-finite/financial_record_deductions.deductionDate",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-041/sub-millisecond/platform_admins.grantedAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-041/non-finite/platform_admins.grantedAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-042/sub-millisecond/platform_audit_logs.createdAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-042/non-finite/platform_audit_logs.createdAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-043/sub-millisecond/saas_phase1_seq_snapshot.computed_at",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-043/non-finite/saas_phase1_seq_snapshot.computed_at",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-044/sub-millisecond/saas_reconciliation_queue.createdAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-044/non-finite/saas_reconciliation_queue.createdAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-045/sub-millisecond/saas_reconciliation_queue.decided_at",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-045/non-finite/saas_reconciliation_queue.decided_at",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-046/sub-millisecond/tenant_domains.createdAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-046/non-finite/tenant_domains.createdAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-047/sub-millisecond/tenant_domains.verifiedAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-047/non-finite/tenant_domains.verifiedAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-048/sub-millisecond/tenant_memberships.createdAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-048/non-finite/tenant_memberships.createdAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-049/sub-millisecond/tenant_memberships.invitedAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-049/non-finite/tenant_memberships.invitedAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-050/sub-millisecond/tenant_memberships.joinedAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-050/non-finite/tenant_memberships.joinedAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-051/sub-millisecond/tenant_memberships.updatedAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-051/non-finite/tenant_memberships.updatedAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-052/sub-millisecond/tenants.createdAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-052/non-finite/tenants.createdAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-053/sub-millisecond/tenants.updatedAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-053/non-finite/tenants.updatedAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-054/sub-millisecond/users.approvedAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 3
+   },
+   {
+    "id": "R1-059/sub-millisecond/work_history_event_types.createdAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 3
+   },
+   {
+    "id": "R1-059/non-finite/work_history_event_types.createdAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-060/sub-millisecond/work_history_event_types.updatedAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 3
+   },
+   {
+    "id": "R1-060/non-finite/work_history_event_types.updatedAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-061/sub-millisecond/workflow_access_users.grantedAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 3
+   },
+   {
+    "id": "R1-061/non-finite/workflow_access_users.grantedAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-062/sub-millisecond/workflow_stages.createdAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 3
+   },
+   {
+    "id": "R1-062/non-finite/workflow_stages.createdAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-063/sub-millisecond/workflow_stages.updatedAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 3
+   },
+   {
+    "id": "R1-063/non-finite/workflow_stages.updatedAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-064/sub-millisecond/workflows.createdAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 3
+   },
+   {
+    "id": "R1-064/non-finite/workflows.createdAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-065/sub-millisecond/workflows.deletedAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 3
+   },
+   {
+    "id": "R1-065/non-finite/workflows.deletedAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-066/sub-millisecond/workflows.updatedAt",
+    "kind": "sub-millisecond",
+    "expect": "report",
+    "value": 3
+   },
+   {
+    "id": "R1-066/non-finite/workflows.updatedAt",
+    "kind": "non-finite",
+    "expect": "report",
+    "value": 0
+   },
+   {
+    "id": "R1-067/nulls/workshops.status",
+    "kind": "nulls",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-069/orphans/agencies(managerId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-070/orphans/agency_memberships(membershipId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-071/orphans/applicants(ownerUserId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-072/orphans/application_drafts(createdById)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-073/orphans/attendance_records(createdById)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-074/orphans/attendance_records(employeeId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-075/orphans/attendance_records(updatedById)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-076/orphans/candidate_stage_approvals(approvedById)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-077/orphans/candidate_stage_approvals(progressId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-078/orphans/candidate_stage_notes(authorId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-079/orphans/candidate_stage_notes(progressId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-080/orphans/candidate_stage_progress(assignmentId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-081/orphans/candidate_stage_progress(stageId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-082/orphans/candidate_workflow_assignments(assignedById)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-083/orphans/candidate_workflow_assignments(candidateId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-085/orphans/candidate_workflow_assignments(workflowId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-086/orphans/employee_stage_approvals(approvedById)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-087/orphans/employee_stage_approvals(employeeId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-088/orphans/employee_stage_approvals(stageId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-092/orphans/employee_workflow_assignments(assignedById)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-093/orphans/employee_workflow_assignments(currentStageId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-094/orphans/employee_workflow_assignments(employeeId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-095/orphans/employee_workflow_assignments(workflowId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-096/orphans/employees(profileLockedBy)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-097/orphans/employment_contracts(documentId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-098/orphans/employment_contracts(employeeId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-099/orphans/financial_record_deductions(createdById)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-100/orphans/maintenance_record_spare_parts(maintenanceRecordId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-101/orphans/maintenance_records(createdById)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-102/orphans/maintenance_records(maintenanceTypeId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-103/orphans/maintenance_records(updatedById)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-104/orphans/maintenance_records(vehicleId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-105/orphans/maintenance_records(workshopId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-106/orphans/membership_permission_overrides(membershipId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-107/orphans/membership_roles(membershipId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-108/orphans/reports(createdById)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-109/orphans/tenant_domains(tenantId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-110/orphans/tenant_memberships(tenantId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-111/orphans/users(createdById)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-112/orphans/vehicle_documents(uploadedById)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-113/orphans/vehicle_documents(vehicleId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-114/orphans/vehicle_driver_assignments(employeeId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-115/orphans/vehicle_driver_assignments(vehicleId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-117/orphans/workflow_access_users(userId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-118/orphans/workflow_access_users(workflowId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-119/orphans/workflow_stage_required_docs(documentTypeId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-121/orphans/workflow_stage_required_docs(stageId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-123/orphans/workflow_stage_users(stageId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-124/orphans/workflow_stage_users(userId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-126/orphans/workflow_stages(workflowId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-127/orphans/workflows(createdById)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-129/orphans/activation_tokens(userId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-130/orphans/agency_permission_overrides(agencyId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-131/orphans/agency_user_permissions(userId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-132/orphans/applicants(createdById)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-133/orphans/attendance_locked_periods(lockedById)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-134/orphans/candidate_delete_requests(candidateId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-135/orphans/candidate_delete_requests(requestedById)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-136/orphans/candidate_delete_requests(reviewedById)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-137/orphans/employee_agency_access(agencyId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-138/orphans/employee_agency_access(employeeId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-139/orphans/employee_work_history(approvedById)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-140/orphans/employee_work_history(createdById)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-141/orphans/employee_work_history(employeeId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-142/orphans/employee_work_history_attachments(uploadedById)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-143/orphans/employee_work_history_attachments(workHistoryId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-144/orphans/employees(createdById)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-145/orphans/employees(jobTypeId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-146/orphans/financial_record_deductions(financialRecordId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-147/orphans/notification_preferences(userId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-148/orphans/password_reset_tokens(userId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-149/orphans/profile_note_attachments(noteId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-150/orphans/profile_notes(createdById)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-151/orphans/profile_notes(updatedById)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-152/orphans/report_shares(reportId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-153/orphans/two_factor_challenges(userId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-154/orphans/vehicles(agencyId)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-155/orphans/vehicles(createdById)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-156/orphans/vehicles(updatedById)",
+    "kind": "orphans",
+    "expect": "zero",
+    "value": 0
+   },
+   {
+    "id": "R1-168/duplicates/saas_phase1_seq_snapshot_tenant_id_prefix_year_month_key",
+    "kind": "duplicates",
+    "expect": "zero",
+    "value": 0
+   }
+  ],
+  "blockers": [],
+  "rowCounts": {
+   "_prisma_migrations": 13,
+   "activation_tokens": 3,
+   "agencies": 3,
+   "agency_memberships": 3,
+   "agency_permission_overrides": 3,
+   "agency_split_progress": 3,
+   "agency_user_permissions": 3,
+   "applicant_agency_history": 3,
+   "applicant_financial_profiles": 3,
+   "applicants": 3,
+   "application_drafts": 3,
+   "attendance_locked_periods": 3,
+   "attendance_records": 4919,
+   "audit_logs": 3,
+   "backup_schedule_claims": 3,
+   "candidate_delete_requests": 3,
+   "candidate_stage_approvals": 3,
+   "candidate_stage_notes": 3,
+   "candidate_stage_progress": 3,
+   "candidate_workflow_assignments": 3,
+   "company_export_profiles": 3,
+   "compliance_alerts": 3,
+   "document_type_permissions": 3,
+   "document_types": 3,
+   "documents": 3,
+   "employee_agency_access": 3,
+   "employee_stage_approvals": 3,
+   "employee_stages": 3,
+   "employee_work_history": 3,
+   "employee_work_history_attachments": 3,
+   "employee_workflow_assignments": 3,
+   "employees": 3,
+   "employment_contracts": 3,
+   "finance_transaction_types": 3,
+   "financial_record_attachments": 3,
+   "financial_record_deductions": 3,
+   "financial_records": 3,
+   "identifier_sequences": 3,
+   "job_ads": 3,
+   "job_types": 3,
+   "maintenance_record_attachments": 3,
+   "maintenance_record_spare_parts": 3,
+   "maintenance_records": 3,
+   "maintenance_type": 3,
+   "maintenance_types": 3,
+   "membership_permission_overrides": 3,
+   "membership_roles": 3,
+   "notification_email_outbox": 3,
+   "notification_preferences": 3,
+   "notification_rules": 3,
+   "notifications": 3,
+   "password_reset_tokens": 3,
+   "permissions": 3,
+   "platform_admins": 3,
+   "platform_audit_logs": 3,
+   "profile_note_attachments": 3,
+   "profile_notes": 3,
+   "report_columns": 3,
+   "report_filters": 3,
+   "report_shares": 3,
+   "report_sorting": 3,
+   "reports": 3,
+   "role_permissions": 3,
+   "roles": 3,
+   "saas_phase1_seq_snapshot": 3,
+   "saas_reconciliation_queue": 3,
+   "stage_templates": 3,
+   "storage_purge_queue": 3,
+   "system_backups": 3,
+   "system_settings": 3,
+   "tenant_domains": 3,
+   "tenant_memberships": 3,
+   "tenants": 3,
+   "two_factor_challenges": 3,
+   "user_number_sequences": 1,
+   "users": 3,
+   "vehicle_documents": 3,
+   "vehicle_driver_assignments": 3,
+   "vehicles": 3,
+   "visas": 3,
+   "work_history_event_types": 3,
+   "work_permits": 3,
+   "workflow_access_users": 3,
+   "workflow_stage_required_docs": 3,
+   "workflow_stage_users": 3,
+   "workflow_stages": 3,
+   "workflows": 3,
+   "workshops": 3
+  },
+  "precision": {
+   "R1-004": 3,
+   "R1-005": 3,
+   "R1-008": 3,
+   "R1-009": 3,
+   "R1-010": 3,
+   "R1-011": 3,
+   "R1-017": 3,
+   "R1-018": 2,
+   "R1-020": 3,
+   "R1-021": 3,
+   "R1-022": 3,
+   "R1-023": 3,
+   "R1-024": 3,
+   "R1-025": 3,
+   "R1-026": 3,
+   "R1-027": 3,
+   "R1-032": 3,
+   "R1-033": 3,
+   "R1-034": 3,
+   "R1-035": 3,
+   "R1-041": 0,
+   "R1-042": 0,
+   "R1-043": 0,
+   "R1-044": 0,
+   "R1-045": 0,
+   "R1-046": 0,
+   "R1-047": 0,
+   "R1-048": 0,
+   "R1-049": 0,
+   "R1-050": 0,
+   "R1-051": 0,
+   "R1-052": 0,
+   "R1-053": 0,
+   "R1-054": 3,
+   "R1-059": 3,
+   "R1-060": 3,
+   "R1-061": 3,
+   "R1-062": 3,
+   "R1-063": 3,
+   "R1-064": 3,
+   "R1-065": 3,
+   "R1-066": 3
+  }
+ },
+ "info": {
+  "sessionTimeZone": "Etc/UTC"
+ }
+}

@@ -1,0 +1,20 @@
+Result of the session-visibility and advisory-lock liveness probe on throwaway clusters (2026-12-16).
+Setup: roles app and other (non-superusers), database tw owned by app.
+Session 1: role app, empty application_name, pg_sleep. Session 2: role other, application_name legacy-other-role, pg_sleep.
+Session 3 (role app) holds pg_advisory_lock_shared(hashtextextended('tw:release-epoch:e1',0)) for 3 s.
+Queries run as role app (non-superuser).
+
+-- pg_stat_activity as seen by non-superuser role app:
+app|<empty>|active
+other|legacy-other-role|<hidden>
+-- session advisory-lock liveness probe:
+exclusive try on e1 while an e1 session lives: false
+exclusive try on e1 after the e1 session ended: true
+18.3
+-- pg_stat_activity as seen by non-superuser role app:
+app|<empty>|active
+other|legacy-other-role|<hidden>
+-- session advisory-lock liveness probe:
+exclusive try on e1 while an e1 session lives: false
+exclusive try on e1 after the e1 session ended: true
+16.15

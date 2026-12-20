@@ -17,7 +17,9 @@
         "allCitizenships": "Alle Staatsangehörigkeiten",
         "from": "Von",
         "to": "Bis",
-        "joinedFrom": "Eingestellt ab"
+        "joinedFrom": "Eingestellt ab",
+        "allJobCategories": "Alle Jobkategorien",
+        "noJobCategory": "Ohne Kategorie"
       },
       "columns": {
         "contact": "Kontakt",
@@ -223,7 +225,19 @@
           "nameRequired": "Bitte geben Sie einen Dokumentnamen ein",
           "uploaded": "Dokument erfolgreich hochgeladen",
           "uploadFailed": "Dokument konnte nicht hochgeladen werden"
-        }
+        },
+        "viewActive": "Nur aktive",
+        "viewArchived": "Nur archivierte",
+        "viewAll": "Aktive + archivierte",
+        "archivedBadge": "Archiviert",
+        "archive": "Archivieren",
+        "archiveTitle": "Dokument archivieren?",
+        "archiveBody": "„{{name}}“ wird als nicht mehr gültig markiert – es bleibt im Verlauf, erscheint aber nicht mehr in der aktiven Liste, in Compliance-Warnungen und in Ablaufzählern.",
+        "archived": "Dokument archiviert",
+        "archiveFailed": "Archivieren fehlgeschlagen",
+        "unarchive": "Wieder aktivieren",
+        "unarchived": "Dokument wieder aktiv",
+        "unarchiveFailed": "Wiederherstellen fehlgeschlagen"
       },
       "compliance": {
         "title": "Compliance-Status",
@@ -567,6 +581,13 @@
       "attachFile": "Datei anhängen",
       "edit": "Bearbeiten",
       "delete": "Löschen"
+    },
+    "contracts": {
+      "terminationDocHelp": "Wird als eigenes Mitarbeiterdokument gespeichert (Prüfung ausstehend). Der Vertrag behält sein ursprüngliches Vertragsdokument.",
+      "contractDocLabel": "Vertragsdokument",
+      "terminationDocLabel": "Kündigungsdokument",
+      "terminationDocType": "Dokumenttyp der Kündigung",
+      "terminationDocTypeAuto": "Konfigurierter Kündigungstyp"
     }
   },
   "applicants": {
@@ -694,6 +715,7 @@
       "selectAtLeastOne": "Mindestens einen Kandidaten auswählen",
       "pickWorkflow": "Workflow auswählen",
       "bulkAppliedCount": "Massenaktion auf {{count}} Kandidat(en) angewendet",
+      "bulkPartial": "Angewendet auf {{ok}}, fehlgeschlagen für {{failed}}. Erster Fehler: {{error}}",
       "bulkActionFailed": "Massenaktion fehlgeschlagen",
       "done": "Fertig",
       "searchPh": "Nach Name, E-Mail, ID suchen…",
@@ -852,7 +874,8 @@
         "promoted": "Zu Kandidat befördert",
         "promoteFailed": "Beförderung fehlgeschlagen",
         "financialSaved": "Finanzprofil gespeichert",
-        "financialFailed": "Finanzprofil konnte nicht gespeichert werden"
+        "financialFailed": "Finanzprofil konnte nicht gespeichert werden",
+        "emergencyRequired": "Bitte geben Sie Name und Telefonnummer des Notfallkontakts ein"
       },
       "confirmDelete": {
         "title": "Bewerber löschen?",
@@ -1187,7 +1210,8 @@
         "converting": "Wird umgewandelt…",
         "confirmConversion": "Umwandlung bestätigen",
         "cancel": "Abbrechen",
-        "missingAddressBanner": "Bitte vor der Umwandlung die erforderlichen Adressfelder ausfüllen: {{fields}}."
+        "missingAddressBanner": "Bitte vor der Umwandlung die erforderlichen Adressfelder ausfüllen: {{fields}}.",
+        "missingEmergencyBanner": "Vor der Umwandlung ist ein Notfallkontakt erforderlich: {{fields}}."
       },
       "rejectDocDialog": {
         "title": "Dokument ablehnen",
@@ -2402,7 +2426,7 @@
       },
       "uploadDocument": "Dokument hochladen",
       "clearFilters": "Filter zurücksetzen",
-      "searchPh": "Name, Dokumentnummer, Firmen-ID, Aussteller suchen…",
+      "searchPh": "Inhabername, Dokumentname, Dokumentnummer, Geschäfts-ID, Aussteller suchen…",
       "docIdPh": "Dokument-ID (z. B. DOCC2026…)",
       "docNumPh": "Physische Dokumentnummer",
       "ownerPh": "Inhabername / ID",
@@ -2472,7 +2496,34 @@
       "viewDocument": "Dokument anzeigen",
       "download": "Herunterladen",
       "edit": "Bearbeiten",
-      "delete": "Löschen"
+      "delete": "Löschen",
+      "revert": {
+        "action": "Zurück auf ausstehend",
+        "title": "Dokument zur erneuten Prüfung zurücksetzen",
+        "body": "Die Entscheidung \"{{status}}\" für {{name}} wird zurückgenommen und das Dokument wird wieder zur Prüfung ausstehend. Inhaber, Datei und Dokumentdetails bleiben unverändert. Abgeschlossene Workflow-Schritte werden nicht zurückgesetzt, sondern zur Überprüfung markiert.",
+        "reasonLabel": "Begründung",
+        "reasonPh": "Begründen Sie, warum die Entscheidung zurückgenommen wird…",
+        "confirm": "Zurücksetzen",
+        "reverting": "Wird zurückgesetzt…",
+        "reasonRequired": "Eine Begründung ist erforderlich",
+        "done": "\"{{name}}\" ist wieder zur Prüfung ausstehend"
+      },
+      "mute": {
+        "action": "Benachrichtigungen stummschalten",
+        "badge": "Benachrichtigungen stumm",
+        "title": "Benachrichtigungen für dieses Dokument stummschalten?",
+        "body": "Ablauferinnerungen für „{{name}}“ werden gestoppt, bis die Stummschaltung aufgehoben oder das Dokument erneuert wird. Das Dokument bleibt in Zählern, Compliance-Warnungen und Berichten sichtbar.",
+        "reasonLabel": "Grund",
+        "reasonPh": "Warum sollen die Erinnerungen für dieses Dokument enden?",
+        "confirm": "Stummschalten",
+        "muting": "Wird stummgeschaltet…",
+        "success": "Benachrichtigungen für dieses Dokument stummgeschaltet",
+        "failed": "Die Benachrichtigungseinstellung konnte nicht geändert werden",
+        "unmute": "Benachrichtigungen fortsetzen",
+        "unmuteTitle": "Benachrichtigungen fortsetzen?",
+        "unmuteBody": "Ablauferinnerungen für „{{name}}“ werden ab der nächsten Prüfung fortgesetzt.",
+        "unmuteSuccess": "Benachrichtigungen fortgesetzt"
+      }
     },
     "explorer": {
       "title": "Dokumenten-Explorer",
@@ -2609,7 +2660,9 @@
         "pending": "Pending Review"
       },
       "unableToLoad": "Dokument konnte nicht geladen werden",
-      "owner": "Inhaber"
+      "owner": "Inhaber",
+      "noFile": "Diesem Dokument ist keine Datei angehängt.",
+      "fileLoadFailed": "Die Datei konnte nicht geladen werden."
     },
     "upload": {
       "title": "Dokument hochladen",
@@ -2663,11 +2716,26 @@
       "saveChanges": "Save Changes",
       "loadFailed": "Failed to load document",
       "updateSuccess": "Document updated successfully",
-      "updateFailed": "Failed to update document"
+      "updateFailed": "Failed to update document",
+      "previewTitle": "Originaldokument",
+      "showPreview": "Dokumentvorschau anzeigen",
+      "hidePreview": "Dokumentvorschau ausblenden"
     },
     "compliancePage": {
       "deleteSuccess": "Dokument gelöscht",
-      "deleteFailed": "Dokument konnte nicht gelöscht werden"
+      "deleteFailed": "Dokument konnte nicht gelöscht werden",
+      "viewActive": "Nur aktive",
+      "viewArchived": "Nur archivierte",
+      "viewAll": "Aktive + archivierte",
+      "archivedBadge": "Archiviert",
+      "archive": "Archivieren",
+      "archiveTitle": "Dokument archivieren?",
+      "archiveBody": "„{{name}}“ wird als nicht mehr gültig markiert – es bleibt im Verlauf, erscheint aber nicht mehr in der aktiven Liste, in Compliance-Warnungen und in Ablaufzählern.",
+      "archiveSuccess": "Dokument archiviert",
+      "archiveFailed": "Archivieren fehlgeschlagen",
+      "unarchive": "Wieder aktivieren",
+      "unarchiveSuccess": "Dokument wieder aktiv",
+      "unarchiveFailed": "Wiederherstellen fehlgeschlagen"
     },
     "list": {
       "cols": {
@@ -2684,6 +2752,22 @@
         "issueDate": "Ausstellungsdatum",
         "entityType": "Entitätstyp"
       }
+    },
+    "archiveView": {
+      "label": "Archivansicht",
+      "viewActive": "Nur aktive",
+      "viewArchived": "Nur archivierte",
+      "viewAll": "Aktive + archivierte",
+      "archivedBadge": "Archiviert",
+      "archive": "Archivieren",
+      "archiveHint": "Archivieren (nicht mehr gültig)",
+      "archiveTitle": "Dokument archivieren?",
+      "archiveBody": "„{{name}}“ wird als nicht mehr gültig markiert – es bleibt im Verlauf, erscheint aber nicht mehr in der aktiven Liste, in Compliance-Warnungen und in Ablaufzählern.",
+      "archived": "Dokument archiviert",
+      "archiveFailed": "Archivieren fehlgeschlagen",
+      "unarchive": "Wieder aktivieren",
+      "unarchived": "Dokument wieder aktiv",
+      "unarchiveFailed": "Wiederherstellen fehlgeschlagen"
     }
   },
   "compliance": {
@@ -2895,7 +2979,18 @@
       "workflowSettings": "Workflow Settings",
       "candidateIdPlaceholder": "Paste candidate UUID...",
       "notesPlaceholder": "e.g. Referred by agency...",
-      "noteWritePlaceholder": "Write a note..."
+      "noteWritePlaceholder": "Write a note...",
+      "candidatesTitle": "Kandidaten in diesem Workflow",
+      "colCandidate": "Kandidat",
+      "colStage": "Aktuelle Phase",
+      "colDocuments": "Pflichtdokumente",
+      "colLatestNotes": "Neueste Notizen",
+      "colActions": "Aktionen",
+      "requiresApproval": "Genehmigung erforderlich",
+      "approvalOnStagePage": "Auf der Phasenseite genehmigen",
+      "completeStage": "Phase abschließen",
+      "completing": "Wird abgeschlossen…",
+      "completeBlockedDocs": "Zuerst müssen alle Pflichtdokumente verifiziert sein"
     },
     "stage": {
       "title": "Stufe",
@@ -3069,7 +3164,11 @@
       "loadAccessFailed": "Failed to load access list",
       "grantFailed": "Failed to grant access",
       "revokeFailed": "Failed to revoke access",
-      "submitApprovalFailed": "Failed to submit approval"
+      "submitApprovalFailed": "Failed to submit approval",
+      "completeStageFailed": "Die Phase konnte nicht abgeschlossen werden.",
+      "addNoteFailed": "Die Notiz konnte nicht gespeichert werden.",
+      "procurementFailed": "Der Beschaffungsstatus konnte nicht gespeichert werden.",
+      "advanceFailed": "Der Kandidat konnte nicht in die ausgewählte Phase verschoben werden."
     },
     "toast": {
       "duplicated": "Created \"{{name}}\"",
@@ -3083,6 +3182,58 @@
       "revokeTitle": "Revoke access?",
       "revokeBody": "{{name}} will no longer be able to use \"{{workflow}}\".",
       "revokeConfirm": "Revoke"
+    },
+    "requirements": {
+      "title": "Pflichtdokumente",
+      "none": "Keine Pflichtdokumente",
+      "countSatisfied": "{{satisfied}}/{{total}} verifiziert",
+      "state": {
+        "SATISFIED": "Verifiziert",
+        "IN_REVIEW": "In Prüfung",
+        "MISSING_NONE": "Fehlt",
+        "MISSING_REJECTED": "Abgelehnt",
+        "MISSING_EXPIRED": "Abgelaufen",
+        "MISSING_UNRESOLVED": "Unbekannter Dokumenttyp",
+        "MISSING_TYPE_DELETED": "Dokumenttyp gelöscht",
+        "MISSING_TYPE_MISSING": "Dokumenttyp nicht gefunden",
+        "MISSING_AMBIGUOUS": "Mehrdeutiger Dokumenttyp",
+        "MISSING_INVALID_CONFIGURATION": "Ungültige Konfiguration",
+        "MISSING_SOURCE_MISSING": "Quelle der Anforderung nicht gefunden",
+        "MISSING_SOURCE_TENANT_CONFLICT": "Quelle der Anforderung gehört zu einem anderen Unternehmen"
+      },
+      "source": {
+        "STAGE": "Phase: {{label}}",
+        "STAGE_TEMPLATE": "Phasenvorlage: {{label}}",
+        "JOB_TYPE": "Berufsart: {{label}}",
+        "JOB_AD": "Stellenanzeige: {{label}}"
+      },
+      "procurement": "Beschaffung",
+      "procurementNone": "Nicht verfolgt",
+      "procurementHint": "Die Beschaffung wird nur zur Information verfolgt. Sie verifiziert nie ein Dokument und erfüllt keine Anforderung.",
+      "procurementSaved": "Beschaffungsstatus gespeichert",
+      "procurementStatus": {
+        "REQUESTED": "Angefordert",
+        "APPLIED": "Beantragt",
+        "IN_PROGRESS": "In Bearbeitung",
+        "RECEIVED": "Erhalten (nicht verifiziert)",
+        "CANCELLED": "Storniert"
+      }
+    },
+    "notes": {
+      "unknownAuthor": "Unbekannter Verfasser",
+      "stage": "Phase: {{stage}}",
+      "profileNote": "Profilnotiz",
+      "private": "Privat",
+      "allTitle": "Alle Notizen — {{name}}",
+      "loadFailed": "Die Notizen konnten nicht geladen werden.",
+      "loading": "Notizen werden geladen…",
+      "empty": "Noch keine Notizen",
+      "viewAll": "Alle anzeigen ({{count}})"
+    },
+    "orphan": {
+      "deletedCandidate": "Gelöschter Kandidat (historischer Eintrag)",
+      "deletedEmployee": "Gelöschter Mitarbeiter (historischer Eintrag)",
+      "readOnly": "Historischer Eintrag — schreibgeschützt"
     }
   },
   "vehicles": {
@@ -3809,6 +3960,38 @@
       "confirm": "Alle Anwesenheitsdatensätze von {{name}} in {{month}} löschen. Dies kann nicht rückgängig gemacht werden.",
       "success": "{{count}} Datensatz/Datensätze in {{month}} zurückgesetzt",
       "failed": "Zurücksetzen fehlgeschlagen"
+    },
+    "lock": {
+      "thisEmployee": "diesen Mitarbeiter",
+      "titleLock": "Periode sperren — {{period}}",
+      "titleUnlock": "Periode entsperren — {{period}}",
+      "employeeOnly": "Diese Periode ist nur für {{name}} gesperrt.",
+      "conflictNotice": "Diese Sperre wurde unter einer anderen Organisation erfasst und kann hier nicht entfernt werden. Sie schützt die Anwesenheit dieses Mitarbeiters weiterhin. Wenden Sie sich an einen Plattformadministrator.",
+      "unlockHelp": "Durch das Entsperren kann die Anwesenheit dieses Monats wieder bearbeitet werden. Nur verwenden, wenn Abrechnungsdaten nach dem Abschluss korrigiert werden müssen.",
+      "lockHelp": "Die Sperre verhindert weitere Ergänzungen, Änderungen oder Löschungen der Anwesenheit dieses Mitarbeiters für diesen Monat. Nach Abschluss der Abrechnung verwenden.",
+      "tenantWideNotice": "Eine organisationsweite Sperre verhindert Anwesenheitsänderungen für alle Mitarbeitenden dieser Organisation im Monat.",
+      "badgeTenant": "Gesperrt (gesamte Organisation)",
+      "tenantWideActive": "Dieser Zeitraum ist für alle Mitarbeitenden der Organisation gesperrt. Entsperren öffnet ihn für alle.",
+      "tenantWideOption": "Stattdessen eine organisationsweite Sperre erfassen",
+      "tenantWideOptionHint": "Nicht aktivieren, um nur {{name}} für {{period}} zu sperren.",
+      "reason": "Grund (optional)",
+      "reasonPlaceholder": "Abrechnung für den Monat abgeschlossen",
+      "cancel": "Abbrechen",
+      "lockButton": "Periode sperren",
+      "unlockButton": "Entsperren",
+      "lockAction": "Periode sperren",
+      "unlockAction": "Periode entsperren",
+      "badgeEmployee": "Gesperrt (dieser Mitarbeiter)",
+      "badgeReadOnly": "Gesperrt (schreibgeschützt)",
+      "bannerTitle": "Periode gesperrt.",
+      "bannerBody": "Anwesenheitsänderungen sind für {{period}} deaktiviert.",
+      "bannerUnlockHint": "Verwenden Sie „Periode entsperren“, um sie wieder zu öffnen.",
+      "bannerReadOnlyHint": "Nur ein Plattformadministrator kann diese Sperre entfernen.",
+      "toastLocked": "Periode für {{name}} gesperrt — {{period}}",
+      "toastTenantWideLocked": "Organisationsweite Sperre erfasst — {{period}}",
+      "toastUnlocked": "Periode für {{name}} entsperrt — {{period}}",
+      "failedLock": "Sperren fehlgeschlagen",
+      "failedUnlock": "Entsperren fehlgeschlagen"
     }
   },
   "reports": {
@@ -3875,6 +4058,12 @@
       "ownedByMe": "Eigener Bericht",
       "sharedWithMe": "Mit mir geteilt",
       "publicInTenant": "Öffentlich im Mandanten"
+    },
+    "historicalOrphans": {
+      "title": "Historische verwaiste Datensätze (separat ausgewiesen)",
+      "detail": "{{count}} Anwesenheitseintrag/-einträge mit {{hours}} Arbeitsstunden gehören zu Mitarbeitern, die nicht mehr existieren.",
+      "explanation": "Diese historischen Datensätze bleiben unverändert. Sie sind keinem Mitarbeiter zugeordnet, daher sind sie in den obigen Zeilen und Summen nicht enthalten und werden nie für die Lohnabrechnung verwendet.",
+      "withoutTenant": "{{count}} davon sind keiner Organisation zugeordnet und nur für Plattformadministratoren sichtbar."
     }
   },
   "notifications": {
@@ -5077,6 +5266,64 @@
       "saving": "Saving…",
       "loading": "Loading…",
       "empty": "No maintenance types defined yet. Create one above."
+    },
+    "directZip": {
+      "saved": "ZIP-Download abgeschlossen. Bewahren Sie die Datei auf Ihrem Gerät auf.",
+      "download": "Sicherungs-ZIP herunterladen",
+      "info": "Laden Sie database.sql in einem ZIP oder die hochgeladenen Dateien in einem separaten ZIP herunter. Das Archiv wird direkt auf Ihr Gerät übertragen und nicht auf dem Server gespeichert. Lassen Sie diese Seite geöffnet, bis der Download abgeschlossen ist. Download-Vorgänge werden unten protokolliert; die Archive verbleiben auf Ihrem Gerät.",
+      "scope": "Das Datei-ZIP enthält die aktuellen Spaces-Objekte und Uploads der ausliefernden Instanz. Fehlende Dateien oder Dateien, die nur auf einer anderen Instanz liegen, können nicht wiederhergestellt werden. Die Datenbank-SQL enthält Schema und Daten, ohne Cluster-Rollen oder Zugriffsrechte. Bewahren Sie die heruntergeladenen Archive an einem sicheren Ort auf.",
+      "legacy": "Die folgenden Verlaufs- und Wiederherstellungsfunktionen gelten nur für ältere, auf dem Server gespeicherte Sicherungen.",
+      "description": "Wählen Sie eine Sicherung, die auf Ihrem Gerät gespeichert werden soll. Auf dem Server wird kein Archiv aufbewahrt.",
+      "database": "Datenbank — database.sql im ZIP",
+      "files": "Hochgeladene Dateien — ein ZIP",
+      "downloading": "Wird heruntergeladen…",
+      "historyTitle": "Verlauf der direkten ZIP-Downloads",
+      "historyNote": "Die letzten 50 Vorgänge. „Gesendet“ bedeutet, dass der Server das Senden abgeschlossen hat; das lokale Speichern der Datei wird nicht überprüft. Hier wird kein Archiv gespeichert.",
+      "refresh": "Verlauf aktualisieren",
+      "historyError": "Der Download-Verlauf konnte nicht geladen werden. Bitte aktualisieren.",
+      "when": "Gestartet",
+      "who": "Erstellt von",
+      "type": "Sicherungsart",
+      "result": "Ergebnis",
+      "size": "Erzeugte ZIP-Bytes",
+      "emptyHistory": "Noch keine direkten Downloads protokolliert.",
+      "stateSTARTED": "Gestartet — Ergebnis ausstehend",
+      "stateSTREAMED": "Vom Server gesendet",
+      "stateFAILED": "Fehlgeschlagen",
+      "stateCANCELLED": "Verbindung geschlossen / abgebrochen",
+      "stateUNKNOWN": "Ergebnis unbekannt (unterbrochen)",
+      "phasechoosing": "Speicherort für das ZIP wählen…",
+      "phasepreparing": "Sicherung wird vorbereitet — warte auf Daten…",
+      "phasereceiving": "ZIP wird empfangen und gespeichert…",
+      "phasesaving": "Lokaler Download wird vorbereitet…",
+      "progressDetail": "{{size}} MiB empfangen · {{seconds}} Sekunden vergangen",
+      "noPercent": "Die endgültige ZIP-Größe ist noch nicht bekannt, daher ist keine Prozentangabe möglich. Lassen Sie diese Seite geöffnet.",
+      "pageTitle": "Sicherungs-Downloads",
+      "pageSubtitle": "Datenbank und hochgeladene Dateien als ZIP-Archive herunterladen und die Download-Aktivität einsehen."
+    },
+    "reminderDays": {
+      "globalTitle": "Ablauf-Erinnerungsintervalle (alle Dokumenttypen)",
+      "globalHelp": "Tage vor Ablauf, an denen eine Erinnerung gesendet wird. Ein Dokumenttyp kann diese Liste überschreiben. Nur das nächste erreichte Intervall sendet eine Erinnerung.",
+      "current": "Aktuell: {{days}} Tage",
+      "sourceGlobal": "von einem Plattformadministrator festgelegt",
+      "sourceBuiltin": "integrierter Standard",
+      "label": "Tage vor Ablauf",
+      "save": "Speichern",
+      "reset": "Auf Standard zurücksetzen",
+      "saved": "Erinnerungsintervalle gespeichert",
+      "saveFailed": "Die Erinnerungsintervalle konnten nicht gespeichert werden",
+      "platformOnly": "Nur ein Plattformadministrator kann diese Werte ändern.",
+      "typeLabel": "Erinnerungsintervalle für diesen Typ (Tage vor Ablauf)",
+      "typePlaceholder": "Leer = globale Intervalle verwenden",
+      "typeHelp": "Bis zu 6 verschiedene Zahlen zwischen 1 und 365, durch Kommas getrennt, z. B. 90, 30, 7.",
+      "error": {
+        "TOO_MANY": "Höchstens 6 Intervalle.",
+        "NOT_AN_INTEGER": "Nur ganze Zahlen verwenden.",
+        "OUT_OF_RANGE": "Jedes Intervall muss zwischen 1 und 365 Tagen liegen.",
+        "DUPLICATE": "Jedes Intervall darf nur einmal vorkommen.",
+        "EMPTY": "Geben Sie mindestens ein Intervall ein.",
+        "NOT_A_LIST": "Geben Sie die Intervalle als Zahlenliste ein."
+      }
     }
   },
   "profile": {
@@ -5170,7 +5417,10 @@
         "Spanish": "Spanish (Español)",
         "Italian": "Italian (Italiano)",
         "Romanian": "Romanian (Română)",
-        "Ukrainian": "Ukrainian (Українська)"
+        "Ukrainian": "Ukrainian (Українська)",
+        "Slovak": "Slovak (Slovenčina)",
+        "Russian": "Russian (Русский)",
+        "Turkish": "Turkish (Türkçe)"
       },
       "timezones": {
         "UTC": "UTC (Coordinated Universal Time)",
@@ -5454,6 +5704,65 @@
         "payrollRef": "Lohnreferenz",
         "createdAt": "Erstellt"
       }
+    },
+    "bulk": {
+      "button": "Sammelbuchung",
+      "selectFirst": "Wählen Sie zuerst die Mitarbeiter in der Liste aus",
+      "tenantScopeRequired": "Zeigen Sie im Organisationsfilter nur Ihre aktuelle Organisation an, um Sammelbuchungen zu verwenden",
+      "title": "Sammelbuchung",
+      "formDescription": "Je eine Buchung gleicher Art, gleichen Datums, Betrags und gleicher Währung für jeden der {{n}} ausgewählten Mitarbeiter. Vor der Bestätigung der Vorschau wird nichts gespeichert.",
+      "payrollScope": "Jede Mitarbeiterbuchung wirkt sich auf die Lohnabrechnung aus und wird gegen gesperrte Abrechnungsperioden geprüft. Prämien für Mitarbeitende sind nicht Teil von Sammelbuchungen.",
+      "previewDescription": "Prüfen Sie die vom Server berechnete Vorschau. Der gesamte Stapel wird vollständig oder gar nicht gespeichert.",
+      "doneDescription": "Die Sammelbuchung wurde gespeichert.",
+      "fields": {
+        "transactionType": "Buchungsart",
+        "selectType": "Art auswählen",
+        "transactionDate": "Buchungsdatum",
+        "currency": "Währung",
+        "amount": "Betrag pro Mitarbeiter",
+        "amountHelp": "Zum Beispiel 125.50 (höchstens zwei Nachkommastellen).",
+        "description": "Beschreibung (optional)"
+      },
+      "preview": {
+        "tenant": "Organisation",
+        "amountPerEmployee": "Betrag pro Mitarbeiter",
+        "employees": "Mitarbeiter",
+        "eligibleOf": "{{eligible}} von {{n}} zulässig",
+        "total": "Gesamtbetrag",
+        "lockedTitle": "Gesperrte Lohnperioden verhindern diesen Stapel",
+        "lockTenant": "Lohnabrechnung der Organisation für {{period}} gesperrt",
+        "lockEmployee": "Lohnabrechnung des Mitarbeiters für {{period}} gesperrt",
+        "affected": "betroffene Mitarbeiter: {{n}}",
+        "allOrNothing": "Der Stapel gilt ganz oder gar nicht: Entfernen Sie die betroffenen Mitarbeiter aus der Auswahl oder lassen Sie die Periode entsperren.",
+        "employee": "Mitarbeiter",
+        "amount": "Betrag",
+        "state": "Status",
+        "eligible": "Zulässig",
+        "notEligible": "Nicht zulässig"
+      },
+      "result": {
+        "committed": "{{n}} Finanzdatensätze wurden in einem Stapel angelegt.",
+        "replayed": "Dieser Stapel war bereits gespeichert; es wurden keine weiteren Datensätze angelegt.",
+        "batchId": "Stapel-ID",
+        "records": "Datensätze"
+      },
+      "actions": {
+        "cancel": "Abbrechen",
+        "preview": "Vorschau",
+        "back": "Zurück",
+        "refresh": "Vorschau aktualisieren",
+        "confirm": "Für {{n}} Mitarbeiter bestätigen",
+        "close": "Schließen"
+      },
+      "errors": {
+        "noSelection": "Wählen Sie mindestens einen Mitarbeiter aus.",
+        "typeRequired": "Wählen Sie eine Buchungsart.",
+        "dateRequired": "Geben Sie das Buchungsdatum ein.",
+        "amountInvalid": "Geben Sie einen Betrag größer als null mit höchstens zwei Nachkommastellen ein, zum Beispiel 125.50.",
+        "currencyRequired": "Wählen Sie eine Währung.",
+        "previewFailed": "Die Vorschau konnte nicht berechnet werden.",
+        "confirmFailed": "Die Sammelbuchung wurde nicht gespeichert."
+      }
     }
   },
   "tenants": {
@@ -5549,7 +5858,15 @@
     "toastArchived": "Mandant archiviert",
     "toastActivated": "Mandant aktiviert",
     "toastRestored": "Mandant wiederhergestellt",
-    "toastDeleted": "Mandant gelöscht"
+    "toastDeleted": "Mandant gelöscht",
+    "members": {
+      "cols": {
+        "tenantRole": "Rolle in diesem Mandanten"
+      },
+      "homeRole": "Stammrolle: {{role}}",
+      "noTenantRole": "Keine Rolle (nur Zugang)",
+      "toastRoleSet": "Mandantenrolle aktualisiert"
+    }
   },
   "tenantFilter": {
     "tenant": "Mandant",
@@ -5562,5 +5879,291 @@
   },
   "topbar": {
     "settings": "Einstellungen"
+  },
+  "profileNotes": {
+    "private": "Privat",
+    "privateToggle": "Private Notiz",
+    "privateHint": "Nur für Sie und Administratoren der zuständigen Organisation sichtbar.",
+    "stageSource": "Workflow-Phase: {{stage}}",
+    "stageSourceUnnamed": "Workflow-Phase",
+    "fromCandidate": "Aus dem Kandidatenprofil",
+    "fromEmployee": "Aus dem Mitarbeiterprofil",
+    "legacyReadOnly": "Historische Workflow-Notiz – sie kann hier gelöscht, aber nicht bearbeitet werden."
+  },
+  "requirementRefs": {
+    "unresolvedTitle": "Konfigurierte Dokumente ohne eindeutige Zuordnung: {{count}}",
+    "unresolvedHelp": "Diese Einträge verweisen nicht auf genau einen aktiven Dokumenttyp, daher bleibt der zugehörige Schritt gesperrt. Wählen Sie unten die Dokumenttypen aus; beim Speichern werden diese Einträge durch Ihre Auswahl ersetzt.",
+    "kind": {
+      "UNRESOLVED": "kein passender Dokumenttyp",
+      "AMBIGUOUS": "passt zu mehreren Dokumenttypen",
+      "TYPE_DELETED": "Dokumenttyp gelöscht",
+      "MALFORMED": "nicht lesbare Konfiguration"
+    },
+    "noDocumentTypes": "Es sind noch keine Dokumenttypen konfiguriert.",
+    "inactive": "inaktiv"
+  },
+  "noteReminders": {
+    "title": "Erinnerungen",
+    "add": "Erinnerung hinzufügen",
+    "addTitle": "Erinnerung hinzufügen",
+    "editTitle": "Erinnerung verschieben oder neu zuweisen",
+    "assignee": "Zuständige Person",
+    "assigneePlaceholder": "Benutzer auswählen",
+    "noAssignees": "Es gibt keinen Benutzer, der diese Notiz sehen kann und zugewiesen werden könnte.",
+    "date": "Datum",
+    "time": "Uhrzeit",
+    "timeZoneHint": "Datum und Uhrzeit in der Zeitzone {{zone}}. Die Erinnerung wird einmal an die zuständige Person gesendet – in der App und per E-Mail gemäß deren Benachrichtigungseinstellungen. Der Notiztext ist nicht enthalten.",
+    "ambiguousHint": "Diese Uhrzeit kommt an diesem Tag zweimal vor, weil die Uhren zurückgestellt werden. Wählen Sie die gemeinte aus und speichern Sie erneut.",
+    "ambiguousPlaceholder": "Zeitpunkt auswählen",
+    "earlier": "Das erste Mal (Sommerzeit)",
+    "later": "Das zweite Mal (Normalzeit)",
+    "save": "Speichern",
+    "close": "Schließen",
+    "complete": "Erledigt",
+    "reschedule": "Ändern",
+    "cancelReminder": "Erinnerung abbrechen",
+    "cancelTitle": "Erinnerung abbrechen",
+    "cancelReason": "Grund (optional)",
+    "keep": "Erinnerung behalten",
+    "history": "Verlauf",
+    "historyTitle": "Verlauf der Erinnerung",
+    "historyEmpty": "Kein Verlauf vorhanden.",
+    "status": {
+      "SCHEDULED": "Geplant",
+      "COMPLETED": "Erledigt",
+      "CANCELLED": "Abgebrochen"
+    },
+    "overdue": "Überfällig",
+    "delivered": "Gesendet",
+    "suppressed": "Nicht gesendet: {{reason}}",
+    "suppressedReason": {
+      "NOTE_DELETED": "die Notiz wurde gelöscht",
+      "OWNER_UNAVAILABLE": "das Profil ist nicht mehr verfügbar",
+      "NOTE_TENANT_CONFLICT": "die Organisation der Notiz ist widersprüchlich",
+      "ASSIGNEE_INACTIVE": "die zuständige Person ist nicht mehr aktiv",
+      "ASSIGNEE_NOT_AUTHORIZED": "die zuständige Person hat keinen Zugriff mehr auf dieses Profil",
+      "ASSIGNEE_NO_NOTE_ACCESS": "die zuständige Person kann diese Notiz nicht mehr sehen"
+    },
+    "at": "{{date}} {{time}} ({{zone}})",
+    "assignedTo": "Zugewiesen an {{name}}",
+    "action": {
+      "CREATED": "Erstellt",
+      "RESCHEDULED": "Verschoben",
+      "REASSIGNED": "Neu zugewiesen",
+      "COMPLETED": "Erledigt",
+      "CANCELLED": "Abgebrochen",
+      "DISPATCHED": "Gesendet",
+      "SUPPRESSED": "Nicht gesendet"
+    },
+    "systemActor": "System",
+    "created": "Erinnerung hinzugefügt",
+    "updated": "Erinnerung aktualisiert",
+    "completed": "Erinnerung erledigt",
+    "cancelled": "Erinnerung abgebrochen",
+    "required": "Wählen Sie eine zuständige Person, ein Datum und eine Uhrzeit.",
+    "loadFailed": "Die Erinnerungen konnten nicht geladen werden."
+  },
+  "appointments": {
+    "tab": "Termine",
+    "title": "Termine",
+    "listTitle": "Termine",
+    "listSubtitle": "Termine von Kandidaten, Bewerbern und Mitarbeitenden Ihrer Organisation. Termine werden im Profil der Person angelegt.",
+    "add": "Termin hinzufügen",
+    "addTitle": "Neuer Termin",
+    "editTitle": "Termin bearbeiten",
+    "edit": "Bearbeiten",
+    "type": "Art",
+    "typePlaceholder": "Art wählen",
+    "typeDetail": "Details (optional)",
+    "date": "Datum",
+    "time": "Uhrzeit",
+    "timeZoneHint": "Zeiten in {{zone}}.",
+    "location": "Ort",
+    "notes": "Notizen",
+    "responsible": "Verantwortliche Person",
+    "responsiblePlaceholder": "Benutzer wählen",
+    "responsibleIs": "Verantwortlich: {{name}}",
+    "noResponsible": "Kein Benutzer dieser Organisation kann für diese Person verantwortlich sein.",
+    "reminder": "Erinnerung für die verantwortliche Person",
+    "reminderDate": "Erinnerungsdatum",
+    "reminderTime": "Erinnerungszeit",
+    "reminderHint": "Wird einmal zu diesem Zeitpunkt oder später gemäß den Benachrichtigungseinstellungen gesendet. Enthält nur Datum und Uhrzeit des Termins.",
+    "reminderRequired": "Geben Sie Datum und Uhrzeit der Erinnerung ein oder schalten Sie die Erinnerung aus.",
+    "reminderChanged": "Erinnerung geändert",
+    "reminderState": {
+      "PENDING": "ausstehend",
+      "SENT": "gesendet",
+      "SUPPRESSED": "nicht gesendet",
+      "NOT_SENT": "nicht gesendet"
+    },
+    "suppressedReason": {
+      "OWNER_UNAVAILABLE": "Person nicht mehr verfügbar",
+      "TENANT_CONFLICT": "Organisationskonflikt",
+      "RESPONSIBLE_INACTIVE": "verantwortliche Person inaktiv",
+      "RESPONSIBLE_NOT_AUTHORIZED": "verantwortliche Person hat keinen Zugriff mehr"
+    },
+    "ambiguousHint": "Diese Uhrzeit kommt an diesem Tag zweimal vor (Zeitumstellung). Welche ist gemeint?",
+    "ambiguousPlaceholder": "Zeitpunkt wählen",
+    "earlier": "Das erste Mal (Sommerzeit)",
+    "later": "Das zweite Mal (Normalzeit)",
+    "save": "Speichern",
+    "close": "Schließen",
+    "required": "Wählen Sie Art, Datum, Uhrzeit und verantwortliche Person.",
+    "created": "Termin hinzugefügt.",
+    "updated": "Termin aktualisiert.",
+    "completed": "Termin erledigt.",
+    "cancelled": "Termin abgesagt.",
+    "loadFailed": "Die Termine konnten nicht geladen werden.",
+    "saveFailed": "Der Termin konnte nicht gespeichert werden.",
+    "notPermitted": "Sie haben keinen Zugriff auf Termine.",
+    "empty": "Noch keine Termine.",
+    "none": "Keine Termine entsprechen den Filtern.",
+    "overdue": "Vergangen",
+    "fromCandidate": "Aus der Kandidatenphase",
+    "complete": "Erledigt",
+    "cancelAppointment": "Termin absagen",
+    "cancelTitle": "Diesen Termin absagen?",
+    "cancelHint": "Der Termin und sein Verlauf bleiben erhalten; eine ausstehende Erinnerung wird nicht gesendet.",
+    "cancelReason": "Grund (optional)",
+    "cancelledBecause": "Abgesagt: {{reason}}",
+    "keep": "Behalten",
+    "history": "Verlauf",
+    "historyTitle": "Terminverlauf",
+    "historyEmpty": "Noch kein Verlauf.",
+    "systemActor": "System",
+    "visaSection": "Visa-Termine",
+    "fromVisaRecord": "Aus dem Visumdatensatz (nur lesen)",
+    "types": {
+      "MEDICAL_EXAMINATION": "Ärztliche Untersuchung",
+      "POLICE_REGISTRATION": "Polizei- / Aufenthaltsanmeldung",
+      "VISA_APPOINTMENT": "Visumtermin",
+      "EMBASSY": "Botschaft",
+      "INTERVIEW": "Vorstellungsgespräch",
+      "TRAINING": "Schulung",
+      "DOCUMENT_SUBMISSION": "Dokumentenabgabe",
+      "OTHER": "Sonstiges"
+    },
+    "status": {
+      "SCHEDULED": "Geplant",
+      "COMPLETED": "Erledigt",
+      "CANCELLED": "Abgesagt"
+    },
+    "ownerType": {
+      "APPLICANT": "Kandidat / Bewerber",
+      "EMPLOYEE": "Mitarbeiter"
+    },
+    "action": {
+      "CREATED": "Angelegt",
+      "UPDATED": "Geändert",
+      "RESCHEDULED": "Verschoben",
+      "REASSIGNED": "Verantwortliche Person geändert",
+      "COMPLETED": "Erledigt",
+      "CANCELLED": "Abgesagt",
+      "CONVERTED": "In das Mitarbeiterprofil übernommen",
+      "REMINDER_DISPATCHED": "Erinnerung gesendet",
+      "REMINDER_SUPPRESSED": "Erinnerung nicht gesendet"
+    },
+    "field": {
+      "type": "Art",
+      "typeDetail": "Details",
+      "location": "Ort",
+      "notes": "Notizen"
+    },
+    "filters": {
+      "person": "Person",
+      "personPlaceholder": "Nach Namen suchen",
+      "personType": "Personentyp",
+      "type": "Art",
+      "status": "Status",
+      "responsible": "Verantwortliche Person",
+      "from": "Von",
+      "to": "Bis",
+      "all": "Alle",
+      "clear": "Filter zurücksetzen"
+    },
+    "col": {
+      "when": "Datum und Uhrzeit",
+      "person": "Person",
+      "type": "Art",
+      "location": "Ort",
+      "responsible": "Verantwortlich",
+      "status": "Status",
+      "reminder": "Erinnerung",
+      "actions": "Aktionen"
+    },
+    "totalCount": "Gesamt: {{count}}",
+    "pageOf": "Seite {{page}} von {{pages}}",
+    "prev": "Vorherige Seite",
+    "next": "Nächste Seite"
+  },
+  "platformFinancialReview": {
+    "title": "Plattformweite Finanzprüfung",
+    "subtitle": "Schreibgeschützte Prüfung aller nicht gelöschten Finanzbuchungen aller Mandanten mit gespeicherter und abgeleiteter Mandantenzuordnung.",
+    "platformWide": "Plattformweit · schreibgeschützt",
+    "denied": {
+      "title": "Nicht verfügbar",
+      "body": "Diese Prüfung steht nur Plattform-Operatoren mit Leserecht für Finanzdaten zur Verfügung."
+    },
+    "filters": {
+      "classification": "Zuordnungsstatus",
+      "allActive": "Alle aktiven Buchungen",
+      "tenant": "Mandant",
+      "allTenants": "Alle Mandanten",
+      "reset": "Zurück zu allen aktiven Buchungen",
+      "tenantSemantics": "Ein Mandantenfilter zeigt Buchungen, deren gespeicherter oder abgeleiteter Eigentümer-Mandant dieser Mandant ist. Konfliktbuchungen erscheinen bei beiden Mandanten und zählen in keiner Mandantensumme."
+    },
+    "classes": {
+      "MATCHING": "Übereinstimmend",
+      "INFERRED": "Aus ungestempelten abgeleitet",
+      "CONFLICT": "Konflikt",
+      "UNRESOLVED": "Ungeklärt"
+    },
+    "scope": {
+      "title": "Umfang",
+      "platform": "Alle Mandanten",
+      "tenant": "Mandant: {{tenant}}",
+      "allClasses": "alle Zuordnungsstatus",
+      "oneClass": "nur: {{cls}}"
+    },
+    "counts": {
+      "scopeTotal_one": "{{count}} aktive Buchung im Umfang",
+      "scopeTotal_other": "{{count}} aktive Buchungen im Umfang",
+      "conflictNote": "Jede Buchung wird einmal aufgeführt. Konflikt- und ungeklärte Buchungen werden getrennt gezeigt und aus allen Mandantenzahlen ausgeschlossen."
+    },
+    "totals": {
+      "title": "Summen je Währung (gesamte gefilterte Menge)",
+      "bucket": "Gruppe",
+      "records": "Buchungen",
+      "note": "Die Summen sind exakt und umfassen alle Buchungen der gefilterten Menge, nicht nur diese Seite. Währungen werden nie addiert.",
+      "buckets": {
+        "attributed": "Einem Mandanten zugeordnet",
+        "conflict": "Konflikt (nicht zugeordnet)",
+        "unresolved": "Ungeklärt (nicht zugeordnet)"
+      }
+    },
+    "cols": {
+      "reference": "Referenz",
+      "date": "Datum",
+      "status": "Status",
+      "currency": "Währung",
+      "disbursed": "Von der Firma ausgezahlt",
+      "paid": "Von Mitarbeiter/Agentur bezahlt",
+      "deducted": "Abgezogen",
+      "storedTenant": "Gespeicherter Mandant",
+      "derivedTenant": "Abgeleiteter Eigentümer-Mandant",
+      "classification": "Zuordnungsstatus"
+    },
+    "loading": "Wird geladen…",
+    "empty": "Keine Buchungen entsprechen diesen Filtern.",
+    "unknownTenant": "Unbekannter Mandant",
+    "notStamped": "Nicht gestempelt",
+    "notDerivable": "Nicht ableitbar",
+    "ownerInconsistent": "Eigentümer inkonsistent",
+    "parentSoftDeleted": "Eigentümer-Datensatz gelöscht (Buchung erhalten)",
+    "pager": {
+      "summary": "Seite {{page}} von {{pages}} · {{total}} Buchungen",
+      "previous": "Zurück",
+      "next": "Weiter"
+    }
   }
 }

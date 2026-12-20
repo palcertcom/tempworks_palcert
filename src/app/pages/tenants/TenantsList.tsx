@@ -67,7 +67,7 @@ export function TenantsList() {
     catch (err) { toast.error(apiError(err)); }
   };
   const onDelete = async (id: string) => {
-    if (!await confirm({ title: t('tenants.confirmDeleteTitle'), description: t('tenants.confirmDeleteDesc'), variant: 'destructive' })) return;
+    if (!await confirm({ title: t('tenants.confirmDeleteTitle'), description: t('tenants.confirmDeleteDesc'), tone: 'destructive' })) return;
     try { await tenantsApi.remove(id); toast.success(t('tenants.toastDeleted')); load(); }
     catch (err) { toast.error(apiError(err)); }
   };

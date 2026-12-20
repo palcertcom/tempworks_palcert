@@ -1,0 +1,927 @@
+{
+  "access": {
+    "matrix": {
+      "CREATOR": 200,
+      "SUPER": 200,
+      "SUPPORT": "403 AUTH.PLATFORM_ADMIN_REQUIRED",
+      "PA_REC": "403 GENERIC.FORBIDDEN",
+      "SYSADMIN": "403 AUTH.PLATFORM_ADMIN_REQUIRED",
+      "TADMIN": "403 AUTH.PLATFORM_ADMIN_REQUIRED",
+      "HR": "403 AUTH.PLATFORM_ADMIN_REQUIRED",
+      "SHARED": "403 AUTH.PLATFORM_ADMIN_REQUIRED",
+      "FIN": "403 AUTH.PLATFORM_ADMIN_REQUIRED",
+      "REC": "403 AUTH.PLATFORM_ADMIN_REQUIRED",
+      "RO": "403 AUTH.PLATFORM_ADMIN_REQUIRED",
+      "AGHR": "403 AUTH.PLATFORM_ADMIN_REQUIRED",
+      "O_HR": "403 AUTH.PLATFORM_ADMIN_REQUIRED",
+      "MULTI": "403 AUTH.PLATFORM_ADMIN_REQUIRED",
+      "MULTI_O": "403 AUTH.PLATFORM_ADMIN_REQUIRED",
+      "NOTENANT": "403 AUTH.PLATFORM_ADMIN_REQUIRED",
+      "anonymous": 401
+    }
+  },
+  "review": {
+    "platform": {
+      "counts": {
+        "total": 104,
+        "scopeTotal": 104,
+        "MATCHING": 88,
+        "INFERRED": 2,
+        "CONFLICT": 14,
+        "UNRESOLVED": 0
+      },
+      "background": {
+        "MATCHING": 36,
+        "INFERRED": 0,
+        "CONFLICT": 0,
+        "UNRESOLVED": 0
+      },
+      "pages": 2,
+      "examples": [
+        {
+          "reference": "P2A-PR-052",
+          "classification": "MATCHING",
+          "stored": "R",
+          "derived": "R"
+        },
+        {
+          "reference": "P2A-PR-068",
+          "classification": "INFERRED",
+          "stored": null,
+          "derived": "O"
+        },
+        {
+          "reference": "P2A-PR-066",
+          "classification": "CONFLICT",
+          "stored": "R",
+          "derived": "O"
+        }
+      ]
+    },
+    "conflictsOnly": {
+      "total": 14,
+      "tenantR": 14,
+      "totals": [
+        {
+          "currency": "EUR",
+          "attributed": {
+            "count": 0,
+            "companyDisbursed": "0.00",
+            "employeeOrAgencyPaid": "0.00",
+            "deducted": "0.00"
+          },
+          "conflict": {
+            "count": 4,
+            "companyDisbursed": "12345689.42",
+            "employeeOrAgencyPaid": "249.69",
+            "deducted": "0.00"
+          },
+          "unresolved": {
+            "count": 0,
+            "companyDisbursed": "0.00",
+            "employeeOrAgencyPaid": "0.00",
+            "deducted": "0.00"
+          }
+        },
+        {
+          "currency": "ILS",
+          "attributed": {
+            "count": 0,
+            "companyDisbursed": "0.00",
+            "employeeOrAgencyPaid": "0.00",
+            "deducted": "0.00"
+          },
+          "conflict": {
+            "count": 5,
+            "companyDisbursed": "249.89",
+            "employeeOrAgencyPaid": "100001251.19",
+            "deducted": "-12.18"
+          },
+          "unresolved": {
+            "count": 0,
+            "companyDisbursed": "0.00",
+            "employeeOrAgencyPaid": "0.00",
+            "deducted": "0.00"
+          }
+        },
+        {
+          "currency": "USD",
+          "attributed": {
+            "count": 0,
+            "companyDisbursed": "0.00",
+            "employeeOrAgencyPaid": "0.00",
+            "deducted": "0.00"
+          },
+          "conflict": {
+            "count": 5,
+            "companyDisbursed": "100001250.99",
+            "employeeOrAgencyPaid": "12345699.92",
+            "deducted": "212345679.08"
+          },
+          "unresolved": {
+            "count": 0,
+            "companyDisbursed": "0.00",
+            "employeeOrAgencyPaid": "0.00",
+            "deducted": "0.00"
+          }
+        }
+      ]
+    },
+    "tenantR": {
+      "counts": {
+        "total": 66,
+        "scopeTotal": 66,
+        "MATCHING": 52,
+        "INFERRED": 0,
+        "CONFLICT": 14,
+        "UNRESOLVED": 0
+      },
+      "totals": [
+        {
+          "currency": "EUR",
+          "attributed": {
+            "count": 18,
+            "companyDisbursed": "49382757.69",
+            "employeeOrAgencyPaid": "-251.54",
+            "deducted": "0.00"
+          },
+          "conflict": {
+            "count": 4,
+            "companyDisbursed": "12345689.42",
+            "employeeOrAgencyPaid": "249.69",
+            "deducted": "0.00"
+          },
+          "unresolved": {
+            "count": 0,
+            "companyDisbursed": "0.00",
+            "employeeOrAgencyPaid": "0.00",
+            "deducted": "0.00"
+          }
+        },
+        {
+          "currency": "ILS",
+          "attributed": {
+            "count": 17,
+            "companyDisbursed": "998.75",
+            "employeeOrAgencyPaid": "500005003.55",
+            "deducted": "-61.06"
+          },
+          "conflict": {
+            "count": 5,
+            "companyDisbursed": "249.89",
+            "employeeOrAgencyPaid": "100001251.19",
+            "deducted": "-12.18"
+          },
+          "unresolved": {
+            "count": 0,
+            "companyDisbursed": "0.00",
+            "employeeOrAgencyPaid": "0.00",
+            "deducted": "0.00"
+          }
+        },
+        {
+          "currency": "USD",
+          "attributed": {
+            "count": 17,
+            "companyDisbursed": "400006254.06",
+            "employeeOrAgencyPaid": "61728436.59",
+            "deducted": "449382716.56"
+          },
+          "conflict": {
+            "count": 5,
+            "companyDisbursed": "100001250.99",
+            "employeeOrAgencyPaid": "12345699.92",
+            "deducted": "212345679.08"
+          },
+          "unresolved": {
+            "count": 0,
+            "companyDisbursed": "0.00",
+            "employeeOrAgencyPaid": "0.00",
+            "deducted": "0.00"
+          }
+        }
+      ]
+    },
+    "tenantO": {
+      "counts": {
+        "total": 16,
+        "scopeTotal": 16,
+        "MATCHING": 0,
+        "INFERRED": 2,
+        "CONFLICT": 14,
+        "UNRESOLVED": 0
+      },
+      "totals": [
+        {
+          "currency": "EUR",
+          "attributed": {
+            "count": 1,
+            "companyDisbursed": "12345678.91",
+            "employeeOrAgencyPaid": "1500.00",
+            "deducted": "0.00"
+          },
+          "conflict": {
+            "count": 4,
+            "companyDisbursed": "12345689.42",
+            "employeeOrAgencyPaid": "249.69",
+            "deducted": "0.00"
+          },
+          "unresolved": {
+            "count": 0,
+            "companyDisbursed": "0.00",
+            "employeeOrAgencyPaid": "0.00",
+            "deducted": "0.00"
+          }
+        },
+        {
+          "currency": "ILS",
+          "attributed": {
+            "count": 0,
+            "companyDisbursed": "0.00",
+            "employeeOrAgencyPaid": "0.00",
+            "deducted": "0.00"
+          },
+          "conflict": {
+            "count": 5,
+            "companyDisbursed": "249.89",
+            "employeeOrAgencyPaid": "100001251.19",
+            "deducted": "-12.18"
+          },
+          "unresolved": {
+            "count": 0,
+            "companyDisbursed": "0.00",
+            "employeeOrAgencyPaid": "0.00",
+            "deducted": "0.00"
+          }
+        },
+        {
+          "currency": "USD",
+          "attributed": {
+            "count": 1,
+            "companyDisbursed": "99999999.99",
+            "employeeOrAgencyPaid": "0.00",
+            "deducted": "12345678.91"
+          },
+          "conflict": {
+            "count": 5,
+            "companyDisbursed": "100001250.99",
+            "employeeOrAgencyPaid": "12345699.92",
+            "deducted": "212345679.08"
+          },
+          "unresolved": {
+            "count": 0,
+            "companyDisbursed": "0.00",
+            "employeeOrAgencyPaid": "0.00",
+            "deducted": "0.00"
+          }
+        }
+      ]
+    }
+  },
+  "audit": {
+    "existing": 13,
+    "newEntries": 38,
+    "byAction": {
+      "PLATFORM_FINANCIAL_REVIEW_READ/ALLOWED": 32,
+      "PLATFORM_FINANCIAL_REVIEW_READ/DENIED": 3,
+      "PLATFORM_FINANCE_REPORT_RUN/ALLOWED": 1,
+      "PLATFORM_FINANCE_REPORT_EXPORT/ALLOWED": 1,
+      "PLATFORM_FINANCE_REPORT_PREVIEW/ALLOWED": 1
+    },
+    "example": {
+      "action": "PLATFORM_FINANCIAL_REVIEW_READ",
+      "reason": "phase2b-platform-financial-read",
+      "targetKeys": [
+        "page",
+        "scope",
+        "total",
+        "outcome",
+        "conflict",
+        "inferred",
+        "matching",
+        "pageSize",
+        "requestId",
+        "currencies",
+        "unresolved",
+        "classFilter",
+        "returnedRows"
+      ]
+    }
+  },
+  "preservation": {
+    "before": {
+      "S0": {
+        "tables": {
+          "tenants": {
+            "n": 6,
+            "sha": "c5b67ad42077085f210cf24b6b618664ef5f621338c8c40fd3917f185d015752"
+          },
+          "agencies": {
+            "n": 12,
+            "sha": "1c712e1f44d94e41cab7a4c921308ad4c2f745fac313361339c2c43ddc08aec5"
+          },
+          "employees": {
+            "n": 111,
+            "sha": "d6a2601dbc09959783755ef958c353b97d230835f6e257e686950113646e44ad"
+          },
+          "applicants": {
+            "n": 165,
+            "sha": "6ac4e4e43bd13ff73b622acf6ec351518926bef204325061ce19f3abc027beb9"
+          },
+          "documents": {
+            "n": 979,
+            "sha": "6966184e4cbcc715cfe76528f3af42f5af915a69cdecc32785022fcb67d1b702"
+          },
+          "financial_records": {
+            "n": 106,
+            "sha": "f2aa797ddd9cf6a770fe70d086a0f10876d66f6abdeeecbef4cce234c9f7ec3b"
+          },
+          "attendance_records": {
+            "n": 4926,
+            "sha": "1e6bf75e07fbcc33c4589723e1471ede7b70f966cc27768f8fb18d31d2d28472"
+          },
+          "compliance_alerts": {
+            "n": 22,
+            "sha": "52899335c8a944b516d7c4d2215708aabea5f51fb01d8883a3e997d275585ad2"
+          },
+          "vehicles": {
+            "n": 3,
+            "sha": "957e8c6c558ae80ffb513bf3a2515e992db2b171806464f1a4fc524e47a76126"
+          },
+          "maintenance_records": {
+            "n": 3,
+            "sha": "1c1393d28f9576c1bfd3b5085565b392065b53e31277879d14ada7c7ead0fbad"
+          },
+          "reports": {
+            "n": 19,
+            "sha": "d6e160ee608c6dfee4b3f88b3c38b377fb95e10b089467d18a573e326f37cbe5"
+          },
+          "report_columns": {
+            "n": 70,
+            "sha": "eb73197319c81fab0e71e29a0eb8eb13e31c87d054793a2aae109b68b6a6a911"
+          },
+          "report_filters": {
+            "n": 13,
+            "sha": "3f5094e66f31db97f6f8ce001b19af392a1404c857898164d03c2a38188c27dc"
+          },
+          "report_sorting": {
+            "n": 5,
+            "sha": "d079451a9962b226340fa75465e2c0a4c508d2b6839d5e47a38820b5c1707c93"
+          },
+          "report_shares": {
+            "n": 4,
+            "sha": "33fac95b985f0ec2e89ac4f72bf38a67abb6f2171129a63548e9fc29944f0be6"
+          },
+          "employee_agency_access": {
+            "n": 7,
+            "sha": "757fe3cd13ac1f0ccc9728e983d4c1a5e0f5a027daf75cc3f4dabd9bbb4fe4d9"
+          },
+          "tenant_memberships": {
+            "n": 51,
+            "sha": "242dadaf0f2feb4a51b62049e779e139fc5d57941d8904e9b7028a1c8c026e21"
+          },
+          "membership_roles": {
+            "n": 9,
+            "sha": "24e172a305f55b3d296695fb666cca072f2797918a06a191e23e99fef2e4a828"
+          },
+          "platform_admins": {
+            "n": 9,
+            "sha": "773b6c03df35af59892762a7ba4542f1ddf22f8e392c0d566f6eb8bc25840e03"
+          },
+          "roles": {
+            "n": 10,
+            "sha": "80dddc07fb22809a3cb10ff1005d0f40f923068c9f4fa1f7a907d06e7e74dc2d"
+          },
+          "role_permissions": {
+            "n": 270,
+            "sha": "291c6876aae88abc1954172d3a54bdffa9d8c296b60c95d943e30812ea9b13d2"
+          },
+          "permissions": {
+            "n": 108,
+            "sha": "a786acd80e8b37b954c47b206f06809013dc9bf6ceac7f556373d3acf079aef1"
+          },
+          "agency_permission_overrides": {
+            "n": 0,
+            "sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "users": {
+            "n": 44,
+            "sha": "363536781520f33464850c4dbea235faad9b7d0a95afe86ef472f00d0854fec6"
+          },
+          "document_types": {
+            "n": 15,
+            "sha": "50a787102e5ec00f0ef78dab6ff68627399d859f5f404bb977cf84bc36e5e9f3"
+          },
+          "employment_contracts": {
+            "n": 10,
+            "sha": "5c50ccfc7b0ad8a7a36581a000b1cfa9a6d8be2f315a47179f0ce3ba45918eea"
+          },
+          "candidate_workflow_assignments": {
+            "n": 24,
+            "sha": "59a50acb8403609a7686a7de401baaec1ce783ac84838d7e68ae7dd037153e02"
+          },
+          "employee_workflow_assignments": {
+            "n": 6,
+            "sha": "2391ea1c6c0885d46ae249f06fb87b3118ab90ec40a456003572bb3653512892"
+          }
+        },
+        "schema": {
+          "sha": "9c0d029b1bf8dcc32129c65d8154edb4c625c1baec94915b7898052ee8b0d419",
+          "n": 3227
+        }
+      },
+      "audit": {
+        "max": "13",
+        "n": 13,
+        "sha": "64a469e09d927001e99be9c97cca4c364ea13159144848af814af80cba5b8617"
+      }
+    },
+    "after": {
+      "tables": {
+        "tenants": {
+          "n": 6,
+          "sha": "c5b67ad42077085f210cf24b6b618664ef5f621338c8c40fd3917f185d015752"
+        },
+        "agencies": {
+          "n": 12,
+          "sha": "1c712e1f44d94e41cab7a4c921308ad4c2f745fac313361339c2c43ddc08aec5"
+        },
+        "employees": {
+          "n": 111,
+          "sha": "d6a2601dbc09959783755ef958c353b97d230835f6e257e686950113646e44ad"
+        },
+        "applicants": {
+          "n": 165,
+          "sha": "6ac4e4e43bd13ff73b622acf6ec351518926bef204325061ce19f3abc027beb9"
+        },
+        "documents": {
+          "n": 979,
+          "sha": "6966184e4cbcc715cfe76528f3af42f5af915a69cdecc32785022fcb67d1b702"
+        },
+        "financial_records": {
+          "n": 106,
+          "sha": "f2aa797ddd9cf6a770fe70d086a0f10876d66f6abdeeecbef4cce234c9f7ec3b"
+        },
+        "attendance_records": {
+          "n": 4926,
+          "sha": "1e6bf75e07fbcc33c4589723e1471ede7b70f966cc27768f8fb18d31d2d28472"
+        },
+        "compliance_alerts": {
+          "n": 22,
+          "sha": "52899335c8a944b516d7c4d2215708aabea5f51fb01d8883a3e997d275585ad2"
+        },
+        "vehicles": {
+          "n": 3,
+          "sha": "957e8c6c558ae80ffb513bf3a2515e992db2b171806464f1a4fc524e47a76126"
+        },
+        "maintenance_records": {
+          "n": 3,
+          "sha": "1c1393d28f9576c1bfd3b5085565b392065b53e31277879d14ada7c7ead0fbad"
+        },
+        "reports": {
+          "n": 19,
+          "sha": "d6e160ee608c6dfee4b3f88b3c38b377fb95e10b089467d18a573e326f37cbe5"
+        },
+        "report_columns": {
+          "n": 70,
+          "sha": "eb73197319c81fab0e71e29a0eb8eb13e31c87d054793a2aae109b68b6a6a911"
+        },
+        "report_filters": {
+          "n": 13,
+          "sha": "3f5094e66f31db97f6f8ce001b19af392a1404c857898164d03c2a38188c27dc"
+        },
+        "report_sorting": {
+          "n": 5,
+          "sha": "d079451a9962b226340fa75465e2c0a4c508d2b6839d5e47a38820b5c1707c93"
+        },
+        "report_shares": {
+          "n": 4,
+          "sha": "33fac95b985f0ec2e89ac4f72bf38a67abb6f2171129a63548e9fc29944f0be6"
+        },
+        "employee_agency_access": {
+          "n": 7,
+          "sha": "757fe3cd13ac1f0ccc9728e983d4c1a5e0f5a027daf75cc3f4dabd9bbb4fe4d9"
+        },
+        "tenant_memberships": {
+          "n": 51,
+          "sha": "242dadaf0f2feb4a51b62049e779e139fc5d57941d8904e9b7028a1c8c026e21"
+        },
+        "membership_roles": {
+          "n": 9,
+          "sha": "24e172a305f55b3d296695fb666cca072f2797918a06a191e23e99fef2e4a828"
+        },
+        "platform_admins": {
+          "n": 9,
+          "sha": "773b6c03df35af59892762a7ba4542f1ddf22f8e392c0d566f6eb8bc25840e03"
+        },
+        "roles": {
+          "n": 10,
+          "sha": "80dddc07fb22809a3cb10ff1005d0f40f923068c9f4fa1f7a907d06e7e74dc2d"
+        },
+        "role_permissions": {
+          "n": 270,
+          "sha": "291c6876aae88abc1954172d3a54bdffa9d8c296b60c95d943e30812ea9b13d2"
+        },
+        "permissions": {
+          "n": 108,
+          "sha": "a786acd80e8b37b954c47b206f06809013dc9bf6ceac7f556373d3acf079aef1"
+        },
+        "agency_permission_overrides": {
+          "n": 0,
+          "sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "users": {
+          "n": 44,
+          "sha": "363536781520f33464850c4dbea235faad9b7d0a95afe86ef472f00d0854fec6"
+        },
+        "document_types": {
+          "n": 15,
+          "sha": "50a787102e5ec00f0ef78dab6ff68627399d859f5f404bb977cf84bc36e5e9f3"
+        },
+        "employment_contracts": {
+          "n": 10,
+          "sha": "5c50ccfc7b0ad8a7a36581a000b1cfa9a6d8be2f315a47179f0ce3ba45918eea"
+        },
+        "candidate_workflow_assignments": {
+          "n": 24,
+          "sha": "59a50acb8403609a7686a7de401baaec1ce783ac84838d7e68ae7dd037153e02"
+        },
+        "employee_workflow_assignments": {
+          "n": 6,
+          "sha": "2391ea1c6c0885d46ae249f06fb87b3118ab90ec40a456003572bb3653512892"
+        }
+      },
+      "schema": {
+        "sha": "9c0d029b1bf8dcc32129c65d8154edb4c625c1baec94915b7898052ee8b0d419",
+        "n": 3227
+      }
+    }
+  },
+  "fixture": {
+    "build": {
+      "ms": 586
+    },
+    "background": [
+      {
+        "id": "c7fac194-87d1-4753-83e9-aab2d0eabe8a",
+        "currency": "EUR",
+        "a": "0.00",
+        "b": "0.00",
+        "c": null,
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "c2ee3bf6-2bad-438e-8487-d383482c3537",
+        "currency": "EUR",
+        "a": "0.00",
+        "b": "0.00",
+        "c": null,
+        "stored": "e0a0dc67-ceed-4921-8a90-db71ef31c425",
+        "owner": "e0a0dc67-ceed-4921-8a90-db71ef31c425",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "8385caf4-bcad-4f9d-989e-ad3a54ea61a9",
+        "currency": "EUR",
+        "a": "12.34",
+        "b": "0.00",
+        "c": null,
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "a3133613-4173-48c6-baec-5c18bbf16579",
+        "currency": "EUR",
+        "a": "12.34",
+        "b": "0.00",
+        "c": null,
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "ca39bb90-7df5-4bd7-bea0-d11a823f166d",
+        "currency": "EUR",
+        "a": "12.34",
+        "b": "0.00",
+        "c": null,
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "ab1ee94f-e75f-4c1c-afca-a49f4597e88b",
+        "currency": "EUR",
+        "a": "5.00",
+        "b": "0.00",
+        "c": null,
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "421b61e4-5996-4c4b-93de-63b0a3620e09",
+        "currency": "EUR",
+        "a": "5.00",
+        "b": "0.00",
+        "c": null,
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "c3d6d909-d478-4b7c-a838-5ceeba412b4c",
+        "currency": "EUR",
+        "a": "33.33",
+        "b": "0.00",
+        "c": null,
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "b5a81b13-42ba-4fad-a5e0-b1e96a2f638d",
+        "currency": "EUR",
+        "a": "33.33",
+        "b": "0.00",
+        "c": null,
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "f0b82f4a-f857-4d24-9acd-ebd6ddaec4de",
+        "currency": "EUR",
+        "a": "33.33",
+        "b": "0.00",
+        "c": null,
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "fea82b61-463e-4314-955b-c5624cd1f12d",
+        "currency": "EUR",
+        "a": "10.00",
+        "b": "0.00",
+        "c": null,
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "0ef52b45-82a4-4bc1-8551-024f5f3c0839",
+        "currency": "EUR",
+        "a": "10.00",
+        "b": "0.00",
+        "c": null,
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "5df79298-d5d5-4a1f-8aac-9b25d5fa6459",
+        "currency": "EUR",
+        "a": "33.33",
+        "b": "0.00",
+        "c": null,
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "fea76137-0719-4544-98a1-d5867b4de3f8",
+        "currency": "EUR",
+        "a": "33.33",
+        "b": "0.00",
+        "c": null,
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "0cd52aeb-4855-47ac-9c0c-28555ee1425c",
+        "currency": "EUR",
+        "a": "33.33",
+        "b": "0.00",
+        "c": null,
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "01d95ce1-e05b-43f0-8d96-0322e21009bd",
+        "currency": "EUR",
+        "a": "33.33",
+        "b": "0.00",
+        "c": null,
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "cf359276-0468-481c-a307-6f9d8c2be396",
+        "currency": "EUR",
+        "a": "33.33",
+        "b": "0.00",
+        "c": null,
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "8fcc95e9-5807-433a-942b-d6ff55896c7f",
+        "currency": "EUR",
+        "a": "40.00",
+        "b": "0.00",
+        "c": "5.00",
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "6b0e36c1-e812-47e4-b49d-fc9b80c672b3",
+        "currency": "EUR",
+        "a": "40.00",
+        "b": "0.00",
+        "c": null,
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "a013a13c-492e-4abb-b84d-e31f94511efc",
+        "currency": "EUR",
+        "a": "40.00",
+        "b": "0.00",
+        "c": null,
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "647d85bc-dcec-4523-a749-85ef7fa937fb",
+        "currency": "EUR",
+        "a": "40.00",
+        "b": "0.00",
+        "c": null,
+        "stored": "e0a0dc67-ceed-4921-8a90-db71ef31c425",
+        "owner": "e0a0dc67-ceed-4921-8a90-db71ef31c425",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "f9b61658-b2c2-43dd-9ddc-8fe4d0a81234",
+        "currency": "EUR",
+        "a": "40.00",
+        "b": "0.00",
+        "c": null,
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "f90ae7c1-86ea-438d-9690-316d94f18919",
+        "currency": "EUR",
+        "a": "7.00",
+        "b": "0.00",
+        "c": null,
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "1bb12146-2245-45a5-8274-3de703f86172",
+        "currency": "EUR",
+        "a": "7.00",
+        "b": "0.00",
+        "c": null,
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "adc3f937-aad8-4b52-8d3d-4766c6ea4823",
+        "currency": "EUR",
+        "a": "7.00",
+        "b": "0.00",
+        "c": null,
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "f659ca84-1e6e-42a5-838e-36fb482a8f52",
+        "currency": "EUR",
+        "a": "15.50",
+        "b": "0.00",
+        "c": null,
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "68127b97-7fc7-487d-b376-abbb761bb272",
+        "currency": "EUR",
+        "a": "15.50",
+        "b": "0.00",
+        "c": null,
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "ea1c9ae8-65b1-48f8-9e38-7dd99bc5aacf",
+        "currency": "EUR",
+        "a": "3.03",
+        "b": "0.00",
+        "c": null,
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "df3e6e37-61ac-4fd2-86e3-8d9fda619d95",
+        "currency": "EUR",
+        "a": "3.03",
+        "b": "0.00",
+        "c": null,
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "2516c7c1-a480-4e31-8916-83423c449db8",
+        "currency": "EUR",
+        "a": "10.00",
+        "b": "0.00",
+        "c": null,
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "a36b1e19-2949-4c64-930f-f62fa7feb159",
+        "currency": "EUR",
+        "a": "10.00",
+        "b": "0.00",
+        "c": null,
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "376fe569-e5d3-4911-85c0-7070446eca7e",
+        "currency": "EUR",
+        "a": "100.00",
+        "b": "0.00",
+        "c": null,
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "8c13d2bf-af64-4f2c-be0e-574012fe5250",
+        "currency": "EUR",
+        "a": "100.00",
+        "b": "0.00",
+        "c": "10.00",
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "99d7f6c9-6864-439f-8c45-02c673303b02",
+        "currency": "EUR",
+        "a": "100.00",
+        "b": "0.00",
+        "c": null,
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "0f53129c-aae0-47cd-b347-ee6e8a547d38",
+        "currency": "EUR",
+        "a": "100.00",
+        "b": "0.00",
+        "c": "99.99",
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      },
+      {
+        "id": "f7fd9078-b2f9-4df8-b2e1-19dad0a8f061",
+        "currency": "EUR",
+        "a": "50.00",
+        "b": "0.00",
+        "c": null,
+        "stored": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "owner": "edf47ec7-b22a-4cc5-81a3-54a8c64c8b54",
+        "cls": "MATCHING"
+      }
+    ]
+  }
+}

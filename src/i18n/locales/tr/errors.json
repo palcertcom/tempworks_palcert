@@ -20,7 +20,9 @@
     "forbidden": "Bu işlemi gerçekleştirme izniniz yok.",
     "unauthorized": "Devam etmek için lütfen oturum açın.",
     "UNPROCESSABLE": "The request could not be processed.",
-    "FILE_REQUIRED": "No file uploaded."
+    "FILE_REQUIRED": "No file uploaded.",
+    "REFERENCED_RECORDS": "Bu değişiklik ilişkili kayıtlarla çakışıyor: başka kayıtlar hâlâ bu kayda bağlı veya başvurduğu kayıt artık mevcut değil. Hiçbir şey değiştirilmedi.",
+    "DESTRUCTIVE_OPERATIONS_FROZEN": "Kalıcı silme ve veritabanı temizliği sistem yöneticisi tarafından geçici olarak devre dışı bırakıldı."
   },
   "auth": {
     "INVALID_CREDENTIALS": "Geçersiz e-posta veya şifre.",
@@ -45,7 +47,19 @@
     "PASSWORD_NEEDS_LOWERCASE": "Password must contain at least one lowercase letter.",
     "PASSWORD_NEEDS_DIGIT": "Password must contain at least one digit.",
     "PASSWORD_NEEDS_SPECIAL": "Password must contain at least one special character.",
-    "USER_NOT_FOUND": "User not found."
+    "USER_NOT_FOUND": "User not found.",
+    "PRINCIPAL_REQUIRED": "Devam etmek için lütfen oturum açın.",
+    "PLATFORM_ADMIN_REQUIRED": "Bu işlem platform yöneticisi yetkisi gerektirir.",
+    "TENANT_ACCESS_REVOKED": "Bu kuruluşa erişiminiz artık geçerli değil. Lütfen tekrar oturum açın.",
+    "CAPABILITY_REVOKED": "Artık bu işlemi gerçekleştirme yetkiniz yok.",
+    "SESSION_CHANGED": "Oturumunuz değişti (başka bir pencerede giriş, çıkış veya kiracı değişikliği). İstek yeniden gönderilmedi; lütfen sayfayı yenileyip tekrar deneyin.",
+    "DB_UNAVAILABLE": "Hizmet geçici olarak kullanılamıyor. Lütfen kısa süre sonra tekrar deneyin.",
+    "INVALID_TOKEN": "Oturum açma bilginiz artık geçerli değil. Lütfen tekrar giriş yapın.",
+    "PASSWORD_CHANGE_CONFLICT": "Parola başka bir istek tarafından değiştirildi. Lütfen tekrar giriş yapın.",
+    "PLATFORM_AUTHORITY_REVOKED": "Platform yöneticisi yetkiniz değişti. Bu işleme artık izin verilmiyor.",
+    "SESSION_ENDED": "Oturumunuz sona erdi. Lütfen tekrar giriş yapın.",
+    "TENANT_MEMBERSHIP_REQUIRED": "Bu kuruluşta artık etkin bir üyeliğiniz yok.",
+    "TWO_FACTOR_RESEND_LIMIT": "Çok fazla doğrulama kodu istendi. Lütfen bekleyip tekrar giriş yapın."
   },
   "validation": {
     "required": "Bu alan zorunludur.",
@@ -101,7 +115,13 @@
     "SYSTEM_ADMIN_ONLY_DELETE": "Only System Admins can delete System Admin users.",
     "PROFILE_LOCKED_EDIT": "This user has been approved by Tempworks. Ask a System Administrator to enable edits for this user.",
     "PROFILE_LOCKED_DELETE": "This user has been approved by Tempworks. Ask a System Administrator to enable deletion for this user.",
-    "PERMISSION_OVERRIDE_NOT_FOUND": "Permission override not found."
+    "PERMISSION_OVERRIDE_NOT_FOUND": "Permission override not found.",
+    "AGENCY_REQUIRED": "Yeni kullanıcının ait olduğu ajansı seçin.",
+    "IMPORT_ROW_FAILED": "Bu satır içe aktarılamadı.",
+    "ROLE_INVALID": "Geçerli bir rol gereklidir.",
+    "TARGET_TENANT_REQUIRED": "Yeni kullanıcının ajansını (ve dolayısıyla şirketini) seçin.",
+    "TARGET_TENANT_UNRESOLVED": "Yeni kullanıcının şirketi belirlenemedi veya etkin değil.",
+    "TENANT_CONFLICT": "Şirket, seçilen ajansla eşleşmiyor."
   },
   "applicant": {
     "NOT_FOUND": "Applicant not found.",
@@ -122,7 +142,25 @@
     "DELETE_REQUEST_PENDING": "A delete request for this candidate is already pending review.",
     "DELETE_REQUEST_NOT_FOUND": "Delete request not found.",
     "DELETE_REQUEST_REVIEWED": "This request has already been reviewed.",
-    "JOB_AD_TENANT_MISMATCH": "Bu iş ilanı başka bir kiracıya ait."
+    "JOB_AD_TENANT_MISMATCH": "Bu iş ilanı başka bir kiracıya ait.",
+    "BULK_DELETE_NOT_PERMITTED": "Bu adayları silme yetkiniz yok.",
+    "CONVERT_MISSING_EMERGENCY_CONTACT": "Bu adayı çalışana dönüştürmek için bir acil durum kişisi (ad ve telefon numarası) gereklidir. Hiçbir şey değiştirilmedi.",
+    "CONVERT_MISSING_NATIONALITY": "Bu adayı çalışana dönüştürmek için uyruk gereklidir. Aday profiline ekleyip tekrar deneyin. Hiçbir şey değiştirilmedi.",
+    "CONVERT_MISSING_DATE_OF_BIRTH": "Bu adayı çalışana dönüştürmek için doğum tarihi gereklidir. Aday profiline ekleyip tekrar deneyin. Hiçbir şey değiştirilmedi.",
+    "ALREADY_CONVERTED": "Bu aday zaten dönüştürüldü veya artık mevcut değil.",
+    "CONVERT_INVALID_DATE_OF_BIRTH": "Doğum tarihi geçerli bir geçmiş tarih değil. Çalışana dönüştürmeden önce düzeltin.",
+    "CONVERT_TENANT_CONFLICT": "Bu kayıt birden fazla şirketle ilişkili. Dönüştürme reddedildi; bir platform yöneticisinden incelemesini isteyin.",
+    "CONVERT_TENANT_UNRESOLVED": "Bu kaydın şirketi belirlenemedi. Dönüştürme reddedildi.",
+    "CONVERT_STATE_CHANGED": "Dönüştürme sırasında aday değiştirildi. Yeniden yükleyip tekrar deneyin.",
+    "CONVERT_INVALID_AGENCY": "Adayın ajansı bu şirkete ait değil. Dönüştürme reddedildi.",
+    "CONVERT_FOREIGN_RECORDS": "Bu adaya bağlı bazı kayıtlar başka bir şirkete ait. Dönüştürme reddedildi; bir platform yöneticisinden incelemesini isteyin.",
+    "BULK_ASSIGN_AGENCY_REQUIRED": "Toplu atama için bir ajans seçin.",
+    "CONVERT_MISSING_ADDRESS": "Adayın çalışana dönüştürülmeden önce bir adresi olmalıdır.",
+    "OWNER_NOT_FOUND": "Aday bulunamadı.",
+    "PUBLIC_SUBMIT_AGENCY_NOT_FOUND": "Bu başvuru bağlantısı artık geçerli değil.",
+    "PUBLIC_SUBMIT_NO_TENANT": "Bu başvuru bağlantısı doğru ayarlanmamış. Lütfen ajansla iletişime geçin.",
+    "PUBLIC_SUBMIT_TENANT_MISMATCH": "Bu başvuru bağlantısı doğru ayarlanmamış. Lütfen ajansla iletişime geçin.",
+    "DELETE_REQUEST_SELF_REVIEW": "Kendi gönderdiğiniz bir silme talebini inceleyemezsiniz."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -135,7 +173,34 @@
     "FILE_TOO_LARGE": "File is too large.",
     "UNSUPPORTED_TYPE": "Unsupported file type.",
     "EXPIRED": "Document has expired.",
-    "REJECTION_REASON_REQUIRED": "A rejection reason is required."
+    "REJECTION_REASON_REQUIRED": "A rejection reason is required.",
+    "FIELD_NOT_EDITABLE": "Bu alanlar burada değiştirilemez: {{fields}}.",
+    "FILE_UNAVAILABLE": "Belge dosyası kullanılamıyor.",
+    "STATE_CHANGED": "Belge bu arada değiştirildi. Yeniden yükleyip tekrar deneyin.",
+    "NOT_DELETED": "Yalnızca silinmiş bir belge geri yüklenebilir veya kalıcı olarak silinebilir.",
+    "ENTITY_NOT_FOUND": "Bu belgenin ait olduğu kayıt bulunamadı.",
+    "ENTITY_TYPE_INVALID": "Bu kayıt türü belge içeremez.",
+    "ACTION_NOT_PERMITTED": "Bu belge işlemini gerçekleştirme yetkiniz yok.",
+    "BULK_TOO_MANY_FILES": "Tek bir arşivde en fazla {{max}} belge indirilebilir.",
+    "BULK_BUSY": "Başka bir arşiv hazırlanıyor. Lütfen birazdan tekrar deneyin.",
+    "BULK_TOO_LARGE": "Seçilen belgeler tek bir arşiv için çok büyük. Daha az belge seçin.",
+    "BULK_FILE_TOO_LARGE": "Seçilen bir belge arşive eklenemeyecek kadar büyük. Ayrı olarak indirin.",
+    "BULK_CANCELLED": "Arşiv indirme işlemi iptal edildi.",
+    "BULK_TIMEOUT": "Arşivin hazırlanması çok uzun sürdü. Daha az belge seçin.",
+    "PUBLIC_UPLOAD_NOT_AUTHORIZED": "Bu yükleme başvuru için yetkili değil. Lütfen başvuruyu yeniden gönderin.",
+    "PUBLIC_UPLOAD_LIMIT": "Bu başvuru için yükleme sınırına ulaşıldı.",
+    "CONTENT_TYPE_MISMATCH": "Dosya içeriği kabul edilen bir dosya türüyle eşleşmiyor.",
+    "PUBLIC_PHOTO_ALREADY_SET": "Başvuru fotoğrafı zaten yüklendi.",
+    "SEARCH_TOO_BROAD": "Arama çok fazla kişiyle eşleşiyor. Lütfen adın daha fazlasını girin.",
+    "REVERT_NOT_ALLOWED": "Yalnızca arşivlenmemiş, onaylanmış veya reddedilmiş bir belge beklemeye geri alınabilir.",
+    "REVERT_REASON_REQUIRED": "Bir belgeyi beklemeye geri almak için gerekçe gereklidir.",
+    "FILTER_TOO_BROAD": "Bu filtreyle eşleşen çok fazla aday var. Lütfen kiracı seçimini daraltın.",
+    "RESTORE_SUPERSEDED": "Bu yenileme zincirindeki başka bir belge etkin. Önce onu arşivleyin, ardından bu belgeyi geri yükleyin.",
+    "MUTE_REASON_REQUIRED": "Bu belgenin bildirimlerini sessize almak için bir neden girin (en fazla 500 karakter).",
+    "MUTE_NOT_ACTIVE": "Yalnızca etkin bir belge sessize alınabilir. Arşivlenmiş ve silinmiş belgeler hatırlatma göndermez.",
+    "FILE_MISSING": "Bu belgenin dosyası yok.",
+    "RENEWAL_FILE_REQUIRED": "Yenileme için yeni bir belge dosyası gerekli.",
+    "USER_REQUIRED": "Bu işlem için oturum açmış bir kullanıcı gerekir."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",
@@ -159,17 +224,262 @@
     "APPROVAL_NOT_REQUIRED": "This stage does not require approval.",
     "APPROVAL_PENDING": "Stage \"{{stageName}}\" is awaiting approval. {{approved}} of {{required}} required approver(s) have approved.",
     "RESPONSIBLE_ONLY": "Only the responsible users assigned to \"{{stageName}}\" may advance the candidate.",
-    "NOT_AN_APPROVER": "You are not an approver for \"{{stageName}}\". Only assigned approvers may approve this stage."
+    "NOT_AN_APPROVER": "You are not an approver for \"{{stageName}}\". Only assigned approvers may approve this stage.",
+    "GLOBAL_TEMPLATE_READ_ONLY": "Genel iş akışı şablonlarını yalnızca platform yöneticisi değiştirebilir.",
+    "USER_NOT_TENANT_MEMBER": "Atanan her kullanıcı iş akışının kuruluşunun aktif üyesi olmalıdır.",
+    "TENANT_MISMATCH": "Aday ve iş akışı farklı kuruluşlara ait.",
+    "ASSIGNMENT_NOT_ACTIVE": "Yalnızca aktif bir iş akışı ataması ilerletilebilir.",
+    "STAGE_INACTIVE": "Seçilen aşama etkin değil.",
+    "INVALID_PROGRESS_STATUS": "Aşama durumu geçersiz.",
+    "ASSIGNMENT_HAS_OPEN_STAGE": "Aday bu iş akışının başka bir aşamasında zaten bulunuyor.",
+    "PROGRESS_NOT_OPEN": "Bu aşama aday için zaten kapatıldı.",
+    "APPROVER_NOT_TENANT_MEMBER": "Bu aşamayı yalnızca adayın kuruluşunun bir üyesi onaylayabilir.",
+    "ASSIGNMENT_HAS_UNMIGRATABLE_NOTES": "Bu iş akışı atamasında yazarı olmayan geçmiş aşama notları var. Bunlar kaybolmadan kaldırılamaz.",
+    "STAGE_HAS_NO_ELIGIBLE_APPROVERS": "\"{{stageName}}\" aşaması onay gerektiriyor ancak uygun bir onaylayıcısı yok. Bir onaylayıcı atanana kadar tamamlanamaz.",
+    "REQUIRED_DOCUMENTS_MISSING": "\"{{stageName}}\" aşaması tamamlanamıyor: {{count}} zorunlu belge doğrulanmadı ({{documents}}).",
+    "STAGE_SKIP_NOT_ALLOWED": "Aşamalar atlanamaz: önce \"{{stageName}}\" tamamlanmalıdır.",
+    "STAGE_NOT_OPEN": "Aday artık bu aşamada değil. Panoyu yenileyip tekrar deneyin.",
+    "ASSIGNMENT_ATTRIBUTION_CONFLICT": "Bu iş akışı ataması birden fazla şirketle ilişkili ve değiştirilemez.",
+    "ASSIGNMENT_HAS_CONFLICTING_NOTES": "Bu atamanın birden fazla şirketle ilişkili notları var. İncelenene kadar kaldırılamaz.",
+    "REQUIRED_DOCUMENTS_CONFIG_INVALID": "Bu aşama için zorunlu belge yapılandırması geçersiz. Bir yönetici düzeltene kadar aşama tamamlanamaz.",
+    "VISA_ENTITY_TYPE_INVALID": "Vize süreçleri yalnızca bir çalışana veya adaya bağlanabilir.",
+    "PERSON_MISSING": "Bu iş akışı kaydı artık mevcut olmayan bir kişiye ait. Geçmiş kayıt olarak saklanır ve değiştirilemez."
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",
-    "EMAIL_EXISTS": "An employee with email {{email}} already exists."
+    "EMAIL_EXISTS": "An employee with email {{email}} already exists.",
+    "STATUS_INVALID": "Seçilen çalışan durumu geçerli değil.",
+    "DATE_INVALID": "Tarih filtresi geçerli değil. YYYY-AA-GG biçiminde bir tarih kullanın.",
+    "JOB_CATEGORY_INVALID": "Bilinmeyen iş kategorisi.",
+    "PERMANENT_DELETE_PROTECTED_HISTORY": "Geçmiş kayıtlar bulunduğu için bu çalışan kalıcı olarak silinemez (devam: {{attendance}}, sözleşmeler: {{contracts}}, mali: {{financial}}). Bunun yerine çalışanı arşivleyin veya geri dönüşüm kutusuna taşıyın."
   },
   "agency": {
-    "NOT_FOUND": "Agency not found."
+    "NOT_FOUND": "Agency not found.",
+    "BULK_ASSIGN_TENANT_FORBIDDEN": "Kayıtları başka bir kuruluşun ajansına atayamazsınız.",
+    "BULK_ASSIGN_TENANT_MISSING": "Seçilen ajans herhangi bir kuruluşa ait değil.",
+    "CROSS_TENANT": "Bu ajans başka bir kuruluşa ait."
   },
   "job_ad": {
     "NOT_FOUND": "Bu iş ilanı artık mevcut değil.",
     "NOT_OPEN": "Bu iş ilanı başvurulara kapalı."
+  },
+  "contract": {
+    "DOCUMENT_NOT_LINKABLE": "Seçilen belge bu çalışana ait değil.",
+    "TERMINATION_TYPE_REQUIRED": "Fesih belgesi için bir belge türü seçin — yapılandırılmış bir fesih türü yok.",
+    "TERMINATION_TYPE_INVALID": "Fesih belgesi türü, sözleşme türü olmayan etkin bir tür olmalıdır.",
+    "END_BEFORE_START": "Bitiş tarihi sözleşme başlangıç tarihinden önce olamaz.",
+    "TERMINATION_ALREADY_RECORDED": "Bu sözleşme için zaten bir fesih belgesi kayıtlı.",
+    "DOCUMENT_IS_TERMINATION": "Fesih belgesi sözleşme belgesi olarak bağlanamaz.",
+    "TERMINATION_DOCUMENT_CONFLICT": "Sözleşme belgesi ile fesih belgesi farklı belgeler olmalıdır."
+  },
+  "compliance": {
+    "ALERT_NOT_FOUND": "Uyumluluk uyarısı bulunamadı."
+  },
+  "file": {
+    "NOT_FOUND": "Dosya bulunamadı."
+  },
+  "tenant": {
+    "MUTATION_TENANT_REQUIRED": "Kayıt oluşturmadan önce bir kiracı seçin.",
+    "SELECTION_NOT_AUTHORIZED": "Seçilen kiracı, yetkili olduğunuz kiracıların dışında.",
+    "ASSOCIATION_REQUIRED": "Hesabınız herhangi bir kuruluşa bağlı değil. Bir yöneticiden sizi eklemesini isteyin.",
+    "AGGREGATE_NOT_SUPPORTED": "Bu görünüm birden fazla kiracıyı birleştiremez. Bir kiracı seçin.",
+    "DOMAIN_TAKEN": "Bu alan adı başka bir kuruluş tarafından zaten kullanılıyor.",
+    "HAS_ACTIVE_MEMBERS": "Bu kuruluşun hâlâ etkin üyeleri var.",
+    "LEVEL_TOO_LOW": "Yönetici seviyeniz bu işleme izin vermiyor.",
+    "MEMBERSHIP_NOT_FOUND": "Üyelik bulunamadı.",
+    "MISSING_ACTOR": "Devam etmek için lütfen giriş yapın.",
+    "NOT_A_MEMBER": "Bu kuruluşun üyesi değilsiniz.",
+    "NOT_FOUND": "Kuruluş bulunamadı.",
+    "NOT_PLATFORM_ADMIN": "Bunu yalnızca bir platform yöneticisi yapabilir.",
+    "NOT_PLATFORM_ADMIN_OR_TENANT_ADMIN": "Bunu yalnızca bir platform veya kuruluş yöneticisi yapabilir.",
+    "READ_ONLY": "Bu kuruluş salt okunur.",
+    "SELF_REVOKE_FORBIDDEN": "Kendi üyeliğinizi kaldıramazsınız.",
+    "SLUG_IMMUTABLE_BELOW_SUPER": "Kuruluş adresini yalnızca süper platform yöneticisi değiştirebilir.",
+    "SLUG_INVALID": "Kuruluş adresi yalnızca küçük harf, rakam ve kısa çizgi içerebilir.",
+    "SLUG_TAKEN": "Bu kuruluş adresi zaten alınmış.",
+    "SUPER_REVOKE_REQUIRES_SUPER": "Bir süper yöneticinin yetkisini yalnızca süper platform yöneticisi iptal edebilir.",
+    "LAST_ADMINISTRATOR": "Şirkette en az bir etkin Sistem Yöneticisi kalmalıdır.",
+    "ROLE_ASSIGNMENT_FORBIDDEN": "Bu rolü atama yetkiniz yok.",
+    "SELF_MODIFICATION_FORBIDDEN": "Kendi üyeliğinizi veya rolünüzü değiştiremezsiniz.",
+    "SUPER_ROLE_CHANGE_REQUIRES_SUPER": "Bu üyeyi yalnızca platform süper yöneticisi değiştirebilir."
+  },
+  "image": {
+    "NOT_FOUND": "Görsel kullanılamıyor."
+  },
+  "log": {
+    "NOT_FOUND": "Günlük kaydı bulunamadı."
+  },
+  "note": {
+    "NOT_FOUND": "Not bulunamadı.",
+    "OWNER_NOT_FOUND": "Profil bulunamadı.",
+    "ATTACHMENT_NOT_FOUND": "Ek bulunamadı.",
+    "ACTION_NOT_PERMITTED": "Bu profildeki notları değiştirme yetkiniz yok.",
+    "AUTHOR_OR_ADMIN_REQUIRED": "Bu notu yalnızca yazarı veya sahip kuruluşun yöneticisi değiştirebilir.",
+    "CHANGED": "Not başka biri tarafından değiştirildi. Yeniden yükleyip tekrar deneyin."
+  },
+  "attendance": {
+    "CALLER_REQUIRED": "Devam değişiklikleri için oturum açmış bir kullanıcı gerekir.",
+    "DATE_INVALID": "Tarih geçerli bir takvim tarihi değil (YYYY-AA-GG).",
+    "PERIOD_LOCKED": "{{month}}/{{year}} bordro dönemi kilitli.",
+    "PERIOD_ALREADY_LOCKED": "{{month}}/{{year}} bordro dönemi zaten kilitli.",
+    "LOCK_STATE_UNAVAILABLE": "Bordro kilit durumu doğrulanamadığı için değişiklik kaydedilmedi. Lütfen tekrar deneyin.",
+    "LOCK_TENANT_REQUIRED": "Bordro kilitlerini yönetmeden önce bir kuruluş seçin.",
+    "LOCK_OWNER_UNRESOLVED": "Çalışanın kuruluşu kesin olarak belirlenemediği için dönem kilitlenemiyor. Bir yöneticiye başvurun.",
+    "LOCK_NOT_FOUND": "Bordro kilidi bulunamadı.",
+    "EMPLOYEE_CHANGED": "Kaydetme sırasında çalışan değiştirildi. Sayfayı yenileyip tekrar deneyin.",
+    "EMPLOYEE_REQUIRED": "Bir çalışan gereklidir.",
+    "YEAR_INVALID": "Yıl geçersiz.",
+    "MONTH_INVALID": "Ay 1 ile 12 arasında olmalıdır.",
+    "HISTORICAL_RECORD_LOCK_UNVERIFIABLE": "Bu geçmiş devam kaydı herhangi bir çalışan veya kuruluşla doğrulanamadığı için değiştirilemez."
+  },
+  "company_profile": {
+    "INVALID_FIELD": "Şirket profilindeki bir alanın değeri geçersiz.",
+    "NOT_FOUND": "Şirket profili bulunamadı."
+  },
+  "notification": {
+    "PREFERENCE_INVALID": "Bildirim ayarları geçersiz bir değer içeriyor."
+  },
+  "report": {
+    "SOURCE_NOT_TENANT_SCOPED": "Bu veri kaynağı kiracınızla sınırlandırılamadığı için kullanılamıyor.",
+    "TENANT_REQUIRED": "Rapor çalıştırmadan önce bir kiracı seçin.",
+    "COLUMNS_EMPTY": "En az bir sütun seçin.",
+    "DATA_SOURCE_REQUIRED": "Bir veri kaynağı seçin.",
+    "NOT_FOUND": "Rapor bulunamadı.",
+    "SHARE_CROSS_TENANT": "Raporlar yalnızca kuruluşunuz içinde paylaşılabilir.",
+    "SHARE_USER_NOT_FOUND": "Kullanıcı bulunamadı.",
+    "SHARE_USER_REQUIRED": "Paylaşılacak bir kullanıcı seçin.",
+    "SOURCE_FORBIDDEN": "Bu veri kaynağına erişiminiz yok.",
+    "TENANT_CONTEXT_REQUIRED": "Bu raporu çalıştırmadan önce bir kuruluş seçin.",
+    "TENANT_SAFE_SOURCE_DISABLED": "Bu veri kaynağı raporlar için kullanılamıyor.",
+    "GROUPING_INVALID": "Gruplanmış veya özet bir raporda her sütun gruplanmış ya da toplanmış olmalıdır. \"{{column}}\" sütununu değiştirin.",
+    "SORT_NOT_GROUPED": "Gruplanmış veya özet bir rapor yalnızca gruplanmış ya da toplanmış bir sütuna göre sıralanabilir. \"{{column}}\" sıralamasını değiştirin.",
+    "AGGREGATION_INVALID": "\"{{column}}\" sütununda desteklenmeyen bir toplama işlevi var.",
+    "TENANT_SAFE_GROUPING_UNSUPPORTED": "Tutarları para birimine göre gruplandırın veya tek bir para birimi seçin. Para birimi alanı yoksa tutarlar için yalnızca COUNT kullanılabilir.",
+    "COLUMN_UNKNOWN": "\"{{column}}\" sütunu bu veri kaynağı için kullanılamaz. Rapordan kaldırın.",
+    "FILTER_FIELD_UNKNOWN": "\"{{field}}\" filtre alanı bu veri kaynağı için kullanılamaz. Filtreyi kaldırın veya değiştirin.",
+    "FILTER_OPERATOR_UNSUPPORTED": "\"{{field}}\" filtresi desteklenmeyen bir operatör kullanıyor. Filtreyi değiştirin.",
+    "FILTER_VALUE_INVALID": "\"{{field}}\" filtresinin değeri geçersiz. Filtreyi değiştirin."
+  },
+  "procurement": {
+    "OWNER_TYPE_INVALID": "Belge temini yalnızca bir aday veya çalışan için takip edilebilir.",
+    "OWNER_REQUIRED": "Adayı veya çalışanı seçin.",
+    "DOCUMENT_TYPE_NOT_FOUND": "Belge türü bulunamadı.",
+    "OWNER_TENANT_UNRESOLVED": "Bu kişi bir şirkete atanmamış, bu nedenle belge temini takip edilemez."
+  },
+  "settings": {
+    "REMINDER_DAYS_INVALID": "Hatırlatma aralıkları 1 ile 365 arasında, 1 ila 6 farklı tam gün sayısı olmalıdır."
+  },
+  "network": {
+    "OFFLINE": "Çevrimdışı görünüyorsunuz. Ağ bağlantınızı kontrol edip tekrar deneyin.",
+    "UNREACHABLE": "Sunucuya ulaşılamıyor. Lütfen biraz sonra tekrar deneyin veya sorun devam ederse destekle iletişime geçin."
+  },
+  "notifications": {
+    "DIGEST_SEND_ALL_RUNNING": "\"Herkese gönder\" özeti zaten çalışıyor. Lütfen bitmesini bekleyin."
+  },
+  "role": {
+    "INVALID": "Seçilen rol geçerli değil.",
+    "NOT_FOUND": "Rol bulunamadı."
+  },
+  "storage": {
+    "KEY_EXISTS": "Bu adla bir dosya zaten var. Lütfen yeniden yükleyin."
+  },
+  "platform_admin": {
+    "ACTOR_INACTIVE": "Hesabınız etkin değil.",
+    "ACTOR_NOT_PLATFORM_ADMIN": "Bunu yalnızca bir platform yöneticisi yapabilir.",
+    "ACTOR_NOT_SUPER": "Bunu yalnızca süper platform yöneticisi yapabilir.",
+    "HTTP_DISABLED": "Bu yönetim işlevi devre dışı.",
+    "INVALID_LEVEL": "Seçilen yönetici seviyesi geçerli değil.",
+    "MISSING_ACTOR": "Devam etmek için lütfen giriş yapın.",
+    "NOT_FOUND": "Platform yöneticisi bulunamadı.",
+    "REASON_REQUIRED": "Lütfen bir neden girin.",
+    "ROLE_CHANGE_BLOCKED": "Bir platform yöneticisinin rolü burada değiştirilemez.",
+    "SELF_REVOKE_FORBIDDEN": "Kendi yönetici erişiminizi iptal edemezsiniz.",
+    "TARGET_NOT_ACTIVE": "Seçilen kullanıcı etkin değil.",
+    "TARGET_NOT_SYSTEM_ADMIN": "Seçilen kullanıcının Sistem Yöneticisi rolüne sahip olması gerekir."
+  },
+  "document_type": {
+    "REQUIREMENT_REFERENCE_INVALID": "Zorunlu bir belge, mevcut olmayan veya silinmiş bir belge türüne başvuruyor. Belge türlerini yeniden seçin.",
+    "REQUIREMENT_TOO_MANY": "En fazla {{max}} zorunlu belge yapılandırılabilir.",
+    "REQUIREMENT_NAME_AMBIGUOUS": "\"{{name}}\" birden fazla belge türüyle eşleşiyor. Belge türünü listeden seçin.",
+    "REQUIREMENT_NAME_DELETED": "\"{{name}}\" silinmiş bir belge türüdür ve zorunlu tutulamaz.",
+    "REQUIREMENT_NAME_UNRESOLVED": "\"{{name}}\" bilinen bir belge türü değil. Belge türünü listeden seçin."
+  },
+  "note_reminder": {
+    "NOT_FOUND": "Hatırlatıcı bulunamadı.",
+    "TIME_INVALID": "Geçerli bir tarih ve saat girin.",
+    "TIME_NONEXISTENT": "Saatler ileri alındığı için bu saat o gün Europe/Bratislava saatinde yoktur. Başka bir saat seçin.",
+    "TIME_AMBIGUOUS": "Saatler geri alındığı için bu saat o gün Europe/Bratislava saatinde iki kez yaşanır. İlkini veya ikincisini seçin.",
+    "TIME_IN_PAST": "Hatırlatma zamanı gelecekte olmalıdır.",
+    "TIME_TOO_FAR": "Bir hatırlatıcı en fazla {{maxYears}} yıl sonrası için planlanabilir.",
+    "ASSIGNEE_INVALID": "Sorumlu kişi olarak aktif bir kullanıcı seçin.",
+    "ASSIGNEE_NOT_AUTHORIZED": "Seçilen kullanıcı bu notu göremediği için hatırlatıcı ona atanamaz.",
+    "TENANT_REQUIRED": "Hatırlatıcılar yalnızca bir kuruluşa ait profiller için kullanılabilir.",
+    "NOT_PERMITTED": "Bu hatırlatıcıyı değiştirme yetkiniz yok.",
+    "ALREADY_CLOSED": "Bu hatırlatıcı zaten tamamlandı veya iptal edildi.",
+    "CHANGED": "Hatırlatıcı başka biri tarafından değiştirildi. Yeniden yükleyip tekrar deneyin.",
+    "TOO_MANY": "Bu notta zaten en fazla {{max}} açık hatırlatıcı var.",
+    "NOTHING_TO_CHANGE": "Hiçbir şey değiştirilmedi.",
+    "REASON_TOO_LONG": "Neden en fazla {{max}} karakter olabilir."
+  },
+  "appointment": {
+    "NOT_FOUND": "Randevu bulunamadı.",
+    "OWNER_NOT_FOUND": "Kişi bulunamadı.",
+    "OWNER_TYPE_INVALID": "Kişi türü geçersiz.",
+    "OWNER_REQUIRED": "Bir kişi seçin.",
+    "TYPE_INVALID": "Bir randevu türü seçin.",
+    "NOT_PERMITTED": "Bu randevu işlemini yapma yetkiniz yok.",
+    "TIME_INVALID": "Geçerli bir tarih ve saat girin.",
+    "TIME_NONEXISTENT": "Saatler ileri alındığı için bu saat o gün Europe/Bratislava saatinde yoktur. Başka bir saat seçin.",
+    "TIME_AMBIGUOUS": "Saatler geri alındığı için bu saat o gün Europe/Bratislava saatinde iki kez yaşanır. İlkini veya ikincisini seçin.",
+    "TIME_IN_PAST": "Randevu gelecekte olmalıdır.",
+    "TIME_TOO_FAR": "Bir randevu en fazla {{maxYears}} yıl sonrası için planlanabilir.",
+    "REMINDER_TIME_INVALID": "Geçerli bir hatırlatma tarihi ve saati girin.",
+    "REMINDER_TIME_NONEXISTENT": "Saatler ileri alındığı için bu saat o gün Europe/Bratislava saatinde yoktur. Başka bir saat seçin.",
+    "REMINDER_TIME_AMBIGUOUS": "Saatler geri alındığı için bu saat o gün Europe/Bratislava saatinde iki kez yaşanır. İlkini veya ikincisini seçin.",
+    "REMINDER_IN_PAST": "Hatırlatma zamanı gelecekte olmalıdır.",
+    "REMINDER_AFTER_START": "Hatırlatma, randevu saatinde veya öncesinde olmalıdır.",
+    "RESPONSIBLE_INVALID": "Sorumlu kişi olarak aktif bir kullanıcı seçin.",
+    "RESPONSIBLE_NOT_AUTHORIZED": "Seçilen kullanıcı bu kişiyi göremediği için randevudan sorumlu olamaz.",
+    "TENANT_REQUIRED": "Randevular yalnızca bir kuruluş içinde kullanılabilir. Bir kuruluş seçip tekrar deneyin.",
+    "CHANGED": "Randevu başka biri tarafından değiştirildi. Yeniden yükleyip tekrar deneyin.",
+    "ALREADY_CLOSED": "Bu randevu zaten tamamlandı veya iptal edildi.",
+    "NOTHING_TO_CHANGE": "Hiçbir şey değiştirilmedi.",
+    "REASON_TOO_LONG": "Neden en fazla {{max}} karakter olabilir.",
+    "DUPLICATE": "Bu kişinin bu saatte bu türde zaten bir randevusu var.",
+    "IDEMPOTENCY_KEY_REUSED": "Bu istek zaten farklı bir randevu için kullanıldı. Formu kapatıp tekrar deneyin.",
+    "CONVERSION_TENANT_CONFLICT": "Bu adayın bir randevusu başka bir kuruluşa ait. Dönüştürme reddedildi ve hiçbir şey değiştirilmedi."
+  },
+  "finance": {
+    "PERIOD_LOCKED": "{{month}}/{{year}} bordro dönemi kilitli. Finansal değişiklik kaydedilmedi.",
+    "LOCK_STATE_UNAVAILABLE": "Bordro kilidi durumu doğrulanamadığı için finansal değişiklik kaydedilmedi. Kısa süre sonra tekrar deneyin.",
+    "EMPLOYEE_TENANT_CONFLICT": "Çalışanın kuruluş ataması tutarsız olduğu için finansal değişiklik reddedildi. Bir yöneticiyle iletişime geçin.",
+    "BULK_EMPLOYEES_NOT_FOUND": "Seçilen bazı çalışanlar seçili kuruluşta bulunamadı. Listeyi yenileyip yeniden seçin.",
+    "BULK_NOT_PERMITTED": "Toplu finansal işlem oluşturma yetkiniz yok.",
+    "BULK_TENANT_REQUIRED": "Toplu finansal işlemler yalnızca bir kuruluş içinde kullanılabilir. Bir kuruluş seçip tekrar deneyin.",
+    "BULK_TENANT_MISMATCH": "Seçilen kuruluş mevcut kuruluşunuzla eşleşmiyor.",
+    "BULK_EMPTY": "En az bir çalışan seçin.",
+    "BULK_TOO_LARGE": "Bir toplu işlem en fazla {{max}} çalışan içerebilir.",
+    "BULK_EMPLOYEE_INVALID": "Çalışan seçimi geçersiz bir giriş içeriyor.",
+    "BULK_DUPLICATE_EMPLOYEES": "Bir çalışan birden fazla kez seçildi.",
+    "BULK_AMOUNT_INVALID": "En fazla iki ondalık basamaklı, sıfırdan büyük bir tutar girin.",
+    "BULK_CURRENCY_UNSUPPORTED": "Bu para birimi desteklenmiyor.",
+    "BULK_DATE_INVALID": "Geçerli bir işlem tarihi girin.",
+    "BULK_TYPE_INVALID": "Etkin bir işlem türü seçin.",
+    "BULK_PREVIEW_STALE": "Önizlemeden sonra veriler değişti. Önizlemeyi yenileyip tekrar onaylayın.",
+    "BULK_PREVIEW_INVALID": "Bu onay, size verilen bir önizlemeyle eşleşmiyor. İşlemi yeniden önizleyin.",
+    "BULK_PREVIEW_EXPIRED": "Önizlemenin süresi doldu. İşlemi yeniden önizleyin.",
+    "BULK_BATCH_NOT_FOUND": "Toplu işlem bulunamadı.",
+    "IDEMPOTENCY_KEY_REUSED": "Bu onay farklı veriler için zaten kullanıldı. Önizlemeyi yenileyip tekrar onaylayın.",
+    "BULK_TENANT_INACTIVE": "Seçilen kuruluş aktif değil; finansal kayıt oluşturulamaz.",
+    "INVALID_DATE": "Bu finansal değişikliğin bir tarihi geçerli değil. Hiçbir şey kaydedilmedi.",
+    "DATE_REQUIRED": "Bu finansal değişiklik, bordro dönemini kontrol etmek için geçerli bir tarih gerektirir. Hiçbir şey kaydedilmedi.",
+    "RECORD_NOT_FOUND": "Finansal kayıt bulunamadı.",
+    "DEDUCTION_AMOUNT_INVALID": "Sıfırdan büyük, en fazla iki ondalıklı bir kesinti tutarı girin.",
+    "DEDUCTION_EXCEEDS_DISBURSED": "Kesintiler ödenen tutarı ({{disbursed}}) aşacak. Kalan: {{remaining}}.",
+    "PLATFORM_AUDIT_UNAVAILABLE": "Erişim kaydedilemedi, bu nedenle finansal veri döndürülmedi. Daha sonra tekrar deneyin."
+  },
+  "recycle_bin": {
+    "ORIGINAL_RECORD_FORBIDDEN": "Bu tür bir kaydı geri yükleme izniniz yok.",
+    "CLEANUP_PROTECTED_HISTORY": "Geçmiş devam, sözleşme veya mali kayıtları olan çalışanlar silineceği için veritabanı temizliği reddedildi. Hiçbir şey silinmedi."
   }
 }

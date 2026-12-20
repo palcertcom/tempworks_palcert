@@ -1,6 +1,10 @@
 /**
  * Phase 2.26 — workflow pilot isolation harness.
  *
+ *   Phase 1.3 REV-043: updated to the approved tenant-authorization semantics —
+ *   setup (fixture), case 10 (BD-05/BD-01), case 11 (obsolete source patterns replaced).
+ *   Each change is commented `Phase 1.3 REV-043` at the case.
+ *
  *   1. getStages: BOTH tenants see the same global catalog rows
  *   2. getOverview: tenant A counts exclude tenant B EmployeeStages
  *   3. getOverview: tenant B counts exclude tenant A EmployeeStages
@@ -28,6 +32,7 @@ import { FeatureFlagsService } from '../../../src/saas/feature-flags/feature-fla
 import { TenantAuditLogService } from '../../../src/saas/audit/tenant-audit-log.service';
 import { WorkflowService } from '../../../src/workflow/workflow.service';
 import { TenantContext, withRequestContext, newRequestId } from '../../../src/saas/context/als';
+import { asWorkflowPrincipal, tenantPrincipal, platformPrincipal, setupLegacyWorkflowFixture } from './lib/workflow-harness';
 
 autoLoadEnv(__filename);
 
@@ -63,13 +68,11 @@ async function main(): Promise<void> {
     console.error(`[workflow-isolation] refusing on classification=${env.classification}`);
     process.exit(3);
   }
-  const c = new Client({ connectionString: url, ssl: /127\.0\.0\.1|localhost/.test(url) ? false : { rejectUnauthorized: false } });
-  await c.connect();
-  const ts = await c.query<{ id: string }>(
-    `SELECT t.id FROM tenants t WHERE EXISTS (SELECT 1 FROM employees e WHERE e."tenantId" = t.id::text) ORDER BY t.name`);
-  const tA = ts.rows[0]?.id; const tB = ts.rows[1]?.id;
-  await c.end();
-  if (!tA || !tB) { console.error('need two tenants with employees'); process.exit(3); }
+  // Phase 1.3 REV-043 (fixture error): apply the fixture extensions whose ids
+  // this harness hard-codes (employees eeeeeeea/eeeeeeeb, stage st01, permits
+  // wp001/wp101, visas vs001/vs101) and use THEIR tenants A/B (was: the first
+  // two tenants by name, unrelated tenants on a seeded database).
+  const { tA, tB } = await setupLegacyWorkflowFixture(url);
 
   const out: CaseResult[] = [];
 
@@ -265,36 +268,82 @@ async function main(): Promise<void> {
     } finally { await prisma.$disconnect(); }
   });
 
-  // 10 — pilot OFF: legacy returns the union
+  // 10 — pilot OFF
+  // Phase 1.3 REV-043 (BD-05, BD-01): was "pilot OFF (no principal) ⇒ legacy
+  // aggregates include both tenants (totalEmployees=2, workPermits=2)". The
+  // policy no longer depends on the pilot flag and fails closed without a
+  // principal. Stronger check, three parts:
+  //   (a) no principal ⇒ totalEmployees=0, workPermits=0 (fail closed, BD-05);
+  //   (b) tenant-A principal, pilot OFF ⇒ still isolated: totalEmployees=1,
+  //       workPermits=1 (only wp001);
+  //   (c) the union "including both tenants" is what a PLATFORM principal
+  //       (platform_admins row, BD-01) sees: both fixture permits present and
+  //       totals equal to the database totals (the original "=2" assumed a
+  //       database holding only the two fixture tenants).
+  const principalA = await tenantPrincipal(url, tA);
+  const platform = await platformPrincipal(url);
+  const dbTotals = await (async () => {
+    const c = new Client({ connectionString: url, ssl: /127\.0\.0\.1|localhost/.test(url) ? false : { rejectUnauthorized: false } });
+    await c.connect();
+    try {
+      const e = await c.query<{ n: string }>(`SELECT COUNT(*)::text AS n FROM employees WHERE "deletedAt" IS NULL`);
+      const w = await c.query<{ n: string }>(`SELECT COUNT(*)::text AS n FROM work_permits`);
+      return { employees: Number(e.rows[0].n), permits: Number(w.rows[0].n) };
+    } finally { await c.end(); }
+  })();
   await withFlags({ TENANT_PRISMA_PILOT_ENABLED: 'false' }, async () => {
     const prisma = new PrismaService();
     const ff = new FeatureFlagsService();
     const pilot = new PilotPrismaAccessor(prisma, new TenantPrismaService(prisma, ff), ff);
     const svc = makeService(prisma, pilot);
     try {
-      const a = await svc.getAnalytics();
-      const wp = await svc.findWorkPermits({ page: 1, limit: 50 } as any);
-      // Legacy mode: totalEmployees = 2 (A+B), workPermits = 2 (A+B).
+      const a0 = await svc.getAnalytics();
+      const wp0 = await svc.findWorkPermits({ page: 1, limit: 50 } as any);
+      const aA = await asWorkflowPrincipal(principalA, () => svc.getAnalytics());
+      const wpA = await asWorkflowPrincipal(principalA, () => svc.findWorkPermits({ page: 1, limit: 50 } as any));
+      const aP = await asWorkflowPrincipal(platform, () => svc.getAnalytics());
+      const wpP = await asWorkflowPrincipal(platform, () => svc.findWorkPermits({ page: 1, limit: 500 } as any));
+      const idsA = (wpA as any).data.map((p: any) => p.id);
+      const idsP = (wpP as any).data.map((p: any) => p.id);
+      const okNone = a0.totalEmployees === 0 && (wp0 as any).meta?.total === 0;
+      const okA = aA.totalEmployees === 1 && (wpA as any).meta?.total === 1 && idsA.length === 1 && idsA[0] === '00000000-0000-0000-0000-0000000wp001';
+      const okP = aP.totalEmployees === dbTotals.employees && (wpP as any).meta?.total === dbTotals.permits
+        && idsP.includes('00000000-0000-0000-0000-0000000wp001') && idsP.includes('00000000-0000-0000-0000-0000000wp101');
       out.push({
-        name: 'pilot OFF: legacy aggregates include both tenants (totalEmployees=2, workPermits=2)',
-        ok: a.totalEmployees === 2 && (wp as any).meta?.total === 2,
-        detail: `totalEmployees=${a.totalEmployees} workPermits=${(wp as any).meta?.total}`,
+        name: 'pilot OFF: no principal fails closed; tenant A principal still isolated; platform principal sees both tenants',
+        ok: okNone && okA && okP,
+        detail: `none(emp=${a0.totalEmployees},wp=${(wp0 as any).meta?.total}) A(emp=${aA.totalEmployees},wp=${(wpA as any).meta?.total}) platform(emp=${aP.totalEmployees}/${dbTotals.employees},wp=${(wpP as any).meta?.total}/${dbTotals.permits})`,
       });
     } finally { await prisma.$disconnect(); }
   });
 
   // 11 — source-level meta-assertion
   const src = await fs.readFile(SRC_FILE, 'utf8');
+  // Phase 1.3 REV-043 (obsolete source checks, replaced — `28` §2/§3, BD-05):
+  // since Phase 1.2 the legacy module takes its tenant from the
+  // WorkflowAccessPolicy (`resolveWorkflowScope`), and the person predicate is
+  // `personWhere(tid)` (own stamp, else the agency's tenant) instead of the
+  // pilot's `employee: { tenantId }` / `...t` spread; setEmployeeCurrentStage
+  // runs in ONE transaction (B4/B9). Each obsolete pattern is replaced by the
+  // equivalent pattern of the current mechanism (none removed), and the
+  // policy wiring is checked in addition.
   const expected: Array<[string, RegExp]> = [
     ['updateEmployeeWorkflowStage uses legacyPrisma', /async updateEmployeeWorkflowStage\([\s\S]*?this\.legacyPrisma\.employeeStage\.update/],
-    ['setEmployeeCurrentStage uses legacyPrisma', /async setEmployeeCurrentStage\([\s\S]*?this\.legacyPrisma\.employeeStage\.upsert/],
+    // was: this.legacyPrisma.employeeStage.upsert
+    ['setEmployeeCurrentStage uses legacyPrisma (one transaction: tx.employeeStage.upsert)', /async setEmployeeCurrentStage\([\s\S]*?this\.legacyPrisma\.\$transaction\([\s\S]*?tx\.employeeStage\.upsert/],
     ['createWorkPermit uses legacyPrisma', /async createWorkPermit\([\s\S]*?this\.legacyPrisma\.workPermit\.create/],
     ['updateWorkPermit uses legacyPrisma', /async updateWorkPermit\([\s\S]*?this\.legacyPrisma\.workPermit\.update/],
     ['createVisa uses legacyPrisma', /async createVisa\([\s\S]*?this\.legacyPrisma\.visa\.create/],
     ['updateVisa uses legacyPrisma', /async updateVisa\([\s\S]*?this\.legacyPrisma\.visa\.update/],
-    ['getOverview uses employee.tenantId relation filter', /async getOverview\([\s\S]*?employee: \{ tenantId/],
-    ['getAnalytics uses employee.tenantId relation filter', /async getAnalytics\([\s\S]*?employee: \{ tenantId/],
-    ['getTimeline migrated to findFirst with tenant predicate', /async getTimeline\([\s\S]*?this\.prisma\.employee\.findFirst\([\s\S]{0,200}\.\.\.t/],
+    // was: employee: { tenantId
+    ['getOverview uses the employee relation filter (employeeStageWhere ⇒ employee: personWhere)', /async getOverview\([\s\S]*?const employeeFilter = this\.employeeStageWhere\(\)[\s\S]*?\.\.\.employeeFilter/],
+    // was: employee: { tenantId
+    ['getAnalytics uses the employee relation filter (personWhere + employeeStageWhere)', /async getAnalytics\([\s\S]*?const pw = personWhere\(this\.tid\(\)\)[\s\S]*?const employeeFilter = this\.employeeStageWhere\(\)[\s\S]*?employee\.count\(\{ where: \{ deletedAt: null, AND: \[pw\] \}/],
+    // was: findFirst(… ...t
+    ['getTimeline migrated to findFirst with tenant predicate (AND: [personWhere])', /async getTimeline\([\s\S]*?const pw = personWhere\(this\.tid\(\)\)[\s\S]*?this\.prisma\.employee\.findFirst\([\s\S]{0,200}AND: \[pw\]/],
+    // new: the employee relation filter and the scope come from the policy
+    ['employeeStageWhere is { employee: personWhere(t) }', /private employeeStageWhere\(\)[\s\S]{0,200}\{ employee: personWhere\(t\) \}/],
+    ['scope() comes from the WorkflowAccessPolicy (pilot-independent)', /private scope\(\)[\s\S]{0,200}asPilotScope\(resolveWorkflowScope\(getPilotScope\(this\.pilot, 'workflow'\)\)\)/],
   ];
   const failed: string[] = [];
   expected.forEach(([n, re]) => { if (!re.test(src)) failed.push(n); });

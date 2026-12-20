@@ -1,0 +1,38 @@
+{
+  "columns": {
+    "documents.notificationsMutedAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "documents.notificationsMutedById": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "documents.notificationsMuteReason": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    }
+  },
+  "tables": {},
+  "indexes": {
+    "documents_notificationsMutedAt_idx": "documents:CREATE INDEX \"documents_notificationsMutedAt_idx\" ON documents USING btree (\"notificationsMutedAt\")"
+  },
+  "constraints": {
+    "documents.documents_notification_mute_chk": [
+      "documents:c:CHECK ((((\"notificationsMutedAt\" IS NULL) AND (\"notificationsMutedById\" IS NULL) AND (\"notificationsMuteReason\" IS NULL)) OR ((\"notificationsMutedAt\" IS NOT NULL) AND (\"notificationsMutedById\" IS NOT NULL) AND (\"notificationsMuteReason\" IS NOT NULL) AND ((char_length(btrim(\"notificationsMuteReason\")) >= 1) AND (char_length(btrim(\"notificationsMuteReason\")) <= 500)))))"
+    ]
+  },
+  "enums": {}
+}

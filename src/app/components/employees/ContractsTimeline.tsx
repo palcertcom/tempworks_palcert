@@ -12,8 +12,10 @@
  */
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import { useNavigationOrigin } from '../../hooks/useNavigationContext';
 import { useTranslation } from 'react-i18next';
-import { contractsApi, type ContractRecord } from '../../services/api';
+import { contractsApi, settingsApi, type ContractRecord } from '../../services/api';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
@@ -25,7 +27,7 @@ import {
 import { toast } from 'sonner';
 import { apiError } from '../../../i18n/apiError';
 import { confirm } from '../ui/ConfirmDialog';
-import { Plus, Save, Edit2, Trash2, CalendarRange, Link2, LogOut } from 'lucide-react';
+import { Plus, Save, Edit2, Trash2, CalendarRange, Link2, LogOut, FileX } from 'lucide-react';
 import { formatDate } from '../../../i18n/formatters';
 import { DateInput } from '../ui/date-input';
 
@@ -69,6 +71,8 @@ function durationLabel(start?: string | null, end?: string | null): string {
 }
 
 export function ContractsTimeline({ employeeId, canWrite }: { employeeId: string; canWrite: boolean }) {
+  // Phase 2 (TW-003, BD-18): document links carry an opaque return context.
+  const docNav = useNavigationOrigin();
   const { t } = useTranslation('pages');
   const [rows, setRows] = useState<ContractRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -82,6 +86,11 @@ export function ContractsTimeline({ employeeId, canWrite }: { employeeId: string
   const [endDate, setEndDate] = useState('');
   const [endFile, setEndFile] = useState<File | null>(null);
   const [ending, setEnding] = useState(false);
+  // Phase 3 (TW-006, BD-21): the termination document is filed as its own
+  // document under a non-contract type; 'auto' lets the server pick the
+  // configured termination type.
+  const [endTypes, setEndTypes] = useState<Array<{ id: string; name: string }>>([]);
+  const [endTypeId, setEndTypeId] = useState<string>('auto');
 
   const load = () => {
     setLoading(true);
@@ -167,7 +176,13 @@ export function ContractsTimeline({ employeeId, canWrite }: { employeeId: string
     setEndTarget(c);
     setEndDate('');
     setEndFile(null);
+    setEndTypeId('auto');
     setEndOpen(true);
+    if (endTypes.length === 0) {
+      settingsApi.getDocumentTypes()
+        .then(rows => setEndTypes((rows ?? []).filter((r: any) => r?.isActive !== false).map((r: any) => ({ id: r.id, name: r.name }))))
+        .catch(() => setEndTypes([]));
+    }
   };
   const saveEnd = async () => {
     if (!endTarget) return;
@@ -177,14 +192,13 @@ export function ContractsTimeline({ employeeId, canWrite }: { employeeId: string
     }
     setEnding(true);
     try {
+      const fd = new FormData();
+      fd.append('endDate', endDate);
       if (endFile) {
-        const fd = new FormData();
         fd.append('file', endFile);
-        fd.append('endDate', endDate);
-        await contractsApi.updateWithDocument(employeeId, endTarget.id, fd);
-      } else {
-        await contractsApi.update(employeeId, endTarget.id, { endDate });
+        if (endTypeId !== 'auto') fd.append('documentTypeId', endTypeId);
       }
+      await contractsApi.end(employeeId, endTarget.id, fd);
       toast.success(t('employees.contracts.ended', { defaultValue: 'Contract ended' }));
       setEndOpen(false);
       load();
@@ -257,16 +271,41 @@ export function ContractsTimeline({ employeeId, canWrite }: { employeeId: string
                               {t('employees.contracts.fromDocument', { defaultValue: 'Auto from document' })}
                             </Badge>
                           )}
-                          {c.document && (
-                            <Link
-                              to={`/dashboard/documents/${c.document.id}`}
-                              className="inline-flex items-center gap-1 text-blue-600 hover:underline"
-                            >
-                              <Link2 className="w-3 h-3" />
-                              {c.document.name}
-                            </Link>
-                          )}
                         </div>
+                        {/* Phase 4 (TW-006-SCHEMA): the original contract document and the
+                            independent termination document are shown together; each opens the
+                            document page (protected preview and download). */}
+                        {(c.document || c.terminationDocument) && (
+                          <div className="mt-1.5 flex flex-col gap-1 text-xs" data-testid="contract-documents">
+                            {c.document && (
+                              <div className="flex items-center gap-1.5 flex-wrap" data-testid="contract-document">
+                                <span className="text-muted-foreground">{t('employees.contracts.contractDocLabel', { defaultValue: 'Contract document' })}:</span>
+                                <Link
+                                  to={`/dashboard/documents/${c.document.id}${docNav.suffix}`}
+                                  className="inline-flex items-center gap-1 text-blue-600 hover:underline"
+                                >
+                                  <Link2 className="w-3 h-3" />
+                                  {c.document.name}
+                                </Link>
+                              </div>
+                            )}
+                            {c.terminationDocument && (
+                              <div className="flex items-center gap-1.5 flex-wrap" data-testid="termination-document">
+                                <span className="text-muted-foreground">{t('employees.contracts.terminationDocLabel', { defaultValue: 'Termination document' })}:</span>
+                                <Link
+                                  to={`/dashboard/documents/${c.terminationDocument.id}${docNav.suffix}`}
+                                  className="inline-flex items-center gap-1 text-blue-600 hover:underline"
+                                >
+                                  <FileX className="w-3 h-3" />
+                                  {c.terminationDocument.name}
+                                </Link>
+                                {c.terminationDocument.status && (
+                                  <Badge variant="outline" className="text-[10px] uppercase">{c.terminationDocument.status}</Badge>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        )}
                         {c.notes && <p className="text-xs text-muted-foreground mt-1">{c.notes}</p>}
                       </div>
                       {canWrite && (
@@ -370,9 +409,25 @@ export function ContractsTimeline({ employeeId, canWrite }: { employeeId: string
               <Input
                 type="file"
                 accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
+                data-testid="contract-end-file"
                 onChange={e => setEndFile(e.target.files?.[0] ?? null)}
               />
+              <p className="text-[11px] text-muted-foreground" data-testid="contract-end-doc-help">
+                {t('employees.contracts.terminationDocHelp', { defaultValue: 'Saved as a separate employee document (pending verification). The contract keeps its original contract document.' })}
+              </p>
             </div>
+            {endFile && (
+              <div className="space-y-1.5">
+                <Label className="text-xs">{t('employees.contracts.terminationDocType', { defaultValue: 'Termination document type' })}</Label>
+                <Select value={endTypeId} onValueChange={setEndTypeId}>
+                  <SelectTrigger data-testid="contract-end-doc-type"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="auto">{t('employees.contracts.terminationDocTypeAuto', { defaultValue: 'Configured termination type' })}</SelectItem>
+                    {endTypes.map(dt => <SelectItem key={dt.id} value={dt.id}>{dt.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEndOpen(false)}>{t('common.cancel', { defaultValue: 'Cancel' })}</Button>

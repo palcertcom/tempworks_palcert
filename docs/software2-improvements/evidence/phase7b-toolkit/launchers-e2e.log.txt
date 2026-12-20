@@ -1,0 +1,81 @@
+--- ps1 check: exit 0
+OK: Node v22.23.5; dependencies present; evidence folder <tmp> is outside the repository.
+--- ps1 check (out inside repo): exit 3
+REFUSED: the evidence folder must be OUTSIDE the repository checkout.
+--- ps1 identify: exit 0
+Password of the READ-ONLY database role (hidden; never an application or admin credential): ****************
+target: environment=synthetic database=tw_ps user=ro_ps server=16 recovery=false tls=disabled
+fingerprint: 536e79af9b3cef61  (system identifier + database oid + name)
+identify: OK — no application data was read. Confirm the fingerprint, then run "assess".
+--- ps1 assess-db (wrong fingerprint typed): exit 3
+Password of the READ-ONLY database role (hidden; never an application or admin credential): ****************
+target: environment=synthetic database=tw_ps user=ro_ps server=16 recovery=false tls=disabled
+fingerprint: 536e79af9b3cef61  (system identifier + database oid + name)
+identify: OK — no application data was read. Confirm the fingerprint, then run "assess".
+
+Compare the database, user and fingerprint above with the target you were authorized to assess.
+Type the fingerprint to confirm (anything else stops here): nnonopnope
+REFUSED: fingerprint not confirmed; nothing was assessed.
+--- ps1 assess-db (read-only role): exit 2
+  Q-07  OK
+  Q-10  ABSENT_OBJECT
+  Q-11  ABSENT_OBJECT
+  Q-12  ABSENT_OBJECT
+  Q-13  ABSENT_OBJECT
+  Q-14  ABSENT_OBJECT
+  Q-15  ABSENT_OBJECT
+  Q-16  ABSENT_OBJECT
+  Q-17  ABSENT_OBJECT
+  Q-18  ABSENT_OBJECT
+  Q-22  ABSENT_OBJECT
+  Q-27  ABSENT_OBJECT
+  Q-29  ABSENT_OBJECT
+assess: INCOMPLETE — 3/16 query group(s) OK; not OK: Q-04 ABSENT_OBJECT, Q-10 ABSENT_OBJECT, Q-11 ABSENT_OBJECT, Q-12 ABSENT_OBJECT, Q-13 ABSENT_OBJECT, Q-14 ABSENT_OBJECT, Q-15 ABSENT_OBJECT, Q-16 ABSENT_OBJECT, Q-17 ABSENT_OBJECT, Q-18 ABSENT_OBJECT, Q-22 ABSENT_OBJECT, Q-27 ABSENT_OBJECT, Q-29 ABSENT_OBJECT
+--- ps1 assess-db (write-capable role): exit 3
+Password of the READ-ONLY database role (hidden; never an application or admin credential): ****************
+target: environment=synthetic database=tw_ps user=rw_ps server=16 recovery=false tls=disabled
+fingerprint: 536e79af9b3cef61  (system identifier + database oid + name)
+identify: OK — no application data was read. Confirm the fingerprint, then run "assess".
+
+Compare the database, user and fingerprint above with the target you were authorized to assess.
+Type the fingerprint to confirm (anything else stops here): 553536536e536e7536e79536e79a536e79af536e79af9536e79af9b536e79af9b3536e79af9b3c536e79af9b3ce536e79af9b3cef536e79af9b3cef6536e79af9b3cef61
+target: environment=synthetic database=tw_ps user=rw_ps server=16 recovery=false tls=disabled
+fingerprint: 536e79af9b3cef61  (system identifier + database oid + name)
+preflight: REFUSED — TABLE_WRITE_PRIVILEGE
+No operational data query was run. Use a dedicated read-only role (README §3); never an application or administrator credential.
+--- ps1 bundle: exit 0
+bundle: <tmp>/sanitized
+  VERIFIED 1, FINDING 2, BLOCKED 31, NOT_APPLICABLE 0, DEFERRED_BY_AUTHORIZATION 1, NOT_EXECUTED 1
+  determination (proposal): PHASE_7B_BLOCKED
+--- ps1 credential parameter: exit 1
+phase7b.ps1: A parameter cannot be found that matches parameter name 'Password'.
+--- ps1 validate -ProbePassword: exit 0
+Value that must not appear in the bundle, e.g. the database password (hidden): ****************
+bundle VALID: <tmp>/sanitized (probed 1 value(s))
+--- sh identify: exit 0
+Password of the READ-ONLY database role (hidden): 
+target: environment=synthetic database=tw_ps user=ro_ps server=16 recovery=false tls=disabled
+fingerprint: 536e79af9b3cef61  (system identifier + database oid + name)
+identify: OK — no application data was read. Confirm the fingerprint, then run "assess".
+same fingerprint from both launchers: true
+--- sh assess-db (read-only role): exit 2
+  Q-07  OK
+  Q-10  ABSENT_OBJECT
+  Q-11  ABSENT_OBJECT
+  Q-12  ABSENT_OBJECT
+  Q-13  ABSENT_OBJECT
+  Q-14  ABSENT_OBJECT
+  Q-15  ABSENT_OBJECT
+  Q-16  ABSENT_OBJECT
+  Q-17  ABSENT_OBJECT
+  Q-18  ABSENT_OBJECT
+  Q-22  ABSENT_OBJECT
+  Q-27  ABSENT_OBJECT
+  Q-29  ABSENT_OBJECT
+assess: INCOMPLETE — 3/16 query group(s) OK; not OK: Q-04 ABSENT_OBJECT, Q-10 ABSENT_OBJECT, Q-11 ABSENT_OBJECT, Q-12 ABSENT_OBJECT, Q-13 ABSENT_OBJECT, Q-14 ABSENT_OBJECT, Q-15 ABSENT_OBJECT, Q-16 ABSENT_OBJECT, Q-17 ABSENT_OBJECT, Q-18 ABSENT_OBJECT, Q-22 ABSENT_OBJECT, Q-27 ABSENT_OBJECT, Q-29 ABSENT_OBJECT
+--- sh credential argument: exit 3
+REFUSED: unknown argument (credentials are never accepted as arguments): --password
+--- sh validate --probe-password: exit 0
+Value that must not appear in the bundle, e.g. the database password (hidden): 
+bundle VALID: <tmp>/sanitized (probed 1 value(s))
+toolkit dir has should-not-exist: false

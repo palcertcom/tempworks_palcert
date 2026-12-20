@@ -1,0 +1,12 @@
+{
+  "outcome": "OK",
+  "refusal": null,
+  "pending": [],
+  "steps": [
+    "ENVIRONMENT:ok",
+    "RELEASE:ok",
+    "HISTORY:ok",
+    "VERIFY:ok",
+    "READINESS:ok"
+  ]
+}

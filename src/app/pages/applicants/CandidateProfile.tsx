@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Link, useParams, useNavigate } from 'react-router';
+import { useNavigationOrigin, useUrlTab } from '../../hooks/useNavigationContext';
 import { useTranslation } from 'react-i18next';
+import { ArchiveViewSelect, ArchivedBadge, ArchiveToggleButton, archiveParams, useDocumentArchive, type ArchiveView } from '../../components/documents/DocumentArchiveControls';
 import {
   ArrowLeft, Mail, Phone, Globe, Briefcase, Calendar, FileText,
   UserPlus, Edit, Trash2, Download, Upload, X, Eye,
@@ -9,6 +11,7 @@ import {
 } from 'lucide-react';
 import { usePermissions } from '../../hooks/usePermissions';
 import { getCurrentUser, applicantsApi, documentsApi, settingsApi, employeeWorkflowApi, agenciesApi, workflowApi } from '../../services/api';
+import { downloadProtectedDocument } from '../../services/protectedFiles';
 import { apiError } from '../../../i18n/apiError';
 import { enumLabel } from '../../../i18n/enumLabel';
 import { formatDate } from '../../../i18n/formatters';
@@ -32,6 +35,9 @@ import { DateInput } from '../../components/ui/date-input';
 import { formatPhoneDisplay } from '../../data/phoneCodes';
 import { getDocumentDisplayName } from '../../utils/documentDisplay';
 import { ProfileNotesList } from '../../components/profile-notes/ProfileNotesList';
+import { ProfileAppointments } from '../../components/appointments/ProfileAppointments';
+import { ProtectedImage } from '../../components/ui/protected-image';
+import { daysUntilExpiry } from '../../utils/documentExpiry';
 
 const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1').replace('/api/v1', '');
 
@@ -54,6 +60,13 @@ const docStatusClass = (status: string) => {
   return 'bg-[#F8FAFC] text-[#0F172A] border-[#E2E8F0]';
 };
 
+
+// Phase 2 (BD-27): same completeness rule as the server (>= 6 digits; a dial code alone is not a number).
+const hasEmergencyPhone = (v: string) => (v ?? '').replace(/\D/g, '').length >= 6;
+
+/** Phase 2 (TW-003): profile tabs a return link may reopen. */
+const CANDIDATE_URL_TABS = ['overview', 'application', 'documents', 'workflow', 'compliance', 'notes'] as const;
+
 export function CandidateProfile() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -75,7 +88,11 @@ export function CandidateProfile() {
   const [allWorkflows, setAllWorkflows] = useState<any[]>([]);
   // Active overview tab — controlled so the Quick Nav buttons can
   // switch to Overview before scrolling to the right section.
-  const [activeTab, setActiveTab] = useState<string>('overview');
+  // Phase 2 (TW-003, BD-18): the tab is URL-addressable so returning from a
+  // document (or a refresh) reopens it.
+  const [activeTab, setActiveTab] = useUrlTab(CANDIDATE_URL_TABS, 'overview');
+  // Phase 2 (TW-003): document links carry an opaque return context.
+  const docNav = useNavigationOrigin();
   const scrollToSection = (id: string) => {
     setActiveTab('overview');
     // Wait one frame for the Overview content to mount, then scroll.
@@ -122,10 +139,12 @@ export function CandidateProfile() {
   const [agencyHistory, setAgencyHistory] = useState<any[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
 
-  const loadDocs = () => {
+  // Phase 3 (TW-008, BD-23): Active / Archived / All, filtered server-side.
+  const [docArchiveView, setDocArchiveView] = useState<ArchiveView>('active');
+  const loadDocs = (view: ArchiveView = docArchiveView) => {
     if (!id) return;
     setDocsLoading(true);
-    documentsApi.getByEntity('APPLICANT', id)
+    documentsApi.getByEntity('APPLICANT', id, archiveParams(view))
       .then((docs: any) => setDocuments(Array.isArray(docs) ? docs : docs?.data ?? []))
       .catch(() => {})
       .finally(() => setDocsLoading(false));
@@ -138,7 +157,8 @@ export function CandidateProfile() {
       .catch(() => {});
   };
 
-  useEffect(() => { loadDocs(); }, [id]);
+  useEffect(() => { loadDocs(); }, [id, docArchiveView]);
+  const docArchive = useDocumentArchive(() => loadDocs());
 
   useEffect(() => {
     settingsApi.getDocumentTypes().then(setDocTypes).catch(() => {});
@@ -491,7 +511,7 @@ export function CandidateProfile() {
       licenseCategory: p.licenseCategory || (Array.isArray(ad.licenseCategories) ? ad.licenseCategories.join(',') : ''),
       yearsExperience: p.yearsExperience || (ad.euExpYears ?? ad.domesticExpYears ?? '').toString(),
       emergencyContact: p.emergencyContact || [ad.emergencyFirstName, ad.emergencyLastName].filter(Boolean).join(' '),
-      emergencyPhone:   p.emergencyPhone   || [ad.emergencyPhoneCode, ad.emergencyPhone].filter(Boolean).join(' ').trim(),
+      emergencyPhone:   p.emergencyPhone   || (pick(ad.emergencyPhone) ? [pick(ad.emergencyPhoneCode), pick(ad.emergencyPhone)].filter(Boolean).join(' ') : ''),
     }));
   }, [showConvertDialog, applicantData]);
 
@@ -499,6 +519,12 @@ export function CandidateProfile() {
     if (!id) return;
     if (!convertForm.addressLine1.trim() || !convertForm.city.trim() || !convertForm.country.trim() || !convertForm.postalCode.trim()) {
       toast.error(t('pages:applicants.profile.toast.addressRequired'));
+      return;
+    }
+    // Phase 2 (BD-27): an emergency contact (name + phone) is mandatory at
+    // conversion; the server enforces the same rule.
+    if (!convertForm.emergencyContact.trim() || !hasEmergencyPhone(convertForm.emergencyPhone)) {
+      toast.error(t('pages:applicants.profile.toast.emergencyRequired'));
       return;
     }
     setConverting(true);
@@ -637,15 +663,13 @@ export function CandidateProfile() {
         <CardContent className="p-6">
           <div className="flex items-start gap-6">
             <div className="w-24 h-24 rounded-full shrink-0 overflow-hidden bg-[#EFF6FF] flex items-center justify-center">
-              {applicantData.photoUrl
-                ? <img
-                    src={applicantData.photoUrl.startsWith('http') ? applicantData.photoUrl : `${API_BASE}${applicantData.photoUrl}`}
-                    alt={applicantData.fullName}
-                    className="w-full h-full object-cover"
-                    onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
-                  />
-                : <span className="text-[#2563EB] text-3xl font-semibold">{applicantData.firstName?.[0]}{applicantData.lastName?.[0]}</span>
-              }
+              <ProtectedImage
+                imageRef={id ? { kind: 'applicant', id } : null}
+                has={!!(applicantData.hasPhoto ?? applicantData.photoUrl)}
+                alt={applicantData.fullName}
+                className="w-full h-full object-cover"
+                fallback={<span className="text-[#2563EB] text-3xl font-semibold">{applicantData.firstName?.[0]}{applicantData.lastName?.[0]}</span>}
+              />
             </div>
             <div className="flex-1">
               <div className="flex items-start justify-between">
@@ -698,7 +722,7 @@ export function CandidateProfile() {
                 </div>
               </div>
 
-              {applicantData.approvalStatus === 'PENDING_APPROVAL' && (currentUser?.role === 'System Admin' || currentUser?.role === 'HR Manager') && (
+              {applicantData.approvalStatus === 'PENDING_APPROVAL' && (currentUser?.role === 'System Admin' || currentUser?.role === 'HR Manager') && can('applicants', 'approve') && (
                 <div className="mt-4 flex items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3">
                   <div className="flex-1 text-sm">
                     <p className="font-medium text-amber-900">{t('pages:applicants.profile.candidateApproval.pendingTitle')}</p>
@@ -834,6 +858,7 @@ export function CandidateProfile() {
           <TabsTrigger value="history" onClick={loadAgencyHistory}>
             <History className="w-3 h-3 me-1" />{t('pages:applicants.profile.tabs.agencyHistory')}
           </TabsTrigger>
+          <TabsTrigger value="appointments" data-testid="tab-appointments">{t('pages:appointments.tab')}</TabsTrigger>
           <TabsTrigger value="notes">{t('pages:applicants.profile.tabs.notes')}</TabsTrigger>
         </TabsList>
 
@@ -1208,13 +1233,16 @@ export function CandidateProfile() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>{t('pages:applicants.profile.documentsTab.candidateTitle')}</CardTitle>
-              {canEdit('applicants') && (
-                <Button size="sm" onClick={() => setShowUpload(v => !v)} variant={showUpload ? 'outline' : 'default'}>
-                  {showUpload
-                    ? <><X className="w-4 h-4 me-1" />{t('pages:applicants.profile.documentsTab.cancel')}</>
-                    : <><Upload className="w-4 h-4 me-1" />{t('pages:applicants.profile.documentsTab.uploadButton')}</>}
-                </Button>
-              )}
+              <div className="flex items-center gap-2">
+                <ArchiveViewSelect value={docArchiveView} onChange={setDocArchiveView} />
+                {canEdit('applicants') && (
+                  <Button size="sm" onClick={() => setShowUpload(v => !v)} variant={showUpload ? 'outline' : 'default'}>
+                    {showUpload
+                      ? <><X className="w-4 h-4 me-1" />{t('pages:applicants.profile.documentsTab.cancel')}</>
+                      : <><Upload className="w-4 h-4 me-1" />{t('pages:applicants.profile.documentsTab.uploadButton')}</>}
+                  </Button>
+                )}
+              </div>
             </CardHeader>
             <CardContent className="space-y-4">
               {showUpload && (
@@ -1304,14 +1332,12 @@ export function CandidateProfile() {
                         <Badge variant="outline" className={docStatusClass(doc.status)}>
                           {enumLabel('documentStatus', doc.status)}
                         </Badge>
-                        <a
-                          href={`${doc.fileUrl?.startsWith('http') ? '' : API_BASE}${doc.fileUrl}`}
-                          target="_blank" rel="noopener noreferrer"
+                        <ArchivedBadge doc={doc} />
+                        <button type="button" onClick={() => downloadProtectedDocument(doc)}
                           className="inline-flex items-center gap-1 text-sm px-2 py-1 rounded hover:bg-muted transition-colors"
-                          title={t('pages:applicants.profile.documentsTab.downloadTitle')}
-                        >
+                          title={t('pages:applicants.profile.documentsTab.downloadTitle')}>
                           <Download className="w-4 h-4" />
-                        </a>
+                        </button>
                         {doc.status === 'PENDING' && can('documents', 'verify') && (
                           <>
                             <Button size="sm" className="bg-emerald-500 hover:bg-emerald-600 text-white h-7 px-2" onClick={() => handleApproveDoc(doc)} disabled={verifyingDocId === doc.id}>
@@ -1324,16 +1350,17 @@ export function CandidateProfile() {
                         )}
                         {can('documents', 'read') && (
                           <Button size="sm" variant="ghost" className="h-7 w-7 p-0" asChild title={t('documents.compliance.view', { ns: 'pages', defaultValue: 'View document' })}>
-                            <Link to={`/dashboard/documents/${doc.id}`} aria-label={t('documents.compliance.viewDocument', { ns: 'pages', defaultValue: 'View document' })}>
+                            <Link to={`/dashboard/documents/${doc.id}${docNav.suffix}`} aria-label={t('documents.compliance.viewDocument', { ns: 'pages', defaultValue: 'View document' })}>
                               <Eye className="w-3.5 h-3.5" />
                             </Link>
                           </Button>
                         )}
                         {canEdit('documents') && (
                           <Button size="sm" variant="ghost" className="h-7 w-7 p-0" asChild title={t('pages:applicants.profile.documentsTab.editTitle')}>
-                            <Link to={`/dashboard/documents/${doc.id}/edit`}><Edit className="w-3.5 h-3.5" /></Link>
+                            <Link to={`/dashboard/documents/${doc.id}/edit${docNav.suffix}`}><Edit className="w-3.5 h-3.5" /></Link>
                           </Button>
                         )}
+                        <ArchiveToggleButton doc={doc} actions={docArchive} />
                         {canDelete('documents') && (
                           <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-red-400 hover:text-red-600 hover:bg-red-50" onClick={() => handleDeleteDoc(doc)} title={t('pages:applicants.profile.documentsTab.deleteTitle')}>
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1641,7 +1668,7 @@ export function CandidateProfile() {
                 <div className="space-y-3">
                   {documents.map((doc: any) => {
                     const daysLeft = doc.expiryDate
-                      ? Math.ceil((new Date(doc.expiryDate).getTime() - Date.now()) / 86400000)
+                      ? daysUntilExpiry(doc.expiryDate)
                       : null;
                     return (
                       <div key={doc.id} className="flex items-center justify-between p-4 border rounded-lg">
@@ -1654,8 +1681,8 @@ export function CandidateProfile() {
                             {enumLabel('documentStatus', doc.status)}
                           </Badge>
                           {daysLeft !== null && (
-                            <p className={`text-xs mt-1 ${daysLeft <= 0 ? 'text-[#EF4444]' : daysLeft <= 30 ? 'text-[#F59E0B]' : 'text-muted-foreground'}`}>
-                              {daysLeft <= 0
+                            <p className={`text-xs mt-1 ${daysLeft < 0 ? 'text-[#EF4444]' : daysLeft <= 30 ? 'text-[#F59E0B]' : 'text-muted-foreground'}`}>
+                              {daysLeft < 0
                                 ? t('pages:applicants.profile.complianceTab.expiredAgo', { count: Math.abs(daysLeft) })
                                 : t('pages:applicants.profile.complianceTab.daysRemaining', { count: daysLeft })}
                             </p>
@@ -1787,6 +1814,10 @@ export function CandidateProfile() {
         </TabsContent>
 
         {/* Notes */}
+        <TabsContent value="appointments">
+          <ProfileAppointments ownerType="APPLICANT" ownerId={id!} />
+        </TabsContent>
+
         <TabsContent value="notes">
           <ProfileNotesList ownerType="CANDIDATE" ownerId={id!} canWrite={canEdit('applicants')} />
         </TabsContent>
@@ -1851,13 +1882,19 @@ export function CandidateProfile() {
                 if (!convertForm.city.trim())         missing.push(t('pages:applicants.profile.convertDialog.city'));
                 if (!convertForm.country.trim())      missing.push(t('pages:applicants.profile.convertDialog.country'));
                 if (!convertForm.postalCode.trim())   missing.push(t('pages:applicants.profile.convertDialog.postalCode'));
-                if (missing.length === 0) return null;
+                const missingEmergency: string[] = [];
+                if (!convertForm.emergencyContact.trim())      missingEmergency.push(t('pages:applicants.profile.convertDialog.emergencyContact'));
+                if (!hasEmergencyPhone(convertForm.emergencyPhone))    missingEmergency.push(t('pages:applicants.profile.convertDialog.emergencyPhone'));
+                if (missing.length === 0 && missingEmergency.length === 0) return null;
                 return (
-                  <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-                    {t('pages:applicants.profile.convertDialog.missingAddressBanner', {
+                  <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 space-y-1">
+                    {missing.length > 0 && <p>{t('pages:applicants.profile.convertDialog.missingAddressBanner', {
                       defaultValue: 'Please complete the required address fields before converting: {{fields}}.',
                       fields: missing.join(', '),
-                    })}
+                    })}</p>}
+                    {missingEmergency.length > 0 && <p>{t('pages:applicants.profile.convertDialog.missingEmergencyBanner', {
+                      fields: missingEmergency.join(', '),
+                    })}</p>}
                   </div>
                 );
               })()}
@@ -1926,12 +1963,12 @@ export function CandidateProfile() {
                       onChange={e => setConvertForm(p => ({ ...p, yearsExperience: e.target.value }))} />
                   </div>
                   <div>
-                    <Label htmlFor="cv-ec">{t('pages:applicants.profile.convertDialog.emergencyContact')}</Label>
+                    <Label htmlFor="cv-ec">{t('pages:applicants.profile.convertDialog.emergencyContact')} <span className="text-[#EF4444]">*</span></Label>
                     <Input id="cv-ec" className="mt-1" value={convertForm.emergencyContact}
                       onChange={e => setConvertForm(p => ({ ...p, emergencyContact: e.target.value }))} />
                   </div>
                   <div className="col-span-2">
-                    <Label htmlFor="cv-ep">{t('pages:applicants.profile.convertDialog.emergencyPhone')}</Label>
+                    <Label htmlFor="cv-ep">{t('pages:applicants.profile.convertDialog.emergencyPhone')} <span className="text-[#EF4444]">*</span></Label>
                     <Input id="cv-ep" className="mt-1" value={convertForm.emergencyPhone}
                       onChange={e => setConvertForm(p => ({ ...p, emergencyPhone: e.target.value }))} />
                   </div>
@@ -1942,7 +1979,7 @@ export function CandidateProfile() {
                 <Button
                   className="flex-1 bg-[#22C55E] hover:bg-[#16a34a]"
                   onClick={handleConvertToEmployee}
-                  disabled={converting || !convertForm.addressLine1.trim() || !convertForm.city.trim() || !convertForm.country.trim() || !convertForm.postalCode.trim()}
+                  disabled={converting || !convertForm.addressLine1.trim() || !convertForm.city.trim() || !convertForm.country.trim() || !convertForm.postalCode.trim() || !convertForm.emergencyContact.trim() || !hasEmergencyPhone(convertForm.emergencyPhone)}
                 >
                   {converting
                     ? <><Loader2 className="w-4 h-4 me-2 animate-spin" />{t('pages:applicants.profile.convertDialog.converting')}</>

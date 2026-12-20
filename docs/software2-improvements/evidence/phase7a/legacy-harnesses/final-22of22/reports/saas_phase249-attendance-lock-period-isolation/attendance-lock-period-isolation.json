@@ -1,0 +1,71 @@
+{
+  "passed": 13,
+  "total": 13,
+  "cases": [
+    {
+      "name": "1. caller-less lockPeriod refused; no NULL-tenant row written",
+      "ok": true,
+      "detail": "refusal=403:ATTENDANCE.CALLER_REQUIRED nullTenantRows=0"
+    },
+    {
+      "name": "2. tenant A lockPeriod stamps tenantId = A",
+      "ok": true,
+      "detail": "tenantId=e56c5207"
+    },
+    {
+      "name": "3. tenant B lockPeriod for SAME (year, month) succeeds",
+      "ok": true,
+      "detail": "idA=04e8d34f idB=035aaa47"
+    },
+    {
+      "name": "4. tenant A listLockedPeriods returns only A rows",
+      "ok": true,
+      "detail": "count=1 hasA=true"
+    },
+    {
+      "name": "5. tenant B listLockedPeriods returns only B rows",
+      "ok": true,
+      "detail": "count=1 hasB=true"
+    },
+    {
+      "name": "6. tenant A unlock on tenant B row rejected; B row intact",
+      "ok": true,
+      "detail": "threw=true count=1"
+    },
+    {
+      "name": "7. tenant B lock (Y,9) does NOT block tenant A mutation in (Y,9)",
+      "ok": true,
+      "detail": "id=96f7014c"
+    },
+    {
+      "name": "8. tenant A employee lock (same month as A tenant-wide lock) blocks tenant A mutation",
+      "ok": true,
+      "detail": "BadRequest (locked) refusal=400:Payroll period 2099-11 is locked written=0; tenant B's tenant-wide lock blocks tenant B's employee in (Y, 9) (BD-41-B; the same rule is asserted for (Y, M) in case 11)=true"
+    },
+    {
+      "name": "9. tenant A lock (Y,M) does NOT block tenant B mutation in (Y,10)",
+      "ok": true,
+      "detail": "id=d53b39a3"
+    },
+    {
+      "name": "10. NULL-tenant global lock does NOT block tenant A pilot mutation",
+      "ok": true,
+      "detail": "id=2ce84a15"
+    },
+    {
+      "name": "11. concurrent ALS frames: lock checks isolated",
+      "ok": true,
+      "detail": "A(Y,M)=true B(Y,M)=true A(Y,9 only B locked)=false B(Y,10 only A context)=false"
+    },
+    {
+      "name": "12. unique constraint permits SAME (year, month) across tenants",
+      "ok": true,
+      "detail": "idA=04e8d34f idB=035aaa47"
+    },
+    {
+      "name": "13. duplicate (tenantId, year, month) on same tenant rejected",
+      "ok": true,
+      "detail": "refused (already locked)"
+    }
+  ]
+}

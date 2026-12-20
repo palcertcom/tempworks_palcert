@@ -8,7 +8,8 @@ import { getCurrentUser, tenantsApi } from '../services/api';
  *
  * Visibility/authority:
  *   • `isPlatformSuper` is true only for platform admins at SUPER level
- *     (currentUser.platformAdmin.level === 'SUPER'). Only then is the
+ *     (currentUser.platformAdmin.level === 'SUPER'; the System Admin role-name
+ *     bypass is removed — Phase 1.2 BD-01/BD-05). Only then is the
  *     filter shown and a tenantId ever sent.
  *   • Defaults to the active tenant (never "All Tenants").
  *   • Empty `tenantFilter` for a SUPER user == "All Tenants".
@@ -18,6 +19,15 @@ import { getCurrentUser, tenantsApi } from '../services/api';
  */
 export interface SuperUserTenantFilter {
   isPlatformSuper: boolean;
+  /**
+   * Phase 1.3 (REV-038, BD-05): a non-platform user with more than one
+   * tenant membership may pick "All Tenants" (= the tenants they are
+   * authorized for, derived by the server) or one of their tenants — only on
+   * views that support the aggregate scope (`{ aggregate: true }`).
+   */
+  canAggregate: boolean;
+  /** Show the tenant filter (platform SUPER, or canAggregate). */
+  showTenantFilter: boolean;
   tenantFilter: string;
   setTenantFilter: (id: string) => void;
   tenantOptions: Array<{ id: string; name: string }>;
@@ -31,17 +41,20 @@ export interface SuperUserTenantFilter {
   applyToParams: <T extends Record<string, any>>(params: T) => T;
 }
 
-export function useSuperUserTenantFilter(): SuperUserTenantFilter {
+/**
+ * Phase 2 (BD-25): `defaultAll` starts the view on "All authorized tenants"
+ * (empty selection) instead of the active tenant. The server derives the
+ * authorized set (BD-05); a single-tenant user sees its own tenant either way.
+ */
+export function useSuperUserTenantFilter(opts: { aggregate?: boolean; defaultAll?: boolean; initialTenantId?: string | null; restoreTenantFilter?: string | null } = {}): SuperUserTenantFilter {
   const currentUser = getCurrentUser();
-  // Treat tenant-wide admins as 'super' for filter purposes: platform-admin
-  // SUPER OR the System Admin role. The latter is the cross-tenant admin
-  // operating without an explicit PlatformAdmin row. Backend re-checks
-  // authority on every list endpoint regardless, so this is a UI gate only.
-  const role: any = (currentUser as any)?.role;
-  const roleName: string = typeof role === 'string' ? role : (role?.name ?? '');
-  const isPlatformSuper =
-    (currentUser as any)?.platformAdmin?.level === 'SUPER'
-    || roleName.trim().toLowerCase() === 'system admin';
+  // Phase 1.2 (BD-01 / BD-05): the cross-tenant filter is offered only to a
+  // PlatformAdmin at SUPER level — the "System Admin" role is a tenant
+  // administrator and no longer counts (the role-name bypass is removed). The
+  // backend rejects a foreign tenant selection from any non-platform principal
+  // (TENANT.SELECTION_NOT_AUTHORIZED) and is the final authority; lower
+  // platform levels keep their server-side read scope without this picker.
+  const isPlatformSuper = (currentUser as any)?.platformAdmin?.level === 'SUPER';
 
   const initialTenantId =
     (currentUser as any)?.activeTenantId
@@ -49,7 +62,20 @@ export function useSuperUserTenantFilter(): SuperUserTenantFilter {
     ?? (currentUser?.memberships?.[0]?.tenantId)
     ?? '';
 
-  const [tenantFilter, setTenantFilter] = useState<string>(isPlatformSuper ? initialTenantId : '');
+  const memberships = Array.isArray(currentUser?.memberships) ? currentUser!.memberships! : [];
+  const canAggregate = !isPlatformSuper && opts.aggregate === true && memberships.length > 1;
+  const showTenantFilter = isPlatformSuper || canAggregate;
+
+  // Phase 2 (TW-007 / TW-003): a deep link may carry the tenant the source
+  // view counted (e.g. a dashboard card). Only honoured where the picker is
+  // offered; the server still validates the selection (BD-05).
+  const linked = (opts.initialTenantId ?? '').trim();
+  // Phase 2 (TW-003, BD-18): returning to a list restores the selection the
+  // user left ('' = All authorized tenants); the server re-validates it.
+  const restored = typeof opts.restoreTenantFilter === 'string' ? opts.restoreTenantFilter : null;
+  const [tenantFilter, setTenantFilter] = useState<string>(
+    showTenantFilter ? (restored ?? (linked || (!opts.defaultAll ? initialTenantId : ''))) : '',
+  );
   const [tenantOptions, setTenantOptions] = useState<Array<{ id: string; name: string }>>(
     Array.isArray(currentUser?.memberships)
       ? currentUser!.memberships!.map(m => ({ id: m.tenantId, name: m.name }))
@@ -72,7 +98,7 @@ export function useSuperUserTenantFilter(): SuperUserTenantFilter {
     [tenantOptions],
   );
 
-  const showAllTenants = isPlatformSuper && !tenantFilter;
+  const showAllTenants = showTenantFilter && !tenantFilter;
 
   const resolveTenantName = (record: any): string => {
     const id = record?.agency?.tenantId ?? record?.tenantId ?? '';
@@ -81,11 +107,18 @@ export function useSuperUserTenantFilter(): SuperUserTenantFilter {
 
   const applyToParams = <T extends Record<string, any>>(params: T): T => {
     if (isPlatformSuper && tenantFilter) (params as any).tenantId = tenantFilter;
+    // Non-platform aggregate view: '' = "All Tenants" (the server derives the
+    // authorized set); a tenant id narrows to that tenant. The server rejects
+    // any tenant outside the user's authorized scope.
+    if (canAggregate) {
+      if (tenantFilter) (params as any).tenantId = tenantFilter;
+      else (params as any).tenantScope = 'all';
+    }
     return params;
   };
 
   return {
-    isPlatformSuper, tenantFilter, setTenantFilter, tenantOptions,
+    isPlatformSuper, canAggregate, showTenantFilter, tenantFilter, setTenantFilter, tenantOptions,
     tenantNameById, showAllTenants, loadError, resolveTenantName, applyToParams,
   };
 }

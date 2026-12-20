@@ -1,0 +1,62 @@
+{
+  "tool": "permission-admin",
+  "command": "fresh-install",
+  "outcome": "OK",
+  "database": "p7_val_rbac_examples",
+  "result": {
+    "operation": "P1_FRESH_INSTALL",
+    "catalogSha256": "d1198b9f2efe5f5d4ec2a97159d3c9539e7abeabbbb8cf9ad3d029e886a4ee64",
+    "matrix": "D02_FINAL_2026_12_06",
+    "registered": 102,
+    "definitionsOutsideCatalog": [
+      "applicants:bulk_status",
+      "applicants:convert_lead",
+      "applicants:manage_financial",
+      "applicants:reassign_agency",
+      "applicants:view_financial"
+    ],
+    "roles": [
+      {
+        "id": "e4ca3d6f-1c63-4f46-87d6-9269e821170b",
+        "name": "System Admin",
+        "granted": 100
+      },
+      {
+        "id": "c71095df-e78a-4085-ba85-948d06be6b7e",
+        "name": "HR Manager",
+        "granted": 59
+      },
+      {
+        "id": "bb24b3ee-eabf-46b2-8751-bac26e45fda6",
+        "name": "Compliance Officer",
+        "granted": 24
+      },
+      {
+        "id": "f27106c6-6048-4b0a-b712-04349d6d33bb",
+        "name": "Recruiter",
+        "granted": 26
+      },
+      {
+        "id": "ec79c818-fed7-478b-9b83-deb27d949a04",
+        "name": "Agency Manager",
+        "granted": 14
+      },
+      {
+        "id": "970779d9-040c-40cc-9490-a0d3f07db70c",
+        "name": "Agency User",
+        "granted": 7
+      },
+      {
+        "id": "c0d047ea-537f-403c-9b12-79f418d4b344",
+        "name": "Finance",
+        "granted": 20
+      },
+      {
+        "id": "b12cd4cd-8332-4577-a2f0-ffb5164aaa3f",
+        "name": "Read Only",
+        "granted": 13
+      }
+    ],
+    "grantSetSha256": "a7e27fcd057217992a42551fe9cb1a4a93618fabff5b644243d73852cb86eab4"
+  }
+}

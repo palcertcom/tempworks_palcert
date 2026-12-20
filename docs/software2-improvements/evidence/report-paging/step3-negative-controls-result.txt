@@ -1,0 +1,72 @@
+# Doc 104 steps 1 to 3: negative controls NC-51 … NC-60 (backend/test/security/negative-controls.mjs --only=NC-51,NC-52,NC-53,NC-54,NC-55,NC-56,NC-57,NC-58,NC-59,NC-60)
+# Working tree on top of 01e4423, run 2026-12-17T10:33:42.978Z .. 2026-12-17T10:40:07.233Z. Fresh synthetic fixture per control; mutations applied to a disposable copy of dist.
+# Authoritative dist tree sha256 before 7ee6c176e5e27c1f… after 7ee6c176e5e27c1f… unchanged=True; copies disposed=True
+# NC-51 … NC-56 re-run against the 10-test file; NC-57 … NC-60 are new in step 3 (RP-D4 truncation marker).
+
+NC-51  CAUGHT  (report paging order)
+  gate:     a plain report orders by its sort keys and then by the row key (primary id, then each joined id), so LIMIT/OFFSET pages neither repeat nor skip a row (doc 104 RP-D1)
+  mutation: the legacy report engine no longer appends the row key
+  counts:   {"FAIL": 3, "PASS": 7}
+  D104-RPD1-PAGES-DEFAULT-01: FAIL  undeclared security violation: [NO_REPEAT] limit 1: repeated e3942cc9-72b0-4ffa-af9d-59146701c989,e3942cc9-72b0-4ffa-af9d-59146701c989,e3942cc9-72b0-4ffa-af9d-59146701c989
+  D104-RPD1-PAGES-SORTED-01: FAIL  undeclared security violation: [ROW_KEY_DIRECTION] limit 1: order e3942cc9-72b0-4ffa-af9d-59146701c989,0cab34cb-b6b7-45f9-ae32-70c11e2cc134,7cc52222-f272-4565-adfd-cffecb030b12,ae7e0b71-fb95-4e15-a832-25449ba8ff65,de886351-586c-4d19-a01c-c7
+  D104-RPD2-JOIN-TOTAL-01: FAIL  undeclared security violation: [NO_REPEAT] limit 1: repeated P2DOC RPG104-D1-1,P2DOC RPG104-D1-1,P2DOC RPG104-D1-1,P2DOC RPG104-D1-1,P2DOC RPG104-D1-1
+
+NC-52  CAUGHT  (report total for one-to-many sources)
+  gate:     a plain report's total counts the rows the data query returns, so a client paging up to total reaches every parent/child row (doc 104 RP-D2)
+  mutation: total reverts to the distinct primary-row count
+  counts:   {"PASS": 9, "FAIL": 1}
+  D104-RPD2-JOIN-TOTAL-01: FAIL  undeclared security violation: [TOTAL_IS_ROWS] limit 1: total 9, expected 13
+
+NC-53  CAUGHT  (grouped report validation)
+  gate:     a grouped or aggregate-only definition with a column or sort key that is neither grouped nor aggregated is refused with a 400 at save, preview, run and export (doc 104 RP-D3)
+  mutation: the shape check returns before validating grouped and aggregate-only reports
+  counts:   {"PASS": 8, "FAIL": 2}
+  D104-RPD3-INVALID-DEFINITION-01: FAIL  undeclared security violation: [STATUS_400] save grouped + plain column: status 201 {"id":"6fcda777-8d8b-4b65-945c-58f72b488993","name":"D104 invalid grouped + plain column","description":null,"dataSource":"employees","createdById":"c82a0ab
+  D104-RPD3-STORED-INVALID-01: FAIL  undeclared security violation: [STATUS_400] run, plain column: status 500 {"statusCode":500,"error":"Internal Server Error","code":"GENERIC.UNEXPECTED","message":"Internal server error","timestamp":"2026-12-17T10:35:23.752Z","path":"/api/v1
+
+NC-54  CAUGHT  (grouped report order)
+  gate:     a grouped report orders by its sort keys and then by every grouped column, so groups that tie on the sort keys have a fixed order and pages neither repeat nor skip a group (doc 104 RP-D3)
+  mutation: the group key is no longer appended to the ORDER BY
+  counts:   {"PASS": 7, "FAIL": 3}
+  D104-RPD3-GROUPED-SORTED-AGG-01: FAIL  undeclared security violation: [GROUP_ORDER] limit 1: got Rpg104-C1:2,-:2,Rpg104-C3:1,Rpg104-C5:1,Rpg104-C6:1,Rpg104-C4:1,Rpg104-C2:1, expected -:2,Rpg104-C1:2,Rpg104-C6:1,Rpg104-C5:1,Rpg104-C4:1,Rpg104-C3:1,Rpg104-C2:1
+  D104-RPD3-GROUPED-DEFAULT-01: FAIL  run report page 1 limit 1: expected 2xx, got HTTP 500 {"statusCode":500,"error":"Internal Server Error","code":"GENERIC.UNEXPECTED","message":"Internal server error","timestamp":"2026-12-17T10:35:57.612Z","path":"/api/v1/reports/3a836ad5-78
+  D104-RPD3-STORED-INVALID-01: FAIL  run report page 1 limit 100: expected 2xx, got HTTP 500 {"statusCode":500,"error":"Internal Server Error","code":"GENERIC.UNEXPECTED","message":"Internal server error","timestamp":"2026-12-17T10:35:58.001Z","path":"/api/v1/reports/b44bde3f-
+
+NC-55  CAUGHT  (grouped report total)
+  gate:     a grouped report's total is the number of groups, not the number of rows on the page (doc 104 RP-D3)
+  mutation: total reverts to at most the rows of the requested page
+  counts:   {"PASS": 8, "FAIL": 2}
+  D104-RPD3-GROUPED-SORTED-AGG-01: FAIL  undeclared security violation: [GROUP_TOTAL] limit 1: total 1, expected 7 groups
+  D104-RPD3-GROUPED-DEFAULT-01: FAIL  undeclared security violation: [GROUP_TOTAL] limit 1: total 1, expected 7
+
+NC-56  CAUGHT  (aggregation allow-list)
+  gate:     a stored aggregation outside COUNT, SUM, AVG, MIN and MAX is refused with a 400 and never interpolated into SQL (doc 104 RP-D3)
+  mutation: the allow-list check accepts any stored aggregation
+  counts:   {"PASS": 9, "FAIL": 1}
+  D104-RPD3-STORED-INVALID-01: FAIL  undeclared security violation: [STATUS_400] run, aggregation MEDIAN: status 500 {"statusCode":500,"error":"Internal Server Error","code":"GENERIC.UNEXPECTED","message":"Internal server error","timestamp":"2026-12-17T10:37:08.298Z","path":"/
+
+NC-57  CAUGHT  (export truncation marker)
+  gate:     an export that leaves rows out says so in the file and in X-Report-Truncated (doc 104 RP-D4)
+  mutation: the export never reports a truncation (the pre-step-3 silent cut-off)
+  counts:   {"PASS": 9, "FAIL": 1}
+  D104-RPD4-EXPORT-TRUNCATED-01: FAIL  undeclared security violation: [HEADER] excel: X-Report-Truncated undefined
+
+NC-58  CAUGHT  (export truncation marker)
+  gate:     a complete export carries no truncation marker (doc 104 RP-D4)
+  mutation: an export that holds every row is also marked as cut off
+  counts:   {"PASS": 9, "FAIL": 1}
+  D104-RPD4-EXPORT-COMPLETE-01: FAIL  undeclared security violation: [NO_HEADER] excel: X-Report-Truncated "9/9"
+
+NC-59  CAUGHT  (export truncation marker)
+  gate:     the truncation marker is in the Excel file, not only in the response header (doc 104 RP-D4)
+  mutation: the Excel writer drops the marker line
+  counts:   {"PASS": 9, "FAIL": 1}
+  D104-RPD4-EXPORT-TRUNCATED-01: FAIL  undeclared security violation: [MARKER] excel: no truncation marker in the file
+
+NC-60  CAUGHT  (export truncation header)
+  gate:     X-Report-Truncated carries the returned and the total row count (doc 104 RP-D4)
+  mutation: the header reports the returned count as the total
+  counts:   {"PASS": 9, "FAIL": 1}
+  D104-RPD4-EXPORT-TRUNCATED-01: FAIL  undeclared security violation: [HEADER] excel: X-Report-Truncated "1000/1000"
+
+UNMUTATED (authoritative build): green=True counts={"PASS": 10}

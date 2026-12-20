@@ -35,6 +35,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { formatDate } from '../../../i18n/formatters';
 import { DateInput } from '../../components/ui/date-input';
 import { formatPhoneDisplay } from '../../data/phoneCodes';
+import { ProtectedImage } from '../../components/ui/protected-image';
 
 const getStatusColor = (status: string) => {
   switch (status?.toUpperCase()) {
@@ -179,7 +180,7 @@ export function CandidatesList() {
   const [jobTypeFilter, setJobTypeFilter]         = useState<string>('');
   const [dateFrom, setDateFrom]                   = useState<string>('');
   const [dateTo, setDateTo]                       = useState<string>('');
-  const tenant = useSuperUserTenantFilter();
+  const tenant = useSuperUserTenantFilter({ aggregate: true });
   const tenantVersion = useTenantSyncVersion();
 
   // ── Sorting (client-side) ──────────────────────────────────────────────────
@@ -224,7 +225,7 @@ export function CandidatesList() {
     } finally {
       setLoading(false);
     }
-  }, [searchTerm, tierFilter, statusFilter, agencyFilter, nationalityFilter, jobTypeFilter, tenant.tenantFilter, tenant.isPlatformSuper, tenantVersion]);
+  }, [searchTerm, tierFilter, statusFilter, agencyFilter, nationalityFilter, jobTypeFilter, tenant.tenantFilter, tenant.showTenantFilter, tenantVersion]);
 
   useEffect(() => {
     const timer = setTimeout(fetchCandidates, 300);
@@ -312,8 +313,13 @@ export function CandidatesList() {
       const failed = result.results?.filter((r: any) => !r.success) ?? [];
       if (failed.length === 0) toast.success(t('applicants.candidates.bulkAppliedCount', { count: selected.size }));
       else toast.warning(
-        `Applied to ${selected.size - failed.length}, failed for ${failed.length}` +
-          (failed[0]?.error ? ` (first error: ${failed[0].error})` : ''),
+        // Phase 5 (P4-DOB / REV-060): the per-row refusal carries a stable
+        // `code` (+ params); show it localized, falling back to the message.
+        t('applicants.candidates.bulkPartial', {
+          ok: selected.size - failed.length,
+          failed: failed.length,
+          error: apiError({ code: failed[0]?.code, params: failed[0]?.params, message: failed[0]?.error }, t('applicants.candidates.bulkActionFailed')),
+        }),
       );
       setSelected(new Set());
       await fetchCandidates();
@@ -458,7 +464,7 @@ export function CandidatesList() {
         if (c.key === 'tier' && isAgencyUser) return false;
         return visibleColumns[c.key];
       }).length
-    + (tenant.isPlatformSuper ? 1 : 0)
+    + (tenant.showTenantFilter ? 1 : 0)
     + 1;
 
   return (
@@ -588,7 +594,7 @@ export function CandidatesList() {
                 </SelectContent>
               </Select>
 
-              {tenant.isPlatformSuper && (
+              {tenant.showTenantFilter && (
                 <TenantFilterSelect value={tenant.tenantFilter} onChange={tenant.setTenantFilter} options={tenant.tenantOptions} />
               )}
 
@@ -712,7 +718,7 @@ export function CandidatesList() {
                     <Checkbox checked={displayData.length > 0 && selected.size === displayData.length} onCheckedChange={toggleSelectAll} />
                   </TableHead>
                   <SortableHead colKey="candidate" style={headStyle('candidate')} startResize={startResize} label={t('applicants.candidates.tableHeaders.candidate')}    field="firstName"   sortBy={sortBy} sortOrder={sortOrder} onSort={handleSort} />
-                  {tenant.isPlatformSuper && <SortableHead colKey="tenant" style={headStyle('tenant')} startResize={startResize} label={t('tenantFilter.tenant', { defaultValue: 'Tenant' })} field="tenant" sortBy={sortBy} sortOrder={sortOrder} onSort={handleSort} />}
+                  {tenant.showTenantFilter && <SortableHead colKey="tenant" style={headStyle('tenant')} startResize={startResize} label={t('tenantFilter.tenant', { defaultValue: 'Tenant' })} field="tenant" sortBy={sortBy} sortOrder={sortOrder} onSort={handleSort} />}
                   {col('contact')     && <SortableHead colKey="contact" style={headStyle('contact')} startResize={startResize} label={t('applicants.candidates.tableHeaders.contact')}      field="email"       sortBy={sortBy} sortOrder={sortOrder} onSort={handleSort} />}
                   {col('nationality') && <SortableHead colKey="nationality" style={headStyle('nationality')} startResize={startResize} label={t('applicants.candidates.tableHeaders.citizenship')}  field="nationality" sortBy={sortBy} sortOrder={sortOrder} onSort={handleSort} />}
                   {col('appliedPosition') && <SortableHead colKey="appliedPosition" style={headStyle('appliedPosition')} startResize={startResize} label={t('applicants.candidates.tableHeaders.appliedPosition')} field="appliedPosition" sortBy={sortBy} sortOrder={sortOrder} onSort={handleSort} />}
@@ -747,9 +753,13 @@ export function CandidatesList() {
                     <TableCell>
                       <div className="flex items-center gap-3">
                         <div className="w-9 h-9 rounded-full overflow-hidden bg-blue-100 flex items-center justify-center shrink-0">
-                          {applicant.photoUrl
-                            ? <img src={resolveAssetUrl(applicant.photoUrl)} alt={applicant.firstName} className="w-full h-full object-cover" />
-                            : <span className="text-blue-600 text-sm font-semibold">{applicant.firstName?.[0]}{applicant.lastName?.[0]}</span>}
+                          <ProtectedImage
+                            imageRef={{ kind: 'applicant', id: applicant.id }}
+                            has={!!(applicant.hasPhoto ?? applicant.photoUrl)}
+                            alt={applicant.firstName}
+                            className="w-full h-full object-cover"
+                            fallback={<span className="text-blue-600 text-sm font-semibold">{applicant.firstName?.[0]}{applicant.lastName?.[0]}</span>}
+                          />
                         </div>
                         <div>
                           <div className="font-medium text-[#0F172A]">{applicant.firstName} {applicant.lastName}</div>
@@ -763,7 +773,7 @@ export function CandidatesList() {
                         </div>
                       </div>
                     </TableCell>
-                    {tenant.isPlatformSuper && (
+                    {tenant.showTenantFilter && (
                       <TableCell className="text-sm">{tenant.resolveTenantName(applicant)}</TableCell>
                     )}
                     {col('contact') && (

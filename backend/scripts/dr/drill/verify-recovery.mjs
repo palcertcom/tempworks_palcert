@@ -74,7 +74,9 @@ if (env.DRILL_RECOVER_IMAGE) {
     `image=${img.image.slice(7, 19)} user=${running[2] || 'root'}`);
   check('recovered backend runs as a non-root user', running[2] && running[2] !== 'root' && running[2] !== '0', running[2]);
   const ilog = readFileSync(`${DRILL}/recovery/backend.log`, 'utf8');
-  check('image start path on the recovered DB: migrate deploy → "No pending migrations" → server', /No pending migrations/.test(ilog) && /starting dist\/src\/main\.js/.test(ilog));
+  // Phase 7A (L-1): the image never migrates; it starts only after the
+  // read-only readiness check accepted the recovered schema.
+  check('image start path on the recovered DB: no migration, read-only readiness "Schema ready" → server', /Schema ready: /.test(ilog) && !/migrate deploy|Applying migration/.test(ilog) && /starting dist\/src\/main\.js/.test(ilog));
   const tgt = JSON.parse(readFileSync(`${EV}/recovery-target.json`, 'utf8'));
   check('restore ran into a FRESH cluster (no source roles) as a NON-superuser admin', tgt.sourceRolesOnFreshCluster === 0 && tgt.restoringRoleSuperuser === false, JSON.stringify(tgt));
   check('recovery upload storage was EMPTY before the restore', JSON.parse(readFileSync(`${EV}/recovery-bucket.json`, 'utf8')).recoveryBucketObjectsBeforeRestore === 0);
@@ -141,9 +143,11 @@ check('cross-tenant attachment download is denied', [403, 404].includes(crossFil
   const r = await fetch(`${API}/documents/bulk-download`, { method: 'POST',
     headers: { Authorization: `Bearer ${hrA}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ ids: [alphaDoc.id, betaDoc.id] }) });
-  const AdmZip = createRequire(import.meta.url)('adm-zip');
-  const entries = r.status === 200 ? new AdmZip(Buffer.from(await r.arrayBuffer())).getEntries().filter((e) => !e.isDirectory) : [];
-  check('bulk ZIP download excludes the other tenant\'s file', r.status === 200 && entries.length === 1, `HTTP ${r.status}, ${entries.length} file(s)`);
+  const JSZip = createRequire(import.meta.url)('jszip');
+  const archive = r.status === 200 ? await JSZip.loadAsync(await r.arrayBuffer(), { checkCRC32: true }) : null;
+  const entries = archive ? Object.values(archive.files).filter((e) => !e.dir) : [];
+  const onlyAlpha = entries.length === 1 && sha(await entries[0].async('nodebuffer')) === alphaDoc.sha256;
+  check('bulk ZIP download excludes the other tenant\'s file', r.status === 200 && onlyAlpha, `HTTP ${r.status}, ${entries.length} file(s)`);
 }
 
 // ── 3. existing attachments + recovery point ───────────────────────────────────

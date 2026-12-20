@@ -1,6 +1,10 @@
 /**
  * Phase 2.63 — Workflow config tenant-scope isolation harness.
  *
+ *   Phase 1.3 REV-043: updated to the approved tenant-authorization semantics —
+ *   setup (fixture), cases 1 (BD-03/BD-05), 9/12/15/16 (BD-01: 403 GLOBAL_TEMPLATE_READ_ONLY), 19 (obsolete source check replaced).
+ *   Each change is commented `Phase 1.3 REV-043` at the case.
+ *
  *   1.  pilot off: createWorkflow returns row with tenantId=null (legacy)
  *   2.  pilot A: createWorkflow stamps tenantId=A
  *   3.  pilot A: createWorkflow(isDefault=true) flips only OWN-tenant
@@ -37,11 +41,17 @@ import { FeatureFlagsService } from '../../../src/saas/feature-flags/feature-fla
 import { WorkflowService } from '../../../src/pipeline/pipeline.service';
 import { TenantAuditLogService } from '../../../src/saas/audit/tenant-audit-log.service';
 import { TenantContext, withRequestContext, newRequestId } from '../../../src/saas/context/als';
+import { asWorkflowPrincipal, tenantPrincipal, platformPrincipal } from './lib/workflow-harness';
 
 autoLoadEnv(__filename);
 
 const OUT_DIR = path.resolve(__dirname, '..', '..', '..', 'reports', 'saas', 'phase2');
 const SVC_SRC = path.resolve(__dirname, '..', '..', '..', 'src', 'pipeline', 'pipeline.service.ts');
+// Phase 1.3 REV-043 (fixture error): the global template below comes from the
+// Phase 2.61 fixture extension. The harness assumed an earlier pipeline
+// harness had applied it to the same database; on a fresh fixture it was
+// missing. Setup now applies it itself (idempotent, ON CONFLICT DO NOTHING).
+const PIPELINE_FIXTURE = path.resolve(__dirname, '__fixture__', 'phase261-pipeline-extension.sql');
 
 // NULL-tenant "global template" workflow seed (pre-existing from Phase 2.61
 // fixture extension — id 00000000-0000-0000-0000-000000000001 with stages
@@ -72,12 +82,31 @@ function attach(tid: string, slug: string) {
   TenantContext.attach({ id: tid, slug, name: slug.toUpperCase(), status: 'ACTIVE', region: 'eu' });
 }
 function msg(err: any): string { return (err?.message ?? '') + ' ' + JSON.stringify(err?.response ?? ''); }
+// Phase 1.3 REV-043 (BD-01, `28` §6 B3): a tenant's change to a NULL-tenant
+// global template is refused with 403 WORKFLOW.GLOBAL_TEMPLATE_READ_ONLY
+// (global templates are platform configuration: only PlatformAdmin authority
+// may change them). The pilot-era harness expected the refusal as a 404
+// WORKFLOW.NOT_FOUND. The refusal itself is unchanged; only its code differs.
+// Cases 9/12/15/16 now expect that code AND verify the template is untouched
+// (stronger than before). BD-06 (shared-template semantics) stays pending:
+// the template remains readable (cases 4, 5, 7).
+const GLOBAL_READ_ONLY = /WORKFLOW\.GLOBAL_TEMPLATE_READ_ONLY/;
+interface GlobalSnap { wf: string; stage: string; }
+async function snapGlobal(url: string): Promise<GlobalSnap> {
+  const c = pgClient(url); await c.connect();
+  try {
+    const w = await c.query(`SELECT name, description, status, "deletedAt", "tenantId" FROM workflows WHERE id = $1`, [GLOBAL_WF_ID]);
+    const st = await c.query(`SELECT name, description, "order", "isActive", "workflowId" FROM workflow_stages WHERE id = $1`, [GLOBAL_STAGE_ID]);
+    return { wf: JSON.stringify(w.rows[0] ?? null), stage: JSON.stringify(st.rows[0] ?? null) };
+  } finally { await c.end(); }
+}
 
 interface Seed { tA: string; tB: string; wfA: string; wfB: string; stageA: string; stageB: string; }
 
 async function setupSeed(url: string): Promise<Seed> {
   const c = pgClient(url); await c.connect();
   try {
+    await c.query(await fs.readFile(PIPELINE_FIXTURE, 'utf8'));
     const ts = await c.query<{ id: string }>(
       `SELECT t.id FROM tenants t WHERE EXISTS (SELECT 1 FROM employees e WHERE e."tenantId" = t.id::text) ORDER BY t.name`);
     const tA = ts.rows[0].id, tB = ts.rows[1].id;
@@ -121,16 +150,36 @@ async function main(): Promise<void> {
   const { tA, tB, wfA, wfB, stageA, stageB } = seed;
   const out: CaseResult[] = [];
 
-  // 1 — pilot off: createWorkflow returns row with tenantId=null
+  // 1 — pilot off: createWorkflow
+  // Phase 1.3 REV-043 (BD-03, BD-05): was "pilot off, no principal ⇒ row
+  // with tenantId=null". A create now needs an explicit session tenant:
+  //   (a) no principal ⇒ 403 TENANT.MUTATION_TENANT_REQUIRED, no row written
+  //       (BD-03 / BD-05; this is what aborted the harness before REV-043);
+  //   (b) tenant-A principal, pilot off ⇒ stamped tenantId=A (BD-03/BD-05:
+  //       the pilot flag no longer decides the stamp);
+  //   (c) the original assertion (tenantId=null) is kept for the only caller
+  //       that still produces it: a PlatformAdmin principal (BD-01) with no
+  //       selected tenant creates a global template — the EXISTING semantics
+  //       recorded in `31` §2; BD-06 is pending and this does not decide it.
+  const principalA = await tenantPrincipal(url, tA);
+  const platform = await platformPrincipal(url);
   await withFlags({ TENANT_PRISMA_PILOT_ENABLED: 'false' }, async () => {
     const prisma = new PrismaService(); const ff = new FeatureFlagsService();
     const pilot = new PilotPrismaAccessor(prisma, new TenantPrismaService(prisma, ff), ff);
     const svc = makeService(prisma, pilot, ff);
     try {
-      const w: any = await svc.createWorkflow({ name: `wf-off-${Date.now()}` } as any, undefined);
-      out.push({ name: '1. pilot off: createWorkflow returns row with tenantId=null (legacy)',
-        ok: w.tenantId == null, detail: `tenantId=${w.tenantId}` });
-      await prisma.workflow.delete({ where: { id: w.id } });
+      const nameNone = `wf-off-none-${Date.now()}`;
+      let refused = '';
+      try { await svc.createWorkflow({ name: nameNone } as any, undefined); refused = 'CREATED'; }
+      catch (err: any) { refused = /TENANT\.MUTATION_TENANT_REQUIRED/.test(msg(err)) ? 'MUTATION_TENANT_REQUIRED' : `other:${msg(err).slice(0, 80)}`; }
+      const leaked = await prisma.workflow.count({ where: { name: nameNone } });
+      const wA: any = await asWorkflowPrincipal(principalA, () => svc.createWorkflow({ name: `wf-off-A-${Date.now()}` } as any, undefined));
+      const wP: any = await asWorkflowPrincipal(platform, () => svc.createWorkflow({ name: `wf-off-platform-${Date.now()}` } as any, undefined, null));
+      out.push({ name: '1. pilot off: no principal refused (MUTATION_TENANT_REQUIRED, no row); tenant A principal stamps A; platform w/o tenant ⇒ tenantId=null (existing semantics, BD-06 pending)',
+        ok: refused === 'MUTATION_TENANT_REQUIRED' && leaked === 0 && wA.tenantId === tA && wP.tenantId == null,
+        detail: `noPrincipal=${refused} rows=${leaked} A.tenantId=${(wA.tenantId ?? 'null').slice(0, 8)} platform.tenantId=${wP.tenantId}` });
+      await prisma.workflow.delete({ where: { id: wA.id } });
+      await prisma.workflow.delete({ where: { id: wP.id } });
     } finally { await prisma.$disconnect(); }
   });
 
@@ -252,14 +301,17 @@ async function main(): Promise<void> {
     const pilot = new PilotPrismaAccessor(prisma, new TenantPrismaService(prisma, ff), ff);
     const svc = makeService(prisma, pilot, ff);
     try {
-      let threw = false;
+      // Phase 1.3 REV-043 (BD-01): was NotFound; now 403 GLOBAL_TEMPLATE_READ_ONLY + template untouched.
+      const before = await snapGlobal(url);
+      let threw = false; let got = 'no-error';
       try {
         await withRequestContext({ requestId: newRequestId() }, async () => {
           attach(tA, 'a'); await svc.updateWorkflow(GLOBAL_WF_ID, { description: 'hacked' } as any, 'actor');
         });
-      } catch (err: any) { threw = /WORKFLOW\.NOT_FOUND|Workflow not found/i.test(msg(err)); }
-      out.push({ name: '9. updateWorkflow pilot A: NULL-global template refused (NotFound)',
-        ok: threw, detail: threw ? 'NotFound' : 'UNEXPECTED' });
+      } catch (err: any) { got = msg(err).slice(0, 120); threw = GLOBAL_READ_ONLY.test(msg(err)); }
+      const untouched = JSON.stringify(await snapGlobal(url)) === JSON.stringify(before);
+      out.push({ name: '9. updateWorkflow pilot A: NULL-global template refused (403 GLOBAL_TEMPLATE_READ_ONLY; was NotFound) and untouched',
+        ok: threw && untouched, detail: threw ? `GLOBAL_TEMPLATE_READ_ONLY untouched=${untouched}` : `UNEXPECTED ${got}` });
     } finally { await prisma.$disconnect(); }
   });
 
@@ -299,13 +351,16 @@ async function main(): Promise<void> {
     const pilot = new PilotPrismaAccessor(prisma, new TenantPrismaService(prisma, ff), ff);
     const svc = makeService(prisma, pilot, ff);
     try {
-      let threw = false;
+      // Phase 1.3 REV-043 (BD-01): was NotFound; now 403 GLOBAL_TEMPLATE_READ_ONLY + template untouched.
+      const before = await snapGlobal(url);
+      let threw = false; let got = 'no-error';
       try {
         await withRequestContext({ requestId: newRequestId() }, async () => {
           attach(tA, 'a'); await svc.deleteWorkflow(GLOBAL_WF_ID, 'actor');
         });
-      } catch (err: any) { threw = /WORKFLOW\.NOT_FOUND|Workflow not found/i.test(msg(err)); }
-      out.push({ name: '12. deleteWorkflow pilot A: NULL-global → NotFound', ok: threw, detail: threw ? 'NotFound' : 'UNEXPECTED' });
+      } catch (err: any) { got = msg(err).slice(0, 120); threw = GLOBAL_READ_ONLY.test(msg(err)); }
+      const untouched = JSON.stringify(await snapGlobal(url)) === JSON.stringify(before);
+      out.push({ name: '12. deleteWorkflow pilot A: NULL-global → 403 GLOBAL_TEMPLATE_READ_ONLY (was NotFound), untouched', ok: threw && untouched, detail: threw ? `GLOBAL_TEMPLATE_READ_ONLY untouched=${untouched}` : `UNEXPECTED ${got}` });
     } finally { await prisma.$disconnect(); }
   });
 
@@ -352,13 +407,16 @@ async function main(): Promise<void> {
     const pilot = new PilotPrismaAccessor(prisma, new TenantPrismaService(prisma, ff), ff);
     const svc = makeService(prisma, pilot, ff);
     try {
-      let threw = false;
+      // Phase 1.3 REV-043 (BD-01): was NotFound; now 403 GLOBAL_TEMPLATE_READ_ONLY + stage untouched.
+      const before = await snapGlobal(url);
+      let threw = false; let got = 'no-error';
       try {
         await withRequestContext({ requestId: newRequestId() }, async () => {
           attach(tA, 'a'); await svc.updateStage(GLOBAL_STAGE_ID, { description: 'mutated' } as any, 'actor');
         });
-      } catch (err: any) { threw = /WORKFLOW\.NOT_FOUND|Workflow not found/i.test(msg(err)); }
-      out.push({ name: '15. updateStage pilot A: stage in NULL-global → NotFound', ok: threw, detail: threw ? 'NotFound' : 'UNEXPECTED' });
+      } catch (err: any) { got = msg(err).slice(0, 120); threw = GLOBAL_READ_ONLY.test(msg(err)); }
+      const untouched = JSON.stringify(await snapGlobal(url)) === JSON.stringify(before);
+      out.push({ name: '15. updateStage pilot A: stage in NULL-global → 403 GLOBAL_TEMPLATE_READ_ONLY (was NotFound), template untouched', ok: threw && untouched, detail: threw ? `GLOBAL_TEMPLATE_READ_ONLY untouched=${untouched}` : `UNEXPECTED ${got}` });
     } finally { await prisma.$disconnect(); }
   });
 
@@ -368,13 +426,16 @@ async function main(): Promise<void> {
     const pilot = new PilotPrismaAccessor(prisma, new TenantPrismaService(prisma, ff), ff);
     const svc = makeService(prisma, pilot, ff);
     try {
-      let threw = false;
+      // Phase 1.3 REV-043 (BD-01): was NotFound; now 403 GLOBAL_TEMPLATE_READ_ONLY + stage untouched.
+      const before = await snapGlobal(url);
+      let threw = false; let got = 'no-error';
       try {
         await withRequestContext({ requestId: newRequestId() }, async () => {
           attach(tA, 'a'); await svc.deleteStage(GLOBAL_STAGE_ID, 'actor');
         });
-      } catch (err: any) { threw = /WORKFLOW\.NOT_FOUND|Workflow not found/i.test(msg(err)); }
-      out.push({ name: '16. deleteStage pilot A: stage in NULL-global → NotFound', ok: threw, detail: threw ? 'NotFound' : 'UNEXPECTED' });
+      } catch (err: any) { got = msg(err).slice(0, 120); threw = GLOBAL_READ_ONLY.test(msg(err)); }
+      const untouched = JSON.stringify(await snapGlobal(url)) === JSON.stringify(before);
+      out.push({ name: '16. deleteStage pilot A: stage in NULL-global → 403 GLOBAL_TEMPLATE_READ_ONLY (was NotFound), template untouched', ok: threw && untouched, detail: threw ? `GLOBAL_TEMPLATE_READ_ONLY untouched=${untouched}` : `UNEXPECTED ${got}` });
     } finally { await prisma.$disconnect(); }
   });
 
@@ -436,13 +497,28 @@ async function main(): Promise<void> {
     const re = new RegExp(`async\\s+${m}\\s*\\([^)]*\\)\\s*\\{[\\s\\S]{0,400}?findMutableWorkflowOrFail`);
     return re.test(stripped);
   });
-  // createWorkflow.create() must spread tenantData()
-  const createBlock = stripped.match(/this\.prisma\.workflow\.create\([\s\S]+?\}\)/);
-  const createStamped = !!(createBlock && /tenantData\(\)/.test(createBlock[0]));
+  // createWorkflow.create() must stamp the tenant
+  // Phase 1.3 REV-043 (obsolete source check, replaced — BD-03/BD-05): was
+  // "createWorkflow.create spreads tenantData()". Since Phase 1.2 (B2) the
+  // tenant is decided by `mutationTenant()` (session tenant; no tenant and no
+  // platform authority ⇒ requireMutationTenant ⇒ 403) and spread as
+  // `tenantStamp`. Equivalent check of the current mechanism: the create
+  // block spreads `tenantStamp`, which is built from `targetTenant =
+  // this.mutationTenant(…)`, and `mutationTenant` calls requireMutationTenant.
+  // Case 1 verifies the behaviour.
+  const createBlock = stripped.match(/this\.prisma\.workflow\.create\(\{[\s\S]+?\n\s*\}\);/);
+  const createSpreadsStamp = !!(createBlock && /\.\.\.tenantStamp\b/.test(createBlock[0]));
+  const createFn = stripped.match(/async\s+createWorkflow\s*\([\s\S]*?this\.prisma\.workflow\.create\(/);
+  const stampFromMutationTenant = !!(createFn
+    && /const\s+targetTenant\s*=\s*this\.mutationTenant\(/.test(createFn[0])
+    && /const\s+tenantStamp[^=]*=\s*targetTenant\s*\?\s*\{\s*tenantId:\s*targetTenant\s*\}/.test(createFn[0]));
+  const mutationTenantFn = stripped.match(/private\s+mutationTenant\s*\([\s\S]*?\n  \}/);
+  const requiresTenant = !!(mutationTenantFn && /requireMutationTenant\(/.test(mutationTenantFn[0]));
+  const createStamped = createSpreadsStamp && stampFromMutationTenant && requiresTenant;
   const ok19 = hasReadWhere && hasMutWhere && hasMutOrFail && gatedOk && createStamped;
-  out.push({ name: '19. source-level: helpers defined + wired into update/archive/delete/stage routes + createWorkflow stamps tenantData()',
+  out.push({ name: '19. source-level: helpers defined + wired into update/archive/delete/stage routes + createWorkflow stamps the mutation tenant (was: tenantData())',
     ok: ok19,
-    detail: `readWhere=${hasReadWhere} mutWhere=${hasMutWhere} mutOrFail=${hasMutOrFail} gated=${gatedOk} createStamped=${createStamped}` });
+    detail: `readWhere=${hasReadWhere} mutWhere=${hasMutWhere} mutOrFail=${hasMutOrFail} gated=${gatedOk} createStamped=${createStamped} (spread=${createSpreadsStamp} fromMutationTenant=${stampFromMutationTenant} requireMutationTenant=${requiresTenant})` });
 
   await fs.mkdir(OUT_DIR, { recursive: true });
   const passed = out.filter((c) => c.ok).length;

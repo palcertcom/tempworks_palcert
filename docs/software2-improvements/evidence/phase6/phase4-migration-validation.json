@@ -1,0 +1,1055 @@
+{
+  "generatedAt": "2026-12-05T13:33:07.494Z",
+  "fromRev": "3802023",
+  "scenarios": {
+    "U1": [
+      {
+        "name": "preflight before migration: no blockers",
+        "ok": true,
+        "detail": {
+          "blockers": {
+            "saas_tw006_contract_termination_document": [],
+            "saas_bd32_unified_profile_notes": [],
+            "saas_tw005_document_procurement": []
+          },
+          "counts": {
+            "saas_tw006_contract_termination_document": {
+              "contracts": 2,
+              "columnPresent": false
+            },
+            "saas_bd32_unified_profile_notes": {
+              "profileNotes": 2,
+              "profileNotesDeleted": 1,
+              "stageNotes": 4
+            },
+            "saas_tw005_document_procurement": {
+              "tableExists": false,
+              "enumExists": false,
+              "rows": 0
+            }
+          }
+        }
+      },
+      {
+        "name": "three migrations applied in order",
+        "ok": true,
+        "detail": {
+          "saas_tw006_contract_termination_document": {
+            "ok": true
+          },
+          "saas_bd32_unified_profile_notes": {
+            "ok": true
+          },
+          "saas_tw005_document_procurement": {
+            "ok": true
+          }
+        }
+      },
+      {
+        "name": "pre-existing rows unchanged (count + content hash of every pre-existing column, 8 tables)",
+        "ok": true,
+        "detail": {
+          "before": {
+            "employment_contracts": {
+              "count": 2,
+              "sha256": "8a5c2814f57c899a5de50a17edac681020c186f4f09f5e3e17d865cdcaaab826"
+            },
+            "profile_notes": {
+              "count": 2,
+              "sha256": "a1b7d9f7a6c19ef767b2a33d4da34f6345eb94d353f6b68c2f679d4c0c14cb90"
+            },
+            "profile_note_attachments": {
+              "count": 1,
+              "sha256": "38123f74c700e5cb9626d80ddcfb1058032b57d50725360f1a48555b6bc0e6ba"
+            },
+            "documents": {
+              "count": 3,
+              "sha256": "c0b6d1d17f29ba5fa7772ffdc91a7a98320f2f884198d74aedb5865412d44fff"
+            },
+            "document_types": {
+              "count": 2,
+              "sha256": "9b31a3be65e0b0ce7df3a32b0e40894d24fc3a15e371a77cf806ff65bff7ed5d"
+            },
+            "candidate_stage_notes": {
+              "count": 4,
+              "sha256": "3e9d50d65636e733a0fbc17e3899c4610b89e154cc1f7295795c7dfc3d6e575f"
+            },
+            "applicants": {
+              "count": 2,
+              "sha256": "e222be59dd706b163b752997715804bbda9601057df9ac6ecd7327a820a85c5d"
+            },
+            "employees": {
+              "count": 1,
+              "sha256": "ec0e97f62db5fa368d37b52380593ac5521d51ff66db06f82203cab712e7528e"
+            }
+          },
+          "after": {
+            "employment_contracts": {
+              "count": 2,
+              "sha256": "8a5c2814f57c899a5de50a17edac681020c186f4f09f5e3e17d865cdcaaab826"
+            },
+            "profile_notes": {
+              "count": 2,
+              "sha256": "a1b7d9f7a6c19ef767b2a33d4da34f6345eb94d353f6b68c2f679d4c0c14cb90"
+            },
+            "profile_note_attachments": {
+              "count": 1,
+              "sha256": "38123f74c700e5cb9626d80ddcfb1058032b57d50725360f1a48555b6bc0e6ba"
+            },
+            "documents": {
+              "count": 3,
+              "sha256": "c0b6d1d17f29ba5fa7772ffdc91a7a98320f2f884198d74aedb5865412d44fff"
+            },
+            "document_types": {
+              "count": 2,
+              "sha256": "9b31a3be65e0b0ce7df3a32b0e40894d24fc3a15e371a77cf806ff65bff7ed5d"
+            },
+            "candidate_stage_notes": {
+              "count": 4,
+              "sha256": "3e9d50d65636e733a0fbc17e3899c4610b89e154cc1f7295795c7dfc3d6e575f"
+            },
+            "applicants": {
+              "count": 2,
+              "sha256": "e222be59dd706b163b752997715804bbda9601057df9ac6ecd7327a820a85c5d"
+            },
+            "employees": {
+              "count": 1,
+              "sha256": "ec0e97f62db5fa368d37b52380593ac5521d51ff66db06f82203cab712e7528e"
+            }
+          }
+        }
+      },
+      {
+        "name": "TW-006 objects present (column, unique index, FK SET NULL, CHECK)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "BD-32 objects present (10 note columns, 2 attachment columns, 3 indexes, 3 CHECKs)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "TW-005 objects present (table, 11 columns, enum in order, unique, FK RESTRICT, owner CHECK)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "DocumentStatus unchanged",
+        "ok": true,
+        "detail": {
+          "found": [
+            "PENDING",
+            "VERIFIED",
+            "REJECTED",
+            "EXPIRED",
+            "EXPIRING_SOON"
+          ]
+        }
+      },
+      {
+        "name": "preflight on the migrated database: no blockers (catalog matches the expected definitions)",
+        "ok": true,
+        "detail": {
+          "blockers": {
+            "saas_tw006_contract_termination_document": [],
+            "saas_bd32_unified_profile_notes": [],
+            "saas_tw005_document_procurement": []
+          }
+        }
+      },
+      {
+        "name": "no historical contract linked automatically (all terminationDocumentId NULL)",
+        "ok": true,
+        "detail": {
+          "linked": 0,
+          "changed_notes": 0,
+          "deleted_attachments": 0,
+          "procurements": 0
+        }
+      },
+      {
+        "name": "existing notes: isPrivate=false, sourceType=PROFILE, no provenance, nothing marked deleted",
+        "ok": true,
+        "detail": {
+          "linked": 0,
+          "changed_notes": 0,
+          "deleted_attachments": 0,
+          "procurements": 0
+        }
+      },
+      {
+        "name": "no procurement rows written (no backfill)",
+        "ok": true,
+        "detail": {
+          "linked": 0,
+          "changed_notes": 0,
+          "deleted_attachments": 0,
+          "procurements": 0
+        }
+      },
+      {
+        "name": "TW-006 CHECK: termination document = contract document refused (23514)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "TW-006 unique: one termination document per contract (23505)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "TW-006 FK: unknown document refused (23503)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "BD-32 CHECK: unknown sourceType refused (23514)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "BD-32 CHECK: stage note without progress refused (23514)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "BD-32 CHECK: half-set original owner refused (23514)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "TW-005 unique (ownerType, ownerId, documentTypeId) (23505)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "TW-005 owner CHECK: AGENCY owner refused (23514)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "TW-005 FK RESTRICT: precondition — an unreferenced document type can be deleted",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "TW-005 FK RESTRICT: a document type used by a procurement row cannot be deleted (23503, procurement FK)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "TW-005 enum: a state outside the five refused (22P02)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "TW-005: DocumentStatus does not accept a procurement state (22P02)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "TW-006 FK SET NULL: purging the document clears the link and keeps the contract",
+        "ok": true,
+        "detail": {}
+      }
+    ],
+    "U2": [
+      {
+        "name": "preflight before migration: no blockers",
+        "ok": true,
+        "detail": {
+          "blockers": {
+            "saas_tw006_contract_termination_document": [],
+            "saas_bd32_unified_profile_notes": [],
+            "saas_tw005_document_procurement": []
+          },
+          "counts": {
+            "saas_tw006_contract_termination_document": {
+              "contracts": 2,
+              "columnPresent": true,
+              "linked": 0
+            },
+            "saas_bd32_unified_profile_notes": {
+              "profileNotes": 2,
+              "profileNotesDeleted": 1,
+              "stageNotes": 4
+            },
+            "saas_tw005_document_procurement": {
+              "tableExists": true,
+              "enumExists": true,
+              "rows": 0
+            }
+          }
+        }
+      },
+      {
+        "name": "three migrations applied in order",
+        "ok": true,
+        "detail": {
+          "saas_tw006_contract_termination_document": {
+            "ok": true
+          },
+          "saas_bd32_unified_profile_notes": {
+            "ok": true
+          },
+          "saas_tw005_document_procurement": {
+            "ok": true
+          }
+        }
+      },
+      {
+        "name": "pre-existing rows unchanged (count + content hash of every pre-existing column, 8 tables)",
+        "ok": true,
+        "detail": {
+          "before": {
+            "employment_contracts": {
+              "count": 2,
+              "sha256": "6ce73af1f71a72be520beffc8fe33f16f45731d209fe669137a0ed2403494d9d"
+            },
+            "profile_notes": {
+              "count": 2,
+              "sha256": "27f9468936d2371e78a34953f308dfcd6897e792cb76fb9a1e490103418a96b5"
+            },
+            "profile_note_attachments": {
+              "count": 1,
+              "sha256": "f1500e70ac663947abec408e7d0cb0ab1dcc9ba84aa6d30fd73cbf4590a741fd"
+            },
+            "documents": {
+              "count": 3,
+              "sha256": "ae16f29625c276de326c4f66ef35f868dc0727a8acaac54e4d0c8a0ac6d71069"
+            },
+            "document_types": {
+              "count": 2,
+              "sha256": "c1dda9a0c95754d10d3c2780af79be663a95badf16867699be76028a8421ee4a"
+            },
+            "candidate_stage_notes": {
+              "count": 4,
+              "sha256": "ae56cbd027f7dbec72fb04765c11ff1d3a06c58fc3f45abe76215ad970d4cf4e"
+            },
+            "applicants": {
+              "count": 2,
+              "sha256": "eb598fee5ab9336af74d53ace1cccbe25e47658d4a9e2d82e240c713f36718bd"
+            },
+            "employees": {
+              "count": 1,
+              "sha256": "7c65c1f7663600bcf1eb52a0ebd8564482d87ac32fc6967b599b1fb8218d54fc"
+            }
+          },
+          "after": {
+            "employment_contracts": {
+              "count": 2,
+              "sha256": "6ce73af1f71a72be520beffc8fe33f16f45731d209fe669137a0ed2403494d9d"
+            },
+            "profile_notes": {
+              "count": 2,
+              "sha256": "27f9468936d2371e78a34953f308dfcd6897e792cb76fb9a1e490103418a96b5"
+            },
+            "profile_note_attachments": {
+              "count": 1,
+              "sha256": "f1500e70ac663947abec408e7d0cb0ab1dcc9ba84aa6d30fd73cbf4590a741fd"
+            },
+            "documents": {
+              "count": 3,
+              "sha256": "ae16f29625c276de326c4f66ef35f868dc0727a8acaac54e4d0c8a0ac6d71069"
+            },
+            "document_types": {
+              "count": 2,
+              "sha256": "c1dda9a0c95754d10d3c2780af79be663a95badf16867699be76028a8421ee4a"
+            },
+            "candidate_stage_notes": {
+              "count": 4,
+              "sha256": "ae56cbd027f7dbec72fb04765c11ff1d3a06c58fc3f45abe76215ad970d4cf4e"
+            },
+            "applicants": {
+              "count": 2,
+              "sha256": "eb598fee5ab9336af74d53ace1cccbe25e47658d4a9e2d82e240c713f36718bd"
+            },
+            "employees": {
+              "count": 1,
+              "sha256": "7c65c1f7663600bcf1eb52a0ebd8564482d87ac32fc6967b599b1fb8218d54fc"
+            }
+          }
+        }
+      },
+      {
+        "name": "TW-006 objects present (column, unique index, FK SET NULL, CHECK)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "BD-32 objects present (10 note columns, 2 attachment columns, 3 indexes, 3 CHECKs)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "TW-005 objects present (table, 11 columns, enum in order, unique, FK RESTRICT, owner CHECK)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "DocumentStatus unchanged",
+        "ok": true,
+        "detail": {
+          "found": [
+            "PENDING",
+            "VERIFIED",
+            "REJECTED",
+            "EXPIRED",
+            "EXPIRING_SOON"
+          ]
+        }
+      },
+      {
+        "name": "preflight on the migrated database: no blockers (catalog matches the expected definitions)",
+        "ok": true,
+        "detail": {
+          "blockers": {
+            "saas_tw006_contract_termination_document": [],
+            "saas_bd32_unified_profile_notes": [],
+            "saas_tw005_document_procurement": []
+          }
+        }
+      },
+      {
+        "name": "no historical contract linked automatically (all terminationDocumentId NULL)",
+        "ok": true,
+        "detail": {
+          "linked": 0,
+          "changed_notes": 0,
+          "deleted_attachments": 0,
+          "procurements": 0
+        }
+      },
+      {
+        "name": "existing notes: isPrivate=false, sourceType=PROFILE, no provenance, nothing marked deleted",
+        "ok": true,
+        "detail": {
+          "linked": 0,
+          "changed_notes": 0,
+          "deleted_attachments": 0,
+          "procurements": 0
+        }
+      },
+      {
+        "name": "no procurement rows written (no backfill)",
+        "ok": true,
+        "detail": {
+          "linked": 0,
+          "changed_notes": 0,
+          "deleted_attachments": 0,
+          "procurements": 0
+        }
+      },
+      {
+        "name": "TW-006 CHECK: termination document = contract document refused (23514)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "TW-006 unique: one termination document per contract (23505)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "TW-006 FK: unknown document refused (23503)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "BD-32 CHECK: unknown sourceType refused (23514)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "BD-32 CHECK: stage note without progress refused (23514)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "BD-32 CHECK: half-set original owner refused (23514)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "TW-005 unique (ownerType, ownerId, documentTypeId) (23505)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "TW-005 owner CHECK: AGENCY owner refused (23514)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "TW-005 FK RESTRICT: precondition — an unreferenced document type can be deleted",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "TW-005 FK RESTRICT: a document type used by a procurement row cannot be deleted (23503, procurement FK)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "TW-005 enum: a state outside the five refused (22P02)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "TW-005: DocumentStatus does not accept a procurement state (22P02)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "TW-006 FK SET NULL: purging the document clears the link and keeps the contract",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "catalog of the touched tables identical to the migrations shape (U1)",
+        "ok": true,
+        "detail": {
+          "columns": {
+            "onlyU1": [],
+            "onlyU2": []
+          },
+          "indexes": {
+            "onlyU1": [],
+            "onlyU2": []
+          },
+          "constraints": {
+            "onlyU1": [],
+            "onlyU2": []
+          }
+        }
+      }
+    ],
+    "I1": [
+      {
+        "name": "second run of all three succeeds and changes nothing (catalog + rows)",
+        "ok": true,
+        "detail": {
+          "r2": {
+            "saas_tw006_contract_termination_document": {
+              "ok": true
+            },
+            "saas_bd32_unified_profile_notes": {
+              "ok": true
+            },
+            "saas_tw005_document_procurement": {
+              "ok": true
+            }
+          }
+        }
+      }
+    ],
+    "R2": [
+      {
+        "name": "BD-32 recovery without maintenance confirmation is refused (BD32_RECOVERY_REFUSED) and changes nothing",
+        "ok": true,
+        "detail": {
+          "ok": false,
+          "code": "P0001",
+          "message": "BD32_RECOVERY_REFUSED: maintenance not confirmed (SET tempworks.recovery_confirmed = 'saas_bd32_unified_profile_notes')"
+        }
+      },
+      {
+        "name": "BD-32 recovery with a private note present is refused (privacy is never dropped) and changes nothing",
+        "ok": true,
+        "detail": {
+          "ok": false,
+          "code": "P0001",
+          "message": "BD32_RECOVERY_REFUSED: BD-32 data present (private=1, stage_provenance=0, original_owner=0, deleted_by=0); roll forward instead"
+        }
+      },
+      {
+        "name": "BD-32 recovery with a soft-deleted attachment present is refused",
+        "ok": true,
+        "detail": {
+          "ok": false,
+          "code": "P0001",
+          "message": "BD32_RECOVERY_REFUSED: soft-deleted attachments present; roll forward instead"
+        }
+      }
+    ],
+    "R1": [
+      {
+        "name": "three recovery scripts run (reverse order)",
+        "ok": true,
+        "detail": {
+          "saas_tw005_document_procurement": {
+            "ok": true
+          },
+          "saas_bd32_unified_profile_notes": {
+            "ok": true
+          },
+          "saas_tw006_contract_termination_document": {
+            "ok": true
+          }
+        }
+      },
+      {
+        "name": "catalog back to the pre-migration state (columns, indexes, constraints, enums)",
+        "ok": true,
+        "detail": {
+          "diff": {
+            "columns": {
+              "onlyU1": [],
+              "onlyU2": []
+            },
+            "indexes": {
+              "onlyU1": [],
+              "onlyU2": []
+            },
+            "constraints": {
+              "onlyU1": [],
+              "onlyU2": []
+            }
+          }
+        }
+      },
+      {
+        "name": "recovery leaves every pre-existing row unchanged",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "preflight after recovery: no blockers (re-application possible)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "re-apply after recovery gives the migrated catalog again",
+        "ok": true,
+        "detail": {}
+      }
+    ],
+    "X1": [
+      {
+        "name": "preflight itself wrote nothing",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "preflight blocks saas_tw006_contract_termination_document with COLUMN_EXISTS_WITH_OTHER_SHAPE",
+        "ok": true,
+        "detail": {
+          "blockers": [
+            {
+              "code": "COLUMN_EXISTS_WITH_OTHER_SHAPE",
+              "object": "employment_contracts.terminationDocumentId",
+              "found": "integer NULL",
+              "expected": "text NULL"
+            }
+          ]
+        }
+      },
+      {
+        "name": "saas_tw006_contract_termination_document refuses by itself (42804)",
+        "ok": true,
+        "detail": {
+          "ok": false,
+          "code": "42804",
+          "message": "foreign key constraint \"employment_contracts_terminationDocumentId_fkey\" cannot be implemented"
+        }
+      },
+      {
+        "name": "rolled back: catalog and rows unchanged",
+        "ok": true,
+        "detail": {}
+      }
+    ],
+    "X2": [
+      {
+        "name": "preflight itself wrote nothing",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "preflight blocks saas_tw006_contract_termination_document with INDEX_NAME_TAKEN_WITH_OTHER_DEFINITION",
+        "ok": true,
+        "detail": {
+          "blockers": [
+            {
+              "code": "INDEX_NAME_TAKEN_WITH_OTHER_DEFINITION",
+              "object": "employment_contracts_terminationDocumentId_key",
+              "found": "CREATE INDEX \"employment_contracts_terminationDocumentId_key\" ON employment_contracts USING btree (\"employeeId\")",
+              "expected": "UNIQUE employment_contracts USING btree (\"terminationDocumentId\")"
+            }
+          ]
+        }
+      },
+      {
+        "name": "saas_tw006_contract_termination_document refuses by itself (unexpected definition)",
+        "ok": true,
+        "detail": {
+          "ok": false,
+          "code": "P0001",
+          "message": "TW-006 migration verification failed: unexpected definition for employment_contracts_terminationDocumentId_key: CREATE INDEX \"employment_contracts_terminationDocumentId_key\" ON public.employment_contracts USING btree (\"employeeId\")"
+        }
+      },
+      {
+        "name": "rolled back: catalog and rows unchanged",
+        "ok": true,
+        "detail": {}
+      }
+    ],
+    "X3": [
+      {
+        "name": "preflight itself wrote nothing",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "preflight blocks saas_tw006_contract_termination_document with CONSTRAINT_NAME_TAKEN_WITH_OTHER_DEFINITION",
+        "ok": true,
+        "detail": {
+          "blockers": [
+            {
+              "code": "CONSTRAINT_NAME_TAKEN_WITH_OTHER_DEFINITION",
+              "object": "employment_contracts_termination_not_contract_doc_chk",
+              "found": "employment_contracts: CHECK (true)",
+              "expected": "employment_contracts: CHECK (((\"terminationDocumentId\" IS NULL) OR (\"documentId\" IS NULL) OR (\"terminationDocumentId\" <> \"documentId\")))"
+            }
+          ]
+        }
+      },
+      {
+        "name": "saas_tw006_contract_termination_document does NOT detect this by itself (recorded; preflight is the gate)",
+        "ok": true,
+        "detail": {
+          "migrationResult": {
+            "ok": true
+          },
+          "catalogChanged": true
+        }
+      }
+    ],
+    "X4": [
+      {
+        "name": "preflight itself wrote nothing",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "preflight blocks saas_bd32_unified_profile_notes with COLUMN_EXISTS_WITH_OTHER_SHAPE",
+        "ok": true,
+        "detail": {
+          "blockers": [
+            {
+              "code": "COLUMN_EXISTS_WITH_OTHER_SHAPE",
+              "object": "profile_notes.isPrivate",
+              "found": "text NULL",
+              "expected": "boolean NOT NULL"
+            }
+          ]
+        }
+      },
+      {
+        "name": "saas_bd32_unified_profile_notes refuses by itself (P0001)",
+        "ok": true,
+        "detail": {
+          "ok": false,
+          "code": "P0001",
+          "message": "BD-32 migration verification failed: unexpected column shape isPrivate:text"
+        }
+      },
+      {
+        "name": "rolled back: catalog and rows unchanged",
+        "ok": true,
+        "detail": {}
+      }
+    ],
+    "X5": [
+      {
+        "name": "preflight itself wrote nothing",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "preflight blocks saas_bd32_unified_profile_notes with DUPLICATE_STAGE_NOTE_PROVENANCE",
+        "ok": true,
+        "detail": {
+          "blockers": [
+            {
+              "code": "DUPLICATE_STAGE_NOTE_PROVENANCE",
+              "count": 1
+            }
+          ]
+        }
+      },
+      {
+        "name": "saas_bd32_unified_profile_notes refuses by itself (23505)",
+        "ok": true,
+        "detail": {
+          "ok": false,
+          "code": "23505",
+          "message": "could not create unique index \"profile_notes_sourceStageNoteId_key\""
+        }
+      },
+      {
+        "name": "rolled back: catalog and rows unchanged",
+        "ok": true,
+        "detail": {}
+      }
+    ],
+    "X6": [
+      {
+        "name": "preflight itself wrote nothing",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "preflight blocks saas_tw005_document_procurement with ENUM_EXISTS_WITH_OTHER_VALUES",
+        "ok": true,
+        "detail": {
+          "blockers": [
+            {
+              "code": "ENUM_EXISTS_WITH_OTHER_VALUES",
+              "object": "DocumentProcurementStatus",
+              "found": [
+                "OPEN",
+                "SENT",
+                "WAITING",
+                "DONE",
+                "VOID"
+              ],
+              "expected": [
+                "REQUESTED",
+                "APPLIED",
+                "IN_PROGRESS",
+                "RECEIVED",
+                "CANCELLED"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "name": "saas_tw005_document_procurement does NOT detect this by itself (recorded; preflight is the gate)",
+        "ok": true,
+        "detail": {
+          "migrationResult": {
+            "ok": true
+          },
+          "catalogChanged": true
+        }
+      }
+    ],
+    "X7": [
+      {
+        "name": "preflight itself wrote nothing",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "preflight blocks saas_tw005_document_procurement with COLUMN_EXISTS_WITH_OTHER_SHAPE",
+        "ok": true,
+        "detail": {
+          "blockers": [
+            {
+              "code": "COLUMN_EXISTS_WITH_OTHER_SHAPE",
+              "object": "document_procurements.status",
+              "found": "text NOT NULL",
+              "expected": "USER-DEFINED(DocumentProcurementStatus) NOT NULL"
+            }
+          ]
+        }
+      },
+      {
+        "name": "saas_tw005_document_procurement does NOT detect this by itself (recorded; preflight is the gate)",
+        "ok": true,
+        "detail": {
+          "migrationResult": {
+            "ok": true
+          },
+          "catalogChanged": true
+        }
+      }
+    ],
+    "X8": [
+      {
+        "name": "preflight itself wrote nothing",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "preflight blocks saas_tw005_document_procurement with DOCUMENT_STATUS_CHANGED",
+        "ok": true,
+        "detail": {
+          "blockers": [
+            {
+              "code": "DOCUMENT_STATUS_CHANGED",
+              "found": [
+                "PENDING",
+                "VERIFIED",
+                "REJECTED",
+                "EXPIRED",
+                "EXPIRING_SOON",
+                "REQUESTED"
+              ],
+              "expected": [
+                "PENDING",
+                "VERIFIED",
+                "REJECTED",
+                "EXPIRED",
+                "EXPIRING_SOON"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "name": "saas_tw005_document_procurement refuses by itself (DocumentStatus changed)",
+        "ok": true,
+        "detail": {
+          "ok": false,
+          "code": "P0001",
+          "message": "DocumentStatus changed (6 values): procurement states must not be added to it"
+        }
+      },
+      {
+        "name": "rolled back: catalog and rows unchanged",
+        "ok": true,
+        "detail": {}
+      }
+    ],
+    "C1": [
+      {
+        "name": "8 concurrent procurement rows for one owner/type: exactly one wins, 7 unique violations",
+        "ok": true,
+        "detail": {
+          "won": 1,
+          "dup": 7
+        }
+      },
+      {
+        "name": "two contracts linking one termination document concurrently: exactly one wins",
+        "ok": true,
+        "detail": {}
+      }
+    ],
+    "B1": [
+      {
+        "name": "dry run: exit 0, reports 3 to migrate (1 to an employee) and 1 not migratable (no author)",
+        "ok": true,
+        "detail": {
+          "stageNotes": 4,
+          "softDeleted": 1,
+          "alreadyMigrated": 0,
+          "toMigrate": 3,
+          "toEmployeeOwner": 1,
+          "notMigratableNoAuthor": 1,
+          "notMigratableConflicting": 0,
+          "tenantUnresolved": 0
+        }
+      },
+      {
+        "name": "dry run wrote nothing",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "apply: 3 notes inserted, source unchanged, no duplicate provenance",
+        "ok": true,
+        "detail": {
+          "inserted": 3,
+          "after": {
+            "stageNotes": 4,
+            "softDeleted": 1,
+            "alreadyMigrated": 3,
+            "toMigrate": 0,
+            "toEmployeeOwner": 0,
+            "notMigratableNoAuthor": 1,
+            "notMigratableConflicting": 0,
+            "tenantUnresolved": 0
+          }
+        }
+      },
+      {
+        "name": "content, author, createdAt, updatedAt, deletedAt and privacy preserved for every copied note",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "soft-deleted stage note copied as deleted (never resurrected); private stays private",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "provenance and tenant: WORKFLOW_STAGE, assignment/progress/stage ids, stage name, assignment tenant",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "converted candidate: note owned by the employee, candidate kept as original owner (BD-33)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "unconverted candidate: note owned by the candidate, no original owner",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "author-less stage note not copied (no author invented), stays in the legacy table",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "re-run inserts nothing (idempotent), counts unchanged",
+        "ok": true,
+        "detail": {
+          "inserted": 0
+        }
+      },
+      {
+        "name": "preflight after backfill: no blockers (no duplicate provenance)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "backfill refuses a non-loopback database (exit 2, before connecting)",
+        "ok": true,
+        "detail": {
+          "exit": 2
+        }
+      }
+    ],
+    "K1": [
+      {
+        "name": "clean chain result recorded (not a pass/fail gate: pre-existing chain)",
+        "ok": true,
+        "detail": {
+          "exit": 1,
+          "firstFailedMigration": "profile_notes",
+          "appliedCount": 0,
+          "tail": [
+            "Error: P3018",
+            "A migration failed to apply. New migrations cannot be applied before the error is recovered from. Read more about how to resolve migration issues in a production database: https://pris.ly/d/migrate-resolve",
+            "Database error code: 42P01",
+            "Database error:",
+            "ERROR: relation \"users\" does not exist",
+            "DbError { severity: \"ERROR\", parsed_severity: Some(Error), code: SqlState(E42P01), message: \"relation \\\"users\\\" does not exist\", detail: None, hint: None, position: None, where_: None, schema: None, table: None, column: None, datatype: None, constraint: None, file: Some(\"namespace.c\"), line: Some(434), routine: Some(\"RangeVarGetRelidExtended\") }"
+          ]
+        }
+      }
+    ]
+  },
+  "cleanChain": {
+    "exit": 1,
+    "firstFailedMigration": "profile_notes",
+    "appliedCount": 0,
+    "tail": [
+      "Error: P3018",
+      "A migration failed to apply. New migrations cannot be applied before the error is recovered from. Read more about how to resolve migration issues in a production database: https://pris.ly/d/migrate-resolve",
+      "Database error code: 42P01",
+      "Database error:",
+      "ERROR: relation \"users\" does not exist",
+      "DbError { severity: \"ERROR\", parsed_severity: Some(Error), code: SqlState(E42P01), message: \"relation \\\"users\\\" does not exist\", detail: None, hint: None, position: None, where_: None, schema: None, table: None, column: None, datatype: None, constraint: None, file: Some(\"namespace.c\"), line: Some(434), routine: Some(\"RangeVarGetRelidExtended\") }"
+    ]
+  },
+  "passed": 102,
+  "total": 102
+}

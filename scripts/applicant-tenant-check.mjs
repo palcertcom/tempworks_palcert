@@ -52,7 +52,16 @@ if (!/resolveJobAdForApplication\s*\(/.test(svc)) {
 }
 
 // 3. Conversion preserves tenant.
-if (/\(applicant as any\)\.tenantId \? \{ tenantId: \(applicant as any\)\.tenantId \}/.test(svc)) {
+// Phase 5 (REV-060): the employee is stamped with the tenant re-derived from the
+// LOCKED applicant row (its own stamp, else its agency's tenant; a disagreement
+// between them is refused) — the same property, decided under the row lock.
+const convIdx = svc.indexOf('async convertToEmployee(');
+const convSlice = convIdx === -1 ? '' : svc.slice(convIdx, convIdx + 12000);
+const rev060 = /tx\.employee\.create\(\{[\s\S]{0,3000}tenantId:\s*authTenant,/.test(convSlice)
+  && /const appTenant: string \| null = cur\.tenantId \?\? null;/.test(svc)
+  && /appTenant && agencyTenant && appTenant !== agencyTenant\)[\s\S]{0,120}APPLICANT\.CONVERT_TENANT_CONFLICT/.test(svc)
+  && /const authTenant = appTenant \?\? agencyTenant;/.test(svc);
+if (/\(applicant as any\)\.tenantId \? \{ tenantId: \(applicant as any\)\.tenantId \}/.test(svc) || rev060) {
   ok('convertToEmployee: preserves applicant tenantId');
 } else {
   fail('convertToEmployee: does not preserve the applicant tenantId on the new Employee');

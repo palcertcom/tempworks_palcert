@@ -1,0 +1,21 @@
+{
+  "evidenceClass": "SYNTHETIC_LOCAL",
+  "toolkitRevision": "5157fbdd2c94adbadbf6e44b78ff23c9ee6862f1",
+  "item": 35,
+  "id": "7b-35",
+  "title": "Actual production migration history",
+  "method": "Q-04 (items 4 – 6) vs the 27-entry manifest",
+  "manualInputRequired": [],
+  "facts": {
+    "historicalFinished": 13,
+    "releasePresent": 0,
+    "ofManifest": 27
+  },
+  "reasons": [
+    "= items 4 – 6 against the 27-entry manifest"
+  ],
+  "status": "VERIFIED",
+  "basis": [
+    "OBSERVED"
+  ]
+}

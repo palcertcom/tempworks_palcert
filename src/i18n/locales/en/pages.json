@@ -17,7 +17,9 @@
         "allCitizenships": "All Citizenships",
         "from": "From",
         "to": "To",
-        "joinedFrom": "Joined from"
+        "joinedFrom": "Joined from",
+        "allJobCategories": "All Job Categories",
+        "noJobCategory": "No Category"
       },
       "toggleColumns": "Toggle columns",
       "showAll": "Show all",
@@ -223,7 +225,19 @@
           "nameRequired": "Please enter a document name",
           "uploaded": "Document uploaded successfully",
           "uploadFailed": "Failed to upload document"
-        }
+        },
+        "viewActive": "Active only",
+        "viewArchived": "Archived only",
+        "viewAll": "Active + Archived",
+        "archivedBadge": "Archived",
+        "archive": "Archive",
+        "archiveTitle": "Archive document?",
+        "archiveBody": "\"{{name}}\" will be marked No Longer Valid — kept in history but removed from the active list, compliance alerts and expiry counters.",
+        "archived": "Document archived",
+        "archiveFailed": "Failed to archive",
+        "unarchive": "Restore to active",
+        "unarchived": "Document restored to active",
+        "unarchiveFailed": "Failed to restore"
       },
       "compliance": {
         "title": "Compliance Status",
@@ -567,6 +581,13 @@
       "attachFile": "Attach file",
       "edit": "Edit",
       "delete": "Delete"
+    },
+    "contracts": {
+      "terminationDocHelp": "Saved as a separate employee document (pending verification). The contract keeps its original contract document.",
+      "contractDocLabel": "Contract document",
+      "terminationDocLabel": "Termination document",
+      "terminationDocType": "Termination document type",
+      "terminationDocTypeAuto": "Configured termination type"
     }
   },
   "applicants": {
@@ -973,6 +994,7 @@
       "selectAtLeastOne": "Select at least one candidate",
       "pickWorkflow": "Pick a workflow",
       "bulkAppliedCount": "Bulk action applied to {{count}} candidate(s)",
+      "bulkPartial": "Applied to {{ok}}, failed for {{failed}}. First error: {{error}}",
       "bulkActionFailed": "Bulk action failed",
       "done": "Done",
       "total": "Total",
@@ -1054,7 +1076,8 @@
         "promoted": "Promoted to candidate",
         "promoteFailed": "Promotion failed",
         "financialSaved": "Financial profile saved",
-        "financialFailed": "Failed to save financial profile"
+        "financialFailed": "Failed to save financial profile",
+        "emergencyRequired": "Please enter the emergency contact name and phone number"
       },
       "confirmDelete": {
         "title": "Delete applicant?",
@@ -1389,7 +1412,8 @@
         "converting": "Converting…",
         "confirmConversion": "Confirm Conversion",
         "cancel": "Cancel",
-        "missingAddressBanner": "Please complete the required address fields before converting: {{fields}}."
+        "missingAddressBanner": "Please complete the required address fields before converting: {{fields}}.",
+        "missingEmergencyBanner": "An emergency contact is required before converting: {{fields}}."
       },
       "rejectDocDialog": {
         "title": "Reject Document",
@@ -2396,7 +2420,7 @@
       },
       "uploadDocument": "Upload Document",
       "clearFilters": "Clear filters",
-      "searchPh": "Search name, doc number, business ID, issuer…",
+      "searchPh": "Search owner name, document name, doc number, business ID, issuer…",
       "docIdPh": "Doc ID (e.g. DOCC2026…)",
       "docNumPh": "Physical doc number",
       "ownerPh": "Owner name / ID",
@@ -2466,7 +2490,34 @@
       "viewDocument": "View document",
       "download": "Download",
       "edit": "Edit",
-      "delete": "Delete"
+      "delete": "Delete",
+      "revert": {
+        "action": "Return to pending",
+        "title": "Return document to pending review",
+        "body": "The decision \"{{status}}\" for {{name}} will be withdrawn and the document will return to Pending Review. The owner, the file and the document details stay unchanged. Completed workflow steps are not rolled back; they are flagged for review.",
+        "reasonLabel": "Reason",
+        "reasonPh": "Explain why the decision is withdrawn…",
+        "confirm": "Return to pending",
+        "reverting": "Returning…",
+        "reasonRequired": "A reason is required",
+        "done": "\"{{name}}\" was returned to pending review"
+      },
+      "mute": {
+        "action": "Mute notifications",
+        "badge": "Notifications muted",
+        "title": "Mute notifications for this document?",
+        "body": "Expiry reminders for \"{{name}}\" will stop until the mute is lifted or the document is renewed. The document stays in counters, compliance alerts and reports.",
+        "reasonLabel": "Reason",
+        "reasonPh": "Why should reminders stop for this document?",
+        "confirm": "Mute",
+        "muting": "Muting…",
+        "success": "Notifications muted for this document",
+        "failed": "Could not change the notification setting",
+        "unmute": "Resume notifications",
+        "unmuteTitle": "Resume notifications?",
+        "unmuteBody": "Expiry reminders for \"{{name}}\" resume from the next scan.",
+        "unmuteSuccess": "Notifications resumed"
+      }
     },
     "explorer": {
       "title": "Document Explorer",
@@ -2603,11 +2654,25 @@
         "pending": "Pending Review"
       },
       "unableToLoad": "Unable to load document",
-      "owner": "Owner"
+      "owner": "Owner",
+      "noFile": "No file is attached to this document.",
+      "fileLoadFailed": "The file could not be loaded."
     },
     "compliancePage": {
       "deleteSuccess": "Document deleted",
-      "deleteFailed": "Failed to delete document"
+      "deleteFailed": "Failed to delete document",
+      "viewActive": "Active only",
+      "viewArchived": "Archived only",
+      "viewAll": "Active + Archived",
+      "archivedBadge": "Archived",
+      "archive": "Archive",
+      "archiveTitle": "Archive document?",
+      "archiveBody": "\"{{name}}\" will be marked No Longer Valid — kept in history but removed from the active list, compliance alerts and expiry counters.",
+      "archiveSuccess": "Document archived",
+      "archiveFailed": "Failed to archive",
+      "unarchive": "Restore to active",
+      "unarchiveSuccess": "Document restored to active",
+      "unarchiveFailed": "Failed to restore"
     },
     "upload": {
       "title": "Upload Document",
@@ -2661,7 +2726,10 @@
       "saveChanges": "Save Changes",
       "loadFailed": "Failed to load document",
       "updateSuccess": "Document updated successfully",
-      "updateFailed": "Failed to update document"
+      "updateFailed": "Failed to update document",
+      "previewTitle": "Original document",
+      "showPreview": "Show document preview",
+      "hidePreview": "Hide document preview"
     },
     "list": {
       "cols": {
@@ -2678,6 +2746,22 @@
         "issueDate": "Issue Date",
         "entityType": "Entity Type"
       }
+    },
+    "archiveView": {
+      "label": "Archive view",
+      "viewActive": "Active only",
+      "viewArchived": "Archived only",
+      "viewAll": "Active + Archived",
+      "archivedBadge": "Archived",
+      "archive": "Archive",
+      "archiveHint": "Archive (No longer valid)",
+      "archiveTitle": "Archive document?",
+      "archiveBody": "\"{{name}}\" will be marked No Longer Valid — kept in history but removed from the active list, compliance alerts and expiry counters.",
+      "archived": "Document archived",
+      "archiveFailed": "Failed to archive",
+      "unarchive": "Restore to active",
+      "unarchived": "Document restored to active",
+      "unarchiveFailed": "Failed to restore"
     }
   },
   "compliance": {
@@ -2889,7 +2973,18 @@
       "workflowSettings": "Workflow Settings",
       "candidateIdPlaceholder": "Paste candidate UUID...",
       "notesPlaceholder": "e.g. Referred by agency...",
-      "noteWritePlaceholder": "Write a note..."
+      "noteWritePlaceholder": "Write a note...",
+      "candidatesTitle": "Candidates in this workflow",
+      "colCandidate": "Candidate",
+      "colStage": "Current stage",
+      "colDocuments": "Mandatory documents",
+      "colLatestNotes": "Latest notes",
+      "colActions": "Actions",
+      "requiresApproval": "Requires approval",
+      "approvalOnStagePage": "Approve on the stage page",
+      "completeStage": "Complete stage",
+      "completing": "Completing…",
+      "completeBlockedDocs": "All mandatory documents must be verified first"
     },
     "stage": {
       "title": "Stage",
@@ -3063,7 +3158,11 @@
       "loadAccessFailed": "Failed to load access list",
       "grantFailed": "Failed to grant access",
       "revokeFailed": "Failed to revoke access",
-      "submitApprovalFailed": "Failed to submit approval"
+      "submitApprovalFailed": "Failed to submit approval",
+      "completeStageFailed": "The stage could not be completed.",
+      "addNoteFailed": "The note could not be saved.",
+      "procurementFailed": "The procurement status could not be saved.",
+      "advanceFailed": "The candidate could not be moved to the selected stage."
     },
     "toast": {
       "duplicated": "Created \"{{name}}\"",
@@ -3077,6 +3176,58 @@
       "revokeTitle": "Revoke access?",
       "revokeBody": "{{name}} will no longer be able to use \"{{workflow}}\".",
       "revokeConfirm": "Revoke"
+    },
+    "requirements": {
+      "title": "Mandatory documents",
+      "none": "No mandatory documents",
+      "countSatisfied": "{{satisfied}}/{{total}} verified",
+      "state": {
+        "SATISFIED": "Verified",
+        "IN_REVIEW": "In review",
+        "MISSING_NONE": "Missing",
+        "MISSING_REJECTED": "Rejected",
+        "MISSING_EXPIRED": "Expired",
+        "MISSING_UNRESOLVED": "Unknown document type",
+        "MISSING_TYPE_DELETED": "Document type deleted",
+        "MISSING_TYPE_MISSING": "Document type not found",
+        "MISSING_AMBIGUOUS": "Ambiguous document type",
+        "MISSING_INVALID_CONFIGURATION": "Invalid configuration",
+        "MISSING_SOURCE_MISSING": "Requirement source not found",
+        "MISSING_SOURCE_TENANT_CONFLICT": "Requirement source belongs to another company"
+      },
+      "source": {
+        "STAGE": "Stage: {{label}}",
+        "STAGE_TEMPLATE": "Stage template: {{label}}",
+        "JOB_TYPE": "Job type: {{label}}",
+        "JOB_AD": "Job ad: {{label}}"
+      },
+      "procurement": "Procurement",
+      "procurementNone": "Not tracked",
+      "procurementHint": "Procurement is tracked for information only. It never verifies a document or satisfies a requirement.",
+      "procurementSaved": "Procurement status saved",
+      "procurementStatus": {
+        "REQUESTED": "Requested",
+        "APPLIED": "Applied",
+        "IN_PROGRESS": "In progress",
+        "RECEIVED": "Received (not verified)",
+        "CANCELLED": "Cancelled"
+      }
+    },
+    "notes": {
+      "unknownAuthor": "Unknown author",
+      "stage": "Stage: {{stage}}",
+      "profileNote": "Profile note",
+      "private": "Private",
+      "allTitle": "All notes — {{name}}",
+      "loadFailed": "Could not load the notes.",
+      "loading": "Loading notes…",
+      "empty": "No notes yet",
+      "viewAll": "View all ({{count}})"
+    },
+    "orphan": {
+      "deletedCandidate": "Deleted candidate (historical record)",
+      "deletedEmployee": "Deleted employee (historical record)",
+      "readOnly": "Historical record — read only"
     }
   },
   "vehicles": {
@@ -3803,6 +3954,38 @@
       "confirm": "Delete every attendance record for {{name}} in {{month}}. This cannot be undone.",
       "success": "Reset {{count}} record(s) in {{month}}",
       "failed": "Reset failed"
+    },
+    "lock": {
+      "thisEmployee": "this employee",
+      "titleLock": "Lock period — {{period}}",
+      "titleUnlock": "Unlock period — {{period}}",
+      "employeeOnly": "This period is locked for {{name}} only.",
+      "conflictNotice": "This lock was recorded under another organisation and cannot be removed here. It still protects this employee's attendance. Contact a platform administrator.",
+      "unlockHelp": "Unlocking allows attendance for this month to be edited again. Use only when you need to correct payroll data after the period was sealed.",
+      "lockHelp": "Locking prevents any further additions, edits or deletions of this employee's attendance for this month. Use it after payroll is finalized.",
+      "tenantWideNotice": "A tenant-wide lock blocks attendance changes for every employee of this organisation for the month.",
+      "badgeTenant": "Locked (whole organisation)",
+      "tenantWideActive": "This period is locked for every employee of the organisation. Unlocking reopens it for all of them.",
+      "tenantWideOption": "Record a tenant-wide lock instead",
+      "tenantWideOptionHint": "Leave unchecked to lock only {{name}} for {{period}}.",
+      "reason": "Reason (optional)",
+      "reasonPlaceholder": "Payroll finalized for the month",
+      "cancel": "Cancel",
+      "lockButton": "Lock Period",
+      "unlockButton": "Unlock",
+      "lockAction": "Lock Period",
+      "unlockAction": "Unlock Period",
+      "badgeEmployee": "Locked (this employee)",
+      "badgeReadOnly": "Locked (read-only)",
+      "bannerTitle": "Period locked.",
+      "bannerBody": "Attendance edits are disabled for {{period}}.",
+      "bannerUnlockHint": "Use the \"Unlock Period\" button to reopen.",
+      "bannerReadOnlyHint": "Only a platform administrator can remove this lock.",
+      "toastLocked": "Period locked for {{name}} — {{period}}",
+      "toastTenantWideLocked": "Tenant-wide lock recorded — {{period}}",
+      "toastUnlocked": "Period unlocked for {{name}} — {{period}}",
+      "failedLock": "Failed to lock",
+      "failedUnlock": "Failed to unlock"
     }
   },
   "reports": {
@@ -3869,6 +4052,12 @@
       "ownedByMe": "Owned by me",
       "sharedWithMe": "Shared with me",
       "publicInTenant": "Public in tenant"
+    },
+    "historicalOrphans": {
+      "title": "Historical orphan records (kept separately)",
+      "detail": "{{count}} attendance record(s), {{hours}} working hours, belong to employees that no longer exist.",
+      "explanation": "These historical records are kept unchanged. They are not attributed to any employee, so they are excluded from the rows and totals above and are never used for payroll.",
+      "withoutTenant": "{{count}} of them carry no organisation and are visible to platform administrators only."
     }
   },
   "notifications": {
@@ -5105,6 +5294,30 @@
       "noPercent": "The final ZIP size is not known yet, so a percentage is unavailable. Keep this page open.",
       "pageTitle": "Backup downloads",
       "pageSubtitle": "Download database and uploaded files as ZIP archives, and review download activity."
+    },
+    "reminderDays": {
+      "globalTitle": "Expiry reminder intervals (all document types)",
+      "globalHelp": "Days before expiry when a reminder is sent. A document type can override this list. Only the closest reached interval sends a reminder.",
+      "current": "Current: {{days}} days",
+      "sourceGlobal": "set by a platform administrator",
+      "sourceBuiltin": "built-in default",
+      "label": "Days before expiry",
+      "save": "Save",
+      "reset": "Reset to built-in",
+      "saved": "Reminder intervals saved",
+      "saveFailed": "Could not save the reminder intervals",
+      "platformOnly": "Only a platform administrator can change these values.",
+      "typeLabel": "Reminder intervals for this type (days before expiry)",
+      "typePlaceholder": "Empty = use the global intervals",
+      "typeHelp": "Up to 6 different numbers between 1 and 365, separated by commas, e.g. 90, 30, 7.",
+      "error": {
+        "TOO_MANY": "At most 6 intervals.",
+        "NOT_AN_INTEGER": "Use whole numbers only.",
+        "OUT_OF_RANGE": "Each interval must be between 1 and 365 days.",
+        "DUPLICATE": "Each interval may appear only once.",
+        "EMPTY": "Enter at least one interval.",
+        "NOT_A_LIST": "Enter the intervals as a list of numbers."
+      }
     }
   },
   "profile": {
@@ -5208,7 +5421,10 @@
         "Spanish": "Spanish (Español)",
         "Italian": "Italian (Italiano)",
         "Romanian": "Romanian (Română)",
-        "Ukrainian": "Ukrainian (Українська)"
+        "Ukrainian": "Ukrainian (Українська)",
+        "Slovak": "Slovak (Slovenčina)",
+        "Russian": "Russian (Русский)",
+        "Turkish": "Turkish (Türkçe)"
       },
       "timezones": {
         "UTC": "UTC (Coordinated Universal Time)",
@@ -5482,6 +5698,65 @@
         "payrollRef": "Payroll Ref",
         "createdAt": "Created"
       }
+    },
+    "bulk": {
+      "button": "Bulk financial transaction",
+      "selectFirst": "Select the employees in the list first",
+      "tenantScopeRequired": "Show only your current organisation in the organisation filter to use bulk transactions",
+      "title": "Bulk financial transaction",
+      "formDescription": "One transaction of the same type, date, amount and currency for each of the {{n}} selected employees. Nothing is saved before you confirm the preview.",
+      "payrollScope": "Every employee transaction counts toward payroll and is checked against locked payroll periods. Employee bonuses are not part of bulk transactions.",
+      "previewDescription": "Check the preview calculated by the server. The whole batch is saved together or not at all.",
+      "doneDescription": "The bulk transaction was saved.",
+      "fields": {
+        "transactionType": "Transaction type",
+        "selectType": "Select a type",
+        "transactionDate": "Transaction date",
+        "currency": "Currency",
+        "amount": "Amount per employee",
+        "amountHelp": "For example 125.50 (at most two decimal places).",
+        "description": "Description (optional)"
+      },
+      "preview": {
+        "tenant": "Organisation",
+        "amountPerEmployee": "Amount per employee",
+        "employees": "Employees",
+        "eligibleOf": "{{eligible}} of {{n}} eligible",
+        "total": "Total amount",
+        "lockedTitle": "Locked payroll periods prevent this batch",
+        "lockTenant": "Organisation payroll locked for {{period}}",
+        "lockEmployee": "Employee payroll locked for {{period}}",
+        "affected": "employees affected: {{n}}",
+        "allOrNothing": "The batch is all-or-nothing: remove the affected employees from the selection or ask for the period to be unlocked.",
+        "employee": "Employee",
+        "amount": "Amount",
+        "state": "State",
+        "eligible": "Eligible",
+        "notEligible": "Not eligible"
+      },
+      "result": {
+        "committed": "{{n}} financial records were created in one batch.",
+        "replayed": "This batch had already been saved; no additional records were created.",
+        "batchId": "Batch ID",
+        "records": "Records"
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "preview": "Preview",
+        "back": "Back",
+        "refresh": "Refresh preview",
+        "confirm": "Confirm for {{n}} employees",
+        "close": "Close"
+      },
+      "errors": {
+        "noSelection": "Select at least one employee.",
+        "typeRequired": "Choose a transaction type.",
+        "dateRequired": "Enter the transaction date.",
+        "amountInvalid": "Enter an amount greater than zero with at most two decimal places, for example 125.50.",
+        "currencyRequired": "Choose a currency.",
+        "previewFailed": "The preview could not be calculated.",
+        "confirmFailed": "The bulk transaction was not saved."
+      }
     }
   },
   "tenants": {
@@ -5577,7 +5852,15 @@
     "toastArchived": "Tenant archived",
     "toastActivated": "Tenant activated",
     "toastRestored": "Tenant restored",
-    "toastDeleted": "Tenant deleted"
+    "toastDeleted": "Tenant deleted",
+    "members": {
+      "cols": {
+        "tenantRole": "Role in this tenant"
+      },
+      "homeRole": "Home role: {{role}}",
+      "noTenantRole": "No role (access only)",
+      "toastRoleSet": "Tenant role updated"
+    }
   },
   "tenantFilter": {
     "tenant": "Tenant",
@@ -5590,5 +5873,291 @@
   },
   "topbar": {
     "settings": "Settings"
+  },
+  "profileNotes": {
+    "private": "Private",
+    "privateToggle": "Private note",
+    "privateHint": "Visible only to you and administrators of the owning organisation.",
+    "stageSource": "Workflow stage: {{stage}}",
+    "stageSourceUnnamed": "Workflow stage",
+    "fromCandidate": "From candidate profile",
+    "fromEmployee": "From employee profile",
+    "legacyReadOnly": "Historical workflow note — it can be deleted but not edited here."
+  },
+  "requirementRefs": {
+    "unresolvedTitle": "Configured documents that could not be matched: {{count}}",
+    "unresolvedHelp": "These entries do not refer to exactly one active document type, so the related step stays blocked. Select the document types below; saving replaces these entries with your selection.",
+    "kind": {
+      "UNRESOLVED": "no matching document type",
+      "AMBIGUOUS": "matches several document types",
+      "TYPE_DELETED": "document type deleted",
+      "MALFORMED": "unreadable configuration"
+    },
+    "noDocumentTypes": "No document types are configured yet.",
+    "inactive": "inactive"
+  },
+  "noteReminders": {
+    "title": "Reminders",
+    "add": "Add reminder",
+    "addTitle": "Add reminder",
+    "editTitle": "Reschedule or reassign reminder",
+    "assignee": "Assignee",
+    "assigneePlaceholder": "Choose a user",
+    "noAssignees": "No user who can see this note can be assigned.",
+    "date": "Date",
+    "time": "Time",
+    "timeZoneHint": "Date and time in {{zone}} time. The reminder is sent once to the assignee, in the app and by e-mail according to their notification settings. The note text is not included.",
+    "ambiguousHint": "This time occurs twice on that day because the clocks go back. Choose which one you mean, then save again.",
+    "ambiguousPlaceholder": "Choose the occurrence",
+    "earlier": "The first occurrence (summer time)",
+    "later": "The second occurrence (standard time)",
+    "save": "Save",
+    "close": "Close",
+    "complete": "Complete",
+    "reschedule": "Reschedule",
+    "cancelReminder": "Cancel reminder",
+    "cancelTitle": "Cancel reminder",
+    "cancelReason": "Reason (optional)",
+    "keep": "Keep reminder",
+    "history": "History",
+    "historyTitle": "Reminder history",
+    "historyEmpty": "No history recorded.",
+    "status": {
+      "SCHEDULED": "Scheduled",
+      "COMPLETED": "Completed",
+      "CANCELLED": "Cancelled"
+    },
+    "overdue": "Overdue",
+    "delivered": "Sent",
+    "suppressed": "Not sent: {{reason}}",
+    "suppressedReason": {
+      "NOTE_DELETED": "the note was deleted",
+      "OWNER_UNAVAILABLE": "the profile is no longer available",
+      "NOTE_TENANT_CONFLICT": "the note’s organisation is inconsistent",
+      "ASSIGNEE_INACTIVE": "the assignee is no longer active",
+      "ASSIGNEE_NOT_AUTHORIZED": "the assignee no longer has access to this profile",
+      "ASSIGNEE_NO_NOTE_ACCESS": "the assignee can no longer see this note"
+    },
+    "at": "{{date}} {{time}} ({{zone}})",
+    "assignedTo": "Assigned to {{name}}",
+    "action": {
+      "CREATED": "Created",
+      "RESCHEDULED": "Rescheduled",
+      "REASSIGNED": "Reassigned",
+      "COMPLETED": "Completed",
+      "CANCELLED": "Cancelled",
+      "DISPATCHED": "Sent",
+      "SUPPRESSED": "Not sent"
+    },
+    "systemActor": "System",
+    "created": "Reminder added",
+    "updated": "Reminder updated",
+    "completed": "Reminder completed",
+    "cancelled": "Reminder cancelled",
+    "required": "Choose an assignee, a date and a time.",
+    "loadFailed": "The reminders could not be loaded."
+  },
+  "appointments": {
+    "tab": "Appointments",
+    "title": "Appointments",
+    "listTitle": "Appointments",
+    "listSubtitle": "Appointments of candidates, applicants and employees in your organisation. Add appointments from a person's profile.",
+    "add": "Add appointment",
+    "addTitle": "New appointment",
+    "editTitle": "Edit appointment",
+    "edit": "Edit",
+    "type": "Type",
+    "typePlaceholder": "Choose a type",
+    "typeDetail": "Details (optional)",
+    "date": "Date",
+    "time": "Time",
+    "timeZoneHint": "Times are in {{zone}}.",
+    "location": "Location",
+    "notes": "Notes",
+    "responsible": "Responsible user",
+    "responsiblePlaceholder": "Choose a user",
+    "responsibleIs": "Responsible: {{name}}",
+    "noResponsible": "No user in this organisation can be responsible for this person.",
+    "reminder": "Reminder for the responsible user",
+    "reminderDate": "Reminder date",
+    "reminderTime": "Reminder time",
+    "reminderHint": "Sent once, at this time or later, according to the user's notification settings. Only the date and time of the appointment are included.",
+    "reminderRequired": "Enter the reminder date and time, or turn the reminder off.",
+    "reminderChanged": "reminder changed",
+    "reminderState": {
+      "PENDING": "pending",
+      "SENT": "sent",
+      "SUPPRESSED": "not sent",
+      "NOT_SENT": "not sent"
+    },
+    "suppressedReason": {
+      "OWNER_UNAVAILABLE": "person no longer available",
+      "TENANT_CONFLICT": "organisation conflict",
+      "RESPONSIBLE_INACTIVE": "responsible user inactive",
+      "RESPONSIBLE_NOT_AUTHORIZED": "responsible user no longer has access"
+    },
+    "ambiguousHint": "This time occurs twice on that day (clocks go back). Which one do you mean?",
+    "ambiguousPlaceholder": "Choose the occurrence",
+    "earlier": "The first occurrence (summer time)",
+    "later": "The second occurrence (standard time)",
+    "save": "Save",
+    "close": "Close",
+    "required": "Choose the type, the date, the time and the responsible user.",
+    "created": "Appointment added.",
+    "updated": "Appointment updated.",
+    "completed": "Appointment completed.",
+    "cancelled": "Appointment cancelled.",
+    "loadFailed": "The appointments could not be loaded.",
+    "saveFailed": "The appointment could not be saved.",
+    "notPermitted": "You do not have access to appointments.",
+    "empty": "No appointments yet.",
+    "none": "No appointments match the filters.",
+    "overdue": "Past",
+    "fromCandidate": "From candidate stage",
+    "complete": "Complete",
+    "cancelAppointment": "Cancel appointment",
+    "cancelTitle": "Cancel this appointment?",
+    "cancelHint": "The appointment and its history are kept; a pending reminder is not sent.",
+    "cancelReason": "Reason (optional)",
+    "cancelledBecause": "Cancelled: {{reason}}",
+    "keep": "Keep",
+    "history": "History",
+    "historyTitle": "Appointment history",
+    "historyEmpty": "No history yet.",
+    "systemActor": "System",
+    "visaSection": "Visa appointment dates",
+    "fromVisaRecord": "From visa record (read-only)",
+    "types": {
+      "MEDICAL_EXAMINATION": "Medical examination",
+      "POLICE_REGISTRATION": "Police / residence registration",
+      "VISA_APPOINTMENT": "Visa appointment",
+      "EMBASSY": "Embassy",
+      "INTERVIEW": "Interview",
+      "TRAINING": "Training",
+      "DOCUMENT_SUBMISSION": "Document submission",
+      "OTHER": "Other"
+    },
+    "status": {
+      "SCHEDULED": "Scheduled",
+      "COMPLETED": "Completed",
+      "CANCELLED": "Cancelled"
+    },
+    "ownerType": {
+      "APPLICANT": "Candidate / applicant",
+      "EMPLOYEE": "Employee"
+    },
+    "action": {
+      "CREATED": "Created",
+      "UPDATED": "Updated",
+      "RESCHEDULED": "Rescheduled",
+      "REASSIGNED": "Responsible user changed",
+      "COMPLETED": "Completed",
+      "CANCELLED": "Cancelled",
+      "CONVERTED": "Moved to the employee profile",
+      "REMINDER_DISPATCHED": "Reminder sent",
+      "REMINDER_SUPPRESSED": "Reminder not sent"
+    },
+    "field": {
+      "type": "type",
+      "typeDetail": "details",
+      "location": "location",
+      "notes": "notes"
+    },
+    "filters": {
+      "person": "Person",
+      "personPlaceholder": "Search by name",
+      "personType": "Person type",
+      "type": "Type",
+      "status": "Status",
+      "responsible": "Responsible user",
+      "from": "From",
+      "to": "To",
+      "all": "All",
+      "clear": "Clear filters"
+    },
+    "col": {
+      "when": "Date and time",
+      "person": "Person",
+      "type": "Type",
+      "location": "Location",
+      "responsible": "Responsible",
+      "status": "Status",
+      "reminder": "Reminder",
+      "actions": "Actions"
+    },
+    "totalCount": "Total: {{count}}",
+    "pageOf": "Page {{page}} of {{pages}}",
+    "prev": "Previous page",
+    "next": "Next page"
+  },
+  "platformFinancialReview": {
+    "title": "Platform financial review",
+    "subtitle": "Read-only review of every non-deleted financial record across all tenants, with stored and derived tenant ownership.",
+    "platformWide": "Platform-wide · read-only",
+    "denied": {
+      "title": "Not available",
+      "body": "This review is available only to platform operators with financial read permission."
+    },
+    "filters": {
+      "classification": "Ownership status",
+      "allActive": "All active records",
+      "tenant": "Tenant",
+      "allTenants": "All tenants",
+      "reset": "Back to all active records",
+      "tenantSemantics": "A tenant filter shows records whose stored tenant or derived owner tenant is that tenant. Conflict records appear under both tenants and never count in either tenant’s totals."
+    },
+    "classes": {
+      "MATCHING": "Matching",
+      "INFERRED": "Inferred from unstamped",
+      "CONFLICT": "Conflict",
+      "UNRESOLVED": "Unresolved"
+    },
+    "scope": {
+      "title": "Scope",
+      "platform": "All tenants",
+      "tenant": "Tenant: {{tenant}}",
+      "allClasses": "all ownership statuses",
+      "oneClass": "only: {{cls}}"
+    },
+    "counts": {
+      "scopeTotal_one": "{{count}} active record in scope",
+      "scopeTotal_other": "{{count}} active records in scope",
+      "conflictNote": "Each record is listed once. Conflict and unresolved records are shown separately and are excluded from every tenant figure."
+    },
+    "totals": {
+      "title": "Totals per currency (whole filtered set)",
+      "bucket": "Group",
+      "records": "Records",
+      "note": "Totals are exact and cover every record of the filtered set, not only this page. Currencies are never added together.",
+      "buckets": {
+        "attributed": "Attributed to a tenant",
+        "conflict": "Conflict (not attributed)",
+        "unresolved": "Unresolved (not attributed)"
+      }
+    },
+    "cols": {
+      "reference": "Reference",
+      "date": "Date",
+      "status": "Status",
+      "currency": "Currency",
+      "disbursed": "Company disbursed",
+      "paid": "Employee/agency paid",
+      "deducted": "Deducted",
+      "storedTenant": "Stored tenant",
+      "derivedTenant": "Derived owner tenant",
+      "classification": "Ownership status"
+    },
+    "loading": "Loading…",
+    "empty": "No records match these filters.",
+    "unknownTenant": "Unknown tenant",
+    "notStamped": "Not stamped",
+    "notDerivable": "Cannot be derived",
+    "ownerInconsistent": "Owner inconsistent",
+    "parentSoftDeleted": "Owner record deleted (kept)",
+    "pager": {
+      "summary": "Page {{page}} of {{pages}} · {{total}} records",
+      "previous": "Previous",
+      "next": "Next"
+    }
   }
 }

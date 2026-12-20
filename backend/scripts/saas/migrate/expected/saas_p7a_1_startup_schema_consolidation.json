@@ -1,0 +1,2007 @@
+{
+  "columns": {
+    "application_drafts.id": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "application_drafts.createdById": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "application_drafts.jobAdId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "application_drafts.formData": {
+      "data_type": "jsonb",
+      "udt_name": "jsonb",
+      "is_nullable": "NO",
+      "column_default": "'{}'::jsonb",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "application_drafts.createdAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "NO",
+      "column_default": "CURRENT_TIMESTAMP",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "application_drafts.updatedAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "financial_record_deductions.id": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "financial_record_deductions.financialRecordId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "financial_record_deductions.amount": {
+      "data_type": "numeric",
+      "udt_name": "numeric",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 10
+    },
+    "financial_record_deductions.deductionDate": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "financial_record_deductions.payrollReference": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "financial_record_deductions.notes": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "financial_record_deductions.createdById": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "financial_record_deductions.createdAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "NO",
+      "column_default": "CURRENT_TIMESTAMP",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "finance_transaction_types.id": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "finance_transaction_types.name": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "finance_transaction_types.isActive": {
+      "data_type": "boolean",
+      "udt_name": "bool",
+      "is_nullable": "NO",
+      "column_default": "true",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "finance_transaction_types.sortOrder": {
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "100",
+      "character_maximum_length": null,
+      "numeric_precision": 32
+    },
+    "finance_transaction_types.createdAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "NO",
+      "column_default": "CURRENT_TIMESTAMP",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "finance_transaction_types.updatedAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "attendance_locked_periods.id": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "attendance_locked_periods.year": {
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32
+    },
+    "attendance_locked_periods.month": {
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32
+    },
+    "attendance_locked_periods.lockedById": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "attendance_locked_periods.lockedAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "NO",
+      "column_default": "CURRENT_TIMESTAMP",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "attendance_locked_periods.reason": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employee_work_history.id": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employee_work_history.employeeId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employee_work_history.date": {
+      "data_type": "date",
+      "udt_name": "date",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employee_work_history.eventType": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employee_work_history.description": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employee_work_history.createdById": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employee_work_history.approvedById": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employee_work_history.createdAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "NO",
+      "column_default": "CURRENT_TIMESTAMP",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employee_work_history.updatedAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employee_work_history.deletedAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employee_work_history.deletedBy": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employee_work_history_attachments.id": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employee_work_history_attachments.workHistoryId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employee_work_history_attachments.name": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employee_work_history_attachments.fileUrl": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employee_work_history_attachments.mimeType": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employee_work_history_attachments.fileSize": {
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32
+    },
+    "employee_work_history_attachments.uploadedById": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employee_work_history_attachments.createdAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "NO",
+      "column_default": "CURRENT_TIMESTAMP",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employee_work_history_attachments.deletedAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "work_history_event_types.id": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "work_history_event_types.value": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "work_history_event_types.label": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "work_history_event_types.isActive": {
+      "data_type": "boolean",
+      "udt_name": "bool",
+      "is_nullable": "NO",
+      "column_default": "true",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "work_history_event_types.sortOrder": {
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "100",
+      "character_maximum_length": null,
+      "numeric_precision": 32
+    },
+    "work_history_event_types.createdAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "NO",
+      "column_default": "CURRENT_TIMESTAMP",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "work_history_event_types.updatedAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "company_export_profiles.id": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "company_export_profiles.name": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "company_export_profiles.legalName": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "company_export_profiles.addressLine1": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "company_export_profiles.addressLine2": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "company_export_profiles.city": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "company_export_profiles.postalCode": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "company_export_profiles.country": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "company_export_profiles.phone": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "company_export_profiles.email": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "company_export_profiles.vatNumber": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "company_export_profiles.registrationNumber": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "company_export_profiles.logoUrl": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "company_export_profiles.footer": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "company_export_profiles.isDefault": {
+      "data_type": "boolean",
+      "udt_name": "bool",
+      "is_nullable": "NO",
+      "column_default": "false",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "company_export_profiles.deletedAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "company_export_profiles.createdAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "NO",
+      "column_default": "CURRENT_TIMESTAMP",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "company_export_profiles.updatedAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "company_export_profiles.tenantId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "report_shares.reportId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "report_shares.userId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "report_shares.permission": {
+      "data_type": "USER-DEFINED",
+      "udt_name": "ReportSharePermission",
+      "is_nullable": "NO",
+      "column_default": "'VIEW'::\"ReportSharePermission\"",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "report_shares.grantedById": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "report_shares.grantedAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "NO",
+      "column_default": "CURRENT_TIMESTAMP",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "notification_email_outbox.id": {
+      "data_type": "uuid",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": "gen_random_uuid()",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "notification_email_outbox.tenantId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "notification_email_outbox.userId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "notification_email_outbox.email": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "notification_email_outbox.name": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "notification_email_outbox.eventType": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "notification_email_outbox.title": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "notification_email_outbox.message": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "notification_email_outbox.locale": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "notification_email_outbox.relatedEntity": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "notification_email_outbox.relatedEntityId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "notification_email_outbox.params": {
+      "data_type": "jsonb",
+      "udt_name": "jsonb",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "notification_email_outbox.status": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'PENDING'::text",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "notification_email_outbox.attemptCount": {
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "0",
+      "character_maximum_length": null,
+      "numeric_precision": 32
+    },
+    "notification_email_outbox.lastAttemptAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "notification_email_outbox.lastError": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "notification_email_outbox.sentAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "notification_email_outbox.createdAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "NO",
+      "column_default": "now()",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employment_contracts.id": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employment_contracts.employeeId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employment_contracts.startDate": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employment_contracts.endDate": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employment_contracts.contractType": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'Full-time'::text",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employment_contracts.status": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'ACTIVE'::text",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employment_contracts.documentId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employment_contracts.notes": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employment_contracts.source": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'MANUAL'::text",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employment_contracts.tenantId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employment_contracts.createdById": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employment_contracts.createdAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "NO",
+      "column_default": "CURRENT_TIMESTAMP",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employment_contracts.updatedAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employment_contracts.deletedAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employment_contracts.deletedBy": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "storage_purge_queue.id": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "storage_purge_queue.objectKey": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "storage_purge_queue.originalRef": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "storage_purge_queue.driver": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "storage_purge_queue.legacyLocal": {
+      "data_type": "boolean",
+      "udt_name": "bool",
+      "is_nullable": "NO",
+      "column_default": "false",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "storage_purge_queue.requestedAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "NO",
+      "column_default": "CURRENT_TIMESTAMP",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "storage_purge_queue.attempts": {
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "0",
+      "character_maximum_length": null,
+      "numeric_precision": 32
+    },
+    "storage_purge_queue.lastError": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "backup_schedule_claims.occurrence": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "backup_schedule_claims.instance": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "backup_schedule_claims.claimedAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "NO",
+      "column_default": "CURRENT_TIMESTAMP",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "application_drafts.photoUrl": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "application_drafts.documents": {
+      "data_type": "jsonb",
+      "udt_name": "jsonb",
+      "is_nullable": "NO",
+      "column_default": "'[]'::jsonb",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "applicants.createdById": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "applicants.source": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'STAFF_CREATED'::text",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employees.createdById": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employees.source": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'STAFF_CREATED'::text",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employees.applicationData": {
+      "data_type": "jsonb",
+      "udt_name": "jsonb",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "attendance_records.breakIn": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "attendance_records.breakOut": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "workflow_stages.responsibleAny": {
+      "data_type": "boolean",
+      "udt_name": "bool",
+      "is_nullable": "NO",
+      "column_default": "true",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "workflow_stages.minApprovals": {
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "1",
+      "character_maximum_length": null,
+      "numeric_precision": 32
+    },
+    "workflow_stages.approvalMode": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'ANY'::text",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "vehicles.licensePlate": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "vehicles.fuelCapacity": {
+      "data_type": "double precision",
+      "udt_name": "float8",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 53
+    },
+    "vehicles.registrationExpiryDate": {
+      "data_type": "date",
+      "udt_name": "date",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "vehicles.purchaseOrder": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "vehicles.purchaseDate": {
+      "data_type": "date",
+      "udt_name": "date",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "vehicles.purchaseCost": {
+      "data_type": "double precision",
+      "udt_name": "float8",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 53
+    },
+    "vehicles.purchaseContract": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "vehicles.vendorName": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "vehicles.vendorAddress": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "vehicles.insurancePolicyNumber": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "vehicles.insuranceCompany": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "vehicles.insuranceType": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "vehicles.insuranceStartDate": {
+      "data_type": "date",
+      "udt_name": "date",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "vehicles.tareWeight": {
+      "data_type": "double precision",
+      "udt_name": "float8",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 53
+    },
+    "vehicles.bodyType": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "vehicles.hitchType": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "vehicles.lengthM": {
+      "data_type": "double precision",
+      "udt_name": "float8",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 53
+    },
+    "vehicles.widthM": {
+      "data_type": "double precision",
+      "udt_name": "float8",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 53
+    },
+    "vehicles.heightM": {
+      "data_type": "double precision",
+      "udt_name": "float8",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 53
+    },
+    "vehicles.euroEmissionClass": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "vehicles.tachographSerial": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "vehicles.tachographCalibrationExpiry": {
+      "data_type": "date",
+      "udt_name": "date",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "vehicles.seatingCapacity": {
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 32
+    },
+    "vehicles.loadVolume": {
+      "data_type": "double precision",
+      "udt_name": "float8",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 53
+    },
+    "vehicles.partitionFitted": {
+      "data_type": "boolean",
+      "udt_name": "bool",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "vehicles.vinSubType": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "vehicles.insuranceGroup": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "vehicles.tankMaterial": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "vehicles.adrClass": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "vehicles.unNumbers": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "vehicles.lastPressureTestDate": {
+      "data_type": "date",
+      "udt_name": "date",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "vehicles.nextPressureTestDate": {
+      "data_type": "date",
+      "udt_name": "date",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "vehicles.refrigerationModel": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "vehicles.tempMin": {
+      "data_type": "double precision",
+      "udt_name": "float8",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 53
+    },
+    "vehicles.tempMax": {
+      "data_type": "double precision",
+      "udt_name": "float8",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": 53
+    },
+    "vehicles.atpCertificateNumber": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "vehicles.atpCertificateExpiry": {
+      "data_type": "date",
+      "udt_name": "date",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "vehicles.equipmentDescription": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "vehicles.customAttributes": {
+      "data_type": "jsonb",
+      "udt_name": "jsonb",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "document_types.translations": {
+      "data_type": "jsonb",
+      "udt_name": "jsonb",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "job_types.translations": {
+      "data_type": "jsonb",
+      "udt_name": "jsonb",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "workflow_stages.translations": {
+      "data_type": "jsonb",
+      "udt_name": "jsonb",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "agencies.tenantId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "applicants.tenantId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employees.tenantId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "documents.tenantId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "audit_logs.tenantId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "notifications.tenantId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "financial_records.tenantId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "financial_record_attachments.tenantId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "financial_record_deductions.tenantId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "vehicles.tenantId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "vehicle_documents.tenantId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "maintenance_records.tenantId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "visas.tenantId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "work_permits.tenantId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "compliance_alerts.tenantId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "attendance_records.tenantId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "attendance_locked_periods.tenantId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employee_work_history.tenantId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employee_work_history_attachments.tenantId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "job_ads.tenantId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "workflows.tenantId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "workflow_stages.tenantId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "candidate_workflow_assignments.tenantId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employee_workflow_assignments.tenantId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "platform_audit_logs.tenantId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "saas_phase1_seq_snapshot.tenantId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "workshops.tenantId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "maintenance_types.intervalMode": {
+      "data_type": "USER-DEFINED",
+      "udt_name": "IntervalMode",
+      "is_nullable": "YES",
+      "column_default": "'KM'::\"IntervalMode\"",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "job_types.deletedAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "job_types.deletedBy": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "job_types.deletionReason": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "attendance_records.interruptionIn": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "attendance_records.interruptionOut": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "attendance_records.interruptionStatus": {
+      "data_type": "USER-DEFINED",
+      "udt_name": "AttendanceStatus",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "attendance_locked_periods.employeeId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "reports.tenantId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "reports.visibility": {
+      "data_type": "USER-DEFINED",
+      "udt_name": "ReportVisibility",
+      "is_nullable": "NO",
+      "column_default": "'PRIVATE'::\"ReportVisibility\"",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "notification_preferences.preferences": {
+      "data_type": "jsonb",
+      "udt_name": "jsonb",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "roles.notificationDefaults": {
+      "data_type": "jsonb",
+      "udt_name": "jsonb",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "notifications.priority": {
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "3",
+      "character_maximum_length": null,
+      "numeric_precision": 32
+    },
+    "notifications.digestedAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "applicants.ownerUserId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employees.profileLocked": {
+      "data_type": "boolean",
+      "udt_name": "bool",
+      "is_nullable": "NO",
+      "column_default": "false",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employees.profileLockedAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employees.profileLockedBy": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employees.contractStartDate": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employees.contractEndDate": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "employee_work_history.effectiveDate": {
+      "data_type": "date",
+      "udt_name": "date",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "documents.archivedAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "documents.archivedBy": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "system_backups.kind": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "system_backups.checksum": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "system_backups.verifyResult": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "system_backups.verifiedAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "system_backups.restoreTestedAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "system_backups.offsiteStatus": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "system_backups.offsiteLocation": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "system_backups.fileMissing": {
+      "data_type": "boolean",
+      "udt_name": "bool",
+      "is_nullable": "NO",
+      "column_default": "false",
+      "character_maximum_length": null,
+      "numeric_precision": null
+    }
+  },
+  "tables": {},
+  "indexes": {
+    "financial_record_deductions_financialRecordId_idx": "financial_record_deductions:CREATE INDEX \"financial_record_deductions_financialRecordId_idx\" ON financial_record_deductions USING btree (\"financialRecordId\")",
+    "attendance_locked_periods_year_month_idx": "attendance_locked_periods:CREATE INDEX attendance_locked_periods_year_month_idx ON attendance_locked_periods USING btree (year, month)",
+    "employee_work_history_employeeId_date_idx": "employee_work_history:CREATE INDEX \"employee_work_history_employeeId_date_idx\" ON employee_work_history USING btree (\"employeeId\", date)",
+    "employee_work_history_eventType_idx": "employee_work_history:CREATE INDEX \"employee_work_history_eventType_idx\" ON employee_work_history USING btree (\"eventType\")",
+    "employee_work_history_attachments_workHistoryId_idx": "employee_work_history_attachments:CREATE INDEX \"employee_work_history_attachments_workHistoryId_idx\" ON employee_work_history_attachments USING btree (\"workHistoryId\")",
+    "agencies_tenantId_idx": "agencies:CREATE INDEX \"agencies_tenantId_idx\" ON agencies USING btree (\"tenantId\")",
+    "applicants_tenantId_idx": "applicants:CREATE INDEX \"applicants_tenantId_idx\" ON applicants USING btree (\"tenantId\")",
+    "employees_tenantId_idx": "employees:CREATE INDEX \"employees_tenantId_idx\" ON employees USING btree (\"tenantId\")",
+    "documents_tenantId_idx": "documents:CREATE INDEX \"documents_tenantId_idx\" ON documents USING btree (\"tenantId\")",
+    "audit_logs_tenantId_idx": "audit_logs:CREATE INDEX \"audit_logs_tenantId_idx\" ON audit_logs USING btree (\"tenantId\")",
+    "notifications_tenantId_idx": "notifications:CREATE INDEX \"notifications_tenantId_idx\" ON notifications USING btree (\"tenantId\")",
+    "financial_records_tenantId_idx": "financial_records:CREATE INDEX \"financial_records_tenantId_idx\" ON financial_records USING btree (\"tenantId\")",
+    "financial_record_attachments_tenantId_idx": "financial_record_attachments:CREATE INDEX \"financial_record_attachments_tenantId_idx\" ON financial_record_attachments USING btree (\"tenantId\")",
+    "financial_record_deductions_tenantId_idx": "financial_record_deductions:CREATE INDEX \"financial_record_deductions_tenantId_idx\" ON financial_record_deductions USING btree (\"tenantId\")",
+    "vehicles_tenantId_idx": "vehicles:CREATE INDEX \"vehicles_tenantId_idx\" ON vehicles USING btree (\"tenantId\")",
+    "vehicle_documents_tenantId_idx": "vehicle_documents:CREATE INDEX \"vehicle_documents_tenantId_idx\" ON vehicle_documents USING btree (\"tenantId\")",
+    "maintenance_records_tenantId_idx": "maintenance_records:CREATE INDEX \"maintenance_records_tenantId_idx\" ON maintenance_records USING btree (\"tenantId\")",
+    "visas_tenantId_idx": "visas:CREATE INDEX \"visas_tenantId_idx\" ON visas USING btree (\"tenantId\")",
+    "work_permits_tenantId_idx": "work_permits:CREATE INDEX \"work_permits_tenantId_idx\" ON work_permits USING btree (\"tenantId\")",
+    "compliance_alerts_tenantId_idx": "compliance_alerts:CREATE INDEX \"compliance_alerts_tenantId_idx\" ON compliance_alerts USING btree (\"tenantId\")",
+    "attendance_records_tenantId_idx": "attendance_records:CREATE INDEX \"attendance_records_tenantId_idx\" ON attendance_records USING btree (\"tenantId\")",
+    "attendance_locked_periods_tenantId_idx": "attendance_locked_periods:CREATE INDEX \"attendance_locked_periods_tenantId_idx\" ON attendance_locked_periods USING btree (\"tenantId\")",
+    "employee_work_history_tenantId_idx": "employee_work_history:CREATE INDEX \"employee_work_history_tenantId_idx\" ON employee_work_history USING btree (\"tenantId\")",
+    "employee_work_history_attachments_tenantId_idx": "employee_work_history_attachments:CREATE INDEX \"employee_work_history_attachments_tenantId_idx\" ON employee_work_history_attachments USING btree (\"tenantId\")",
+    "job_ads_tenantId_idx": "job_ads:CREATE INDEX \"job_ads_tenantId_idx\" ON job_ads USING btree (\"tenantId\")",
+    "workflows_tenantId_idx": "workflows:CREATE INDEX \"workflows_tenantId_idx\" ON workflows USING btree (\"tenantId\")",
+    "workflow_stages_tenantId_idx": "workflow_stages:CREATE INDEX \"workflow_stages_tenantId_idx\" ON workflow_stages USING btree (\"tenantId\")",
+    "candidate_workflow_assignments_tenantId_idx": "candidate_workflow_assignments:CREATE INDEX \"candidate_workflow_assignments_tenantId_idx\" ON candidate_workflow_assignments USING btree (\"tenantId\")",
+    "employee_workflow_assignments_tenantId_idx": "employee_workflow_assignments:CREATE INDEX \"employee_workflow_assignments_tenantId_idx\" ON employee_workflow_assignments USING btree (\"tenantId\")",
+    "platform_audit_logs_tenantId_idx": "platform_audit_logs:CREATE INDEX \"platform_audit_logs_tenantId_idx\" ON platform_audit_logs USING btree (\"tenantId\")",
+    "saas_phase1_seq_snapshot_tenantId_idx": "saas_phase1_seq_snapshot:CREATE INDEX \"saas_phase1_seq_snapshot_tenantId_idx\" ON saas_phase1_seq_snapshot USING btree (\"tenantId\")",
+    "workshops_tenantId_idx": "workshops:CREATE INDEX \"workshops_tenantId_idx\" ON workshops USING btree (\"tenantId\")",
+    "job_ads_tenantId_slug_idx": "job_ads:CREATE INDEX \"job_ads_tenantId_slug_idx\" ON job_ads USING btree (\"tenantId\", slug)",
+    "job_types_deletedAt_idx": "job_types:CREATE INDEX \"job_types_deletedAt_idx\" ON job_types USING btree (\"deletedAt\")",
+    "attendance_locked_periods_employeeId_idx": "attendance_locked_periods:CREATE INDEX \"attendance_locked_periods_employeeId_idx\" ON attendance_locked_periods USING btree (\"employeeId\")",
+    "company_export_profiles_tenantId_idx": "company_export_profiles:CREATE INDEX \"company_export_profiles_tenantId_idx\" ON company_export_profiles USING btree (\"tenantId\")",
+    "company_export_profiles_deletedAt_idx": "company_export_profiles:CREATE INDEX \"company_export_profiles_deletedAt_idx\" ON company_export_profiles USING btree (\"deletedAt\")",
+    "reports_tenantId_idx": "reports:CREATE INDEX \"reports_tenantId_idx\" ON reports USING btree (\"tenantId\")",
+    "reports_createdById_idx": "reports:CREATE INDEX \"reports_createdById_idx\" ON reports USING btree (\"createdById\")",
+    "report_shares_userId_idx": "report_shares:CREATE INDEX \"report_shares_userId_idx\" ON report_shares USING btree (\"userId\")",
+    "notification_email_outbox_status_createdAt_idx": "notification_email_outbox:CREATE INDEX \"notification_email_outbox_status_createdAt_idx\" ON notification_email_outbox USING btree (status, \"createdAt\")",
+    "notification_email_outbox_tenantId_idx": "notification_email_outbox:CREATE INDEX \"notification_email_outbox_tenantId_idx\" ON notification_email_outbox USING btree (\"tenantId\")",
+    "notifications_priority_createdAt_idx": "notifications:CREATE INDEX \"notifications_priority_createdAt_idx\" ON notifications USING btree (priority, \"createdAt\" DESC)",
+    "notifications_digestedAt_eventType_idx": "notifications:CREATE INDEX \"notifications_digestedAt_eventType_idx\" ON notifications USING btree (\"eventType\", \"createdAt\") WHERE (\"digestedAt\" IS NULL)",
+    "applicants_ownerUserId_idx": "applicants:CREATE INDEX \"applicants_ownerUserId_idx\" ON applicants USING btree (\"ownerUserId\")",
+    "employees_contractEndDate_idx": "employees:CREATE INDEX \"employees_contractEndDate_idx\" ON employees USING btree (\"contractEndDate\") WHERE (\"contractEndDate\" IS NOT NULL)",
+    "employment_contracts_employeeId_idx": "employment_contracts:CREATE INDEX \"employment_contracts_employeeId_idx\" ON employment_contracts USING btree (\"employeeId\")",
+    "employment_contracts_tenantId_idx": "employment_contracts:CREATE INDEX \"employment_contracts_tenantId_idx\" ON employment_contracts USING btree (\"tenantId\")",
+    "employment_contracts_documentId_idx": "employment_contracts:CREATE INDEX \"employment_contracts_documentId_idx\" ON employment_contracts USING btree (\"documentId\")",
+    "documents_archivedAt_idx": "documents:CREATE INDEX \"documents_archivedAt_idx\" ON documents USING btree (\"archivedAt\") WHERE (\"archivedAt\" IS NULL)",
+    "storage_purge_queue_requestedAt_idx": "storage_purge_queue:CREATE INDEX \"storage_purge_queue_requestedAt_idx\" ON storage_purge_queue USING btree (\"requestedAt\")",
+    "system_backups_kind_idx": "system_backups:CREATE INDEX system_backups_kind_idx ON system_backups USING btree (kind)"
+  },
+  "constraints": {
+    "applicants.applicants_createdById_fkey": [
+      "applicants:f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+    ],
+    "employees.employees_createdById_fkey": [
+      "employees:f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+    ],
+    "financial_record_deductions.financial_record_deductions_financialRecordId_fkey": [
+      "financial_record_deductions:f:FOREIGN KEY (\"financialRecordId\") REFERENCES financial_records(id) ON UPDATE CASCADE ON DELETE CASCADE"
+    ],
+    "attendance_locked_periods.attendance_locked_periods_lockedById_fkey": [
+      "attendance_locked_periods:f:FOREIGN KEY (\"lockedById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+    ],
+    "employee_work_history.employee_work_history_employeeId_fkey": [
+      "employee_work_history:f:FOREIGN KEY (\"employeeId\") REFERENCES employees(id) ON UPDATE CASCADE ON DELETE CASCADE"
+    ],
+    "employee_work_history.employee_work_history_createdById_fkey": [
+      "employee_work_history:f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+    ],
+    "employee_work_history.employee_work_history_approvedById_fkey": [
+      "employee_work_history:f:FOREIGN KEY (\"approvedById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+    ],
+    "employee_work_history_attachments.employee_work_history_attachments_workHistoryId_fkey": [
+      "employee_work_history_attachments:f:FOREIGN KEY (\"workHistoryId\") REFERENCES employee_work_history(id) ON UPDATE CASCADE ON DELETE CASCADE"
+    ],
+    "employee_work_history_attachments.employee_work_history_attachments_uploadedById_fkey": [
+      "employee_work_history_attachments:f:FOREIGN KEY (\"uploadedById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE SET NULL"
+    ]
+  },
+  "enums": {
+    "WorkHistoryEventType": [
+      "NEW_CONTRACT",
+      "PROBATION_START",
+      "PROBATION_END",
+      "END_OF_CONTRACT",
+      "UNPAID_LEAVE_START",
+      "UNPAID_LEAVE_END",
+      "TERMINATED"
+    ],
+    "IntervalMode": [
+      "DAYS",
+      "KM",
+      "BOTH"
+    ],
+    "ReportVisibility": [
+      "PRIVATE",
+      "SHARED",
+      "PUBLIC_IN_TENANT"
+    ],
+    "ReportSharePermission": [
+      "VIEW",
+      "RUN",
+      "EDIT",
+      "SHARE"
+    ],
+    "AttendanceStatus": [
+      "PRESENT",
+      "ABSENT",
+      "OFF",
+      "VACATION",
+      "SICK",
+      "UNPAID_LEAVE",
+      "PAID_LEAVE",
+      "LATE",
+      "ON_LEAVE",
+      "HALF_DAY",
+      "HOLIDAY"
+    ],
+    "CandidateProgressStatus": [
+      "ACTIVE",
+      "IN_PROGRESS",
+      "COMPLETED",
+      "SKIPPED",
+      "BLOCKED"
+    ],
+    "EntityType": [
+      "EMPLOYEE",
+      "APPLICANT",
+      "APPLICATION",
+      "AGENCY",
+      "USER",
+      "ATTENDANCE"
+    ]
+  }
+}

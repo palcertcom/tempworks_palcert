@@ -1,0 +1,9 @@
+::group::08-selftests
+Phase 1.0-R security baseline runner
+  [ok] exclusive fixture lock acquired
+  [ok] manifest: 868 tests declared, 868 found in tests/; RBAC profile A executes 855
+  [ok] self-tests (pure): 187 pass, 0 fail
+self-tests only: the pure set passed
+::endgroup::
+08-selftests exit=0 seconds=9
+release gate: all requested steps passed (selftests)

@@ -1,0 +1,501 @@
+{
+  "generatedAt": "2026-12-05T08:03:16.465Z",
+  "preP4Rev": "3802023",
+  "scenarios": {},
+  "results": [
+    {
+      "scenario": "E1",
+      "name": "missing --local-only is refused before any connection",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "E2",
+      "name": "non-loopback host is refused before any connection",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "E3",
+      "name": "a database name that is not a disposable local name is refused",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "E4",
+      "name": "NODE_ENV=production is refused",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "E5",
+      "name": "--allow-db naming a production-like database is refused",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "E6",
+      "name": "an unreachable local database is an error, never a success",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "A1",
+      "name": "all six migrations APPLIED_VERIFIED in order",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "A1",
+      "name": "pre-existing rows unchanged on their pre-existing columns",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "A1",
+      "name": "history: one finished row per migration with checksum = sha256(migration.sql)",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "A1",
+      "name": "evidence records ENVIRONMENT, LOCK, MANIFEST, HISTORY, PREFLIGHT and APPLY+VERIFY+RECONCILE steps",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "A1",
+      "name": "catalog changed from the base (objects created)",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "I1",
+      "name": "second run: every migration ALREADY_APPLIED_VERIFIED; catalog, rows and history unchanged",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "C1",
+      "name": "mute: half-set (no reason) refused (23514)",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "C1",
+      "name": "mute: blank reason refused (23514)",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "C1",
+      "name": "mute: reason > 500 chars refused (23514)",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "C1",
+      "name": "mute: full mute accepted",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "C2",
+      "name": "intervals: 60,30,14,7 (descending) accepted",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "C2",
+      "name": "intervals: NULL and empty (inherit) accepted",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "C2",
+      "name": "intervals: ascending refused",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "C2",
+      "name": "intervals: duplicate refused",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "C2",
+      "name": "intervals: 0 and 366 refused",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "C2",
+      "name": "intervals: seven values refused",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "C2",
+      "name": "intervals: six values 1..365 accepted",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "C2",
+      "name": "intervals: NULL element refused",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "C3",
+      "name": "outbox: WEEKEND deferral without notBefore refused",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "C3",
+      "name": "outbox: unknown eventClass refused",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "C3",
+      "name": "outbox: claimedAt without claimToken refused",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "C3",
+      "name": "outbox: deferred row accepted",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "C4",
+      "name": "ledger: first key accepted, duplicate key refused (23505), unknown channel refused (23514)",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "C4",
+      "name": "ledger: same key on another channel accepted",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "C5",
+      "name": "20 concurrent emitters of one reminder key: exactly one wins",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "V1",
+      "name": "an applied migration whose file no longer matches the recorded checksum is refused (MIGRATION_REWRITTEN)",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "D1",
+      "name": "applied migration whose catalog drifted (CHECK dropped) is refused (APPLIED_BUT_CATALOG_DIFFERS)",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "A2",
+      "name": "the executor records the same checksum as `prisma migrate resolve --applied`",
+      "ok": true,
+      "detail": {
+        "prismaExit": 0,
+        "stderr": "Loaded Prisma config from prisma.config.ts.\n\nPrisma schema loaded from prisma/schema.prisma.\n"
+      }
+    },
+    {
+      "scenario": "L1",
+      "name": "a second executor on the same cluster is refused (EXECUTOR_LOCKED) and changes nothing",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "M1",
+      "name": "a migration without a manifest entry is refused (MANIFEST_ENTRY_MISSING)",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "H1",
+      "name": "no history table without --allow-no-history is refused (HISTORY_TABLE_MISSING) and changes nothing",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "X3",
+      "name": "saas_tw006_contract_termination_document: preflight blocks (OBJECT_EXISTS_WITH_OTHER_DEFINITION) and nothing changes",
+      "ok": true,
+      "detail": {
+        "blockers": [
+          "employment_contracts.employment_contracts_termination_not_contract_doc_chk",
+          "employment_contracts_termination_not_contract_doc_chk"
+        ]
+      }
+    },
+    {
+      "scenario": "X3",
+      "name": "saas_tw006_contract_termination_document: with the preflight bypassed (self-test hook) the run is still refused (VERIFY_FAILED) and rolled back — catalog, rows and history unchanged",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "X6",
+      "name": "saas_tw005_document_procurement: preflight blocks (OBJECT_EXISTS_WITH_OTHER_DEFINITION) and nothing changes",
+      "ok": true,
+      "detail": {
+        "blockers": [
+          "DocumentProcurementStatus",
+          "DocumentProcurementStatus"
+        ]
+      }
+    },
+    {
+      "scenario": "X6",
+      "name": "saas_tw005_document_procurement: with the preflight bypassed (self-test hook) the run is still refused (VERIFY_FAILED) and rolled back — catalog, rows and history unchanged",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "X7",
+      "name": "saas_tw005_document_procurement: preflight blocks (OBJECT_EXISTS_WITH_OTHER_DEFINITION) and nothing changes",
+      "ok": true,
+      "detail": {
+        "blockers": [
+          "document_procurements",
+          "document_procurements.status"
+        ]
+      }
+    },
+    {
+      "scenario": "X7",
+      "name": "saas_tw005_document_procurement: with the preflight bypassed (self-test hook) the run is still refused (VERIFY_FAILED) and rolled back — catalog, rows and history unchanged",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "X9",
+      "name": "saas_tw023_document_notification_mute: preflight blocks (OBJECT_EXISTS_WITH_OTHER_DEFINITION) and nothing changes",
+      "ok": true,
+      "detail": {
+        "blockers": [
+          "documents.documents_notification_mute_chk"
+        ]
+      }
+    },
+    {
+      "scenario": "X9",
+      "name": "saas_tw023_document_notification_mute: with the preflight bypassed (self-test hook) the run is still refused (APPLY_FAILED) and rolled back — catalog, rows and history unchanged",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "X10",
+      "name": "saas_tw022_expiry_reminder_intervals: preflight blocks (OBJECT_EXISTS_WITH_OTHER_DEFINITION) and nothing changes",
+      "ok": true,
+      "detail": {
+        "blockers": [
+          "document_types.expiryReminderDays"
+        ]
+      }
+    },
+    {
+      "scenario": "X10",
+      "name": "saas_tw022_expiry_reminder_intervals: with the preflight bypassed (self-test hook) the run is still refused (APPLY_FAILED) and rolled back — catalog, rows and history unchanged",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "X11",
+      "name": "saas_tw021_notification_delivery_controls: preflight blocks (OBJECT_EXISTS_WITH_OTHER_DEFINITION) and nothing changes",
+      "ok": true,
+      "detail": {
+        "blockers": [
+          "notification_dedup_ledger"
+        ]
+      }
+    },
+    {
+      "scenario": "X11",
+      "name": "saas_tw021_notification_delivery_controls: with the preflight bypassed (self-test hook) the run is still refused (APPLY_FAILED) and rolled back — catalog, rows and history unchanged",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "X12",
+      "name": "saas_tw021_notification_delivery_controls: preflight blocks (OBJECT_EXISTS_WITH_OTHER_DEFINITION) and nothing changes",
+      "ok": true,
+      "detail": {
+        "blockers": [
+          "notification_dedup_ledger_key"
+        ]
+      }
+    },
+    {
+      "scenario": "X12",
+      "name": "saas_tw021_notification_delivery_controls: with the preflight bypassed (self-test hook) the run is still refused (APPLY_FAILED) and rolled back — catalog, rows and history unchanged",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "X15",
+      "name": "saas_tw021_notification_delivery_controls: preflight blocks (OBJECT_EXISTS_WITH_OTHER_DEFINITION) and nothing changes",
+      "ok": true,
+      "detail": {
+        "blockers": [
+          "notification_dedup_ledger"
+        ]
+      }
+    },
+    {
+      "scenario": "X15",
+      "name": "saas_tw021_notification_delivery_controls: with the preflight bypassed (self-test hook) the run is still refused (VERIFY_FAILED) and rolled back — catalog, rows and history unchanged",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "X13",
+      "name": "outbox row with an unknown status blocks TW-021 (OUTBOX_UNKNOWN_STATUS)",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "X13",
+      "name": "an invalid stored global interval default blocks TW-022 (GLOBAL_REMINDER_DAYS_INVALID)",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "X14",
+      "name": "exact verification failure (object removed before verify) rolls back the migration and records no history",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "R0",
+      "name": "setup: six migrations applied",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "R1",
+      "name": "recovery without --confirm-maintenance is refused (MAINTENANCE_NOT_CONFIRMED) and changes nothing",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "R2",
+      "name": "saas_tw023_document_notification_mute: recovery with its data present is refused by the script and changes nothing",
+      "ok": true,
+      "detail": {
+        "message": "TW023_RECOVERY_REFUSED: muted documents present; roll forward instead"
+      }
+    },
+    {
+      "scenario": "R2",
+      "name": "saas_tw022_expiry_reminder_intervals: recovery with its data present is refused by the script and changes nothing",
+      "ok": true,
+      "detail": {
+        "message": "TW022_RECOVERY_REFUSED: per-type overrides present; roll forward instead"
+      }
+    },
+    {
+      "scenario": "R2",
+      "name": "saas_tw021_notification_delivery_controls: recovery with its data present is refused by the script and changes nothing",
+      "ok": true,
+      "detail": {
+        "message": "TW021_RECOVERY_REFUSED: de-duplication ledger not empty; roll forward instead"
+      }
+    },
+    {
+      "scenario": "R2",
+      "name": "saas_tw021_notification_delivery_controls: recovery with its data present is refused by the script and changes nothing",
+      "ok": true,
+      "detail": {
+        "message": "TW021_RECOVERY_REFUSED: deferred, document-bound or claimed outbox rows pending; roll forward instead"
+      }
+    },
+    {
+      "scenario": "R2",
+      "name": "saas_bd32_unified_profile_notes: recovery with its data present is refused by the script and changes nothing",
+      "ok": true,
+      "detail": {
+        "message": "BD32_RECOVERY_REFUSED: BD-32 data present (private=1, stage_provenance=0, original_owner=0, deleted_by=0); roll forward instead"
+      }
+    },
+    {
+      "scenario": "R3",
+      "name": "saas_tw023_document_notification_mute: recovered with neutral data (objects gone, history rolled back)",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "R3",
+      "name": "saas_tw022_expiry_reminder_intervals: recovered with neutral data (objects gone, history rolled back)",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "R3",
+      "name": "saas_tw021_notification_delivery_controls: recovered with neutral data (objects gone, history rolled back)",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "R3",
+      "name": "after recovering Phase 5: the Phase 5 objects are absent and pre-existing rows unchanged",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "R4",
+      "name": "re-apply after recovery: APPLIED_VERIFIED again and the catalog equals the first apply",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "R0",
+      "name": "pre-existing rows (pre-existing columns) identical to the base throughout",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "P1",
+      "name": "db push base without --allow-no-history is refused",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "P1",
+      "name": "db push shape: all six APPLIED_VERIFIED against the SAME expected catalogs (history: evidence only)",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "P1",
+      "name": "db push shape: pre-existing rows (incl. an outbox row) unchanged",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "K1",
+      "name": "no application source references the executor (never run at start-up)",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "scenario": "K1",
+      "name": "the boot DDL does not create any Phase 5 object",
+      "ok": true,
+      "detail": {}
+    }
+  ],
+  "passed": 74,
+  "failed": 0
+}

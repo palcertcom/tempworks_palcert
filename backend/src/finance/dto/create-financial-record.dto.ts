@@ -16,7 +16,7 @@ export class CreateFinancialRecordDto {
   entityId: string;
 
   @ApiProperty({ example: '2026-04-02' })
-  @IsDateString()
+  @IsDateString({ strict: true })
   transactionDate: string;
 
   @ApiPropertyOptional({ default: 'EUR' })

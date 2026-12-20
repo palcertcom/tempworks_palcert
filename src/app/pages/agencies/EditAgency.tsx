@@ -19,6 +19,7 @@ import { SuperUserTenantField } from '../../components/ui/super-user-tenant-fiel
 import { toast } from 'sonner';
 import { confirm } from '../../components/ui/ConfirmDialog';
 import { agenciesApi, documentsApi, resolveAssetUrl, settingsApi, getCurrentUser, usersApi } from '../../services/api';
+import { downloadProtectedDocument } from '../../services/protectedFiles';
 import { formatDate } from '../../../i18n/formatters';
 
 function looksLikeWebsite(v: string): boolean {
@@ -473,11 +474,9 @@ export function EditAgency() {
                           {doc.expiryDate ? t('agencies.edit.expiresPrefix', { date: formatDate(doc.expiryDate) }) : ''}
                         </p>
                       </div>
-                      {doc.fileUrl && (
-                        <Button type="button" variant="ghost" size="sm" asChild>
-                          <a href={resolveAssetUrl(doc.fileUrl)} target="_blank" rel="noopener noreferrer">
-                            <Download className="w-4 h-4" />
-                          </a>
+                      {(doc.hasFile ?? !!(doc as any).fileUrl) && (
+                        <Button type="button" variant="ghost" size="sm" onClick={() => downloadProtectedDocument(doc)}>
+                          <Download className="w-4 h-4" />
                         </Button>
                       )}
                       <Button type="button" variant="ghost" size="sm" onClick={() => handleDocDelete(doc)} className="text-red-600 hover:text-red-700">

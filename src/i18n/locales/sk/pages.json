@@ -17,7 +17,9 @@
         "allCitizenships": "Všetky občianstva",
         "from": "Od",
         "to": "Do",
-        "joinedFrom": "Nástup od"
+        "joinedFrom": "Nástup od",
+        "allJobCategories": "Všetky pracovné kategórie",
+        "noJobCategory": "Bez kategórie"
       },
       "columns": {
         "contact": "Kontakt",
@@ -231,7 +233,19 @@
           "nameRequired": "Zadajte názov dokumentu",
           "uploaded": "Dokument úspešne nahraný",
           "uploadFailed": "Nepodarilo sa nahrať dokument"
-        }
+        },
+        "viewActive": "Iba aktívne",
+        "viewArchived": "Iba archivované",
+        "viewAll": "Aktívne + archivované",
+        "archivedBadge": "Archivované",
+        "archive": "Archivovať",
+        "archiveTitle": "Archivovať dokument?",
+        "archiveBody": "„{{name}}“ bude označený ako už neplatný – zostane v histórii, ale zmizne z aktívneho zoznamu, upozornení na súlad a počítadiel platnosti.",
+        "archived": "Dokument archivovaný",
+        "archiveFailed": "Archivácia zlyhala",
+        "unarchive": "Obnoviť medzi aktívne",
+        "unarchived": "Dokument obnovený medzi aktívne",
+        "unarchiveFailed": "Obnovenie zlyhalo"
       },
       "compliance": {
         "title": "Stav súladu",
@@ -575,6 +589,13 @@
       "attachFile": "Pripojiť súbor",
       "edit": "Upraviť",
       "delete": "Odstrániť"
+    },
+    "contracts": {
+      "terminationDocHelp": "Uloží sa ako samostatný dokument zamestnanca (čaká na overenie). Zmluva si ponechá svoj pôvodný zmluvný dokument.",
+      "contractDocLabel": "Zmluvný dokument",
+      "terminationDocLabel": "Dokument o ukončení",
+      "terminationDocType": "Typ dokumentu o ukončení",
+      "terminationDocTypeAuto": "Nakonfigurovaný typ ukončenia"
     }
   },
   "applicants": {
@@ -710,6 +731,7 @@
       "selectAtLeastOne": "Vyberte aspoň jedného kandidáta",
       "pickWorkflow": "Vyberte workflow",
       "bulkAppliedCount": "Hromadná akcia použitá pre {{count}} kandidát(ov)",
+      "bulkPartial": "Použité na {{ok}}, zlyhalo pre {{failed}}. Prvá chyba: {{error}}",
       "bulkActionFailed": "Hromadná akcia zlyhala",
       "done": "Hotovo",
       "searchPh": "Hľadať podľa mena, e-mailu, ID…",
@@ -870,7 +892,8 @@
         "promoted": "Povýšený na kandidáta",
         "promoteFailed": "Povýšenie zlyhalo",
         "financialSaved": "Finančný profil uložený",
-        "financialFailed": "Nepodarilo sa uložiť finančný profil"
+        "financialFailed": "Nepodarilo sa uložiť finančný profil",
+        "emergencyRequired": "Zadajte meno a telefónne číslo núdzového kontaktu"
       },
       "confirmDelete": {
         "title": "Vymazať uchádzača?",
@@ -1209,7 +1232,8 @@
         "converting": "Prevádza sa…",
         "confirmConversion": "Potvrdiť prevod",
         "cancel": "Zrušiť",
-        "missingAddressBanner": "Pred konverziou vyplňte povinné polia adresy: {{fields}}."
+        "missingAddressBanner": "Pred konverziou vyplňte povinné polia adresy: {{fields}}.",
+        "missingEmergencyBanner": "Pred prevodom je potrebný núdzový kontakt: {{fields}}."
       },
       "rejectDocDialog": {
         "title": "Zamietnuť dokument",
@@ -2424,7 +2448,7 @@
       },
       "uploadDocument": "Nahrať dokument",
       "clearFilters": "Vyčistiť filtre",
-      "searchPh": "Hľadať podľa názvu, čísla dokumentu, IČO, vydavateľa…",
+      "searchPh": "Hľadať meno vlastníka, názov dokumentu, číslo, obchodné ID, vydavateľa…",
       "docIdPh": "ID dokumentu (napr. DOCC2026…)",
       "docNumPh": "Fyzické číslo dokumentu",
       "ownerPh": "Meno / ID vlastníka",
@@ -2502,7 +2526,34 @@
       "viewDocument": "Zobraziť dokument",
       "download": "Stiahnuť",
       "edit": "Upraviť",
-      "delete": "Odstrániť"
+      "delete": "Odstrániť",
+      "revert": {
+        "action": "Vrátiť na čakajúce",
+        "title": "Vrátiť dokument na opätovnú kontrolu",
+        "body": "Rozhodnutie „{{status}}“ pre {{name}} bude zrušené a dokument sa vráti na kontrolu. Vlastník, súbor a údaje dokumentu zostanú nezmenené. Dokončené kroky pracovného postupu sa nevrátia, ale označia sa na kontrolu.",
+        "reasonLabel": "Dôvod",
+        "reasonPh": "Vysvetlite, prečo sa rozhodnutie ruší…",
+        "confirm": "Vrátiť na kontrolu",
+        "reverting": "Vracia sa…",
+        "reasonRequired": "Dôvod je povinný",
+        "done": "„{{name}}“ bol vrátený na kontrolu"
+      },
+      "mute": {
+        "action": "Stlmiť upozornenia",
+        "badge": "Upozornenia stlmené",
+        "title": "Stlmiť upozornenia pre tento dokument?",
+        "body": "Pripomienky platnosti pre „{{name}}“ sa zastavia, kým sa stlmenie nezruší alebo sa dokument neobnoví. Dokument zostáva v počítadlách, upozorneniach na súlad a v prehľadoch.",
+        "reasonLabel": "Dôvod",
+        "reasonPh": "Prečo sa majú pripomienky pre tento dokument zastaviť?",
+        "confirm": "Stlmiť",
+        "muting": "Stlmuje sa…",
+        "success": "Upozornenia pre tento dokument sú stlmené",
+        "failed": "Nastavenie upozornení sa nepodarilo zmeniť",
+        "unmute": "Obnoviť upozornenia",
+        "unmuteTitle": "Obnoviť upozornenia?",
+        "unmuteBody": "Pripomienky platnosti pre „{{name}}“ sa obnovia od nasledujúcej kontroly.",
+        "unmuteSuccess": "Upozornenia obnovené"
+      }
     },
     "explorer": {
       "title": "Prieskumník dokumentov",
@@ -2643,7 +2694,9 @@
         "pending": "Pending Review"
       },
       "unableToLoad": "Dokument sa nepodarilo načítať",
-      "owner": "Vlastník"
+      "owner": "Vlastník",
+      "noFile": "K tomuto dokumentu nie je priložený žiadny súbor.",
+      "fileLoadFailed": "Súbor sa nepodarilo načítať."
     },
     "upload": {
       "title": "Nahrať dokument",
@@ -2697,11 +2750,26 @@
       "saveChanges": "Save Changes",
       "loadFailed": "Failed to load document",
       "updateSuccess": "Document updated successfully",
-      "updateFailed": "Failed to update document"
+      "updateFailed": "Failed to update document",
+      "previewTitle": "Pôvodný dokument",
+      "showPreview": "Zobraziť náhľad dokumentu",
+      "hidePreview": "Skryť náhľad dokumentu"
     },
     "compliancePage": {
       "deleteSuccess": "Dokument odstránený",
-      "deleteFailed": "Nepodarilo sa odstrániť dokument"
+      "deleteFailed": "Nepodarilo sa odstrániť dokument",
+      "viewActive": "Iba aktívne",
+      "viewArchived": "Iba archivované",
+      "viewAll": "Aktívne + archivované",
+      "archivedBadge": "Archivované",
+      "archive": "Archivovať",
+      "archiveTitle": "Archivovať dokument?",
+      "archiveBody": "„{{name}}“ bude označený ako už neplatný – zostane v histórii, ale zmizne z aktívneho zoznamu, upozornení na súlad a počítadiel platnosti.",
+      "archiveSuccess": "Dokument archivovaný",
+      "archiveFailed": "Archivácia zlyhala",
+      "unarchive": "Obnoviť medzi aktívne",
+      "unarchiveSuccess": "Dokument obnovený medzi aktívne",
+      "unarchiveFailed": "Obnovenie zlyhalo"
     },
     "list": {
       "cols": {
@@ -2718,6 +2786,22 @@
         "issueDate": "Dátum vydania",
         "entityType": "Typ entity"
       }
+    },
+    "archiveView": {
+      "label": "Zobrazenie archívu",
+      "viewActive": "Iba aktívne",
+      "viewArchived": "Iba archivované",
+      "viewAll": "Aktívne + archivované",
+      "archivedBadge": "Archivované",
+      "archive": "Archivovať",
+      "archiveHint": "Archivovať (už neplatné)",
+      "archiveTitle": "Archivovať dokument?",
+      "archiveBody": "„{{name}}“ bude označený ako už neplatný – zostane v histórii, ale zmizne z aktívneho zoznamu, upozornení na súlad a počítadiel platnosti.",
+      "archived": "Dokument archivovaný",
+      "archiveFailed": "Archivácia zlyhala",
+      "unarchive": "Obnoviť medzi aktívne",
+      "unarchived": "Dokument obnovený medzi aktívne",
+      "unarchiveFailed": "Obnovenie zlyhalo"
     }
   },
   "compliance": {
@@ -2929,7 +3013,18 @@
       "workflowSettings": "Workflow Settings",
       "candidateIdPlaceholder": "Paste candidate UUID...",
       "notesPlaceholder": "e.g. Referred by agency...",
-      "noteWritePlaceholder": "Write a note..."
+      "noteWritePlaceholder": "Write a note...",
+      "candidatesTitle": "Kandidáti v tomto pracovnom postupe",
+      "colCandidate": "Kandidát",
+      "colStage": "Aktuálna fáza",
+      "colDocuments": "Povinné dokumenty",
+      "colLatestNotes": "Najnovšie poznámky",
+      "colActions": "Akcie",
+      "requiresApproval": "Vyžaduje schválenie",
+      "approvalOnStagePage": "Schváliť na stránke fázy",
+      "completeStage": "Dokončiť fázu",
+      "completing": "Dokončuje sa…",
+      "completeBlockedDocs": "Najprv musia byť overené všetky povinné dokumenty"
     },
     "stage": {
       "title": "Fáza",
@@ -3103,7 +3198,11 @@
       "loadAccessFailed": "Failed to load access list",
       "grantFailed": "Failed to grant access",
       "revokeFailed": "Failed to revoke access",
-      "submitApprovalFailed": "Failed to submit approval"
+      "submitApprovalFailed": "Failed to submit approval",
+      "completeStageFailed": "Fázu sa nepodarilo dokončiť.",
+      "addNoteFailed": "Poznámku sa nepodarilo uložiť.",
+      "procurementFailed": "Stav zabezpečenia sa nepodarilo uložiť.",
+      "advanceFailed": "Kandidáta sa nepodarilo presunúť do vybranej fázy."
     },
     "toast": {
       "duplicated": "Created \"{{name}}\"",
@@ -3117,6 +3216,58 @@
       "revokeTitle": "Revoke access?",
       "revokeBody": "{{name}} will no longer be able to use \"{{workflow}}\".",
       "revokeConfirm": "Revoke"
+    },
+    "requirements": {
+      "title": "Povinné dokumenty",
+      "none": "Žiadne povinné dokumenty",
+      "countSatisfied": "{{satisfied}}/{{total}} overených",
+      "state": {
+        "SATISFIED": "Overený",
+        "IN_REVIEW": "V kontrole",
+        "MISSING_NONE": "Chýba",
+        "MISSING_REJECTED": "Zamietnutý",
+        "MISSING_EXPIRED": "Platnosť vypršala",
+        "MISSING_UNRESOLVED": "Neznámy typ dokumentu",
+        "MISSING_TYPE_DELETED": "Typ dokumentu odstránený",
+        "MISSING_TYPE_MISSING": "Typ dokumentu nenájdený",
+        "MISSING_AMBIGUOUS": "Nejednoznačný typ dokumentu",
+        "MISSING_INVALID_CONFIGURATION": "Neplatná konfigurácia",
+        "MISSING_SOURCE_MISSING": "Zdroj požiadavky nenájdený",
+        "MISSING_SOURCE_TENANT_CONFLICT": "Zdroj požiadavky patrí inej spoločnosti"
+      },
+      "source": {
+        "STAGE": "Fáza: {{label}}",
+        "STAGE_TEMPLATE": "Šablóna fázy: {{label}}",
+        "JOB_TYPE": "Typ práce: {{label}}",
+        "JOB_AD": "Inzerát: {{label}}"
+      },
+      "procurement": "Zabezpečenie",
+      "procurementNone": "Nesledované",
+      "procurementHint": "Zabezpečenie sa sleduje len informatívne. Nikdy neoverí dokument ani nesplní požiadavku.",
+      "procurementSaved": "Stav zabezpečenia uložený",
+      "procurementStatus": {
+        "REQUESTED": "Vyžiadané",
+        "APPLIED": "Podané",
+        "IN_PROGRESS": "Prebieha",
+        "RECEIVED": "Prijaté (neoverené)",
+        "CANCELLED": "Zrušené"
+      }
+    },
+    "notes": {
+      "unknownAuthor": "Neznámy autor",
+      "stage": "Fáza: {{stage}}",
+      "profileNote": "Poznámka profilu",
+      "private": "Súkromná",
+      "allTitle": "Všetky poznámky — {{name}}",
+      "loadFailed": "Poznámky sa nepodarilo načítať.",
+      "loading": "Načítavajú sa poznámky…",
+      "empty": "Zatiaľ žiadne poznámky",
+      "viewAll": "Zobraziť všetky ({{count}})"
+    },
+    "orphan": {
+      "deletedCandidate": "Odstránený kandidát (historický záznam)",
+      "deletedEmployee": "Odstránený zamestnanec (historický záznam)",
+      "readOnly": "Historický záznam — iba na čítanie"
     }
   },
   "vehicles": {
@@ -3851,6 +4002,38 @@
       "confirm": "Vymazať všetky záznamy dochádzky pre {{name}} v {{month}}. Túto akciu nemožno vrátiť.",
       "success": "Vynulovaných {{count}} záznam(ov) v {{month}}",
       "failed": "Vynulovanie zlyhalo"
+    },
+    "lock": {
+      "thisEmployee": "tohto zamestnanca",
+      "titleLock": "Uzamknúť obdobie — {{period}}",
+      "titleUnlock": "Odomknúť obdobie — {{period}}",
+      "employeeOnly": "Toto obdobie je uzamknuté len pre {{name}}.",
+      "conflictNotice": "Tento zámok bol zaznamenaný v inej organizácii a nedá sa tu odstrániť. Naďalej chráni dochádzku tohto zamestnanca. Obráťte sa na administrátora platformy.",
+      "unlockHelp": "Odomknutie umožní znova upravovať dochádzku za tento mesiac. Použite ho len vtedy, keď treba opraviť mzdové údaje po uzavretí obdobia.",
+      "lockHelp": "Uzamknutie zabráni ďalšiemu pridávaniu, úpravám alebo mazaniu dochádzky tohto zamestnanca za tento mesiac. Použite ho po uzavretí miezd.",
+      "tenantWideNotice": "Uzamknutie pre celú organizáciu blokuje zmeny dochádzky všetkých zamestnancov tejto organizácie za daný mesiac.",
+      "badgeTenant": "Uzamknuté (celá organizácia)",
+      "tenantWideActive": "Toto obdobie je uzamknuté pre všetkých zamestnancov organizácie. Odomknutie ho otvorí pre všetkých.",
+      "tenantWideOption": "Namiesto toho zaznamenať zámok celej organizácie",
+      "tenantWideOptionHint": "Nechajte nezaškrtnuté, ak chcete uzamknúť len {{name}} za {{period}}.",
+      "reason": "Dôvod (voliteľné)",
+      "reasonPlaceholder": "Mzdy za mesiac sú uzavreté",
+      "cancel": "Zrušiť",
+      "lockButton": "Uzamknúť obdobie",
+      "unlockButton": "Odomknúť",
+      "lockAction": "Uzamknúť obdobie",
+      "unlockAction": "Odomknúť obdobie",
+      "badgeEmployee": "Uzamknuté (tento zamestnanec)",
+      "badgeReadOnly": "Uzamknuté (len na čítanie)",
+      "bannerTitle": "Obdobie je uzamknuté.",
+      "bannerBody": "Úpravy dochádzky sú pre {{period}} zakázané.",
+      "bannerUnlockHint": "Na opätovné otvorenie použite tlačidlo „Odomknúť obdobie“.",
+      "bannerReadOnlyHint": "Tento zámok môže odstrániť len administrátor platformy.",
+      "toastLocked": "Obdobie uzamknuté pre {{name}} — {{period}}",
+      "toastTenantWideLocked": "Zámok celej organizácie zaznamenaný — {{period}}",
+      "toastUnlocked": "Obdobie odomknuté pre {{name}} — {{period}}",
+      "failedLock": "Uzamknutie zlyhalo",
+      "failedUnlock": "Odomknutie zlyhalo"
     }
   },
   "reports": {
@@ -3917,6 +4100,12 @@
       "ownedByMe": "Vlastním",
       "sharedWithMe": "Zdieľané so mnou",
       "publicInTenant": "Verejné v nájomcovi"
+    },
+    "historicalOrphans": {
+      "title": "Historické osirelé záznamy (uvedené samostatne)",
+      "detail": "{{count}} záznam(ov) dochádzky, {{hours}} odpracovaných hodín, patrí zamestnancom, ktorí už neexistujú.",
+      "explanation": "Tieto historické záznamy sa uchovávajú bez zmeny. Nie sú priradené žiadnemu zamestnancovi, preto nie sú zahrnuté v riadkoch a súčtoch vyššie a nikdy sa nepoužívajú na mzdy.",
+      "withoutTenant": "{{count}} z nich nepatrí žiadnej organizácii a vidia ich iba správcovia platformy."
     }
   },
   "notifications": {
@@ -5122,6 +5311,64 @@
       "saving": "Saving…",
       "loading": "Loading…",
       "empty": "No maintenance types defined yet. Create one above."
+    },
+    "directZip": {
+      "saved": "Sťahovanie ZIP sa dokončilo. Súbor si uschovajte vo svojom zariadení.",
+      "download": "Stiahnuť záložný ZIP",
+      "info": "Stiahnite database.sql v ZIP alebo nahrané súbory v samostatnom ZIP. Archív sa prenáša priamo do vášho zariadenia a neukladá sa na serveri. Nechajte túto stránku otvorenú, kým sa sťahovanie nedokončí. Operácie sťahovania sa zaznamenávajú nižšie; archívy zostávajú vo vašom zariadení.",
+      "scope": "ZIP so súbormi obsahuje aktuálne objekty Spaces a nahrané súbory obsluhujúcej inštancie. Nedokáže obnoviť chýbajúce súbory ani súbory uložené len v inej inštancii. SQL databázy obsahuje schému a dáta, bez rolí klastra a prístupových práv. Stiahnuté archívy uchovávajte na bezpečnom mieste.",
+      "legacy": "Nižšie uvedené funkcie histórie a obnovy sa vzťahujú len na staršie zálohy uložené na serveri.",
+      "description": "Vyberte zálohu, ktorú chcete uložiť do zariadenia. Na serveri sa žiadny archív neuchováva.",
+      "database": "Databáza — database.sql v ZIP",
+      "files": "Nahrané súbory — jeden ZIP",
+      "downloading": "Sťahuje sa…",
+      "historyTitle": "História priameho sťahovania ZIP",
+      "historyNote": "Posledných 50 operácií. „Odoslané“ znamená, že server dokončil odosielanie; uloženie súboru v zariadení sa neoveruje. Žiadny archív sa tu neukladá.",
+      "refresh": "Obnoviť históriu",
+      "historyError": "Históriu sťahovania sa nepodarilo načítať. Skúste obnoviť.",
+      "when": "Spustené",
+      "who": "Vytvoril",
+      "type": "Typ zálohy",
+      "result": "Výsledok",
+      "size": "Vygenerované bajty ZIP",
+      "emptyHistory": "Zatiaľ neboli zaznamenané žiadne priame stiahnutia.",
+      "stateSTARTED": "Spustené — čaká sa na výsledok",
+      "stateSTREAMED": "Odoslané serverom",
+      "stateFAILED": "Zlyhalo",
+      "stateCANCELLED": "Spojenie zatvorené / zrušené",
+      "stateUNKNOWN": "Výsledok neznámy (prerušené)",
+      "phasechoosing": "Vyberte, kam uložiť ZIP…",
+      "phasepreparing": "Pripravuje sa záloha — čaká sa na dáta…",
+      "phasereceiving": "Prijíma a ukladá sa ZIP…",
+      "phasesaving": "Pripravuje sa lokálne stiahnutie…",
+      "progressDetail": "Prijatých {{size}} MiB · uplynulo {{seconds}} s",
+      "noPercent": "Konečná veľkosť ZIP zatiaľ nie je známa, preto percento nie je k dispozícii. Nechajte túto stránku otvorenú.",
+      "pageTitle": "Sťahovanie záloh",
+      "pageSubtitle": "Stiahnite databázu a nahrané súbory ako archívy ZIP a prezrite si aktivitu sťahovania."
+    },
+    "reminderDays": {
+      "globalTitle": "Intervaly pripomienok platnosti (všetky typy dokumentov)",
+      "globalHelp": "Dni pred uplynutím platnosti, keď sa odošle pripomienka. Typ dokumentu môže tento zoznam prepísať. Pripomienku odošle len najbližší dosiahnutý interval.",
+      "current": "Aktuálne: {{days}} dní",
+      "sourceGlobal": "nastavené administrátorom platformy",
+      "sourceBuiltin": "predvolená hodnota",
+      "label": "Dni pred uplynutím platnosti",
+      "save": "Uložiť",
+      "reset": "Obnoviť predvolené",
+      "saved": "Intervaly pripomienok uložené",
+      "saveFailed": "Intervaly pripomienok sa nepodarilo uložiť",
+      "platformOnly": "Tieto hodnoty môže zmeniť iba administrátor platformy.",
+      "typeLabel": "Intervaly pripomienok pre tento typ (dni pred uplynutím platnosti)",
+      "typePlaceholder": "Prázdne = použiť globálne intervaly",
+      "typeHelp": "Najviac 6 rôznych čísel od 1 do 365 oddelených čiarkami, napr. 90, 30, 7.",
+      "error": {
+        "TOO_MANY": "Najviac 6 intervalov.",
+        "NOT_AN_INTEGER": "Používajte iba celé čísla.",
+        "OUT_OF_RANGE": "Každý interval musí byť od 1 do 365 dní.",
+        "DUPLICATE": "Každý interval sa môže vyskytnúť iba raz.",
+        "EMPTY": "Zadajte aspoň jeden interval.",
+        "NOT_A_LIST": "Zadajte intervaly ako zoznam čísel."
+      }
     }
   },
   "profile": {
@@ -5215,7 +5462,10 @@
         "Spanish": "Spanish (Español)",
         "Italian": "Italian (Italiano)",
         "Romanian": "Romanian (Română)",
-        "Ukrainian": "Ukrainian (Українська)"
+        "Ukrainian": "Ukrainian (Українська)",
+        "Slovak": "Slovak (Slovenčina)",
+        "Russian": "Russian (Русский)",
+        "Turkish": "Turkish (Türkçe)"
       },
       "timezones": {
         "UTC": "UTC (Coordinated Universal Time)",
@@ -5500,6 +5750,65 @@
         "payrollRef": "Ref. mzdy",
         "createdAt": "Vytvorené"
       }
+    },
+    "bulk": {
+      "button": "Hromadná finančná transakcia",
+      "selectFirst": "Najprv vyberte zamestnancov v zozname",
+      "tenantScopeRequired": "Na použitie hromadných transakcií zobrazte vo filtri organizácie iba vašu aktuálnu organizáciu",
+      "title": "Hromadná finančná transakcia",
+      "formDescription": "Jedna transakcia rovnakého typu, dátumu, sumy a meny pre každého z vybraných zamestnancov ({{n}}). Pred potvrdením náhľadu sa nič neuloží.",
+      "payrollScope": "Každá transakcia zamestnanca sa započítava do miezd a kontroluje sa voči uzamknutým mzdovým obdobiam. Odmeny zamestnancov nie sú súčasťou hromadných transakcií.",
+      "previewDescription": "Skontrolujte náhľad vypočítaný serverom. Celá dávka sa uloží naraz alebo vôbec.",
+      "doneDescription": "Hromadná transakcia bola uložená.",
+      "fields": {
+        "transactionType": "Typ transakcie",
+        "selectType": "Vyberte typ",
+        "transactionDate": "Dátum transakcie",
+        "currency": "Mena",
+        "amount": "Suma na zamestnanca",
+        "amountHelp": "Napríklad 125.50 (najviac dve desatinné miesta).",
+        "description": "Popis (voliteľné)"
+      },
+      "preview": {
+        "tenant": "Organizácia",
+        "amountPerEmployee": "Suma na zamestnanca",
+        "employees": "Zamestnanci",
+        "eligibleOf": "{{eligible}} z {{n}} spôsobilých",
+        "total": "Celková suma",
+        "lockedTitle": "Uzamknuté mzdové obdobia bránia tejto dávke",
+        "lockTenant": "Mzdy organizácie uzamknuté za {{period}}",
+        "lockEmployee": "Mzda zamestnanca uzamknutá za {{period}}",
+        "affected": "dotknutí zamestnanci: {{n}}",
+        "allOrNothing": "Dávka sa uloží celá alebo vôbec: odstráňte dotknutých zamestnancov z výberu alebo požiadajte o odomknutie obdobia.",
+        "employee": "Zamestnanec",
+        "amount": "Suma",
+        "state": "Stav",
+        "eligible": "Spôsobilý",
+        "notEligible": "Nespôsobilý"
+      },
+      "result": {
+        "committed": "V jednej dávke sa vytvorilo finančných záznamov: {{n}}.",
+        "replayed": "Táto dávka už bola uložená; nevytvorili sa žiadne ďalšie záznamy.",
+        "batchId": "ID dávky",
+        "records": "Záznamy"
+      },
+      "actions": {
+        "cancel": "Zrušiť",
+        "preview": "Náhľad",
+        "back": "Späť",
+        "refresh": "Obnoviť náhľad",
+        "confirm": "Potvrdiť pre zamestnancov: {{n}}",
+        "close": "Zavrieť"
+      },
+      "errors": {
+        "noSelection": "Vyberte aspoň jedného zamestnanca.",
+        "typeRequired": "Vyberte typ transakcie.",
+        "dateRequired": "Zadajte dátum transakcie.",
+        "amountInvalid": "Zadajte sumu väčšiu ako nula s najviac dvoma desatinnými miestami, napríklad 125.50.",
+        "currencyRequired": "Vyberte menu.",
+        "previewFailed": "Náhľad sa nepodarilo vypočítať.",
+        "confirmFailed": "Hromadná transakcia sa neuložila."
+      }
     }
   },
   "tenants": {
@@ -5595,7 +5904,15 @@
     "toastArchived": "Nájomca archivovaný",
     "toastActivated": "Nájomca aktivovaný",
     "toastRestored": "Nájomca obnovený",
-    "toastDeleted": "Nájomca vymazaný"
+    "toastDeleted": "Nájomca vymazaný",
+    "members": {
+      "cols": {
+        "tenantRole": "Rola v tomto nájomcovi"
+      },
+      "homeRole": "Domovská rola: {{role}}",
+      "noTenantRole": "Bez roly (iba prístup)",
+      "toastRoleSet": "Rola nájomcu bola aktualizovaná"
+    }
   },
   "tenantFilter": {
     "tenant": "Nájomca",
@@ -5608,5 +5925,293 @@
   },
   "topbar": {
     "settings": "Nastavenia"
+  },
+  "profileNotes": {
+    "private": "Súkromná",
+    "privateToggle": "Súkromná poznámka",
+    "privateHint": "Viditeľná iba pre vás a administrátorov vlastniacej organizácie.",
+    "stageSource": "Fáza pracovného postupu: {{stage}}",
+    "stageSourceUnnamed": "Fáza pracovného postupu",
+    "fromCandidate": "Z profilu kandidáta",
+    "fromEmployee": "Z profilu zamestnanca",
+    "legacyReadOnly": "Historická poznámka pracovného postupu – tu ju možno odstrániť, ale nie upraviť."
+  },
+  "requirementRefs": {
+    "unresolvedTitle": "Nastavené dokumenty, ktoré sa nepodarilo priradiť: {{count}}",
+    "unresolvedHelp": "Tieto položky neodkazujú na práve jeden aktívny typ dokumentu, preto zostáva súvisiaci krok zablokovaný. Nižšie vyberte typy dokumentov; uložením sa tieto položky nahradia vaším výberom.",
+    "kind": {
+      "UNRESOLVED": "žiadny zodpovedajúci typ dokumentu",
+      "AMBIGUOUS": "zodpovedá viacerým typom dokumentov",
+      "TYPE_DELETED": "typ dokumentu bol odstránený",
+      "MALFORMED": "nečitateľné nastavenie"
+    },
+    "noDocumentTypes": "Zatiaľ nie sú nastavené žiadne typy dokumentov.",
+    "inactive": "neaktívny"
+  },
+  "noteReminders": {
+    "title": "Pripomienky",
+    "add": "Pridať pripomienku",
+    "addTitle": "Pridať pripomienku",
+    "editTitle": "Presunúť alebo znova prideliť pripomienku",
+    "assignee": "Zodpovedná osoba",
+    "assigneePlaceholder": "Vyberte používateľa",
+    "noAssignees": "Nie je žiadny používateľ, ktorý vidí túto poznámku a dá sa prideliť.",
+    "date": "Dátum",
+    "time": "Čas",
+    "timeZoneHint": "Dátum a čas v časovom pásme {{zone}}. Pripomienka sa odošle raz zodpovednej osobe – v aplikácii a e-mailom podľa jej nastavení upozornení. Text poznámky nie je súčasťou.",
+    "ambiguousHint": "Tento čas sa v daný deň vyskytuje dvakrát, pretože sa hodiny posúvajú späť. Vyberte, ktorý máte na mysli, a uložte znova.",
+    "ambiguousPlaceholder": "Vyberte výskyt",
+    "earlier": "Prvý výskyt (letný čas)",
+    "later": "Druhý výskyt (štandardný čas)",
+    "save": "Uložiť",
+    "close": "Zavrieť",
+    "complete": "Dokončiť",
+    "reschedule": "Zmeniť",
+    "cancelReminder": "Zrušiť pripomienku",
+    "cancelTitle": "Zrušiť pripomienku",
+    "cancelReason": "Dôvod (voliteľné)",
+    "keep": "Ponechať pripomienku",
+    "history": "História",
+    "historyTitle": "História pripomienky",
+    "historyEmpty": "Žiadna história.",
+    "status": {
+      "SCHEDULED": "Naplánovaná",
+      "COMPLETED": "Dokončená",
+      "CANCELLED": "Zrušená"
+    },
+    "overdue": "Po termíne",
+    "delivered": "Odoslaná",
+    "suppressed": "Neodoslaná: {{reason}}",
+    "suppressedReason": {
+      "NOTE_DELETED": "poznámka bola odstránená",
+      "OWNER_UNAVAILABLE": "profil už nie je dostupný",
+      "NOTE_TENANT_CONFLICT": "organizácia poznámky je nekonzistentná",
+      "ASSIGNEE_INACTIVE": "zodpovedná osoba už nie je aktívna",
+      "ASSIGNEE_NOT_AUTHORIZED": "zodpovedná osoba už nemá prístup k tomuto profilu",
+      "ASSIGNEE_NO_NOTE_ACCESS": "zodpovedná osoba už nevidí túto poznámku"
+    },
+    "at": "{{date}} {{time}} ({{zone}})",
+    "assignedTo": "Pridelená: {{name}}",
+    "action": {
+      "CREATED": "Vytvorená",
+      "RESCHEDULED": "Presunutá",
+      "REASSIGNED": "Znova pridelená",
+      "COMPLETED": "Dokončená",
+      "CANCELLED": "Zrušená",
+      "DISPATCHED": "Odoslaná",
+      "SUPPRESSED": "Neodoslaná"
+    },
+    "systemActor": "Systém",
+    "created": "Pripomienka pridaná",
+    "updated": "Pripomienka aktualizovaná",
+    "completed": "Pripomienka dokončená",
+    "cancelled": "Pripomienka zrušená",
+    "required": "Vyberte zodpovednú osobu, dátum a čas.",
+    "loadFailed": "Pripomienky sa nepodarilo načítať."
+  },
+  "appointments": {
+    "tab": "Termíny",
+    "title": "Termíny",
+    "listTitle": "Termíny",
+    "listSubtitle": "Termíny kandidátov, uchádzačov a zamestnancov vašej organizácie. Termíny pridávajte z profilu osoby.",
+    "add": "Pridať termín",
+    "addTitle": "Nový termín",
+    "editTitle": "Upraviť termín",
+    "edit": "Upraviť",
+    "type": "Typ",
+    "typePlaceholder": "Vyberte typ",
+    "typeDetail": "Podrobnosti (voliteľné)",
+    "date": "Dátum",
+    "time": "Čas",
+    "timeZoneHint": "Časy sú v pásme {{zone}}.",
+    "location": "Miesto",
+    "notes": "Poznámky",
+    "responsible": "Zodpovedná osoba",
+    "responsiblePlaceholder": "Vyberte používateľa",
+    "responsibleIs": "Zodpovedá: {{name}}",
+    "noResponsible": "Žiadny používateľ tejto organizácie nemôže byť zodpovedný za túto osobu.",
+    "reminder": "Pripomienka pre zodpovednú osobu",
+    "reminderDate": "Dátum pripomienky",
+    "reminderTime": "Čas pripomienky",
+    "reminderHint": "Odošle sa raz, v tomto čase alebo neskôr, podľa nastavení upozornení používateľa. Obsahuje len dátum a čas termínu.",
+    "reminderRequired": "Zadajte dátum a čas pripomienky alebo pripomienku vypnite.",
+    "reminderChanged": "pripomienka zmenená",
+    "reminderState": {
+      "PENDING": "čaká",
+      "SENT": "odoslaná",
+      "SUPPRESSED": "neodoslaná",
+      "NOT_SENT": "neodoslaná"
+    },
+    "suppressedReason": {
+      "OWNER_UNAVAILABLE": "osoba už nie je dostupná",
+      "TENANT_CONFLICT": "konflikt organizácie",
+      "RESPONSIBLE_INACTIVE": "zodpovedná osoba je neaktívna",
+      "RESPONSIBLE_NOT_AUTHORIZED": "zodpovedná osoba už nemá prístup"
+    },
+    "ambiguousHint": "Tento čas sa v daný deň vyskytuje dvakrát (posun hodín späť). Ktorý myslíte?",
+    "ambiguousPlaceholder": "Vyberte výskyt",
+    "earlier": "Prvý výskyt (letný čas)",
+    "later": "Druhý výskyt (štandardný čas)",
+    "save": "Uložiť",
+    "close": "Zavrieť",
+    "required": "Vyberte typ, dátum, čas a zodpovednú osobu.",
+    "created": "Termín bol pridaný.",
+    "updated": "Termín bol aktualizovaný.",
+    "completed": "Termín bol dokončený.",
+    "cancelled": "Termín bol zrušený.",
+    "loadFailed": "Termíny sa nepodarilo načítať.",
+    "saveFailed": "Termín sa nepodarilo uložiť.",
+    "notPermitted": "Nemáte prístup k termínom.",
+    "empty": "Zatiaľ žiadne termíny.",
+    "none": "Filtrom nezodpovedajú žiadne termíny.",
+    "overdue": "Uplynulý",
+    "fromCandidate": "Z fázy kandidáta",
+    "complete": "Dokončiť",
+    "cancelAppointment": "Zrušiť termín",
+    "cancelTitle": "Zrušiť tento termín?",
+    "cancelHint": "Termín a jeho história zostanú zachované; čakajúca pripomienka sa neodošle.",
+    "cancelReason": "Dôvod (voliteľné)",
+    "cancelledBecause": "Zrušené: {{reason}}",
+    "keep": "Ponechať",
+    "history": "História",
+    "historyTitle": "História termínu",
+    "historyEmpty": "Zatiaľ žiadna história.",
+    "systemActor": "Systém",
+    "visaSection": "Termíny víz",
+    "fromVisaRecord": "Zo záznamu víza (len na čítanie)",
+    "types": {
+      "MEDICAL_EXAMINATION": "Lekárska prehliadka",
+      "POLICE_REGISTRATION": "Registrácia na polícii / pobyt",
+      "VISA_APPOINTMENT": "Termín k víznej žiadosti",
+      "EMBASSY": "Veľvyslanectvo",
+      "INTERVIEW": "Pohovor",
+      "TRAINING": "Školenie",
+      "DOCUMENT_SUBMISSION": "Odovzdanie dokumentov",
+      "OTHER": "Iné"
+    },
+    "status": {
+      "SCHEDULED": "Naplánovaný",
+      "COMPLETED": "Dokončený",
+      "CANCELLED": "Zrušený"
+    },
+    "ownerType": {
+      "APPLICANT": "Kandidát / uchádzač",
+      "EMPLOYEE": "Zamestnanec"
+    },
+    "action": {
+      "CREATED": "Vytvorený",
+      "UPDATED": "Upravený",
+      "RESCHEDULED": "Presunutý",
+      "REASSIGNED": "Zmenená zodpovedná osoba",
+      "COMPLETED": "Dokončený",
+      "CANCELLED": "Zrušený",
+      "CONVERTED": "Presunutý do profilu zamestnanca",
+      "REMINDER_DISPATCHED": "Pripomienka odoslaná",
+      "REMINDER_SUPPRESSED": "Pripomienka neodoslaná"
+    },
+    "field": {
+      "type": "typ",
+      "typeDetail": "podrobnosti",
+      "location": "miesto",
+      "notes": "poznámky"
+    },
+    "filters": {
+      "person": "Osoba",
+      "personPlaceholder": "Hľadať podľa mena",
+      "personType": "Typ osoby",
+      "type": "Typ",
+      "status": "Stav",
+      "responsible": "Zodpovedná osoba",
+      "from": "Od",
+      "to": "Do",
+      "all": "Všetky",
+      "clear": "Vymazať filtre"
+    },
+    "col": {
+      "when": "Dátum a čas",
+      "person": "Osoba",
+      "type": "Typ",
+      "location": "Miesto",
+      "responsible": "Zodpovedná osoba",
+      "status": "Stav",
+      "reminder": "Pripomienka",
+      "actions": "Akcie"
+    },
+    "totalCount": "Spolu: {{count}}",
+    "pageOf": "Strana {{page}} z {{pages}}",
+    "prev": "Predchádzajúca strana",
+    "next": "Nasledujúca strana"
+  },
+  "platformFinancialReview": {
+    "title": "Finančná kontrola platformy",
+    "subtitle": "Kontrola iba na čítanie všetkých neodstránených finančných záznamov všetkých nájomcov s uloženým a odvodeným priradením nájomcu.",
+    "platformWide": "Celá platforma · iba na čítanie",
+    "denied": {
+      "title": "Nedostupné",
+      "body": "Táto kontrola je dostupná iba operátorom platformy s oprávnením na čítanie finančných údajov."
+    },
+    "filters": {
+      "classification": "Stav priradenia",
+      "allActive": "Všetky aktívne záznamy",
+      "tenant": "Nájomca",
+      "allTenants": "Všetci nájomcovia",
+      "reset": "Späť na všetky aktívne záznamy",
+      "tenantSemantics": "Filter nájomcu zobrazí záznamy, ktorých uložený alebo odvodený vlastnícky nájomca je tento nájomca. Konfliktné záznamy sa zobrazia pri oboch nájomcoch a nikdy sa nezapočítajú do ich súčtov."
+    },
+    "classes": {
+      "MATCHING": "Zhodné",
+      "INFERRED": "Odvodené z neoznačených",
+      "CONFLICT": "Konflikt",
+      "UNRESOLVED": "Nevyriešené"
+    },
+    "scope": {
+      "title": "Rozsah",
+      "platform": "Všetci nájomcovia",
+      "tenant": "Nájomca: {{tenant}}",
+      "allClasses": "všetky stavy priradenia",
+      "oneClass": "iba: {{cls}}"
+    },
+    "counts": {
+      "scopeTotal_one": "{{count}} aktívny záznam v rozsahu",
+      "scopeTotal_few": "{{count}} aktívne záznamy v rozsahu",
+      "scopeTotal_many": "{{count}} aktívneho záznamu v rozsahu",
+      "scopeTotal_other": "{{count}} aktívnych záznamov v rozsahu",
+      "conflictNote": "Každý záznam je uvedený raz. Konfliktné a nevyriešené záznamy sú zobrazené osobitne a sú vylúčené zo všetkých údajov nájomcov."
+    },
+    "totals": {
+      "title": "Súčty podľa meny (celá filtrovaná množina)",
+      "bucket": "Skupina",
+      "records": "Záznamy",
+      "note": "Súčty sú presné a zahŕňajú všetky záznamy filtrovanej množiny, nielen túto stránku. Meny sa nikdy nesčítavajú.",
+      "buckets": {
+        "attributed": "Priradené nájomcovi",
+        "conflict": "Konflikt (nepriradené)",
+        "unresolved": "Nevyriešené (nepriradené)"
+      }
+    },
+    "cols": {
+      "reference": "Referencia",
+      "date": "Dátum",
+      "status": "Stav",
+      "currency": "Mena",
+      "disbursed": "Vyplatené firmou",
+      "paid": "Zaplatené zamestnancom/agentúrou",
+      "deducted": "Zrazené",
+      "storedTenant": "Uložený nájomca",
+      "derivedTenant": "Odvodený vlastnícky nájomca",
+      "classification": "Stav priradenia"
+    },
+    "loading": "Načítava sa…",
+    "empty": "Týmto filtrom nezodpovedajú žiadne záznamy.",
+    "unknownTenant": "Neznámy nájomca",
+    "notStamped": "Neoznačené",
+    "notDerivable": "Nedá sa odvodiť",
+    "ownerInconsistent": "Vlastník nekonzistentný",
+    "parentSoftDeleted": "Záznam vlastníka odstránený (zachované)",
+    "pager": {
+      "summary": "Strana {{page}} z {{pages}} · {{total}} záznamov",
+      "previous": "Predchádzajúca",
+      "next": "Ďalšia"
+    }
   }
 }

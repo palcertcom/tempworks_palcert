@@ -1,6 +1,6 @@
 import {
   BadRequestException, Body, Controller, Delete, Get, Param, Post, Put,
-  UploadedFile, UseGuards, UseInterceptors,
+  Res, UploadedFile, UseGuards, UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryUpload, IMAGE_MIME, DOCUMENT_MIME } from '../common/storage/multer.config';
@@ -13,6 +13,11 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { ApplicationDraftsService } from './application-drafts.service';
 import { SaveDraftDto } from './dto/save-draft.dto';
 import { SubmitDraftDto } from './dto/submit-draft.dto';
+import type { Response } from 'express';
+import { StorageService } from '../common/storage/storage.service';
+import { sendPersonalImage } from '../common/storage/personal-image';
+import { fileNotFound, readConfidentialFile } from '../common/storage/confidential-file';
+import { sendStoredFile } from '../common/storage/file-response';
 
 const ROLES_THAT_CREATE_APPLICANTS = [
   'System Admin', 'HR Manager', 'Recruiter', 'Agency Manager', 'Agency User',
@@ -23,7 +28,10 @@ const ROLES_THAT_CREATE_APPLICANTS = [
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('application-drafts')
 export class ApplicationDraftsController {
-  constructor(private readonly service: ApplicationDraftsService) {}
+  constructor(
+    private readonly service: ApplicationDraftsService,
+    private readonly storage: StorageService,
+  ) {}
 
   @Get('mine')
   @Roles(...ROLES_THAT_CREATE_APPLICANTS)
@@ -82,6 +90,35 @@ export class ApplicationDraftsController {
   uploadPhoto(@CurrentUser('id') userId: string, @UploadedFile() file: Express.Multer.File) {
     if (!file) throw new BadRequestException('No photo file provided');
     return this.service.uploadPhoto(userId, file);
+  }
+
+  // Phase 1.2 (BD-46 / BD-47): the draft photo and draft documents are read
+  // through these routes only. The capability is narrow: the draft of the
+  // AUTHENTICATED caller (createdById), nobody else's, and only while the
+  // draft exists. No locator is returned by any draft response.
+  @Get('mine/photo')
+  @Roles(...ROLES_THAT_CREATE_APPLICANTS)
+  @RequirePermission('applicants:create')
+  @ApiOperation({ summary: 'The caller\'s draft photo (image bytes, private).' })
+  async readPhoto(@CurrentUser('id') userId: string, @Res() res: Response) {
+    const draft = await this.service.getMine(userId);
+    await sendPersonalImage(res, this.storage, draft?.photoUrl ?? null, 'draft photo');
+  }
+
+  @Get('mine/documents/:docId/file')
+  @Roles(...ROLES_THAT_CREATE_APPLICANTS)
+  @RequirePermission('applicants:create')
+  @ApiOperation({ summary: 'A supporting document of the caller\'s draft (private bytes).' })
+  async readDocument(@CurrentUser('id') userId: string, @Param('docId') docId: string, @Res() res: Response) {
+    const draft = await this.service.getMine(userId);
+    const docs: any[] = Array.isArray(draft?.documents) ? draft.documents : [];
+    const entry = docs.find((d) => d && d.id === docId);
+    if (!entry || typeof entry.url !== 'string') throw fileNotFound();
+    // Only a locator under this draft's own document prefix is read.
+    const key = this.storage.extractKeyFromUrl(entry.url) ?? '';
+    if (!key.startsWith(`application-drafts/${draft.id}/docs/`)) throw fileNotFound();
+    const buffer = await readConfidentialFile(this.storage, entry.url, 'draft document');
+    sendStoredFile(res, { buffer, mimeType: entry.mimeType, name: entry.name }, 'inline');
   }
 
   @Delete('mine/photo')

@@ -75,6 +75,38 @@
     "employeeBirthdayReminder": {
       "title": "Напоминание о дне рождения: {{name}}",
       "body": "У {{name}} день рождения {{date}}{{ageLabel}}. Откройте профиль, чтобы поздравить."
+    },
+    "noteReminderDue": {
+      "title": "Напоминание о заметке",
+      "body": "Наступил срок назначенного вам напоминания о заметке ({{dueLocal}}, {{timeZone}}). Откройте профиль, чтобы просмотреть заметку."
+    },
+    "appointmentReminderDue": {
+      "title": "Напоминание о встрече",
+      "body": "У вас назначена встреча {{dueLocal}} ({{timeZone}}). Откройте профиль, чтобы просмотреть её."
+    },
+    "documentApproved": {
+      "title": "Документ одобрен: {{documentName}}",
+      "body": "Документ «{{documentName}}» одобрен."
+    },
+    "documentRenewed": {
+      "title": "Документ продлён: {{documentName}}",
+      "body": "Документ «{{documentName}}» продлён (новый {{newDocId}})."
+    },
+    "financeDeductionProcessed": {
+      "title": "Удержание обработано",
+      "body": "Удержание {{currency}} {{amount}} для {{entityName}} обработано (ссылка на расчёт зарплаты {{payrollReference}})."
+    },
+    "pipelineDeadlineNear": {
+      "title": "Приближается срок этапа: {{stageName}}",
+      "body": "У кандидата {{candidateName}} на этапе «{{stageName}}» осталось {{hoursLeft}} ч до срока SLA."
+    },
+    "employeeContractEnded": {
+      "title": "Договор завершён",
+      "body": "{{fullName}} ({{employeeNumber}}) — дата окончания договора прошла ({{contractEndDate}})."
+    },
+    "employeeContractExpiring": {
+      "title": "Срок договора скоро истекает",
+      "body": "{{fullName}} ({{employeeNumber}}) — договор истекает через {{daysUntilEnd}} дн. ({{contractEndDate}})."
     }
   }
 }

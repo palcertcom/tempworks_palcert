@@ -1,3 +1,4 @@
+import { redactConfidentialLocatorsInText } from '../common/storage/confidential-locators';
 import { Injectable, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
@@ -6,6 +7,7 @@ import { buildSuperUserTenantWhereDirect, assertRequestedTenantExists } from '..
 import { TenantAuditLogService } from '../saas/audit/tenant-audit-log.service';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { PaginatedResponse } from '../common/dto/pagination-response.dto';
+import { canReachTenantRecord } from '../auth/tenant-authority';
 
 /** Roles that can see ALL logs with no per-user restriction. Whether
  *  they see ALL TENANTS depends on the global-read gate (Phase 2.56). */
@@ -20,6 +22,32 @@ export interface CallerScope {
    *  to getStats so the dashboard cards match the per-page filter
    *  shown in the toolbar. Ignored for non-platform callers. */
   tenantId?: string;
+  /** Phase 1.2 (BD-05): the caller's selected (session) tenant — the only
+   *  tenant a non-platform caller may select. */
+  sessionTenantId?: string | null;
+}
+
+/** The caller as the tenant-selection helpers must see it (session tenant, not the filter). */
+function selectionCaller(scope?: CallerScope) {
+  return scope ? { agencyIsSystem: scope.agencyIsSystem, tenantId: scope.sessionTenantId ?? null } : undefined;
+}
+
+/**
+ * Phase 1.3 (SEC-30) — THE audit-log tenant predicate, ANDed into every read
+ * (list, stats, by-id, CSV export) independently of the pilot flags and of
+ * the role NAME (a "System Admin" role is no cross-tenant authority, BD-01):
+ *   - platform principal (PlatformAdmin row, level covering the request):
+ *     no predicate here — its own super-tenant filter (?tenantId) applies;
+ *   - everyone else: exactly the SESSION tenant. NULL-stamped legacy rows
+ *     are NOT attributed to any tenant (BD-09 pending) and stay platform-only;
+ *     no session tenant → nothing.
+ * Query filters (userId, entity, action …) are ANDed on top and can only
+ * narrow the result.
+ */
+function auditTenantPredicate(scope?: CallerScope): Record<string, unknown> | null {
+  if (scope?.agencyIsSystem === true) return null;
+  const own = (scope?.sessionTenantId ?? '').toString().trim();
+  return own ? { tenantId: own } : { id: { in: [] as string[] } };
 }
 
 /**
@@ -130,10 +158,12 @@ export class LogsService {
 
     this.assertAuditReadAccess(scope); // @tenant-reviewed: phase256-audit-log-rbac-tenant-binding
     // Phase F2 (SPIKE-010 Batch 3) — SUPER USER tenant override.
-    await assertRequestedTenantExists(scope, filters.tenantId, this.legacyPrisma.tenant);
-    const superTenantPredicate = buildSuperUserTenantWhereDirect(scope, filters.tenantId);
+    await assertRequestedTenantExists(selectionCaller(scope), filters.tenantId, this.legacyPrisma.tenant);
+    const superTenantPredicate = buildSuperUserTenantWhereDirect(selectionCaller(scope), filters.tenantId);
     const where: any = { deletedAt: null, ...this.auditTenantWhereForActor(scope) }; // @tenant-reviewed: phase256-audit-log-actor-scope
     if (superTenantPredicate) where.AND = [...(where.AND ?? []), superTenantPredicate];
+    const sessionPredicate = auditTenantPredicate(scope); // Phase 1.3 (SEC-30)
+    if (sessionPredicate) where.AND = [...(where.AND ?? []), sessionPredicate];
 
     // ── Scope restriction ────────────────────────────────────────────────────
     if (scope) {
@@ -174,7 +204,7 @@ export class LogsService {
         where,
         skip,
         take: Number(limit),
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         include: {
           user: { select: { id: true, firstName: true, lastName: true, email: true } },
         },
@@ -198,10 +228,12 @@ export class LogsService {
     // (pilot off + FULL_ACCESS) returns {} from auditTenantWhereForActor;
     // without this the dashboard counts every tenant's row even when the
     // operator has narrowed the toolbar to one tenant.
-    await assertRequestedTenantExists(scope, scope?.tenantId, this.legacyPrisma.tenant);
-    const superTenantPredicate = buildSuperUserTenantWhereDirect(scope, scope?.tenantId);
+    await assertRequestedTenantExists(selectionCaller(scope), scope?.tenantId, this.legacyPrisma.tenant);
+    const superTenantPredicate = buildSuperUserTenantWhereDirect(selectionCaller(scope), scope?.tenantId);
     let scopeWhere: any = { deletedAt: null, ...tenantWhere };
-    if (superTenantPredicate) scopeWhere = { ...scopeWhere, AND: [superTenantPredicate] };
+    const sessionPredicate = auditTenantPredicate(scope); // Phase 1.3 (SEC-30)
+    const statsAnd = [superTenantPredicate, sessionPredicate].filter(Boolean);
+    if (statsAnd.length) scopeWhere = { ...scopeWhere, AND: statsAnd };
     if (scope) {
       const visibleIds = await this.resolveVisibleUserIds(scope);
       if (visibleIds !== undefined) {
@@ -252,9 +284,15 @@ export class LogsService {
     return { deleted: count, message: `${count} log entries deleted` };
   }
 
-  async deleteOne(id: string) {
+  async deleteOne(id: string, caller?: any) {
     const log = await this.prisma.auditLog.findFirst({ where: { id, deletedAt: null } });
-    if (!log) return { message: 'Not found' };
+    // Phase 1.2 (BD-01): a tenant administrator deletes only its own tenant's
+    // entries; another tenant's entry is reported like a missing one.
+    // Missing and foreign entries answer the same 404 (they used to answer 200
+    // "Not found", which made a refused delete look successful).
+    if (!log || !canReachTenantRecord(caller, (log as any).tenantId ?? null)) {
+      throw new NotFoundException({ code: 'LOG.NOT_FOUND', message: 'Log entry not found' });
+    }
     await this.prisma.auditLog.update({ where: { id }, data: { deletedAt: new Date() } });
     return { message: 'Log entry deleted' };
   }
@@ -270,6 +308,8 @@ export class LogsService {
     this.assertAuditReadAccess(scope); // @tenant-reviewed: phase256-audit-log-rbac-tenant-binding
     const tenantWhere = this.auditTenantWhereForActor(scope); // @tenant-reviewed: phase256-audit-log-actor-scope
     const where: any = { id, deletedAt: null, ...tenantWhere };
+    const sessionPredicate = auditTenantPredicate(scope); // Phase 1.3 (SEC-30)
+    if (sessionPredicate) where.AND = [sessionPredicate];
     if (scope) {
       const visibleIds = await this.resolveVisibleUserIds(scope);
       if (visibleIds !== undefined) where.userId = { in: visibleIds };
@@ -298,7 +338,14 @@ export class LogsService {
     // When pilot is inactive or not allow-listed, default to NULL-tenant
     // legacy preview to mirror legacy behaviour. When active, use the
     // ALS tenant id.
-    const tenantId = s.active ? s.tenantId : null;
+    // Phase 1.3 (SEC-30): a non-platform caller previews its SESSION tenant
+    // only (never the NULL-tenant legacy set or another tenant).
+    let tenantId = s.active ? s.tenantId : null;
+    if (scope?.agencyIsSystem !== true) {
+      const own = (scope?.sessionTenantId ?? '').toString().trim();
+      if (!own) throw new ForbiddenException('Audit-log read requires a selected tenant');
+      tenantId = own;
+    }
     return this.tenantAuditLog.previewRetention({ tenantId, days }); // @tenant-reviewed: phase257-audit-log-http-retention-preview
   }
 
@@ -331,14 +378,19 @@ export class LogsService {
     this.assertAuditReadAccess(scope); // @tenant-reviewed: phase256-audit-log-rbac-tenant-binding
     const tenantWhere = this.auditTenantWhereForActor(scope); // @tenant-reviewed: phase256-audit-log-actor-scope
     const where: any = { deletedAt: null, ...tenantWhere };
+    const sessionPredicate = auditTenantPredicate(scope); // Phase 1.3 (SEC-30)
+    if (sessionPredicate) where.AND = [sessionPredicate];
+    let visibleIds: string[] | undefined;
     if (scope) {
-      const visibleIds = await this.resolveVisibleUserIds(scope);
+      visibleIds = await this.resolveVisibleUserIds(scope);
       if (visibleIds !== undefined) where.userId = { in: visibleIds };
     }
     if (filters.entity) where.entity = filters.entity;
     if (filters.entityId) where.entityId = filters.entityId;
     if (filters.action) where.action = { contains: filters.action, mode: 'insensitive' };
-    if (filters.userId) where.userId = filters.userId;
+    // Phase 1.3 (SEC-30): a userId filter narrows; it never replaces the
+    // caller's visible-user restriction (it used to overwrite it).
+    if (filters.userId) where.userId = visibleIds === undefined || visibleIds.includes(filters.userId) ? filters.userId : '__none__';
     if (filters.fromDate || filters.toDate) {
       where.createdAt = {};
       if (filters.fromDate) where.createdAt.gte = new Date(filters.fromDate);
@@ -354,7 +406,9 @@ export class LogsService {
 
     const capped = rows.length > maxRows;
     const slice = capped ? rows.slice(0, maxRows) : rows;
-    const body = renderAuditCsv(slice); // @tenant-reviewed: phase258-audit-log-export-csv
+    // Phase 1.3 (REV-040): audit details can embed storage locators
+    // (changes.photoUrl, oldValues.fileUrl): redacted in the export too.
+    const body = redactConfidentialLocatorsInText(renderAuditCsv(slice)); // @tenant-reviewed: phase258-audit-log-export-csv
     const ts = new Date().toISOString().replace(/[:.]/g, '-');
     return {
       filename: `audit-export-${ts}.csv`,

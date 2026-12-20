@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { useTranslation } from 'react-i18next';
 import {
-  profileNotesApi, NOTE_CATEGORIES, NOTE_PRIORITIES, NOTE_STATUSES,
-  type ProfileNote, type ProfileNoteOwner, type ProfileNoteCategory,
+  profileNotesApi, noteRemindersApi, workflowApi, NOTE_CATEGORIES, NOTE_PRIORITIES, NOTE_STATUSES,
+  type NoteReminder, type ProfileNote, type ProfileNoteOwner, type ProfileNoteCategory,
   type ProfileNotePriority, type ProfileNoteStatus,
 } from '../../services/api';
+import { openProtectedFileOrToast } from '../../services/protectedFiles';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Input } from '../ui/input';
@@ -14,8 +16,10 @@ import { Badge } from '../ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import {
-  Plus, Paperclip, Trash2, Pencil, ChevronDown, ChevronUp, X, Download,
+  Plus, Paperclip, Trash2, Pencil, ChevronDown, ChevronUp, X, Download, Lock, GitBranch,
 } from 'lucide-react';
+import { Switch } from '../ui/switch';
+import { NoteReminders } from './NoteReminders';
 
 const PRIORITY_STYLES: Record<ProfileNotePriority, string> = {
   LOW:      'bg-slate-100 text-slate-700 border-slate-200',
@@ -63,7 +67,10 @@ function humanFileSize(bytes: number): string {
 }
 
 export function ProfileNotesList({ ownerType, ownerId, canWrite = true }: Props) {
+  const { t } = useTranslation('pages');
   const [notes, setNotes] = useState<ProfileNote[]>([]);
+  // Phase 6 (TW-019): reminders of the notes of this profile, by note.
+  const [reminders, setReminders] = useState<NoteReminder[]>([]);
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
@@ -76,8 +83,8 @@ export function ProfileNotesList({ ownerType, ownerId, canWrite = true }: Props)
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<ProfileNote | null>(null);
   const [draft, setDraft] = useState<{
-    text: string; category: ProfileNoteCategory; priority: ProfileNotePriority; status: ProfileNoteStatus;
-  }>({ text: '', category: 'GENERAL', priority: 'MEDIUM', status: 'OPEN' });
+    text: string; category: ProfileNoteCategory; priority: ProfileNotePriority; status: ProfileNoteStatus; isPrivate: boolean;
+  }>({ text: '', category: 'GENERAL', priority: 'MEDIUM', status: 'OPEN', isPrivate: false });
   const [submitting, setSubmitting] = useState(false);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
 
@@ -86,12 +93,27 @@ export function ProfileNotesList({ ownerType, ownerId, canWrite = true }: Props)
     try {
       const rows = await profileNotesApi.list(ownerType, ownerId);
       setNotes(rows ?? []);
+      void refreshReminders();
     } catch {
       toast.error('Failed to load notes');
     } finally {
       setLoading(false);
     }
   };
+
+  const refreshReminders = async () => {
+    try {
+      setReminders((await noteRemindersApi.listForOwner(ownerType, ownerId)) ?? []);
+    } catch {
+      setReminders([]);
+    }
+  };
+
+  const remindersByNote = useMemo(() => {
+    const m = new Map<string, NoteReminder[]>();
+    for (const r of reminders) m.set(r.noteId, [...(m.get(r.noteId) ?? []), r]);
+    return m;
+  }, [reminders]);
 
   useEffect(() => { refresh(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [ownerType, ownerId]);
 
@@ -103,14 +125,14 @@ export function ProfileNotesList({ ownerType, ownerId, canWrite = true }: Props)
 
   const openCreate = () => {
     setEditing(null);
-    setDraft({ text: '', category: 'GENERAL', priority: 'MEDIUM', status: 'OPEN' });
+    setDraft({ text: '', category: 'GENERAL', priority: 'MEDIUM', status: 'OPEN', isPrivate: false });
     setPendingFile(null);
     setDialogOpen(true);
   };
 
   const openEdit = (note: ProfileNote) => {
     setEditing(note);
-    setDraft({ text: note.text, category: note.category, priority: note.priority, status: note.status });
+    setDraft({ text: note.text, category: note.category, priority: note.priority, status: note.status, isPrivate: !!note.isPrivate });
     setPendingFile(null);
     setDialogOpen(true);
   };
@@ -142,7 +164,10 @@ export function ProfileNotesList({ ownerType, ownerId, canWrite = true }: Props)
   const handleDelete = async (note: ProfileNote) => {
     if (!confirm('Delete this note?')) return;
     try {
-      await profileNotesApi.delete(note.id);
+      // A historical stage note not yet in the unified store is removed
+      // through the workflow note endpoint (same author / admin rule).
+      if (note.legacyStageNote) await workflowApi.deleteNote(note.id);
+      else await profileNotesApi.delete(note.id);
       setNotes(prev => prev.filter(n => n.id !== note.id));
       toast.success('Note deleted');
     } catch (err: any) {
@@ -224,12 +249,34 @@ export function ProfileNotesList({ ownerType, ownerId, canWrite = true }: Props)
               const isExpanded = !!expanded[note.id];
               const visibleText = !isLong || isExpanded ? note.text : note.text.slice(0, PREVIEW_LIMIT).trimEnd() + '…';
               const wasEdited = note.updatedBy && note.updatedAt && note.updatedAt !== note.createdAt;
+              // Phase 4 (BD-32): only the author or an administrator of the
+              // owning organisation may change a note (server-decided).
+              const mayChange = canWrite && note.editable !== false;
+              const mayEditText = mayChange && !note.legacyStageNote;
               return (
                 <li key={note.id} className="border rounded-lg p-3 bg-card">
                   <div className="flex flex-wrap items-center gap-2 mb-2">
                     <Badge variant="outline">{note.category}</Badge>
                     <Badge variant="outline" className={PRIORITY_STYLES[note.priority]}>{note.priority}</Badge>
                     <Badge variant="outline" className={STATUS_STYLES[note.status]}>{note.status.replace(/_/g, ' ')}</Badge>
+                    {note.isPrivate && (
+                      <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200" data-testid="note-private-badge">
+                        <Lock className="w-3 h-3 me-1" />{t('profileNotes.private')}
+                      </Badge>
+                    )}
+                    {note.sourceType === 'WORKFLOW_STAGE' && (
+                      <Badge variant="outline" className="bg-sky-50 text-sky-700 border-sky-200" data-testid="note-stage-badge">
+                        <GitBranch className="w-3 h-3 me-1" />
+                        {note.workflowStageName
+                          ? t('profileNotes.stageSource', { stage: note.workflowStageName })
+                          : t('profileNotes.stageSourceUnnamed')}
+                      </Badge>
+                    )}
+                    {note.originalOwnerType && note.originalOwnerType !== ownerType && (
+                      <Badge variant="outline" data-testid="note-origin-badge">
+                        {note.originalOwnerType === 'EMPLOYEE' ? t('profileNotes.fromEmployee') : t('profileNotes.fromCandidate')}
+                      </Badge>
+                    )}
                     <span className="text-xs text-muted-foreground ms-auto">
                       Added by <span className="font-medium">{formatUser(note.createdBy)}</span> · {formatDateTime(note.createdAt)}
                     </span>
@@ -255,15 +302,15 @@ export function ProfileNotesList({ ownerType, ownerId, canWrite = true }: Props)
                       {note.attachments.map(att => (
                         <li key={att.id} className="flex items-center gap-2 text-xs bg-muted/50 rounded px-2 py-1">
                           <Paperclip className="w-3 h-3 shrink-0" />
-                          <a href={att.fileUrl} target="_blank" rel="noopener noreferrer"
+                          <button type="button" onClick={() => openProtectedFileOrToast({ kind: 'profile-note-attachment', attachmentId: att.id }, { filename: att.fileName })}
                              className="flex-1 truncate hover:underline" title={att.fileName}>
                             {att.fileName}
-                          </a>
+                          </button>
                           <span className="text-muted-foreground whitespace-nowrap">{humanFileSize(att.fileSize)}</span>
-                          <a href={att.fileUrl} target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground" title="Open">
+                          <button type="button" onClick={() => openProtectedFileOrToast({ kind: 'profile-note-attachment', attachmentId: att.id }, { filename: att.fileName })} className="text-muted-foreground hover:text-foreground" title="Open">
                             <Download className="w-3 h-3" />
-                          </a>
-                          {canWrite && (
+                          </button>
+                          {mayEditText && (
                             <button onClick={() => handleRemoveAttachment(note, att.id)} className="text-red-400 hover:text-red-600" title="Remove">
                               <Trash2 className="w-3 h-3" />
                             </button>
@@ -272,20 +319,35 @@ export function ProfileNotesList({ ownerType, ownerId, canWrite = true }: Props)
                       ))}
                     </ul>
                   )}
-                  {canWrite && (
+                  {mayChange && (
                     <div className="flex flex-wrap items-center gap-1 mt-2">
-                      <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => openEdit(note)}>
-                        <Pencil className="w-3 h-3 me-1" /> Edit
-                      </Button>
-                      <label className="inline-flex items-center gap-1 h-7 px-2 text-xs rounded hover:bg-muted cursor-pointer">
-                        <Paperclip className="w-3 h-3" /> Attach
-                        <input type="file" className="hidden"
-                          onChange={(e) => { const f = e.target.files?.[0]; if (f) handleAttachExisting(note, f); e.target.value = ''; }} />
-                      </label>
+                      {mayEditText && (
+                        <>
+                          <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => openEdit(note)}>
+                            <Pencil className="w-3 h-3 me-1" /> Edit
+                          </Button>
+                          <label className="inline-flex items-center gap-1 h-7 px-2 text-xs rounded hover:bg-muted cursor-pointer">
+                            <Paperclip className="w-3 h-3" /> Attach
+                            <input type="file" className="hidden"
+                              onChange={(e) => { const f = e.target.files?.[0]; if (f) handleAttachExisting(note, f); e.target.value = ''; }} />
+                          </label>
+                        </>
+                      )}
                       <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-red-500 hover:text-red-700" onClick={() => handleDelete(note)}>
                         <Trash2 className="w-3 h-3 me-1" /> Delete
                       </Button>
                     </div>
+                  )}
+                  {!note.legacyStageNote && (
+                    <NoteReminders
+                      noteId={note.id}
+                      reminders={remindersByNote.get(note.id) ?? []}
+                      canCreate={canWrite}
+                      onChanged={refreshReminders}
+                    />
+                  )}
+                  {canWrite && note.legacyStageNote && (
+                    <p className="text-xs text-muted-foreground mt-1" data-testid="note-legacy-readonly">{t('profileNotes.legacyReadOnly')}</p>
                   )}
                 </li>
               );
@@ -326,6 +388,12 @@ export function ProfileNotesList({ ownerType, ownerId, canWrite = true }: Props)
               <Textarea value={draft.text} onChange={(e) => setDraft(d => ({ ...d, text: e.target.value }))} rows={6}
                 placeholder="Type the note here…" />
             </div>
+            <div className="flex items-center gap-2">
+              <Switch id="note-private" checked={draft.isPrivate}
+                onCheckedChange={(v) => setDraft(d => ({ ...d, isPrivate: !!v }))} data-testid="note-private-toggle" />
+              <Label htmlFor="note-private" className="font-normal">{t('profileNotes.privateToggle')}</Label>
+            </div>
+            <p className="text-xs text-muted-foreground -mt-1">{t('profileNotes.privateHint')}</p>
             {!editing && (
               <div className="space-y-1.5">
                 <Label>Attachment (optional)</Label>

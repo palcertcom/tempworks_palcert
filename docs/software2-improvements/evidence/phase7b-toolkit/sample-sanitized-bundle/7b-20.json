@@ -1,0 +1,34 @@
+{
+  "evidenceClass": "SYNTHETIC_LOCAL",
+  "toolkitRevision": "5157fbdd2c94adbadbf6e44b78ff23c9ee6862f1",
+  "item": 20,
+  "id": "7b-20",
+  "title": "Provider bucket policy",
+  "method": "storage metadata (bucket policy / ACL / CORS summary)",
+  "manualInputRequired": [],
+  "facts": {
+    "policy": {
+      "present": false,
+      "statements": 0,
+      "publicReadStatements": 0,
+      "publicWriteStatements": 0
+    },
+    "acl": {
+      "publicRead": false,
+      "publicWrite": false
+    },
+    "cors": {
+      "rules": 1,
+      "wildcardOrigin": false,
+      "writeMethods": false
+    },
+    "incomplete": false
+  },
+  "reasons": [
+    "no public bucket-level grant"
+  ],
+  "status": "VERIFIED",
+  "basis": [
+    "OBSERVED"
+  ]
+}

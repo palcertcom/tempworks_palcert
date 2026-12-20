@@ -101,6 +101,21 @@ function fmtCell(value: any, type?: string): string {
 }
 
 // ─── Preview Table ─────────────────────────────────────────────────────────────
+// Doc 100 F-4: attendance records of employees that no longer exist are not in
+// the rows / totals above; their count and hours are shown here separately.
+function HistoricalOrphansNote({ summary }: { summary: any }) {
+  const { t } = useTranslation('pages');
+  if (!summary || !(summary.count > 0)) return null;
+  return (
+    <div className="px-4 py-3 border-t bg-amber-50 text-xs text-amber-900 space-y-1" data-testid="report-historical-orphans">
+      <p className="font-semibold">{t('reports.historicalOrphans.title')}</p>
+      <p>{t('reports.historicalOrphans.detail', { count: summary.count, hours: summary.workingHours })}</p>
+      <p className="text-amber-800/80">{t('reports.historicalOrphans.explanation')}</p>
+      {summary.withoutTenantOwnership > 0 && <p className="text-amber-800/80">{t('reports.historicalOrphans.withoutTenant', { count: summary.withoutTenantOwnership })}</p>}
+    </div>
+  );
+}
+
 function PreviewTable({ result, maxRows, startSerial = 1 }: { result: any; maxRows?: number; startSerial?: number }) {
   const { t } = useTranslation('pages');
   const cols: any[] = result.columns ?? [];
@@ -141,7 +156,10 @@ export function ReportsDashboard() {
   const tenantVersion = useTenantSyncVersion();
   // SPIKE-010 Phase F2/F3 — SUPER USER per-list tenant override.
   const tenant = useSuperUserTenantFilter();
-  const { canEdit } = usePermissions();
+  const { canEdit, can } = usePermissions();
+  // Phase 7A-RBAC (D-02 class 4): export buttons follow reports:export (the
+  // server's permission for POST /reports/:id/export), not reports:update.
+  const canExportReports = can('reports', 'export');
 
   const [kpis, setKpis]           = useState<any>(null);
   const [kpiLoading, setKpiLoading] = useState(true);
@@ -679,7 +697,7 @@ export function ReportsDashboard() {
                   {saving ? <RefreshCw className="w-4 h-4 me-2 animate-spin" /> : null}
                   {saving ? 'Saving…' : editingId ? 'Update Report' : 'Save Report'}
                 </Button>
-                {editingId && (['excel', 'pdf', 'word'] as const).map(fmt => (
+                {editingId && canExportReports && (['excel', 'pdf', 'word'] as const).map(fmt => (
                   <Button key={fmt} variant="outline" size="sm" className="flex items-center gap-1.5" disabled={!!exporting[`${editingId}-${fmt}`]} onClick={() => handleExport(editingId!, fmt, builder.name)}>
                     {FORMAT_ICONS[fmt]}
                     {exporting[`${editingId}-${fmt}`] ? 'Exporting…' : fmt.toUpperCase()}
@@ -693,6 +711,7 @@ export function ReportsDashboard() {
                   <CardHeader><CardTitle className="text-sm">Preview — {previewResult.rows?.length ?? 0} of {previewResult.total ?? 0} total rows</CardTitle></CardHeader>
                   <CardContent className="p-0 overflow-x-auto">
                     <PreviewTable result={previewResult} />
+                    <HistoricalOrphansNote summary={previewResult.historicalOrphans} />
                   </CardContent>
                 </Card>
               )}
@@ -824,7 +843,7 @@ export function ReportsDashboard() {
                         <Edit3 className="w-3.5 h-3.5 me-1" />Edit
                       </Button>
                     )}
-                    {canRun && canEdit('reports') && (['excel', 'pdf', 'word'] as const).map(fmt => (
+                    {canRun && canExportReports && (['excel', 'pdf', 'word'] as const).map(fmt => (
                       <Button key={fmt} size="sm" variant="ghost" title={`Export as ${fmt}`} disabled={!!exporting[`${report.id}-${fmt}`]} onClick={() => handleExport(report.id, fmt, report.name)}>
                         {FORMAT_ICONS[fmt]}
                       </Button>
@@ -851,6 +870,7 @@ export function ReportsDashboard() {
                   <div className="overflow-x-auto">
                     <PreviewTable result={runResult[report.id]} maxRows={20} />
                   </div>
+                  <HistoricalOrphansNote summary={runResult[report.id].historicalOrphans} />
                 </div>
               )}
             </Card>

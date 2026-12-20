@@ -1,0 +1,24 @@
+✔ named fields become flags; DB-shaped rows keep their other fields (2.831961ms)
+✔ arrays of locator strings: confidential elements are dropped, others kept (1.153628ms)
+✔ locators embedded in free text are replaced by [file]; public logos and non-storage URLs stay (0.347469ms)
+✔ audit records: serialised JSON strings and nested change sets are redacted (0.582696ms)
+✔ historical / unknown provider buckets and bare keys are recognised (fail closed) (0.255408ms)
+✔ beyond the recursion limit a subtree with a locator is never returned unsanitised (1.723092ms)
+✔ a public-logo field holding a confidential locator is removed; a real logo is kept (0.360076ms)
+✔ error payloads: params and messages (0.516862ms)
+✔ export rows: cells follow the response rule (0.671395ms)
+✔ Dates, numbers, booleans and null are untouched (0.539479ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 86.969854
+PASS S1 16 non-public keys, 3 public asset(s)
+PASS S2 private unless public-asset
+PASS S3 no confidential / personal key is anonymously servable
+PASS S4 1 PutObject call(s); literal public-read ACLs: 0; ACL from aclForClass: true
+PASS S5 the anonymous /uploads route is gated by isStaticallyServable and GET/HEAD
+private storage check: 5/5 PASS

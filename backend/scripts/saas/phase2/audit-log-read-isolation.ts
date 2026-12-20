@@ -11,6 +11,15 @@
  *   8.  pagination under tenant A cannot page into tenant B rows
  *   9.  concurrent ALS frames remain isolated
  *  10.  pilot opt-out returns legacy union (incl. NULL-tenant row)
+ *
+ * Phase 2 Package E (legacy harness): audit-log reads are bound to the
+ * caller's SESSION tenant (SEC-30, BD-05). Every read passes the principal of
+ * the tenant in the ALS frame (tenant administrator, scope as LogsController
+ * builds it); before, reads passed no principal and returned 0 rows, so the
+ * "excludes B / NULL" cases (2, 3, 5, 6) held trivially. Case 10 (pilot
+ * opt-out "legacy union") now asserts: tenant A's principal sees only A, a
+ * caller-less read sees nothing, and only the platform principal (BD-01) sees
+ * the union.
  */
 /* eslint-disable no-console */
 import { promises as fs } from 'fs';
@@ -25,6 +34,7 @@ import { FeatureFlagsService } from '../../../src/saas/feature-flags/feature-fla
 import { LogsService } from '../../../src/logs/logs.service';
 import { TenantAuditLogService } from '../../../src/saas/audit/tenant-audit-log.service';
 import { TenantContext, withRequestContext, newRequestId } from '../../../src/saas/context/als';
+import { auditCallerScope, platformRequestPrincipal, tenantRequestPrincipal } from './lib/workflow-harness';
 
 autoLoadEnv(__filename);
 
@@ -82,12 +92,17 @@ async function main(): Promise<void> {
     process.exit(3);
   }
   const { tA, tB } = await seed(url);
+  // Phase 2 Package E (legacy harness): the principals the auth layer produces for tenants A / B (BD-05) and a platform principal (BD-01)
+  const scopeA = auditCallerScope(await tenantRequestPrincipal(url, tA, { roleName: 'System Admin' }));
+  const scopeB = auditCallerScope(await tenantRequestPrincipal(url, tB, { roleName: 'System Admin' }));
+  const scopePlatform = auditCallerScope(await platformRequestPrincipal(url));
 
   const out: CaseResult[] = [];
   const PILOT = { TENANT_PRISMA_PILOT_ENABLED: 'true', TENANT_PRISMA_PILOT_MODULES: 'audit-logs' };
   const isoFilter = { entity: 'Phase252Iso' };
 
   // 1 — tenant A sees only A rows
+  // Phase 2 Package E (legacy harness): cases 1-9 were caller-less (0 rows under SEC-30, so 2/3/5/6 held trivially); each read now passes the principal of the frame's tenant (SEC-30, BD-05)
   let tenantAList: any[] = [];
   await withFlags(PILOT, async () => {
     const prisma = new PrismaService(); const ff = new FeatureFlagsService();
@@ -95,7 +110,7 @@ async function main(): Promise<void> {
     const svc = makeService(prisma, pilot, ff);
     try {
       const r: any = await withRequestContext({ requestId: newRequestId() }, async () => {
-        attach(tA, 'a'); return svc.findAll({ limit: 50 } as any, isoFilter);
+        attach(tA, 'a'); return svc.findAll({ limit: 50 } as any, isoFilter, scopeA);
       });
       tenantAList = r.data;
       const allA = tenantAList.every((row) => row.tenantId === tA);
@@ -116,7 +131,7 @@ async function main(): Promise<void> {
     const svc = makeService(prisma, pilot, ff);
     try {
       const r: any = await withRequestContext({ requestId: newRequestId() }, async () => {
-        attach(tB, 'b'); return svc.findAll({ limit: 50 } as any, isoFilter);
+        attach(tB, 'b'); return svc.findAll({ limit: 50 } as any, isoFilter, scopeB);
       });
       const allB = (r.data as any[]).every((row) => row.tenantId === tB);
       out.push({ name: '4. tenant B sees only tenant B rows', ok: allB && r.data.length === 2, detail: `count=${r.data.length} allB=${allB}` });
@@ -130,7 +145,7 @@ async function main(): Promise<void> {
     const svc = makeService(prisma, pilot, ff);
     try {
       const r: any = await withRequestContext({ requestId: newRequestId() }, async () => {
-        attach(tA, 'a'); return svc.findAll({ limit: 50 } as any, isoFilter);
+        attach(tA, 'a'); return svc.findAll({ limit: 50 } as any, isoFilter, scopeA);
       });
       out.push({ name: '5. entity filter under tenant A does not leak tenant B rows', ok: (r.data as any[]).every((row) => row.tenantId === tA), detail: `count=${r.data.length}` });
     } finally { await prisma.$disconnect(); }
@@ -143,7 +158,7 @@ async function main(): Promise<void> {
     const svc = makeService(prisma, pilot, ff);
     try {
       const r: any = await withRequestContext({ requestId: newRequestId() }, async () => {
-        attach(tA, 'a'); return svc.findAll({} as any, { entity: 'Phase252Iso', entityId: '00000000-0000-0000-0000-000000000bb1' });
+        attach(tA, 'a'); return svc.findAll({} as any, { entity: 'Phase252Iso', entityId: '00000000-0000-0000-0000-000000000bb1' }, scopeA);
       });
       out.push({ name: '6. entityId filter for tenant B entity under tenant A returns empty', ok: r.data.length === 0 && r.meta.total === 0, detail: `count=${r.data.length}` });
     } finally { await prisma.$disconnect(); }
@@ -156,7 +171,7 @@ async function main(): Promise<void> {
     const svc = makeService(prisma, pilot, ff);
     try {
       const r: any = await withRequestContext({ requestId: newRequestId() }, async () => {
-        attach(tA, 'a'); return svc.findAll({ limit: 1 } as any, isoFilter);
+        attach(tA, 'a'); return svc.findAll({ limit: 1 } as any, isoFilter, scopeA);
       });
       out.push({ name: '7. count under tenant A includes only tenant A rows', ok: r.meta.total === 3, detail: `total=${r.meta.total}` });
     } finally { await prisma.$disconnect(); }
@@ -169,10 +184,10 @@ async function main(): Promise<void> {
     const svc = makeService(prisma, pilot, ff);
     try {
       const r1: any = await withRequestContext({ requestId: newRequestId() }, async () => {
-        attach(tA, 'a'); return svc.findAll({ page: 1, limit: 2 } as any, isoFilter);
+        attach(tA, 'a'); return svc.findAll({ page: 1, limit: 2 } as any, isoFilter, scopeA);
       });
       const r2: any = await withRequestContext({ requestId: newRequestId() }, async () => {
-        attach(tA, 'a'); return svc.findAll({ page: 2, limit: 2 } as any, isoFilter);
+        attach(tA, 'a'); return svc.findAll({ page: 2, limit: 2 } as any, isoFilter, scopeA);
       });
       const allA = (r1.data as any[]).every((x) => x.tenantId === tA) && (r2.data as any[]).every((x) => x.tenantId === tA);
       out.push({ name: '8. pagination under tenant A cannot page into tenant B rows', ok: allA && r1.data.length + r2.data.length === 3, detail: `p1=${r1.data.length} p2=${r2.data.length}` });
@@ -186,8 +201,8 @@ async function main(): Promise<void> {
     const svc = makeService(prisma, pilot, ff);
     try {
       const [a, b]: any[] = await Promise.all([
-        withRequestContext({ requestId: newRequestId() }, async () => { attach(tA, 'a'); return svc.findAll({ limit: 50 } as any, isoFilter); }),
-        withRequestContext({ requestId: newRequestId() }, async () => { attach(tB, 'b'); return svc.findAll({ limit: 50 } as any, isoFilter); }),
+        withRequestContext({ requestId: newRequestId() }, async () => { attach(tA, 'a'); return svc.findAll({ limit: 50 } as any, isoFilter, scopeA); }),
+        withRequestContext({ requestId: newRequestId() }, async () => { attach(tB, 'b'); return svc.findAll({ limit: 50 } as any, isoFilter, scopeB); }),
       ]);
       const aOk = (a.data as any[]).every((r) => r.tenantId === tA);
       const bOk = (b.data as any[]).every((r) => r.tenantId === tB);
@@ -196,19 +211,24 @@ async function main(): Promise<void> {
   });
 
   // 10 — pilot opt-out returns legacy union
+  // Phase 2 Package E (legacy harness): was "a tenant-A frame with the pilot opted out returns the union (B + NULL)"; the session tenant now binds every non-platform read whatever the pilot: tenant A's principal sees only A (no B, no NULL), no caller sees nothing, and only the platform principal sees the union (SEC-30, BD-05, BD-01)
   await withFlags({ TENANT_PRISMA_PILOT_ENABLED: 'true', TENANT_PRISMA_PILOT_MODULES: 'nothing' }, async () => {
     const prisma = new PrismaService(); const ff = new FeatureFlagsService();
     const pilot = new PilotPrismaAccessor(prisma, new TenantPrismaService(prisma, ff), ff);
     const svc = makeService(prisma, pilot, ff);
     try {
-      const r: any = await withRequestContext({ requestId: newRequestId() }, async () => {
-        attach(tA, 'a'); return svc.findAll({ limit: 50 } as any, isoFilter);
-      });
-      const includesB = (r.data as any[]).some((row) => row.tenantId === tB);
-      const includesNull = (r.data as any[]).some((row) => row.action === 'ISO_NULL');
-      out.push({ name: '10. pilot opt-out (allow-list nothing) returns legacy union (incl. B + NULL)',
-        ok: includesB && includesNull,
-        detail: `count=${r.data.length} hasB=${includesB} hasNull=${includesNull}` });
+      const inA = (scope?: any) => withRequestContext({ requestId: newRequestId() }, async () => {
+        attach(tA, 'a'); return svc.findAll({ limit: 50 } as any, isoFilter, scope);
+      }) as Promise<any>;
+      const asA: any = await inA(scopeA);
+      const none: any = await inA(undefined);
+      const plat: any = await inA(scopePlatform);
+      const aOnly = asA.data.length === 3 && (asA.data as any[]).every((row) => row.tenantId === tA);
+      const platB = (plat.data as any[]).some((row) => row.tenantId === tB);
+      const platNull = (plat.data as any[]).some((row) => row.action === 'ISO_NULL');
+      out.push({ name: '10. pilot opt-out (allow-list nothing): tenant A sees only A, no caller nothing; platform principal sees the union (incl. B + NULL)',
+        ok: aOnly && none.data.length === 0 && none.meta.total === 0 && platB && platNull,
+        detail: `tenantA=${asA.data.length} (onlyA=${aOnly}) noCaller=${none.meta.total} platform=${plat.data.length} hasB=${platB} hasNull=${platNull}` });
     } finally { await prisma.$disconnect(); }
   });
 

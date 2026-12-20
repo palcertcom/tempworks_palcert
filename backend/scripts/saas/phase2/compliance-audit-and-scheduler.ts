@@ -26,6 +26,7 @@ import { FeatureFlagsService } from '../../../src/saas/feature-flags/feature-fla
 import { TenantAuditLogService } from '../../../src/saas/audit/tenant-audit-log.service';
 import { ComplianceService } from '../../../src/compliance/compliance.service';
 import { TenantContext, withRequestContext, newRequestId } from '../../../src/saas/context/als';
+import { harnessDocumentCaller } from '../harness-document-caller';
 
 autoLoadEnv(__filename);
 
@@ -103,7 +104,7 @@ async function main(): Promise<void> {
       // 1 — same-tenant succeeds
       const u1: any = await withRequestContext({ requestId: newRequestId() }, async () => {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-        return svc.updateAlert(TENANT_A_ALERT, { status: 'ACKNOWLEDGED' as any, notes: 'same-tenant' } as any, SYS_USER);
+        return svc.updateAlert(TENANT_A_ALERT, { status: 'ACKNOWLEDGED' as any, notes: 'same-tenant' } as any, harnessDocumentCaller(SYS_USER));
       });
       out.push({ name: '1. tenant A updateAlert(A-row): succeeds', ok: u1?.id === TENANT_A_ALERT && u1.status === 'ACKNOWLEDGED', detail: `status=${u1?.status}` });
 
@@ -112,7 +113,7 @@ async function main(): Promise<void> {
       try {
         await withRequestContext({ requestId: newRequestId() }, async () => {
           TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-          await svc.updateAlert(TENANT_B_ALERT, { status: 'RESOLVED' as any } as any, SYS_USER);
+          await svc.updateAlert(TENANT_B_ALERT, { status: 'RESOLVED' as any } as any, harnessDocumentCaller(SYS_USER));
         });
       } catch { threw = true; }
       out.push({ name: '2. tenant A updateAlert(B-row): rejected', ok: threw, detail: threw ? 'NotFound' : 'UNEXPECTED' });
@@ -140,7 +141,7 @@ async function main(): Promise<void> {
     try {
       // Clear prior audit rows for clean check.
       await deleteAuditRows(prisma, [TENANT_A_ALERT]);
-      const r: any = await svc.updateAlert(TENANT_A_ALERT, { status: 'OPEN' as any, notes: 'legacy' } as any, SYS_USER);
+      const r: any = await svc.updateAlert(TENANT_A_ALERT, { status: 'OPEN' as any, notes: 'legacy' } as any, harnessDocumentCaller(SYS_USER));
       const aRow = await fetchAuditRow(prisma, TENANT_A_ALERT);
       out.push({ name: '6. legacy mode: audit row NULL-tenant + behaviour preserved', ok: r?.id === TENANT_A_ALERT && aRow?.tenantId === null, detail: `tenantId=${aRow?.tenantId}` });
     } finally { await prisma.$disconnect(); }

@@ -7,6 +7,7 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { PlatformOnly } from '../auth/tenant-authority';
 
 @ApiTags('Logs')
 @ApiBearerAuth('access-token')
@@ -39,7 +40,7 @@ export class LogsController {
     return this.logsService.findAll(
       pagination,
       { userId, entity, entityId, action, fromDate, toDate, tenantId },
-      { role: caller.role, userId: caller.id, agencyId: caller.agencyId, agencyIsSystem: caller.agencyIsSystem },
+      { role: caller.role, userId: caller.id, agencyId: caller.agencyId, agencyIsSystem: caller.agencyIsSystem, sessionTenantId: caller.tenantId ?? null },
     );
   }
 
@@ -50,13 +51,15 @@ export class LogsController {
   @ApiQuery({ name: 'tenantId', required: false, description: 'SUPER USER per-page tenant filter — narrows the stats to a specific tenant.' })
   getStats(@CurrentUser() caller: any, @Query('tenantId') tenantId?: string) {
     return this.logsService.getStats(
-      { role: caller.role, userId: caller.id, agencyId: caller.agencyId, agencyIsSystem: caller.agencyIsSystem, tenantId },
+      { role: caller.role, userId: caller.id, agencyId: caller.agencyId, agencyIsSystem: caller.agencyIsSystem, tenantId, sessionTenantId: caller.tenantId ?? null },
     );
   }
 
   /** Clear all logs, optionally filtered by date range or entity. System Admin only. */
   @Delete()
   @Roles('System Admin')
+  // Phase 1.2 (BD-01): clears audit entries of EVERY tenant.
+  @PlatformOnly('SUPER')
   @RequirePermission('logs:delete')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Clear audit logs (System Admin only)' })
@@ -77,7 +80,7 @@ export class LogsController {
   @RequirePermission('logs:delete')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Delete a single log entry (System Admin only)' })
-  deleteOne(@Param('id') id: string) {
-    return this.logsService.deleteOne(id);
+  deleteOne(@Param('id') id: string, @CurrentUser() caller: any) {
+    return this.logsService.deleteOne(id, caller);
   }
 }

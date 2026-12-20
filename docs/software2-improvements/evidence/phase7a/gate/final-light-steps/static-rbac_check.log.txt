@@ -1,0 +1,30 @@
+Seeded permission keys: 96
+✓ Backend @RequirePermission: all 67 permission key(s) are seeded.
+✓ Frontend permission checks: all 53 permission key(s) are seeded.
+✓ Finance flow: 10 backend endpoint(s) require 'finance:read'
+✓ Finance flow: 5 frontend reference(s) check 'finance:read'
+
+ℹ 23 endpoint(s) still gate on @Roles only — custom roles cannot reach them even with the matching permission. Add @RequirePermission alongside:
+    backend/src/auth/auth.controller.ts:254
+    backend/src/auth/auth.controller.ts:271
+    backend/src/backup/backup.controller.ts:30
+    backend/src/documents/documents.controller.ts:293
+    backend/src/logs/tenant-audit.controller.ts:96
+    backend/src/logs/tenant-audit.controller.ts:125
+    backend/src/logs/tenant-audit.controller.ts:136
+    backend/src/logs/tenant-audit.controller.ts:154
+    backend/src/logs/tenant-audit.controller.ts:190
+    backend/src/notifications/notifications-admin.controller.ts:66
+    backend/src/notifications/notifications-admin.controller.ts:75
+    backend/src/notifications/notifications-admin.controller.ts:89
+    backend/src/notifications/notifications-admin.controller.ts:106
+    backend/src/notifications/notifications-admin.controller.ts:113
+    backend/src/notifications/notifications-admin.controller.ts:124
+    backend/src/notifications/notifications-admin.controller.ts:150
+    backend/src/notifications/notifications-admin.controller.ts:167
+    backend/src/notifications/notifications-admin.controller.ts:173
+    backend/src/notifications/notifications-admin.controller.ts:179
+    backend/src/notifications/notifications-admin.controller.ts:217
+    … (3 more)
+
+All RBAC checks passed.

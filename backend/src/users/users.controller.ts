@@ -1,8 +1,13 @@
-import { Controller, Get, Post, Body, Patch, Put, Param, Delete, Query, UseGuards, UploadedFile, UseInterceptors, BadRequestException } from '@nestjs/common';
+import { PlatformAction } from '../auth/tenant-authority';
+import { Controller, Get, Post, Body, Patch, Put, Param, Delete, Query, UseGuards, UploadedFile, UseInterceptors, BadRequestException, Res } from '@nestjs/common';
+import type { Response } from 'express';
+import { StorageService } from '../common/storage/storage.service';
+import { sendPersonalImage } from '../common/storage/personal-image';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryUpload, IMAGE_MIME } from '../common/storage/multer.config';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery, ApiConsumes } from '@nestjs/swagger';
 import { UsersService } from './users.service';
+import { NewUserCaller } from './new-user-assignment';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
@@ -13,13 +18,26 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
+import { OwnAccount } from '../auth/decorators/own-account.decorator';
+
+/** Phase 7A-RBAC (D-03): the request principal a user creation re-validates in its transaction. */
+function newUserCaller(u: any): NewUserCaller {
+  return {
+    id: u?.id ?? null, role: u?.role ?? null, tenantId: u?.tenantId ?? null, membershipId: u?.membershipId ?? null,
+    agencyId: u?.agencyId ?? null, agencyIsSystem: u?.agencyIsSystem === true,
+    requiredPlatformLevel: u?.requiredPlatformLevel ?? null, roleId: u?.roleId ?? null, roleSource: u?.roleSource,
+  };
+}
 
 @ApiTags('Users')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('users')
 export class UsersController {
-  constructor(private usersService: UsersService) {}
+  constructor(
+    private usersService: UsersService,
+    private readonly storage: StorageService,
+  ) {}
 
   // ── Bulk operations (must be defined before :id routes) ─────────────────────
 
@@ -27,8 +45,8 @@ export class UsersController {
   @Roles('System Admin', 'HR Manager')
   @RequirePermission('users:create')
   @ApiOperation({ summary: 'Bulk import users from CSV records' })
-  bulkImport(@Body() dto: { records: any[] }, @CurrentUser('id') actorId: string) {
-    return this.usersService.bulkImport(dto.records, actorId);
+  bulkImport(@Body() dto: { records?: unknown }, @CurrentUser() caller: any) {
+    return this.usersService.bulkImport(dto?.records, newUserCaller(caller));
   }
 
   @Get('bulk-export')
@@ -42,8 +60,7 @@ export class UsersController {
   // ── Self-update routes (must be before :id) ──────────────────────────────────
 
   @Get('me')
-  @Roles('System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Agency Manager', 'Agency User', 'Finance', 'Read Only')
-  @RequirePermission('users:read')
+  @OwnAccount()
   @ApiOperation({ summary: 'Get current user profile' })
   getMe(@CurrentUser() caller: any) {
     // Pass the caller's own role + agency so the agency-scoping and
@@ -53,25 +70,24 @@ export class UsersController {
   }
 
   @Patch('profile')
-  @Roles('System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Agency Manager', 'Agency User', 'Finance', 'Read Only')
-  @RequirePermission('users:update')
+  @OwnAccount()
   @ApiOperation({ summary: 'Update own profile (restricted fields only)' })
   updateProfile(@CurrentUser('id') userId: string, @Body() dto: UpdateProfileDto) {
     return this.usersService.updateProfile(userId, dto, userId);
   }
 
   @Patch('preferences')
-  @Roles('System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Agency Manager', 'Agency User', 'Finance', 'Read Only')
-  @RequirePermission('users:update')
+  @OwnAccount()
   @ApiOperation({ summary: 'Update own preferences (language, timezone, notifications)' })
   updatePreferences(@CurrentUser('id') userId: string, @Body() dto: UpdatePreferencesDto) {
     return this.usersService.updatePreferences(userId, dto, userId);
   }
 
-  // Legacy self-profile update route (kept for backward compatibility)
+  // Legacy self-profile update route, kept as a compatible ALIAS of
+  // PATCH /users/profile: the same OwnAccount policy and the same field
+  // allowlist (Phase 7A-RBAC S-1).
   @Patch('me/profile')
-  @Roles('System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Agency Manager', 'Agency User', 'Finance', 'Read Only')
-  @RequirePermission('users:update')
+  @OwnAccount()
   @ApiOperation({ summary: 'Update current user profile (legacy route)' })
   updateMeProfile(@CurrentUser('id') userId: string, @Body() dto: UpdateProfileDto) {
     return this.usersService.updateProfile(userId, dto, userId);
@@ -108,7 +124,7 @@ export class UsersController {
   @ApiOperation({ summary: 'Create new user (Agency Manager scoped to own agency with max-users limit)' })
   @ApiResponse({ status: 201, description: 'User created successfully' })
   create(@Body() dto: CreateUserDto, @CurrentUser() caller: any) {
-    return this.usersService.create(dto, caller?.role, caller?.agencyId, caller?.id, caller?.tenantId);
+    return this.usersService.create(dto, newUserCaller(caller));
   }
 
   @Patch(':id')
@@ -120,7 +136,7 @@ export class UsersController {
       '— the service enforces the approval + allowManagerEdit override gate.',
   })
   update(@Param('id') id: string, @Body() dto: UpdateUserDto, @CurrentUser() caller: any) {
-    return this.usersService.update(id, dto, caller?.role, caller?.id, caller?.agencyIsSystem);
+    return this.usersService.update(id, dto, newUserCaller(caller));
   }
 
   // Phase 3.11/3.14 bootstrap — System Admin / existing PlatformAdmin can set
@@ -146,15 +162,24 @@ export class UsersController {
       '— the service enforces the approval + allowManagerDelete override gate.',
   })
   remove(@Param('id') id: string, @CurrentUser() caller: any) {
-    return this.usersService.remove(id, caller?.role, caller?.id, caller?.agencyIsSystem);
+    return this.usersService.remove(id, newUserCaller(caller));
   }
 
   // ── Photo upload ──────────────────────────────────────────────────────────────
 
-  // Any logged-in user can upload their own photo
+  // Phase 1.2 (BD-46): user avatars are private. The caller's own avatar and
+  // avatars of users in the caller's tenant; image-only safe reader.
+  @Get(':id/avatar')
+  @ApiOperation({ summary: 'User avatar (private image bytes)' })
+  async avatar(@Param('id') id: string, @CurrentUser() caller: any, @Res() res: Response) {
+    const locator = await this.usersService.avatarLocatorFor(caller, id);
+    await sendPersonalImage(res, this.storage, locator, 'user avatar');
+  }
+
+  // Phase 7A-RBAC (S-1): own photo — OwnAccount; image types only, 5 MB,
+  // content checked by magic bytes, private storage (BD-46).
   @Post('me/photo')
-  @Roles('System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Agency Manager', 'Agency User', 'Finance', 'Read Only')
-  @RequirePermission('users:create')
+  @OwnAccount()
   @ApiOperation({ summary: 'Upload own profile photo' })
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(FileInterceptor('photo', memoryUpload({
@@ -200,6 +225,8 @@ export class UsersController {
 
   // ── Agency user approval + manager override (admin only) ────────────────────
 
+  // Phase 1.3 (REV-039): approving a user is an operational change.
+  @PlatformAction('OPERATOR')
   @Post(':id/approve')
   @Roles('System Admin', 'HR Manager')
   @RequirePermission('users:create')
@@ -216,11 +243,13 @@ export class UsersController {
       'Grant or revoke the owning Agency Manager\'s ability to edit/delete an approved user. ' +
       'System Admin only. Body: { allowManagerEdit?: boolean, allowManagerDelete?: boolean }',
   })
-  setManagerOverride(
+  async setManagerOverride(
     @Param('id') id: string,
     @Body() dto: { allowManagerView?: boolean; allowManagerEdit?: boolean; allowManagerDelete?: boolean },
     @CurrentUser('id') actorId: string,
+    @CurrentUser() caller: any,
   ) {
+    await this.usersService.assertUserReachable(caller, id);
     return this.usersService.setManagerOverride(id, dto ?? {}, actorId);
   }
 
@@ -230,7 +259,8 @@ export class UsersController {
   @Roles('System Admin', 'HR Manager')
   @RequirePermission('users:read')
   @ApiOperation({ summary: 'Generate a fresh activation link for a PENDING/INACTIVE user' })
-  getActivationLink(@Param('id') id: string) {
+  async getActivationLink(@Param('id') id: string, @CurrentUser() caller: any) {
+    await this.usersService.assertUserReachable(caller, id);
     return this.usersService.getActivationLink(id);
   }
 
@@ -240,7 +270,8 @@ export class UsersController {
   @Roles('System Admin', 'HR Manager')
   @RequirePermission('users:read')
   @ApiOperation({ summary: 'Get user role permissions + overrides' })
-  getUserPermissions(@Param('id') id: string) {
+  async getUserPermissions(@Param('id') id: string, @CurrentUser() caller: any) {
+    await this.usersService.assertUserReachable(caller, id);
     return this.usersService.getUserPermissions(id);
   }
 
@@ -248,23 +279,27 @@ export class UsersController {
   @Roles('System Admin')
   @RequirePermission('users:create')
   @ApiOperation({ summary: 'Grant or revoke a permission override for a user' })
-  setPermission(
+  async setPermission(
     @Param('id') id: string,
-    @Body() dto: { permission: string; granted: boolean },
+    @Body() dto: { permission?: unknown; granted?: unknown },
     @CurrentUser('id') actorId: string,
+    @CurrentUser() caller: any,
   ) {
-    return this.usersService.setPermissionOverride(id, dto.permission, dto.granted, actorId);
+    await this.usersService.assertUserReachable(caller, id);
+    return this.usersService.setPermissionOverride(id, dto?.permission, dto?.granted, actorId);
   }
 
   @Delete(':id/permissions/:permission')
   @Roles('System Admin')
   @RequirePermission('users:delete')
   @ApiOperation({ summary: 'Remove a permission override for a user' })
-  removePermission(
+  async removePermission(
     @Param('id') id: string,
     @Param('permission') permission: string,
     @CurrentUser('id') actorId: string,
+    @CurrentUser() caller: any,
   ) {
+    await this.usersService.assertUserReachable(caller, id);
     return this.usersService.removePermissionOverride(id, permission, actorId);
   }
 }

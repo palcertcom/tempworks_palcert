@@ -1,0 +1,122 @@
+{
+  "tool": "release-migrate",
+  "version": 1,
+  "command": "verify",
+  "startedAt": "2026-12-13T16:53:54.236Z",
+  "steps": [
+    {
+      "step": "ENVIRONMENT",
+      "at": "2026-12-13T16:53:54.236Z",
+      "ok": true,
+      "checks": [
+        {
+          "check": "local-only flag",
+          "ok": true
+        },
+        {
+          "check": "NODE_ENV is not production",
+          "ok": true
+        },
+        {
+          "check": "loopback host",
+          "ok": true,
+          "host": "127.0.0.1"
+        },
+        {
+          "check": "disposable local database name",
+          "ok": true,
+          "database": "tw_local_cutover"
+        }
+      ]
+    },
+    {
+      "step": "RELEASE",
+      "at": "2026-12-13T16:53:54.247Z",
+      "ok": true,
+      "releaseSha": "b73df95a30ca579df47f218d8dd901dcfe1adaee",
+      "manifest": "consistent"
+    },
+    {
+      "step": "HISTORY",
+      "at": "2026-12-13T16:53:54.256Z",
+      "ok": true,
+      "table": true,
+      "applied": 27,
+      "problems": []
+    },
+    {
+      "step": "VERIFY",
+      "at": "2026-12-13T16:53:55.137Z",
+      "ok": true,
+      "results": [
+        {
+          "name": "saas_p7a_1_startup_schema_consolidation",
+          "outcome": "ALREADY_APPLIED_VERIFIED"
+        },
+        {
+          "name": "saas_sec35_attendance_lock_isolation",
+          "outcome": "ALREADY_APPLIED_VERIFIED"
+        },
+        {
+          "name": "saas_tw006_contract_termination_document",
+          "outcome": "ALREADY_APPLIED_VERIFIED"
+        },
+        {
+          "name": "saas_bd32_unified_profile_notes",
+          "outcome": "ALREADY_APPLIED_VERIFIED"
+        },
+        {
+          "name": "saas_tw005_document_procurement",
+          "outcome": "ALREADY_APPLIED_VERIFIED"
+        },
+        {
+          "name": "saas_tw023_document_notification_mute",
+          "outcome": "ALREADY_APPLIED_VERIFIED"
+        },
+        {
+          "name": "saas_tw022_expiry_reminder_intervals",
+          "outcome": "ALREADY_APPLIED_VERIFIED"
+        },
+        {
+          "name": "saas_tw021_notification_delivery_controls",
+          "outcome": "ALREADY_APPLIED_VERIFIED"
+        },
+        {
+          "name": "saas_twp6_1_notification_reliability",
+          "outcome": "ALREADY_APPLIED_VERIFIED"
+        },
+        {
+          "name": "saas_twp6_2_document_requirement_refs",
+          "outcome": "ALREADY_APPLIED_VERIFIED"
+        },
+        {
+          "name": "saas_twp6_3_note_reminders",
+          "outcome": "ALREADY_APPLIED_VERIFIED"
+        },
+        {
+          "name": "saas_twp6_4_appointments",
+          "outcome": "ALREADY_APPLIED_VERIFIED"
+        },
+        {
+          "name": "saas_twp6_5_financial_batches",
+          "outcome": "ALREADY_APPLIED_VERIFIED"
+        },
+        {
+          "name": "saas_p7a_rbac_1_role_permission_history",
+          "outcome": "ALREADY_APPLIED_VERIFIED"
+        }
+      ],
+      "refusal": null
+    },
+    {
+      "step": "READINESS",
+      "at": "2026-12-13T16:53:55.389Z",
+      "ok": true,
+      "failures": [],
+      "failureCount": 0
+    }
+  ],
+  "outcome": "OK",
+  "pending": [],
+  "finishedAt": "2026-12-13T16:53:55.391Z"
+}

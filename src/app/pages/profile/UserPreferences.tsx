@@ -11,10 +11,9 @@ import { toast } from 'sonner';
 import { usersApi } from '../../services/api';
 import { apiError } from '../../../i18n/apiError';
 
-const LANGUAGE_OPTIONS = [
-  'English', 'Arabic', 'Polish', 'German', 'French',
-  'Spanish', 'Italian', 'Romanian', 'Ukrainian',
-] as const;
+// Phase 7A-RBAC (S-1): exactly the six supported languages; the server
+// accepts these names (or en/ar/de/sk/ru/tr) and stores the language code.
+const LANGUAGE_OPTIONS = ['English', 'Arabic', 'German', 'Slovak', 'Russian', 'Turkish'] as const;
 
 const TIMEZONE_OPTIONS = [
   'UTC',
@@ -55,8 +54,7 @@ export function UserPreferences() {
   // human-readable values our SelectItems use. Without this, the Select
   // value won't match any item and the dropdown appears empty.
   const LANGUAGE_ALIASES: Record<string, string> = {
-    en: 'English', ar: 'Arabic', pl: 'Polish', de: 'German', fr: 'French',
-    es: 'Spanish', it: 'Italian', ro: 'Romanian', uk: 'Ukrainian',
+    en: 'English', ar: 'Arabic', de: 'German', sk: 'Slovak', ru: 'Russian', tr: 'Turkish',
   };
   const normalizeLanguage = (v: any) => (typeof v === 'string' && LANGUAGE_ALIASES[v]) || v;
   const normalizeTimeZone = (v: any) => (v === 'UTC' || !v ? 'UTC' : v);

@@ -1,0 +1,45 @@
+Every changed orderBy shape executed with skip/take through the application Prisma client (adapter-pg) against a throwaway
+PostgreSQL 16.15 database installed with release-migrate install (supported path, no data). Generated ORDER BY, captured from the
+Prisma query log, must end in "id". Throwaway cluster removed afterwards.
+
+PASS agency                  ORDER BY "name" ASC, "id" ASC
+PASS agency                  ORDER BY "deletedAt" DESC, "id" DESC
+PASS user                    ORDER BY "createdAt" ASC, "id" ASC
+PASS user                    ORDER BY "email" DESC, "id" DESC
+PASS user                    ORDER BY "deletedAt" ASC, "id" ASC
+PASS employee                ORDER BY "createdAt" ASC, "id" ASC
+PASS employee                ORDER BY "lastName" ASC, "firstName" ASC, "id" ASC
+PASS employee                ORDER BY "deletedAt" DESC, "id" DESC
+PASS applicant               ORDER BY "tier" ASC, "id" ASC
+PASS applicant               ORDER BY "deletedAt" DESC, "id" DESC
+PASS candidateDeleteRequest  ORDER BY "createdAt" DESC, "id" DESC
+PASS systemBackup            ORDER BY "createdAt" DESC, "id" DESC
+PASS complianceAlert         ORDER BY "severity" DESC, "createdAt" DESC, "id" DESC
+PASS document                ORDER BY "expiryDate" ASC, "id" ASC
+PASS document                ORDER BY "createdAt" DESC, "id" DESC
+PASS document                ORDER BY "deletedAt" DESC, "id" DESC
+PASS financialRecord         ORDER BY "transactionDate" DESC, "id" DESC
+PASS financialRecord         ORDER BY "deletedAt" DESC, "id" DESC
+PASS jobAd                   ORDER BY "publishedAt" DESC, "id" DESC
+PASS jobAd                   ORDER BY "createdAt" ASC, "id" ASC
+PASS jobAd                   ORDER BY "deletedAt" DESC, "id" DESC
+PASS auditLog                ORDER BY "createdAt" DESC, "id" DESC
+PASS notification            ORDER BY "priority" ASC, "createdAt" DESC, "id" DESC
+PASS notification            ORDER BY "eventType" DESC, "createdAt" DESC, "id" DESC
+PASS notification            ORDER BY "createdAt" ASC, "id" ASC
+PASS notification            ORDER BY "deletedAt" DESC, "id" DESC
+PASS documentType            ORDER BY "deletedAt" DESC, "id" DESC
+PASS jobType                 ORDER BY "deletedAt" ASC, "id" ASC
+PASS role                    ORDER BY "deletedAt" DESC, "id" DESC
+PASS report                  ORDER BY "deletedAt" DESC, "id" DESC
+PASS vehicle                 ORDER BY "createdAt" DESC, "id" DESC
+PASS vehicle                 ORDER BY "deletedAt" DESC, "id" DESC
+PASS vehicleDocument         ORDER BY "deletedAt" DESC, "id" DESC
+PASS maintenanceRecord       ORDER BY "createdAt" DESC, "id" DESC
+PASS maintenanceRecord       ORDER BY "deletedAt" DESC, "id" DESC
+PASS maintenanceType         ORDER BY "deletedAt" DESC, "id" DESC
+PASS workshop                ORDER BY "deletedAt" DESC, "id" DESC
+PASS tenant                  ORDER BY "createdAt" DESC, "id" DESC
+PASS workPermit              ORDER BY "createdAt" DESC, "id" DESC
+PASS visa                    ORDER BY "createdAt" DESC, "id" DESC
+40 shapes, 0 failed

@@ -17,7 +17,9 @@
         "allCitizenships": "جميع الجنسيات",
         "from": "من",
         "to": "إلى",
-        "joinedFrom": "انضم منذ"
+        "joinedFrom": "انضم منذ",
+        "allJobCategories": "جميع فئات الوظائف",
+        "noJobCategory": "بدون فئة"
       },
       "columns": {
         "contact": "الاتصال",
@@ -239,7 +241,19 @@
           "nameRequired": "يرجى إدخال اسم الوثيقة",
           "uploaded": "تم رفع الوثيقة بنجاح",
           "uploadFailed": "فشل رفع الوثيقة"
-        }
+        },
+        "viewActive": "النشطة فقط",
+        "viewArchived": "المؤرشفة فقط",
+        "viewAll": "النشطة + المؤرشفة",
+        "archivedBadge": "مؤرشف",
+        "archive": "أرشفة",
+        "archiveTitle": "أرشفة المستند؟",
+        "archiveBody": "سيتم وضع علامة «لم يعد صالحًا» على «{{name}}» — يبقى في السجل لكنه يُزال من القائمة النشطة وتنبيهات الامتثال وعدّادات الانتهاء.",
+        "archived": "تمت أرشفة المستند",
+        "archiveFailed": "فشلت الأرشفة",
+        "unarchive": "استعادة إلى النشطة",
+        "unarchived": "أُعيد المستند إلى النشطة",
+        "unarchiveFailed": "فشلت الاستعادة"
       },
       "compliance": {
         "title": "حالة الامتثال",
@@ -583,6 +597,13 @@
       "attachFile": "إرفاق ملف",
       "edit": "تعديل",
       "delete": "حذف"
+    },
+    "contracts": {
+      "terminationDocHelp": "يُحفظ كمستند مستقل للموظف (بانتظار التحقق). يحتفظ العقد بمستند العقد الأصلي.",
+      "contractDocLabel": "مستند العقد",
+      "terminationDocLabel": "مستند إنهاء العقد",
+      "terminationDocType": "نوع مستند إنهاء الخدمة",
+      "terminationDocTypeAuto": "نوع الإنهاء المُعدّ"
     }
   },
   "applicants": {
@@ -726,6 +747,7 @@
       "selectAtLeastOne": "اختر مرشحًا واحدًا على الأقل",
       "pickWorkflow": "اختر سير العمل",
       "bulkAppliedCount": "تم تطبيق الإجراء الجماعي على {{count}} مرشح/مرشحين",
+      "bulkPartial": "تم التطبيق على {{ok}}، وفشل لـ {{failed}}. أول خطأ: {{error}}",
       "bulkActionFailed": "فشل الإجراء الجماعي",
       "done": "تم",
       "searchPh": "ابحث بالاسم أو البريد الإلكتروني أو المعرف…",
@@ -896,7 +918,8 @@
         "promoted": "تمت الترقية إلى مرشح",
         "promoteFailed": "فشلت الترقية",
         "financialSaved": "تم حفظ الملف المالي",
-        "financialFailed": "فشل حفظ الملف المالي"
+        "financialFailed": "فشل حفظ الملف المالي",
+        "emergencyRequired": "يرجى إدخال اسم جهة اتصال الطوارئ ورقم هاتفها"
       },
       "confirmDelete": {
         "title": "حذف المتقدم؟",
@@ -1231,7 +1254,8 @@
         "converting": "جارٍ التحويل…",
         "confirmConversion": "تأكيد التحويل",
         "cancel": "إلغاء",
-        "missingAddressBanner": "يرجى استكمال حقول العنوان المطلوبة قبل التحويل: {{fields}}."
+        "missingAddressBanner": "يرجى استكمال حقول العنوان المطلوبة قبل التحويل: {{fields}}.",
+        "missingEmergencyBanner": "يلزم إدخال جهة اتصال للطوارئ قبل التحويل: {{fields}}."
       },
       "rejectDocDialog": {
         "title": "رفض الوثيقة",
@@ -2446,7 +2470,7 @@
       },
       "uploadDocument": "رفع وثيقة",
       "clearFilters": "مسح عوامل التصفية",
-      "searchPh": "ابحث بالاسم أو رقم المستند أو معرف الجهة أو المُصدر…",
+      "searchPh": "ابحث باسم المالك أو اسم المستند أو رقمه أو المعرّف التجاري أو جهة الإصدار…",
       "docIdPh": "معرف المستند (مثل DOCC2026…)",
       "docNumPh": "رقم المستند الفعلي",
       "ownerPh": "اسم / معرف المالك",
@@ -2532,7 +2556,34 @@
       "viewDocument": "عرض المستند",
       "download": "تنزيل",
       "edit": "تعديل",
-      "delete": "حذف"
+      "delete": "حذف",
+      "revert": {
+        "action": "إعادة إلى قيد المراجعة",
+        "title": "إعادة المستند إلى قيد المراجعة",
+        "body": "سيتم سحب القرار \"{{status}}\" للمستند {{name}} وسيعود المستند إلى قيد المراجعة. يبقى المالك والملف وتفاصيل المستند دون تغيير. لا يتم التراجع عن خطوات سير العمل المكتملة، بل يتم تمييزها للمراجعة.",
+        "reasonLabel": "السبب",
+        "reasonPh": "اشرح سبب سحب القرار…",
+        "confirm": "إعادة إلى قيد المراجعة",
+        "reverting": "جارٍ الإعادة…",
+        "reasonRequired": "السبب مطلوب",
+        "done": "تمت إعادة \"{{name}}\" إلى قيد المراجعة"
+      },
+      "mute": {
+        "action": "كتم الإشعارات",
+        "badge": "الإشعارات مكتومة",
+        "title": "كتم الإشعارات لهذا المستند؟",
+        "body": "ستتوقف تذكيرات انتهاء الصلاحية لـ \"{{name}}\" حتى يُرفع الكتم أو يُجدَّد المستند. يبقى المستند ظاهرًا في العدادات وتنبيهات الامتثال والتقارير.",
+        "reasonLabel": "السبب",
+        "reasonPh": "لماذا يجب إيقاف التذكيرات لهذا المستند؟",
+        "confirm": "كتم",
+        "muting": "جارٍ الكتم…",
+        "success": "تم كتم الإشعارات لهذا المستند",
+        "failed": "تعذّر تغيير إعداد الإشعارات",
+        "unmute": "استئناف الإشعارات",
+        "unmuteTitle": "استئناف الإشعارات؟",
+        "unmuteBody": "تُستأنف تذكيرات انتهاء الصلاحية لـ \"{{name}}\" من الفحص التالي.",
+        "unmuteSuccess": "تم استئناف الإشعارات"
+      }
     },
     "explorer": {
       "title": "مستكشف الوثائق",
@@ -2677,7 +2728,9 @@
         "pending": "Pending Review"
       },
       "unableToLoad": "تعذّر تحميل المستند",
-      "owner": "المالك"
+      "owner": "المالك",
+      "noFile": "لا يوجد ملف مرفق بهذا المستند.",
+      "fileLoadFailed": "تعذّر تحميل الملف."
     },
     "upload": {
       "title": "رفع وثيقة",
@@ -2731,11 +2784,26 @@
       "saveChanges": "Save Changes",
       "loadFailed": "Failed to load document",
       "updateSuccess": "Document updated successfully",
-      "updateFailed": "Failed to update document"
+      "updateFailed": "Failed to update document",
+      "previewTitle": "المستند الأصلي",
+      "showPreview": "عرض معاينة المستند",
+      "hidePreview": "إخفاء معاينة المستند"
     },
     "compliancePage": {
       "deleteSuccess": "تم حذف الوثيقة",
-      "deleteFailed": "فشل حذف الوثيقة"
+      "deleteFailed": "فشل حذف الوثيقة",
+      "viewActive": "النشطة فقط",
+      "viewArchived": "المؤرشفة فقط",
+      "viewAll": "النشطة + المؤرشفة",
+      "archivedBadge": "مؤرشف",
+      "archive": "أرشفة",
+      "archiveTitle": "أرشفة المستند؟",
+      "archiveBody": "سيتم وضع علامة «لم يعد صالحًا» على «{{name}}» — يبقى في السجل لكنه يُزال من القائمة النشطة وتنبيهات الامتثال وعدّادات الانتهاء.",
+      "archiveSuccess": "تمت أرشفة المستند",
+      "archiveFailed": "فشلت الأرشفة",
+      "unarchive": "استعادة إلى النشطة",
+      "unarchiveSuccess": "أُعيد المستند إلى النشطة",
+      "unarchiveFailed": "فشلت الاستعادة"
     },
     "list": {
       "cols": {
@@ -2752,6 +2820,22 @@
         "issueDate": "تاريخ الإصدار",
         "entityType": "نوع الكيان"
       }
+    },
+    "archiveView": {
+      "label": "عرض الأرشيف",
+      "viewActive": "النشطة فقط",
+      "viewArchived": "المؤرشفة فقط",
+      "viewAll": "النشطة + المؤرشفة",
+      "archivedBadge": "مؤرشف",
+      "archive": "أرشفة",
+      "archiveHint": "أرشفة (لم يعد صالحًا)",
+      "archiveTitle": "أرشفة المستند؟",
+      "archiveBody": "سيتم وضع علامة «لم يعد صالحًا» على «{{name}}» — يبقى في السجل لكنه يُزال من القائمة النشطة وتنبيهات الامتثال وعدّادات الانتهاء.",
+      "archived": "تمت أرشفة المستند",
+      "archiveFailed": "فشلت الأرشفة",
+      "unarchive": "استعادة إلى النشطة",
+      "unarchived": "أُعيد المستند إلى النشطة",
+      "unarchiveFailed": "فشلت الاستعادة"
     }
   },
   "compliance": {
@@ -2963,7 +3047,18 @@
       "workflowSettings": "إعدادات سير العمل",
       "candidateIdPlaceholder": "ألصق معرف المرشح UUID...",
       "notesPlaceholder": "مثال: مُحال من قبل وكالة...",
-      "noteWritePlaceholder": "اكتب ملاحظة..."
+      "noteWritePlaceholder": "اكتب ملاحظة...",
+      "candidatesTitle": "المرشحون في سير العمل هذا",
+      "colCandidate": "المرشح",
+      "colStage": "المرحلة الحالية",
+      "colDocuments": "المستندات الإلزامية",
+      "colLatestNotes": "أحدث الملاحظات",
+      "colActions": "الإجراءات",
+      "requiresApproval": "يتطلب موافقة",
+      "approvalOnStagePage": "الموافقة من صفحة المرحلة",
+      "completeStage": "إكمال المرحلة",
+      "completing": "جارٍ الإكمال…",
+      "completeBlockedDocs": "يجب توثيق جميع المستندات الإلزامية أولاً"
     },
     "stage": {
       "title": "المرحلة",
@@ -3137,7 +3232,11 @@
       "loadAccessFailed": "Failed to load access list",
       "grantFailed": "Failed to grant access",
       "revokeFailed": "Failed to revoke access",
-      "submitApprovalFailed": "Failed to submit approval"
+      "submitApprovalFailed": "Failed to submit approval",
+      "completeStageFailed": "تعذّر إكمال المرحلة.",
+      "addNoteFailed": "تعذّر حفظ الملاحظة.",
+      "procurementFailed": "تعذّر حفظ حالة الاستحصال.",
+      "advanceFailed": "تعذّر نقل المرشح إلى المرحلة المحددة."
     },
     "toast": {
       "duplicated": "Created \"{{name}}\"",
@@ -3151,6 +3250,58 @@
       "revokeTitle": "Revoke access?",
       "revokeBody": "{{name}} will no longer be able to use \"{{workflow}}\".",
       "revokeConfirm": "Revoke"
+    },
+    "requirements": {
+      "title": "المستندات الإلزامية",
+      "none": "لا توجد مستندات إلزامية",
+      "countSatisfied": "{{satisfied}}/{{total}} موثقة",
+      "state": {
+        "SATISFIED": "موثّق",
+        "IN_REVIEW": "قيد المراجعة",
+        "MISSING_NONE": "مفقود",
+        "MISSING_REJECTED": "مرفوض",
+        "MISSING_EXPIRED": "منتهي الصلاحية",
+        "MISSING_UNRESOLVED": "نوع مستند غير معروف",
+        "MISSING_TYPE_DELETED": "نوع الوثيقة محذوف",
+        "MISSING_TYPE_MISSING": "نوع الوثيقة غير موجود",
+        "MISSING_AMBIGUOUS": "نوع وثيقة غير محدد بشكل قاطع",
+        "MISSING_INVALID_CONFIGURATION": "إعداد غير صالح",
+        "MISSING_SOURCE_MISSING": "مصدر المتطلب غير موجود",
+        "MISSING_SOURCE_TENANT_CONFLICT": "مصدر المتطلب يتبع شركة أخرى"
+      },
+      "source": {
+        "STAGE": "المرحلة: {{label}}",
+        "STAGE_TEMPLATE": "قالب المرحلة: {{label}}",
+        "JOB_TYPE": "نوع الوظيفة: {{label}}",
+        "JOB_AD": "إعلان الوظيفة: {{label}}"
+      },
+      "procurement": "الاستحصال",
+      "procurementNone": "غير مُتتبَّع",
+      "procurementHint": "يُتتبَّع الاستحصال للعلم فقط، ولا يوثّق أي مستند ولا يستوفي أي متطلب.",
+      "procurementSaved": "تم حفظ حالة الاستحصال",
+      "procurementStatus": {
+        "REQUESTED": "مطلوب",
+        "APPLIED": "تم التقديم",
+        "IN_PROGRESS": "قيد التنفيذ",
+        "RECEIVED": "تم الاستلام (غير موثّق)",
+        "CANCELLED": "ملغى"
+      }
+    },
+    "notes": {
+      "unknownAuthor": "كاتب غير معروف",
+      "stage": "المرحلة: {{stage}}",
+      "profileNote": "ملاحظة الملف",
+      "private": "خاصة",
+      "allTitle": "كل الملاحظات — {{name}}",
+      "loadFailed": "تعذّر تحميل الملاحظات.",
+      "loading": "جارٍ تحميل الملاحظات…",
+      "empty": "لا توجد ملاحظات بعد",
+      "viewAll": "عرض الكل ({{count}})"
+    },
+    "orphan": {
+      "deletedCandidate": "مرشح محذوف (سجل تاريخي)",
+      "deletedEmployee": "موظف محذوف (سجل تاريخي)",
+      "readOnly": "سجل تاريخي — للقراءة فقط"
     }
   },
   "vehicles": {
@@ -3893,6 +4044,38 @@
       "confirm": "حذف كل سجلات الحضور لـ {{name}} في {{month}}. لا يمكن التراجع.",
       "success": "تم إعادة تعيين {{count}} سجل(سجلات) في {{month}}",
       "failed": "فشلت إعادة التعيين"
+    },
+    "lock": {
+      "thisEmployee": "هذا الموظف",
+      "titleLock": "قفل الفترة — {{period}}",
+      "titleUnlock": "إلغاء قفل الفترة — {{period}}",
+      "employeeOnly": "هذه الفترة مقفلة لـ {{name}} فقط.",
+      "conflictNotice": "سُجّل هذا القفل ضمن مؤسسة أخرى ولا يمكن إزالته من هنا. وهو لا يزال يحمي سجل حضور هذا الموظف. تواصل مع مسؤول المنصة.",
+      "unlockHelp": "يتيح إلغاء القفل تعديل الحضور لهذا الشهر مرة أخرى. استخدمه فقط عند الحاجة إلى تصحيح بيانات الرواتب بعد إغلاق الفترة.",
+      "lockHelp": "يمنع القفل أي إضافة أو تعديل أو حذف لاحق لحضور هذا الموظف في هذا الشهر. استخدمه بعد اعتماد الرواتب.",
+      "tenantWideNotice": "يمنع القفل على مستوى المؤسسة أي تعديل على الحضور لجميع موظفي هذه المؤسسة خلال الشهر.",
+      "badgeTenant": "مقفل (المؤسسة بأكملها)",
+      "tenantWideActive": "هذه الفترة مقفلة لجميع موظفي المؤسسة. يؤدي فتح القفل إلى إعادة فتحها لهم جميعاً.",
+      "tenantWideOption": "تسجيل قفل على مستوى المؤسسة بدلًا من ذلك",
+      "tenantWideOptionHint": "اتركه دون تحديد لقفل {{name}} فقط في {{period}}.",
+      "reason": "السبب (اختياري)",
+      "reasonPlaceholder": "تم اعتماد رواتب الشهر",
+      "cancel": "إلغاء",
+      "lockButton": "قفل الفترة",
+      "unlockButton": "إلغاء القفل",
+      "lockAction": "قفل الفترة",
+      "unlockAction": "إلغاء قفل الفترة",
+      "badgeEmployee": "مقفل (هذا الموظف)",
+      "badgeReadOnly": "مقفل (للقراءة فقط)",
+      "bannerTitle": "الفترة مقفلة.",
+      "bannerBody": "تعديلات الحضور معطّلة لـ {{period}}.",
+      "bannerUnlockHint": "استخدم زر \"إلغاء قفل الفترة\" لإعادة الفتح.",
+      "bannerReadOnlyHint": "لا يمكن إزالة هذا القفل إلا من قِبل مسؤول المنصة.",
+      "toastLocked": "تم قفل الفترة لـ {{name}} — {{period}}",
+      "toastTenantWideLocked": "تم تسجيل قفل على مستوى المؤسسة — {{period}}",
+      "toastUnlocked": "تم إلغاء قفل الفترة لـ {{name}} — {{period}}",
+      "failedLock": "تعذّر القفل",
+      "failedUnlock": "تعذّر إلغاء القفل"
     }
   },
   "reports": {
@@ -3959,6 +4142,12 @@
       "ownedByMe": "ملكية شخصية",
       "sharedWithMe": "مشارك معي",
       "publicInTenant": "عام في المستأجر"
+    },
+    "historicalOrphans": {
+      "title": "سجلات تاريخية يتيمة (معروضة بشكل منفصل)",
+      "detail": "{{count}} سجل حضور، {{hours}} ساعة عمل، تخص موظفين لم يعودوا موجودين.",
+      "explanation": "يتم الاحتفاظ بهذه السجلات التاريخية دون تغيير. لا تُنسب إلى أي موظف، لذلك تُستبعد من الصفوف والمجاميع أعلاه ولا تُستخدم أبدًا في الرواتب.",
+      "withoutTenant": "{{count}} منها لا تتبع أي مؤسسة وتظهر لمسؤولي المنصة فقط."
     }
   },
   "notifications": {
@@ -5195,6 +5384,30 @@
       "noPercent": "حجم ZIP النهائي غير معروف بعد، لذلك لا تتوفر نسبة مئوية. أبقِ الصفحة مفتوحة.",
       "pageTitle": "تنزيل النسخ الاحتياطية",
       "pageSubtitle": "نزّل قاعدة البيانات والملفات المرفوعة بصيغة ZIP، وراجع سجل التنزيلات."
+    },
+    "reminderDays": {
+      "globalTitle": "فترات تذكير انتهاء الصلاحية (جميع أنواع المستندات)",
+      "globalHelp": "الأيام قبل انتهاء الصلاحية التي يُرسل فيها تذكير. يمكن لنوع المستند تجاوز هذه القائمة. فقط أقرب فترة تم بلوغها ترسل تذكيرًا.",
+      "current": "الحالي: {{days}} يومًا",
+      "sourceGlobal": "محدد من مسؤول المنصة",
+      "sourceBuiltin": "الافتراضي المدمج",
+      "label": "الأيام قبل انتهاء الصلاحية",
+      "save": "حفظ",
+      "reset": "إعادة إلى الافتراضي",
+      "saved": "تم حفظ فترات التذكير",
+      "saveFailed": "تعذّر حفظ فترات التذكير",
+      "platformOnly": "لا يمكن تغيير هذه القيم إلا لمسؤول المنصة.",
+      "typeLabel": "فترات التذكير لهذا النوع (أيام قبل انتهاء الصلاحية)",
+      "typePlaceholder": "فارغ = استخدام الفترات العامة",
+      "typeHelp": "حتى 6 أرقام مختلفة بين 1 و365 مفصولة بفواصل، مثل 90, 30, 7.",
+      "error": {
+        "TOO_MANY": "6 فترات كحد أقصى.",
+        "NOT_AN_INTEGER": "استخدم أعدادًا صحيحة فقط.",
+        "OUT_OF_RANGE": "يجب أن تكون كل فترة بين 1 و365 يومًا.",
+        "DUPLICATE": "يجب ألا تتكرر أي فترة.",
+        "EMPTY": "أدخل فترة واحدة على الأقل.",
+        "NOT_A_LIST": "أدخل الفترات كقائمة أرقام."
+      }
     }
   },
   "profile": {
@@ -5288,7 +5501,10 @@
         "Spanish": "Spanish (Español)",
         "Italian": "Italian (Italiano)",
         "Romanian": "Romanian (Română)",
-        "Ukrainian": "Ukrainian (Українська)"
+        "Ukrainian": "Ukrainian (Українська)",
+        "Slovak": "Slovak (Slovenčina)",
+        "Russian": "Russian (Русский)",
+        "Turkish": "Turkish (Türkçe)"
       },
       "timezones": {
         "UTC": "UTC (Coordinated Universal Time)",
@@ -5572,6 +5788,65 @@
         "payrollRef": "مرجع الراتب",
         "createdAt": "تاريخ الإنشاء"
       }
+    },
+    "bulk": {
+      "button": "معاملة مالية جماعية",
+      "selectFirst": "حدد الموظفين في القائمة أولًا",
+      "tenantScopeRequired": "اعرض جهتك الحالية فقط في مرشح الجهة لاستخدام المعاملات الجماعية",
+      "title": "معاملة مالية جماعية",
+      "formDescription": "معاملة واحدة من نفس النوع والتاريخ والمبلغ والعملة لكل موظف من الموظفين المحددين ({{n}}). لا يُحفظ شيء قبل تأكيد المعاينة.",
+      "payrollScope": "تُحتسب كل معاملة للموظف ضمن الرواتب وتُفحص مقابل فترات الرواتب المقفلة. المكافآت المستحقة للموظف ليست جزءًا من المعاملات الجماعية.",
+      "previewDescription": "راجع المعاينة التي حسبها الخادم. تُحفظ الدفعة كاملة معًا أو لا يُحفظ منها شيء.",
+      "doneDescription": "تم حفظ المعاملة الجماعية.",
+      "fields": {
+        "transactionType": "نوع المعاملة",
+        "selectType": "اختر نوعًا",
+        "transactionDate": "تاريخ المعاملة",
+        "currency": "العملة",
+        "amount": "المبلغ لكل موظف",
+        "amountHelp": "مثلًا 125.50 (خانتان عشريتان كحد أقصى).",
+        "description": "الوصف (اختياري)"
+      },
+      "preview": {
+        "tenant": "الجهة",
+        "amountPerEmployee": "المبلغ لكل موظف",
+        "employees": "الموظفون",
+        "eligibleOf": "{{eligible}} من {{n}} مؤهلون",
+        "total": "المبلغ الإجمالي",
+        "lockedTitle": "فترات رواتب مقفلة تمنع هذه الدفعة",
+        "lockTenant": "رواتب الجهة مقفلة للفترة {{period}}",
+        "lockEmployee": "رواتب الموظف مقفلة للفترة {{period}}",
+        "affected": "الموظفون المتأثرون: {{n}}",
+        "allOrNothing": "الدفعة إما تُحفظ كاملة أو لا تُحفظ: أزل الموظفين المتأثرين من التحديد أو اطلب فتح الفترة.",
+        "employee": "الموظف",
+        "amount": "المبلغ",
+        "state": "الحالة",
+        "eligible": "مؤهل",
+        "notEligible": "غير مؤهل"
+      },
+      "result": {
+        "committed": "تم إنشاء {{n}} سجلات مالية في دفعة واحدة.",
+        "replayed": "كانت هذه الدفعة محفوظة بالفعل؛ لم تُنشأ سجلات إضافية.",
+        "batchId": "معرّف الدفعة",
+        "records": "السجلات"
+      },
+      "actions": {
+        "cancel": "إلغاء",
+        "preview": "معاينة",
+        "back": "رجوع",
+        "refresh": "تحديث المعاينة",
+        "confirm": "تأكيد لـ {{n}} موظفين",
+        "close": "إغلاق"
+      },
+      "errors": {
+        "noSelection": "حدد موظفًا واحدًا على الأقل.",
+        "typeRequired": "اختر نوع المعاملة.",
+        "dateRequired": "أدخل تاريخ المعاملة.",
+        "amountInvalid": "أدخل مبلغًا أكبر من صفر بخانتين عشريتين كحد أقصى، مثلًا 125.50.",
+        "currencyRequired": "اختر العملة.",
+        "previewFailed": "تعذر حساب المعاينة.",
+        "confirmFailed": "لم يتم حفظ المعاملة الجماعية."
+      }
     }
   },
   "tenants": {
@@ -5667,7 +5942,15 @@
     "toastArchived": "تمت الأرشفة",
     "toastActivated": "تم التنشيط",
     "toastRestored": "تمت الاستعادة",
-    "toastDeleted": "تم الحذف"
+    "toastDeleted": "تم الحذف",
+    "members": {
+      "cols": {
+        "tenantRole": "الدور في هذا المستأجر"
+      },
+      "homeRole": "الدور الأساسي: {{role}}",
+      "noTenantRole": "بدون دور (وصول فقط)",
+      "toastRoleSet": "تم تحديث دور المستأجر"
+    }
   },
   "tenantFilter": {
     "tenant": "المستأجر",
@@ -5680,5 +5963,295 @@
   },
   "topbar": {
     "settings": "الإعدادات"
+  },
+  "profileNotes": {
+    "private": "خاصة",
+    "privateToggle": "ملاحظة خاصة",
+    "privateHint": "مرئية لك ولمسؤولي المؤسسة المالكة فقط.",
+    "stageSource": "مرحلة سير العمل: {{stage}}",
+    "stageSourceUnnamed": "مرحلة سير العمل",
+    "fromCandidate": "من ملف المرشح",
+    "fromEmployee": "من ملف الموظف",
+    "legacyReadOnly": "ملاحظة سير عمل تاريخية — يمكن حذفها ولكن لا يمكن تعديلها هنا."
+  },
+  "requirementRefs": {
+    "unresolvedTitle": "مستندات مُعدّة تعذّرت مطابقتها: {{count}}",
+    "unresolvedHelp": "لا تشير هذه الإدخالات إلى نوع مستند نشط واحد بالتحديد، لذا تبقى الخطوة المرتبطة بها متوقفة. اختر أنواع المستندات أدناه؛ وعند الحفظ تُستبدل هذه الإدخالات باختيارك.",
+    "kind": {
+      "UNRESOLVED": "لا يوجد نوع مستند مطابق",
+      "AMBIGUOUS": "يطابق عدة أنواع مستندات",
+      "TYPE_DELETED": "نوع المستند محذوف",
+      "MALFORMED": "إعداد غير قابل للقراءة"
+    },
+    "noDocumentTypes": "لم يتم إعداد أي أنواع مستندات بعد.",
+    "inactive": "غير نشط"
+  },
+  "noteReminders": {
+    "title": "التذكيرات",
+    "add": "إضافة تذكير",
+    "addTitle": "إضافة تذكير",
+    "editTitle": "إعادة جدولة التذكير أو إسناده لمستخدم آخر",
+    "assignee": "المسؤول",
+    "assigneePlaceholder": "اختر مستخدمًا",
+    "noAssignees": "لا يوجد مستخدم يمكنه رؤية هذه الملاحظة ليُسند إليه التذكير.",
+    "date": "التاريخ",
+    "time": "الوقت",
+    "timeZoneHint": "التاريخ والوقت بتوقيت {{zone}}. يُرسل التذكير مرة واحدة إلى المسؤول داخل النظام وبالبريد الإلكتروني حسب إعدادات الإشعارات الخاصة به. لا يتضمن التذكير نص الملاحظة.",
+    "ambiguousHint": "يتكرر هذا الوقت مرتين في ذلك اليوم بسبب إرجاع الساعة. اختر الوقت المقصود ثم احفظ مرة أخرى.",
+    "ambiguousPlaceholder": "اختر التوقيت",
+    "earlier": "المرة الأولى (التوقيت الصيفي)",
+    "later": "المرة الثانية (التوقيت الشتوي)",
+    "save": "حفظ",
+    "close": "إغلاق",
+    "complete": "إكمال",
+    "reschedule": "إعادة جدولة",
+    "cancelReminder": "إلغاء التذكير",
+    "cancelTitle": "إلغاء التذكير",
+    "cancelReason": "السبب (اختياري)",
+    "keep": "الإبقاء على التذكير",
+    "history": "السجل",
+    "historyTitle": "سجل التذكير",
+    "historyEmpty": "لا يوجد سجل.",
+    "status": {
+      "SCHEDULED": "مجدول",
+      "COMPLETED": "مكتمل",
+      "CANCELLED": "ملغى"
+    },
+    "overdue": "متأخر",
+    "delivered": "أُرسل",
+    "suppressed": "لم يُرسل: {{reason}}",
+    "suppressedReason": {
+      "NOTE_DELETED": "حُذفت الملاحظة",
+      "OWNER_UNAVAILABLE": "الملف الشخصي لم يعد متاحًا",
+      "NOTE_TENANT_CONFLICT": "جهة الملاحظة غير متسقة",
+      "ASSIGNEE_INACTIVE": "المسؤول لم يعد نشطًا",
+      "ASSIGNEE_NOT_AUTHORIZED": "المسؤول لم يعد يملك صلاحية الوصول إلى هذا الملف",
+      "ASSIGNEE_NO_NOTE_ACCESS": "المسؤول لم يعد قادرًا على رؤية هذه الملاحظة"
+    },
+    "at": "{{date}} {{time}} ({{zone}})",
+    "assignedTo": "مُسند إلى {{name}}",
+    "action": {
+      "CREATED": "أُنشئ",
+      "RESCHEDULED": "أُعيدت جدولته",
+      "REASSIGNED": "أُسند لمستخدم آخر",
+      "COMPLETED": "اكتمل",
+      "CANCELLED": "أُلغي",
+      "DISPATCHED": "أُرسل",
+      "SUPPRESSED": "لم يُرسل"
+    },
+    "systemActor": "النظام",
+    "created": "أُضيف التذكير",
+    "updated": "حُدّث التذكير",
+    "completed": "اكتمل التذكير",
+    "cancelled": "أُلغي التذكير",
+    "required": "اختر المسؤول والتاريخ والوقت.",
+    "loadFailed": "تعذّر تحميل التذكيرات."
+  },
+  "appointments": {
+    "tab": "المواعيد",
+    "title": "المواعيد",
+    "listTitle": "المواعيد",
+    "listSubtitle": "مواعيد المرشحين والمتقدمين والموظفين في جهتك. أضف المواعيد من الملف الشخصي للشخص.",
+    "add": "إضافة موعد",
+    "addTitle": "موعد جديد",
+    "editTitle": "تعديل الموعد",
+    "edit": "تعديل",
+    "type": "النوع",
+    "typePlaceholder": "اختر النوع",
+    "typeDetail": "تفاصيل (اختياري)",
+    "date": "التاريخ",
+    "time": "الوقت",
+    "timeZoneHint": "الأوقات بتوقيت {{zone}}.",
+    "location": "المكان",
+    "notes": "ملاحظات",
+    "responsible": "المستخدم المسؤول",
+    "responsiblePlaceholder": "اختر مستخدمًا",
+    "responsibleIs": "المسؤول: {{name}}",
+    "noResponsible": "لا يوجد مستخدم في هذه الجهة يمكن أن يكون مسؤولًا عن هذا الشخص.",
+    "reminder": "تذكير للمستخدم المسؤول",
+    "reminderDate": "تاريخ التذكير",
+    "reminderTime": "وقت التذكير",
+    "reminderHint": "يُرسل مرة واحدة في هذا الوقت أو بعده وفق إعدادات إشعارات المستخدم. يتضمن تاريخ الموعد ووقته فقط.",
+    "reminderRequired": "أدخل تاريخ التذكير ووقته أو أوقف التذكير.",
+    "reminderChanged": "تغيّر التذكير",
+    "reminderState": {
+      "PENDING": "قيد الانتظار",
+      "SENT": "أُرسل",
+      "SUPPRESSED": "لم يُرسل",
+      "NOT_SENT": "لم يُرسل"
+    },
+    "suppressedReason": {
+      "OWNER_UNAVAILABLE": "الشخص لم يعد متاحًا",
+      "TENANT_CONFLICT": "تعارض في الجهة",
+      "RESPONSIBLE_INACTIVE": "المستخدم المسؤول غير نشط",
+      "RESPONSIBLE_NOT_AUTHORIZED": "المستخدم المسؤول لم يعد لديه صلاحية"
+    },
+    "ambiguousHint": "يتكرر هذا الوقت مرتين في ذلك اليوم (إرجاع الساعة). أيهما تقصد؟",
+    "ambiguousPlaceholder": "اختر المرة",
+    "earlier": "المرة الأولى (التوقيت الصيفي)",
+    "later": "المرة الثانية (التوقيت الشتوي)",
+    "save": "حفظ",
+    "close": "إغلاق",
+    "required": "اختر النوع والتاريخ والوقت والمستخدم المسؤول.",
+    "created": "أُضيف الموعد.",
+    "updated": "حُدّث الموعد.",
+    "completed": "اكتمل الموعد.",
+    "cancelled": "أُلغي الموعد.",
+    "loadFailed": "تعذّر تحميل المواعيد.",
+    "saveFailed": "تعذّر حفظ الموعد.",
+    "notPermitted": "ليست لديك صلاحية الوصول إلى المواعيد.",
+    "empty": "لا توجد مواعيد بعد.",
+    "none": "لا توجد مواعيد مطابقة لعوامل التصفية.",
+    "overdue": "فات موعده",
+    "fromCandidate": "من مرحلة المرشح",
+    "complete": "إكمال",
+    "cancelAppointment": "إلغاء الموعد",
+    "cancelTitle": "إلغاء هذا الموعد؟",
+    "cancelHint": "يُحتفظ بالموعد وسجله، ولن يُرسل التذكير المعلّق.",
+    "cancelReason": "السبب (اختياري)",
+    "cancelledBecause": "أُلغي: {{reason}}",
+    "keep": "الإبقاء",
+    "history": "السجل",
+    "historyTitle": "سجل الموعد",
+    "historyEmpty": "لا يوجد سجل بعد.",
+    "systemActor": "النظام",
+    "visaSection": "مواعيد التأشيرة",
+    "fromVisaRecord": "من سجل التأشيرة (للقراءة فقط)",
+    "types": {
+      "MEDICAL_EXAMINATION": "فحص طبي",
+      "POLICE_REGISTRATION": "تسجيل لدى الشرطة / الإقامة",
+      "VISA_APPOINTMENT": "موعد تأشيرة",
+      "EMBASSY": "السفارة",
+      "INTERVIEW": "مقابلة",
+      "TRAINING": "تدريب",
+      "DOCUMENT_SUBMISSION": "تسليم وثائق",
+      "OTHER": "أخرى"
+    },
+    "status": {
+      "SCHEDULED": "مجدول",
+      "COMPLETED": "مكتمل",
+      "CANCELLED": "ملغى"
+    },
+    "ownerType": {
+      "APPLICANT": "مرشح / متقدم",
+      "EMPLOYEE": "موظف"
+    },
+    "action": {
+      "CREATED": "أُنشئ",
+      "UPDATED": "حُدّث",
+      "RESCHEDULED": "أُعيدت جدولته",
+      "REASSIGNED": "تغيّر المستخدم المسؤول",
+      "COMPLETED": "اكتمل",
+      "CANCELLED": "أُلغي",
+      "CONVERTED": "نُقل إلى ملف الموظف",
+      "REMINDER_DISPATCHED": "أُرسل التذكير",
+      "REMINDER_SUPPRESSED": "لم يُرسل التذكير"
+    },
+    "field": {
+      "type": "النوع",
+      "typeDetail": "التفاصيل",
+      "location": "المكان",
+      "notes": "الملاحظات"
+    },
+    "filters": {
+      "person": "الشخص",
+      "personPlaceholder": "ابحث بالاسم",
+      "personType": "نوع الشخص",
+      "type": "النوع",
+      "status": "الحالة",
+      "responsible": "المستخدم المسؤول",
+      "from": "من",
+      "to": "إلى",
+      "all": "الكل",
+      "clear": "مسح عوامل التصفية"
+    },
+    "col": {
+      "when": "التاريخ والوقت",
+      "person": "الشخص",
+      "type": "النوع",
+      "location": "المكان",
+      "responsible": "المسؤول",
+      "status": "الحالة",
+      "reminder": "التذكير",
+      "actions": "الإجراءات"
+    },
+    "totalCount": "الإجمالي: {{count}}",
+    "pageOf": "الصفحة {{page}} من {{pages}}",
+    "prev": "الصفحة السابقة",
+    "next": "الصفحة التالية"
+  },
+  "platformFinancialReview": {
+    "title": "المراجعة المالية للمنصة",
+    "subtitle": "مراجعة للقراءة فقط لكل السجلات المالية غير المحذوفة في جميع المستأجرين، مع ملكية المستأجر المخزّنة والمشتقّة.",
+    "platformWide": "على مستوى المنصة · للقراءة فقط",
+    "denied": {
+      "title": "غير متاح",
+      "body": "هذه المراجعة متاحة فقط لمشغّلي المنصة الذين يملكون صلاحية قراءة البيانات المالية."
+    },
+    "filters": {
+      "classification": "حالة الملكية",
+      "allActive": "كل السجلات النشطة",
+      "tenant": "المستأجر",
+      "allTenants": "كل المستأجرين",
+      "reset": "العودة إلى كل السجلات النشطة",
+      "tenantSemantics": "يعرض مرشّح المستأجر السجلات التي يكون مستأجرها المخزّن أو مستأجرها المالك المشتق هو ذلك المستأجر. تظهر سجلات التعارض تحت المستأجرين كليهما ولا تُحتسب أبدًا في مجاميع أيٍّ منهما."
+    },
+    "classes": {
+      "MATCHING": "متطابق",
+      "INFERRED": "مستنتج من سجل غير مختوم",
+      "CONFLICT": "تعارض",
+      "UNRESOLVED": "غير محسوم"
+    },
+    "scope": {
+      "title": "النطاق",
+      "platform": "كل المستأجرين",
+      "tenant": "المستأجر: {{tenant}}",
+      "allClasses": "كل حالات الملكية",
+      "oneClass": "فقط: {{cls}}"
+    },
+    "counts": {
+      "scopeTotal_zero": "لا توجد سجلات نشطة في النطاق",
+      "scopeTotal_one": "سجل نشط واحد في النطاق",
+      "scopeTotal_two": "سجلان نشطان في النطاق",
+      "scopeTotal_few": "{{count}} سجلات نشطة في النطاق",
+      "scopeTotal_many": "{{count}} سجلًا نشطًا في النطاق",
+      "scopeTotal_other": "{{count}} سجل نشط في النطاق",
+      "conflictNote": "يُعرض كل سجل مرة واحدة. تُعرض سجلات التعارض والسجلات غير المحسومة منفصلة وتُستبعد من أرقام كل مستأجر."
+    },
+    "totals": {
+      "title": "المجاميع لكل عملة (كامل المجموعة المرشّحة)",
+      "bucket": "الفئة",
+      "records": "السجلات",
+      "note": "المجاميع دقيقة وتشمل كل سجلات المجموعة المرشّحة، لا هذه الصفحة فقط. لا تُجمع العملات المختلفة معًا أبدًا.",
+      "buckets": {
+        "attributed": "منسوب إلى مستأجر",
+        "conflict": "تعارض (غير منسوب)",
+        "unresolved": "غير محسوم (غير منسوب)"
+      }
+    },
+    "cols": {
+      "reference": "المرجع",
+      "date": "التاريخ",
+      "status": "الحالة",
+      "currency": "العملة",
+      "disbursed": "المصروف من الشركة",
+      "paid": "المدفوع من الموظف/الوكالة",
+      "deducted": "المخصوم",
+      "storedTenant": "المستأجر المخزّن",
+      "derivedTenant": "المستأجر المالك المشتق",
+      "classification": "حالة الملكية"
+    },
+    "loading": "جارٍ التحميل…",
+    "empty": "لا توجد سجلات تطابق هذه المرشّحات.",
+    "unknownTenant": "مستأجر غير معروف",
+    "notStamped": "غير مختوم",
+    "notDerivable": "لا يمكن اشتقاقه",
+    "ownerInconsistent": "المالك غير متّسق",
+    "parentSoftDeleted": "سجل المالك محذوف (السجل محفوظ)",
+    "pager": {
+      "summary": "الصفحة {{page}} من {{pages}} · {{total}} سجل",
+      "previous": "السابق",
+      "next": "التالي"
+    }
   }
 }

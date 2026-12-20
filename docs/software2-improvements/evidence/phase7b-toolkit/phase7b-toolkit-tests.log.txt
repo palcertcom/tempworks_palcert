@@ -1,0 +1,22 @@
+✔ T01 effective-privilege preflight refuses every write-capable or administrative role before any operational query (4870.67859ms)
+✔ T02 refuses an unexpected target, an unconfirmed or wrong fingerprint and credential-bearing input (683.458334ms)
+✔ T03 full pack on the baseline database: read-only, state preserved, correct sanitized results, valid bundle (1020.359453ms)
+✔ T07 bundle: observed vs projected results, determination stays BLOCKED for synthetic evidence; sample bundle valid (383.492307ms)
+✔ T04 older schema: absent tables / columns give controlled statuses; nothing is created (590.866381ms)
+✔ T05 lock and statement timeouts are reported as TIMEOUT and the run as incomplete (7952.36073ms)
+✔ T08 administrator availability: membership precedence, home fallback, overrides, both semantics (1.44155ms)
+✔ T09 the validator rejects tampered and leaking bundles (167.243899ms)
+✔ T10 storage: only metadata commands are sent; classification counts; no key leaves memory (1.202106ms)
+✔ T11 provider export reduction keeps no secret value (0.616707ms)
+✔ T12 refuses an evidence folder inside the repository (and creates nothing there) (51.342998ms)
+✔ T13 the statement guard admits only read-only statements (1.685238ms)
+✔ T15 QUERIES.md and ITEM-MAP.md match the code (gen-docs.mjs --check) (44.799902ms)
+✔ T14 the toolkit imports no application module and no local-only tool (1.983387ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 16440.556376

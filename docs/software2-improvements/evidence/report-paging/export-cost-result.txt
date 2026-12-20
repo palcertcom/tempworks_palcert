@@ -1,0 +1,51 @@
+Doc 104 §5.5 / RP-D4: export cost measurement (step 3, 2026-12-17)
+
+Probe: docs/software2-improvements/evidence/report-paging/export-cost-probe.cjs
+Writers: backend/dist built from 01e4423 (the step-3 marker adds one line per file; not re-measured).
+Node v22.23.5, each run in its own process, pinned to one CPU (taskset -c 0), two runs per case.
+Rows: synthetic text, number and date cells. No database, no network.
+Production for comparison (docs/APP_PLATFORM_DEPLOYMENT.md): 2 instances, apps-s-1vcpu-1gb (1 vCPU, 1 GiB memory each).
+
+Peak RSS is the whole Node process (process.resourceUsage().maxRSS), including about 135-170 MB for the loaded backend modules before the export starts. 'Added' is peak RSS minus the RSS just before the export.
+Wall time and memory are the larger of the two runs. 'Max stall' is the longest event-loop delay seen during the export.
+
+format   rows cols  time ms peak RSS MB added MB max stall ms file KB
+---------------------------------------------------------------------
+excel    1000   10      385         171       35           28      75
+excel    1000   25      576         191       50           15     150
+excel   10000   10     1435         371      229           14     678
+excel   10000   25     3243         592      421           14    1425
+pdf      1000   10      347         151       15           24     117
+pdf      1000   25      726         164       23           32     549
+pdf     10000   10     1982         174       32            5    1157
+pdf     10000   25     5397         301      138           23    5520
+word     1000   10     1058         315      179           12      63
+word     1000   25     2402         550      409           16     126
+word    10000   10    10529        1857     1716           42     558
+word    10000   25    24228        4257     4086           39    1195
+
+Raw results (one JSON line per run):
+{"format": "excel", "rows": 1000, "columns": 10, "ms": 385, "maxEventLoopStallMs": 28, "rssBeforeMB": 135, "peakRssMB": 170, "heapUsedAfterMB": 51, "fileKB": 75, "node": "v22.23.5"}
+{"format": "excel", "rows": 1000, "columns": 10, "ms": 365, "maxEventLoopStallMs": 25, "rssBeforeMB": 136, "peakRssMB": 171, "heapUsedAfterMB": 51, "fileKB": 75, "node": "v22.23.5"}
+{"format": "excel", "rows": 1000, "columns": 25, "ms": 558, "maxEventLoopStallMs": 15, "rssBeforeMB": 141, "peakRssMB": 190, "heapUsedAfterMB": 79, "fileKB": 150, "node": "v22.23.5"}
+{"format": "excel", "rows": 1000, "columns": 25, "ms": 576, "maxEventLoopStallMs": 15, "rssBeforeMB": 141, "peakRssMB": 191, "heapUsedAfterMB": 85, "fileKB": 150, "node": "v22.23.5"}
+{"format": "excel", "rows": 10000, "columns": 10, "ms": 1404, "maxEventLoopStallMs": 14, "rssBeforeMB": 142, "peakRssMB": 371, "heapUsedAfterMB": 250, "fileKB": 678, "node": "v22.23.5"}
+{"format": "excel", "rows": 10000, "columns": 10, "ms": 1435, "maxEventLoopStallMs": 14, "rssBeforeMB": 141, "peakRssMB": 370, "heapUsedAfterMB": 249, "fileKB": 678, "node": "v22.23.5"}
+{"format": "excel", "rows": 10000, "columns": 25, "ms": 3060, "maxEventLoopStallMs": 14, "rssBeforeMB": 171, "peakRssMB": 577, "heapUsedAfterMB": 425, "fileKB": 1425, "node": "v22.23.5"}
+{"format": "excel", "rows": 10000, "columns": 25, "ms": 3243, "maxEventLoopStallMs": 13, "rssBeforeMB": 171, "peakRssMB": 592, "heapUsedAfterMB": 425, "fileKB": 1425, "node": "v22.23.5"}
+{"format": "pdf", "rows": 1000, "columns": 10, "ms": 347, "maxEventLoopStallMs": 18, "rssBeforeMB": 136, "peakRssMB": 151, "heapUsedAfterMB": 50, "fileKB": 117, "node": "v22.23.5"}
+{"format": "pdf", "rows": 1000, "columns": 10, "ms": 330, "maxEventLoopStallMs": 24, "rssBeforeMB": 136, "peakRssMB": 149, "heapUsedAfterMB": 43, "fileKB": 117, "node": "v22.23.5"}
+{"format": "pdf", "rows": 1000, "columns": 25, "ms": 699, "maxEventLoopStallMs": 32, "rssBeforeMB": 142, "peakRssMB": 164, "heapUsedAfterMB": 61, "fileKB": 549, "node": "v22.23.5"}
+{"format": "pdf", "rows": 1000, "columns": 25, "ms": 726, "maxEventLoopStallMs": 20, "rssBeforeMB": 141, "peakRssMB": 164, "heapUsedAfterMB": 61, "fileKB": 549, "node": "v22.23.5"}
+{"format": "pdf", "rows": 10000, "columns": 10, "ms": 1982, "maxEventLoopStallMs": 5, "rssBeforeMB": 142, "peakRssMB": 174, "heapUsedAfterMB": 65, "fileKB": 1157, "node": "v22.23.5"}
+{"format": "pdf", "rows": 10000, "columns": 10, "ms": 1898, "maxEventLoopStallMs": 5, "rssBeforeMB": 141, "peakRssMB": 173, "heapUsedAfterMB": 70, "fileKB": 1157, "node": "v22.23.5"}
+{"format": "pdf", "rows": 10000, "columns": 25, "ms": 5397, "maxEventLoopStallMs": 5, "rssBeforeMB": 171, "peakRssMB": 298, "heapUsedAfterMB": 102, "fileKB": 5520, "node": "v22.23.5"}
+{"format": "pdf", "rows": 10000, "columns": 25, "ms": 5150, "maxEventLoopStallMs": 23, "rssBeforeMB": 163, "peakRssMB": 301, "heapUsedAfterMB": 105, "fileKB": 5520, "node": "v22.23.5"}
+{"format": "word", "rows": 1000, "columns": 10, "ms": 1006, "maxEventLoopStallMs": 10, "rssBeforeMB": 135, "peakRssMB": 312, "heapUsedAfterMB": 203, "fileKB": 63, "node": "v22.23.5"}
+{"format": "word", "rows": 1000, "columns": 10, "ms": 1058, "maxEventLoopStallMs": 12, "rssBeforeMB": 136, "peakRssMB": 315, "heapUsedAfterMB": 213, "fileKB": 63, "node": "v22.23.5"}
+{"format": "word", "rows": 1000, "columns": 25, "ms": 2309, "maxEventLoopStallMs": 16, "rssBeforeMB": 141, "peakRssMB": 550, "heapUsedAfterMB": 428, "fileKB": 126, "node": "v22.23.5"}
+{"format": "word", "rows": 1000, "columns": 25, "ms": 2402, "maxEventLoopStallMs": 14, "rssBeforeMB": 141, "peakRssMB": 550, "heapUsedAfterMB": 427, "fileKB": 126, "node": "v22.23.5"}
+{"format": "word", "rows": 10000, "columns": 10, "ms": 10529, "maxEventLoopStallMs": 42, "rssBeforeMB": 141, "peakRssMB": 1857, "heapUsedAfterMB": 837, "fileKB": 558, "node": "v22.23.5"}
+{"format": "word", "rows": 10000, "columns": 10, "ms": 10257, "maxEventLoopStallMs": 35, "rssBeforeMB": 141, "peakRssMB": 1856, "heapUsedAfterMB": 837, "fileKB": 558, "node": "v22.23.5"}
+{"format": "word", "rows": 10000, "columns": 25, "ms": 23211, "maxEventLoopStallMs": 22, "rssBeforeMB": 171, "peakRssMB": 4254, "heapUsedAfterMB": 1926, "fileKB": 1195, "node": "v22.23.5"}
+{"format": "word", "rows": 10000, "columns": 25, "ms": 24228, "maxEventLoopStallMs": 39, "rssBeforeMB": 171, "peakRssMB": 4257, "heapUsedAfterMB": 1926, "fileKB": 1195, "node": "v22.23.5"}

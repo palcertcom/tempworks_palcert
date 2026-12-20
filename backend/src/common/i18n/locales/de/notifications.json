@@ -75,6 +75,38 @@
     "employeeBirthdayReminder": {
       "title": "Geburtstagserinnerung: {{name}}",
       "body": "{{name}} hat am {{date}}{{ageLabel}} Geburtstag. Öffnen Sie das Profil für eine Nachricht."
+    },
+    "noteReminderDue": {
+      "title": "Notiz-Erinnerung fällig",
+      "body": "Eine Ihnen zugewiesene Notiz-Erinnerung ist fällig ({{dueLocal}}, {{timeZone}}). Öffnen Sie das Profil, um die Notiz anzuzeigen."
+    },
+    "appointmentReminderDue": {
+      "title": "Terminerinnerung",
+      "body": "Sie haben einen Termin am {{dueLocal}} ({{timeZone}}). Öffnen Sie das Profil, um den Termin anzuzeigen."
+    },
+    "documentApproved": {
+      "title": "Dokument genehmigt: {{documentName}}",
+      "body": "Das Dokument „{{documentName}}“ wurde genehmigt."
+    },
+    "documentRenewed": {
+      "title": "Dokument erneuert: {{documentName}}",
+      "body": "Das Dokument „{{documentName}}“ wurde erneuert (neu: {{newDocId}})."
+    },
+    "financeDeductionProcessed": {
+      "title": "Abzug verarbeitet",
+      "body": "Ein Abzug von {{currency}} {{amount}} für {{entityName}} wurde verarbeitet (Lohnreferenz {{payrollReference}})."
+    },
+    "pipelineDeadlineNear": {
+      "title": "Pipeline-Frist naht: {{stageName}}",
+      "body": "{{candidateName}} in „{{stageName}}“ hat noch {{hoursLeft}} Stunde(n) bis zur SLA-Frist."
+    },
+    "employeeContractEnded": {
+      "title": "Vertrag beendet",
+      "body": "{{fullName}} ({{employeeNumber}}) — das Vertragsende ist überschritten ({{contractEndDate}})."
+    },
+    "employeeContractExpiring": {
+      "title": "Vertrag läuft bald ab",
+      "body": "{{fullName}} ({{employeeNumber}}) — der Vertrag läuft in {{daysUntilEnd}} Tag(en) ab ({{contractEndDate}})."
     }
   }
 }

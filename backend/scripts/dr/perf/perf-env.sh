@@ -45,8 +45,14 @@ up() {
   sudo -u postgres "$PGBIN/pg_ctl" -D "$W/pg" -l "$W/pg.log" -o "-p $PERF_PG" start >/dev/null; sleep 2
   P="$PGBIN/psql -h 127.0.0.1 -p $PERF_PG -U postgres -qtAX"
   $P -c "CREATE ROLE perf_app LOGIN PASSWORD 'perf_pw' NOSUPERUSER" -c "CREATE DATABASE perf OWNER perf_app"
-  ( cd "$BACKEND" && npx prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script >"$W/schema.sql" )
-  PGPASSWORD=perf_pw "$PGBIN/psql" -h 127.0.0.1 -p "$PERF_PG" -U perf_app -d perf -q -v ON_ERROR_STOP=1 -f "$W/schema.sql" >/dev/null
+  # Phase 7A (L-1 / P7-MIG-01): the schema comes from the supported release
+  # path (original-import baseline + release migrations, real history), so
+  # the image's read-only readiness check accepts it. Run from a committed
+  # checkout (the tool verifies the release commit).
+  ( cd "$BACKEND" && node scripts/release/release-migrate.mjs install --local-only --allow-db=perf \
+      --db="postgresql://perf_app:perf_pw@127.0.0.1:$PERF_PG/perf?sslmode=disable" \
+      --release-sha="$(git -C "$BACKEND" rev-parse HEAD)" --evidence="$W/release-install.json" >"$W/release-install.log" 2>&1 ) \
+    || { tail -20 "$W/release-install.log"; exit 1; }
   A="$PGBIN/psql -h 127.0.0.1 -p $PERF_PG -U perf_app -d perf -qtAX -v ON_ERROR_STOP=1"
   export PGPASSWORD=perf_pw
   $A <<'SQL'

@@ -9,7 +9,9 @@ import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Checkbox } from '../../components/ui/checkbox';
 import { toast } from 'sonner';
-import { rolesApi } from '../../services/api';
+import { rolesApi, getCurrentUser } from '../../services/api';
+import { hasPlatformLevel } from '../../utils/platformAuthority';
+import { useAuthContext } from '../../contexts/AuthContext';
 
 const ACTIONS = ['read', 'create', 'update', 'delete'] as const;
 type Action = typeof ACTIONS[number];
@@ -26,7 +28,12 @@ export function CreateRole() {
   const { id } = useParams();
   const isEditMode = !!id;
   const navigate = useNavigate();
-  const { canCreate, canEdit } = usePermissions();
+  const perms = usePermissions();
+  const { user: me } = useAuthContext();
+  // Phase 1.2 (BD-01): roles are global; changing them needs a PlatformAdmin OPERATOR.
+  const platformOperator = hasPlatformLevel(me ?? getCurrentUser(), 'OPERATOR');
+  const canCreate = (m: string) => perms.canCreate(m) && platformOperator;
+  const canEdit = (m: string) => perms.canEdit(m) && platformOperator;
 
   const [roleName, setRoleName] = useState('');
   const [description, setDescription] = useState('');

@@ -1,0 +1,2252 @@
+{
+ "tool": "reconciliation-selftest",
+ "startedAt": "2026-12-16T11:49:34.015Z",
+ "source": "drift",
+ "checks": [
+  {
+   "id": "F-1",
+   "name": "fixture catalog is the spec BEFORE state (all observed production differences reproduced exactly)",
+   "ok": true
+  },
+  {
+   "id": "F-2",
+   "name": "without reconciliation: status VERIFY blocked on the consolidation preflight (OBJECT_EXISTS_WITH_OTHER_DEFINITION)",
+   "ok": true,
+   "verifyRefusal": "PREFLIGHT_BLOCKED",
+   "firstBlocked": "saas_p7a_1_startup_schema_consolidation",
+   "blockers": 29,
+   "readinessFailures": 249
+  },
+  {
+   "id": "F-3",
+   "name": "without reconciliation: upgrade refused, nothing applied",
+   "ok": true,
+   "refusal": "APPLY_REFUSED"
+  },
+  {
+   "id": "F-4",
+   "name": "synthetic rows seeded into every table",
+   "ok": true,
+   "failures": [],
+   "seeded": 87,
+   "tables": 87
+  },
+  {
+   "id": "F-6",
+   "name": "attendance_records.interruptionStatus has the confirmed production distribution (4,919 rows: 4,911 NULL, 8 non-NULL)",
+   "ok": true,
+   "total": 4919,
+   "nulls": 4911,
+   "nonNull": 8
+  },
+  {
+   "id": "F-5",
+   "name": "fixture still in the BEFORE state after seeding",
+   "ok": true
+  },
+  {
+   "id": "P-1",
+   "name": "plan: PLANNED, no blocking data check",
+   "ok": true,
+   "blockers": []
+  },
+  {
+   "id": "P-1b",
+   "name": "plan reports attendance_records.interruptionStatus as 8 labelled rows + 4,911 NULL (NULL counted separately, not as a label)",
+   "ok": true,
+   "value": {
+    "nulls": 4911,
+    "total": 4919,
+    "labels": {
+     "OFF": 1,
+     "PRESENT": 6,
+     "ON_LEAVE": 1
+    }
+   }
+  },
+  {
+   "id": "P-1c",
+   "name": "every data check has a unique id and names its table and column(s); the plan reports each id once",
+   "ok": true,
+   "checks": 173
+  },
+  {
+   "id": "P-2",
+   "name": "plan reports the sub-millisecond values that will be archived",
+   "ok": true,
+   "subMs": 86
+  },
+  {
+   "id": "P-3",
+   "name": "apply (approved plan): RECONCILED in one transaction",
+   "ok": true,
+   "steps": [
+    "HISTORY",
+    "PLAN",
+    "LOCK",
+    "PLAN_IN_TRANSACTION",
+    "EXECUTE",
+    "EXCEPTIONS",
+    "VERIFY",
+    "COMMIT",
+    "RECHECK"
+   ]
+  },
+  {
+   "id": "P-4",
+   "name": "fingerprint before = after reconciliation (every table, row and column; canonical projection)",
+   "ok": true,
+   "differences": []
+  },
+  {
+   "id": "P-5",
+   "name": "every exact-timestamp change is a sub-millisecond truncation with the original archived",
+   "ok": true,
+   "bad": []
+  },
+  {
+   "id": "P-6",
+   "name": "archived originals: each converted value = original truncated to the millisecond (UTC)",
+   "ok": true,
+   "rows": 86,
+   "bad": 0,
+   "boundary": "2026-01-31 23:59:59.999"
+  },
+  {
+   "id": "P-7",
+   "name": "23:59:59.9996 stays on its day (truncation, never rounded forward)",
+   "ok": true,
+   "boundary": "2026-01-31 23:59:59.999"
+  },
+  {
+   "id": "P-8",
+   "name": "AttendanceStatus label order = baseline (values per row unchanged: P-4)",
+   "ok": true
+  },
+  {
+   "id": "P-9",
+   "name": "repeatable: apply again → ALREADY_RECONCILED, plan → ALREADY_RECONCILED, nothing changed",
+   "ok": true
+  },
+  {
+   "id": "P-10",
+   "name": "one run recorded in tempworks_reconciliation.r1_runs; _prisma_migrations untouched",
+   "ok": true
+  },
+  {
+   "id": "P-11",
+   "name": "release-migrate upgrade: all 14 release migrations APPLIED_VERIFIED through the guarded executor",
+   "ok": true,
+   "applied": [
+    "saas_p7a_1_startup_schema_consolidation:APPLIED_VERIFIED",
+    "saas_sec35_attendance_lock_isolation:APPLIED_VERIFIED",
+    "saas_tw006_contract_termination_document:APPLIED_VERIFIED",
+    "saas_bd32_unified_profile_notes:APPLIED_VERIFIED",
+    "saas_tw005_document_procurement:APPLIED_VERIFIED",
+    "saas_tw023_document_notification_mute:APPLIED_VERIFIED",
+    "saas_tw022_expiry_reminder_intervals:APPLIED_VERIFIED",
+    "saas_tw021_notification_delivery_controls:APPLIED_VERIFIED",
+    "saas_twp6_1_notification_reliability:APPLIED_VERIFIED",
+    "saas_twp6_2_document_requirement_refs:APPLIED_VERIFIED",
+    "saas_twp6_3_note_reminders:APPLIED_VERIFIED",
+    "saas_twp6_4_appointments:APPLIED_VERIFIED",
+    "saas_twp6_5_financial_batches:APPLIED_VERIFIED",
+    "saas_p7a_rbac_1_role_permission_history:APPLIED_VERIFIED"
+   ]
+  },
+  {
+   "id": "P-12",
+   "name": "release-migrate verify: OK, readiness 0 findings",
+   "ok": true,
+   "failures": []
+  },
+  {
+   "id": "P-13",
+   "name": "after the 14 migrations: no table, column or row of the original data lost",
+   "ok": true,
+   "lost": []
+  },
+  {
+   "id": "P-14",
+   "name": "memberships, custom permissions, identifiers, financial values and document references unchanged by reconciliation + migrations",
+   "ok": true,
+   "touched": []
+  },
+  {
+   "id": "P-15",
+   "name": "after the 14 migrations: every table except system_settings identical; every pre-existing system_settings row kept unchanged (only missing keys added)",
+   "ok": true,
+   "blocking": [],
+   "added": 12
+  },
+  {
+   "id": "NC-10b",
+   "name": "apply after the release migrations → refused (RELEASE_MIGRATIONS_ALREADY_APPLIED)",
+   "ok": true,
+   "got": "RELEASE_MIGRATIONS_ALREADY_APPLIED"
+  },
+  {
+   "id": "Q-1",
+   "name": "rows checks, empty table: labels counted per label, NULLs counted separately, total = all rows (3 checks)",
+   "ok": true,
+   "failed": []
+  },
+  {
+   "id": "Q-2",
+   "name": "rows checks, all values NULL: labels counted per label, NULLs counted separately, total = all rows (3 checks)",
+   "ok": true,
+   "failed": []
+  },
+  {
+   "id": "Q-3",
+   "name": "rows checks, mixed NULL and non-NULL: labels counted per label, NULLs counted separately, total = all rows (3 checks)",
+   "ok": true,
+   "failed": []
+  },
+  {
+   "id": "Q-4",
+   "name": "rows checks, all values non-NULL: labels counted per label, NULLs counted separately, total = all rows (3 checks)",
+   "ok": true,
+   "failed": []
+  },
+  {
+   "id": "Q-5",
+   "name": "rows checks, confirmed production distribution (4,911 NULL + 8 non-NULL): labels counted per label, NULLs counted separately, total = all rows (3 checks)",
+   "ok": true,
+   "failed": []
+  },
+  {
+   "id": "Q-6",
+   "name": "control: the pre-correction query fails on the production distribution (\"field name must not be null\") and passes when no value is NULL (why the earlier fixture missed it)",
+   "ok": true,
+   "mixed": {
+    "sqlstate": "22023",
+    "message": "field name must not be null"
+   },
+   "nonNull": "ok"
+  },
+  {
+   "id": "Q-7",
+   "name": "every data check runs on empty tables: plan PLANNED, no NULL result",
+   "ok": true,
+   "outcome": "PLANNED"
+  },
+  {
+   "id": "Q-8",
+   "name": "every data check runs with every nullable column NULL: plan PLANNED or BLOCKED (never refused), no NULL result; label counts + NULLs = total; interruptionStatus reported as NULLs only",
+   "ok": true,
+   "columns": 547,
+   "nulled": 547,
+   "refusedByConstraints": 0,
+   "outcome": "BLOCKED",
+   "blockers": [
+    "R1-067/nulls/workshops.status"
+   ],
+   "rows": {
+    "R1-001/rows/attendance_records.interruptionStatus": {
+     "nulls": 4919,
+     "total": 4919,
+     "labels": {}
+    },
+    "R1-001/rows/attendance_records.status": {
+     "nulls": 0,
+     "total": 4919,
+     "labels": {
+      "OFF": 1,
+      "PRESENT": 4917,
+      "ON_LEAVE": 1
+     }
+    },
+    "R1-002/rows/candidate_stage_progress.status": {
+     "nulls": 0,
+     "total": 3,
+     "labels": {
+      "ACTIVE": 1,
+      "BLOCKED": 1,
+      "COMPLETED": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "Q-9",
+   "name": "diagnostics: a failing check query → CHECK_FAILED with check id, kind, operation, table, column and SQLSTATE; no row value in the refusal",
+   "ok": true,
+   "code": "CHECK_FAILED",
+   "detail": {
+    "check": "R1-001/rows/attendance_records.interruptionStatus",
+    "kind": "rows",
+    "operation": "R1-001",
+    "table": "attendance_records",
+    "column": "interruptionStatus",
+    "columns": null,
+    "error": {
+     "sqlstate": "22023",
+     "message": "field name must not be null"
+    }
+   }
+  },
+  {
+   "id": "Q-10",
+   "name": "error messages are redacted: quoted fragments (which can hold row values) are never printed",
+   "ok": true,
+   "sqlstate": "22P02",
+   "message": "invalid input value for enum \"…\": \"…\""
+  },
+  {
+   "id": "Q-11",
+   "name": "a spec with duplicate check ids is refused (SPEC_INVALID)",
+   "ok": true,
+   "code": "SPEC_INVALID",
+   "detail": {
+    "duplicateCheckIds": [
+     "R1-001/enum-values/attendance_records.interruptionStatus"
+    ],
+    "duplicateOperationIds": [],
+    "checksWithoutSubject": []
+   }
+  },
+  {
+   "id": "NC-1",
+   "name": "orphaned reference outside the approved exceptions (employee_workflow_assignments.workflowId → missing workflow) → plan BLOCKED, apply refused, nothing changed",
+   "ok": true,
+   "plan": "BLOCKED",
+   "apply": "DATA_CHECKS_BLOCK",
+   "unchanged": true,
+   "archiveCreated": false,
+   "blockers": [
+    "R1-095/orphans/employee_workflow_assignments(workflowId)"
+   ]
+  },
+  {
+   "id": "NC-2",
+   "name": "NULL in workshops.status (SET NOT NULL) → BLOCKED, no backfill",
+   "ok": true,
+   "plan": "BLOCKED",
+   "apply": "DATA_CHECKS_BLOCK",
+   "unchanged": true,
+   "archiveCreated": false,
+   "blockers": [
+    "R1-067/nulls/workshops.status"
+   ]
+  },
+  {
+   "id": "NC-3",
+   "name": "text that is not a WorkflowAssignmentStatus label → BLOCKED",
+   "ok": true,
+   "plan": "BLOCKED",
+   "apply": "DATA_CHECKS_BLOCK",
+   "unchanged": true,
+   "archiveCreated": false,
+   "blockers": [
+    "R1-028/enum-values/employee_workflow_assignments.status"
+   ]
+  },
+  {
+   "id": "NC-4",
+   "name": "unexpected catalog drift (extra index) → CATALOG_STATE_UNRECOGNISED",
+   "ok": true,
+   "plan": "CATALOG_STATE_UNRECOGNISED",
+   "apply": "CATALOG_STATE_UNRECOGNISED",
+   "unchanged": true,
+   "archiveCreated": false
+  },
+  {
+   "id": "NC-4b",
+   "name": "unexpected definition drift (a reconciled column default changed) → CATALOG_STATE_UNRECOGNISED",
+   "ok": true,
+   "plan": "CATALOG_STATE_UNRECOGNISED",
+   "apply": "CATALOG_STATE_UNRECOGNISED",
+   "unchanged": true,
+   "archiveCreated": false
+  },
+  {
+   "id": "NC-5",
+   "name": "wrong approval hash → PLAN_NOT_APPROVED",
+   "ok": true,
+   "plan": "PLANNED",
+   "apply": "PLAN_NOT_APPROVED",
+   "unchanged": true,
+   "archiveCreated": false,
+   "blockers": []
+  },
+  {
+   "id": "NC-6",
+   "name": "data changed after the plan was approved → PLAN_NOT_APPROVED",
+   "ok": true,
+   "plan": "PLANNED",
+   "apply": "PLAN_NOT_APPROVED",
+   "unchanged": true,
+   "archiveCreated": false,
+   "blockers": []
+  },
+  {
+   "id": "NC-7",
+   "name": "failure in the middle of the transaction → full rollback (STATEMENT_FAILED; catalog, rows and archive unchanged)",
+   "ok": true,
+   "plan": "PLANNED",
+   "apply": "STATEMENT_FAILED",
+   "unchanged": true,
+   "archiveCreated": false,
+   "blockers": []
+  },
+  {
+   "id": "NC-7b",
+   "name": "after the injected failure the database is still in the BEFORE state",
+   "ok": true
+  },
+  {
+   "id": "NC-8",
+   "name": "release lock held by another session → RELEASE_LOCKED",
+   "ok": true,
+   "apply": "RELEASE_LOCKED"
+  },
+  {
+   "id": "NC-9",
+   "name": "guards: no --local-only / non-loopback host / non-local database name / NODE_ENV=production → refused",
+   "ok": true,
+   "noLocalOnly": "LOCAL_ONLY_FLAG_MISSING",
+   "nonLoopback": "NON_LOOPBACK_HOST",
+   "nonLocalName": "DATABASE_NAME_NOT_LOCAL",
+   "nodeEnvProduction": "PRODUCTION_ENVIRONMENT"
+  },
+  {
+   "id": "NC-10",
+   "name": "historical history row missing → UNKNOWN_BASE_HISTORY",
+   "ok": true,
+   "plan": "UNKNOWN_BASE_HISTORY",
+   "apply": "UNKNOWN_BASE_HISTORY",
+   "unchanged": true,
+   "archiveCreated": false
+  },
+  {
+   "id": "NC-11",
+   "name": "CLI without --release-sha → refused (the self-test token is not reachable from the CLI)",
+   "ok": true,
+   "status": 1,
+   "out": "{\n  \"outcome\": \"REFUSED\",\n  \"refusal\": {\n    \"code\": \"RELEASE_SHA_REQUIRED\",\n    \"detail\": {\n      \"note\": \"pass --release-sha=<full 40-hex commit of the release>\"\n    }\n  },\n  \"planSha256\": null,\n  \"steps\": []\n}\n"
+  },
+  {
+   "id": "X-1",
+   "name": "plan with the six approved orphan sets at their maxima (152/5, 4/4, 6/5, 3/3, 1/1, 1/1): PLANNED, six NOT VALID exceptions, no row id or parent key in the output",
+   "ok": true,
+   "outcome": "PLANNED",
+   "planSha256": "881463e7d1a4599a179f05c8580274479ad3e6e5ac044b493d350fad28463a50",
+   "blockers": [],
+   "exceptions": [
+    {
+     "constraint": "attendance_records_employeeId_fkey",
+     "rows": 152,
+     "missingKeys": 5,
+     "rowsWithoutTenant": 150,
+     "action": "ADD NOT VALID + exception record (pending validation)"
+    },
+    {
+     "constraint": "candidate_workflow_assignments_candidateId_fkey",
+     "rows": 4,
+     "missingKeys": 4,
+     "rowsWithoutTenant": 2,
+     "action": "ADD NOT VALID + exception record (pending validation)"
+    },
+    {
+     "constraint": "employee_stage_approvals_employeeId_fkey",
+     "rows": 6,
+     "missingKeys": 5,
+     "rowsWithoutTenant": 6,
+     "action": "ADD NOT VALID + exception record (pending validation)"
+    },
+    {
+     "constraint": "employee_workflow_assignments_employeeId_fkey",
+     "rows": 3,
+     "missingKeys": 3,
+     "rowsWithoutTenant": 1,
+     "action": "ADD NOT VALID + exception record (pending validation)"
+    },
+    {
+     "constraint": "employment_contracts_documentId_fkey",
+     "rows": 1,
+     "missingKeys": 1,
+     "rowsWithoutTenant": 0,
+     "action": "ADD NOT VALID + exception record (pending validation)"
+    },
+    {
+     "constraint": "employment_contracts_employeeId_fkey",
+     "rows": 1,
+     "missingKeys": 1,
+     "rowsWithoutTenant": 0,
+     "action": "ADD NOT VALID + exception record (pending validation)"
+    }
+   ]
+  },
+  {
+   "id": "X-1b",
+   "name": "a relationship without violations gets a fully validated constraint (plan action ADD (validated); no exception record)",
+   "ok": true,
+   "exceptions": [
+    "attendance_records_employeeId_fkey:0:ADD (validated)",
+    "candidate_workflow_assignments_candidateId_fkey:0:ADD (validated)",
+    "employee_stage_approvals_employeeId_fkey:0:ADD (validated)",
+    "employee_workflow_assignments_employeeId_fkey:0:ADD (validated)",
+    "employment_contracts_documentId_fkey:0:ADD (validated)",
+    "employment_contracts_employeeId_fkey:0:ADD (validated)"
+   ]
+  },
+  {
+   "id": "X-2",
+   "name": "a seventh orphaned relationship (employee_stage_approvals.stageId, not approved) → plan BLOCKED on exactly that check, apply refused, nothing changed",
+   "ok": true,
+   "plan": "BLOCKED",
+   "blockers": [
+    {
+     "id": "R1-088/orphans/employee_stage_approvals(stageId)",
+     "table": "employee_stage_approvals",
+     "column": null,
+     "reason": "NONZERO"
+    }
+   ],
+   "apply": "DATA_CHECKS_BLOCK",
+   "unchanged": true,
+   "archive": false
+  },
+  {
+   "id": "X-3",
+   "name": "one orphan row above the approved maximum (153 attendance rows, existing missing parent) → BLOCKED (EXCEEDS_APPROVED_MAXIMUM), apply refused, nothing changed",
+   "ok": true,
+   "plan": "BLOCKED",
+   "blockers": [
+    {
+     "id": "R1-074/orphans/attendance_records(employeeId)",
+     "table": "attendance_records",
+     "column": null,
+     "reason": "EXCEEDS_APPROVED_MAXIMUM"
+    },
+    {
+     "id": "R1-074/orphan-set/attendance_records(employeeId)",
+     "table": "attendance_records",
+     "column": null,
+     "reason": "EXCEEDS_APPROVED_MAXIMUM"
+    }
+   ],
+   "apply": "DATA_CHECKS_BLOCK",
+   "unchanged": true,
+   "archive": false
+  },
+  {
+   "id": "X-3b",
+   "name": "a sixth missing parent (152 rows, 6 missing employees) → BLOCKED (EXCEEDS_APPROVED_MAXIMUM on the violation set), nothing changed",
+   "ok": true,
+   "plan": "BLOCKED",
+   "blockers": [
+    {
+     "id": "R1-074/orphan-set/attendance_records(employeeId)",
+     "table": "attendance_records",
+     "column": null,
+     "reason": "EXCEEDS_APPROVED_MAXIMUM"
+    }
+   ],
+   "apply": "DATA_CHECKS_BLOCK",
+   "unchanged": true,
+   "archive": false
+  },
+  {
+   "id": "X-4",
+   "name": "apply: RECONCILED; exactly the six approved constraints NOT VALID, each with its constraint-comment record and audit row; every other foreign key validated; fingerprint IDENTICAL; every row (all tables) and each of the 167 orphan rows unchanged",
+   "ok": true,
+   "outcome": "RECONCILED",
+   "exceptions": {
+    "step": "EXCEPTIONS",
+    "at": "2026-12-16T11:50:11.933Z",
+    "ok": true,
+    "notValid": [
+     {
+      "constraint": "attendance_records_employeeId_fkey",
+      "rows": 152,
+      "missingKeys": 5,
+      "rowsWithoutTenant": 150,
+      "setDigest": "a571d444408575baabe83e97452308dd1d94367c9861b2e8f457f7648227df45",
+      "recordSha256": "b81e1393ecb639b0f3092b3530a096d2939b8d84f9a25c733d52a74340e1ee86"
+     },
+     {
+      "constraint": "candidate_workflow_assignments_candidateId_fkey",
+      "rows": 4,
+      "missingKeys": 4,
+      "rowsWithoutTenant": 2,
+      "setDigest": "5b7ab78ab95eeb502ae0bd83851e927488fa7fb249c4f70dbf5bf81bcf57119a",
+      "recordSha256": "59cf83d4c0474ffa7a8d00b306eca67b99cbb54ccac2fb278bf3b67cea6292ea"
+     },
+     {
+      "constraint": "employee_stage_approvals_employeeId_fkey",
+      "rows": 6,
+      "missingKeys": 5,
+      "rowsWithoutTenant": 6,
+      "setDigest": "14bba834a9a6da37d5e6af271e88efed99d9a009193ad913fc16b314011e2a86",
+      "recordSha256": "9513df70a46be887b3c5d93de43d1bc9b6bfb88cb6e07015468eb57fbca398bc"
+     },
+     {
+      "constraint": "employee_workflow_assignments_employeeId_fkey",
+      "rows": 3,
+      "missingKeys": 3,
+      "rowsWithoutTenant": 1,
+      "setDigest": "825e5f3456f24c5111acc5669a42fc75e5cefae62b1e25893a53a403d8e2b9b1",
+      "recordSha256": "4cfb2ee7541671a478169834461125eaeef210913b35b8e26c5a0622375f1d7c"
+     },
+     {
+      "constraint": "employment_contracts_documentId_fkey",
+      "rows": 1,
+      "missingKeys": 1,
+      "rowsWithoutTenant": 0,
+      "setDigest": "a46e7e5458f967a79b1100c38eece5d4d9073ed9f3be835984f609464a8ed9c4",
+      "recordSha256": "c1940576b8584e83728e5124b3862aca9572eb81dff6811540dd7817e276994f"
+     },
+     {
+      "constraint": "employment_contracts_employeeId_fkey",
+      "rows": 1,
+      "missingKeys": 1,
+      "rowsWithoutTenant": 0,
+      "setDigest": "6ae94651cb1869ccb33f8d5c543e09a386552855f8ea618c6eb6771f4411f1ff",
+      "recordSha256": "cb790b1fec78df1b61d44ee707ea6c9774bf361c214977139277849a4190b27e"
+     }
+    ],
+    "validated": []
+   },
+   "catalog": {
+    "notValid": [
+     "attendance_records_employeeId_fkey",
+     "candidate_workflow_assignments_candidateId_fkey",
+     "employee_stage_approvals_employeeId_fkey",
+     "employee_workflow_assignments_employeeId_fkey",
+     "employment_contracts_documentId_fkey",
+     "employment_contracts_employeeId_fkey"
+    ],
+    "comments": 6,
+    "audit": 6,
+    "validatedFks": 115
+   },
+   "compare": "IDENTICAL",
+   "rowsCompared": 5355,
+   "orphanRows": {
+    "rows": 167,
+    "bad": 0
+   },
+   "digest": {
+    "changed": {},
+    "missing": {},
+    "added": {}
+   }
+  },
+  {
+   "id": "X-15",
+   "name": "apply again → ALREADY_RECONCILED; plan → ALREADY_RECONCILED with the six exception records intact; nothing changed",
+   "ok": true,
+   "again": "ALREADY_RECONCILED",
+   "replan": "ALREADY_RECONCILED",
+   "records": [
+    {
+     "constraint": "attendance_records_employeeId_fkey",
+     "table": "attendance_records",
+     "ok": true,
+     "problem": null,
+     "recordedRows": 152,
+     "liveRows": 152
+    },
+    {
+     "constraint": "candidate_workflow_assignments_candidateId_fkey",
+     "table": "candidate_workflow_assignments",
+     "ok": true,
+     "problem": null,
+     "recordedRows": 4,
+     "liveRows": 4
+    },
+    {
+     "constraint": "employee_stage_approvals_employeeId_fkey",
+     "table": "employee_stage_approvals",
+     "ok": true,
+     "problem": null,
+     "recordedRows": 6,
+     "liveRows": 6
+    },
+    {
+     "constraint": "employee_workflow_assignments_employeeId_fkey",
+     "table": "employee_workflow_assignments",
+     "ok": true,
+     "problem": null,
+     "recordedRows": 3,
+     "liveRows": 3
+    },
+    {
+     "constraint": "employment_contracts_documentId_fkey",
+     "table": "employment_contracts",
+     "ok": true,
+     "problem": null,
+     "recordedRows": 1,
+     "liveRows": 1
+    },
+    {
+     "constraint": "employment_contracts_employeeId_fkey",
+     "table": "employment_contracts",
+     "ok": true,
+     "problem": null,
+     "recordedRows": 1,
+     "liveRows": 1
+    }
+   ]
+  },
+  {
+   "id": "X-6",
+   "name": "upgrade without --expect-pending-validation, or with 5 or 7 → refused (UNEXPECTED_PENDING_VALIDATION) before any migration is applied",
+   "ok": true,
+   "refusals": [
+    "UNEXPECTED_PENDING_VALIDATION",
+    "UNEXPECTED_PENDING_VALIDATION",
+    "UNEXPECTED_PENDING_VALIDATION"
+   ],
+   "historyRows": 13
+  },
+  {
+   "id": "X-5",
+   "name": "14 release migrations with --expect-pending-validation=6 → all APPLIED_VERIFIED, readiness ready, fullyValidated false, outcome OK_PENDING_VALIDATION; six pending with live = recorded rows",
+   "ok": true,
+   "outcome": "OK_PENDING_VALIDATION",
+   "applied": 14,
+   "fullyValidated": false,
+   "pending": [
+    {
+     "constraint": "attendance_records_employeeId_fkey",
+     "table": "attendance_records",
+     "validated": false,
+     "approval": "F-1",
+     "recordedRows": 152,
+     "liveRows": 152,
+     "recordedMissingParents": 5,
+     "liveMissingParents": 5,
+     "liveRowsWithoutTenant": 150,
+     "setDigest": "a571d444408575baabe83e97452308dd1d94367c9861b2e8f457f7648227df45",
+     "planSha256": "097e34863eecdd3d0947db3285ca09417f2066d8626c6edfdcad9df7a2de6929",
+     "modifiableByCurrentRole": {
+      "constraintAndComment": true,
+      "auditRecord": true
+     }
+    },
+    {
+     "constraint": "candidate_workflow_assignments_candidateId_fkey",
+     "table": "candidate_workflow_assignments",
+     "validated": false,
+     "approval": "F-1",
+     "recordedRows": 4,
+     "liveRows": 4,
+     "recordedMissingParents": 4,
+     "liveMissingParents": 4,
+     "liveRowsWithoutTenant": 2,
+     "setDigest": "5b7ab78ab95eeb502ae0bd83851e927488fa7fb249c4f70dbf5bf81bcf57119a",
+     "planSha256": "097e34863eecdd3d0947db3285ca09417f2066d8626c6edfdcad9df7a2de6929",
+     "modifiableByCurrentRole": {
+      "constraintAndComment": true,
+      "auditRecord": true
+     }
+    },
+    {
+     "constraint": "employee_stage_approvals_employeeId_fkey",
+     "table": "employee_stage_approvals",
+     "validated": false,
+     "approval": "F-1",
+     "recordedRows": 6,
+     "liveRows": 6,
+     "recordedMissingParents": 5,
+     "liveMissingParents": 5,
+     "liveRowsWithoutTenant": 6,
+     "setDigest": "14bba834a9a6da37d5e6af271e88efed99d9a009193ad913fc16b314011e2a86",
+     "planSha256": "097e34863eecdd3d0947db3285ca09417f2066d8626c6edfdcad9df7a2de6929",
+     "modifiableByCurrentRole": {
+      "constraintAndComment": true,
+      "auditRecord": true
+     }
+    },
+    {
+     "constraint": "employee_workflow_assignments_employeeId_fkey",
+     "table": "employee_workflow_assignments",
+     "validated": false,
+     "approval": "F-1",
+     "recordedRows": 3,
+     "liveRows": 3,
+     "recordedMissingParents": 3,
+     "liveMissingParents": 3,
+     "liveRowsWithoutTenant": 1,
+     "setDigest": "825e5f3456f24c5111acc5669a42fc75e5cefae62b1e25893a53a403d8e2b9b1",
+     "planSha256": "097e34863eecdd3d0947db3285ca09417f2066d8626c6edfdcad9df7a2de6929",
+     "modifiableByCurrentRole": {
+      "constraintAndComment": true,
+      "auditRecord": true
+     }
+    },
+    {
+     "constraint": "employment_contracts_documentId_fkey",
+     "table": "employment_contracts",
+     "validated": false,
+     "approval": "F-1",
+     "recordedRows": 1,
+     "liveRows": 1,
+     "recordedMissingParents": 1,
+     "liveMissingParents": 1,
+     "liveRowsWithoutTenant": 0,
+     "setDigest": "a46e7e5458f967a79b1100c38eece5d4d9073ed9f3be835984f609464a8ed9c4",
+     "planSha256": "097e34863eecdd3d0947db3285ca09417f2066d8626c6edfdcad9df7a2de6929",
+     "modifiableByCurrentRole": {
+      "constraintAndComment": true,
+      "auditRecord": true
+     }
+    },
+    {
+     "constraint": "employment_contracts_employeeId_fkey",
+     "table": "employment_contracts",
+     "validated": false,
+     "approval": "F-1",
+     "recordedRows": 1,
+     "liveRows": 1,
+     "recordedMissingParents": 1,
+     "liveMissingParents": 1,
+     "liveRowsWithoutTenant": 0,
+     "setDigest": "6ae94651cb1869ccb33f8d5c543e09a386552855f8ea618c6eb6771f4411f1ff",
+     "planSha256": "097e34863eecdd3d0947db3285ca09417f2066d8626c6edfdcad9df7a2de6929",
+     "modifiableByCurrentRole": {
+      "constraintAndComment": true,
+      "auditRecord": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "X-5b",
+   "name": "after reconciliation + 14 migrations: every pre-existing row of every table (system_settings included) unchanged row by row; the orphan rows unchanged; only missing system_settings keys added",
+   "ok": true,
+   "rowsCompared": 5355,
+   "changed": {},
+   "missing": {},
+   "added": {
+    "system_settings": 12
+   },
+   "orphanRows": {
+    "rows": 167,
+    "bad": 0
+   }
+  },
+  {
+   "id": "X-6b",
+   "name": "verify: no acknowledgement / 5 / 7 → REFUSED (UNEXPECTED_PENDING_VALIDATION); exactly 6 → OK_PENDING_VALIDATION",
+   "ok": true,
+   "verify": [
+    "REFUSED:UNEXPECTED_PENDING_VALIDATION",
+    "REFUSED:UNEXPECTED_PENDING_VALIDATION",
+    "REFUSED:UNEXPECTED_PENDING_VALIDATION",
+    "OK_PENDING_VALIDATION"
+   ]
+  },
+  {
+   "id": "X-14",
+   "name": "start-up readiness: ready, fullyValidated false, exactly one structured warning event (schema.validation-pending, count 6, every constraint validated:false), no row id or key in it",
+   "ok": true,
+   "warn": {
+    "event": "schema.validation-pending",
+    "count": 6,
+    "fullyValidated": false,
+    "constraints": [
+     {
+      "constraint": "attendance_records_employeeId_fkey",
+      "table": "attendance_records",
+      "validated": false,
+      "approval": "F-1",
+      "recordedRows": 152,
+      "liveRows": 152,
+      "modifiableByCurrentRole": {
+       "constraintAndComment": true,
+       "auditRecord": true
+      }
+     },
+     {
+      "constraint": "candidate_workflow_assignments_candidateId_fkey",
+      "table": "candidate_workflow_assignments",
+      "validated": false,
+      "approval": "F-1",
+      "recordedRows": 4,
+      "liveRows": 4,
+      "modifiableByCurrentRole": {
+       "constraintAndComment": true,
+       "auditRecord": true
+      }
+     },
+     {
+      "constraint": "employee_stage_approvals_employeeId_fkey",
+      "table": "employee_stage_approvals",
+      "validated": false,
+      "approval": "F-1",
+      "recordedRows": 6,
+      "liveRows": 6,
+      "modifiableByCurrentRole": {
+       "constraintAndComment": true,
+       "auditRecord": true
+      }
+     },
+     {
+      "constraint": "employee_workflow_assignments_employeeId_fkey",
+      "table": "employee_workflow_assignments",
+      "validated": false,
+      "approval": "F-1",
+      "recordedRows": 3,
+      "liveRows": 3,
+      "modifiableByCurrentRole": {
+       "constraintAndComment": true,
+       "auditRecord": true
+      }
+     },
+     {
+      "constraint": "employment_contracts_documentId_fkey",
+      "table": "employment_contracts",
+      "validated": false,
+      "approval": "F-1",
+      "recordedRows": 1,
+      "liveRows": 1,
+      "modifiableByCurrentRole": {
+       "constraintAndComment": true,
+       "auditRecord": true
+      }
+     },
+     {
+      "constraint": "employment_contracts_employeeId_fkey",
+      "table": "employment_contracts",
+      "validated": false,
+      "approval": "F-1",
+      "recordedRows": 1,
+      "liveRows": 1,
+      "modifiableByCurrentRole": {
+       "constraintAndComment": true,
+       "auditRecord": true
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "X-7",
+   "name": "new orphan: refused by the NOT VALID constraint (23503); inserted in replica mode → readiness NOT ready (CONSTRAINT_EXCEEDED for attendance only, counts but no ids), verify NOT_READY even with the count acknowledged → the server refuses to start",
+   "ok": true,
+   "direct": "23503",
+   "failures": [
+    {
+     "code": "CONSTRAINT_EXCEPTION_EXCEEDED",
+     "object": "attendance_records.attendance_records_employeeId_fkey",
+     "detail": {
+      "unrecordedViolations": 1,
+      "liveViolations": 153,
+      "recordedViolations": 152
+     }
+    }
+   ],
+   "verify": "NOT_READY"
+  },
+  {
+   "id": "X-8",
+   "name": "a recorded orphan row changed → CONSTRAINT_EXCEPTION_EXCEEDED: parent key swapped for another recorded missing id (counts unchanged), tenant stamp added, tenant stamp removed, row identity changed",
+   "ok": true,
+   "keySwap": [
+    "CONSTRAINT_EXCEPTION_EXCEEDED"
+   ],
+   "tenantAdded": [
+    "CONSTRAINT_EXCEPTION_EXCEEDED"
+   ],
+   "tenantRemoved": [
+    "CONSTRAINT_EXCEPTION_EXCEEDED"
+   ],
+   "identity": [
+    "CONSTRAINT_EXCEPTION_EXCEEDED"
+   ]
+  },
+  {
+   "id": "X-9",
+   "name": "one recorded orphan row removed → still ready; that relationship reports 151 live of 152 recorded; six still pending (NOT VALID until validated); verify 6 → OK_PENDING_VALIDATION",
+   "ok": true,
+   "pending": {
+    "constraint": "attendance_records_employeeId_fkey",
+    "table": "attendance_records",
+    "validated": false,
+    "approval": "F-1",
+    "recordedRows": 152,
+    "liveRows": 151,
+    "recordedMissingKeys": 5,
+    "liveMissingKeys": 5,
+    "liveRowsWithoutTenant": 149,
+    "setDigest": "a571d444408575baabe83e97452308dd1d94367c9861b2e8f457f7648227df45",
+    "planSha256": "097e34863eecdd3d0947db3285ca09417f2066d8626c6edfdcad9df7a2de6929",
+    "modifiableByCurrentRole": {
+     "constraintAndComment": true,
+     "auditRecord": true
+    }
+   },
+   "verify": "OK_PENDING_VALIDATION"
+  },
+  {
+   "id": "X-10",
+   "name": "exception-record tampering → not ready: comment altered / not canonical → RECORD_INVALID; comment removed → RECORD_MISSING; audit row altered, deleted or closed, or its run altered → AUDIT_MISMATCH; approval forged in both → RECORD_INVALID; consistent forgery admitting a new row → RECORD_INVALID (above the approved maximum); definition changed → CONSTRAINT_INCOMPATIBLE",
+   "ok": true,
+   "commentAltered": [
+    "CONSTRAINT_EXCEPTION_RECORD_INVALID"
+   ],
+   "commentRemoved": [
+    "CONSTRAINT_EXCEPTION_RECORD_MISSING"
+   ],
+   "commentNotCanonical": [
+    "CONSTRAINT_EXCEPTION_RECORD_INVALID"
+   ],
+   "auditAltered": [
+    "CONSTRAINT_EXCEPTION_AUDIT_MISMATCH"
+   ],
+   "auditDeleted": [
+    "CONSTRAINT_EXCEPTION_AUDIT_MISMATCH"
+   ],
+   "auditClosed": [
+    "CONSTRAINT_EXCEPTION_AUDIT_MISMATCH"
+   ],
+   "runAltered": [
+    "CONSTRAINT_EXCEPTION_AUDIT_MISMATCH"
+   ],
+   "approvalForgedBoth": [
+    "CONSTRAINT_EXCEPTION_RECORD_INVALID"
+   ],
+   "forgedExtraRow": [
+    "CONSTRAINT_EXCEPTION_RECORD_INVALID"
+   ],
+   "definitionChanged": [
+    "CONSTRAINT_INCOMPATIBLE"
+   ]
+  },
+  {
+   "id": "X-10b",
+   "name": "validate-exceptions on a tampered record → refused (EXCEPTION_RECORD_INVALID), nothing validated",
+   "ok": true,
+   "got": "EXCEPTION_RECORD_INVALID"
+  },
+  {
+   "id": "X-10r",
+   "name": "F-8: a restricted application role — readiness ready and reports modifiable {constraintAndComment:false, auditRecord:false}; COMMENT, audit/run UPDATE/INSERT/DELETE, VALIDATE, DROP CONSTRAINT and replica mode all denied (42501); a new orphan refused (23503); without SELECT on the audit table readiness fails closed (AUDIT_UNREADABLE)",
+   "ok": true,
+   "ready": true,
+   "modifiable": [
+    "{\"constraintAndComment\":false,\"auditRecord\":false}"
+   ],
+   "tries": {
+    "comment": "42501",
+    "auditUpdate": "42501",
+    "auditInsert": "42501",
+    "auditDelete": "42501",
+    "runsUpdate": "42501",
+    "validate": "42501",
+    "dropConstraint": "42501",
+    "replicaMode": "42501",
+    "newOrphan": "23503"
+   },
+   "withoutAuditRead": [
+    "CONSTRAINT_EXCEPTION_AUDIT_UNREADABLE"
+   ]
+  },
+  {
+   "id": "X-11",
+   "name": "NOT VALID on a foreign key outside the approved list → CONSTRAINT_NOT_VALIDATED; verify NOT_READY with 6 or 7 acknowledged (no acknowledgement can admit it)",
+   "ok": true,
+   "failures": [
+    {
+     "code": "CONSTRAINT_NOT_VALIDATED",
+     "object": "vehicle_driver_assignments.vehicle_driver_assignments_employeeId_fkey"
+    }
+   ],
+   "verify": [
+    "NOT_READY",
+    "NOT_READY"
+   ]
+  },
+  {
+   "id": "X-12",
+   "name": "backup/restore (custom pg_dump → pg_restore --exit-on-error --single-transaction; custom → --no-owner --no-acl; plain SQL export --no-owner --no-privileges → psql; in-app data-only restore): every row identical row by row, the same NOT VALID constraints, comments, exception audit rows, runs, precision archive and migration history, the same readiness and pending sets, the constraint still refuses a new orphan",
+   "ok": false,
+   "pgDump": "pg_dump (PostgreSQL) 18.3 (Ubuntu 18.3-1.pgdg24.04+1)",
+   "serverMajor": 18,
+   "variants": {
+    "custom→pg_restore (scripts/dr/restore.sh)": {
+     "restoreExit": 1,
+     "error": "pg_restore: error: input file is too short (read 0, expected 5)\n",
+     "same": {
+      "state": false,
+      "readiness": false,
+      "rows": false,
+      "fingerprint": false,
+      "enforcing": false
+     },
+     "rowsCompared": 0,
+     "ready": false,
+     "pending": 0,
+     "ok": false
+    },
+    "custom→pg_restore --no-owner --no-acl (restore.sh --no-owner; in-app FULL into an empty database)": {
+     "restoreExit": 1,
+     "error": "pg_restore: error: input file is too short (read 0, expected 5)\n",
+     "same": {
+      "state": false,
+      "readiness": false,
+      "rows": false,
+      "fingerprint": false,
+      "enforcing": false
+     },
+     "rowsCompared": 0,
+     "ready": false,
+     "pending": 0,
+     "ok": false
+    },
+    "in-app Full Restore over the live database (pg_restore --clean --if-exists --no-owner --no-acl)": {
+     "restoreExit": 1,
+     "same": {
+      "state": true,
+      "readiness": true,
+      "rows": true,
+      "fingerprint": true,
+      "enforcing": true
+     },
+     "rowsCompared": 5367,
+     "notValid": 6,
+     "exceptionComments": 6,
+     "auditRows": 6,
+     "ready": true,
+     "pending": 6,
+     "ok": true
+    },
+    "NEGATIVE CONTROL: former Clean Data Restore (public tables only)": {
+     "restoreExit": 1,
+     "same": {
+      "state": false,
+      "readiness": false,
+      "rows": false,
+      "fingerprint": false,
+      "enforcing": false
+     },
+     "rowsCompared": 5367,
+     "notValid": 6,
+     "exceptionComments": 6,
+     "auditRows": 6,
+     "ready": false,
+     "pending": 0,
+     "negativeControlDetected": true,
+     "archiveRows": 96,
+     "sourceArchiveRows": 96,
+     "ok": true
+    },
+    "plain SQL export (direct ZIP database.sql)→psql": {
+     "restoreExit": 2,
+     "error": "Password for user postgres: \npsql: error: connection to server at \"127.0.0.1\", port 37067 failed: fe_sendauth: no password supplied\n",
+     "same": {
+      "state": false,
+      "readiness": false,
+      "rows": false,
+      "fingerprint": false,
+      "enforcing": false
+     },
+     "rowsCompared": 0,
+     "ready": false,
+     "pending": 0,
+     "ok": false
+    },
+    "in-app Clean Data Restore (BackupService.truncateAllTables: public + tempworks_reconciliation, then pg_restore --data-only --disable-triggers --no-owner --no-acl)": {
+     "restoreExit": 1,
+     "same": {
+      "state": false,
+      "readiness": false,
+      "rows": false,
+      "fingerprint": false,
+      "enforcing": false
+     },
+     "rowsCompared": 5367,
+     "notValid": 6,
+     "exceptionComments": 6,
+     "auditRows": 0,
+     "ready": false,
+     "pending": 0,
+     "ok": false
+    }
+   },
+   "dumps": {
+    "custom": "Password: \npg_dump: error: connection to server at \"127.0.0.1\", port 37067 failed: fe_sendauth: no password supplied\n",
+    "plain": "pg_dump: error: connection to server at \"127.0.0.1\", port 37067 failed: fe_sendauth: no password supplied\n"
+   }
+  },
+  {
+   "id": "X-13",
+   "name": "validate-exceptions: with rows left every constraint stays PENDING even when approved (NO_CHANGE); unknown name refused; after the synthetic resolution of one set → READY_TO_VALIDATE, then with approval VALIDATED (constraint validated, comment removed, audit row closed); verify 6 refused, 5 → OK_PENDING_VALIDATION",
+   "ok": true,
+   "ve0": "NO_CHANGE",
+   "ve1": [
+    {
+     "constraint": "attendance_records_employeeId_fkey",
+     "outcome": "PENDING",
+     "remainingRows": 152,
+     "recordedRows": 152
+    },
+    {
+     "constraint": "candidate_workflow_assignments_candidateId_fkey",
+     "outcome": "PENDING",
+     "remainingRows": 4,
+     "recordedRows": 4
+    },
+    {
+     "constraint": "employee_stage_approvals_employeeId_fkey",
+     "outcome": "PENDING",
+     "remainingRows": 6,
+     "recordedRows": 6
+    },
+    {
+     "constraint": "employee_workflow_assignments_employeeId_fkey",
+     "outcome": "PENDING",
+     "remainingRows": 3,
+     "recordedRows": 3
+    },
+    {
+     "constraint": "employment_contracts_documentId_fkey",
+     "outcome": "READY_TO_VALIDATE",
+     "note": "no violation left; pass --approve-validation=employment_contracts_documentId_fkey"
+    },
+    {
+     "constraint": "employment_contracts_employeeId_fkey",
+     "outcome": "PENDING",
+     "remainingRows": 1,
+     "recordedRows": 1
+    }
+   ],
+   "ve2": [
+    {
+     "constraint": "employment_contracts_documentId_fkey",
+     "outcome": "VALIDATED"
+    }
+   ],
+   "state": {
+    "notValid": [
+     "attendance_records_employeeId_fkey",
+     "candidate_workflow_assignments_candidateId_fkey",
+     "employee_stage_approvals_employeeId_fkey",
+     "employee_workflow_assignments_employeeId_fkey",
+     "employment_contracts_employeeId_fkey"
+    ],
+    "comment": null,
+    "audit": [
+     {
+      "closed": true,
+      "o": "VALIDATED"
+     }
+    ]
+   },
+   "verify": [
+    "REFUSED",
+    "OK_PENDING_VALIDATION"
+   ]
+  },
+  {
+   "id": "X-13b",
+   "name": "after every set is resolved (synthetic) and validated: 0 NOT VALID, no exception comment, no open audit row; readiness fullyValidated; verify without a count → plain OK; with a count → refused",
+   "ok": true,
+   "left": {
+    "notValid": 0,
+    "comments": 0,
+    "open": 0
+   },
+   "verify": [
+    "OK",
+    "REFUSED"
+   ]
+  }
+ ],
+ "notes": {
+  "unreconciledStatus": {
+   "verifyRefusal": "PREFLIGHT_BLOCKED",
+   "firstBlocked": "saas_p7a_1_startup_schema_consolidation",
+   "blockers": 29,
+   "readinessFailures": 249
+  },
+  "seed": {
+   "failures": [],
+   "rows": 259,
+   "tablesSeeded": 87,
+   "tables": 87,
+   "infinity": 1
+  },
+  "productionDistribution": {
+   "total": 4919,
+   "nulls": 4911,
+   "nonNull": 8
+  },
+  "plan": {
+   "outcome": "PLANNED",
+   "planSha256": "7a93dd825425939f3fe454c0fe5a6f0681f67815a57534a857dcbba1511defd5",
+   "precision": {
+    "R1-004": 3,
+    "R1-005": 3,
+    "R1-008": 3,
+    "R1-009": 3,
+    "R1-010": 3,
+    "R1-011": 3,
+    "R1-017": 3,
+    "R1-018": 2,
+    "R1-020": 3,
+    "R1-021": 3,
+    "R1-022": 3,
+    "R1-023": 3,
+    "R1-024": 3,
+    "R1-025": 3,
+    "R1-026": 3,
+    "R1-027": 3,
+    "R1-032": 3,
+    "R1-033": 3,
+    "R1-034": 3,
+    "R1-035": 3,
+    "R1-054": 3,
+    "R1-059": 3,
+    "R1-060": 3,
+    "R1-061": 3,
+    "R1-062": 3,
+    "R1-063": 3,
+    "R1-064": 3,
+    "R1-065": 3,
+    "R1-066": 3
+   },
+   "blockers": []
+  },
+  "interruptionStatusRows": {
+   "nulls": 4911,
+   "total": 4919,
+   "labels": {
+    "OFF": 1,
+    "PRESENT": 6,
+    "ON_LEAVE": 1
+   }
+  },
+  "compareReconcile": {
+   "outcome": "IDENTICAL",
+   "precision": [
+    {
+     "table": "agency_permission_overrides",
+     "column": "createdAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "agency_permission_overrides",
+     "column": "updatedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "applicants",
+     "column": "approvedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "application_drafts",
+     "column": "createdAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "application_drafts",
+     "column": "updatedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "attendance_locked_periods",
+     "column": "lockedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "candidate_workflow_assignments",
+     "column": "assignedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "candidate_workflow_assignments",
+     "column": "completedAt",
+     "subMillisecondBefore": 2,
+     "archived": 2,
+     "ok": true
+    },
+    {
+     "table": "employee_agency_access",
+     "column": "grantedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "employee_work_history",
+     "column": "createdAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "employee_work_history",
+     "column": "deletedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "employee_work_history",
+     "column": "updatedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "employee_work_history_attachments",
+     "column": "createdAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "employee_work_history_attachments",
+     "column": "deletedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "employee_workflow_assignments",
+     "column": "assignedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "employee_workflow_assignments",
+     "column": "completedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "finance_transaction_types",
+     "column": "createdAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "finance_transaction_types",
+     "column": "updatedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "financial_record_deductions",
+     "column": "createdAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "financial_record_deductions",
+     "column": "deductionDate",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "users",
+     "column": "approvedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "work_history_event_types",
+     "column": "createdAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "work_history_event_types",
+     "column": "updatedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "workflow_access_users",
+     "column": "grantedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "workflow_stages",
+     "column": "createdAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "workflow_stages",
+     "column": "updatedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "workflows",
+     "column": "createdAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "workflows",
+     "column": "deletedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    },
+    {
+     "table": "workflows",
+     "column": "updatedAt",
+     "subMillisecondBefore": 3,
+     "archived": 3,
+     "ok": true
+    }
+   ]
+  },
+  "compareAfterUpgrade": [
+   {
+    "table": "system_settings",
+    "code": "ROW_COUNT",
+    "before": 10,
+    "after": 22,
+    "allowed": false
+   },
+   {
+    "table": "system_settings",
+    "code": "ROW_HASH",
+    "allowed": false
+   },
+   {
+    "table": "system_settings",
+    "column": "category",
+    "code": "COLUMN_VALUES",
+    "beforeType": "text",
+    "afterType": "text",
+    "allowed": false
+   },
+   {
+    "table": "system_settings",
+    "column": "description",
+    "code": "COLUMN_VALUES",
+    "beforeType": "text",
+    "afterType": "text",
+    "allowed": false
+   },
+   {
+    "table": "system_settings",
+    "column": "id",
+    "code": "COLUMN_VALUES",
+    "beforeType": "text",
+    "afterType": "text",
+    "allowed": false
+   },
+   {
+    "table": "system_settings",
+    "column": "isPublic",
+    "code": "COLUMN_VALUES",
+    "beforeType": "boolean",
+    "afterType": "boolean",
+    "allowed": false
+   },
+   {
+    "table": "system_settings",
+    "column": "key",
+    "code": "COLUMN_VALUES",
+    "beforeType": "text",
+    "afterType": "text",
+    "allowed": false
+   },
+   {
+    "table": "system_settings",
+    "column": "updatedAt",
+    "code": "COLUMN_VALUES",
+    "beforeType": "timestamp(3) without time zone",
+    "afterType": "timestamp(3) without time zone",
+    "allowed": false
+   },
+   {
+    "table": "system_settings",
+    "column": "updatedAt",
+    "code": "EXACT_TIMESTAMPS_CHANGED_WITHOUT_ARCHIVE",
+    "subMillisecondBefore": 0,
+    "archived": 0,
+    "allowed": false
+   },
+   {
+    "table": "system_settings",
+    "column": "updatedById",
+    "code": "COLUMN_VALUES",
+    "beforeType": "text",
+    "afterType": "text",
+    "allowed": false
+   },
+   {
+    "table": "system_settings",
+    "column": "value",
+    "code": "COLUMN_VALUES",
+    "beforeType": "text",
+    "afterType": "text",
+    "allowed": false
+   }
+  ],
+  "rowsChecks": {
+   "Q-1 empty table": [
+    {
+     "check": "R1-001/rows/attendance_records.interruptionStatus",
+     "ok": true,
+     "got": {
+      "nulls": 0,
+      "total": 0,
+      "labels": {}
+     }
+    },
+    {
+     "check": "R1-001/rows/attendance_records.status",
+     "ok": true,
+     "got": {
+      "nulls": 0,
+      "total": 0,
+      "labels": {}
+     }
+    },
+    {
+     "check": "R1-002/rows/candidate_stage_progress.status",
+     "ok": true,
+     "got": {
+      "nulls": 0,
+      "total": 0,
+      "labels": {}
+     }
+    }
+   ],
+   "Q-2 all values NULL": [
+    {
+     "check": "R1-001/rows/attendance_records.interruptionStatus",
+     "ok": true,
+     "got": {
+      "nulls": 5,
+      "total": 5,
+      "labels": {}
+     }
+    },
+    {
+     "check": "R1-001/rows/attendance_records.status",
+     "ok": true,
+     "got": {
+      "nulls": 5,
+      "total": 5,
+      "labels": {}
+     }
+    },
+    {
+     "check": "R1-002/rows/candidate_stage_progress.status",
+     "ok": true,
+     "got": {
+      "nulls": 5,
+      "total": 5,
+      "labels": {}
+     }
+    }
+   ],
+   "Q-3 mixed NULL and non-NULL": [
+    {
+     "check": "R1-001/rows/attendance_records.interruptionStatus",
+     "ok": true,
+     "got": {
+      "nulls": 3,
+      "total": 6,
+      "labels": {
+       "ABSENT": 1,
+       "PRESENT": 2
+      }
+     }
+    },
+    {
+     "check": "R1-001/rows/attendance_records.status",
+     "ok": true,
+     "got": {
+      "nulls": 3,
+      "total": 6,
+      "labels": {
+       "ABSENT": 1,
+       "PRESENT": 2
+      }
+     }
+    },
+    {
+     "check": "R1-002/rows/candidate_stage_progress.status",
+     "ok": true,
+     "got": {
+      "nulls": 3,
+      "total": 6,
+      "labels": {
+       "ACTIVE": 2,
+       "COMPLETED": 1
+      }
+     }
+    }
+   ],
+   "Q-4 all values non-NULL": [
+    {
+     "check": "R1-001/rows/attendance_records.interruptionStatus",
+     "ok": true,
+     "got": {
+      "nulls": 0,
+      "total": 3,
+      "labels": {
+       "ABSENT": 1,
+       "PRESENT": 2
+      }
+     }
+    },
+    {
+     "check": "R1-001/rows/attendance_records.status",
+     "ok": true,
+     "got": {
+      "nulls": 0,
+      "total": 3,
+      "labels": {
+       "ABSENT": 1,
+       "PRESENT": 2
+      }
+     }
+    },
+    {
+     "check": "R1-002/rows/candidate_stage_progress.status",
+     "ok": true,
+     "got": {
+      "nulls": 0,
+      "total": 3,
+      "labels": {
+       "ACTIVE": 2,
+       "COMPLETED": 1
+      }
+     }
+    }
+   ],
+   "Q-5 confirmed production distribution (4,911 NULL + 8 non-NULL)": [
+    {
+     "check": "R1-001/rows/attendance_records.interruptionStatus",
+     "ok": true,
+     "got": {
+      "nulls": 4911,
+      "total": 4919,
+      "labels": {
+       "ABSENT": 3,
+       "PRESENT": 5
+      }
+     }
+    },
+    {
+     "check": "R1-001/rows/attendance_records.status",
+     "ok": true,
+     "got": {
+      "nulls": 4911,
+      "total": 4919,
+      "labels": {
+       "ABSENT": 3,
+       "PRESENT": 5
+      }
+     }
+    },
+    {
+     "check": "R1-002/rows/candidate_stage_progress.status",
+     "ok": true,
+     "got": {
+      "nulls": 4911,
+      "total": 4919,
+      "labels": {
+       "ACTIVE": 5,
+       "COMPLETED": 3
+      }
+     }
+    }
+   ]
+  },
+  "allNullable": {
+   "columns": 547,
+   "nulled": 547,
+   "refusedByConstraints": 0,
+   "outcome": "BLOCKED",
+   "blockers": [
+    "R1-067/nulls/workshops.status"
+   ],
+   "rows": {
+    "R1-001/rows/attendance_records.interruptionStatus": {
+     "nulls": 4919,
+     "total": 4919,
+     "labels": {}
+    },
+    "R1-001/rows/attendance_records.status": {
+     "nulls": 0,
+     "total": 4919,
+     "labels": {
+      "OFF": 1,
+      "PRESENT": 4917,
+      "ON_LEAVE": 1
+     }
+    },
+    "R1-002/rows/candidate_stage_progress.status": {
+     "nulls": 0,
+     "total": 3,
+     "labels": {
+      "ACTIVE": 1,
+      "BLOCKED": 1,
+      "COMPLETED": 1
+     }
+    }
+   }
+  },
+  "orphanExceptions": {
+   "injected": {
+    "attendance_records_employeeId_fkey": 152,
+    "candidate_workflow_assignments_candidateId_fkey": 4,
+    "employee_stage_approvals_employeeId_fkey": 6,
+    "employee_workflow_assignments_employeeId_fkey": 3,
+    "employment_contracts_documentId_fkey": 1,
+    "employment_contracts_employeeId_fkey": 1
+   },
+   "plan": {
+    "outcome": "PLANNED",
+    "planSha256": "881463e7d1a4599a179f05c8580274479ad3e6e5ac044b493d350fad28463a50",
+    "blockers": [],
+    "exceptions": [
+     {
+      "constraint": "attendance_records_employeeId_fkey",
+      "rows": 152,
+      "missingKeys": 5,
+      "rowsWithoutTenant": 150,
+      "action": "ADD NOT VALID + exception record (pending validation)"
+     },
+     {
+      "constraint": "candidate_workflow_assignments_candidateId_fkey",
+      "rows": 4,
+      "missingKeys": 4,
+      "rowsWithoutTenant": 2,
+      "action": "ADD NOT VALID + exception record (pending validation)"
+     },
+     {
+      "constraint": "employee_stage_approvals_employeeId_fkey",
+      "rows": 6,
+      "missingKeys": 5,
+      "rowsWithoutTenant": 6,
+      "action": "ADD NOT VALID + exception record (pending validation)"
+     },
+     {
+      "constraint": "employee_workflow_assignments_employeeId_fkey",
+      "rows": 3,
+      "missingKeys": 3,
+      "rowsWithoutTenant": 1,
+      "action": "ADD NOT VALID + exception record (pending validation)"
+     },
+     {
+      "constraint": "employment_contracts_documentId_fkey",
+      "rows": 1,
+      "missingKeys": 1,
+      "rowsWithoutTenant": 0,
+      "action": "ADD NOT VALID + exception record (pending validation)"
+     },
+     {
+      "constraint": "employment_contracts_employeeId_fkey",
+      "rows": 1,
+      "missingKeys": 1,
+      "rowsWithoutTenant": 0,
+      "action": "ADD NOT VALID + exception record (pending validation)"
+     }
+    ]
+   },
+   "apply": {
+    "outcome": "RECONCILED",
+    "exceptions": {
+     "step": "EXCEPTIONS",
+     "at": "2026-12-16T11:50:11.933Z",
+     "ok": true,
+     "notValid": [
+      {
+       "constraint": "attendance_records_employeeId_fkey",
+       "rows": 152,
+       "missingKeys": 5,
+       "rowsWithoutTenant": 150,
+       "setDigest": "a571d444408575baabe83e97452308dd1d94367c9861b2e8f457f7648227df45",
+       "recordSha256": "b81e1393ecb639b0f3092b3530a096d2939b8d84f9a25c733d52a74340e1ee86"
+      },
+      {
+       "constraint": "candidate_workflow_assignments_candidateId_fkey",
+       "rows": 4,
+       "missingKeys": 4,
+       "rowsWithoutTenant": 2,
+       "setDigest": "5b7ab78ab95eeb502ae0bd83851e927488fa7fb249c4f70dbf5bf81bcf57119a",
+       "recordSha256": "59cf83d4c0474ffa7a8d00b306eca67b99cbb54ccac2fb278bf3b67cea6292ea"
+      },
+      {
+       "constraint": "employee_stage_approvals_employeeId_fkey",
+       "rows": 6,
+       "missingKeys": 5,
+       "rowsWithoutTenant": 6,
+       "setDigest": "14bba834a9a6da37d5e6af271e88efed99d9a009193ad913fc16b314011e2a86",
+       "recordSha256": "9513df70a46be887b3c5d93de43d1bc9b6bfb88cb6e07015468eb57fbca398bc"
+      },
+      {
+       "constraint": "employee_workflow_assignments_employeeId_fkey",
+       "rows": 3,
+       "missingKeys": 3,
+       "rowsWithoutTenant": 1,
+       "setDigest": "825e5f3456f24c5111acc5669a42fc75e5cefae62b1e25893a53a403d8e2b9b1",
+       "recordSha256": "4cfb2ee7541671a478169834461125eaeef210913b35b8e26c5a0622375f1d7c"
+      },
+      {
+       "constraint": "employment_contracts_documentId_fkey",
+       "rows": 1,
+       "missingKeys": 1,
+       "rowsWithoutTenant": 0,
+       "setDigest": "a46e7e5458f967a79b1100c38eece5d4d9073ed9f3be835984f609464a8ed9c4",
+       "recordSha256": "c1940576b8584e83728e5124b3862aca9572eb81dff6811540dd7817e276994f"
+      },
+      {
+       "constraint": "employment_contracts_employeeId_fkey",
+       "rows": 1,
+       "missingKeys": 1,
+       "rowsWithoutTenant": 0,
+       "setDigest": "6ae94651cb1869ccb33f8d5c543e09a386552855f8ea618c6eb6771f4411f1ff",
+       "recordSha256": "cb790b1fec78df1b61d44ee707ea6c9774bf361c214977139277849a4190b27e"
+      }
+     ],
+     "validated": []
+    },
+    "catalog": {
+     "notValid": [
+      "attendance_records_employeeId_fkey",
+      "candidate_workflow_assignments_candidateId_fkey",
+      "employee_stage_approvals_employeeId_fkey",
+      "employee_workflow_assignments_employeeId_fkey",
+      "employment_contracts_documentId_fkey",
+      "employment_contracts_employeeId_fkey"
+     ],
+     "comments": 6,
+     "audit": 6,
+     "validatedFks": 115
+    },
+    "compare": "IDENTICAL",
+    "rowsCompared": 5355,
+    "orphanRows": {
+     "rows": 167,
+     "bad": 0
+    }
+   },
+   "upgrade": {
+    "outcome": "OK_PENDING_VALIDATION",
+    "applied": 14,
+    "fullyValidated": false,
+    "pending": [
+     {
+      "constraint": "attendance_records_employeeId_fkey",
+      "table": "attendance_records",
+      "validated": false,
+      "approval": "F-1",
+      "recordedRows": 152,
+      "liveRows": 152,
+      "recordedMissingParents": 5,
+      "liveMissingParents": 5,
+      "liveRowsWithoutTenant": 150,
+      "setDigest": "a571d444408575baabe83e97452308dd1d94367c9861b2e8f457f7648227df45",
+      "planSha256": "097e34863eecdd3d0947db3285ca09417f2066d8626c6edfdcad9df7a2de6929",
+      "modifiableByCurrentRole": {
+       "constraintAndComment": true,
+       "auditRecord": true
+      }
+     },
+     {
+      "constraint": "candidate_workflow_assignments_candidateId_fkey",
+      "table": "candidate_workflow_assignments",
+      "validated": false,
+      "approval": "F-1",
+      "recordedRows": 4,
+      "liveRows": 4,
+      "recordedMissingParents": 4,
+      "liveMissingParents": 4,
+      "liveRowsWithoutTenant": 2,
+      "setDigest": "5b7ab78ab95eeb502ae0bd83851e927488fa7fb249c4f70dbf5bf81bcf57119a",
+      "planSha256": "097e34863eecdd3d0947db3285ca09417f2066d8626c6edfdcad9df7a2de6929",
+      "modifiableByCurrentRole": {
+       "constraintAndComment": true,
+       "auditRecord": true
+      }
+     },
+     {
+      "constraint": "employee_stage_approvals_employeeId_fkey",
+      "table": "employee_stage_approvals",
+      "validated": false,
+      "approval": "F-1",
+      "recordedRows": 6,
+      "liveRows": 6,
+      "recordedMissingParents": 5,
+      "liveMissingParents": 5,
+      "liveRowsWithoutTenant": 6,
+      "setDigest": "14bba834a9a6da37d5e6af271e88efed99d9a009193ad913fc16b314011e2a86",
+      "planSha256": "097e34863eecdd3d0947db3285ca09417f2066d8626c6edfdcad9df7a2de6929",
+      "modifiableByCurrentRole": {
+       "constraintAndComment": true,
+       "auditRecord": true
+      }
+     },
+     {
+      "constraint": "employee_workflow_assignments_employeeId_fkey",
+      "table": "employee_workflow_assignments",
+      "validated": false,
+      "approval": "F-1",
+      "recordedRows": 3,
+      "liveRows": 3,
+      "recordedMissingParents": 3,
+      "liveMissingParents": 3,
+      "liveRowsWithoutTenant": 1,
+      "setDigest": "825e5f3456f24c5111acc5669a42fc75e5cefae62b1e25893a53a403d8e2b9b1",
+      "planSha256": "097e34863eecdd3d0947db3285ca09417f2066d8626c6edfdcad9df7a2de6929",
+      "modifiableByCurrentRole": {
+       "constraintAndComment": true,
+       "auditRecord": true
+      }
+     },
+     {
+      "constraint": "employment_contracts_documentId_fkey",
+      "table": "employment_contracts",
+      "validated": false,
+      "approval": "F-1",
+      "recordedRows": 1,
+      "liveRows": 1,
+      "recordedMissingParents": 1,
+      "liveMissingParents": 1,
+      "liveRowsWithoutTenant": 0,
+      "setDigest": "a46e7e5458f967a79b1100c38eece5d4d9073ed9f3be835984f609464a8ed9c4",
+      "planSha256": "097e34863eecdd3d0947db3285ca09417f2066d8626c6edfdcad9df7a2de6929",
+      "modifiableByCurrentRole": {
+       "constraintAndComment": true,
+       "auditRecord": true
+      }
+     },
+     {
+      "constraint": "employment_contracts_employeeId_fkey",
+      "table": "employment_contracts",
+      "validated": false,
+      "approval": "F-1",
+      "recordedRows": 1,
+      "liveRows": 1,
+      "recordedMissingParents": 1,
+      "liveMissingParents": 1,
+      "liveRowsWithoutTenant": 0,
+      "setDigest": "6ae94651cb1869ccb33f8d5c543e09a386552855f8ea618c6eb6771f4411f1ff",
+      "planSha256": "097e34863eecdd3d0947db3285ca09417f2066d8626c6edfdcad9df7a2de6929",
+      "modifiableByCurrentRole": {
+       "constraintAndComment": true,
+       "auditRecord": true
+      }
+     }
+    ]
+   },
+   "afterMigrations": {
+    "rowsCompared": 5355,
+    "changed": {},
+    "missing": {},
+    "added": {
+     "system_settings": 12
+    },
+    "orphanRows": {
+     "rows": 167,
+     "bad": 0
+    }
+   },
+   "tamper": {
+    "commentAltered": [
+     "CONSTRAINT_EXCEPTION_RECORD_INVALID"
+    ],
+    "commentRemoved": [
+     "CONSTRAINT_EXCEPTION_RECORD_MISSING"
+    ],
+    "commentNotCanonical": [
+     "CONSTRAINT_EXCEPTION_RECORD_INVALID"
+    ],
+    "auditAltered": [
+     "CONSTRAINT_EXCEPTION_AUDIT_MISMATCH"
+    ],
+    "auditDeleted": [
+     "CONSTRAINT_EXCEPTION_AUDIT_MISMATCH"
+    ],
+    "auditClosed": [
+     "CONSTRAINT_EXCEPTION_AUDIT_MISMATCH"
+    ],
+    "runAltered": [
+     "CONSTRAINT_EXCEPTION_AUDIT_MISMATCH"
+    ],
+    "approvalForgedBoth": [
+     "CONSTRAINT_EXCEPTION_RECORD_INVALID"
+    ],
+    "forgedExtraRow": [
+     "CONSTRAINT_EXCEPTION_RECORD_INVALID"
+    ],
+    "definitionChanged": [
+     "CONSTRAINT_INCOMPATIBLE"
+    ]
+   },
+   "restrictedRole": {
+    "ready": true,
+    "modifiable": [
+     "{\"constraintAndComment\":false,\"auditRecord\":false}"
+    ],
+    "tries": {
+     "comment": "42501",
+     "auditUpdate": "42501",
+     "auditInsert": "42501",
+     "auditDelete": "42501",
+     "runsUpdate": "42501",
+     "validate": "42501",
+     "dropConstraint": "42501",
+     "replicaMode": "42501",
+     "newOrphan": "23503"
+    },
+    "withoutAuditRead": [
+     "CONSTRAINT_EXCEPTION_AUDIT_UNREADABLE"
+    ]
+   },
+   "backupRestore": {
+    "pgDump": "pg_dump (PostgreSQL) 18.3 (Ubuntu 18.3-1.pgdg24.04+1)",
+    "serverMajor": 18,
+    "variants": {
+     "custom→pg_restore (scripts/dr/restore.sh)": {
+      "restoreExit": 1,
+      "error": "pg_restore: error: input file is too short (read 0, expected 5)\n",
+      "same": {
+       "state": false,
+       "readiness": false,
+       "rows": false,
+       "fingerprint": false,
+       "enforcing": false
+      },
+      "rowsCompared": 0,
+      "ready": false,
+      "pending": 0,
+      "ok": false
+     },
+     "custom→pg_restore --no-owner --no-acl (restore.sh --no-owner; in-app FULL into an empty database)": {
+      "restoreExit": 1,
+      "error": "pg_restore: error: input file is too short (read 0, expected 5)\n",
+      "same": {
+       "state": false,
+       "readiness": false,
+       "rows": false,
+       "fingerprint": false,
+       "enforcing": false
+      },
+      "rowsCompared": 0,
+      "ready": false,
+      "pending": 0,
+      "ok": false
+     },
+     "in-app Full Restore over the live database (pg_restore --clean --if-exists --no-owner --no-acl)": {
+      "restoreExit": 1,
+      "same": {
+       "state": true,
+       "readiness": true,
+       "rows": true,
+       "fingerprint": true,
+       "enforcing": true
+      },
+      "rowsCompared": 5367,
+      "notValid": 6,
+      "exceptionComments": 6,
+      "auditRows": 6,
+      "ready": true,
+      "pending": 6,
+      "ok": true
+     },
+     "NEGATIVE CONTROL: former Clean Data Restore (public tables only)": {
+      "restoreExit": 1,
+      "same": {
+       "state": false,
+       "readiness": false,
+       "rows": false,
+       "fingerprint": false,
+       "enforcing": false
+      },
+      "rowsCompared": 5367,
+      "notValid": 6,
+      "exceptionComments": 6,
+      "auditRows": 6,
+      "ready": false,
+      "pending": 0,
+      "negativeControlDetected": true,
+      "archiveRows": 96,
+      "sourceArchiveRows": 96,
+      "ok": true
+     },
+     "plain SQL export (direct ZIP database.sql)→psql": {
+      "restoreExit": 2,
+      "error": "Password for user postgres: \npsql: error: connection to server at \"127.0.0.1\", port 37067 failed: fe_sendauth: no password supplied\n",
+      "same": {
+       "state": false,
+       "readiness": false,
+       "rows": false,
+       "fingerprint": false,
+       "enforcing": false
+      },
+      "rowsCompared": 0,
+      "ready": false,
+      "pending": 0,
+      "ok": false
+     },
+     "in-app Clean Data Restore (BackupService.truncateAllTables: public + tempworks_reconciliation, then pg_restore --data-only --disable-triggers --no-owner --no-acl)": {
+      "restoreExit": 1,
+      "same": {
+       "state": false,
+       "readiness": false,
+       "rows": false,
+       "fingerprint": false,
+       "enforcing": false
+      },
+      "rowsCompared": 5367,
+      "notValid": 6,
+      "exceptionComments": 6,
+      "auditRows": 0,
+      "ready": false,
+      "pending": 0,
+      "ok": false
+     }
+    },
+    "ok": false,
+    "dumps": {
+     "custom": "Password: \npg_dump: error: connection to server at \"127.0.0.1\", port 37067 failed: fe_sendauth: no password supplied\n",
+     "plain": "pg_dump: error: connection to server at \"127.0.0.1\", port 37067 failed: fe_sendauth: no password supplied\n"
+    }
+   }
+  }
+ },
+ "finishedAt": "2026-12-16T11:50:46.185Z",
+ "summary": {
+  "pass": 69,
+  "fail": 1
+ }
+}

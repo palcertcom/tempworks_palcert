@@ -1,0 +1,13 @@
+✓ algorithm: dedupe (TR/DE/SK), 00-prefix, E.164, join without duplication
+✓ AddApplicant.tsx: builds phone via joinPhone
+✓ EditApplicant.tsx: builds phone via joinPhone
+✓ EditCandidate.tsx: builds phone via joinPhone
+✓ PublicEmployeeApplication.tsx: builds phone via joinPhone
+✓ locale en: employee phone placeholders are national-only
+✓ locale ar: employee phone placeholders are national-only
+✓ locale de: employee phone placeholders are national-only
+✓ locale ru: employee phone placeholders are national-only
+✓ locale sk: employee phone placeholders are national-only
+✓ locale tr: employee phone placeholders are national-only
+
+All phone checks passed.

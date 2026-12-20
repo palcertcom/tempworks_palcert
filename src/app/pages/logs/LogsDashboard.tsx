@@ -19,6 +19,7 @@ import { TenantFilterSelect } from '../../components/ui/tenant-filter-select';
 import { useAuthContext } from '../../contexts/AuthContext';
 import { formatDateTime } from '../../../i18n/formatters';
 import { DateInput } from '../../components/ui/date-input';
+import { hasPlatformLevel } from '../../utils/platformAuthority';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 function getActionBadge(action: string) {
@@ -126,7 +127,8 @@ type SortOrder = 'asc' | 'desc';
 export function LogsDashboard() {
   const { t } = useTranslation('pages');
   const { user: currentUser } = useAuthContext();
-  const isAdmin = currentUser?.role === 'System Admin';
+  // Phase 1.2 (BD-01): clearing logs spans every tenant — PlatformAdmin SUPER only.
+  const isAdmin = hasPlatformLevel(currentUser, 'SUPER');
   // SPIKE-010 Phase F2/F3 — SUPER USER per-list tenant override.
   const tenantVersion = useTenantSyncVersion();
   const tenant = useSuperUserTenantFilter();

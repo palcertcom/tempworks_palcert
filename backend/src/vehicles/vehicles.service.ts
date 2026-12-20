@@ -1,10 +1,13 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../common/storage/storage.service';
+import { fileNotFound, readConfidentialFile } from '../common/storage/confidential-file';
+import { mimeFromName } from '../common/storage/file-response';
 import { decodeUploadFilename } from '../common/storage/multer.config';
 import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
 import { getPilotScope, PilotScope } from '../saas/prisma/tenant-pilot-scope';
 import { buildSuperUserTenantWhereDirect, assertRequestedTenantExists } from '../saas/prisma/super-user-tenant-filter';
+import { hasPlatformAuthority } from '../auth/tenant-authority';
 import { tServer, ServerLocale } from '../common/i18n/server-translate';
 import { formatDisplayDateTime } from '../common/i18n/date-format';
 import * as ExcelJS from 'exceljs';
@@ -101,13 +104,32 @@ export class VehiclesService {
    * @tenant-reviewed: phase319-fleet-tenant-scope
    */
   private callerTenantWhere(caller: any): Record<string, any> {
+    // Internal / scheduled callers (no HTTP principal) are unchanged; every
+    // controller route passes its principal (Phase 2 Package E, REV-047).
     if (!caller) return {};
     // Phase 2 (#5) — every caller (including SUPER admins) follows the
     // currently-selected tenant on reads. Records with tenantId=NULL
     // become invisible by design; backfill them via the audit scripts.
-    const t = caller.tenantId;
-    if (!t) return {};
-    return { tenantId: t };
+    const t = (caller.tenantId ?? '').toString().trim();
+    if (t) return { tenantId: t };
+    // Phase 2 Package E (REV-047): without a selected tenant only a platform
+    // principal keeps the cross-tenant view; any other session matches no
+    // row (never an empty predicate).
+    if (hasPlatformAuthority(caller)) return {};
+    return { tenantId: { in: [] } };
+  }
+
+  /**
+   * Phase 2 Package E (REV-047): may `caller` see / change a workshop whose
+   * stored tenant is `wt`? Own tenant, or a legacy global workshop (no
+   * tenant, shared by design); a platform principal without a selected
+   * tenant sees all; a tenantless non-platform session sees none.
+   */
+  private workshopInScope(wt: string | null, caller: any): boolean {
+    if (!caller) return true;
+    const t = (caller.tenantId ?? '').toString().trim();
+    if (t) return !wt || wt === t;
+    return hasPlatformAuthority(caller);
   }
 
   /** SUPER PlatformAdmin check — used to gate cross-tenant reassignment. */
@@ -159,7 +181,7 @@ export class VehiclesService {
     }
 
     const [vehicles, total] = await Promise.all([
-      this.prisma.vehicle.findMany({ where, skip, take: limit, include: VEHICLE_INCLUDE, orderBy: { createdAt: 'desc' } }), // @tenant-reviewed: phase223-pilot-scope
+      this.prisma.vehicle.findMany({ where, skip, take: limit, include: VEHICLE_INCLUDE, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] }), // @tenant-reviewed: phase223-pilot-scope
       this.prisma.vehicle.count({ where }), // @tenant-reviewed: phase223-pilot-scope
     ]);
 
@@ -316,8 +338,8 @@ export class VehiclesService {
 
   // ── Driver Assignments ───────────────────────────────────────────────────────
 
-  async assignDriver(vehicleId: string, dto: AssignDriverDto, userId: string) {
-    await this.findVehicleOrFail(vehicleId);
+  async assignDriver(vehicleId: string, dto: AssignDriverDto, userId: string, caller?: any) {
+    await this.findVehicleOrFail(vehicleId, caller);
 
     // Phase 2.24 — cross-tenant employee probe. In pilot mode the
     // lookup carries `tenantId = ALS.tenantId`; cross-tenant
@@ -349,10 +371,10 @@ export class VehiclesService {
     });
   }
 
-  async unassignDriver(vehicleId: string, assignmentId: string) {
+  async unassignDriver(vehicleId: string, assignmentId: string, caller?: any) {
     // Phase 2.24 — explicit parent vehicle gate before the
     // by-id assignment lookup.
-    await this.findVehicleOrFail(vehicleId);
+    await this.findVehicleOrFail(vehicleId, caller);
     const assignment = await this.legacyPrisma.vehicleDriverAssignment.findFirst({ // @tenant-reviewed: phase224-pilot-scope-precheck (parent vehicle tenant-checked above; vehicleId predicate ties this lookup to the same parent)
       where: { id: assignmentId, vehicleId, isActive: true },
     });
@@ -364,8 +386,8 @@ export class VehiclesService {
     });
   }
 
-  async getDriverHistory(vehicleId: string) {
-    await this.findVehicleOrFail(vehicleId);
+  async getDriverHistory(vehicleId: string, caller?: any) {
+    await this.findVehicleOrFail(vehicleId, caller);
     return this.prisma.vehicleDriverAssignment.findMany({ // @tenant-reviewed: phase223-pilot-scope (parent vehicle was tenant-checked by findVehicleOrFail above)
       where: { vehicleId },
       include: {
@@ -377,12 +399,12 @@ export class VehiclesService {
 
   // ── Documents ────────────────────────────────────────────────────────────────
 
-  async addDocument(vehicleId: string, dto: CreateVehicleDocumentDto, userId: string, file?: Express.Multer.File) {
+  async addDocument(vehicleId: string, dto: CreateVehicleDocumentDto, userId: string, file?: Express.Multer.File, caller?: any) {
     // Phase 2.25 — STORAGE GUARD. The tenant-scoped findVehicleOrFail
     // (Phase 2.23) raises 404 BEFORE storage.uploadFile when the
     // vehicle belongs to another tenant. Pilot mode also writes
     // tenantId on the new VehicleDocument via scope.tenantData().
-    await this.findVehicleOrFail(vehicleId);
+    await this.findVehicleOrFail(vehicleId, caller);
     const { expiryDate, issuedDate, ...rest } = dto;
     const data: any = { ...rest, vehicleId, uploadedById: userId };
     if (expiryDate)  data.expiryDate  = new Date(expiryDate);
@@ -403,13 +425,13 @@ export class VehiclesService {
     return this.legacyPrisma.vehicleDocument.create({ data: { ...data, ...tdata } }); // @tenant-reviewed: phase225-pilot-scope (writes tenantId via scope.tenantData; parent vehicle tenant-checked above)
   }
 
-  async updateDocument(vehicleId: string, docId: string, dto: UpdateVehicleDocumentDto) {
+  async updateDocument(vehicleId: string, docId: string, dto: UpdateVehicleDocumentDto, caller?: any) {
     // Phase 2.25 — explicit parent-vehicle gate before the by-id
     // document lookup. Pre-2.25 the lookup was by `{ id, vehicleId }`
     // alone, which allowed cross-tenant mutation when both ids were
     // foreign. The findVehicleOrFail call raises 404 in pilot mode
     // for cross-tenant vehicleIds.
-    await this.findVehicleOrFail(vehicleId);
+    await this.findVehicleOrFail(vehicleId, caller);
     const doc = await this.legacyPrisma.vehicleDocument.findFirst({ where: { id: docId, vehicleId } }); // @tenant-reviewed: phase225-pilot-scope-precheck (parent vehicle tenant-checked above; vehicleId predicate ties this lookup to the same parent)
     if (!doc) throw new NotFoundException('Document not found');
 
@@ -421,9 +443,27 @@ export class VehiclesService {
     return this.legacyPrisma.vehicleDocument.update({ where: { id: docId }, data }); // @tenant-reviewed: phase225-pilot-scope-precheck
   }
 
-  async deleteDocument(vehicleId: string, docId: string, userId?: string) {
+  /**
+   * Phase 1.1-C (REV-026 / SEC-16): bytes of one vehicle document for the
+   * authorised file route. The parent vehicle must be visible to the caller
+   * (getVehicle: caller-tenant scoped); the document must belong to it and
+   * be live. Every refusal is the same 404.
+   */
+  async readDocumentFile(vehicleId: string, docId: string, caller: any): Promise<{ buffer: Buffer; mimeType: string; name: string }> {
+    try {
+      await this.getVehicle(vehicleId, caller);
+    } catch {
+      throw fileNotFound();
+    }
+    const doc: any = await this.legacyPrisma.vehicleDocument.findFirst({ where: { id: docId, vehicleId, deletedAt: null } as any }); // @tenant-reviewed: phase225-pilot-scope-precheck (parent vehicle caller-tenant checked above)
+    if (!doc || !doc.fileUrl) throw fileNotFound();
+    const buffer = await readConfidentialFile(this.storage, doc.fileUrl, `vehicle document ${doc.id}`);
+    return { buffer, mimeType: mimeFromName(doc.fileName, doc.fileUrl), name: doc.fileName ?? doc.name ?? 'document' };
+  }
+
+  async deleteDocument(vehicleId: string, docId: string, userId?: string, caller?: any) {
     // Phase 2.25 — same explicit parent-vehicle gate.
-    await this.findVehicleOrFail(vehicleId);
+    await this.findVehicleOrFail(vehicleId, caller);
     const doc = await this.legacyPrisma.vehicleDocument.findFirst({ where: { id: docId, vehicleId } as any }); // @tenant-reviewed: phase225-pilot-scope-precheck (parent vehicle tenant-checked above)
     if (!doc) throw new NotFoundException('Document not found');
     if ((doc as any).deletedAt) throw new NotFoundException('Document not found');
@@ -510,7 +550,8 @@ export class VehiclesService {
     const superTenantPredicate = buildSuperUserTenantWhereDirect(caller, tenantIdQuery);
     const filter = this.callerTenantWhere(caller);
     const where: any = { deletedAt: null };
-    if (filter.tenantId) where.OR = [{ tenantId: filter.tenantId }, { tenantId: null }];
+    if (typeof filter.tenantId === 'string') where.OR = [{ tenantId: filter.tenantId }, { tenantId: null }];
+    else if (filter.tenantId) where.tenantId = filter.tenantId; // REV-047: tenantless session → no rows
     if (superTenantPredicate) where.AND = [...(where.AND ?? []), superTenantPredicate];
     try {
       return await this.prisma.workshop.findMany({
@@ -536,13 +577,12 @@ export class VehiclesService {
       select: VehiclesService.WORKSHOP_SELECT,
     });
     if (!w) throw new NotFoundException('Workshop not found');
-    // Tenant-scope check: a non-PlatformAdmin caller can only read a
-    // workshop that's either tenantless or in their own tenant.
-    const t = caller?.tenantId;
-    const wt = (w as any).tenantId ?? null;
-    if (!caller?.agencyIsSystem && t && wt && wt !== t) {
-      throw new NotFoundException('Workshop not found');
-    }
+    // Tenant-scope check: a caller can only read a workshop that's either
+    // tenantless or in their own tenant. Phase 2 Package E (REV-047): the
+    // stored tenant is read explicitly (the response projection does not
+    // carry it, so the former check never fired).
+    const wt = (await this.legacyPrisma.workshop.findUnique({ where: { id }, select: { tenantId: true } as any }) as any)?.tenantId ?? null;
+    if (!this.workshopInScope(wt, caller)) throw new NotFoundException('Workshop not found');
     return w;
   }
 
@@ -576,12 +616,8 @@ export class VehiclesService {
 
   async updateWorkshop(id: string, dto: UpdateWorkshopDto, caller?: any) {
     const w = await this.prisma.workshop.findUnique({ where: { id } });
-    if (!w) throw new NotFoundException('Workshop not found');
-    const t = caller?.tenantId;
-    const wt = (w as any).tenantId ?? null;
-    if (!caller?.agencyIsSystem && t && wt && wt !== t) {
-      throw new NotFoundException('Workshop not found');
-    }
+    if (!w || (w as any).deletedAt) throw new NotFoundException('Workshop not found');
+    if (!this.workshopInScope((w as any).tenantId ?? null, caller)) throw new NotFoundException('Workshop not found');
     const { name, contactName, phone, email, address, city, country, notes, isActive } = dto as any;
     const data: any = {};
     if (name !== undefined)        data.name = name;
@@ -618,11 +654,7 @@ export class VehiclesService {
     const w = await this.prisma.workshop.findUnique({ where: { id } });
     if (!w) throw new NotFoundException('Workshop not found');
     if ((w as any).deletedAt) throw new NotFoundException('Workshop not found');
-    const t = caller?.tenantId;
-    const wt = (w as any).tenantId ?? null;
-    if (!caller?.agencyIsSystem && t && wt && wt !== t) {
-      throw new NotFoundException('Workshop not found');
-    }
+    if (!this.workshopInScope((w as any).tenantId ?? null, caller)) throw new NotFoundException('Workshop not found');
     await (this.legacyPrisma.workshop as any).update({
       where: { id },
       data: { deletedAt: new Date(), deletedBy: userId ?? null },
@@ -681,7 +713,7 @@ export class VehiclesService {
           workshop: { select: { id: true, name: true, address: true, city: true, country: true, phone: true, email: true } },
           spareParts: true,
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       }),
       this.prisma.maintenanceRecord.count({ where }), // @tenant-reviewed: phase223-pilot-scope
     ]);
@@ -689,11 +721,12 @@ export class VehiclesService {
     return { data: records, total, page, limit, totalPages: Math.ceil(total / limit) };
   }
 
-  async getMaintenanceRecord(id: string) {
+  async getMaintenanceRecord(id: string, caller?: any) {
     const t = this.scope().tenantWhere();
-    // findFirst (was findUnique) so the tenant predicate composes with id lookup
+    // findFirst (was findUnique) so the tenant predicate composes with id lookup.
+    // Phase 2 Package E (REV-047): the caller's tenant applies independently of the pilot.
     const record = await this.prisma.maintenanceRecord.findFirst({ // @tenant-reviewed: phase223-pilot-scope
-      where: { id, ...t },
+      where: { id, deletedAt: null, ...t, ...this.callerTenantWhere(caller) } as any,
       select: {
         id: true,
         vehicleId: true,
@@ -926,11 +959,12 @@ export class VehiclesService {
 
   // ── Dashboard Stats ──────────────────────────────────────────────────────────
 
-  async getDashboardStats() {
+  async getDashboardStats(caller?: any) {
     const now = new Date();
     const in30Days = new Date(now);
     in30Days.setDate(in30Days.getDate() + 30);
-    const t = this.scope().tenantWhere();
+    // Phase 2 Package E (REV-047): the caller's tenant applies independently of the pilot.
+    const t = { ...this.scope().tenantWhere(), ...this.callerTenantWhere(caller) };
 
     const [
       totalVehicles,
@@ -978,8 +1012,8 @@ export class VehiclesService {
 
   // ── Export ───────────────────────────────────────────────────────────────────
 
-  async exportVehicles(dto: ExportVehiclesDto, locale: ServerLocale = 'en'): Promise<Buffer> {
-    const t = this.scope().tenantWhere();
+  async exportVehicles(dto: ExportVehiclesDto, locale: ServerLocale = 'en', caller?: any): Promise<Buffer> {
+    const t = { ...this.scope().tenantWhere(), ...this.callerTenantWhere(caller) };
     const where: any = { deletedAt: null, ...t };
     if (dto.type)   where.type   = dto.type;
     if (dto.status) where.status = dto.status;
@@ -1071,10 +1105,10 @@ export class VehiclesService {
     return where;
   }
 
-  private async fetchMaintenanceForExport(dto: FilterMaintenanceDto, recordIds?: string[]) {
-    const t = this.scope().tenantWhere();
+  private async fetchMaintenanceForExport(dto: FilterMaintenanceDto, recordIds?: string[], caller?: any) {
+    const t = { ...this.scope().tenantWhere(), ...this.callerTenantWhere(caller) };
     const where: any = recordIds?.length
-      ? { id: { in: recordIds }, ...t }
+      ? { id: { in: recordIds }, deletedAt: null, ...t }
       : { ...this.buildMaintenanceWhere(dto), ...t };
     return this.prisma.maintenanceRecord.findMany({ // @tenant-reviewed: phase223-pilot-scope
       where,
@@ -1102,8 +1136,8 @@ export class VehiclesService {
     });
   }
 
-  async exportMaintenanceRecordsExcel(dto: FilterMaintenanceDto, recordIds?: string[], locale: ServerLocale = 'en'): Promise<Buffer> {
-    const records = await this.fetchMaintenanceForExport(dto, recordIds);
+  async exportMaintenanceRecordsExcel(dto: FilterMaintenanceDto, recordIds?: string[], locale: ServerLocale = 'en', caller?: any): Promise<Buffer> {
+    const records = await this.fetchMaintenanceForExport(dto, recordIds, caller);
 
     const workbook = new ExcelJS.Workbook();
     const mcol = (key: string) => tServer(`vehicles.maintenanceColumns.${key}`, {}, locale, 'exports');
@@ -1167,8 +1201,8 @@ export class VehiclesService {
     return workbook.xlsx.writeBuffer() as unknown as Promise<Buffer>;
   }
 
-  async exportMaintenanceRecordsPdf(dto: FilterMaintenanceDto, recordIds?: string[], locale: ServerLocale = 'en'): Promise<Buffer> {
-    const records = await this.fetchMaintenanceForExport(dto, recordIds);
+  async exportMaintenanceRecordsPdf(dto: FilterMaintenanceDto, recordIds?: string[], locale: ServerLocale = 'en', caller?: any): Promise<Buffer> {
+    const records = await this.fetchMaintenanceForExport(dto, recordIds, caller);
 
     return new Promise((resolve, reject) => {
       const doc = new PDFDocument({ margin: 36, size: 'A4', layout: 'landscape' } as any);

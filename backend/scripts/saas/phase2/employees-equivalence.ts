@@ -29,6 +29,7 @@ import { FeatureFlagsService } from '../../../src/saas/feature-flags/feature-fla
 import { EmployeesService } from '../../../src/employees/employees.service';
 import { StorageService } from '../../../src/common/storage/storage.service';
 import { TenantContext, withRequestContext, newRequestId } from '../../../src/saas/context/als';
+import { harnessDocumentCaller } from '../harness-document-caller';
 
 autoLoadEnv(__filename);
 
@@ -201,7 +202,7 @@ async function main(): Promise<void> {
     try {
       const r: any[] = await withRequestContext({ requestId: newRequestId() }, async () => {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-        return svc.getDocuments(TENANT_A_EMP);
+        return svc.getDocuments(TENANT_A_EMP, undefined, undefined, harnessDocumentCaller());
       });
       out.push({ name: '9. getDocuments returns array', ok: Array.isArray(r), detail: `count=${r.length}` });
     } finally { await prisma.$disconnect(); }
@@ -216,7 +217,7 @@ async function main(): Promise<void> {
     try {
       const r: any = await withRequestContext({ requestId: newRequestId() }, async () => {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-        return svc.getCompliance(TENANT_A_EMP);
+        return svc.getCompliance(TENANT_A_EMP, undefined, harnessDocumentCaller());
       });
       out.push({ name: '10. getCompliance shape preserved (documents+alerts)', ok: Array.isArray(r.documents) && Array.isArray(r.alerts), detail: `docs=${r.documents.length} alerts=${r.alerts.length}` });
     } finally { await prisma.$disconnect(); }

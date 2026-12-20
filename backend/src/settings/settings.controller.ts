@@ -1,5 +1,5 @@
 import {
-  Controller, Get, Post, Body, Patch, Param, Delete,
+  Controller, Get, Post, Put, Body, Patch, Param, Delete,
   Query, UseGuards, HttpCode, HttpStatus,
   UseInterceptors, UploadedFile, BadRequestException, Req,
 } from '@nestjs/common';
@@ -10,15 +10,16 @@ import { memoryUpload, LOGO_IMAGE_MIME } from '../common/storage/multer.config';
 import { SettingsService } from './settings.service';
 import { I18nService } from '../common/i18n/i18n.service';
 import { BatchUpdateSettingsDto } from './dto/update-settings.dto';
-import { CreateJobTypeDto } from './dto/create-job-type.dto';
-import { CreateDocumentTypeDto } from './dto/create-document-type.dto';
-import { CreateNotificationRuleDto } from './dto/create-notification-rule.dto';
+import { CreateJobTypeDto, UpdateJobTypeDto } from './dto/create-job-type.dto';
+import { CreateDocumentTypeDto, UpdateDocumentTypeDto, SetReminderDaysDto } from './dto/create-document-type.dto';
+import { CreateNotificationRuleDto, UpdateNotificationRuleDto } from './dto/create-notification-rule.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
+import { PlatformOnly, hasPlatformLevel } from '../auth/tenant-authority';
 
 @ApiTags('Settings')
 @ApiBearerAuth('access-token')
@@ -34,12 +35,16 @@ export class SettingsController {
   @ApiOperation({ summary: 'Get system settings (grouped by category)' })
   @ApiQuery({ name: 'includePrivate', required: false })
   findAll(@Query('includePrivate') includePrivate?: boolean, @CurrentUser() user?: any) {
-    const isAdmin = user?.role === 'System Admin';
-    return this.settingsService.findAll(isAdmin && !!includePrivate);
+    // Phase 1.2 (BD-01): private system settings are platform configuration;
+    // the tenant "System Admin" role name no longer reveals them.
+    const isPlatform = hasPlatformLevel(user, 'SUPPORT');
+    return this.settingsService.findAll(isPlatform && !!includePrivate);
   }
 
   @Patch()
   @Roles('System Admin')
+  // Phase 1.2 (BD-01): system settings are global.
+  @PlatformOnly('OPERATOR')
   @RequirePermission('settings:update')
   @ApiOperation({ summary: 'Batch update settings' })
   batchUpdate(@Body() dto: BatchUpdateSettingsDto, @CurrentUser() user: any) {
@@ -64,6 +69,8 @@ export class SettingsController {
 
   @Patch('vehicle/:key')
   @Roles('System Admin')
+  // Phase 1.2 (BD-01): vehicle lookup lists are global.
+  @PlatformOnly('OPERATOR')
   @RequirePermission('settings:update')
   @ApiOperation({ summary: 'Update one vehicle lookup list (e.g. statuses, fuelTypes, bodyTypes)' })
   @ApiParam({ name: 'key' })
@@ -93,6 +100,8 @@ export class SettingsController {
   }
 
   @Post('job-types')
+  // Phase 5 (BD-48): global configuration — an authorized PlatformAdmin only.
+  @PlatformOnly('OPERATOR')
   @Roles('System Admin', 'HR Manager')
   @RequirePermission('settings:create')
   @ApiOperation({ summary: 'Create a job type' })
@@ -101,15 +110,19 @@ export class SettingsController {
   }
 
   @Patch('job-types/:id')
+  // Phase 5 (BD-48): global configuration — an authorized PlatformAdmin only.
+  @PlatformOnly('OPERATOR')
   @Roles('System Admin', 'HR Manager')
   @RequirePermission('settings:update')
   @ApiOperation({ summary: 'Update a job type' })
   @ApiParam({ name: 'id' })
-  updateJobType(@Param('id') id: string, @Body() dto: Partial<CreateJobTypeDto>, @CurrentUser() user: any) {
+  updateJobType(@Param('id') id: string, @Body() dto: UpdateJobTypeDto /* Phase 1.3 (SEC-21): validated */, @CurrentUser() user: any) {
     return this.settingsService.updateJobType(id, dto, user?.id);
   }
 
   @Delete('job-types/:id')
+  // Phase 5 (BD-48): global configuration — an authorized PlatformAdmin only.
+  @PlatformOnly('OPERATOR')
   @Roles('System Admin')
   @RequirePermission('settings:delete')
   @HttpCode(HttpStatus.OK)
@@ -131,6 +144,8 @@ export class SettingsController {
 
   @Post('transaction-types')
   @Roles('System Admin', 'HR Manager', 'Finance')
+  // Phase 7A (E3): global list (no tenant column) — platform operator only (BD-01).
+  @PlatformOnly('OPERATOR')
   @RequirePermission('settings:create')
   @ApiOperation({ summary: 'Create a transaction type' })
   createTransactionType(
@@ -142,6 +157,8 @@ export class SettingsController {
 
   @Patch('transaction-types/:id')
   @Roles('System Admin', 'HR Manager', 'Finance')
+  // Phase 7A (E3): global list (no tenant column) — platform operator only (BD-01).
+  @PlatformOnly('OPERATOR')
   @RequirePermission('settings:update')
   @ApiOperation({ summary: 'Update a transaction type' })
   @ApiParam({ name: 'id' })
@@ -165,6 +182,8 @@ export class SettingsController {
 
   @Post('work-history-event-types')
   @Roles('System Admin', 'HR Manager')
+  // Phase 7A (E3): global list (no tenant column) — platform operator only (BD-01).
+  @PlatformOnly('OPERATOR')
   @RequirePermission('settings:create')
   @ApiOperation({ summary: 'Create a Work History event type' })
   createWorkHistoryEventType(
@@ -176,6 +195,8 @@ export class SettingsController {
 
   @Patch('work-history-event-types/:id')
   @Roles('System Admin', 'HR Manager')
+  // Phase 7A (E3): global list (no tenant column) — platform operator only (BD-01).
+  @PlatformOnly('OPERATOR')
   @RequirePermission('settings:update')
   @ApiOperation({ summary: 'Update a Work History event type' })
   @ApiParam({ name: 'id' })
@@ -189,6 +210,8 @@ export class SettingsController {
 
   @Delete('work-history-event-types/:id')
   @Roles('System Admin')
+  // Phase 7A (E3): global list (no tenant column) — platform operator only (BD-01).
+  @PlatformOnly('OPERATOR')
   @RequirePermission('settings:delete')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Deactivate a Work History event type' })
@@ -199,6 +222,8 @@ export class SettingsController {
 
   @Delete('transaction-types/:id')
   @Roles('System Admin', 'Finance')
+  // Phase 7A (E3): global list (no tenant column) — platform operator only (BD-01).
+  @PlatformOnly('OPERATOR')
   @RequirePermission('settings:delete')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Deactivate a transaction type' })
@@ -228,6 +253,8 @@ export class SettingsController {
   }
 
   @Post('document-types')
+  // Phase 5 (BD-48): global configuration — an authorized PlatformAdmin only.
+  @PlatformOnly('OPERATOR')
   @Roles('System Admin', 'HR Manager')
   @RequirePermission('settings:create')
   @ApiOperation({ summary: 'Create a document type' })
@@ -236,15 +263,19 @@ export class SettingsController {
   }
 
   @Patch('document-types/:id')
+  // Phase 5 (BD-48): global configuration — an authorized PlatformAdmin only.
+  @PlatformOnly('OPERATOR')
   @Roles('System Admin', 'HR Manager')
   @RequirePermission('settings:update')
   @ApiOperation({ summary: 'Update a document type' })
   @ApiParam({ name: 'id' })
-  updateDocumentType(@Param('id') id: string, @Body() dto: Partial<CreateDocumentTypeDto>, @CurrentUser() user: any) {
+  updateDocumentType(@Param('id') id: string, @Body() dto: UpdateDocumentTypeDto /* Phase 1.3 (SEC-21): validated */, @CurrentUser() user: any) {
     return this.settingsService.updateDocumentType(id, dto, user?.id);
   }
 
   @Delete('document-types/:id')
+  // Phase 5 (BD-48): global configuration — an authorized PlatformAdmin only.
+  @PlatformOnly('OPERATOR')
   @Roles('System Admin')
   @RequirePermission('settings:delete')
   @HttpCode(HttpStatus.OK)
@@ -261,6 +292,8 @@ export class SettingsController {
 
   @Post('workflow-stages')
   @Roles('System Admin')
+  // Phase 1.2 (BD-01): global workflow stage templates (BD-06 pending: no new semantics).
+  @PlatformOnly('OPERATOR')
   @RequirePermission('settings:create')
   @ApiOperation({ summary: 'Create a workflow stage' })
   createWorkflowStage(@Body() dto: any, @CurrentUser() user: any) {
@@ -269,6 +302,8 @@ export class SettingsController {
 
   @Patch('workflow-stages/reorder')
   @Roles('System Admin')
+  // Phase 1.2 (BD-01): global workflow stage templates.
+  @PlatformOnly('OPERATOR')
   @RequirePermission('settings:update')
   @ApiOperation({ summary: 'Bulk reorder workflow stages' })
   reorderWorkflowStages(@Body() body: { orders: { id: string; order: number }[] }, @CurrentUser() user: any) {
@@ -277,6 +312,8 @@ export class SettingsController {
 
   @Patch('workflow-stages/:id')
   @Roles('System Admin')
+  // Phase 1.2 (BD-01): global workflow stage templates.
+  @PlatformOnly('OPERATOR')
   @RequirePermission('settings:update')
   @ApiOperation({ summary: 'Update a workflow stage' })
   @ApiParam({ name: 'id' })
@@ -286,6 +323,8 @@ export class SettingsController {
 
   @Delete('workflow-stages/:id')
   @Roles('System Admin')
+  // Phase 1.2 (BD-01): global workflow stage templates.
+  @PlatformOnly('SUPER')
   @RequirePermission('settings:delete')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Delete a workflow stage' })
@@ -326,6 +365,8 @@ export class SettingsController {
 
   @Post('branding/logo')
   @Roles('System Admin')
+  // Phase 1.2 (BD-01): the system (default) logo is global.
+  @PlatformOnly('OPERATOR')
   @RequirePermission('settings:create')
   @ApiOperation({ summary: 'Upload company logo' })
   @ApiConsumes('multipart/form-data')
@@ -354,10 +395,28 @@ export class SettingsController {
 
   @Patch('system-info')
   @Roles('System Admin')
+  // Phase 1.2 (BD-01): system information is global.
+  @PlatformOnly('OPERATOR')
   @RequirePermission('settings:update')
   @ApiOperation({ summary: 'Update system information settings' })
   updateSystemInfo(@Body() data: Record<string, string>, @CurrentUser() user: any) {
     return this.settingsService.updateSystemInfo(data, user.id);
+  }
+
+  // Phase 5 (BD-37 / BD-48): global expiry reminder intervals.
+  @Get('notifications/expiry-reminder-days')
+  @ApiOperation({ summary: 'Global document expiry reminder intervals (days before expiry)' })
+  getExpiryReminderDays() {
+    return this.settingsService.getGlobalReminderDays();
+  }
+
+  @Put('notifications/expiry-reminder-days')
+  @Roles('System Admin')
+  @PlatformOnly('OPERATOR')
+  @RequirePermission('settings:update')
+  @ApiOperation({ summary: 'Set (or reset with null) the global expiry reminder intervals' })
+  setExpiryReminderDays(@Body() dto: SetReminderDaysDto, @CurrentUser() user: any) {
+    return this.settingsService.setGlobalReminderDays(dto.days ?? null, user?.id);
   }
 
   // Notification Rules
@@ -366,6 +425,8 @@ export class SettingsController {
   findNotificationRules() { return this.settingsService.findNotificationRules(); }
 
   @Post('notification-rules')
+  // Phase 5 (BD-48): global configuration — an authorized PlatformAdmin only.
+  @PlatformOnly('OPERATOR')
   @Roles('System Admin', 'HR Manager')
   @RequirePermission('settings:create')
   @ApiOperation({ summary: 'Create a notification rule' })
@@ -374,15 +435,19 @@ export class SettingsController {
   }
 
   @Patch('notification-rules/:id')
+  // Phase 5 (BD-48): global configuration — an authorized PlatformAdmin only.
+  @PlatformOnly('OPERATOR')
   @Roles('System Admin', 'HR Manager')
   @RequirePermission('settings:update')
   @ApiOperation({ summary: 'Update a notification rule' })
   @ApiParam({ name: 'id' })
-  updateNotificationRule(@Param('id') id: string, @Body() dto: Partial<CreateNotificationRuleDto>, @CurrentUser() user: any) {
+  updateNotificationRule(@Param('id') id: string, @Body() dto: UpdateNotificationRuleDto /* Phase 1.3 (SEC-21): validated */, @CurrentUser() user: any) {
     return this.settingsService.updateNotificationRule(id, dto, user?.id);
   }
 
   @Delete('notification-rules/:id')
+  // Phase 5 (BD-48): global configuration — an authorized PlatformAdmin only.
+  @PlatformOnly('OPERATOR')
   @Roles('System Admin')
   @RequirePermission('settings:delete')
   @HttpCode(HttpStatus.OK)

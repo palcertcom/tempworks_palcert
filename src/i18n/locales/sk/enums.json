@@ -291,6 +291,7 @@
     "APPLICANT": "Uchádzač",
     "EMPLOYEE": "Zamestnanec",
     "VEHICLE": "Vozidlo",
-    "AGENCY": "Agentúra"
+    "AGENCY": "Agentúra",
+    "CANDIDATE": "Kandidát"
   }
 }

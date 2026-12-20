@@ -1,0 +1,1 @@
+PASS | migrations | install + verify + status; re-install refused

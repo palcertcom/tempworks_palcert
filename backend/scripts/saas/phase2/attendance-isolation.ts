@@ -14,6 +14,14 @@
  *  11. concurrent ALS frames for tenant A and tenant B remain isolated
  *  12. pilot opt-out (allow-list "nothing") returns legacy union (NULL row visible)
  *
+ * Phase 2 Package E (legacy harness): the mutation cases (7, 9, 10) pass the
+ * principal the auth layer produces (SEC-10, BD-05). Before, they passed no
+ * caller, so 7 and 10 were satisfied by ANY error (now: the caller-less
+ * refusal) and 9 aborted the run. Each refusal is now asserted to be the
+ * tenant refusal (404) for a real tenant-A principal, plus the caller-less
+ * refusal, with nothing written. Tenants / employees are pinned to the
+ * Phase 2.47 fixture rows.
+ *
  * Output: backend/reports/saas/phase2/attendance-isolation.{json,md}
  */
 /* eslint-disable no-console */
@@ -29,11 +37,11 @@ import { FeatureFlagsService } from '../../../src/saas/feature-flags/feature-fla
 import { AttendanceService } from '../../../src/attendance/attendance.service';
 import { TenantAuditLogService } from '../../../src/saas/audit/tenant-audit-log.service';
 import { TenantContext, withRequestContext, newRequestId } from '../../../src/saas/context/als';
+import { setupAttendanceFixture, tenantRequestPrincipal } from './lib/workflow-harness';
 
 autoLoadEnv(__filename);
 
 const OUT_DIR = path.resolve(__dirname, '..', '..', '..', 'reports', 'saas', 'phase2');
-const FIXTURE = path.resolve(__dirname, '__fixture__', 'phase247-attendance-extension.sql');
 
 interface CaseResult { name: string; ok: boolean; detail: string; }
 
@@ -58,11 +66,11 @@ function attach(tid: string, slug: string) {
   TenantContext.attach({ id: tid, slug, name: slug.toUpperCase(), status: 'ACTIVE', region: 'eu' });
 }
 
-async function applyFixture(url: string): Promise<void> {
-  const sql = await fs.readFile(FIXTURE, 'utf8');
-  const c = new Client({ connectionString: url, ssl: /127\.0\.0\.1|localhost/.test(url) ? false : { rejectUnauthorized: false } });
-  await c.connect();
-  try { await c.query(sql); } finally { await c.end(); }
+/** `<status>:<code>` of a refusal, e.g. `404:EMPLOYEE.NOT_FOUND`. */
+function refusalOf(e: any): string {
+  const st = e?.status ?? e?.getStatus?.() ?? '?';
+  const code = e?.response?.code ?? e?.constructor?.name ?? 'error';
+  return `${st}:${code}`;
 }
 
 async function main(): Promise<void> {
@@ -72,16 +80,14 @@ async function main(): Promise<void> {
     console.error(`[attendance-isolation] refusing on classification=${env.classification}`);
     process.exit(3);
   }
-  await applyFixture(url);
+  // Phase 2 Package E (legacy harness): applies the Phase 2.47 fixture and pins tenants A / B and their employees to the fixture rows (fixture error)
+  const fx = await setupAttendanceFixture(url);
+  const { tA, tB, empA, empB } = fx;
+  // Phase 2 Package E (legacy harness): the principal JwtStrategy produces for a member of empA's agency in tenant A (SEC-10, BD-05)
+  const callerA = await tenantRequestPrincipal(url, tA, { agencyId: fx.agencyA });
 
   const c = new Client({ connectionString: url, ssl: /127\.0\.0\.1|localhost/.test(url) ? false : { rejectUnauthorized: false } });
   await c.connect();
-  const ts = await c.query<{ id: string }>(
-    `SELECT t.id FROM tenants t WHERE EXISTS (SELECT 1 FROM employees e WHERE e."tenantId" = t.id::text) ORDER BY t.name`);
-  const tA = ts.rows[0]?.id, tB = ts.rows[1]?.id;
-  const ea = await c.query<{ id: string }>(`SELECT id FROM employees WHERE "tenantId" = $1 LIMIT 1`, [tA]);
-  const eb = await c.query<{ id: string }>(`SELECT id FROM employees WHERE "tenantId" = $1 LIMIT 1`, [tB]);
-  const empA = ea.rows[0]?.id, empB = eb.rows[0]?.id;
   const recB = await c.query<{ id: string; status: string }>(
     `SELECT id, status FROM attendance_records WHERE "tenantId" = $1 LIMIT 1`, [tB]);
   const recBId = recB.rows[0]?.id, recBStatus = recB.rows[0]?.status;
@@ -191,20 +197,29 @@ async function main(): Promise<void> {
   });
 
   // 7 — tenant A updateRecord on tenant B record id ⇒ NotFound, no mutation
+  // Phase 2 Package E (legacy harness): was "any error" with no caller (now trivially the caller-less refusal); tenant A's principal must get the tenant refusal 404, and no caller must be refused too (404 or 403 CALLER_REQUIRED) (SEC-10, BD-05)
   await withFlags(PILOT, async () => {
     const prisma = new PrismaService();
     const ff = new FeatureFlagsService();
     const pilot = new PilotPrismaAccessor(prisma, new TenantPrismaService(prisma, ff), ff);
     const svc = makeService(prisma, pilot, ff);
     try {
-      let threw = false;
+      let asA = 'no-error', noCaller = 'no-error';
+      try {
+        await withRequestContext({ requestId: newRequestId() }, async () => {
+          attach(tA, 'a');
+          await svc.updateRecord(recBId, { status: 'ABSENT' } as any, callerA.id ?? undefined, callerA);
+        });
+      } catch (e) { asA = refusalOf(e); }
       try {
         await withRequestContext({ requestId: newRequestId() }, async () => {
           attach(tA, 'a');
           await svc.updateRecord(recBId, { status: 'ABSENT' } as any, undefined);
         });
-      } catch { threw = true; }
-      out.push({ name: '7. tenant A update on tenant B record raises NotFound', ok: threw, detail: threw ? 'NotFound' : 'UNEXPECTED' });
+      } catch (e) { noCaller = refusalOf(e); }
+      // No caller: refused either by the pilot record scope (404, checked first) or by the caller gate (403).
+      const ok = asA.startsWith('404:') && (noCaller.startsWith('404:') || noCaller === '403:ATTENDANCE.CALLER_REQUIRED');
+      out.push({ name: '7. tenant A update on tenant B record raises NotFound', ok, detail: `tenantA=${asA} noCaller=${noCaller}` });
     } finally { await prisma.$disconnect(); }
   });
 
@@ -218,6 +233,7 @@ async function main(): Promise<void> {
   }
 
   // 9 — tenant A creates a new record (date 2025-03-01) and DB shows tenantId=A via legacy denorm
+  // Phase 2 Package E (legacy harness): was a caller-less create (aborted the run with ATTENDANCE.CALLER_REQUIRED); now tenant A's principal, and the row must be stamped A (SEC-10, BD-03, BD-05)
   await withFlags(PILOT, async () => {
     const prisma = new PrismaService();
     const ff = new FeatureFlagsService();
@@ -226,27 +242,45 @@ async function main(): Promise<void> {
     try {
       const r: any = await withRequestContext({ requestId: newRequestId() }, async () => {
         attach(tA, 'a');
-        return svc.upsertRecord({ employeeId: empA, date: '2025-03-01', status: 'PRESENT', checkIn: '08:00', checkOut: '16:00' } as any, undefined);
+        return svc.upsertRecord({ employeeId: empA, date: '2025-03-01', status: 'PRESENT', checkIn: '08:00', checkOut: '16:00' } as any, callerA.id ?? undefined, callerA);
       });
-      out.push({ name: '9. create under tenant A returns id+employee', ok: !!r?.id && r?.employee?.id === empA, detail: `id=${r?.id?.slice(0,8)}` });
+      const c2 = new Client({ connectionString: url, ssl: /127\.0\.0\.1|localhost/.test(url) ? false : { rejectUnauthorized: false } });
+      await c2.connect();
+      const row = await c2.query<{ tenantId: string | null }>(`SELECT "tenantId" FROM attendance_records WHERE id = $1`, [r?.id]);
+      await c2.end();
+      out.push({ name: '9. create under tenant A returns id+employee (stamped A)', ok: !!r?.id && r?.employee?.id === empA && row.rows[0]?.tenantId === tA,
+        detail: `id=${r?.id?.slice(0,8)} tenantId=${row.rows[0]?.tenantId?.slice(0,8)}` });
     } finally { await prisma.$disconnect(); }
   });
 
   // 10 — bulk-apply under tenant A for tenant B employee raises NotFound
+  // Phase 2 Package E (legacy harness): was "any error" with no caller; tenant A's principal must get 404 EMPLOYEE.NOT_FOUND, no caller 403 CALLER_REQUIRED, and no row may be written (SEC-10, BD-05)
   await withFlags(PILOT, async () => {
     const prisma = new PrismaService();
     const ff = new FeatureFlagsService();
     const pilot = new PilotPrismaAccessor(prisma, new TenantPrismaService(prisma, ff), ff);
     const svc = makeService(prisma, pilot, ff);
     try {
-      let threw = false;
+      let asA = 'no-error', noCaller = 'no-error';
+      try {
+        await withRequestContext({ requestId: newRequestId() }, async () => {
+          attach(tA, 'a');
+          await svc.bulkApply({ employeeId: empB, status: 'PRESENT', dates: ['2025-04-01'] } as any, callerA.id ?? undefined, callerA);
+        });
+      } catch (e) { asA = refusalOf(e); }
       try {
         await withRequestContext({ requestId: newRequestId() }, async () => {
           attach(tA, 'a');
           await svc.bulkApply({ employeeId: empB, status: 'PRESENT', dates: ['2025-04-01'] } as any, undefined);
         });
-      } catch { threw = true; }
-      out.push({ name: '10. tenant A bulk-apply for tenant B employee raises NotFound', ok: threw, detail: threw ? 'NotFound' : 'UNEXPECTED' });
+      } catch (e) { noCaller = refusalOf(e); }
+      const c2 = new Client({ connectionString: url, ssl: /127\.0\.0\.1|localhost/.test(url) ? false : { rejectUnauthorized: false } });
+      await c2.connect();
+      const n = await c2.query<{ n: string }>(
+        `SELECT COUNT(*)::text AS n FROM attendance_records WHERE "employeeId" = $1 AND date = DATE '2025-04-01'`, [empB]);
+      await c2.end();
+      const ok = asA === '404:EMPLOYEE.NOT_FOUND' && noCaller === '403:ATTENDANCE.CALLER_REQUIRED' && n.rows[0]?.n === '0';
+      out.push({ name: '10. tenant A bulk-apply for tenant B employee raises NotFound', ok, detail: `tenantA=${asA} noCaller=${noCaller} written=${n.rows[0]?.n}` });
     } finally { await prisma.$disconnect(); }
   });
 

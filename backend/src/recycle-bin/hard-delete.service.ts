@@ -7,6 +7,11 @@ import { ENTITY_POLICIES } from './recycle-bin.service';
 import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
 import { getPilotScope } from '../saas/prisma/tenant-pilot-scope';
 import { isTenantScopedEntity } from './tenant-scope-map';
+import { DocumentAccessPolicy, DocumentCaller, actorIdOf } from '../documents/document-access.policy';
+import { assertRecycleRecordReachable } from './recycle-tenant-scope';
+import { lockEmployeeForPermanentDelete } from '../employees/employee-history-protection';
+import { assertDestructiveOperationsAllowed } from '../common/destructive-operations-freeze';
+import { foreignKeyViolationOf, referencedRecordsConflict } from '../common/errors/referential-integrity';
 
 export interface HardDeleteResult {
   success: boolean;
@@ -16,13 +21,26 @@ export interface HardDeleteResult {
   warnings: string[];
 }
 
+const MODEL: Record<string, string> = {
+  APPLICANT: 'applicant', EMPLOYEE: 'employee', AGENCY: 'agency',
+  DOCUMENT: 'document', FINANCIAL_RECORD: 'financialRecord',
+  JOB_AD: 'jobAd', NOTIFICATION: 'notification',
+  VEHICLE: 'vehicle', VEHICLE_DOCUMENT: 'vehicleDocument',
+  MAINTENANCE_RECORD: 'maintenanceRecord',
+};
+
 @Injectable()
 export class HardDeleteService {
   constructor(
     private legacyPrisma: PrismaService,
     private auditLog: AuditLogService,
     private pilot: PilotPrismaAccessor,
-  ) {}
+  ) {
+    this.documentAccess = new DocumentAccessPolicy(legacyPrisma);
+  }
+
+  /** Phase 1.1-B (SEC-07, SEC-24 document part) — permanent document deletion goes through the central policy. */
+  private readonly documentAccess: DocumentAccessPolicy;
 
   /** Pilot-aware client used for the ownership pre-check only. */
   private get prisma(): PrismaService {
@@ -30,40 +48,57 @@ export class HardDeleteService {
   }
 
   /** Tenant-ownership pre-check. Same contract as RestoreService. */
-  private async assertTenantOwnership(entityType: string, id: string): Promise<void> {
+  private async assertTenantOwnership(entityType: string, id: string, caller: DocumentCaller): Promise<void> {
+    // Phase 1.2 (BD-01/BD-05): caller-based scope, independent of the pilot
+    // (recycle-tenant-scope.ts). The pilot predicate still applies on top
+    // where the pilot is active.
+    await assertRecycleRecordReachable(this.legacyPrisma, entityType, id, caller, { hardDelete: true });
     const scope = getPilotScope(this.pilot, 'recycle-bin');
     if (!scope.active || !isTenantScopedEntity(entityType)) return;
     const t = scope.tenantWhere();
-    const map: Record<string, string> = {
-      APPLICANT: 'applicant', EMPLOYEE: 'employee', AGENCY: 'agency',
-      DOCUMENT: 'document', FINANCIAL_RECORD: 'financialRecord',
-      JOB_AD: 'jobAd', NOTIFICATION: 'notification',
-      VEHICLE: 'vehicle', VEHICLE_DOCUMENT: 'vehicleDocument',
-      MAINTENANCE_RECORD: 'maintenanceRecord',
-    };
-    const model = map[entityType] ?? entityType.toLowerCase();
-    const probe = await (this.prisma as any)[model].findFirst({
+    const probe = await (this.prisma as any)[MODEL[entityType] ?? entityType.toLowerCase()].findFirst({
       where: { id, ...t },
       select: { id: true },
     });
     if (!probe) throw new NotFoundException(`Record not found in current tenant`);
   }
 
-  async execute(entityType: string, id: string, actorId: string, reason?: string): Promise<HardDeleteResult> {
+
+  async execute(entityType: string, id: string, caller: DocumentCaller, reason?: string): Promise<HardDeleteResult> {
+    const actorId = actorIdOf(caller) as string;
     const policy = ENTITY_POLICIES[entityType];
     if (!policy?.canHardDelete) {
       throw new ForbiddenException(`Hard delete is not permitted for entity type: ${entityType}`);
     }
+    // Doc 100 (F-7): permanent deletion can be frozen by the backend (off by default).
+    assertDestructiveOperationsAllowed('permanent-delete');
 
     // Phase 2.11 — refuse hard-delete on a foreign-tenant record.
-    await this.assertTenantOwnership(entityType, id);
+    await this.assertTenantOwnership(entityType, id, caller);
+    // Phase 1.1-B — permanently deleting a person also destroys their
+    // documents: the person must be in the caller's tenant (owner rule).
+    if (entityType === 'APPLICANT' || entityType === 'EMPLOYEE') {
+      await this.documentAccess.assertCanAttach(caller, entityType, id).catch(() => {
+        throw new NotFoundException('Record not found in current tenant');
+      });
+    }
 
+    // Doc 100 (F-3): a delete refused by a foreign key is a business conflict (409), never a 500.
+    try {
+      return await this.dispatch(entityType, id, caller, actorId, reason);
+    } catch (err) {
+      if (foreignKeyViolationOf(err)) throw referencedRecordsConflict();
+      throw err;
+    }
+  }
+
+  private dispatch(entityType: string, id: string, caller: DocumentCaller, actorId: string, reason?: string): Promise<HardDeleteResult> {
     switch (entityType) {
       case 'APPLICANT':   return this.hardDeleteApplicant(id, actorId, reason);
       case 'EMPLOYEE':    return this.hardDeleteEmployee(id, actorId, reason);
       case 'USER':        return this.hardDeleteUser(id, actorId, reason);
       case 'AGENCY':      return this.hardDeleteAgency(id, actorId, reason);
-      case 'DOCUMENT':    return this.hardDeleteDocument(id, actorId, reason);
+      case 'DOCUMENT':    return this.hardDeleteDocument(id, caller, reason);
       case 'DOCUMENT_TYPE': return this.hardDeleteDocumentType(id, actorId, reason);
       case 'JOB_AD':      return this.hardDeleteJobAd(id, actorId, reason);
       case 'JOB_TYPE':    return this.hardDeleteJobType(id, actorId, reason);
@@ -130,6 +165,10 @@ export class HardDeleteService {
     const warnings: string[] = [];
 
     await this.legacyPrisma.$transaction(async tx => { // @tenant-reviewed: phase211-pilot-scope (ownership pre-checked)
+      // Doc 100 (F-2): lock the employee row, then refuse (409) when attendance,
+      // contracts or financial records exist; the delete follows in this transaction.
+      if (!(await lockEmployeeForPermanentDelete(tx, id))) throw new NotFoundException(`Employee ${id} not found`);
+
       // Compliance alerts for this entity
       deleted.complianceAlerts = (await tx.complianceAlert.deleteMany({ where: { entityId: id } })).count;
 
@@ -224,16 +263,18 @@ export class HardDeleteService {
     return { success: true, entityType: 'AGENCY', id, deleted: { agency: 1 }, warnings: [] };
   }
 
-  private async hardDeleteDocument(id: string, actorId: string, reason?: string): Promise<HardDeleteResult> {
-    const record = await this.legacyPrisma.document.findUnique({ where: { id } }); // @tenant-reviewed: phase211-pilot-scope (ownership pre-checked)
-    if (!record) throw new NotFoundException(`Document ${id} not found`);
-
+  private async hardDeleteDocument(id: string, caller: DocumentCaller, reason?: string): Promise<HardDeleteResult> {
+    const actorId = actorIdOf(caller) as string;
     const deleted: Record<string, number> = {};
-    await this.legacyPrisma.$transaction(async tx => { // @tenant-reviewed: phase211-pilot-scope (ownership pre-checked)
+    // Phase 1.1-B — tenant decision, lifecycle (only a SOFT-DELETED
+    // document can be permanently deleted: SEC-24 document part) and the
+    // delete itself happen under one lock. Storage purge and contract
+    // references are still not handled here (SEC-24 remainder, doc 20).
+    await this.documentAccess.withLockedDocument(caller, id, 'hard-delete', async (tx) => {
       // Null out renewedFromId references on other documents
       await tx.document.updateMany({ where: { renewedFromId: id }, data: { renewedFromId: null } });
       deleted.complianceAlerts = (await tx.complianceAlert.deleteMany({ where: { documentId: id } })).count;
-      deleted.document = (await tx.document.delete({ where: { id } })).id ? 1 : 0;
+      deleted.document = (await tx.document.deleteMany({ where: { id, deletedAt: { not: null } } })).count;
     });
 
     await this.logHardDelete('DOCUMENT', id, actorId, deleted, reason).catch(() => {});
@@ -344,6 +385,15 @@ export class HardDeleteService {
 
     const deleted: Record<string, number> = {};
     await this.legacyPrisma.$transaction(async tx => { // @tenant-reviewed: phase211-pilot-scope (ownership pre-checked)
+      // Phase 7A-RBAC (D-07 / P6): the role's grants are removed with a
+      // durable history row each, under the shared role-permission lock.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('tempworks:role-permissions', 0))`; // @tenant-reviewed: phase7a-rbac global role-permission lock (no tenant data)
+      const grants = await tx.rolePermission.findMany({ where: { roleId: id }, select: { permissionId: true, permission: { select: { name: true } } } }); // @tenant-reviewed: phase211-pilot-scope (ownership pre-checked)
+      if (grants.length) {
+        await tx.rolePermissionChange.createMany({ // @tenant-reviewed: phase7a-rbac global role-permission history
+          data: grants.map((g) => ({ roleId: id, roleName: record.name, permissionId: g.permissionId, permissionName: g.permission.name, operation: 'REVOKE', previousState: 'GRANTED', newState: 'ABSENT', source: 'ROLE_HARD_DELETE', actorId })),
+        });
+      }
       deleted.rolePermissions = (await tx.rolePermission.deleteMany({ where: { roleId: id } })).count;
       deleted.docTypePermissions = (await tx.documentTypePermission.deleteMany({ where: { roleId: id } })).count;
       deleted.role = (await tx.role.delete({ where: { id } })).id ? 1 : 0;

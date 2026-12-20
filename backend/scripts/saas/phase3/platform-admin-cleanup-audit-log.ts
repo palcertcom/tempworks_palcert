@@ -28,6 +28,7 @@ import { autoLoadEnv, formatDatabaseUrlMissingMessage } from './../phase1/reconc
 import { PrismaService } from '../../../src/prisma/prisma.service';
 import { PlatformAdminAccessService } from '../../../src/saas/platform-admin/platform-admin-access.service';
 import { JwtStrategy } from '../../../src/auth/strategies/jwt.strategy';
+import { harnessAuthConfig } from './harness-auth-config';
 
 autoLoadEnv(__filename);
 
@@ -189,7 +190,7 @@ async function main(): Promise<void> {
   const prisma = new PrismaService();
   try {
     const svc = new PlatformAdminAccessService(prisma);
-    const strategy = new JwtStrategy(prisma, svc);
+    const strategy = new JwtStrategy(prisma, svc, harnessAuthConfig());
 
     const rPa = await strategy.validate({ sub: ID.uPa });
     const rNone = await strategy.validate({ sub: ID.uNone });

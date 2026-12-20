@@ -1,0 +1,104 @@
+{
+  "evidenceClass": "SYNTHETIC_LOCAL",
+  "toolkitRevision": "5157fbdd2c94adbadbf6e44b78ff23c9ee6862f1",
+  "item": 32,
+  "id": "7b-32",
+  "title": "Restore / membership-management grants",
+  "method": "Q-12 + product-owner input",
+  "manualInputRequired": [
+    "explicitGrantPlan[\"recycle-bin:restore\"].decided + holders (operator-input.json)",
+    "explicitGrantPlan[\"tenants:manage-members\"].decided + holders (operator-input.json)",
+    "explicitGrantPlan[\"company-profiles:read\"].decided + holders (operator-input.json)",
+    "explicitGrantPlan[\"company-profiles:create\"].decided + holders (operator-input.json)",
+    "explicitGrantPlan[\"company-profiles:update\"].decided + holders (operator-input.json)",
+    "explicitGrantPlan[\"company-profiles:delete\"].decided + holders (operator-input.json)"
+  ],
+  "facts": {
+    "recycle-bin:restore": {
+      "registered": true,
+      "roles": [
+        {
+          "role": "System Admin",
+          "deleted": false,
+          "activeUsers": 3,
+          "memberships": 1
+        }
+      ],
+      "agencyOverrides": {
+        "allow": 0,
+        "deny": 0
+      },
+      "agencyUserPermissions": {
+        "granted": 0,
+        "denied": 0
+      }
+    },
+    "tenants:manage-members": {
+      "registered": false,
+      "roles": [],
+      "agencyOverrides": {
+        "allow": 1,
+        "deny": 0
+      },
+      "agencyUserPermissions": {
+        "granted": 0,
+        "denied": 0
+      }
+    },
+    "company-profiles:read": {
+      "registered": false,
+      "roles": [],
+      "agencyOverrides": {
+        "allow": 0,
+        "deny": 0
+      },
+      "agencyUserPermissions": {
+        "granted": 0,
+        "denied": 0
+      }
+    },
+    "company-profiles:create": {
+      "registered": false,
+      "roles": [],
+      "agencyOverrides": {
+        "allow": 0,
+        "deny": 0
+      },
+      "agencyUserPermissions": {
+        "granted": 0,
+        "denied": 0
+      }
+    },
+    "company-profiles:update": {
+      "registered": false,
+      "roles": [],
+      "agencyOverrides": {
+        "allow": 0,
+        "deny": 0
+      },
+      "agencyUserPermissions": {
+        "granted": 0,
+        "denied": 0
+      }
+    },
+    "company-profiles:delete": {
+      "registered": false,
+      "roles": [],
+      "agencyOverrides": {
+        "allow": 0,
+        "deny": 0
+      },
+      "agencyUserPermissions": {
+        "granted": 0,
+        "denied": 0
+      }
+    }
+  },
+  "reasons": [
+    "product-owner input (who must hold it after the upgrade) not recorded"
+  ],
+  "status": "BLOCKED",
+  "basis": [
+    "OBSERVED"
+  ]
+}

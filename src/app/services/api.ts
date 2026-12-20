@@ -1,4 +1,6 @@
 import { trackDownload } from './download-progress.mjs';
+import { clearNavContexts, configureNavContextBinding } from '../utils/navigationContext';
+import { finalizeApiError, networkError, parseErrorResponse, type ApiError } from './apiErrorEnvelope';
 // Central API client for TempWorks backend
 
 export const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1';
@@ -41,12 +43,41 @@ export function getAccessToken(): string | null {
 export function setTokens(accessToken: string, refreshToken: string): void {
   localStorage.setItem('access_token', accessToken);
   localStorage.setItem('refresh_token', refreshToken);
+  notifySessionTokens();
+}
+
+// Phase 3 (TW-004): listeners told when this tab stores or clears the
+// session's tokens (other tabs see the 'storage' event instead), e.g. so a
+// confidential preview is dropped when the user, tenant or session changes.
+const sessionTokenListeners = new Set<() => void>();
+export function onSessionTokensChanged(fn: () => void): () => void {
+  sessionTokenListeners.add(fn);
+  return () => { sessionTokenListeners.delete(fn); };
+}
+function notifySessionTokens(): void {
+  for (const fn of sessionTokenListeners) {
+    try { fn(); } catch { /* a listener never blocks the session change */ }
+  }
+}
+
+// Phase 1.2 (BD-46): listeners told when the session's tokens are cleared
+// (logout, idle logout, failed refresh), e.g. to drop cached private images.
+const sessionClearedListeners = new Set<() => void>();
+export function onSessionCleared(fn: () => void): () => void {
+  sessionClearedListeners.add(fn);
+  return () => { sessionClearedListeners.delete(fn); };
 }
 
 export function clearTokens(): void {
   localStorage.removeItem('access_token');
   localStorage.removeItem('refresh_token');
   localStorage.removeItem('current_user');
+  // Phase 2 (TW-003, BD-18): document return contexts belong to the session.
+  clearNavContexts();
+  for (const fn of sessionClearedListeners) {
+    try { fn(); } catch { /* a listener never blocks logout */ }
+  }
+  notifySessionTokens();
 }
 
 export function getCurrentUser(): AuthUser | null {
@@ -73,6 +104,9 @@ export interface AuthUser {
    *  means every backend query is filtered to their own agency. */
   agencyIsSystem?: boolean;
   permissions?: string[];
+  /** Phase 1.2 (BD-47): the API no longer returns a photo locator; `hasPhoto` says whether one exists (avatar route: /users/:id/avatar). */
+  hasPhoto?: boolean;
+  /** @deprecated never sent by the API since Phase 1.2 (BD-47). */
   photoUrl?: string;
   /** Phase 3.15 — PlatformAdmin level driving Platform Administration nav. */
   platformAdmin?: { level: 'NONE' | 'SUPPORT' | 'OPERATOR' | 'SUPER' };
@@ -128,13 +162,18 @@ export interface PaginationMeta {
 export interface PaginatedResponse<T> {
   data: T[];
   meta: PaginationMeta;
+  /** Some list endpoints answer the flat shape `{ data, total }` (notifications)
+   *  or `{ items, total }` (older log routes); the callers read whichever is
+   *  present. Declared so that type check covers those reads. */
+  total?: number;
+  items?: T[];
 }
 
-export interface ApiError {
-  message: string;
-  statusCode: number;
-  error?: string;
-}
+// Phase 6 (F-1): the structured error every failed request rejects with
+// (status, stable code, safe params, validation fields, request path and a
+// localized message). See apiErrorEnvelope.ts.
+export type { ApiError, ApiFieldError } from './apiErrorEnvelope';
+export { isApiError } from './apiErrorEnvelope';
 
 // ─── Core Fetch Wrapper ──────────────────────────────────────────────────────
 
@@ -174,38 +213,240 @@ async function ensureFreshAccessToken(): Promise<void> {
   await refreshPromise;
 }
 
-async function refreshAccessToken(): Promise<void> {
-  const refreshToken = localStorage.getItem('refresh_token');
-  if (!refreshToken) throw new Error('No refresh token');
+// ─── Session context (Phase 1.1-B, REV-021) ──────────────────────────────────
+// The authenticated context a request belongs to: the user, the active tenant
+// and the session generation (the server's session id `sid`). It is decoded,
+// not verified, from the stored access token (the server verifies tokens).
+// An ordinary refresh keeps all three; a login, logout or tenant switch
+// changes them. A request is never sent, re-sent or answered under a context
+// other than the one it was started in.
+export interface SessionContext { userId: string; tenantId: string | null; sid: string }
 
-  const res = await fetch(`${API_URL}/auth/refresh`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ refreshToken }),
-  });
-
-  if (!res.ok) {
-    clearTokens();
-    window.location.href = '/login';
-    throw new Error('Session expired');
+function decodeTokenPayload(token: string | null): any {
+  if (!token) return null;
+  try {
+    const part = token.split('.')[1];
+    if (!part) return null;
+    const json = atob(part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '='));
+    const payload = JSON.parse(json);
+    return payload && typeof payload === 'object' ? payload : null;
+  } catch {
+    return null;
   }
+}
 
-  const { accessToken, refreshToken: newRefreshToken } = await res.json();
-  setTokens(accessToken, newRefreshToken);
+export function sessionContextOf(token: string | null): SessionContext | null {
+  const p = decodeTokenPayload(token);
+  if (!p || typeof p.sub !== 'string' || typeof p.sid !== 'string') return null;
+  return { userId: p.sub, tenantId: typeof p.tenantId === 'string' ? p.tenantId : null, sid: p.sid };
+}
+
+export function currentSessionContext(): SessionContext | null {
+  return sessionContextOf(getAccessToken());
+}
+
+// Phase 3 (TW-003, REV-052): document return contexts are bound to the
+// authenticated context (user, tenant, session) of the access token.
+configureNavContextBinding(() => {
+  const c = currentSessionContext();
+  return c ? `${c.userId}|${c.tenantId ?? ''}|${c.sid}` : null;
+});
+
+function sameContext(a: SessionContext | null, b: SessionContext | null): boolean {
+  return !!a && !!b && a.userId === b.userId && a.tenantId === b.tenantId && a.sid === b.sid;
+}
+
+/** Thrown (as ApiError) when a request's session was replaced meanwhile. */
+export const SESSION_CHANGED = 'SessionChanged';
+function sessionChanged(): ApiError {
+  return finalizeApiError({
+    message: '',
+    statusCode: 409,
+    error: SESSION_CHANGED,
+    code: 'AUTH.SESSION_CHANGED',
+    kind: 'session',
+    serverMessage: 'Your session changed (signed in, signed out or switched tenant in another window). The request was not sent again; please reload and retry.',
+  });
+}
+
+// Endpoints that do not belong to an existing session (no context checks).
+const PUBLIC_AUTH_PATHS = new Set([
+  '/auth/login', '/auth/login-v2', '/auth/refresh', '/auth/2fa/verify', '/auth/2fa/resend',
+  '/auth/activate', '/auth/forgot-password', '/auth/reset-password',
+]);
+function isPublicAuthPath(path: string): boolean {
+  return PUBLIC_AUTH_PATHS.has(path.split('?')[0]);
+}
+
+// ─── Session operations in progress (Phase 1.1-B, REV-020) ───────────────────
+// Every operation that will store a new session (refresh, login, 2FA,
+// activation, tenant switch, password change) registers a short-lived marker
+// in localStorage, shared by all tabs. When the server rejects a refresh, the
+// tab waits (bounded by the markers' expiry) for the other operations to
+// finish before deciding that the session has really ended: the other one
+// may be the concurrent refresh that won, whose response simply arrives
+// later. Without this, the order "loser's 401 first, winner's 200 second"
+// would erase the winner's session when Web Locks are unavailable.
+const SESSION_OP_PREFIX = 'auth.sessionOp.';
+const SESSION_OP_TTL_MS = 20_000;     // upper bound of any wait
+const REFRESH_TIMEOUT_MS = 15_000;    // a refresh request never outlives its marker
+const SESSION_OP_POLL_MS = 50;
+
+function beginSessionOp(): string {
+  const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+  try { localStorage.setItem(SESSION_OP_PREFIX + id, String(Date.now() + SESSION_OP_TTL_MS)); } catch { /* storage disabled */ }
+  return id;
+}
+function endSessionOp(id: string): void {
+  try { localStorage.removeItem(SESSION_OP_PREFIX + id); } catch { /* storage disabled */ }
+}
+async function withSessionOp<T>(fn: () => Promise<T>): Promise<T> {
+  const id = beginSessionOp();
+  try { return await fn(); } finally { endSessionOp(id); }
+}
+/** Latest expiry among other live session operations, or 0 if there are none. */
+function otherSessionOpsUntil(ownId: string): number {
+  let until = 0;
+  try {
+    const now = Date.now();
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith(SESSION_OP_PREFIX) || key === SESSION_OP_PREFIX + ownId) continue;
+      const exp = Number(localStorage.getItem(key));
+      if (Number.isFinite(exp) && exp > now) until = Math.max(until, exp);
+      else localStorage.removeItem(key);          // expired marker (crashed tab)
+    }
+  } catch { /* storage disabled */ }
+  return until;
+}
+/** Waits until no other session operation is live or the stored token changed (bounded). */
+async function waitForOtherSessionOps(ownId: string, usedToken: string): Promise<void> {
+  const deadline = Date.now() + SESSION_OP_TTL_MS;
+  while (Date.now() < deadline && localStorage.getItem('refresh_token') === usedToken && otherSessionOpsUntil(ownId) > Date.now()) {
+    await new Promise((r) => setTimeout(r, SESSION_OP_POLL_MS));
+  }
+}
+
+// Phase 1.1-A (REV-018) / 1.1-B (REV-020) — session consistency across
+// concurrent refreshes. The server accepts each refresh token exactly once,
+// so of two concurrent refreshes with the same token only one succeeds. A
+// refresh that lost, or that was started with a token that has since been
+// replaced (another tab, a login, a tenant switch, a logout), must never
+// erase or overwrite the newer state:
+//   - refreshes are serialised across tabs with the Web Locks API (when
+//     available); inside the lock the stored token is re-read and the
+//     request is skipped if another tab already rotated it;
+//   - without Web Locks, a rejected refresh waits (bounded) for the other
+//     session operations in progress before it decides (both orders);
+//   - tokens are cleared only when the server rejected the credential that
+//     is STILL the stored one; network errors and 5xx keep the session;
+//   - a response is stored only if no newer token was stored meanwhile and
+//     the user did not sign out meanwhile.
+const REFRESH_LOCK = 'tempworks-auth-refresh';
+
+async function refreshAccessToken(): Promise<void> {
+  const usedToken = localStorage.getItem('refresh_token');
+  if (!usedToken) throw new Error('No refresh token');
+  const locks: any = typeof navigator !== 'undefined' ? (navigator as any).locks : undefined;
+  if (locks && typeof locks.request === 'function') {
+    return locks.request(REFRESH_LOCK, () => performRefresh(usedToken));
+  }
+  return performRefresh(usedToken);
+}
+
+async function performRefresh(usedToken: string): Promise<void> {
+  const current = localStorage.getItem('refresh_token');
+  if (!current) throw new Error('No refresh token');   // signed out meanwhile
+  if (current !== usedToken) return;                    // already rotated by another tab
+
+  const opId = beginSessionOp();
+  try {
+    let res: Response;
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), REFRESH_TIMEOUT_MS) : null;
+    try {
+      res = await fetch(`${API_URL}/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken: usedToken }),
+        ...(ctrl ? { signal: ctrl.signal } : {}),
+      });
+    } catch {
+      throw new Error('Session refresh failed (network)');  // keep the session
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+
+    if (!res.ok) {
+      const rejected = res.status === 400 || res.status === 401 || res.status === 403;
+      if (!rejected) throw new Error('Session refresh failed');          // 5xx/429: keep the session
+      if (!localStorage.getItem('refresh_token')) throw new Error('Session expired');   // signed out meanwhile
+      // Another tab's refresh (or a login / tenant switch) may have won and
+      // not stored its result yet: wait for it before deciding.
+      await waitForOtherSessionOps(opId, usedToken);
+      if (localStorage.getItem('refresh_token') === usedToken) {
+        clearTokens();
+        window.location.href = '/login';
+        throw new Error('Session expired');
+      }
+      if (!localStorage.getItem('refresh_token')) throw new Error('Session expired');
+      return;                                   // a newer session is stored: keep it
+    }
+
+    const { accessToken, refreshToken: newRefreshToken } = await res.json();
+    if (localStorage.getItem('refresh_token') === usedToken) {
+      setTokens(accessToken, newRefreshToken);
+    }
+  } finally {
+    endSessionOp(opId);
+  }
+}
+
+// ─── Cross-tab synchronisation (Phase 1.1-B, REV-022) ────────────────────────
+// All tabs share one session (localStorage). When another tab signs out,
+// this tab goes to the login page; when another tab signs in as someone else
+// or switches tenant, this tab reloads so no page keeps showing (or acting
+// on) the previous user's or tenant's data. An ordinary refresh (same user,
+// tenant and session) changes nothing here.
+function onSessionStorageChange(e: StorageEvent): void {
+  if (e.key !== 'access_token' || e.newValue === e.oldValue) return;
+  const before = sessionContextOf(e.oldValue);
+  const after = sessionContextOf(e.newValue);
+  if (!after) {
+    if (!e.newValue && !/\/login(\b|$)/.test(String(window.location.href))) window.location.href = '/login';
+    return;
+  }
+  if (!before || before.userId !== after.userId || before.tenantId !== after.tenantId) {
+    window.location.reload();
+  }
+}
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('storage', onSessionStorageChange);
 }
 
 export async function apiFetch<T = any>(
   path: string,
   options: RequestInit = {},
   isRetry = false,
+  retryContext: SessionContext | null = null,
+  responseKind: 'json' | 'blob' = 'json',
 ): Promise<T> {
+  // Phase 1.1-B (REV-021): the session context this request belongs to,
+  // captured once, before any refresh. A retry carries the original one.
+  const sessionBound = !isPublicAuthPath(path);
+  const ctx = !sessionBound ? null : isRetry ? retryContext : currentSessionContext();
+
   // Skip preemptive refresh for auth routes (login/refresh) so we don't
   // spin on endpoints that don't need the access token.
-  if (!path.startsWith('/auth/refresh') && !path.startsWith('/auth/login')) {
+  if (sessionBound && !isRetry) {
     await ensureFreshAccessToken();
   }
 
   const token = getAccessToken();
+  // Never send a request under a different user, tenant or session than
+  // the one it was started in (e.g. a tenant switch in another tab happened
+  // during the preemptive refresh).
+  if (ctx && !sameContext(ctx, sessionContextOf(token))) throw sessionChanged();
 
   const headers: Record<string, string> = {
     ...(options.headers as Record<string, string>),
@@ -248,22 +489,23 @@ export async function apiFetch<T = any>(
     });
   } catch (networkErr: any) {
     // fetch() throws a TypeError on raw network failures (DNS, SSL,
-    // CORS preflight, offline, server unreachable). Surface a clearer
-    // message so callers don't fall back to the generic "operation
-    // failed" toast — typical symptom for users behind strict proxies
-    // or when the API host is down.
-    const error: ApiError = {
-      message: navigator?.onLine === false
-        ? 'You appear to be offline. Check your network connection and try again.'
-        : `Cannot reach the server (${networkErr?.message ?? 'network error'}). Please retry in a moment or contact support if the problem persists.`,
-      statusCode: 0,
-      error: 'NetworkError',
-    };
-    throw error;
+    // CORS preflight, offline, server unreachable). Surface a clear,
+    // localized message (NETWORK.OFFLINE / NETWORK.UNREACHABLE) so callers
+    // don't fall back to the generic "operation failed" toast. The network
+    // library's own text is not shown (Phase 6, F-1).
+    void networkErr;
+    throw networkError(path, typeof navigator !== 'undefined' && navigator?.onLine === false);
   }
 
+  // Phase 1.1-B (REV-021): a response that arrives after the session was
+  // replaced (another user, tenant or session) belongs to the old session:
+  // it is discarded so it can never overwrite newer user or tenant state.
+  if (ctx && !sameContext(ctx, currentSessionContext())) throw sessionChanged();
+
   // Handle 401 with token refresh (skip for auth endpoints to surface real errors)
-  if (response.status === 401 && !isRetry && !path.startsWith('/auth/')) {
+  // Only a request with a known session context is retried, and only within
+  // that same context: never under another user, tenant or session.
+  if (response.status === 401 && !isRetry && ctx && !path.startsWith('/auth/')) {
     if (!isRefreshing) {
       isRefreshing = true;
       refreshPromise = refreshAccessToken().finally(() => {
@@ -272,18 +514,22 @@ export async function apiFetch<T = any>(
       });
     }
     await refreshPromise;
-    return apiFetch<T>(path, options, true);
+    if (!sameContext(ctx, currentSessionContext())) throw sessionChanged();
+    return apiFetch<T>(path, options, true, ctx, responseKind);
   }
 
   if (!response.ok) {
-    const errorData = await response.json().catch(() => ({ message: response.statusText }));
-    const rawMessage = errorData.message || 'An error occurred';
-    const error: ApiError = {
-      message: Array.isArray(rawMessage) ? rawMessage.join(', ') : String(rawMessage),
-      statusCode: response.status,
-      error: errorData.error,
-    };
-    throw error;
+    // Phase 6 (F-1): keep the server's stable code, safe params and
+    // validation fields; a non-JSON or malformed body (proxy page, crash)
+    // yields the status's generic code. The message is localized.
+    const bodyText = await response.text().catch(() => '');
+    throw parseErrorResponse(response.status, response.statusText, bodyText, path);
+  }
+
+  // Phase 1.1-C (REV-026): authorised file bytes (see protectedFiles.ts).
+  if (responseKind === 'blob') {
+    const blob = await response.blob();
+    return { blob, contentType: response.headers.get('Content-Type') || blob.type || '', disposition: response.headers.get('Content-Disposition') || '' } as unknown as T;
   }
 
   // Handle no-content responses
@@ -326,13 +572,19 @@ export const authApi = {
     const body = normalizedCompany
       ? { company: normalizedCompany, email: normalizedEmail, password }
       : { email: normalizedEmail, password };
-    const data = await apiFetch<any>(path, { method: 'POST', body: JSON.stringify(body) });
+    // Phase 1.1-B (REV-020): a login in progress is a session operation, so
+    // a refresh rejected meanwhile in another tab waits for it.
+    const data = await withSessionOp(async () => {
+      const d = await apiFetch<any>(path, { method: 'POST', body: JSON.stringify(body) });
+      // Phase 2 (BD-18): a new session never inherits document return contexts.
+      if (d && !d.twoFactorRequired) { setTokens(d.accessToken, d.refreshToken); clearNavContexts(); }
+      return d;
+    });
     if (normalizedCompany && !data?.twoFactorRequired) rememberCompany(normalizedCompany);
     // 2FA-enabled account: server did not issue tokens yet.
     if (data?.twoFactorRequired) {
       return data as LoginResult;
     }
-    setTokens(data.accessToken, data.refreshToken);
     try {
       const fullUser = await apiFetch<AuthUser>('/auth/me');
       setCurrentUser(fullUser);
@@ -344,11 +596,15 @@ export const authApi = {
   },
 
   verifyTwoFactor: async (challengeId: string, code: string) => {
-    const data = await apiFetch<{ accessToken: string; refreshToken: string; user: AuthUser; passwordExpired?: boolean }>(
-      '/auth/2fa/verify',
-      { method: 'POST', body: JSON.stringify({ challengeId, code }) },
-    );
-    setTokens(data.accessToken, data.refreshToken);
+    const data = await withSessionOp(async () => {
+      const d = await apiFetch<{ accessToken: string; refreshToken: string; user: AuthUser; passwordExpired?: boolean }>(
+        '/auth/2fa/verify',
+        { method: 'POST', body: JSON.stringify({ challengeId, code }) },
+      );
+      setTokens(d.accessToken, d.refreshToken);
+      clearNavContexts();
+      return d;
+    });
     try {
       const fullUser = await apiFetch<AuthUser>('/auth/me');
       setCurrentUser(fullUser);
@@ -385,11 +641,16 @@ export const authApi = {
 
   me: () => apiFetch<AuthUser>('/auth/me'),
 
-  changePassword: (currentPassword: string, newPassword: string) =>
-    apiFetch('/auth/change-password', {
+  // Phase 1.1-A: a password change ends every session on the server and
+  // returns a fresh one for this device; store it so the user stays signed in.
+  changePassword: (currentPassword: string, newPassword: string) => withSessionOp(async () => {
+    const res = await apiFetch<{ message?: string; accessToken?: string; refreshToken?: string }>('/auth/change-password', {
       method: 'POST',
       body: JSON.stringify({ currentPassword, newPassword }),
-    }),
+    });
+    if (res?.accessToken && res?.refreshToken) setTokens(res.accessToken, res.refreshToken);
+    return res;
+  }),
 
   forgotPassword: (email: string, recaptchaToken?: string) =>
     apiFetch<void>('/auth/forgot-password', {
@@ -400,11 +661,14 @@ export const authApi = {
   resetPassword: (token: string, newPassword: string) =>
     apiFetch<void>('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, newPassword }) }),
 
-  activateAccount: (token: string, password: string) =>
-    apiFetch<{ accessToken: string; refreshToken: string; user: any }>(
+  activateAccount: (token: string, password: string) => withSessionOp(async () => {
+    const res = await apiFetch<{ accessToken: string; refreshToken: string; user: any }>(
       '/auth/activate',
       { method: 'POST', body: JSON.stringify({ token, password }) }
-    ),
+    );
+    if (res?.accessToken && res?.refreshToken) setTokens(res.accessToken, res.refreshToken);
+    return res;
+  }),
 
   adminResetPassword: (userId: string) =>
     apiFetch<void>(`/auth/admin/reset-password/${userId}`, { method: 'POST' }),
@@ -422,6 +686,12 @@ export const employeesApi = {
   },
 
   get: (id: string) => apiFetch<any>(`/employees/${id}`),
+
+  /** Phase 2 (BD-25): KPI counters for the same filters as `list`. */
+  kpis: (params?: Record<string, any>) => {
+    const qs = params ? '?' + new URLSearchParams(params).toString() : '';
+    return apiFetch<{ total: number; active: number; onboarding: number; pending: number; onLeave: number }>(`/employees/kpis${qs}`);
+  },
 
   /** Build the .xlsx download URL. Pass `ids: string[]` to export only
    *  the selected rows; otherwise the caller's filters apply. Returns a
@@ -640,8 +910,12 @@ export const applicantsApi = {
   requestDelete: (id: string, reason: string) =>
     apiFetch<any>(`/applicants/${id}/delete-request`, { method: 'POST', body: JSON.stringify({ reason }) }),
 
+  // Phase 7A-RBAC (R-10): the review queue is served by POST
+  // /applicants/delete-requests (filters in the query string). A GET to that
+  // path is captured by GET /applicants/:id and answered 404, so the queue
+  // was always empty for its reviewers.
   getDeleteRequests: (params?: any) =>
-    apiFetch<any>(`/applicants/delete-requests?${new URLSearchParams(params || {})}`),
+    apiFetch<any>(`/applicants/delete-requests?${new URLSearchParams(params || {})}`, { method: 'POST' }),
 
   reviewDeleteRequest: (requestId: string, status: 'APPROVED' | 'REJECTED', reviewNotes?: string) =>
     apiFetch<any>(`/applicants/delete-requests/${requestId}`, { method: 'PATCH', body: JSON.stringify({ status, reviewNotes }) }),
@@ -666,10 +940,16 @@ export const publicApplicationApi = {
       body: JSON.stringify(data),
     }),
 
-  uploadDocument: (applicantId: string, file: File, name: string, documentTypeName: string, sectionKey?: string) => {
+  /**
+   * Phase 1.1-C (SEC-15): `uploadToken` is the short-lived capability the
+   * submit response returned for this applicant; the server refuses the
+   * upload without it.
+   */
+  uploadDocument: (applicantId: string, uploadToken: string, file: File, name: string, documentTypeName: string, sectionKey?: string) => {
     const form = new FormData();
-    form.append('file', file);
+    form.append('uploadToken', uploadToken);
     form.append('entityId', applicantId);
+    form.append('file', file);
     form.append('name', name);
     form.append('documentTypeName', documentTypeName);
     if (sectionKey) form.append('sectionKey', sectionKey);
@@ -758,6 +1038,24 @@ export const documentsApi = {
     return apiFetch<{ valid: number; expiringSoon: number; expired: number; pending: number; total: number }>(`/documents/kpis${qs}`);
   },
 
+  /**
+   * Phase 3 (TW-007, approved decision 1.1): the dashboard's document
+   * counters with the tenant scope they were computed for. Same scope and
+   * rules as the list (`tenantScope=all` = every tenant in which the caller
+   * may read documents; `tenantId` = one selected tenant).
+   */
+  counters: (params?: Record<string, any>) => {
+    const clean = params
+      ? Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v != null))
+      : {};
+    const qs = Object.keys(clean).length ? '?' + new URLSearchParams(clean).toString() : '';
+    return apiFetch<{
+      counters: { valid: number; expiringSoon: number; expired: number; pending: number; total: number };
+      expiredDocuments: Array<any>;
+      scope: { mode: 'ACTIVE' | 'SELECTED' | 'ALL_AUTHORIZED' | 'PLATFORM_ALL'; tenants: Array<{ id: string; name: string }> };
+    }>(`/documents/counters${qs}`);
+  },
+
   get: (id: string) => apiFetch<any>(`/documents/${id}`),
 
   upload: (formData: FormData) =>
@@ -772,6 +1070,10 @@ export const documentsApi = {
   verify: (id: string, data: any) =>
     apiFetch<any>(`/documents/${id}/verify`, { method: 'POST', body: JSON.stringify(data) }),
 
+  /** Phase 2 (BD-24): VERIFIED / REJECTED → PENDING with a mandatory reason. */
+  revertVerification: (id: string, data: { reason: string }) =>
+    apiFetch<any>(`/documents/${id}/revert-verification`, { method: 'POST', body: JSON.stringify(data) }),
+
   /** Archive ("No longer valid") — keeps the document in history but
    *  removes it from the active/highlighted set. */
   archive: (id: string) =>
@@ -780,6 +1082,11 @@ export const documentsApi = {
   /** Restore an archived document to the active set. */
   unarchive: (id: string) =>
     apiFetch<any>(`/documents/${id}/unarchive`, { method: 'POST' }),
+  // Phase 5 (TW-023): per-document notification mute (reason mandatory, audited).
+  muteNotifications: (id: string, reason: string) =>
+    apiFetch<any>(`/documents/${id}/notifications/mute`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  unmuteNotifications: (id: string) =>
+    apiFetch<any>(`/documents/${id}/notifications/mute`, { method: 'DELETE' }),
 
   /**
    * Renew a document — creates a new PENDING document linked to the original.
@@ -1296,6 +1603,11 @@ export const settingsApi = {
   },
 
   // Notification Rules
+  // Phase 5 (BD-37 / BD-48): global expiry reminder intervals (platform-managed).
+  getExpiryReminderDays: () =>
+    apiFetch<{ days: number[]; source: 'GLOBAL' | 'BUILTIN'; builtin: number[]; storedInvalid: boolean }>('/settings/notifications/expiry-reminder-days'),
+  setExpiryReminderDays: (days: number[] | null) =>
+    apiFetch<{ days: number[]; source: 'GLOBAL' | 'BUILTIN'; builtin: number[]; storedInvalid: boolean }>('/settings/notifications/expiry-reminder-days', { method: 'PUT', body: JSON.stringify({ days }) }),
   getNotificationRules: () => apiFetch<any[]>('/settings/notification-rules'),
   createNotificationRule: (data: any) =>
     apiFetch<any>('/settings/notification-rules', { method: 'POST', body: JSON.stringify(data) }),
@@ -1429,6 +1741,42 @@ export const reportsApi = {
 
 // ─── Finance API ──────────────────────────────────────────────────────────────
 
+// Phase 6 (TW-026) — bulk financial transaction payloads. Amounts are
+// decimal strings; the client never computes authoritative totals.
+export interface BulkFinancialRequest {
+  employeeIds: string[];
+  transactionType: string;
+  transactionDate: string;
+  amount: string;
+  currency: string;
+  description?: string;
+}
+export interface BulkFinancialPreview {
+  tenant: { id: string; name: string | null };
+  transactionType: string;
+  transactionDate: string;
+  amount: string;
+  currency: string;
+  description: string | null;
+  employees: Array<{ id: string; firstName: string | null; lastName: string | null; status: string | null; eligible: boolean; lock: { scope: 'EMPLOYEE' | 'TENANT'; year: number; month: number } | null }>;
+  employeeCount: number;
+  eligibleCount: number;
+  totalAmount: string;
+  issues: Array<{ code: string; scope: 'EMPLOYEE' | 'TENANT'; year: number; month: number; employeeIds: string[] }>;
+  canConfirm: boolean;
+  previewToken: string;
+  maxEmployees: number;
+}
+export interface BulkFinancialResult {
+  batch: {
+    id: string; tenantId: string; transactionType: string; transactionDate: string; currency: string;
+    amountPerEmployee: string; employeeCount: number; totalAmount: string; description: string | null; createdAt: string;
+    actor: { id: string; firstName: string | null; lastName: string | null } | null;
+  };
+  records: Array<{ id: string; employeeId: string; firstName: string | null; lastName: string | null; amount: string; currency: string; status: string; deleted: boolean }>;
+  replayed?: boolean;
+}
+
 export const financeApi = {
   // Constants (transaction types, payment methods, currencies, statuses)
   getConstants: () => apiFetch<any>('/finance/constants'),
@@ -1468,6 +1816,16 @@ export const financeApi = {
   // Soft-delete a record
   delete: (id: string) =>
     apiFetch<any>(`/finance/${id}`, { method: 'DELETE' }),
+
+  // Phase 6 (TW-026) — bulk financial transaction (finance:bulk-create).
+  // The server computes the preview (exact decimal totals, payroll locks);
+  // confirm revalidates everything against the previewToken and commits the
+  // whole batch atomically, once per idempotencyKey.
+  bulkPreview: (data: BulkFinancialRequest) =>
+    apiFetch<BulkFinancialPreview>('/finance/bulk/preview', { method: 'POST', body: JSON.stringify(data) }),
+  bulkConfirm: (data: BulkFinancialRequest & { previewToken: string; idempotencyKey: string }) =>
+    apiFetch<BulkFinancialResult>('/finance/bulk', { method: 'POST', body: JSON.stringify(data) }),
+  getBulk: (batchId: string) => apiFetch<BulkFinancialResult>(`/finance/bulk/${batchId}`),
 
   // Append a partial deduction. Multiple calls allowed — the backend
   // keeps SUM(amount) ≤ companyDisbursedAmount and flips status to
@@ -1764,6 +2122,14 @@ export const workflowApi = {
   advanceToStage: (assignmentId: string, stageId: string) =>
     apiFetch<any>(`/workflows/assignments/${assignmentId}/advance`, { method: 'POST', body: JSON.stringify({ stageId }) }),
 
+  /**
+   * Phase 4 (BD-31): "Complete stage" from the board. The server moves the
+   * candidate to the next active stage (never skips) or, on the last / final
+   * stage, completes it; every transition gate applies.
+   */
+  completeStage: (progressId: string) =>
+    apiFetch<{ action: 'ADVANCED' | 'COMPLETED'; progress: any }>(`/workflows/progress/${progressId}/complete`, { method: 'POST' }),
+
   updateProgress: (progressId: string, data: { status: string; flagged?: boolean; flagReason?: string }) =>
     apiFetch<any>(`/workflows/progress/${progressId}`, { method: 'PATCH', body: JSON.stringify(data) }),
 
@@ -1773,6 +2139,10 @@ export const workflowApi = {
 
   deleteNote: (noteId: string) =>
     apiFetch<any>(`/workflows/notes/${noteId}`, { method: 'DELETE' }),
+
+  /** Phase 4 (BD-30): every note of a candidate the caller may read (board "View All"). */
+  getCandidateNotes: (candidateId: string) =>
+    apiFetch<{ candidateId: string; total: number; notes: WorkflowCandidateNote[] }>(`/workflows/candidate/${candidateId}/notes`),
 
   // Flag
   toggleFlag: (progressId: string, data: { flagged: boolean; reason?: string | null }) =>
@@ -1802,7 +2172,7 @@ export const employeeWorkHistoryApi = {
       updatedAt: string;
       createdBy?:  { id: string; firstName: string; lastName: string; email: string } | null;
       approvedBy?: { id: string; firstName: string; lastName: string; email: string } | null;
-      attachments?: Array<{ id: string; name: string; fileUrl: string; mimeType?: string; fileSize?: number; createdAt: string }>;
+      attachments?: Array<{ id: string; name: string; hasFile?: boolean; mimeType?: string; fileSize?: number; createdAt: string }>;
     }>>(`/employees/${employeeId}/work-history`),
 
   create: (employeeId: string, data: { date: string; eventType: string; description?: string; approvedById?: string; effectiveDate?: string }) =>
@@ -1845,7 +2215,12 @@ export interface ContractRecord {
   source: 'MANUAL' | 'DOCUMENT' | string;
   notes?: string | null;
   documentId?: string | null;
-  document?: { id: string; docId?: string | null; name: string; fileUrl?: string; documentTypeId?: string } | null;
+  document?: { id: string; docId?: string | null; name: string; hasFile?: boolean; documentTypeId?: string } | null;
+  documentLinkStatus?: 'OK' | 'UNAVAILABLE';
+  // Phase 4 (TW-006-SCHEMA): the independent termination document.
+  terminationDocumentId?: string | null;
+  terminationDocument?: { id: string; docId?: string | null; name: string; documentTypeId?: string; status?: string } | null;
+  terminationDocumentLinkStatus?: 'OK' | 'UNAVAILABLE';
   createdBy?: { id: string; firstName: string; lastName: string } | null;
   createdAt: string;
   updatedAt: string;
@@ -1863,6 +2238,12 @@ export const contractsApi = {
 
   delete: (employeeId: string, contractId: string) =>
     apiFetch<any>(`/employees/${employeeId}/contracts/${contractId}`, { method: 'DELETE' }),
+
+  // Phase 3 (TW-006, BD-21): end a contract. An optional termination file
+  // becomes an independent document; the contract keeps its own document.
+  end: (employeeId: string, contractId: string, formData: FormData) =>
+    apiFetch<{ contract: ContractRecord; terminationDocument: { id: string; name: string; status: string; documentTypeId: string } | null; terminationLink: 'PENDING_SCHEMA_APPROVAL' | null }>(
+      `/employees/${employeeId}/contracts/${contractId}/end`, { method: 'POST', body: formData }),
 
   // Create a contract AND upload+link its contract document in one step.
   createWithDocument: (employeeId: string, formData: FormData) => {
@@ -1998,8 +2379,16 @@ export const attendanceApi = {
   }) => apiFetch<any>('/attendance/bulk-apply', { method: 'POST', body: JSON.stringify(data) }),
 
   /** Payroll lock management. */
+  // SEC-35: the server returns only the locks the caller's tenant may see.
+  // `attribution` is TENANT / LEGACY / CONFLICT (PLATFORM for a platform
+  // principal); `manageable` says whether this caller may remove it. A
+  // CONFLICT lock carries no reason and no locker identity.
   listLockedPeriods: () =>
-    apiFetch<Array<{ id: string; year: number; month: number; lockedAt: string; reason?: string; lockedBy?: { firstName: string; lastName: string } | null }>>('/attendance/locked-periods'),
+    apiFetch<Array<{
+      id: string; year: number; month: number; employeeId: string | null; lockedAt: string; reason?: string | null;
+      scope: 'EMPLOYEE' | 'TENANT' | 'LEGACY_GLOBAL'; attribution: 'TENANT' | 'LEGACY' | 'CONFLICT' | 'PLATFORM'; manageable: boolean;
+      lockedBy?: { id: string; firstName: string; lastName: string } | null; tenantId?: string | null;
+    }>>('/attendance/locked-periods'),
   lockPeriod: (data: { year: number; month: number; reason?: string; employeeId?: string }) =>
     apiFetch<any>('/attendance/locked-periods', { method: 'POST', body: JSON.stringify(data) }),
   unlockPeriod: (id: string) =>
@@ -2257,7 +2646,7 @@ export const vehiclesApi = {
 
   // Maintenance record attachments
   addMaintenanceAttachment: (recordId: string, formData: FormData) =>
-    apiFetch<any>(`/vehicles/maintenance/records/${recordId}/attachments`, { method: 'POST', body: formData, skipContentType: true }),
+    apiFetch<any>(`/vehicles/maintenance/records/${recordId}/attachments`, { method: 'POST', body: formData }),
 
   getMaintenanceAttachments: (recordId: string) =>
     apiFetch<any>(`/vehicles/maintenance/records/${recordId}/attachments`, { method: 'GET' }),
@@ -2410,6 +2799,38 @@ export const backupApi = {
 
 
 // ── Phase 3.15 — Tenant Management API ──────────────────────────────────────
+// ─── Phase 2B (PHASE2A-PD-1, doc 107 §5): independent platform financial review ───
+// Read-only. Platform OPERATOR / SUPER with finance:read; every call is audited
+// server-side. Nothing is cached here: the page holds the response in its own
+// state only, dropped on sign-out, identity / tenant change and on a 403.
+export type FinancialReviewClass = 'MATCHING' | 'INFERRED' | 'CONFLICT' | 'UNRESOLVED';
+export interface FinancialReviewBucket { count: number; companyDisbursed: string; employeeOrAgencyPaid: string; deducted: string }
+export interface FinancialReviewRow {
+  id: string; reference: string | null; entityType: string; transactionDate: string; transactionType: string; status: string;
+  currency: string; companyDisbursedAmount: string; employeeOrAgencyPaidAmount: string; deductionAmount: string | null;
+  storedTenantId: string | null; storedTenantName: string | null;
+  derivedTenantId: string | null; derivedTenantName: string | null; ownerInconsistent: boolean;
+  classification: FinancialReviewClass; attributedTenantId: string | null; parentState: 'ACTIVE' | 'SOFT_DELETED' | null;
+}
+export interface FinancialReviewResponse {
+  scope: { kind: 'platform' | 'tenant'; tenantId: string | null; classification: 'ALL' | FinancialReviewClass };
+  counts: { total: number; scopeTotal: number } & Record<FinancialReviewClass, number>;
+  totals: Array<{ currency: string; attributed: FinancialReviewBucket; conflict: FinancialReviewBucket; unresolved: FinancialReviewBucket }>;
+  byTenant: Array<{ tenantId: string; tenantName: string | null; currency: string; count: number; companyDisbursed: string; employeeOrAgencyPaid: string; deducted: string }>;
+  rows: FinancialReviewRow[];
+  meta: { page: number; pageSize: number; total: number; totalPages: number };
+}
+export const platformFinancialReviewApi = {
+  list: (params: { page?: number; pageSize?: number; classification?: 'ALL' | FinancialReviewClass; tenantId?: string } = {}) => {
+    const qs = new URLSearchParams();
+    if (params.page != null)     qs.set('page', String(params.page));
+    if (params.pageSize != null) qs.set('pageSize', String(params.pageSize));
+    if (params.classification && params.classification !== 'ALL') qs.set('classification', params.classification);
+    if (params.tenantId)         qs.set('tenantId', params.tenantId);
+    return apiFetch<FinancialReviewResponse>(`/platform/financial-review?${qs.toString()}`, { cache: 'no-store' });
+  },
+};
+
 export const tenantsApi = {
   list: (params: {
     page?: number; limit?: number; search?: string; status?: string; includeDeleted?: boolean;
@@ -2441,7 +2862,17 @@ export const tenantsApi = {
       joinedAt: string | null; invitedAt: string | null;
       user: { id: string; email: string; firstName: string; lastName: string; status: string } | null;
       platformAdminLevel: 'SUPPORT' | 'OPERATOR' | 'SUPER' | null;
+      /** Phase 1.2 (BD-05): role held in THIS tenant. */
+      isHomeTenant?: boolean;
+      homeRole?: { id: string; name: string } | null;
+      tenantRole?: { id: string; name: string | null } | null;
     }>>(`/tenants/${id}/memberships`),
+  // Phase 1.2 (BD-05) — the role a member holds in this tenant (null clears it).
+  setMembershipRole: (id: string, userId: string, roleId: string | null) =>
+    apiFetch<{ membershipId: string; tenantRole: { id: string; name: string } | null }>(
+      `/tenants/${id}/memberships/${userId}/role`,
+      { method: 'PUT', body: JSON.stringify({ roleId }) },
+    ),
   grantMembership:  (id: string, userId: string) =>
     apiFetch<{ id: string; status: string }>(
       `/tenants/${id}/memberships`,
@@ -2455,12 +2886,23 @@ export const tenantsApi = {
 };
 
 // Phase 3.17 — switch the active tenant for the current session.
+// Phase 1.1-B (REV-022): the server starts a new session for the target
+// tenant and ends the previous one; the new tokens are stored here, inside a
+// session operation, so a concurrent refresh never erases them.
 export const authTenantApi = {
-  switch: (tenantId: string) =>
-    apiFetch<{ accessToken: string; refreshToken: string; tenantId: string; membershipId: string }>(
+  switch: (tenantId: string) => withSessionOp(async () => {
+    const res = await apiFetch<{ accessToken: string; refreshToken: string; tenantId: string; membershipId: string }>(
       '/auth/switch-tenant',
       { method: 'POST', body: JSON.stringify({ tenantId }) },
-    ),
+    );
+    if (res?.accessToken && res?.refreshToken) {
+      setTokens(res.accessToken, res.refreshToken);
+      // Phase 2 (TW-003, BD-18): contexts recorded in the previous tenant
+      // (origin, search, filters, selected tenant) are not restored here.
+      clearNavContexts();
+    }
+    return res;
+  }),
 };
 
 // ─── Profile Notes API ────────────────────────────────────────────────────────
@@ -2479,7 +2921,8 @@ export type ProfileNoteStatus   = (typeof NOTE_STATUSES)[number];
 
 export interface ProfileNoteAttachment {
   id: string;
-  fileUrl: string;
+  /** Phase 1.2 (BD-47): no locator; the bytes come from the authorised file route. */
+  hasFile?: boolean;
   fileName: string;
   fileSize: number;
   mimeType: string;
@@ -2491,6 +2934,54 @@ export interface ProfileNoteUser {
   firstName: string;
   lastName: string;
   role?: { name: string } | null;
+}
+
+/** Phase 4 (BD-20): one resolved mandatory-document requirement. */
+export type RequirementState = 'SATISFIED' | 'IN_REVIEW' | 'MISSING';
+export interface DocumentRequirement {
+  key: string;
+  documentTypeId: string | null;
+  documentTypeName: string;
+  category: string | null;
+  sources: Array<{ kind: 'STAGE' | 'STAGE_TEMPLATE' | 'JOB_TYPE' | 'JOB_AD'; id: string; label: string }>;
+  state: RequirementState;
+  reason: 'NONE' | 'REJECTED' | 'EXPIRED' | 'UNRESOLVED' | 'TYPE_DELETED' | 'TYPE_MISSING' | 'AMBIGUOUS' | 'INVALID_CONFIGURATION' | 'SOURCE_MISSING' | 'SOURCE_TENANT_CONFLICT' | null;
+  documentId: string | null;
+  expiryDate: string | null;
+  /** Information only (TW-005): never satisfies a requirement. */
+  procurement: { status: ProcurementStatus; updatedAt: string } | null;
+}
+export interface DocumentRequirementSummary {
+  requirements: DocumentRequirement[];
+  total: number; satisfied: number; inReview: number; missing: number; complete: boolean;
+}
+/** Phase 4 (TW-005-SCHEMA): procurement states (separate from document verification). */
+export type ProcurementStatus = 'REQUESTED' | 'APPLIED' | 'IN_PROGRESS' | 'RECEIVED' | 'CANCELLED';
+export const PROCUREMENT_STATUSES: ProcurementStatus[] = ['REQUESTED', 'APPLIED', 'IN_PROGRESS', 'RECEIVED', 'CANCELLED'];
+
+/** Phase 4 (BD-20 / TW-005): required documents and procurement tracking of one person. */
+export const documentRequirementsApi = {
+  get: (ownerType: 'APPLICANT' | 'EMPLOYEE', ownerId: string) =>
+    apiFetch<DocumentRequirementSummary>(`/document-procurements/requirements?ownerType=${ownerType}&ownerId=${encodeURIComponent(ownerId)}`),
+  setProcurement: (data: { ownerType: 'APPLICANT' | 'EMPLOYEE'; ownerId: string; documentTypeId: string; status: ProcurementStatus; note?: string }) =>
+    apiFetch<any>('/document-procurements', { method: 'PUT', body: JSON.stringify(data) }),
+};
+
+/** Phase 4 (BD-30 / BD-32): a candidate note as the workflow read paths return it. */
+export interface WorkflowCandidateNote {
+  id: string;
+  progressId: string | null;
+  content: string;
+  isPrivate: boolean;
+  authorId: string | null;
+  author: { id: string; firstName: string; lastName: string } | null;
+  createdAt: string;
+  updatedAt: string;
+  stageId: string | null;
+  stageName: string | null;
+  sourceType: 'PROFILE' | 'WORKFLOW_STAGE';
+  legacyStageNote: boolean;
+  editable: boolean;
 }
 
 export interface ProfileNote {
@@ -2506,6 +2997,15 @@ export interface ProfileNote {
   createdBy: ProfileNoteUser;
   updatedBy?: ProfileNoteUser | null;
   attachments: ProfileNoteAttachment[];
+  /** Phase 4 (BD-30 / BD-32 / BD-33): unified notes. */
+  isPrivate?: boolean;
+  sourceType?: 'PROFILE' | 'WORKFLOW_STAGE';
+  workflowStageName?: string | null;
+  originalOwnerType?: ProfileNoteOwner | null;
+  /** The caller may change (edit / delete / attach) this note. */
+  editable?: boolean;
+  /** A historical workflow stage note not yet carried into the unified store (read-only here). */
+  legacyStageNote?: boolean;
 }
 
 export const profileNotesApi = {
@@ -2514,9 +3014,10 @@ export const profileNotesApi = {
   create: (data: {
     ownerType: ProfileNoteOwner; ownerId: string; text: string;
     category?: ProfileNoteCategory; priority?: ProfileNotePriority; status?: ProfileNoteStatus;
+    isPrivate?: boolean;
   }) =>
     apiFetch<ProfileNote>('/profile-notes', { method: 'POST', body: JSON.stringify(data) }),
-  update: (id: string, data: Partial<Pick<ProfileNote, 'text' | 'category' | 'priority' | 'status'>>) =>
+  update: (id: string, data: Partial<Pick<ProfileNote, 'text' | 'category' | 'priority' | 'status' | 'isPrivate'>>) =>
     apiFetch<ProfileNote>(`/profile-notes/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   delete: (id: string) =>
     apiFetch<{ ok: true }>(`/profile-notes/${id}`, { method: 'DELETE' }),
@@ -2527,4 +3028,152 @@ export const profileNotesApi = {
   },
   removeAttachment: (attachmentId: string) =>
     apiFetch<{ ok: true }>(`/profile-notes/attachments/${attachmentId}`, { method: 'DELETE' }),
+};
+
+/** Phase 6 (TW-019 / BD-34): a note reminder — one assignee, one Europe/Bratislava date and time. */
+export type NoteReminderStatus = 'SCHEDULED' | 'COMPLETED' | 'CANCELLED';
+export interface NoteReminderUser { id: string; firstName?: string | null; lastName?: string | null }
+export interface NoteReminder {
+  id: string;
+  noteId: string;
+  status: NoteReminderStatus;
+  version: number;
+  remindAt: string;
+  localDate: string;
+  localTime: string;
+  timeZone: string;
+  assignee: NoteReminderUser | null;
+  createdBy: NoteReminderUser | null;
+  createdAt: string;
+  updatedAt: string;
+  deliveredAt: string | null;
+  suppressedAt: string | null;
+  suppressedReason: string | null;
+  completedAt: string | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+  overdue: boolean;
+  canManage: boolean;
+  canComplete: boolean;
+}
+export interface NoteReminderEvent {
+  id: string;
+  action: 'CREATED' | 'RESCHEDULED' | 'REASSIGNED' | 'COMPLETED' | 'CANCELLED' | 'DISPATCHED' | 'SUPPRESSED';
+  version: number;
+  createdAt: string;
+  actor: NoteReminderUser | null;
+  details: Record<string, any> | null;
+}
+export type ReminderDisambiguation = 'EARLIER' | 'LATER';
+
+export const noteRemindersApi = {
+  listForOwner: (ownerType: ProfileNoteOwner, ownerId: string) =>
+    apiFetch<NoteReminder[]>(`/profile-notes/reminders?ownerType=${encodeURIComponent(ownerType)}&ownerId=${encodeURIComponent(ownerId)}`),
+  assignees: (noteId: string) =>
+    apiFetch<NoteReminderUser[]>(`/profile-notes/${encodeURIComponent(noteId)}/reminder-assignees`),
+  create: (noteId: string, data: { assigneeId: string; date: string; time: string; disambiguation?: ReminderDisambiguation }) =>
+    apiFetch<NoteReminder>(`/profile-notes/${encodeURIComponent(noteId)}/reminders`, { method: 'POST', body: JSON.stringify(data) }),
+  update: (id: string, data: { assigneeId?: string; date?: string; time?: string; disambiguation?: ReminderDisambiguation; version?: number }) =>
+    apiFetch<NoteReminder>(`/profile-notes/reminders/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  complete: (id: string, version?: number) =>
+    apiFetch<NoteReminder>(`/profile-notes/reminders/${encodeURIComponent(id)}/complete`, { method: 'POST', body: JSON.stringify({ version }) }),
+  cancel: (id: string, data: { reason?: string; version?: number }) =>
+    apiFetch<NoteReminder>(`/profile-notes/reminders/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: JSON.stringify(data) }),
+  history: (id: string) =>
+    apiFetch<NoteReminderEvent[]>(`/profile-notes/reminders/${encodeURIComponent(id)}/history`),
+};
+
+/**
+ * Phase 6 (TW-020 / BD-35): appointments of candidates / applicants and
+ * employees. One Europe/Bratislava date and time, one responsible user,
+ * one optional explicit reminder. The server decides every permission.
+ */
+export type AppointmentOwnerType = 'APPLICANT' | 'EMPLOYEE';
+export type AppointmentStatus = 'SCHEDULED' | 'COMPLETED' | 'CANCELLED';
+export interface AppointmentUser { id: string; firstName?: string | null; lastName?: string | null }
+export interface AppointmentReminderInfo {
+  at: string; localDate: string; localTime: string; timeZone: string;
+  state: 'PENDING' | 'SENT' | 'SUPPRESSED' | 'NOT_SENT';
+  deliveredAt: string | null; suppressedReason: string | null;
+}
+export interface Appointment {
+  id: string;
+  ownerType: AppointmentOwnerType;
+  ownerId: string;
+  applicantId: string | null;
+  employeeId: string | null;
+  person: { id: string; firstName?: string | null; lastName?: string | null; isCandidate?: boolean } | null;
+  type: string;
+  typeDetail: string | null;
+  startsAt: string;
+  localDate: string;
+  localTime: string;
+  timeZone: string;
+  location: string | null;
+  notes: string | null;
+  responsible: AppointmentUser | null;
+  status: AppointmentStatus;
+  version: number;
+  reminder: AppointmentReminderInfo | null;
+  createdBy: AppointmentUser | null;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+  convertedAt: string | null;
+  overdue: boolean;
+  canEdit: boolean;
+}
+export interface VisaAppointmentEntry {
+  source: 'VISA'; visaId: string; visaType: string; visaStatus: string; appointmentDate: string; embassy: string | null;
+}
+export interface AppointmentEvent {
+  id: string;
+  action: 'CREATED' | 'UPDATED' | 'RESCHEDULED' | 'REASSIGNED' | 'COMPLETED' | 'CANCELLED' | 'CONVERTED' | 'REMINDER_DISPATCHED' | 'REMINDER_SUPPRESSED';
+  version: number;
+  createdAt: string;
+  actor: AppointmentUser | null;
+  details: Record<string, any> | null;
+}
+export interface AppointmentInput {
+  type: string;
+  typeDetail?: string | null;
+  date: string;
+  time: string;
+  disambiguation?: ReminderDisambiguation;
+  location?: string | null;
+  notes?: string | null;
+  responsibleUserId: string;
+  reminderDate?: string;
+  reminderTime?: string;
+  reminderDisambiguation?: ReminderDisambiguation;
+}
+export interface AppointmentListQuery {
+  ownerType?: AppointmentOwnerType; ownerId?: string; from?: string; to?: string; type?: string; status?: string;
+  responsibleUserId?: string; search?: string; page?: number; limit?: number;
+}
+
+export const appointmentsApi = {
+  list: (q: AppointmentListQuery) => {
+    const sp = new URLSearchParams();
+    for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== null && v !== '') sp.set(k, String(v));
+    return apiFetch<{ data: Appointment[]; total: number; page: number; limit: number; totalPages: number }>(`/appointments?${sp.toString()}`);
+  },
+  types: () => apiFetch<{ types: string[]; timeZone: string }>('/appointments/types'),
+  forPerson: (ownerType: AppointmentOwnerType, ownerId: string) =>
+    apiFetch<{ appointments: Appointment[]; visaAppointments: VisaAppointmentEntry[]; canCreate: boolean }>(
+      `/appointments/person?ownerType=${encodeURIComponent(ownerType)}&ownerId=${encodeURIComponent(ownerId)}`),
+  responsibleOptions: (ownerType?: AppointmentOwnerType, ownerId?: string) =>
+    apiFetch<AppointmentUser[]>(`/appointments/responsible-options${ownerType && ownerId ? `?ownerType=${encodeURIComponent(ownerType)}&ownerId=${encodeURIComponent(ownerId)}` : ''}`),
+  create: (data: AppointmentInput & { ownerType: AppointmentOwnerType; ownerId: string; idempotencyKey: string }) =>
+    apiFetch<Appointment>('/appointments', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id: string, data: Partial<AppointmentInput> & { version: number; clearReminder?: boolean }) =>
+    apiFetch<Appointment>(`/appointments/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  complete: (id: string, version?: number) =>
+    apiFetch<Appointment>(`/appointments/${encodeURIComponent(id)}/complete`, { method: 'POST', body: JSON.stringify({ version }) }),
+  cancel: (id: string, data: { reason?: string; version?: number }) =>
+    apiFetch<Appointment>(`/appointments/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: JSON.stringify(data) }),
+  history: (id: string) =>
+    apiFetch<AppointmentEvent[]>(`/appointments/${encodeURIComponent(id)}/history`),
 };

@@ -1,5 +1,5 @@
 import {
-  IsString, IsOptional, IsNumber, Min, IsIn, IsNotEmpty, IsArray,
+  IsString, IsOptional, IsNumber, Min, IsIn, IsNotEmpty, IsArray, ArrayMaxSize,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
@@ -56,6 +56,11 @@ export class CreateJobAdDto {
   @ApiPropertyOptional({ type: [String], description: 'Document type names that applicants must upload' })
   @IsOptional() @IsArray() @IsString({ each: true })
   requiredDocuments?: string[];
+
+  /** Phase 6 (P6-DOCUMENT-TYPE-SCHEMA): required document types BY ID (preferred over names). */
+  @ApiPropertyOptional({ type: [String], description: 'Document type ids that applicants must upload' })
+  @IsOptional() @IsArray() @ArrayMaxSize(50) @IsString({ each: true })
+  requiredDocumentTypeIds?: string[];
 
   // Phase 3.18 — only honoured when the caller is a PlatformAdmin
   // SUPER. Lets a SUPER user move a Job Ad between tenants from the

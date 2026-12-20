@@ -1,0 +1,43 @@
+{
+  "kind": "tempworks-phase7b-operator-input",
+  "version": 1,
+  "attestedBy": "synthetic test",
+  "attestedAt": "2026-12-07",
+  "deployedRevision": {
+    "sha": "63527e88f8b4b93c02cddeb78912b69be2028526",
+    "method": "synthetic"
+  },
+  "provider": {
+    "name": "synthetic",
+    "confirmed": true
+  },
+  "config": {
+    "C02_secretsDistinctAndLongEnough": true,
+    "C04_decided": true,
+    "C05_decided": true,
+    "C06_decided": true
+  },
+  "topology": {
+    "T01_proxyChain": "synthetic ingress",
+    "T02_trustProxy": "none",
+    "T03_instances": 2,
+    "T04_sharedThrottleStore": false
+  },
+  "explicitGrantPlan": {
+    "finance:bulk-create": {
+      "decided": true,
+      "holders": [
+        "redacted"
+      ]
+    }
+  },
+  "grantIntentDecisions": {
+    "recorded": false
+  },
+  "backups": {
+    "maxAgeHours": 48
+  },
+  "cdn": {
+    "formerlyPublicObjectsMayBeCached": true
+  }
+}

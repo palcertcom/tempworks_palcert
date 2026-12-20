@@ -1,0 +1,1764 @@
+{
+  "kind": "tempworks-final-authorization-matrix",
+  "approvedOn": "2026-12-06",
+  "decisions": [
+    "D-07/REV-078",
+    "S-1",
+    "D-01",
+    "D-02",
+    "D-03",
+    "R-01",
+    "R-02",
+    "R-03",
+    "R-04",
+    "R-05",
+    "R-06",
+    "R-07",
+    "R-08",
+    "R-09",
+    "R-10",
+    "R-11",
+    "REV-079",
+    "REV-080",
+    "REV-081"
+  ],
+  "rule": "A route opens when the caller holds a listed role AND any of the listed permissions (BD-07); platform-only routes additionally need the stated platform level (REV-081); own-account routes need only the authenticated identity (S-1).",
+  "catalogSha256": "219636bdb00fbd1c4e92ffcf1be1765ac5c1eba1043bbc0fa5f1eaf89ca015ff",
+  "permissionCount": 103,
+  "explicitOnly": [
+    "finance:bulk-create",
+    "attendance:lock"
+  ],
+  "readOnlyAllowlist": [
+    "dashboard:read",
+    "employees:read",
+    "applicants:read",
+    "applications:read",
+    "documents:read",
+    "workflow:read",
+    "agencies:read",
+    "compliance:read",
+    "reports:read",
+    "notifications:read",
+    "vehicles:read",
+    "attendance:read",
+    "job-ads:read"
+  ],
+  "roles": [
+    {
+      "role": "System Admin",
+      "count": 100,
+      "permissions": [
+        "agencies:create",
+        "agencies:delete",
+        "agencies:manage-permissions",
+        "agencies:read",
+        "agencies:update",
+        "applicants:approve",
+        "applicants:bulk-action",
+        "applicants:convert",
+        "applicants:create",
+        "applicants:delete",
+        "applicants:export",
+        "applicants:read",
+        "applicants:update",
+        "applications:create",
+        "applications:delete",
+        "applications:read",
+        "applications:update",
+        "attendance:create",
+        "attendance:delete",
+        "attendance:export",
+        "attendance:read",
+        "attendance:update",
+        "company-profiles:create",
+        "company-profiles:delete",
+        "company-profiles:read",
+        "company-profiles:update",
+        "compliance:create",
+        "compliance:delete",
+        "compliance:read",
+        "compliance:resolve",
+        "compliance:update",
+        "dashboard:create",
+        "dashboard:delete",
+        "dashboard:read",
+        "dashboard:update",
+        "documents:create",
+        "documents:delete",
+        "documents:read",
+        "documents:revert-verification",
+        "documents:update",
+        "documents:verify",
+        "employees:create",
+        "employees:delete",
+        "employees:export",
+        "employees:manage-agency-access",
+        "employees:read",
+        "employees:update",
+        "finance:create",
+        "finance:delete",
+        "finance:export",
+        "finance:read",
+        "finance:status",
+        "finance:update",
+        "job-ads:create",
+        "job-ads:delete",
+        "job-ads:publish",
+        "job-ads:read",
+        "job-ads:update",
+        "logs:create",
+        "logs:delete",
+        "logs:read",
+        "logs:update",
+        "notifications:create",
+        "notifications:delete",
+        "notifications:read",
+        "notifications:update",
+        "recycle-bin:create",
+        "recycle-bin:delete",
+        "recycle-bin:read",
+        "recycle-bin:restore",
+        "recycle-bin:update",
+        "reports:create",
+        "reports:delete",
+        "reports:export",
+        "reports:read",
+        "reports:update",
+        "roles:create",
+        "roles:delete",
+        "roles:read",
+        "roles:update",
+        "settings:create",
+        "settings:delete",
+        "settings:read",
+        "settings:update",
+        "tenants:manage-members",
+        "users:approve",
+        "users:create",
+        "users:delete",
+        "users:override",
+        "users:read",
+        "users:update",
+        "vehicles:create",
+        "vehicles:delete",
+        "vehicles:export",
+        "vehicles:read",
+        "vehicles:update",
+        "workflow:create",
+        "workflow:delete",
+        "workflow:read",
+        "workflow:update"
+      ],
+      "added": [
+        {
+          "permission": "company-profiles:create",
+          "approval": "R-04"
+        },
+        {
+          "permission": "company-profiles:delete",
+          "approval": "R-04"
+        },
+        {
+          "permission": "company-profiles:read",
+          "approval": "R-04"
+        },
+        {
+          "permission": "company-profiles:update",
+          "approval": "R-04"
+        },
+        {
+          "permission": "tenants:manage-members",
+          "approval": "D-01"
+        }
+      ],
+      "removed": [],
+      "notGranted": [
+        "applicants:request-delete",
+        "attendance:lock",
+        "finance:bulk-create"
+      ]
+    },
+    {
+      "role": "HR Manager",
+      "count": 59,
+      "permissions": [
+        "agencies:read",
+        "agencies:update",
+        "applicants:approve",
+        "applicants:bulk-action",
+        "applicants:convert",
+        "applicants:create",
+        "applicants:delete",
+        "applicants:export",
+        "applicants:read",
+        "applicants:update",
+        "applications:create",
+        "applications:read",
+        "applications:update",
+        "attendance:create",
+        "attendance:delete",
+        "attendance:export",
+        "attendance:read",
+        "attendance:update",
+        "company-profiles:read",
+        "compliance:read",
+        "compliance:resolve",
+        "compliance:update",
+        "dashboard:read",
+        "documents:create",
+        "documents:read",
+        "documents:update",
+        "documents:verify",
+        "employees:create",
+        "employees:export",
+        "employees:manage-agency-access",
+        "employees:read",
+        "employees:update",
+        "finance:read",
+        "job-ads:create",
+        "job-ads:delete",
+        "job-ads:publish",
+        "job-ads:read",
+        "job-ads:update",
+        "logs:read",
+        "notifications:create",
+        "notifications:read",
+        "recycle-bin:read",
+        "reports:create",
+        "reports:delete",
+        "reports:export",
+        "reports:read",
+        "roles:read",
+        "users:approve",
+        "users:create",
+        "users:override",
+        "users:read",
+        "users:update",
+        "vehicles:create",
+        "vehicles:read",
+        "vehicles:update",
+        "workflow:create",
+        "workflow:delete",
+        "workflow:read",
+        "workflow:update"
+      ],
+      "added": [
+        {
+          "permission": "applicants:delete",
+          "approval": "D-02 class 1 (HR applicant-deletion decisions); R-10"
+        },
+        {
+          "permission": "attendance:create",
+          "approval": "D-02 class 1 (HR attendance management); payroll locks need attendance:lock (R-02)"
+        },
+        {
+          "permission": "attendance:delete",
+          "approval": "D-02 class 1 (HR attendance management); payroll locks need attendance:lock (R-02)"
+        },
+        {
+          "permission": "attendance:update",
+          "approval": "D-02 class 1 (HR attendance management); payroll locks need attendance:lock (R-02)"
+        },
+        {
+          "permission": "company-profiles:read",
+          "approval": "R-04 (read)"
+        },
+        {
+          "permission": "compliance:update",
+          "approval": "D-02 class 1 (HR compliance-alert operations)"
+        },
+        {
+          "permission": "finance:read",
+          "approval": "R-03 (read only; no create/update/delete/export/status/bulk)"
+        },
+        {
+          "permission": "job-ads:delete",
+          "approval": "D-02 class 1 (HR job-ad management)"
+        },
+        {
+          "permission": "reports:create",
+          "approval": "D-02 class 1 (HR report creation and management)"
+        },
+        {
+          "permission": "reports:delete",
+          "approval": "D-02 class 1 (HR report creation and management)"
+        },
+        {
+          "permission": "roles:read",
+          "approval": "D-02 class 1 (HR assigns roles to the users it creates; read only)"
+        },
+        {
+          "permission": "vehicles:create",
+          "approval": "R-06 (HR fleet management; delete and export are sensitive: explicit grant only)"
+        },
+        {
+          "permission": "vehicles:update",
+          "approval": "R-06 (HR fleet management; delete and export are sensitive: explicit grant only)"
+        },
+        {
+          "permission": "workflow:create",
+          "approval": "D-02 class 1 (HR recruitment and workflow management)"
+        },
+        {
+          "permission": "workflow:delete",
+          "approval": "D-02 class 1 (HR recruitment and workflow management)"
+        }
+      ],
+      "removed": [],
+      "notGranted": [
+        "agencies:create",
+        "agencies:delete",
+        "agencies:manage-permissions",
+        "applicants:request-delete",
+        "applications:delete",
+        "attendance:lock",
+        "company-profiles:create",
+        "company-profiles:delete",
+        "company-profiles:update",
+        "compliance:create",
+        "compliance:delete",
+        "dashboard:create",
+        "dashboard:delete",
+        "dashboard:update",
+        "documents:delete",
+        "documents:revert-verification",
+        "employees:delete",
+        "finance:bulk-create",
+        "finance:create",
+        "finance:delete",
+        "finance:export",
+        "finance:status",
+        "finance:update",
+        "logs:create",
+        "logs:delete",
+        "logs:update",
+        "notifications:delete",
+        "notifications:update",
+        "recycle-bin:create",
+        "recycle-bin:delete",
+        "recycle-bin:restore",
+        "recycle-bin:update",
+        "reports:update",
+        "roles:create",
+        "roles:delete",
+        "roles:update",
+        "settings:create",
+        "settings:delete",
+        "settings:read",
+        "settings:update",
+        "tenants:manage-members",
+        "users:delete",
+        "vehicles:delete",
+        "vehicles:export"
+      ]
+    },
+    {
+      "role": "Compliance Officer",
+      "count": 24,
+      "permissions": [
+        "agencies:read",
+        "applicants:read",
+        "applications:read",
+        "attendance:read",
+        "company-profiles:read",
+        "compliance:read",
+        "compliance:resolve",
+        "compliance:update",
+        "dashboard:read",
+        "documents:create",
+        "documents:read",
+        "documents:update",
+        "documents:verify",
+        "employees:read",
+        "logs:read",
+        "notifications:create",
+        "notifications:read",
+        "recycle-bin:read",
+        "reports:export",
+        "reports:read",
+        "vehicles:read",
+        "workflow:create",
+        "workflow:read",
+        "workflow:update"
+      ],
+      "added": [
+        {
+          "permission": "agencies:read",
+          "approval": "D-02 class 1 (Compliance agency reads)"
+        },
+        {
+          "permission": "company-profiles:read",
+          "approval": "R-04 (read)"
+        },
+        {
+          "permission": "compliance:update",
+          "approval": "D-02 class 1 (compliance-alert operations)"
+        },
+        {
+          "permission": "workflow:create",
+          "approval": "R-08 (work-permit and visa cases; the role is listed on no other workflow:create route)"
+        }
+      ],
+      "removed": [],
+      "notGranted": [
+        "agencies:create",
+        "agencies:delete",
+        "agencies:manage-permissions",
+        "agencies:update",
+        "applicants:approve",
+        "applicants:bulk-action",
+        "applicants:convert",
+        "applicants:create",
+        "applicants:delete",
+        "applicants:export",
+        "applicants:request-delete",
+        "applicants:update",
+        "applications:create",
+        "applications:delete",
+        "applications:update",
+        "attendance:create",
+        "attendance:delete",
+        "attendance:export",
+        "attendance:lock",
+        "attendance:update",
+        "company-profiles:create",
+        "company-profiles:delete",
+        "company-profiles:update",
+        "compliance:create",
+        "compliance:delete",
+        "dashboard:create",
+        "dashboard:delete",
+        "dashboard:update",
+        "documents:delete",
+        "documents:revert-verification",
+        "employees:create",
+        "employees:delete",
+        "employees:export",
+        "employees:manage-agency-access",
+        "employees:update",
+        "finance:bulk-create",
+        "finance:create",
+        "finance:delete",
+        "finance:export",
+        "finance:read",
+        "finance:status",
+        "finance:update",
+        "job-ads:create",
+        "job-ads:delete",
+        "job-ads:publish",
+        "job-ads:read",
+        "job-ads:update",
+        "logs:create",
+        "logs:delete",
+        "logs:update",
+        "notifications:delete",
+        "notifications:update",
+        "recycle-bin:create",
+        "recycle-bin:delete",
+        "recycle-bin:restore",
+        "recycle-bin:update",
+        "reports:create",
+        "reports:delete",
+        "reports:update",
+        "roles:create",
+        "roles:delete",
+        "roles:read",
+        "roles:update",
+        "settings:create",
+        "settings:delete",
+        "settings:read",
+        "settings:update",
+        "tenants:manage-members",
+        "users:approve",
+        "users:create",
+        "users:delete",
+        "users:override",
+        "users:read",
+        "users:update",
+        "vehicles:create",
+        "vehicles:delete",
+        "vehicles:export",
+        "vehicles:update",
+        "workflow:delete"
+      ]
+    },
+    {
+      "role": "Recruiter",
+      "count": 26,
+      "permissions": [
+        "agencies:read",
+        "applicants:bulk-action",
+        "applicants:convert",
+        "applicants:create",
+        "applicants:export",
+        "applicants:read",
+        "applicants:update",
+        "applications:create",
+        "applications:read",
+        "applications:update",
+        "attendance:read",
+        "compliance:read",
+        "dashboard:read",
+        "documents:create",
+        "documents:read",
+        "employees:read",
+        "job-ads:create",
+        "job-ads:read",
+        "job-ads:update",
+        "logs:read",
+        "notifications:read",
+        "reports:read",
+        "workflow:create",
+        "workflow:delete",
+        "workflow:read",
+        "workflow:update"
+      ],
+      "added": [
+        {
+          "permission": "workflow:create",
+          "approval": "D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route)"
+        },
+        {
+          "permission": "workflow:delete",
+          "approval": "D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route)"
+        },
+        {
+          "permission": "workflow:update",
+          "approval": "D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route)"
+        }
+      ],
+      "removed": [],
+      "notGranted": [
+        "agencies:create",
+        "agencies:delete",
+        "agencies:manage-permissions",
+        "agencies:update",
+        "applicants:approve",
+        "applicants:delete",
+        "applicants:request-delete",
+        "applications:delete",
+        "attendance:create",
+        "attendance:delete",
+        "attendance:export",
+        "attendance:lock",
+        "attendance:update",
+        "company-profiles:create",
+        "company-profiles:delete",
+        "company-profiles:read",
+        "company-profiles:update",
+        "compliance:create",
+        "compliance:delete",
+        "compliance:resolve",
+        "compliance:update",
+        "dashboard:create",
+        "dashboard:delete",
+        "dashboard:update",
+        "documents:delete",
+        "documents:revert-verification",
+        "documents:update",
+        "documents:verify",
+        "employees:create",
+        "employees:delete",
+        "employees:export",
+        "employees:manage-agency-access",
+        "employees:update",
+        "finance:bulk-create",
+        "finance:create",
+        "finance:delete",
+        "finance:export",
+        "finance:read",
+        "finance:status",
+        "finance:update",
+        "job-ads:delete",
+        "job-ads:publish",
+        "logs:create",
+        "logs:delete",
+        "logs:update",
+        "notifications:create",
+        "notifications:delete",
+        "notifications:update",
+        "recycle-bin:create",
+        "recycle-bin:delete",
+        "recycle-bin:read",
+        "recycle-bin:restore",
+        "recycle-bin:update",
+        "reports:create",
+        "reports:delete",
+        "reports:export",
+        "reports:update",
+        "roles:create",
+        "roles:delete",
+        "roles:read",
+        "roles:update",
+        "settings:create",
+        "settings:delete",
+        "settings:read",
+        "settings:update",
+        "tenants:manage-members",
+        "users:approve",
+        "users:create",
+        "users:delete",
+        "users:override",
+        "users:read",
+        "users:update",
+        "vehicles:create",
+        "vehicles:delete",
+        "vehicles:export",
+        "vehicles:read",
+        "vehicles:update"
+      ]
+    },
+    {
+      "role": "Finance",
+      "count": 20,
+      "permissions": [
+        "agencies:read",
+        "applicants:read",
+        "applications:read",
+        "attendance:export",
+        "attendance:read",
+        "company-profiles:read",
+        "dashboard:read",
+        "employees:read",
+        "finance:create",
+        "finance:delete",
+        "finance:export",
+        "finance:read",
+        "finance:status",
+        "finance:update",
+        "logs:read",
+        "notifications:read",
+        "reports:create",
+        "reports:delete",
+        "reports:export",
+        "reports:read"
+      ],
+      "added": [
+        {
+          "permission": "company-profiles:read",
+          "approval": "R-04 (read)"
+        },
+        {
+          "permission": "reports:create",
+          "approval": "D-02 class 1 (Finance financial report operations)"
+        },
+        {
+          "permission": "reports:delete",
+          "approval": "D-02 class 1 (Finance financial report operations)"
+        }
+      ],
+      "removed": [],
+      "notGranted": [
+        "agencies:create",
+        "agencies:delete",
+        "agencies:manage-permissions",
+        "agencies:update",
+        "applicants:approve",
+        "applicants:bulk-action",
+        "applicants:convert",
+        "applicants:create",
+        "applicants:delete",
+        "applicants:export",
+        "applicants:request-delete",
+        "applicants:update",
+        "applications:create",
+        "applications:delete",
+        "applications:update",
+        "attendance:create",
+        "attendance:delete",
+        "attendance:lock",
+        "attendance:update",
+        "company-profiles:create",
+        "company-profiles:delete",
+        "company-profiles:update",
+        "compliance:create",
+        "compliance:delete",
+        "compliance:read",
+        "compliance:resolve",
+        "compliance:update",
+        "dashboard:create",
+        "dashboard:delete",
+        "dashboard:update",
+        "documents:create",
+        "documents:delete",
+        "documents:read",
+        "documents:revert-verification",
+        "documents:update",
+        "documents:verify",
+        "employees:create",
+        "employees:delete",
+        "employees:export",
+        "employees:manage-agency-access",
+        "employees:update",
+        "finance:bulk-create",
+        "job-ads:create",
+        "job-ads:delete",
+        "job-ads:publish",
+        "job-ads:read",
+        "job-ads:update",
+        "logs:create",
+        "logs:delete",
+        "logs:update",
+        "notifications:create",
+        "notifications:delete",
+        "notifications:update",
+        "recycle-bin:create",
+        "recycle-bin:delete",
+        "recycle-bin:read",
+        "recycle-bin:restore",
+        "recycle-bin:update",
+        "reports:update",
+        "roles:create",
+        "roles:delete",
+        "roles:read",
+        "roles:update",
+        "settings:create",
+        "settings:delete",
+        "settings:read",
+        "settings:update",
+        "tenants:manage-members",
+        "users:approve",
+        "users:create",
+        "users:delete",
+        "users:override",
+        "users:read",
+        "users:update",
+        "vehicles:create",
+        "vehicles:delete",
+        "vehicles:export",
+        "vehicles:read",
+        "vehicles:update",
+        "workflow:create",
+        "workflow:delete",
+        "workflow:read",
+        "workflow:update"
+      ]
+    },
+    {
+      "role": "Agency Manager",
+      "count": 14,
+      "permissions": [
+        "agencies:read",
+        "agencies:update",
+        "applicants:bulk-action",
+        "applicants:create",
+        "applicants:export",
+        "applicants:read",
+        "applicants:request-delete",
+        "applicants:update",
+        "employees:read",
+        "employees:update",
+        "users:create",
+        "users:delete",
+        "users:read",
+        "users:update"
+      ],
+      "added": [
+        {
+          "permission": "applicants:request-delete",
+          "approval": "R-10"
+        }
+      ],
+      "removed": [],
+      "notGranted": [
+        "agencies:create",
+        "agencies:delete",
+        "agencies:manage-permissions",
+        "applicants:approve",
+        "applicants:convert",
+        "applicants:delete",
+        "applications:create",
+        "applications:delete",
+        "applications:read",
+        "applications:update",
+        "attendance:create",
+        "attendance:delete",
+        "attendance:export",
+        "attendance:lock",
+        "attendance:read",
+        "attendance:update",
+        "company-profiles:create",
+        "company-profiles:delete",
+        "company-profiles:read",
+        "company-profiles:update",
+        "compliance:create",
+        "compliance:delete",
+        "compliance:read",
+        "compliance:resolve",
+        "compliance:update",
+        "dashboard:create",
+        "dashboard:delete",
+        "dashboard:read",
+        "dashboard:update",
+        "documents:create",
+        "documents:delete",
+        "documents:read",
+        "documents:revert-verification",
+        "documents:update",
+        "documents:verify",
+        "employees:create",
+        "employees:delete",
+        "employees:export",
+        "employees:manage-agency-access",
+        "finance:bulk-create",
+        "finance:create",
+        "finance:delete",
+        "finance:export",
+        "finance:read",
+        "finance:status",
+        "finance:update",
+        "job-ads:create",
+        "job-ads:delete",
+        "job-ads:publish",
+        "job-ads:read",
+        "job-ads:update",
+        "logs:create",
+        "logs:delete",
+        "logs:read",
+        "logs:update",
+        "notifications:create",
+        "notifications:delete",
+        "notifications:read",
+        "notifications:update",
+        "recycle-bin:create",
+        "recycle-bin:delete",
+        "recycle-bin:read",
+        "recycle-bin:restore",
+        "recycle-bin:update",
+        "reports:create",
+        "reports:delete",
+        "reports:export",
+        "reports:read",
+        "reports:update",
+        "roles:create",
+        "roles:delete",
+        "roles:read",
+        "roles:update",
+        "settings:create",
+        "settings:delete",
+        "settings:read",
+        "settings:update",
+        "tenants:manage-members",
+        "users:approve",
+        "users:override",
+        "vehicles:create",
+        "vehicles:delete",
+        "vehicles:export",
+        "vehicles:read",
+        "vehicles:update",
+        "workflow:create",
+        "workflow:delete",
+        "workflow:read",
+        "workflow:update"
+      ]
+    },
+    {
+      "role": "Agency User",
+      "count": 7,
+      "permissions": [
+        "agencies:read",
+        "applicants:create",
+        "applicants:read",
+        "applicants:request-delete",
+        "applicants:update",
+        "employees:read",
+        "employees:update"
+      ],
+      "added": [
+        {
+          "permission": "applicants:request-delete",
+          "approval": "R-10"
+        }
+      ],
+      "removed": [],
+      "notGranted": [
+        "agencies:create",
+        "agencies:delete",
+        "agencies:manage-permissions",
+        "agencies:update",
+        "applicants:approve",
+        "applicants:bulk-action",
+        "applicants:convert",
+        "applicants:delete",
+        "applicants:export",
+        "applications:create",
+        "applications:delete",
+        "applications:read",
+        "applications:update",
+        "attendance:create",
+        "attendance:delete",
+        "attendance:export",
+        "attendance:lock",
+        "attendance:read",
+        "attendance:update",
+        "company-profiles:create",
+        "company-profiles:delete",
+        "company-profiles:read",
+        "company-profiles:update",
+        "compliance:create",
+        "compliance:delete",
+        "compliance:read",
+        "compliance:resolve",
+        "compliance:update",
+        "dashboard:create",
+        "dashboard:delete",
+        "dashboard:read",
+        "dashboard:update",
+        "documents:create",
+        "documents:delete",
+        "documents:read",
+        "documents:revert-verification",
+        "documents:update",
+        "documents:verify",
+        "employees:create",
+        "employees:delete",
+        "employees:export",
+        "employees:manage-agency-access",
+        "finance:bulk-create",
+        "finance:create",
+        "finance:delete",
+        "finance:export",
+        "finance:read",
+        "finance:status",
+        "finance:update",
+        "job-ads:create",
+        "job-ads:delete",
+        "job-ads:publish",
+        "job-ads:read",
+        "job-ads:update",
+        "logs:create",
+        "logs:delete",
+        "logs:read",
+        "logs:update",
+        "notifications:create",
+        "notifications:delete",
+        "notifications:read",
+        "notifications:update",
+        "recycle-bin:create",
+        "recycle-bin:delete",
+        "recycle-bin:read",
+        "recycle-bin:restore",
+        "recycle-bin:update",
+        "reports:create",
+        "reports:delete",
+        "reports:export",
+        "reports:read",
+        "reports:update",
+        "roles:create",
+        "roles:delete",
+        "roles:read",
+        "roles:update",
+        "settings:create",
+        "settings:delete",
+        "settings:read",
+        "settings:update",
+        "tenants:manage-members",
+        "users:approve",
+        "users:create",
+        "users:delete",
+        "users:override",
+        "users:read",
+        "users:update",
+        "vehicles:create",
+        "vehicles:delete",
+        "vehicles:export",
+        "vehicles:read",
+        "vehicles:update",
+        "workflow:create",
+        "workflow:delete",
+        "workflow:read",
+        "workflow:update"
+      ]
+    },
+    {
+      "role": "Read Only",
+      "count": 13,
+      "permissions": [
+        "agencies:read",
+        "applicants:read",
+        "applications:read",
+        "attendance:read",
+        "compliance:read",
+        "dashboard:read",
+        "documents:read",
+        "employees:read",
+        "job-ads:read",
+        "notifications:read",
+        "reports:read",
+        "vehicles:read",
+        "workflow:read"
+      ],
+      "added": [],
+      "removed": [
+        {
+          "permission": "finance:read",
+          "approval": "R-11 (explicit business-module allowlist; finance, audit logs, user directory, role administration, settings and the recycle bin excluded)"
+        },
+        {
+          "permission": "logs:read",
+          "approval": "R-11 (explicit business-module allowlist; finance, audit logs, user directory, role administration, settings and the recycle bin excluded)"
+        },
+        {
+          "permission": "recycle-bin:read",
+          "approval": "R-11 (explicit business-module allowlist; finance, audit logs, user directory, role administration, settings and the recycle bin excluded)"
+        },
+        {
+          "permission": "roles:read",
+          "approval": "R-11 (explicit business-module allowlist; finance, audit logs, user directory, role administration, settings and the recycle bin excluded)"
+        },
+        {
+          "permission": "settings:read",
+          "approval": "R-11 (explicit business-module allowlist; finance, audit logs, user directory, role administration, settings and the recycle bin excluded)"
+        },
+        {
+          "permission": "users:read",
+          "approval": "R-11 (explicit business-module allowlist; finance, audit logs, user directory, role administration, settings and the recycle bin excluded)"
+        }
+      ],
+      "notGranted": [
+        "agencies:create",
+        "agencies:delete",
+        "agencies:manage-permissions",
+        "agencies:update",
+        "applicants:approve",
+        "applicants:bulk-action",
+        "applicants:convert",
+        "applicants:create",
+        "applicants:delete",
+        "applicants:export",
+        "applicants:request-delete",
+        "applicants:update",
+        "applications:create",
+        "applications:delete",
+        "applications:update",
+        "attendance:create",
+        "attendance:delete",
+        "attendance:export",
+        "attendance:lock",
+        "attendance:update",
+        "company-profiles:create",
+        "company-profiles:delete",
+        "company-profiles:read",
+        "company-profiles:update",
+        "compliance:create",
+        "compliance:delete",
+        "compliance:resolve",
+        "compliance:update",
+        "dashboard:create",
+        "dashboard:delete",
+        "dashboard:update",
+        "documents:create",
+        "documents:delete",
+        "documents:revert-verification",
+        "documents:update",
+        "documents:verify",
+        "employees:create",
+        "employees:delete",
+        "employees:export",
+        "employees:manage-agency-access",
+        "employees:update",
+        "finance:bulk-create",
+        "finance:create",
+        "finance:delete",
+        "finance:export",
+        "finance:read",
+        "finance:status",
+        "finance:update",
+        "job-ads:create",
+        "job-ads:delete",
+        "job-ads:publish",
+        "job-ads:update",
+        "logs:create",
+        "logs:delete",
+        "logs:read",
+        "logs:update",
+        "notifications:create",
+        "notifications:delete",
+        "notifications:update",
+        "recycle-bin:create",
+        "recycle-bin:delete",
+        "recycle-bin:read",
+        "recycle-bin:restore",
+        "recycle-bin:update",
+        "reports:create",
+        "reports:delete",
+        "reports:export",
+        "reports:update",
+        "roles:create",
+        "roles:delete",
+        "roles:read",
+        "roles:update",
+        "settings:create",
+        "settings:delete",
+        "settings:read",
+        "settings:update",
+        "tenants:manage-members",
+        "users:approve",
+        "users:create",
+        "users:delete",
+        "users:override",
+        "users:read",
+        "users:update",
+        "vehicles:create",
+        "vehicles:delete",
+        "vehicles:export",
+        "vehicles:update",
+        "workflow:create",
+        "workflow:delete",
+        "workflow:update"
+      ]
+    }
+  ],
+  "platformLevels": {
+    "OPERATOR": 38,
+    "SUPER": 24,
+    "routes": [
+      {
+        "method": "POST",
+        "path": "/agencies/bulk-assign-unassigned-tenant",
+        "level": "SUPER",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": [
+          "agencies:update"
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/backup",
+        "level": "SUPER",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": []
+      },
+      {
+        "method": "POST",
+        "path": "/backup/direct-download",
+        "level": "SUPER",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": []
+      },
+      {
+        "method": "GET",
+        "path": "/backup/direct-history",
+        "level": "SUPER",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": []
+      },
+      {
+        "method": "GET",
+        "path": "/backup",
+        "level": "SUPER",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": []
+      },
+      {
+        "method": "GET",
+        "path": "/backup/status",
+        "level": "SUPER",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": []
+      },
+      {
+        "method": "GET",
+        "path": "/backup/schedule",
+        "level": "SUPER",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": []
+      },
+      {
+        "method": "POST",
+        "path": "/backup/storage-purge",
+        "level": "SUPER",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": []
+      },
+      {
+        "method": "GET",
+        "path": "/backup/preflight",
+        "level": "SUPER",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": []
+      },
+      {
+        "method": "GET",
+        "path": "/backup/legacy-inventory",
+        "level": "SUPER",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": []
+      },
+      {
+        "method": "POST",
+        "path": "/backup/legacy-inventory",
+        "level": "SUPER",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": []
+      },
+      {
+        "method": "POST",
+        "path": "/backup/reconcile",
+        "level": "SUPER",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": []
+      },
+      {
+        "method": "GET",
+        "path": "/backup/:id",
+        "level": "SUPER",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": []
+      },
+      {
+        "method": "GET",
+        "path": "/backup/:id/preview",
+        "level": "SUPER",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": []
+      },
+      {
+        "method": "POST",
+        "path": "/backup/:id/verify",
+        "level": "SUPER",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": []
+      },
+      {
+        "method": "GET",
+        "path": "/backup/:id/download",
+        "level": "SUPER",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": []
+      },
+      {
+        "method": "POST",
+        "path": "/backup/:id/restore",
+        "level": "SUPER",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": []
+      },
+      {
+        "method": "DELETE",
+        "path": "/backup/:id",
+        "level": "SUPER",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": []
+      },
+      {
+        "method": "PUT",
+        "path": "/contracts/settings/document-types",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "permissions": [
+          "settings:update"
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/contracts/settings/run-status-sweep",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": [
+          "employees:update"
+        ]
+      },
+      {
+        "method": "DELETE",
+        "path": "/logs",
+        "level": "SUPER",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": [
+          "logs:delete"
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/notifications/admin/document-digest/send-me",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": []
+      },
+      {
+        "method": "POST",
+        "path": "/notifications/admin/document-digest/send-all",
+        "level": "SUPER",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": []
+      },
+      {
+        "method": "GET",
+        "path": "/notifications/admin/document-digest/runs",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": []
+      },
+      {
+        "method": "GET",
+        "path": "/notifications/admin/document-digest/schedule",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": []
+      },
+      {
+        "method": "PUT",
+        "path": "/notifications/admin/document-digest/schedule",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": []
+      },
+      {
+        "method": "GET",
+        "path": "/notifications/admin/role-defaults",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": []
+      },
+      {
+        "method": "GET",
+        "path": "/notifications/admin/role-defaults/:roleId",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": []
+      },
+      {
+        "method": "PUT",
+        "path": "/notifications/admin/role-defaults/:roleId",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": []
+      },
+      {
+        "method": "POST",
+        "path": "/notifications/admin/maintenance",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": []
+      },
+      {
+        "method": "POST",
+        "path": "/notifications/admin/audit-alert",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": []
+      },
+      {
+        "method": "POST",
+        "path": "/notifications/admin/bulk-job-result",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": []
+      },
+      {
+        "method": "POST",
+        "path": "/notifications/admin/version-updated",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": []
+      },
+      {
+        "method": "GET",
+        "path": "/recycle-bin/cleanup/preview",
+        "level": "SUPER",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": [
+          "recycle-bin:read"
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/recycle-bin/cleanup/execute",
+        "level": "SUPER",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": [
+          "recycle-bin:create"
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/roles",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": [
+          "roles:create"
+        ]
+      },
+      {
+        "method": "PATCH",
+        "path": "/roles/:id",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": [
+          "roles:update"
+        ]
+      },
+      {
+        "method": "DELETE",
+        "path": "/roles/:id",
+        "level": "SUPER",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": [
+          "roles:delete"
+        ]
+      },
+      {
+        "method": "PATCH",
+        "path": "/settings",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": [
+          "settings:update"
+        ]
+      },
+      {
+        "method": "PATCH",
+        "path": "/settings/vehicle/:key",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": [
+          "settings:update"
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/settings/job-types",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "permissions": [
+          "settings:create"
+        ]
+      },
+      {
+        "method": "PATCH",
+        "path": "/settings/job-types/:id",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "permissions": [
+          "settings:update"
+        ]
+      },
+      {
+        "method": "DELETE",
+        "path": "/settings/job-types/:id",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": [
+          "settings:delete"
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/settings/transaction-types",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin",
+          "HR Manager",
+          "Finance"
+        ],
+        "permissions": [
+          "settings:create"
+        ]
+      },
+      {
+        "method": "PATCH",
+        "path": "/settings/transaction-types/:id",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin",
+          "HR Manager",
+          "Finance"
+        ],
+        "permissions": [
+          "settings:update"
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/settings/work-history-event-types",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "permissions": [
+          "settings:create"
+        ]
+      },
+      {
+        "method": "PATCH",
+        "path": "/settings/work-history-event-types/:id",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "permissions": [
+          "settings:update"
+        ]
+      },
+      {
+        "method": "DELETE",
+        "path": "/settings/work-history-event-types/:id",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": [
+          "settings:delete"
+        ]
+      },
+      {
+        "method": "DELETE",
+        "path": "/settings/transaction-types/:id",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin",
+          "Finance"
+        ],
+        "permissions": [
+          "settings:delete"
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/settings/document-types",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "permissions": [
+          "settings:create"
+        ]
+      },
+      {
+        "method": "PATCH",
+        "path": "/settings/document-types/:id",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "permissions": [
+          "settings:update"
+        ]
+      },
+      {
+        "method": "DELETE",
+        "path": "/settings/document-types/:id",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": [
+          "settings:delete"
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/settings/workflow-stages",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": [
+          "settings:create"
+        ]
+      },
+      {
+        "method": "PATCH",
+        "path": "/settings/workflow-stages/reorder",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": [
+          "settings:update"
+        ]
+      },
+      {
+        "method": "PATCH",
+        "path": "/settings/workflow-stages/:id",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": [
+          "settings:update"
+        ]
+      },
+      {
+        "method": "DELETE",
+        "path": "/settings/workflow-stages/:id",
+        "level": "SUPER",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": [
+          "settings:delete"
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/settings/branding/logo",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": [
+          "settings:create"
+        ]
+      },
+      {
+        "method": "PATCH",
+        "path": "/settings/system-info",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": [
+          "settings:update"
+        ]
+      },
+      {
+        "method": "PUT",
+        "path": "/settings/notifications/expiry-reminder-days",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": [
+          "settings:update"
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/settings/notification-rules",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "permissions": [
+          "settings:create"
+        ]
+      },
+      {
+        "method": "PATCH",
+        "path": "/settings/notification-rules/:id",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "permissions": [
+          "settings:update"
+        ]
+      },
+      {
+        "method": "DELETE",
+        "path": "/settings/notification-rules/:id",
+        "level": "OPERATOR",
+        "roles": [
+          "System Admin"
+        ],
+        "permissions": [
+          "settings:delete"
+        ]
+      }
+    ]
+  },
+  "ownAccountRoutes": [
+    "GET /users/me",
+    "PATCH /users/profile",
+    "PATCH /users/preferences",
+    "PATCH /users/me/profile",
+    "POST /users/me/photo"
+  ]
+}

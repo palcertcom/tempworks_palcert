@@ -1,0 +1,43 @@
+{
+  "kind": "tempworks-permission-change-set",
+  "version": 1,
+  "id": "EXAMPLE-CUSTOMIZATION-1",
+  "approvalRef": "EXAMPLE-ONLY (synthetic)",
+  "releaseSha": "33c46447cc26c236fdf8d2d343254b881f602788",
+  "target": {
+    "database": "p7_val_rbac_examples",
+    "databaseOid": "16384",
+    "roleIds": [
+      "c71095df-e78a-4085-ba85-948d06be6b7e",
+      "f27106c6-6048-4b0a-b712-04349d6d33bb"
+    ],
+    "grantFingerprint": "84110c36c011463accc8123871d4ea95f2922f98a838b18120b795cfd781baad"
+  },
+  "entries": [
+    {
+      "role": {
+        "id": "f27106c6-6048-4b0a-b712-04349d6d33bb",
+        "name": "Recruiter"
+      },
+      "permission": {
+        "name": "reports:export"
+      },
+      "operation": "GRANT",
+      "expectedPrevious": "ABSENT",
+      "target": "GRANTED"
+    },
+    {
+      "role": {
+        "id": "c71095df-e78a-4085-ba85-948d06be6b7e",
+        "name": "HR Manager"
+      },
+      "permission": {
+        "name": "logs:read"
+      },
+      "operation": "REVOKE",
+      "expectedPrevious": "GRANTED",
+      "target": "ABSENT"
+    }
+  ],
+  "checksum": "b371329ff42afc128f5906c67ae238356724b4e4135515d84e836c2dbac1f9e4"
+}

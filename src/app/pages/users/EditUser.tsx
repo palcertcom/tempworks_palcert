@@ -18,9 +18,10 @@ import { apiError } from '../../../i18n/apiError';
 import { useValidationErrors } from '../../../i18n/useValidationErrors';
 import { FieldError } from '../../components/ui/field-error';
 import { ValidationSummary } from '../../components/ui/validation-summary';
-import { usersApi, rolesApi, agenciesApi, authApi, getCurrentUser, resolveAssetUrl } from '../../services/api';
+import { usersApi, rolesApi, agenciesApi, authApi, getCurrentUser } from '../../services/api';
 import { formatDate } from '../../../i18n/formatters';
 import { DateInput } from '../../components/ui/date-input';
+import { getProtectedImageUrl, invalidateProtectedImage } from '../../services/protectedImages';
 
 const GENDER_VALUES = ['MALE', 'FEMALE', 'OTHER', 'PREFER_NOT_TO_SAY'];
 const GENDER_KEYS: Record<string, string> = {
@@ -152,7 +153,11 @@ export function EditUser() {
       setLockedAt(user.lockedAt ?? null);
       setUserStatus(user.status ?? 'ACTIVE');
       setUserNumber(user.userNumber ?? null);
-      setExistingPhotoUrl(user.photoUrl ?? null);
+      // Phase 1.2 (BD-46): the avatar is private — fetched with the session.
+      setExistingPhotoUrl(null);
+      if ((user as any).hasPhoto ?? user.photoUrl) {
+        getProtectedImageUrl({ kind: 'user', id: id! }).then((u) => { if (u) setExistingPhotoUrl(u); });
+      }
       setForm({
         firstName: user.firstName ?? '',
         middleName: user.middleName ?? '',
@@ -256,7 +261,7 @@ export function EditUser() {
       await usersApi.update(id!, payload);
       if (photoFile) {
         setUploadingPhoto(true);
-        try { await usersApi.uploadPhoto(id!, photoFile); }
+        try { await usersApi.uploadPhoto(id!, photoFile); invalidateProtectedImage({ kind: 'user', id: id! }); }
         finally { setUploadingPhoto(false); }
       }
       toast.success(t('users.edit.updateSuccess'));
@@ -417,7 +422,7 @@ export function EditUser() {
                   {photoPreview ? (
                     <img src={photoPreview} alt={t('users.form.preview')} className="w-full h-full object-cover" />
                   ) : existingPhotoUrl ? (
-                    <img src={resolveAssetUrl(existingPhotoUrl)} alt={t('users.form.photoLabel')} className="w-full h-full object-cover" />
+                    <img src={existingPhotoUrl} alt={t('users.form.photoLabel')} className="w-full h-full object-cover" />
                   ) : (
                     <Camera className="w-7 h-7 text-gray-400" />
                   )}

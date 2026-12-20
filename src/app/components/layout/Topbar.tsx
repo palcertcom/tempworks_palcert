@@ -22,10 +22,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../ui/dialog';
-import { authApi, authTenantApi, getCurrentUser, setCurrentUser, setTokens, notificationsApi, resolveAssetUrl, type AuthUser } from '../../services/api';
+import { authApi, authTenantApi, getCurrentUser, setCurrentUser, setTokens, notificationsApi, type AuthUser } from '../../services/api';
 import { useAuthContext } from '../../contexts/AuthContext';
 import { toast } from 'sonner';
 import { LanguageSwitcher } from '../../../i18n/LanguageSwitcher';
+import { useProtectedImage } from '../../services/protectedImages';
+import { usePermissions } from '../../hooks/usePermissions';
 
 // ── Notification bell dropdown ────────────────────────────────────────────────
 
@@ -399,6 +401,7 @@ export function Topbar() {
   const { isDark, toggleDark } = useTheme();
   const { user: ctxUser, updateUser } = useAuthContext();
   const { t } = useTranslation('nav');
+  const { canView } = usePermissions();
   const [unreadCount, setUnreadCount] = useState(0);
   const [liveUser, setLiveUser] = useState<AuthUser | null>(ctxUser ?? getCurrentUser());
   const [showChangePassword, setShowChangePassword] = useState(false);
@@ -426,7 +429,25 @@ export function Topbar() {
 
     fetchUnread();
     const interval = setInterval(fetchUnread, 30_000);
-    return () => clearInterval(interval);
+
+    // Phase 1.1-A (SEC-12): another tab may switch tenant or sign in again,
+    // replacing the shared tokens. Re-read /auth/me so this tab's displayed
+    // tenant always matches the tenant its requests are now bound to.
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== 'access_token' || !e.newValue || e.newValue === e.oldValue) return;
+      authApi.me()
+        .then((user) => {
+          setLiveUser(user);
+          setCurrentUser(user);
+          updateUser(user);
+        })
+        .catch(() => {});
+    };
+    window.addEventListener('storage', onStorage);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('storage', onStorage);
+    };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -438,7 +459,12 @@ export function Topbar() {
   const displayName = liveUser ? `${liveUser.firstName} ${liveUser.lastName}` : t('topbar.profile');
   const displayRole = liveUser?.role || '';
   const displayEmail = liveUser?.email || '';
-  const avatarUrl = liveUser?.photoUrl ? resolveAssetUrl(liveUser.photoUrl) : null;
+  // Phase 1.2 (BD-46): the avatar is private — fetched with the session and
+  // shown from a blob: URL; the cache is dropped on logout / tenant switch.
+  const avatarUrl = useProtectedImage(
+    liveUser?.id ? { kind: 'user', id: liveUser.id } : null,
+    !!((liveUser as any)?.hasPhoto ?? liveUser?.photoUrl),
+  );
   const avatarInitials = `${liveUser?.firstName?.[0] ?? ''}${liveUser?.lastName?.[0] ?? ''}`.toUpperCase() || '?';
 
   return (
@@ -455,6 +481,14 @@ export function Topbar() {
 
       <div className="flex items-center gap-3">
         <NotificationBell unreadCount={unreadCount} onCountChange={setUnreadCount} />
+
+        {/* Phase 1 #6 — Settings gear; shown under the same permission as
+            the Sidebar's Settings entry (settings:read). */}
+        {canView('settings') && (
+          <Link to="/dashboard/settings" className="p-2 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground transition-colors" aria-label={t('settings')} title={t('settings')}>
+            <Settings className="w-5 h-5" />
+          </Link>
+        )}
 
         <LanguageSwitcher />
 

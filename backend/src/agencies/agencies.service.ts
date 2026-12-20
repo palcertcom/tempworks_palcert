@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException, ConflictException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { guardString, guardBoolean, guardEnum, guardInt, guardStringArray } from '../common/validation/body-guards';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../common/storage/storage.service';
 import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
@@ -10,6 +11,9 @@ import { CreateAgencyDto } from './dto/create-agency.dto';
 import { UpdateAgencyDto } from './dto/update-agency.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { PaginatedResponse } from '../common/dto/pagination-response.dto';
+import { canReachTenantRecord } from '../auth/tenant-authority';
+import { RevalidationCaller, revalidateActorInTx } from '../auth/actor-revalidation';
+import { TENANT_ADMIN_CAPABILITY, keepTenantAdministrators, lockTenantMembers } from '../tenants/tenant-admin-invariant';
 
 /**
  * Phase 2.35 — Agencies reads-first TenantPrisma pilot.
@@ -154,7 +158,7 @@ export class AgenciesService {
     }
     const validSort = ['name', 'country', 'status', 'createdAt'];
     const [items, total] = await Promise.all([
-      this.prisma.agency.findMany({ where, skip, take: Number(limit), orderBy: { [validSort.includes(sortBy) ? sortBy : 'name']: sortOrder }, include: this.include }), // @tenant-reviewed: phase235-pilot-scope
+      this.prisma.agency.findMany({ where, skip, take: Number(limit), orderBy: [{ [validSort.includes(sortBy) ? sortBy : 'name']: sortOrder }, { id: sortOrder }], include: this.include }), // @tenant-reviewed: phase235-pilot-scope
       this.prisma.agency.count({ where }), // @tenant-reviewed: phase235-pilot-scope
     ]);
     return PaginatedResponse.create(items, total, page, limit);
@@ -291,6 +295,31 @@ export class AgenciesService {
     // is a no-op here — we just pin the new tenantId.
     await applySuperTenantReassignment(this.legacyPrisma, updatedById, data);
 
+    // PD-REV082-01 review (doc 88 §4): moving an agency to another company
+    // moves the home tenant of every user of that agency — their home-role
+    // administration of the old company ends. Like every other change that
+    // can remove a company's administrator it runs under the administration
+    // lock (shared) and the D-01 locks of both companies, and the old
+    // company must keep an active administrator (D-01, REV-082).
+    if (data.tenantId !== undefined && data.tenantId !== ((existing as any).tenantId ?? null)) {
+      const from: string | null = (existing as any).tenantId ?? null;
+      return (this.legacyPrisma as any).$transaction(async (tx: any) => {
+        await lockTenantMembers(tx, [from, data.tenantId]);
+        const locked = await tx.agency.findFirst({ where: { id, deletedAt: null }, select: { tenantId: true } }); // @tenant-reviewed: phase7a-rbac PD-REV082-01 agency re-read under the tenant locks
+        if (!locked || (locked.tenantId ?? null) !== from) throw new NotFoundException(`Agency ${id} not found`);
+        const agency = await keepTenantAdministrators(tx, from ? [from] : [], () => tx.agency.update({ // @tenant-reviewed: phase236-pilot-scope-precheck (findOne above is tenant-scoped)
+          where: { id },
+          data,
+          include: this.include,
+        }));
+        if (updatedById) {
+          // @tenant-reviewed: phase236-audit-log-pilot
+          await this.tenantAuditLog.writeInTx(tx, { userId: updatedById, action: 'UPDATE', entity: 'Agency', entityId: id });
+        }
+        return agency;
+      }, { timeout: 20000 });
+    }
+
     const agency = await this.legacyPrisma.agency.update({ // @tenant-reviewed: phase236-pilot-scope-precheck (findOne above is tenant-scoped)
       where: { id },
       data,
@@ -368,6 +397,8 @@ export class AgenciesService {
         message: 'Only platform SUPER admins can bulk-assign agencies to a tenant.',
       });
     }
+    // Phase 7A (E3): text only (a crafted {toString} object was coerced).
+    guardString(tenantId, 'tenantId', { optional: true, nullable: true, max: 64 });
     const trimmed = (tenantId ?? '').toString().trim();
     if (!trimmed) {
       throw new BadRequestException({
@@ -404,6 +435,20 @@ export class AgenciesService {
     return { updated: result.count, tenantId: trimmed };
   }
 
+  /**
+   * Phase 1.2 (BD-01/BD-03) — by-id agency administration reaches only
+   * agencies of the caller's selected tenant (platform principals: every
+   * tenant). 404 for a foreign agency, like a missing one.
+   */
+  async assertAgencyReachable(caller: any, id: string): Promise<void> {
+    const a = await this.legacyPrisma.agency.findFirst({ // @tenant-reviewed: phase12-tenant-authority
+      where: { id, deletedAt: null }, select: { tenantId: true },
+    });
+    if (!a || !canReachTenantRecord(caller, a.tenantId ?? null)) {
+      throw new NotFoundException(`Agency ${id} not found`);
+    }
+  }
+
   async remove(id: string, deletedById?: string) {
     await this.findOne(id);
     await this.legacyPrisma.agency.update({ where: { id }, data: { deletedAt: new Date(), deletedBy: deletedById ?? null } }); // @tenant-reviewed: phase236-pilot-scope-precheck
@@ -426,6 +471,9 @@ export class AgenciesService {
         where,
         skip: (Number(page) - 1) * Number(limit),
         take: Number(limit),
+        // Paged: a total order is required (the query had none, so pages
+        // depended on physical row order). Creation order, then id.
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         select: {
           id: true, email: true, firstName: true, lastName: true, status: true,
           // Include the approval state + per-user manager override flags so
@@ -468,6 +516,7 @@ export class AgenciesService {
         where,
         skip: (Number(page) - 1) * Number(limit),
         take: Number(limit),
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], // paged: total order (was none)
         select: { id: true, firstName: true, lastName: true, email: true, status: true, licenseCategory: true },
       }),
       this.prisma.employee.count({ where }), // @tenant-reviewed: phase235-pilot-scope-precheck
@@ -513,28 +562,91 @@ export class AgenciesService {
     });
   }
 
+  /**
+   * Phase 7A-RBAC (REV-082): an agency override of `tenants:manage-members`
+   * changes the administration of every home-role user of the agency, so it
+   * is a D-01 change of the agency's tenant: one transaction holding that
+   * tenant's membership lock, the actor re-validated (System Admin AND
+   * agencies:manage-permissions, current grants), the override written, the
+   * last-administrator invariant re-evaluated, the audit row written with tx.
+   * Overrides of any other permission keep their existing path.
+   */
+  private static readonly OVERRIDE_REQUIREMENT = { roles: ['System Admin'], permissions: ['agencies:manage-permissions'] } as const;
+
+  private async inAdministrationOverrideTx<T>(
+    agencyId: string,
+    caller: RevalidationCaller | undefined,
+    fn: (tx: any) => Promise<T>,
+  ): Promise<T> {
+    const agency = await this.legacyPrisma.agency.findFirst({ where: { id: agencyId, deletedAt: null }, select: { tenantId: true } }); // @tenant-reviewed: phase7a-rbac REV-082 override lock set (parent agency gated above)
+    if (!agency) throw new NotFoundException(`Agency ${agencyId} not found`);
+    const tenantIds = agency.tenantId ? [agency.tenantId] : [];
+    return (this.legacyPrisma as any).$transaction(async (tx: any) => {
+      await lockTenantMembers(tx, tenantIds);
+      await revalidateActorInTx(tx, caller, { requirement: AgenciesService.OVERRIDE_REQUIREMENT });
+      const locked = await tx.agency.findFirst({ where: { id: agencyId, deletedAt: null }, select: { tenantId: true } }); // @tenant-reviewed: phase7a-rbac REV-082 override re-read under lock
+      if (!locked || (locked.tenantId ?? null) !== (agency.tenantId ?? null)) throw new NotFoundException(`Agency ${agencyId} not found`);
+      return keepTenantAdministrators(tx, tenantIds, () => fn(tx));
+    }, { timeout: 20000 });
+  }
+
   async setPermissionOverride(
     agencyId: string,
-    permission: string,
-    allow: boolean,
+    permission: unknown,
+    allow: unknown,
     actorId?: string,
+    caller?: RevalidationCaller,
   ) {
+    // Phase 7A (E3): `allow` must be a boolean (missing => the row was created
+    // with the DB default `true` while the audit said REVOKE) and the
+    // permission must exist in the permission catalogue (any string was stored).
+    guardString(permission, 'permission', { max: 100, nonEmpty: true });
+    guardBoolean(allow, 'allow');
+    if (!(await this.legacyPrisma.permission.findUnique({ where: { name: permission as string }, select: { id: true } }))) {
+      throw new BadRequestException({ code: 'VALIDATION.ENUM_INVALID', message: 'Unknown permission', params: { field: 'permission' } });
+    }
     await this.findOne(agencyId);
-    const record = await this.legacyPrisma.agencyPermissionOverride.upsert({ // @tenant-reviewed: phase236-permission-gate (parent agency gated above)
-      where:  { agencyId_permission: { agencyId, permission } },
-      create: { agencyId, permission, allow },
-      update: { allow },
-    });
-    // @tenant-reviewed: phase236-audit-log-pilot
-    await this.tenantAuditLog.write({
+    const audit = {
       userId: actorId, action: allow ? 'AGENCY_PERMISSION_GRANT' : 'AGENCY_PERMISSION_REVOKE',
       entity: 'Agency', entityId: agencyId, changes: { permission, allow },
+    };
+    if (permission === TENANT_ADMIN_CAPABILITY) {
+      return this.inAdministrationOverrideTx(agencyId, caller, async (tx) => {
+        const record = await tx.agencyPermissionOverride.upsert({ // @tenant-reviewed: phase236-permission-gate (parent agency gated above)
+          where:  { agencyId_permission: { agencyId, permission: permission as string } },
+          create: { agencyId, permission: permission as string, allow: allow as boolean },
+          update: { allow: allow as boolean },
+        });
+        // @tenant-reviewed: phase236-audit-log-pilot
+        await this.tenantAuditLog.writeInTx(tx, audit);
+        return record;
+      });
+    }
+    const record = await this.legacyPrisma.agencyPermissionOverride.upsert({ // @tenant-reviewed: phase236-permission-gate (parent agency gated above)
+      where:  { agencyId_permission: { agencyId, permission: permission as string } },
+      create: { agencyId, permission: permission as string, allow: allow as boolean },
+      update: { allow: allow as boolean },
     });
+    // @tenant-reviewed: phase236-audit-log-pilot
+    await this.tenantAuditLog.write(audit);
     return record;
   }
 
-  async removePermissionOverride(agencyId: string, permission: string, actorId?: string) {
+  async removePermissionOverride(agencyId: string, permission: string, actorId?: string, caller?: RevalidationCaller) {
     await this.findOne(agencyId);
+    const audit = {
+      userId: actorId, action: 'AGENCY_PERMISSION_OVERRIDE_REMOVED',
+      entity: 'Agency', entityId: agencyId, changes: { permission },
+    };
+    if (permission === TENANT_ADMIN_CAPABILITY) {
+      await this.inAdministrationOverrideTx(agencyId, caller, async (tx) => {
+        const n = await tx.agencyPermissionOverride.deleteMany({ where: { agencyId, permission } }); // @tenant-reviewed: phase236-permission-gate
+        if (!n.count) throw new NotFoundException('Permission override not found');
+        // @tenant-reviewed: phase236-audit-log-pilot
+        await this.tenantAuditLog.writeInTx(tx, audit);
+      });
+      return { message: 'Permission override removed' };
+    }
     try {
       await this.legacyPrisma.agencyPermissionOverride.delete({ // @tenant-reviewed: phase236-permission-gate
         where: { agencyId_permission: { agencyId, permission } },
@@ -543,10 +655,7 @@ export class AgenciesService {
       throw new NotFoundException('Permission override not found');
     }
     // @tenant-reviewed: phase236-audit-log-pilot
-    await this.tenantAuditLog.write({
-      userId: actorId, action: 'AGENCY_PERMISSION_OVERRIDE_REMOVED',
-      entity: 'Agency', entityId: agencyId, changes: { permission },
-    });
+    await this.tenantAuditLog.write(audit);
     return { message: 'Permission override removed' };
   }
 

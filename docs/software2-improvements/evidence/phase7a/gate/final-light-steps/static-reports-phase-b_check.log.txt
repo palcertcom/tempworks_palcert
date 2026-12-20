@@ -1,0 +1,44 @@
+✓ schema: Report.tenantId String? declared
+✓ schema: Report.visibility defaults to PRIVATE
+✓ schema: ReportShare composite PK (reportId, userId)
+✓ schema: ReportVisibility enum has PRIVATE/SHARED/PUBLIC_IN_TENANT
+✓ schema: ReportSharePermission enum has VIEW/RUN/EDIT/SHARE
+✓ schema: legacy global Report.name @unique is removed
+✓ migration: reports.tenantId column added if missing
+✓ migration: reports.tenantId index added
+✓ migration: legacy global unique constraint dropped if present
+✓ migration: per-owner partial unique index dropped (report names are not unique)
+✓ migration: no unique index on report names is (re)created
+✓ migration: report_shares table created
+✓ migration: ReportVisibility enum type created
+✓ migration: ReportSharePermission enum type created
+✓ start-up: prisma.service.ts applies no reports DDL (L-1)
+✓ service: resolveReportAccess helper present
+✓ service: assertReportAccessOrThrow helper present
+✓ service: accessibleReportsWhere helper present
+✓ service: create() accepts caller.tenantId
+✓ service: create() writes tenantId from caller
+✓ service: create() defaults visibility=PRIVATE
+✓ service: create() performs no name-uniqueness lookup (names may repeat)
+✓ service: findAll() routes through accessibleReportsWhere
+✓ service: findOne() asserts VIEW access
+✓ service: update() asserts EDIT access
+✓ service: update() performs no name-uniqueness lookup (names may repeat)
+✓ service: remove() is owner-only (no SHARE-level delete)
+✓ service: run() asserts RUN access
+✓ service: export() asserts RUN access
+✓ service: setVisibility method present
+✓ service: shareWithUser method present
+✓ service: revokeShare method present
+✓ service: shareWithUser rejects cross-tenant grants
+✓ service: setVisibility is owner-only
+✓ controller: PATCH /reports/:id/visibility route present
+✓ controller: POST /reports/:id/share route present
+✓ controller: DELETE /reports/:id/share/:userId route present
+✓ backfill: gated by REPORTS_TENANT_AUDIT_REMEDIATE
+✓ backfill: dry-run unless REPORTS_TENANT_AUDIT_APPLY=true
+✓ backfill: refuses non-staging without FORCE
+✓ backfill: defensive UPDATE only fires when current tenantId IS NULL
+✓ backfill: only proposes a tenant when exactly one is inferred
+
+All reports-phase-b checks passed.

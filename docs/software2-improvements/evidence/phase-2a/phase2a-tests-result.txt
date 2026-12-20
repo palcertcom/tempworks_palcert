@@ -1,0 +1,122 @@
+Phase 2A: synthetic report compatibility tests (backend/test/security/tests/79-phase2a-report-compatibility.test.mjs)
+Fresh disposable loopback PostgreSQL instance; synthetic data only; flag TENANT_SAFE_REPORTS_ENABLED off.
+Test file 79 outcomes: {"PASS": 31, "OBSERVED": 3}
+
+PASS      P2A-INVENTORY-01
+   the synthetic fixture reproduces the supplied aggregate inventory: ownership categories of 10 tables, document and financial conflict breakdowns, attendance and other orphan counts (computed from the database, not from the model)
+   - fixture built in 388 ms; seed finance rows 36; seed orphan attendance {"n":0,"u":0}
+
+PASS      P2A-INVENTORY-REPORTS-01
+   the six stored-report patterns of the inventory: 6 active, 4 without tenantId (all private, unshared, no filters except one documents_with_type filter), one shared employees report with additional sharing, one private finance report without shares, filters, grouping or aggregation
+
+PASS      P2A-A01-HISTORICAL-68
+   historical engine (1a0280f): the stored finance report returns the 68 non-deleted synthetic records (plus the seed rows of other tenants, as it has no tenant predicate); run access works for its creator
+   - historical: 68 synthetic of total 104
+
+PASS      P2A-A02-DEFAULT-PLATFORM-68
+   default engine, flag OFF: the platform creator (PlatformAdmin, member of the report tenant) runs the stored finance report and receives the 68 synthetic records — over HTTP and in-process; the deleted record is excluded; the record of a soft-deleted employee is included
+   - default platform creator: 68 synthetic, total 104
+
+PASS      P2A-A03-DEFAULT-TENANT-52
+   default engine, flag OFF: authorized tenant-scoped callers of the report tenant (Finance owner of a finance report, tenant System Admin and HR in preview) receive exactly the 52 consistent records of the tenant
+   - FIN, TADMIN, HR, AGHR: 52
+
+PASS      P2A-A04-CONFLICTS-EXCLUDED
+   the 14 conflict records (stored with the report tenant, owned by employees of the other tenant) reach no tenant-scoped caller of either tenant, in the default engine and the safe runtime; only the unscoped platform view and the historical engine return them
+
+PASS      P2A-A05-OTHER-TENANT-EXCLUDED
+   the 2 unstamped records owned by employees of the other tenant are excluded from the report tenant and attributed to their owner tenant (exactly 2 for a tenant-O caller, also after a tenant switch over HTTP)
+
+PASS      P2A-A06-DELETED-PARENT
+   a financial record whose employee is soft-deleted stays in every engine and scope (no parent-based exclusion exists for finance, historically or now); the soft-deleted financial record itself is excluded everywhere
+
+PASS      P2A-A07-ROLE-NAME-NOT-PLATFORM
+   a System Admin role name without a platform_admins row is tenant-scoped (52, not 68) and cannot run the platform creator's private finance report; an in-process caller with the role name and no platform authority is scoped too
+
+PASS      P2A-A08-PLATFORM-KEEPS-SOURCE-GATE
+   platform authority does not bypass source permissions: a PlatformAdmin whose tenant role lacks finance:read is refused the finance source (403 REPORT.SOURCE_FORBIDDEN), while the same principal's permitted employees source is unscoped
+
+PASS      P2A-A09-PRIVATE-FINANCE
+   the private finance report is reachable by its creator only: tenant users with finance:read, a System Admin without platform authority, platform SUPPORT and SUPER users and another tenant get 404 on read, run and export, and it is not listed for them
+
+PASS      P2A-A10-RUN-EXPORT-PARITY
+   run and export return the same records: the creator's Excel export of the stored finance report holds the 68 synthetic records (same set as run, no duplicate), and the Finance owner's Excel export of its tenant report holds exactly the 52 records of its run
+
+PASS      P2A-A11-SAFE-ENGINE-FINANCE
+   safe runtime (direct invocation, flag OFF): per caller it returns only records consistent with the selected tenant — 52 for every caller selected into the report tenant (platform creator included), 2 for tenant O — never a conflict, deleted or other-tenant record; no-tenant callers are refused
+   - safe finance: {"CREATOR@R":52,"SUPPORT@R":52,"SUPER@R":52,"TADMIN@R":52,"FIN@R":52,"AGHR@R":52,"O_HR@O":2,"MULTI@O":2}; no-tenant safe {"status":400,"code":"REPORT.TENANT_CONTEXT_REQUIRED","message":"Tenant-safe reports require an active TenantContext. Set TENANT_CONTEXT_REQUIRED_FOR_SAFE_REPORTS=false to allow legacy fallback."}
+
+OBSERVED  P2A-A11-SAFE-VS-HISTORICAL-PLATFORM
+   the platform creator of the stored finance report: historical 68, default engine (flag OFF) 68, safe runtime 52 — the 14 conflict and 2 other-tenant records are not returned when the safe runtime is enabled
+
+PASS      P2A-B01-EXACT-DECIMALS
+   every amount (0, positive, negative, NULL, 0.01, 0.10, 0.20, 12345678.91, 99999999.99; three currencies) comes back exactly as stored in all three engines and over HTTP — no floating-point loss, NULL stays NULL
+
+PASS      P2A-B02-TOTALS-BY-CURRENCY
+   grouped totals by currency are exact sums of the visible records per currency (never across currencies): 52 records for the tenant-scoped caller in the default engine, 68 in the historical engine and for the platform creator; the safe runtime refuses grouping (doc 104 RP-D6)
+   - def/FIN: ["currency","companyDisbursedAmount","deductionAmount"] | def/CREATOR: ["currency","companyDisbursedAmount","deductionAmount"] | hist/CREATOR: ["currency","companyDisbursedAmount","deductionAmount"]; historical grouped without sort: {"status":500,"sqlstate":"42803"}; default: {"rows":3}
+
+PASS      P2A-B03-EXPORT-FORMAT
+   Phase 1 export formatting is unchanged on the synthetic finance data: Excel money cells are native numbers with format 0.00 and the exact stored value (NULL empty); Word amount cells hold the exact two-decimal text right-aligned; PDF is produced for the same records
+
+PASS      P2A-B04-PAGINATION-TOTALS
+   paging does not change totals: the tenant finance report in pages of 7 returns 52 distinct records with a constant total, and the per-currency sums over the pages equal the sums over the whole result
+
+PASS      P2A-C01-EMPLOYEE-DOCUMENTS
+   employees_documents: historical and default-platform views keep every live employee with all its live documents; a tenant view keeps its employees (unstamped via agency included) with their consistent documents only; conflict documents are never joined to a tenant view; no parent row disappears when all its documents are excluded (the 5 all-conflict employees stay, with empty document columns)
+   - {"def SYSADMIN@R":{"parents":49,"parentsMissing":0,"parentsExtra":0,"docsMissing":0,"docsExtra":0,"equal":true},"safe SYSADMIN@R":{"parents":44,"parentsMissing":0,"parentsExtra":0,"docsMissing":0,"docsExtra":0,"equal":true},"def O_HR@O":{"parents":15,"parentsMissing":0,"parentsExtra":0,"docsMissing":0,"docsExtra":0,"equal":true},"safe O_HR@O":{"parents":15,"parentsMissing":0,"p
+
+PASS      P2A-C02-APPLICANT-DOCUMENTS
+   applicants_documents: unscoped views keep every live applicant with all live documents (unresolved owners included); tenant views keep their applicants with consistent documents; the P1/P2 conflict documents and the unresolved applicants never reach a tenant view; partially conflicting applicants keep their parent row and agreeing documents
+   - {"def HR@R":{"parents":108,"parentsMissing":0,"parentsExtra":0,"docsMissing":0,"docsExtra":0,"equal":true},"safe HR@R":{"parents":108,"parentsMissing":0,"parentsExtra":0,"docsMissing":0,"docsExtra":0,"equal":true},"def O_HR@O":{"parents":21,"parentsMissing":0,"parentsExtra":0,"docsMissing":0,"docsExtra":0,"equal":true},"safe O_HR@O":{"parents":21,"parentsMissing":0,"parentsExtr
+
+PASS      P2A-C03-DOCUMENTS-WITH-TYPE
+   documents_with_type (stored filter docEntityType = EMPLOYEE): unscoped views return all 486 live employee documents; a tenant view returns exactly its consistent documents (375 for R, 11 for O); the 100 conflict documents stored with R are excluded from R (REV-045), in both candidate engines
+   - {"def SYSADMIN@R":375,"safe SYSADMIN@R":375,"def O_HR@O":11,"safe O_HR@O":11}
+
+PASS      P2A-C04-JOINED-FILTER-PARITY
+   with a joined-document filter present, every engine applies it to the joined rows the same way (a parent without a matching document is not returned, historically and now); without it the parent stays — for unscoped and tenant views
+   - filtered parents: historical 28, default-platform 28, tenant {"def":28,"safe":28}
+
+PASS      P2A-C05-BD10-SHARING
+   BD-10 is preserved: an employee grant widens no document access through reports — the safe runtime shows a partner-agency HR user its own agency plus the canView-granted employee (canView = false opens nothing), and the documents it joins for the granted employee are a subset of what the documents list already shows the same user; agency-bound roles hold neither reports:read nor documents:read
+   - {"safeEmployees":6,"grantedEmployeeJoinedDocs":9,"documentsListed":9}
+
+PASS      P2A-D01-UNSTAMPED-PRIVATE
+   the 4 private reports without tenantId stay runnable by their creators and by nobody else (same-tenant users, another tenant, platform users who are not the creator: 404); they are listed only for their creators; no stamping happens
+
+PASS      P2A-D02-SHARED-REPORT
+   the shared employees report: the explicit same-tenant reader runs it (rows of its tenant only), a multi-membership reader runs it in the report tenant but not after switching to the other tenant, a pre-existing cross-tenant share row grants nothing, and unshared same-tenant users get 404
+
+OBSERVED  P2A-D02-CROSS-TENANT-SHARE-LISTING
+   GET /reports for a tenant-O user holding a pre-existing share row of the tenant-R shared report
+
+PASS      P2A-D03-DEFINITIONS-AND-ORDER
+   stored definitions are read, never rewritten (columns, filters, sorting, shares unchanged after every run and export); the user sort of a stored report is applied identically by the historical and the default engine; the default order of the finance report is the historical one (createdAt DESC)
+
+PASS      P2A-E01-ATTENDANCE-ORPHANS
+   attendance (doc 100 F-4): the historical engine returns all 4,919 records (orphans included); the default engine and the safe runtime exclude the 152 orphan records from rows and totals for every caller and report them separately — platform: count 152, all without tenant ownership; tenant callers: 0 (unstamped orphans are never attributed); tenant R gets its 4,500 records, tenant O its 267
+   - {"historical":4919,"def CREATOR@R":{"rows":4767,"orphans":{"count":152,"workingHours":870,"explanationCode":"REPORT.HISTORICAL_ORPHANS_SEPARATE","explanation":"Historical attendance records whose employee no longer exists are kept unchanged. They are not attributed to any employee, so they are excluded from the employee-based rows and totals above and are never used for payroll
+
+PASS      P2A-E02-ORPHAN-EXPORT-AND-HTTP
+   over HTTP the same separation holds: a tenant preview of attendance counts 4,500 records and no orphan; the orphan identities are never shown as rows; no replacement parent was created for a missing employee
+
+PASS      P2A-F01-PERSONA-MATRIX
+   persona matrix over HTTP (preview, run, export): platform SUPPORT/OPERATOR/SUPER unscoped; System Admin role without platform authority, tenant admin, HR, Finance, agency-bound HR and the multi-membership user scoped to their selected tenant; users without finance:read, documents:read or reports:export refused; the no-tenant user refused; error responses disclose nothing
+   - CREATOR/finance:201/104 SUPPORT/finance:201/104 SUPER/finance:201/104 SYSADMIN/finance:201/52 TADMIN/finance:201/52 HR/finance:201/52 FIN/finance:201/52 AGHR/finance:201/52
+   - MULTI/finance:201/52 MULTI_O/finance:201/2 O_HR/finance:201/2 REC/finance:403/REPORT.SOURCE_FORBIDDEN RO/finance:403/REPORT.SOURCE_FORBIDDEN PA_REC/finance:403/REPORT.SOURCE_FORBIDDEN NOTENANT/finance:403/TENANT.ASSOCIATION_REQUIRED FIN/employees_documents:403/REPORT.SOURCE_FORBIDDEN
+   - FIN/documents_with_type:403/REPORT.SOURCE_FORBIDDEN REC/employees_documents:201/374 RO/documents_with_type:201/375 RO/export:403 REC/export:403
+
+PASS      P2A-F02-SORT-FILTER-PAGE-ISOLATION
+   sorting, filtering and paging never widen a tenant view: a tenant-O caller filtering or sorting the employees report by values of tenant R, or paging past its rows, receives only tenant-O rows; totals match the rows it may see
+
+PASS      P2A-F03-PR03-LIST-PARITY
+   PR-03 list parity is preserved for the partner-agency HR user: the safe runtime's employees report equals the employee list endpoint for the same user (own agency + canView grant)
+
+OBSERVED  P2A-F04-DEFAULT-AGENCY-SCOPE
+   employees report for the partner-agency HR user in the default engine compared with the safe runtime
+
+PASS      P2A-G01-NO-DATA-OR-SCHEMA-CHANGE
+   nothing changed while every test above ran: schema metadata (columns, types, nullability, defaults, constraints incl. validation state, indexes, triggers, enums, sequences), full-row SHA-256 fingerprints and counts of 27 tables, tenant stamps, amounts, orphan references, report definitions and deletedAt of every synthetic row are identical before and after
+   - schema items 3227, sha 9c0d029b1bf8dcc3; rows 6969 in 27 tables
+

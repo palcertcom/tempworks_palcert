@@ -1,0 +1,20 @@
+[drill] work dir <tmp>/tw-secure-restore-cZjSne
+[drill] throwaway PostgreSQL on 127.0.0.1:34177
+[drill] fresh synthetic security fixture built for the drill (under the fixture lock)
+[drill] source database = copy of the synthetic security fixture
+[drill] C11 setup: Read Only — revoked agencies:read, custom grant attendance:lock (with D-07 history rows)
+[drill] ACL-enforcing S3 simulator on http://127.0.0.1:43843
+[drill] backup archive <work>/backups/tempworks-dr_2026-12-06T22-43-00Z_18b65e7e.tar.gz
+[drill] PASS C10 backup archive is not publicly exposed
+[drill] restore OK (recovery bucket had 0 objects before)
+[drill] PASS C1 database rows and relationships preserved
+[drill] PASS C2 file bytes and checksums preserved
+[drill] PASS C3 anonymous access to restored confidential documents denied
+[drill] PASS C4 anonymous access to restored personal images denied
+[drill] PASS C7 approved public logo remains anonymously accessible
+[drill] PASS C8 unknown object restored privately; historical public confidential object restored private
+[drill] PASS C5 authorized protected-file retrieval succeeds
+[drill] PASS C6 cross-tenant retrieval denied
+[drill] PASS C11 authorization state preserved: customized grants, revocations, D-07 history and memberships survive backup, restore and restored-application start-up
+[drill] PASS C9 restore failure is not reported as success; ambiguous or unsafe restores refused
+{"checks":11,"pass":11,"fail":0,"error":false,"controlDetectsRR01":true}

@@ -1,0 +1,5 @@
+Phase 1.0-R security baseline runner
+  [ok] exclusive fixture lock acquired
+  [ok] manifest: 841 tests declared, 841 found in tests/; RBAC profile A executes 828
+  [ok] self-tests (pure): 181 pass, 0 fail
+self-tests only: the pure set passed

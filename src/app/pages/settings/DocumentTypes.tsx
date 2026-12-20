@@ -16,8 +16,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '../../components/ui/alert-dialog';
-import { settingsApi, contractsApi } from '../../services/api';
+import { hasPlatformLevel } from '../../utils/platformAuthority';
+import { getCurrentUser, settingsApi, contractsApi } from '../../services/api';
 import { Checkbox } from '../../components/ui/checkbox';
+import { ReminderDaysCard } from './ReminderDays';
 import { apiError } from '../../../i18n/apiError';
 import { toast } from 'sonner';
 
@@ -35,7 +37,13 @@ export function DocumentTypes() {
   const { t } = useTranslation('pages');
   const { t: tc } = useTranslation('common');
   const navigate = useNavigate();
-  const { canCreate, canEdit, canDelete } = usePermissions();
+  const perms = usePermissions();
+  // Phase 5 (BD-48): global configuration is managed by an authorized
+  // PlatformAdmin only; others see it read-only (the backend enforces it).
+  const platformManaged = hasPlatformLevel(getCurrentUser(), 'OPERATOR');
+  const canCreate = (m: string) => platformManaged && perms.canCreate(m as any);
+  const canEdit = (m: string) => platformManaged && perms.canEdit(m as any);
+  const canDelete = (m: string) => platformManaged && perms.canDelete(m as any);
   const [documentTypes, setDocumentTypes] = useState<DocumentType[]>([]);
   const [loading, setLoading] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<DocumentType | null>(null);
@@ -147,8 +155,11 @@ export function DocumentTypes() {
         </Card>
       </div>
 
-      {/* Documents ↔ Contracts mapping */}
-      {canEdit('settings') && !loading && (
+      {/* Phase 5 (BD-37/BD-48): global expiry reminder intervals */}
+      <ReminderDaysCard platformManaged={platformManaged} />
+
+      {/* Documents ↔ Contracts mapping (tenant contract configuration, not BD-48 global) */}
+      {perms.canEdit('settings') && !loading && (
         <Card className="border-blue-200 bg-blue-50/40 dark:bg-blue-950/10">
           <CardHeader>
             <CardTitle className="text-base">
@@ -166,8 +177,10 @@ export function DocumentTypes() {
                 <label key={dt.id} className="flex items-center gap-2 text-sm rounded border bg-card px-3 py-2 cursor-pointer">
                   <Checkbox
                     checked={contractTypeIds.includes(dt.id)}
-                    disabled={savingContractMap}
-                    onCheckedChange={() => toggleContractType(dt.id)}
+                    // Phase 7A (E3): the mapping is one platform-wide setting;
+                    // only a platform operator may change it (server: PlatformOnly).
+                    disabled={savingContractMap || !platformManaged}
+                    onCheckedChange={() => { if (platformManaged) toggleContractType(dt.id); }}
                   />
                   <span className="truncate">{dt.name}</span>
                   <span className="ms-auto text-xs text-muted-foreground">{dt.category}</span>

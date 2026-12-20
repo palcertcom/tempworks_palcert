@@ -1,0 +1,118 @@
+{
+  "startedAt": "2026-12-07T08:47:02.367Z",
+  "steps": [
+    {
+      "name": "exclusive fixture lock acquired",
+      "ok": true
+    },
+    {
+      "name": "manifest: 853 tests declared, 853 found in tests/; RBAC profile A executes 840",
+      "ok": true,
+      "detail": "{\"problems\":[],\"onlyInManifest\":[],\"onlyInFiles\":[]}"
+    },
+    {
+      "name": "self-tests (pure): 181 pass, 0 fail",
+      "ok": true
+    },
+    {
+      "name": "fixture build (exit 0)",
+      "ok": true
+    },
+    {
+      "name": "fixture status: qualified",
+      "ok": true,
+      "detail": "blocked: "
+    },
+    {
+      "name": "database identity: tw_secfix_main as tw_secfix on 127.0.0.1/32:54329 (PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)), marker + instance token verified",
+      "ok": true
+    },
+    {
+      "name": "self-tests (live): 14 pass, 0 fail",
+      "ok": true
+    },
+    {
+      "name": "server http://127.0.0.1:39123 (NODE_ENV=production, pilot flags absent, egress guard on); listening sockets: 127.0.0.1:39123",
+      "ok": true
+    },
+    {
+      "name": "node --test exit 0",
+      "ok": true
+    }
+  ],
+  "selftest_pure": {
+    "exit": 0,
+    "signal": null,
+    "timedOut": false,
+    "error": null,
+    "pass": 181,
+    "fail": 0,
+    "skipped": 0,
+    "todo": 0,
+    "cancelled": 0
+  },
+  "fixture": {
+    "rbacProfile": {
+      "profile": "A",
+      "catalogSha256": "219636bdb00fbd1c4e92ffcf1be1765ac5c1eba1043bbc0fa5f1eaf89ca015ff",
+      "catalogMatrix": "D02_FINAL_2026_12_06",
+      "approvedDefaultsSha256": "1d19d7e5fd6d10b7d8a4c4b5432021c597e531113c0642cd5dff253d077f6dd7",
+      "approvedDefaultGrants": 263,
+      "persistedBuiltInSha256": "15d38b6fd6e479151fa7dcfe374181951548816d1b2d12d049c3397e3a4bf988",
+      "persistedBuiltInGrants": 268,
+      "explicitGrants": {
+        "HR Manager": [
+          "attendance:lock"
+        ],
+        "Finance": [
+          "attendance:create",
+          "attendance:delete",
+          "attendance:lock"
+        ],
+        "System Admin": [
+          "attendance:lock"
+        ]
+      },
+      "equalsApprovedDefaults": false,
+      "documentedTestRoles": [
+        "SECFIX Attendance Clerk",
+        "SECFIX Employee Reader"
+      ]
+    },
+    "status": "qualified",
+    "blockedAreas": [],
+    "qualifiedAreas": [],
+    "qualifications": [
+      {
+        "id": "B3:saas_phase249_attendance_locked_period_tenant",
+        "status": "verified-postconditions",
+        "areas": []
+      }
+    ]
+  },
+  "selftest_live": {
+    "exit": 0,
+    "signal": null,
+    "timedOut": false,
+    "error": null,
+    "pass": 14,
+    "fail": 0,
+    "skipped": 0,
+    "todo": 0,
+    "cancelled": 0
+  },
+  "cleanup": {
+    "reason": "end of run",
+    "errors": [],
+    "servers": [],
+    "nodeGroups": 3,
+    "instance": {
+      "stopped": true,
+      "exit": 0
+    },
+    "lock": {
+      "released": true
+    }
+  },
+  "exitCode": 0
+}

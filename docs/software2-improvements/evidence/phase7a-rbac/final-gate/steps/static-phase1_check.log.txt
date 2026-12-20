@@ -1,0 +1,18 @@
+✓ AttendanceSheet: default checkOut is 16:30
+✓ AttendanceSheet: time inputs force 24h via lang="en-GB"
+✓ AttendanceSheet: PRESENT resets the day to standard defaults
+✓ Topbar: Settings gear links to /dashboard/settings
+✓ ApplicantsList.tsx: action order is View → Edit → WhatsApp → Delete
+✓ CandidatesList.tsx: action order is View → Edit → WhatsApp → Delete
+✓ EmployeesList.tsx: action order is View → Edit → WhatsApp → Delete
+✓ EmployeeProfile: SUPER-only Tenant card present
+✓ EmployeeProfile: Attendance tab gated on attendance:read
+✓ LogsDashboard: dates render in CET with weekday
+✓ LogsDashboard: CET note rendered
+✓ agencies.service.findAll: default sort is createdAt desc
+✓ DocumentsCompliance: long-value cells wrap
+✓ ApplicantsList.tsx: birthDate column present (hidden by default)
+✓ CandidatesList.tsx: birthDate column present (hidden by default)
+✓ EmployeesList.tsx: birthDate column present (hidden by default)
+
+All Phase 1 checks passed.

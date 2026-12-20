@@ -291,6 +291,7 @@
     "APPLICANT": "Applicant",
     "EMPLOYEE": "Employee",
     "VEHICLE": "Vehicle",
-    "AGENCY": "Agency"
+    "AGENCY": "Agency",
+    "CANDIDATE": "Candidate"
   }
 }

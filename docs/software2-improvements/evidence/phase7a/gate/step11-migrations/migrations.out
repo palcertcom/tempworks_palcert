@@ -1,0 +1,23 @@
+::group::11-migrations
+✔ CHECK-CANON-01 flattened nested AND (dump/restore form) is the same constraint (1.478056ms)
+✔ CHECK-CANON-02 a changed literal is still a different constraint (0.514556ms)
+✔ CHECK-CANON-03 AND vs OR, operand order and mixed grouping still differ (0.338186ms)
+✔ CHECK-CANON-04 AND inside a quoted literal is not an operator (0.121783ms)
+✔ CHECK-CANON-05 NOT VALID is preserved (0.098365ms)
+✔ CHECK-CANON-06 canonical form is idempotent for every expected CHECK (5.333767ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 347.472672
+== disposable cluster on 127.0.0.1:34219
+== schema: release-migrate install (supported path)
+== release-migrate verify / status (read-only)
+== a second install on the installed database must be refused
+PASS | migrations | install + verify + status; re-install refused
+::endgroup::
+11-migrations exit=0 seconds=9
+release gate: all requested steps passed (migrations)
