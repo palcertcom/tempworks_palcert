@@ -636,3 +636,7 @@ CI on the original AO-1A head `6cf2ef6` (runs 49805739510 `pull_request`, 498057
 ### 2026-12-19 · Phase 2C engineering acceptance and BD-14 follow-up
 
 Phase 2C accepted at `fb13d62` for engineering purposes. [110](110-DEPENDENCY-MAINTENANCE.md) records removal of the high-severity findings from both backend audits, the manual Multer item and the remaining eight distinct moderate advisories. Five apply to runtime. Incompatible upgrades, risk acceptance and operations remain on hold.
+
+### 2026-12-20 · BD-14 major dependency upgrade
+
+[111](111-NEST11-DEPENDENCY-VERIFICATION.md) records the Nest 11 and Express 5 compatibility work, the explicit in-memory upload fix, ExcelJS checks and zero findings in both runtime and full npm audits of both workspaces. [Evidence](evidence/bd14-2026-12-20.json). Operational HOLD continues.

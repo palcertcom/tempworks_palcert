@@ -125,6 +125,7 @@ test('BD-14: compression retains the user slot and checks cancellation before re
 test('BD-14: Nest multipart buffers in memory and enforces the MIME and size limits', async () => {
   const { memoryUpload } = req(join(BACKEND_DIR, 'dist', 'src', 'common', 'storage', 'multer.config.js'));
   const { FileInterceptor } = req('@nestjs/platform-express');
+  const { firstValueFrom, of } = req('rxjs');
   const Upload = FileInterceptor('file', memoryUpload({ maxBytes: 8, mimeTypes: ['application/pdf'] }));
   const upload = new Upload({ storage: { _handleFile() { assert.fail('unexpected module storage'); } } });
   async function send(type, data) {
@@ -132,7 +133,7 @@ test('BD-14: Nest multipart buffers in memory and enforces the MIME and size lim
     const request = Readable.from([body]);
     request.headers = { 'content-type': 'multipart/form-data; boundary=fixture', 'content-length': String(body.length) };
     const context = { switchToHttp: () => ({ getRequest: () => request, getResponse: () => ({}) }) };
-    return upload.intercept(context, { handle: () => request.file });
+    return firstValueFrom(await upload.intercept(context, { handle: () => of(request.file) }));
   }
   const file = await send('application/pdf', 'bytes');
   assert.deepEqual(file.buffer, Buffer.from('bytes'));

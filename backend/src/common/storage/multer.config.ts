@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { memoryStorage } from 'multer';
 import type { MulterOptions } from '@nestjs/platform-express/multer/interfaces/multer-options.interface';
 
 export const IMAGE_MIME = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
@@ -60,10 +61,8 @@ export interface UploadConstraints {
  */
 export function memoryUpload(constraints: UploadConstraints): MulterOptions {
   return {
-    // Let Nest's existing Multer use its in-memory default, even if a
-    // module later supplies disk options. FileInterceptor spreads these last.
-    storage: undefined,
-    dest: undefined,
+    // Nest 11 retains inherited storage for undefined local options.
+    storage: memoryStorage(),
     limits: { fileSize: constraints.maxBytes },
     fileFilter: (_req, file, cb) => {
       if (!constraints.mimeTypes.includes(file.mimetype)) {

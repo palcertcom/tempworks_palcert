@@ -418,3 +418,7 @@ The owner subsequently authorized improving the financial review and completing 
 ### 5.4 Phase 2C engineering acceptance and dependency maintenance · 19 December 2026
 
 The owner accepted the engineering checkpoint at `fb13d62` ([109](109-PHASE-2C-FINANCIAL-REVIEW-VERIFICATION.md)) and requested attention to the outstanding security findings. [110](110-DEPENDENCY-MAINTENANCE.md) records the compatible BD-14 changes. Incompatible major upgrades and acceptance of residual risk remain separate decisions. All operational approvals remain open, including the report switch, database work, merge and deployment. **HOLD**.
+
+### 5.5 BD-14 major dependency upgrade · 20 December 2026
+
+The owner authorized addressing the remaining moderate advisories, including a coordinated NestJS major upgrade. [111](111-NEST11-DEPENDENCY-VERIFICATION.md) records the engineering work on the existing draft branch. This closes no operational or historical-data decision. The three BD-09 observations, main, merge, deployment, existing databases and the report-engine switch remain outside this approval.

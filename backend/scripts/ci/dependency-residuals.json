@@ -1,72 +1,7 @@
 {
-  "_comment": "BD-14, doc 110. Open advisories after compatible updates. New advisories and severity increases fail the gate. Incompatible major upgrades require separate approval.",
+  "_comment": "BD-14, doc 111. Zero open dependency findings. Both full and runtime audits must remain clean in both workspaces.",
   "workspace": "backend",
-  "auditedAt": "2026-12-19",
-  "residuals": [
-    {
-      "advisory": "GHSA-36xv-jgw5-4q75",
-      "package": "@nestjs/core",
-      "severity": "moderate",
-      "range": "<=11.1.17",
-      "status": "OPEN_RUNTIME",
-      "reason": "Nest 10.4.22. Fix requires coordinated Nest major upgrade and HTTP compatibility review."
-    },
-    {
-      "advisory": "GHSA-5v7r-6r5c-r473",
-      "package": "file-type",
-      "severity": "moderate",
-      "range": ">=13.0.0 <21.3.1",
-      "status": "OPEN_RUNTIME",
-      "reason": "Pinned by @nestjs/common 10.4.22. Review with the coordinated Nest upgrade."
-    },
-    {
-      "advisory": "GHSA-j47w-4g3g-c36v",
-      "package": "file-type",
-      "severity": "moderate",
-      "range": ">=20.0.0 <=21.3.1",
-      "status": "OPEN_RUNTIME",
-      "reason": "Pinned by @nestjs/common 10.4.22. Review with the coordinated Nest upgrade."
-    },
-    {
-      "advisory": "GHSA-3g3m-2fjr-6pw4",
-      "package": "glob",
-      "severity": "moderate",
-      "range": ">=9.0.0 <13.0.7",
-      "status": "OPEN_DEV_ONLY",
-      "reason": "Nest CLI uses glob 10.5.0. Incompatible API changes require separate review."
-    },
-    {
-      "advisory": "GHSA-c6wh-w8c3-cv3g",
-      "package": "glob",
-      "severity": "moderate",
-      "range": "<=14.0.5",
-      "status": "OPEN_RUNTIME",
-      "reason": "Nest CLI uses glob 10.5.0. ExcelJS also resolves glob 7.2.3 through archiver-utils. Incompatible API changes require separate review."
-    },
-    {
-      "advisory": "GHSA-c859-jr93-m5j4",
-      "package": "minimatch",
-      "severity": "moderate",
-      "range": ">=7.4.0 <=11.0.7",
-      "status": "OPEN_DEV_ONLY",
-      "reason": "Development tooling only (not in the runtime tree)."
-    },
-    {
-      "advisory": "GHSA-g3hv-75wg-m249",
-      "package": "minimatch",
-      "severity": "moderate",
-      "range": ">=7.0.0 <11.0.1",
-      "status": "OPEN_DEV_ONLY",
-      "reason": "Development tooling only (not in the runtime tree)."
-    },
-    {
-      "advisory": "GHSA-w5hq-g745-h8pq",
-      "package": "uuid",
-      "severity": "moderate",
-      "range": "<11.1.1",
-      "status": "OPEN_RUNTIME",
-      "reason": "Only ExcelJS still resolves uuid 8.3.2. Application callers use node:crypto and the scheduler resolves 11.1.1."
-    }
-  ],
+  "auditedAt": "2026-12-20",
+  "residuals": [],
   "manual": []
 }

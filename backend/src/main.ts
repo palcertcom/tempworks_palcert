@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ValidationPipe, Catch, ArgumentsHost, ExceptionFilter, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import { I18nExceptionFilter } from './common/i18n/i18n-exception.filter';
 import { validationExceptionFactory } from './common/errors/validation-exception.factory';
@@ -115,7 +116,10 @@ async function bootstrap() {
     return;
   }
 
-  const app = await NestFactory.create(AppModule, { logger: ['error', 'warn', 'log'] });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: ['error', 'warn', 'log'] });
+
+  // Preserve the Express 4 query contract for bracketed arrays and nested filters.
+  app.set('query parser', 'extended');
 
   // CORS
   const allowedOrigins = [

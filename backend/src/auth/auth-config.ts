@@ -59,13 +59,21 @@ const KNOWN_PLACEHOLDER_FRAGMENTS = [
 
 const DURATION = /^[1-9]\d*(ms|s|m|h|d)?$/;
 
+// Keep duration strings intact. A bare numeric string has different JWT
+// expiry semantics from a number, so conversion here would change lifetimes.
+type TokenDuration = `${number}${'' | 'ms' | 's' | 'm' | 'h' | 'd'}`;
+
+function isTokenDuration(value: string): value is TokenDuration {
+  return DURATION.test(value);
+}
+
 export interface AuthConfig {
   readonly accessSecret: string;
   readonly refreshSecret: string;
   readonly refreshDigestSecret: string;
   readonly financePreviewSecret: string;
-  readonly accessExpiresIn: string;
-  readonly refreshExpiresIn: string;
+  readonly accessExpiresIn: TokenDuration;
+  readonly refreshExpiresIn: TokenDuration;
 }
 
 export class AuthConfigError extends Error {
@@ -110,10 +118,12 @@ export function loadAuthConfig(env: NodeJS.ProcessEnv = process.env): AuthConfig
   }
   const accessExpiresIn = env.JWT_ACCESS_EXPIRES_IN || '15m';
   const refreshExpiresIn = env.JWT_REFRESH_EXPIRES_IN || '7d';
-  if (!DURATION.test(accessExpiresIn)) problems.push('JWT_ACCESS_EXPIRES_IN is not a valid duration (e.g. 15m, 8h)');
-  if (!DURATION.test(refreshExpiresIn)) problems.push('JWT_REFRESH_EXPIRES_IN is not a valid duration (e.g. 7d)');
+  const validAccess = isTokenDuration(accessExpiresIn);
+  const validRefresh = isTokenDuration(refreshExpiresIn);
+  if (!validAccess) problems.push('JWT_ACCESS_EXPIRES_IN is not a valid duration (e.g. 15m, 8h)');
+  if (!validRefresh) problems.push('JWT_REFRESH_EXPIRES_IN is not a valid duration (e.g. 7d)');
 
-  if (problems.length) throw new AuthConfigError(problems);
+  if (problems.length || !validAccess || !validRefresh) throw new AuthConfigError(problems);
   return Object.freeze({
     accessSecret: values.accessSecret,
     refreshSecret: values.refreshSecret,

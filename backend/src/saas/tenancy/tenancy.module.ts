@@ -42,6 +42,6 @@ export class TenancyModule implements NestModule {
     // call only attaches to controllers / nested middleware chain.
     consumer
       .apply(TenantContextMiddleware)
-      .forRoutes({ path: '*', method: RequestMethod.ALL });
+      .forRoutes({ path: '{*path}', method: RequestMethod.ALL });
   }
 }
