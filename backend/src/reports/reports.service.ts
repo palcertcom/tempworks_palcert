@@ -1,3 +1,4 @@
+import { FULL_ACCESS_ROLES } from '../logs/logs.service';
 import { sanitizeExportRows } from '../common/storage/confidential-locators';
 import { DocumentsService } from '../documents/documents.service';
 import type { DocumentCaller } from '../documents/document-access.policy';
@@ -838,6 +839,12 @@ const SOURCE_DEFS: Record<string, SourceDef> = {
 };
 
 // ─── Service ─────────────────────────────────────────────────────────────────
+
+/** LP-LEAK-01: tenant predicate of the dashboard's recent-activity feed. */
+export function dashboardAuditTenantWhere(actor?: { tenantId?: string | null }): { tenantId: string } | { id: { in: string[] } } {
+  const t = (actor?.tenantId ?? '').toString().trim();
+  return t ? { tenantId: t } : { id: { in: [] } };
+}
 
 @Injectable()
 export class ReportsService {
@@ -1846,11 +1853,25 @@ export class ReportsService {
     }
   }
 
+  // Same read permission and per-user restriction as GET /logs.
+  async dashboardActivityScope(user: any): Promise<{ userId?: string } | null> {
+    if (!user?.id) return null;
+    try {
+      const allowed = await requirementSatisfied(user.role, {
+        roles: [...FULL_ACCESS_ROLES, 'Recruiter', 'Finance', 'Read Only'],
+        permissions: ['logs:read'],
+      }, () => resolveEffectivePermissions(this.prisma as any, user));
+      if (!allowed) return null;
+      return FULL_ACCESS_ROLES.includes(user.role) ? {} : { userId: user.id };
+    } catch { return null; }
+  }
+
   async getDashboard(
     actor?: { role?: string; agencyId?: string; agencyIsSystem?: boolean; tenantId?: string | null },
     docCaller?: DocumentCaller,
     docTenantId?: string | null,
     includeDocuments = true,
+    activityScope: { userId?: string } | null = null,
   ) {
     const now              = new Date();
     const startOfThisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -2043,7 +2064,12 @@ export class ReportsService {
       }),
 
       // ── Recent activity from audit log, last 10 entries ──
+      // Local pilot LP-LEAK-01: only audit rows stamped with the tenant the
+      // dashboard is computed for (the session tenant; a platform caller's
+      // selected tenant). No tenant: no rows (fail closed). Unstamped rows
+      // are never shown here. Same stamp rule as the audit-log screen (SEC-30).
       this.prisma.auditLog.findMany({
+        where: activityScope ? { ...dashboardAuditTenantWhere(actor), ...activityScope } : { id: { in: [] } },
         orderBy: { createdAt: 'desc' },
         take: 10,
         select: { id: true, action: true, entity: true, entityId: true, userEmail: true, createdAt: true },

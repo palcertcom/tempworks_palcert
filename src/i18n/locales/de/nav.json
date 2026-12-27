@@ -1,4 +1,7 @@
 {
+  "navigationMenu": "Navigation",
+  "expandNavigation": "Seitenleiste öffnen",
+  "closeNavigation": "Seitenleiste schließen",
   "dashboard": "Dashboard",
   "applicants": "Bewerber",
   "candidates": "Kandidaten",

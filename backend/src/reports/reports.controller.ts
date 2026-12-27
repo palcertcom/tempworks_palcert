@@ -55,6 +55,10 @@ export class ReportsController {
     // Phase 2 (TW-007): the document counters use the Documents &
     // Compliance list predicate for this caller; a platform caller's
     // selected tenant is passed the way the list receives it (?tenantId).
+    const [includeDocuments, activityScope] = await Promise.all([
+      this.reportsService.canReadDocuments(user),
+      this.reportsService.dashboardActivityScope(user),
+    ]);
     return this.reportsService.getDashboard({
       role: user?.role,
       agencyId: user?.agencyId,
@@ -62,7 +66,7 @@ export class ReportsController {
       tenantId: effectiveTenantId,
     }, documentPrincipal(user), isSuper ? (effectiveTenantId ?? null) : null,
     // Phase 3 (TW-007): document figures only with document-read authority.
-    await this.reportsService.canReadDocuments(user));
+    includeDocuments, activityScope);
   }
 
   @Get('data-sources')

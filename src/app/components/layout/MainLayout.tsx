@@ -1,5 +1,7 @@
-import { useState, useEffect } from 'react';
-import { Outlet, useNavigate } from 'react-router';
+import { useState, useEffect, useRef } from 'react';
+import { Outlet, useLocation, useNavigate } from 'react-router';
+import { useTranslation } from 'react-i18next';
+import { Menu } from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 import { authApi, getCurrentUser, clearTokens } from '../../services/api';
@@ -8,6 +10,17 @@ import { useIdleLogout } from '../../hooks/useIdleLogout';
 
 export function MainLayout() {
   const navigate = useNavigate();
+  const { t } = useTranslation('nav');
+  const location = useLocation();
+  const drawer = useRef<HTMLDialogElement>(null);
+  const [compact, setCompact] = useState(() => window.matchMedia('(max-width: 767px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    const onChange = () => { drawer.current?.close(); setCompact(mq.matches); };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  useEffect(() => { drawer.current?.close(); }, [location.key]);
   const { user, updateUser } = useAuthContext();
   const [ready, setReady] = useState(false);
 
@@ -57,10 +70,23 @@ export function MainLayout() {
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
-      <Sidebar isCollapsed={isCollapsed} onToggle={toggleSidebar} />
+      {compact ? (
+        <dialog ref={drawer} id="mobile-navigation" aria-label={t('navigationMenu')}
+          className="fixed inset-y-0 start-0 m-0 h-dvh max-h-none overflow-visible bg-transparent backdrop:bg-black/45"
+          onClick={e => {
+            if (e.target === e.currentTarget || (e.target as Element).closest('a[href]')) drawer.current?.close();
+          }}>
+          <div className="flex h-full"><Sidebar isCollapsed={false} onToggle={() => drawer.current?.close()} /></div>
+        </dialog>
+      ) : <Sidebar isCollapsed={isCollapsed} onToggle={toggleSidebar} />}
       <div className="flex flex-col flex-1 overflow-hidden">
-        <Topbar />
-        <main className="flex-1 overflow-y-auto p-6">
+        <div className="flex shrink-0 bg-card">
+          {compact && <button type="button" aria-haspopup="dialog" aria-controls="mobile-navigation"
+            aria-label={t('navigationMenu')} onClick={() => drawer.current?.showModal()}
+            className="px-3 border-b border-border"><Menu className="size-5" /></button>}
+          <Topbar />
+        </div>
+        <main className="flex-1 overflow-y-auto p-3 md:p-6">
           <Outlet />
         </main>
       </div>

@@ -360,7 +360,7 @@ export function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
       <button
         onClick={onToggle}
         className="absolute -end-3 top-20 w-6 h-6 rounded-full bg-sidebar border border-sidebar-border flex items-center justify-center text-muted-foreground hover:text-primary hover:border-primary transition-colors shadow-sm z-10"
-        aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+        aria-label={isCollapsed ? t('expandNavigation') : t('closeNavigation')}
       >
         {isCollapsed ? (
           <ChevronRight className="w-4 h-4 rtl:rotate-180" />

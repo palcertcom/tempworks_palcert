@@ -1,4 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { PILOT_MODE } from '../../pilot';
 
 declare global {
   interface Window {
@@ -39,7 +41,33 @@ function ensureScript(onLoad: () => void) {
   }
 }
 
-export function ReCaptchaV2({ siteKey, onVerify, onExpired }: ReCaptchaV2Props) {
+/**
+ * Local pilot only (VITE_PILOT_MODE=1 and no site key): no Google script is
+ * loaded; a local confirmation stands in for the widget. The pilot API runs
+ * without RECAPTCHA_SECRET_KEY, so the server skips its own verification as it
+ * already does when no secret is configured. Every other build is unchanged.
+ */
+function PilotCaptcha({ onVerify, onExpired }: Omit<ReCaptchaV2Props, 'siteKey'>) {
+  const { t } = useTranslation('common');
+  const [checked, setChecked] = useState(false);
+  return (
+    <label data-testid="pilot-captcha" title={t('pilot.captchaTitle')} className="flex min-h-[78px] items-center gap-2 rounded border border-dashed border-amber-500 px-3 text-sm">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => { setChecked(e.target.checked); if (e.target.checked) onVerify('pilot-local'); else onExpired?.(); }}
+      />
+      {t('pilot.captchaConfirm')}
+    </label>
+  );
+}
+
+export function ReCaptchaV2(props: ReCaptchaV2Props) {
+  if (PILOT_MODE && !props.siteKey) return <PilotCaptcha onVerify={props.onVerify} onExpired={props.onExpired} />;
+  return <GoogleReCaptchaV2 {...props} />;
+}
+
+function GoogleReCaptchaV2({ siteKey, onVerify, onExpired }: ReCaptchaV2Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<number | null>(null);
 

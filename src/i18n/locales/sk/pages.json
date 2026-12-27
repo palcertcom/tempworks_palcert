@@ -2696,7 +2696,19 @@
       "unableToLoad": "Dokument sa nepodarilo načítať",
       "owner": "Vlastník",
       "noFile": "K tomuto dokumentu nie je priložený žiadny súbor.",
-      "fileLoadFailed": "Súbor sa nepodarilo načítať."
+      "fileLoadFailed": "Súbor sa nepodarilo načítať.",
+      "docId": "ID dokumentu",
+      "notes": "Poznámky",
+      "approve": "Schváliť dokument",
+      "reject": "Zamietnuť dokument",
+      "processing": "Spracúva sa…",
+      "rejecting": "Zamietaný dokument",
+      "reason": "Dôvod zamietnutia",
+      "explain": "Uveďte dôvod zamietnutia…",
+      "confirmReject": "Potvrdiť zamietnutie",
+      "previousPage": "Predchádzajúca strana",
+      "nextPage": "Ďalšia strana",
+      "renderHere": "Zobraziť stránky v aplikácii"
     },
     "upload": {
       "title": "Nahrať dokument",
@@ -2753,7 +2765,8 @@
       "updateFailed": "Failed to update document",
       "previewTitle": "Pôvodný dokument",
       "showPreview": "Zobraziť náhľad dokumentu",
-      "hidePreview": "Skryť náhľad dokumentu"
+      "hidePreview": "Skryť náhľad dokumentu",
+      "noExpiry": "Bez dátumu skončenia platnosti (na neurčito)"
     },
     "compliancePage": {
       "deleteSuccess": "Dokument odstránený",

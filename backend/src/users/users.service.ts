@@ -29,6 +29,17 @@ const ADMIN_ONLY_FIELDS: (keyof UpdateUserDto)[] = [
   'startDate', 'department', 'jobTitle',
 ];
 
+// Directory responses may contain active members whose home agency belongs
+// to another tenant. Keep the member, but do not disclose that agency.
+// The extra tenant stamp is used for projection only, never returned.
+function directoryAgency(row: any, platform: boolean, tenant: string | null | undefined) {
+  const { tenantId, ...publicAgency } = row.agency ?? {};
+  if (!platform && tenant !== undefined && (!tenant || tenantId !== tenant)) {
+    return { ...row, agencyId: null, agency: null };
+  }
+  return { ...row, agency: row.agency ? publicAgency : null };
+}
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -135,6 +146,7 @@ export class UsersService {
     callerAgencyId?: string,
     callerAgencyIsSystem?: boolean,
     callerId?: string,
+    directoryTenant?: string | null,
   ) {
     const { page = 1, limit = 20, search, sortBy = 'createdAt', sortOrder = 'desc', roleId, status } = query;
     const skip = (Number(page) - 1) * Number(limit);
@@ -213,7 +225,7 @@ export class UsersService {
         select: {
           ...this.fullUserSelect,
           role: { select: { id: true, name: true } },
-          agency: { select: { id: true, name: true } },
+          agency: { select: { id: true, name: true, tenantId: true } },
         },
       }),
       this.prisma.user.count({ where }),
@@ -244,18 +256,21 @@ export class UsersService {
       }
     } catch { /* table may not exist yet in some envs */ }
 
-    return PaginatedResponse.create(data, total, page, limit);
+    return PaginatedResponse.create(
+      data.map(row => directoryAgency(row, callerAgencyIsSystem === true, directoryTenant)),
+      total, page, limit,
+    );
   }
 
   // ---------------------------------------------------------------------------
   // Find one
   // ---------------------------------------------------------------------------
-  async findOne(id: string, callerRole?: string, callerAgencyId?: string, callerAgencyIsSystem?: boolean, callerId?: string) {
+  async findOne(id: string, callerRole?: string, callerAgencyId?: string, callerAgencyIsSystem?: boolean, callerId?: string, directoryTenant?: string | null) {
     const user = await this.prisma.user.findFirst({
       where: { id, deletedAt: null },
       include: {
         role: { include: { permissions: { include: { permission: true } } } },
-        agency: { select: { id: true, name: true, country: true } },
+        agency: { select: { id: true, name: true, country: true, tenantId: true } },
       },
     });
     if (!user) throw new NotFoundException({ code: 'USER.NOT_FOUND', message: 'User not found' });
@@ -317,7 +332,7 @@ export class UsersService {
       }
     } catch { /* table may not exist yet */ }
 
-    return result;
+    return directoryAgency(result, callerAgencyIsSystem === true, directoryTenant);
   }
 
   // ---------------------------------------------------------------------------

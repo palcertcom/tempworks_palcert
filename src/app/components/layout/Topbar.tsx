@@ -140,7 +140,7 @@ function NotificationBell({
   };
 
   return (
-    <div className="relative" ref={ref}>
+    <div className="md:relative" ref={ref}>
       <Button
         variant="ghost"
         size="icon"
@@ -156,7 +156,7 @@ function NotificationBell({
       </Button>
 
       {open && (
-        <div className="absolute end-0 top-full mt-2 w-96 bg-card border border-border rounded-xl shadow-xl z-50 overflow-hidden">
+        <div className="absolute inset-x-2 top-16 md:start-auto md:end-0 md:top-full mt-2 md:w-96 bg-card border border-border rounded-xl shadow-xl z-50 overflow-hidden">
           {/* Header */}
           <div className="flex items-center justify-between px-4 py-3 border-b border-border">
             <div className="flex items-center gap-2">
@@ -468,8 +468,8 @@ export function Topbar() {
   const avatarInitials = `${liveUser?.firstName?.[0] ?? ''}${liveUser?.lastName?.[0] ?? ''}`.toUpperCase() || '?';
 
   return (
-    <header className="h-16 bg-card border-b border-border px-6 flex items-center gap-4">
-      <div className="flex-1 max-w-2xl">
+    <header className="h-16 min-w-0 flex-1 bg-card border-b border-border px-2 md:px-6 flex items-center gap-2 md:gap-4">
+      <div className="flex-1 min-w-0 max-w-2xl">
         <div className="relative">
           <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input
@@ -505,7 +505,7 @@ export function Topbar() {
                   {avatarInitials}
                 </div>
               )}
-              <div className="text-start">
+              <div className="hidden lg:block text-start">
                 <p className="text-sm font-medium text-foreground">{displayName}</p>
                 <p className="text-xs text-muted-foreground">{displayRole}</p>
               </div>

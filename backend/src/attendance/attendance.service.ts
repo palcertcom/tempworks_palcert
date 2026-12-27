@@ -478,12 +478,19 @@ export class AttendanceService {
       ];
       if (where.OR) {
         // driversOnly already sets OR — wrap both in AND
-        where.AND = [{ OR: where.OR }, { OR: searchConditions }];
+        where.AND = [...(where.AND ?? []), { OR: where.OR }, { OR: searchConditions }];
         delete where.OR;
       } else {
         where.OR = searchConditions;
       }
     }
+
+    // Local pilot LP-LEAK-02: the session-tenant predicate of the employees
+    // list (own stamp, else the agency's tenant), applied whether or not the
+    // tenant pilot is active (callerTenantWhere is empty while it is off).
+    // Added last, so the driversOnly/search branch above cannot replace it.
+    const sessionPredicate = sessionTenantRecordWhere(caller);
+    if (sessionPredicate) where.AND = [...(where.AND ?? []), sessionPredicate];
 
     const [employees, total] = await Promise.all([
       this.prisma.employee.findMany({ // @tenant-reviewed: phase247-attendance-pilot-scope (parent gate via where = {..., ...tenantWhere})

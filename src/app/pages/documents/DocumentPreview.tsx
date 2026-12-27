@@ -126,7 +126,7 @@ export function DocumentPreview() {
   if (loadError || !document) {
     return (
       <div className="space-y-6">
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           <Button variant="ghost" size="icon" asChild>
             <Link to={nav.returnTo} state={nav.returnState} aria-label={tc('actions.back')}>
               <ArrowLeft className="w-5 h-5 rtl:rotate-180" />
@@ -147,28 +147,28 @@ export function DocumentPreview() {
   return (
     <div className="space-y-6">
       {/* Page header */}
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-4">
         <Button variant="ghost" size="icon" asChild>
           <Link to={nav.returnTo} state={nav.returnState} aria-label={tc('actions.back')}>
             <ArrowLeft className="w-5 h-5 rtl:rotate-180" />
           </Link>
         </Button>
-        <div className="flex-1">
+        <div className="flex-1 min-w-0 [overflow-wrap:anywhere]">
           <h1 className="text-3xl font-semibold text-[#0F172A]">{t('documents.preview.pageTitle')}</h1>
           <p className="text-muted-foreground mt-1">
             {document.documentType?.name} — {getDocumentDisplayName(document.name, document.documentType?.name)}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 md:w-auto">
           {canEdit('documents') && (
             <Button variant="outline" asChild>
               <Link to={`/dashboard/documents/${id}/edit${nav.suffix}`} state={{ fromPreview: true }}>
-                <Edit className="w-4 h-4 me-2" />Edit
+                <Edit className="w-4 h-4 me-2" />{tc('actions.edit')}
               </Link>
             </Button>
           )}
           <Button variant="outline" onClick={downloadFile} disabled={!(document.hasFile ?? !!(document as any).fileUrl)}>
-            <Download className="w-4 h-4 me-2" />Download
+            <Download className="w-4 h-4 me-2" />{tc('actions.download')}
           </Button>
           {canDelete('documents') && (
             <Button
@@ -176,22 +176,22 @@ export function DocumentPreview() {
               className="text-[#EF4444] border-[#EF4444]"
               onClick={handleDelete}
             >
-              <Trash2 className="w-4 h-4 me-2" />Delete
+              <Trash2 className="w-4 h-4 me-2" />{tc('actions.delete')}
             </Button>
           )}
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Preview pane */}
-        <div className="col-span-2">
-          <Card className="h-[600px] overflow-hidden">
+        <div className="min-w-0 lg:col-span-2">
+          <Card className="h-[55dvh] lg:h-[600px] overflow-hidden">
             <DocumentFilePreview doc={{ ...document, id: id! }} className="h-full" />
           </Card>
         </div>
 
         {/* Details pane */}
-        <div className="space-y-6">
+        <div className="space-y-6 min-w-0 [overflow-wrap:anywhere]">
           <Card>
             <CardHeader><CardTitle>{t('documents.preview.details')}</CardTitle></CardHeader>
             <CardContent className="space-y-4">
@@ -275,7 +275,7 @@ export function DocumentPreview() {
               )}
               {document.notes && (
                 <div>
-                  <p className="text-sm text-muted-foreground">Notes</p>
+                  <p className="text-sm text-muted-foreground">{t('documents.preview.notes')}</p>
                   <p className="font-medium mt-1 whitespace-pre-line">{document.notes}</p>
                 </div>
               )}
@@ -295,7 +295,7 @@ export function DocumentPreview() {
                 disabled={verifying}
               >
                 <CheckCircle2 className="w-4 h-4 me-2" />
-                {verifying ? 'Processing…' : 'Approve Document'}
+                {verifying ? t('documents.preview.processing') : t('documents.preview.approve')}
               </Button>
               <Button
                 variant="outline"
@@ -304,7 +304,7 @@ export function DocumentPreview() {
                 disabled={verifying}
               >
                 <XCircle className="w-4 h-4 me-2" />
-                Reject Document
+                {t('documents.preview.reject')}
               </Button>
             </div>
           )}
@@ -315,20 +315,20 @@ export function DocumentPreview() {
       <Dialog open={rejectOpen} onOpenChange={open => !open && setRejectOpen(false)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Reject Document</DialogTitle>
+            <DialogTitle>{t('documents.preview.reject')}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <p className="text-sm text-muted-foreground">
-              Rejecting:{' '}
+              {t('documents.preview.rejecting')}{' '}
               <span className="font-medium text-[#0F172A]">{getDocumentDisplayName(document.name, document.documentType?.name)}</span>
             </p>
             <div className="space-y-2">
               <Label htmlFor="reject-reason-preview">
-                Rejection Reason <span className="text-[#EF4444]">*</span>
+                {t('documents.preview.reason')} <span className="text-[#EF4444]">*</span>
               </Label>
               <Textarea
                 id="reject-reason-preview"
-                placeholder="Explain why this document is being rejected…"
+                placeholder={t('documents.preview.explain')}
                 value={rejectionReason}
                 onChange={e => setRejectionReason(e.target.value)}
                 rows={4}
@@ -337,7 +337,7 @@ export function DocumentPreview() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setRejectOpen(false)}>
-              Cancel
+              {tc('actions.cancel')}
             </Button>
             <Button
               className="bg-[#EF4444] hover:bg-[#DC2626] text-white"
@@ -345,7 +345,7 @@ export function DocumentPreview() {
               disabled={verifying || !rejectionReason.trim()}
             >
               <XCircle className="w-4 h-4 me-2" />
-              {verifying ? 'Rejecting…' : 'Confirm Rejection'}
+              {verifying ? t('documents.preview.processing') : t('documents.preview.confirmReject')}
             </Button>
           </DialogFooter>
         </DialogContent>

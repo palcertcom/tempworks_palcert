@@ -105,7 +105,7 @@ export class UsersController {
     @Query() query: PaginationDto & { roleId?: string; status?: string; tenantId?: string; agencyId?: string },
     @CurrentUser() caller: any,
   ) {
-    return this.usersService.findAll(query, caller?.role, caller?.agencyId, caller?.agencyIsSystem, caller?.id);
+    return this.usersService.findAll(query, caller?.role, caller?.agencyId, caller?.agencyIsSystem, caller?.id, caller?.tenantId ?? null);
   }
 
   // ── Single user ───────────────────────────────────────────────────────────────
@@ -115,7 +115,7 @@ export class UsersController {
   @RequirePermission('users:read')
   @ApiOperation({ summary: 'Get user by ID (Agency Manager limited to own-agency users)' })
   findOne(@Param('id') id: string, @CurrentUser() caller: any) {
-    return this.usersService.findOne(id, caller?.role, caller?.agencyId, caller?.agencyIsSystem, caller?.id);
+    return this.usersService.findOne(id, caller?.role, caller?.agencyId, caller?.agencyIsSystem, caller?.id, caller?.tenantId ?? null);
   }
 
   @Post()

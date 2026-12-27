@@ -1,3 +1,4 @@
+import { normalizeLocale, STORAGE_KEY as LOCALE_STORAGE_KEY } from '../../i18n/config';
 import { trackDownload } from './download-progress.mjs';
 import { clearNavContexts, configureNavContextBinding } from '../utils/navigationContext';
 import { finalizeApiError, networkError, parseErrorResponse, type ApiError } from './apiErrorEnvelope';
@@ -469,13 +470,13 @@ export async function apiFetch<T = any>(
   // pulling i18next into this module synchronously.
   if (!headers['Accept-Language']) {
     try {
-      // STORAGE_KEY mirrored from src/i18n/config.ts ('tempworks.lang') —
-      // hardcoded to avoid pulling i18next into the request loop.
+      // Host locales can include OS suffixes such as en-US@posix. A raw
+      // suffix makes Accept-Language fail CORS preflight on first login.
       const saved = typeof localStorage !== 'undefined'
-        ? localStorage.getItem('tempworks.lang')
+        ? localStorage.getItem(LOCALE_STORAGE_KEY)
         : null;
       const navigatorLang = typeof navigator !== 'undefined' ? navigator.language : '';
-      headers['Accept-Language'] = (saved || navigatorLang || 'en');
+      headers['Accept-Language'] = normalizeLocale(saved || navigatorLang);
     } catch {
       headers['Accept-Language'] = 'en';
     }

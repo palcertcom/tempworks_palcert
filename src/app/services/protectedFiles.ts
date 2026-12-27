@@ -141,11 +141,11 @@ export function useSessionKey(): string {
  * preview of the previous identity or tenant never stays on screen.
  */
 export function useProtectedFileUrl(ref: ProtectedFileRef | null): {
-  url: string | null; mime: string | null; inlineSafe: boolean; loading: boolean; error: unknown;
+  pdf?: Blob; url: string | null; mime: string | null; inlineSafe: boolean; loading: boolean; error: unknown;
 } {
   const session = useSessionKey();
   const key = ref && session ? `${protectedFilePath(ref)}#${session}` : '';
-  const [state, setState] = useState<{ url: string | null; mime: string | null; loading: boolean; error: unknown }>(
+  const [state, setState] = useState<{ key?: string; pdf?: Blob; url: string | null; mime: string | null; loading: boolean; error: unknown }>(
     { url: null, mime: null, loading: !!ref, error: null },
   );
   useEffect(() => {
@@ -157,7 +157,7 @@ export function useProtectedFileUrl(ref: ProtectedFileRef | null): {
       .then((file) => {
         if (cancelled) return;
         if (isInlineSafe(file.mime)) created = objectUrl(file, true);
-        setState({ url: created, mime: file.mime, loading: false, error: null });
+        setState({ key, pdf: file.mime === 'application/pdf' ? file.blob : undefined, url: created, mime: file.mime, loading: false, error: null });
       })
       .catch((error) => { if (!cancelled) setState({ url: null, mime: null, loading: false, error }); });
     return () => {
@@ -166,6 +166,8 @@ export function useProtectedFileUrl(ref: ProtectedFileRef | null): {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
+  // A tenant or identity switch must synchronously hide the preceding file.
+  if (state.url && state.key !== key) return { url: null, mime: null, inlineSafe: false, loading: !!key, error: null };
   return { ...state, inlineSafe: isInlineSafe(state.mime) };
 }
 

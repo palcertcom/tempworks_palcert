@@ -1,4 +1,7 @@
 {
+  "navigationMenu": "قائمة التنقل",
+  "expandNavigation": "فتح القائمة",
+  "closeNavigation": "إغلاق القائمة",
   "dashboard": "لوحة التحكم",
   "applicants": "المتقدمون",
   "candidates": "المرشحون",

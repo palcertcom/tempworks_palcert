@@ -1,3 +1,5 @@
+import { lazy, Suspense, useState } from 'react';
+import { PILOT_MODE } from '../../pilot';
 import { useTranslation } from 'react-i18next';
 import { Download, FileText } from 'lucide-react';
 import { toast } from 'sonner';
@@ -5,6 +7,8 @@ import { Button } from '../ui/button';
 import { openProtectedFile, useProtectedFileUrl } from '../../services/protectedFiles';
 import { apiError } from '../../../i18n/apiError';
 import { getDocumentDisplayName } from '../../utils/documentDisplay';
+
+const PdfPages = lazy(() => import('./PdfPages'));
 
 /**
  * Phase 2 (TW-004, BD-19) — read-only preview of a document's original file,
@@ -41,6 +45,7 @@ export function DocumentFilePreview({ doc, enabled = true, className = '' }: {
   className?: string;
 }) {
   const { t } = useTranslation('pages');
+  const [localPdf, setLocalPdf] = useState(PILOT_MODE);
   const hasFile = documentHasFile(doc);
   const previewable = enabled && hasFile && isInlinePreviewType(doc.mimeType);
   const preview = useProtectedFileUrl(previewable ? { kind: 'document', id: doc.id } : null);
@@ -57,7 +62,18 @@ export function DocumentFilePreview({ doc, enabled = true, className = '' }: {
       {preview.url && isImage ? (
         <img src={preview.url} alt={displayName} className="max-h-full max-w-full object-contain" />
       ) : preview.url && doc.mimeType === 'application/pdf' ? (
-        <iframe src={preview.url} title={displayName} className="w-full h-full" />
+        localPdf && preview.pdf ? (
+          <Suspense fallback={<span>{t('documents.preview.loading')}</span>}>
+            <PdfPages key={preview.url} file={preview.pdf} title={displayName} download={downloadFile} />
+          </Suspense>
+        ) : (
+          <div className="flex flex-col h-full w-full">
+            <iframe src={preview.url} title={displayName} className="w-full min-h-0 flex-1" />
+            {preview.pdf && <button type="button" className="underline text-sm py-2" onClick={() => setLocalPdf(true)}>
+              {t('documents.preview.renderHere')}
+            </button>}
+          </div>
+        )
       ) : preview.loading ? (
         <p className="text-muted-foreground">{t('documents.preview.loading')}</p>
       ) : preview.error ? (

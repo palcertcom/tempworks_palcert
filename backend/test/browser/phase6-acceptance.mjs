@@ -24,6 +24,9 @@ import { api, emailFor, ids, passwordFor, payloadOf, login, listOf } from '../se
 import { q, one, closeDb } from '../security/lib/db.mjs';
 import { p2id, applicant, employee, codeOf } from '../security/lib/phase2.mjs';
 
+// Prisma writes UTC into timestamp-without-time-zone columns. The test
+// reader must interpret those values as UTC on every host, including DST.
+process.env.TZ = "UTC";
 process.env.SECFIX_PORT = process.env.SECFIX_PORT || '39125';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const SPA = 'http://127.0.0.1:5173';

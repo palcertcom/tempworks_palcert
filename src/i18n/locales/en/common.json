@@ -281,5 +281,10 @@
     "previewHint": "Preview shows the first 50 rows and does not save the report. Use filters or Export for larger datasets.",
     "showAdvancedColumns": "Show advanced fields",
     "advancedColumnTag": "Advanced"
+  },
+  "pilot": {
+    "badge": "Pilot copy — fictional data",
+    "captchaTitle": "Pilot copy: verification simulated locally",
+    "captchaConfirm": "I confirm (pilot copy, no external check)"
   }
 }

@@ -2662,7 +2662,19 @@
       "unableToLoad": "Belge yüklenemedi",
       "owner": "Sahibi",
       "noFile": "Bu belgeye ekli dosya yok.",
-      "fileLoadFailed": "Dosya yüklenemedi."
+      "fileLoadFailed": "Dosya yüklenemedi.",
+      "docId": "Belge kimliği",
+      "notes": "Notlar",
+      "approve": "Belgeyi onayla",
+      "reject": "Belgeyi reddet",
+      "processing": "İşleniyor…",
+      "rejecting": "Reddedilecek belge",
+      "reason": "Ret nedeni",
+      "explain": "Belgenin neden reddedildiğini açıklayın…",
+      "confirmReject": "Reddi onayla",
+      "previousPage": "Önceki sayfa",
+      "nextPage": "Sonraki sayfa",
+      "renderHere": "Sayfaları uygulamada göster"
     },
     "upload": {
       "title": "Belge Yükle",
@@ -2719,7 +2731,8 @@
       "updateFailed": "Failed to update document",
       "previewTitle": "Orijinal belge",
       "showPreview": "Belge önizlemesini göster",
-      "hidePreview": "Belge önizlemesini gizle"
+      "hidePreview": "Belge önizlemesini gizle",
+      "noExpiry": "Bitiş tarihi yok (süresiz)"
     },
     "compliancePage": {
       "deleteSuccess": "Belge silindi",

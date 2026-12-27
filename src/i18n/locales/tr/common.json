@@ -281,5 +281,10 @@
     "previewHint": "Önizleme ilk 50 satırı gösterir ve raporu kaydetmez. Büyük veri kümeleri için filtre veya Dışa Aktar kullanın.",
     "showAdvancedColumns": "Gelişmiş alanları göster",
     "advancedColumnTag": "Gelişmiş"
+  },
+  "pilot": {
+    "badge": "Pilot sürüm — kurgusal veriler",
+    "captchaTitle": "Pilot sürüm: doğrulama yerel olarak simüle edilir",
+    "captchaConfirm": "Onaylıyorum (pilot sürüm, harici doğrulama yok)"
   }
 }

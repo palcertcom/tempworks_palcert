@@ -281,5 +281,10 @@
     "previewHint": "Vorschau zeigt die ersten 50 Zeilen und speichert den Bericht nicht. Verwenden Sie Filter oder Export für große Datenmengen.",
     "showAdvancedColumns": "Erweiterte Felder anzeigen",
     "advancedColumnTag": "Erweitert"
+  },
+  "pilot": {
+    "badge": "Pilotversion — fiktive Daten",
+    "captchaTitle": "Pilotversion: Prüfung lokal simuliert",
+    "captchaConfirm": "Ich bestätige (Pilotversion, keine externe Prüfung)"
   }
 }

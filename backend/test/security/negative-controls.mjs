@@ -1455,6 +1455,41 @@ export const CONTROLS = [
     files: ['80-phase2b-platform-financial-review.test.mjs'],
     expect: ['P2B-B01-POPULATION-AND-CLASSES'],
   },
+  // REV-07 / REV-04 (doc 112): controls of the verification tests. They are
+  // NOT part of the 47 Phase 2A–2C controls (NC-68, NC-86, NC-103,
+  // NC-121..NC-164) and are run and reported separately.
+  {
+    id: 'NC-165', priority: 'REV-07: Express 5 query parser',
+    gate: 'the running application keeps the extended query contract',
+    mutation: "remove app.set('query parser', 'extended') from the bootstrap",
+    edits: [{ file: 'main.js', find: "app.set('query parser', 'extended');", replace: '' }],
+    files: ['82-rev07-http-routing.test.mjs'],
+    expect: ['REV07-03-EXTENDED-QUERY-PARSER'],
+  },
+  {
+    id: 'NC-166', priority: 'REV-07: route priority',
+    gate: 'named diagnostics GET routes are matched before the @All wildcard',
+    mutation: 'register the wildcard handler first (an earlier duplicate method definition moves it to the front of the prototype)',
+    edits: [{ file: 'saas/tenancy/diagnostics.controller.js', find: '    context() {\n        this.assertSafeStaging();\n        const ctx', replace: "    catchProduction() {\n        this.assertSafeStaging();\n        return { ok: false, error: 'method_not_allowed' };\n    }\n    context() {\n        this.assertSafeStaging();\n        const ctx" }],
+    files: ['82-rev07-http-routing.test.mjs'],
+    expect: ['REV07-01-NAMED-ROUTES-BEFORE-WILDCARD'],
+  },
+  {
+    id: 'NC-167', priority: 'REV-07: tenant context middleware',
+    gate: 'the tenant context middleware runs once for every prefixed request',
+    mutation: 'bind the middleware to a path no request uses',
+    edits: [{ file: 'saas/tenancy/tenancy.module.js', find: ".forRoutes({ path: '{*path}', method: common_1.RequestMethod.ALL });", replace: ".forRoutes({ path: 'rev07-nc-167-unused', method: common_1.RequestMethod.ALL });" }],
+    files: ['82-rev07-http-routing.test.mjs'],
+    expect: ['REV07-02-TENANT-MIDDLEWARE-ONCE'],
+  },
+  {
+    id: 'NC-168', priority: 'REV-04: time-zone drift in the review dates',
+    gate: 'review dates are exact UTC instants whatever the process time zone',
+    mutation: 'shift each review date by the process time-zone offset (zero under TZ=UTC)',
+    edits: [{ file: 'finance/platform-financial-review.service.js', find: 'new Date(r.transactionDate)', replace: 'new Date(r.transactionDate - new Date(r.transactionDate).getTimezoneOffset() * 60000)' }],
+    files: ['80-phase2b-platform-financial-review.test.mjs'],
+    expect: ['P2B-B06-ORDER-UTC-INDEPENDENT'],
+  },
 ];
 
 const summarize = (res) => {
@@ -1599,6 +1634,10 @@ try {
       const cls = classifyControl(c, { notPassing: s.notPassing, loadFailures: run.loadFailures, nodeTestExit: run.nodeTestExit, signal: run.signal });
       const response = responseCheck(c, s.notPassing);
       let verdict = cls.verdict; let verdictReason = cls.reason;
+      if (!run.res.length) {
+        verdict = 'INVALID_RUN';
+        verdictReason = 'No guarding test returned a result';
+      }
       if (verdict === 'CAUGHT' && response && !response.observed) { verdict = 'NOT_CAUGHT'; verdictReason = `the declared controlled response (${response.expectedStatus} ${response.expectedCode}) was not observed`; }
       entry = {
         id: c.id, priority: c.priority, gate: c.gate, mutation: c.mutation, testFiles: c.files,
@@ -1620,7 +1659,7 @@ try {
   if (allFiles.length) {
     const run = await runFiles(lock.token, allFiles, join(AUTH_DIST, 'src', 'main.js'));
     const s = summarize(run.res);
-    report.restored = { note: 'run on the authoritative, never-mutated dist', testFiles: allFiles, counts: s.counts, notPassing: s.notPassing, loadFailures: run.loadFailures, green: s.notPassing.length === 0 && run.loadFailures === 0 && run.nodeTestExit === 0 };
+    report.restored = { note: 'run on the authoritative, never-mutated dist', testFiles: allFiles, counts: s.counts, notPassing: s.notPassing, loadFailures: run.loadFailures, green: run.res.length > 0 && s.notPassing.length === 0 && run.loadFailures === 0 && run.nodeTestExit === 0 };
     console.log(`UNMUTATED  ${report.restored.green ? 'GREEN' : 'NOT GREEN'} ${JSON.stringify(s.counts)}`);
   } else report.restored = { note: 'no dist-mode control selected', testFiles: [], green: true };
   if (sourceFiles.length) {

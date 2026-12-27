@@ -24,7 +24,7 @@
 // platform_audit_logs row that occupies the next sequence value (audit
 // failure injection).
 import { after, before } from 'node:test';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { secTest, violation, need } from '../lib/harness.mjs';
 import { api, payloadOf, switchTenant } from '../lib/http.mjs';
@@ -32,6 +32,7 @@ import { q, one, closeDb } from '../lib/db.mjs';
 import { pathToFileURL } from 'node:url';
 import { DIST_DIR, WORK_DIR, backendRequire, readEnvFile, dbUrl } from '../lib/paths.mjs';
 import { APPROVED_DATABASES } from '../lib/safety.mjs';
+import { startServer } from '../lib/server.mjs';
 import { phase2aModel, buildPhase2aFixture, removePhase2aFixture } from '../lib/phase2a-fixture.mjs';
 
 const M = phase2aModel();
@@ -94,6 +95,37 @@ const decEq = (a, b) => { try { return new D(String(a)).equals(new D(String(b)))
 function bucketMatches(bucket, exp) {
   if (!exp) return bucket.count === 0 && AMT.every(([k]) => decEq(bucket[k], 0));
   return bucket.count === exp.count && AMT.every(([k]) => decEq(bucket[k], exp[k]));
+}
+
+// ── independent date / order reference (REV-04, doc 112 §3) ────────────────
+// Synthetic records: the fixed date the Phase 2A fixture writes,
+// 2041-01-01T09:00:00.000Z + n days (lib/phase2a-fixture.mjs), restated here.
+const FIXTURE_DATE_BASE_MS = Date.UTC(2041, 0, 1, 9, 0, 0);
+const fixtureIso = (f) => new Date(FIXTURE_DATE_BASE_MS + f.n * 86_400_000).toISOString();
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** PostgreSQL's text form of a stored timestamp WITHOUT time zone: no session time zone applies. */
+async function storedIsoText(idList) {
+  const col = await one(`SELECT data_type FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'financial_records' AND column_name = 'transactionDate'`);
+  need(col?.data_type === 'timestamp without time zone', `financial_records."transactionDate" is ${col?.data_type}; the text reference assumes timestamp without time zone`);
+  const rows = await q(`SELECT id, to_char("transactionDate", 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS iso FROM financial_records WHERE id = ANY($1::text[])`, [idList]);
+  return new Map(rows.map((r) => [r.id, r.iso]));
+}
+/**
+ * Expected order of the given records: date DESC, id ASC, from the fixed
+ * fixture dates (synthetic) or the stored text (others). ISO strings of one
+ * fixed width compare like the instants they denote; lower-case UUIDs compare
+ * the same in JavaScript and under the database collation (asserted).
+ */
+async function independentOrder(idRows, extra = new Map()) {
+  const idList = idRows.map((r) => r.id);
+  need(idList.every((id) => UUID_RE.test(id)), 'a record id is not a lower-case UUID: the id order reference would not be collation-independent');
+  const text = await storedIsoText(idList);
+  const exp = idList.map((id) => ({ id, iso: extra.get(id) ?? (finById.has(id) ? fixtureIso(finById.get(id)) : text.get(id)) }));
+  // The fixture must have stored exactly the fixed dates (a fixture problem, not a finding, otherwise).
+  const drift = idList.filter((id) => (finById.has(id) || extra.has(id)) && text.get(id) !== exp.find((e) => e.id === id).iso);
+  need(drift.length === 0, `stored dates differ from the fixed fixture dates for ${drift.length} records`);
+  need(exp.every((e) => /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(e.iso)), 'a reference date is not a fixed-width ISO string');
+  return exp.sort((a, b) => (a.iso === b.iso ? (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : (a.iso > b.iso ? -1 : 1)));
 }
 
 // ── HTTP helpers ───────────────────────────────────────────────────────────
@@ -353,10 +385,15 @@ secTest('P2B-B01-POPULATION-AND-CLASSES', { area: 'finance', sec: ['PHASE2A-PD-1
     `counts ${JSON.stringify(first.counts)}`);
   // JSON aggregation must preserve the previous UTC millisecond timestamp,
   // including the secondary ID ordering for tied dates across page boundaries.
-  const ordered = await q(`SELECT id, (EXTRACT(EPOCH FROM "transactionDate") * 1000)::bigint AS ms
-    FROM financial_records WHERE "deletedAt" IS NULL ORDER BY "transactionDate" DESC, id ASC`);
-  violation('ORDER_AND_UTC', ordered.length === rows.length && rows.every((r, i) =>
-    ordered[i].id === r.id && r.transactionDate === new Date(Number(ordered[i].ms)).toISOString()), 'date or page order changed');
+  // REV-04 (doc 112 §3): the reference is independent of the production
+  // conversion (EXTRACT(EPOCH)*1000 → new Date): the synthetic records carry
+  // the fixture's fixed dates, computed here; every other active record is
+  // referenced by PostgreSQL's own text form of the stored value, and the
+  // order (date DESC, id ASC) is computed here from those strings.
+  const expected = await independentOrder(await q(`SELECT id FROM financial_records WHERE "deletedAt" IS NULL`));
+  const firstDiff = rows.findIndex((r, i) => expected[i]?.id !== r.id || expected[i]?.iso !== r.transactionDate);
+  violation('ORDER_AND_UTC', expected.length === rows.length && firstDiff === -1,
+    `date or page order changed: ${expected.length} expected / ${rows.length} rows; first difference at ${firstDiff}: got ${JSON.stringify(rows[firstDiff] && { id: rows[firstDiff].id, date: rows[firstDiff].transactionDate })}, expected ${JSON.stringify(expected[firstDiff])}`);
   const fieldsOk = rows.every((r) => JSON.stringify(Object.keys(r).sort()) === JSON.stringify(ROW_FIELDS));
   violation('APPROVED_FIELDS_ONLY', fieldsOk, `row keys ${Object.keys(rows[0] ?? {}).sort().join(',')}`);
   const names = M.employees.flatMap((e) => [e.firstName, e.lastName]).filter((x) => x && x.length > 3);
@@ -500,6 +537,123 @@ secTest('P2B-B05-UNRESOLVED-NEVER-GUESSED', { area: 'finance', sec: ['PHASE2A-PD
   }
   const gone = await one(`SELECT count(*)::int n FROM financial_records WHERE id = $1`, [id]);
   need(gone.n === 0, 'temporary orphan record not removed');
+});
+
+// REV-04 (doc 112 §3): fixed dates with milliseconds, equal timestamps and
+// their id order at page boundaries, against an independent reference; then
+// the same walk on a second server whose process time zone and database
+// session time zone are not UTC. Temporary disposable records (removed
+// afterwards, like B05's) and a temporary database-level time zone setting
+// (reset afterwards, verified on a new connection).
+const B06_ROWS = [
+  // id, fixed UTC date — inserted in this (non-id) order
+  ['00000000-0000-4000-8000-00000000b601', '2041-06-02T00:00:00.000Z'],
+  ['00000000-0000-4000-8000-00000000b602', '2041-06-01T23:59:59.999Z'],
+  ['00000000-0000-4000-8000-00000000b603', '2041-06-01T10:20:30.124Z'],
+  ['00000000-0000-4000-8000-00000000b606', '2041-06-01T10:20:30.123Z'],
+  ['00000000-0000-4000-8000-00000000b604', '2041-06-01T10:20:30.123Z'],
+  ['00000000-0000-4000-8000-00000000b605', '2041-06-01T10:20:30.123Z'],
+  ['00000000-0000-4000-8000-00000000b607', '2041-06-01T10:20:30.122Z'],
+  ['00000000-0000-4000-8000-00000000b608', '2041-01-01T09:00:00.000Z'], // equal to the first synthetic record's fixed date
+  ['00000000-0000-4000-8000-00000000b609', '2040-12-31T23:59:59.999Z'],
+];
+const B06_TZ = { process: 'America/St_Johns', session: 'Pacific/Chatham' };
+const B06_PORT = Number(process.env.SECFIX_PORT_P2B_TZ || 39152);
+/** Walk a review scope page by page on the current base URL; every page is audited. */
+async function walkPages(query, pageSize, auditTenant) {
+  const out = []; const sizes = [];
+  for (let p = 1; p <= 500; p++) {
+    const r = await review('CREATOR', { ...query, page: p, pageSize });
+    expectAudit('CREATOR', 'PLATFORM_FINANCIAL_REVIEW_READ', 'ALLOWED', auditTenant);
+    need(ok2(r), `page ${p} (size ${pageSize}): HTTP ${r.status} ${codeOf(r)}`);
+    const b = payloadOf(r);
+    out.push(...b.rows.map((x) => ({ id: x.id, iso: x.transactionDate }))); sizes.push(b.rows.length);
+    if (p >= b.meta.totalPages) break;
+  }
+  return { rows: out, sizes };
+}
+const firstMismatch = (got, exp) => {
+  const i = got.findIndex((g, k) => exp[k]?.id !== g.id || exp[k]?.iso !== g.iso);
+  return i === -1 && got.length === exp.length ? null : { index: i, got: got[i] ?? null, expected: exp[i] ?? null, gotLength: got.length, expectedLength: exp.length };
+};
+async function newSessionTimeZone() {
+  const { Client } = backendRequire('pg');
+  const c = new Client({ connectionString: dbUrl(readEnvFile(), APPROVED_DATABASES.main) });
+  await c.connect();
+  try { return (await c.query(`SELECT current_setting('TimeZone') AS tz`)).rows[0].tz; } finally { await c.end(); }
+}
+
+secTest('P2B-B06-ORDER-UTC-INDEPENDENT', { area: 'finance', sec: ['PHASE2B-5', 'AGG-PAGINATION-01', 'REV-04'], title: 'review dates and order against an independent reference: millisecond neighbours, three equal timestamps and a timestamp equal to a synthetic record keep (date DESC, id ASC) and their exact UTC instant across page boundaries (page sizes 2, 3, 4, 7, 100; tenant and platform scope), also on a server whose process and database session time zones are not UTC' }, async (ctx) => {
+  const tpl = M.fin.find((f) => f.cat === 'agree' && f.stamp === 'R' && !f.deleted);
+  const ids = B06_ROWS.map(([id]) => id);
+  const extra = new Map(B06_ROWS.map(([id, iso]) => [id, iso]));
+  const tzBefore = await newSessionTimeZone();
+  let srv2 = null; let tzSet = false;
+  try {
+    for (const [id, iso] of B06_ROWS) {
+      // A naive timestamp literal (no zone): the column is timestamp without time zone.
+      await q(`INSERT INTO financial_records SELECT * FROM jsonb_populate_record(NULL::financial_records,
+          (SELECT to_jsonb(f) || jsonb_build_object('id', $1::text, 'payrollReference', $2::text, 'transactionDate', $3::text, 'batchId', NULL) FROM financial_records f WHERE f.id = $4))`,
+      [id, `P2B-B06-${id.slice(-3)}`, iso.replace('T', ' ').replace('Z', ''), tpl.id]);
+    }
+    const tenantIds = [...FIN.r52, ...FIN.conflict14, ...ids].map((id) => ({ id }));
+    const expR = await independentOrder(tenantIds, extra);
+    const expAll = await independentOrder([...await q(`SELECT id FROM financial_records WHERE "deletedAt" IS NULL`)], extra);
+    // The design puts the tie group across page boundaries; prove it for this data.
+    const tiePos = expR.map((e, i) => (e.iso === '2041-06-01T10:20:30.123Z' ? i : -1)).filter((i) => i >= 0);
+    const crosses = (size) => tiePos.some((i) => tiePos.includes(i + 1) && (i + 1) % size === 0);
+    need(tiePos.length === 3 && crosses(2) && crosses(4), `tie group positions ${tiePos.join(',')} do not straddle the size-2 and size-4 page boundaries`);
+    const fixtureTie = expR.findIndex((e) => e.id === ids[7]);
+    need(fixtureTie >= 0 && expR[fixtureTie + 1]?.iso === '2041-01-01T09:00:00.000Z' && finById.has(expR[fixtureTie + 1].id), 'the temporary record does not tie with the first synthetic record');
+
+    const fails = [];
+    for (const size of [2, 3, 4, 7, 100]) {
+      const w = await walkPages({ tenantId: M.T.R }, size, M.T.R);
+      const m = firstMismatch(w.rows, expR);
+      if (m) fails.push({ scope: 'tenant R', size, ...m });
+    }
+    const wAll = await walkPages({}, 7, null);
+    const mAll = firstMismatch(wAll.rows, expAll);
+    if (mAll) fails.push({ scope: 'platform', size: 7, ...mAll });
+    violation('ORDER_AND_UTC_BOUNDARIES', fails.length === 0, `independent reference differs: ${JSON.stringify(fails.slice(0, 3))}`, { fails });
+
+    // Non-UTC run: database session time zone for NEW connections, then a
+    // server process started with a non-UTC TZ (both temporary).
+    need((await one(`SELECT current_database() AS d`)).d === APPROVED_DATABASES.main && APPROVED_DATABASES.main === 'tw_secfix_main', 'not the disposable fixture database');
+    await q(`ALTER DATABASE tw_secfix_main SET timezone TO '${B06_TZ.session}'`); tzSet = true;
+    const tzNew = await newSessionTimeZone();
+    need(tzNew === B06_TZ.session, `new sessions use time zone ${tzNew}, expected ${B06_TZ.session}`);
+    // The build under test: DIST_DIR honours SECFIX_DIST_DIR, so a negative
+    // control's mutated copy is what this non-UTC server runs (NC-168).
+    srv2 = await startServer({ port: B06_PORT, logName: 'server-p2b-non-utc.log', mainPath: join(DIST_DIR, 'src', 'main.js'), extra: { TZ: B06_TZ.process } });
+    const envTz = readFileSync(`/proc/${srv2.child.pid}/environ`, 'utf8').split('\0').find((l) => l.startsWith('TZ='));
+    need(envTz === `TZ=${B06_TZ.process}`, `second server environment has ${envTz}`);
+    const prevBase = process.env.SECFIX_BASE;
+    process.env.SECFIX_BASE = srv2.base;
+    const tzFails = [];
+    try {
+      for (const size of [4, 100]) {
+        const w = await walkPages({ tenantId: M.T.R }, size, M.T.R);
+        const m = firstMismatch(w.rows, expR);
+        if (m) tzFails.push({ scope: 'tenant R', size, ...m });
+      }
+      const w = await walkPages({}, 100, null);
+      const m = firstMismatch(w.rows, expAll);
+      if (m) tzFails.push({ scope: 'platform', size: 100, ...m });
+    } finally {
+      if (prevBase === undefined) delete process.env.SECFIX_BASE; else process.env.SECFIX_BASE = prevBase;
+    }
+    violation('ORDER_AND_UTC_NON_UTC_ZONES', tzFails.length === 0, `with TZ=${B06_TZ.process} and session time zone ${B06_TZ.session}: ${JSON.stringify(tzFails.slice(0, 3))}`, { tzFails });
+    ctx.note(`tenant R ${expR.length} rows over 5 page sizes, platform ${expAll.length} rows; non-UTC server (${B06_TZ.process}, session ${B06_TZ.session}) identical`);
+  } finally {
+    if (srv2) await srv2.stop();
+    if (tzSet) await q(`ALTER DATABASE tw_secfix_main RESET timezone`);
+    await q(`DELETE FROM financial_records WHERE id = ANY($1::text[]) AND "payrollReference" LIKE 'P2B-B06-%'`, [ids]);
+  }
+  const gone = await one(`SELECT count(*)::int n FROM financial_records WHERE id = ANY($1::text[])`, [ids]);
+  need(gone.n === 0, 'temporary B06 records not removed');
+  const tzAfter = await newSessionTimeZone();
+  need(tzAfter === tzBefore, `database time zone not restored: ${tzAfter} (before ${tzBefore})`);
 });
 
 // ═══ Group C — audit ═══════════════════════════════════════════════════════

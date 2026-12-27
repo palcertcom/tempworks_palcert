@@ -282,5 +282,10 @@
     "previewHint": "Ukážka zobrazí prvých 50 riadkov a neuloží zostavu. Pre veľké množstvá dát použite filtre alebo export.",
     "showAdvancedColumns": "Zobraziť pokročilé polia",
     "advancedColumnTag": "Pokročilé"
+  },
+  "pilot": {
+    "badge": "Pilotná verzia — fiktívne údaje",
+    "captchaTitle": "Pilotná verzia: overenie simulované lokálne",
+    "captchaConfirm": "Potvrdzujem (pilotná verzia, bez externého overenia)"
   }
 }

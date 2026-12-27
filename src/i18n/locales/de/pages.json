@@ -2662,7 +2662,19 @@
       "unableToLoad": "Dokument konnte nicht geladen werden",
       "owner": "Inhaber",
       "noFile": "Diesem Dokument ist keine Datei angehängt.",
-      "fileLoadFailed": "Die Datei konnte nicht geladen werden."
+      "fileLoadFailed": "Die Datei konnte nicht geladen werden.",
+      "docId": "Dokument-ID",
+      "notes": "Notizen",
+      "approve": "Dokument genehmigen",
+      "reject": "Dokument ablehnen",
+      "processing": "Wird verarbeitet…",
+      "rejecting": "Abzulehnendes Dokument",
+      "reason": "Ablehnungsgrund",
+      "explain": "Begründung für die Ablehnung eingeben…",
+      "confirmReject": "Ablehnung bestätigen",
+      "previousPage": "Vorherige Seite",
+      "nextPage": "Nächste Seite",
+      "renderHere": "Seiten in der App anzeigen"
     },
     "upload": {
       "title": "Dokument hochladen",
@@ -2719,7 +2731,8 @@
       "updateFailed": "Failed to update document",
       "previewTitle": "Originaldokument",
       "showPreview": "Dokumentvorschau anzeigen",
-      "hidePreview": "Dokumentvorschau ausblenden"
+      "hidePreview": "Dokumentvorschau ausblenden",
+      "noExpiry": "Kein Ablaufdatum (unbefristet)"
     },
     "compliancePage": {
       "deleteSuccess": "Dokument gelöscht",

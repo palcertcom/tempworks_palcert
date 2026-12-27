@@ -1,4 +1,7 @@
 {
+  "navigationMenu": "Navigation menu",
+  "expandNavigation": "Expand sidebar",
+  "closeNavigation": "Collapse sidebar",
   "dashboard": "Dashboard",
   "applicants": "Applicants",
   "candidates": "Candidates",

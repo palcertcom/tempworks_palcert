@@ -421,6 +421,128 @@ try {
     } finally { resume(); await s.ctx.close(); }
   });
 
+  // REV-05 (doc 112 §4): the same race with the delay on each side of the
+  // server, and across an identity change. The page's only protection is its
+  // request sequence number (`seq`, PlatformFinancialReview.tsx); there is no
+  // AbortController, so a superseded request is NOT cancelled: it still
+  // reaches the server, is processed and audited, and its late answer is
+  // discarded by the page. Browser request events and synthetic audit rows
+  // are counted per class filter; nothing is deleted.
+  await guarded('P2CBR-03-STALE-DELAY-SIDES', 'stale responses: delay before / after the server, identity change', async () => {
+    const out = {};
+    const auditSince = async (maxId) => (await q(`SELECT "actorId", action, target FROM platform_audit_logs WHERE id > $1::bigint AND action = 'PLATFORM_FINANCIAL_REVIEW_READ' ORDER BY id`, [maxId]))
+      .map((r) => ({ actor: r.actorId, ...(typeof r.target === 'string' ? JSON.parse(r.target) : r.target ?? {}) }));
+    const maxId = async () => (await one(`SELECT coalesce(max(id), 0)::text AS m FROM platform_audit_logs`)).m;
+    const byClass = (rows, actor) => rows.filter((r) => r.actor === actor).reduce((a, r) => { const k = `${r.outcome}:${String(r.classFilter ?? 'all').toUpperCase()}`; a[k] = (a[k] || 0) + 1; return a; }, {});
+    const isReview = (u) => u.startsWith(`${API}/api/v1/platform/financial-review`);
+    const classOf = (u) => new URL(u).searchParams.get('classification') ?? 'ALL';
+    function countRequests(page) {
+      const c = { started: {}, finished: {}, failed: {} };
+      const inc = (k, u) => { const x = classOf(u); c[k][x] = (c[k][x] || 0) + 1; };
+      page.on('request', (r) => { if (isReview(r.url())) inc('started', r.url()); });
+      page.on('requestfinished', (r) => { if (isReview(r.url())) inc('finished', r.url()); });
+      page.on('requestfailed', (r) => { if (isReview(r.url())) inc('failed', r.url()); });
+      return c;
+    }
+    const viewOf = async (page) => ({ rows: await rowIds(page), counts: await tid(page, 'pfr-counts').innerText().catch(() => null), totals: await tid(page, 'pfr-totals').innerText().catch(() => null) });
+    const sameView = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const within = (p, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`timed out waiting for ${what}`)), 30000))]);
+
+    for (const side of ['before-server', 'after-server']) {
+      const s = await session('CREATOR', { lang: side === 'before-server' ? 'ar' : 'en' });
+      const reqs = countRequests(s.page);
+      let release; const gate = new Promise((r) => { release = r; });
+      let fetchedDone; const fetched = new Promise((r) => { fetchedDone = r; });
+      let held = false;
+      try {
+        await visit(s.page, PATH);
+        const initial = await viewOf(s.page);
+        const m0 = await maxId();
+        await s.page.route('**/platform/financial-review*', async (route) => {
+          if (classOf(route.request().url()) !== 'CONFLICT') return route.fallback();
+          held = true;
+          if (side === 'before-server') { await gate; return route.fallback(); }   // not yet sent to the server
+          const res = await route.fetch();                                          // processed (and audited) by the server
+          fetchedDone();
+          await gate;
+          return route.fulfill({ response: res });
+        });
+        await pick(s.page, 'pfr-class-filter', (side === 'before-server' ? AR : EN).classes.CONFLICT);
+        await tid(s.page, 'pfr-reset').click();
+        await tid(s.page, 'pfr-rows').waitFor();
+        await settle(s.page, 800);
+        if (side === 'after-server') await within(fetched, 'the held request to reach the server');                                 // the server answered; the audit row is committed
+        const beforeArrival = await viewOf(s.page);
+        const auditWhileHeld = byClass(await auditSince(m0), M.users.CREATOR.id);
+        const arrival = s.page.waitForResponse((r) => r.url().includes('classification=CONFLICT'));
+        release();
+        const late = await arrival;
+        await settle(s.page);
+        const afterArrival = await viewOf(s.page);
+        const auditAfter = byClass(await auditSince(m0), M.users.CREATOR.id);
+        const conflictRows = afterArrival.rows.filter(([, c]) => c === 'CONFLICT').length;
+        out[side] = {
+          held, lateStatus: late.status(), auditWhileHeld, auditAfter, requests: JSON.parse(JSON.stringify(reqs)),
+          resetEqualsInitial: sameView(beforeArrival, initial), unchangedAfterArrival: sameView(afterArrival, beforeArrival),
+          rows: afterArrival.rows.length, conflictRows,
+        };
+      } finally { release(); await s.ctx.close(); }
+    }
+    // Identity change while a processed answer is held: sign out, sign in as
+    // Finance (no platform authority), then deliver the old answer.
+    {
+      const s = await session('CREATOR');
+      const reqs = countRequests(s.page);
+      let release; const gate = new Promise((r) => { release = r; });
+      let fulfilError = null; let held = false;
+      let fetchedDone; const fetched = new Promise((r) => { fetchedDone = r; });
+      try {
+        await visit(s.page, PATH);
+        const m0 = await maxId();
+        let delivered;
+        await s.page.route('**/platform/financial-review*', async (route) => {
+          if (classOf(route.request().url()) !== 'CONFLICT') return route.fallback();
+          held = true;
+          const res = await route.fetch();
+          fetchedDone();
+          await gate;
+          delivered = route.fulfill({ response: res }).catch((e) => { fulfilError = e.message.split('\n')[0]; });
+          await delivered;
+        });
+        await pick(s.page, 'pfr-class-filter', EN.classes.CONFLICT);
+        await within(fetched, 'the held request to reach the server');
+        const auditWhileHeld = byClass(await auditSince(m0), M.users.CREATOR.id);
+        const loggedOut = await menuItem(s.page, /Log out/);
+        await s.page.waitForURL(/\/login/, { timeout: 15000 }).catch(() => {});
+        await signIn(s.page, 'FIN');
+        await visit(s.page, PATH, 2500);
+        release();
+        await s.page.waitForTimeout(500);
+        await settle(s.page);
+        const body = await s.page.locator('body').innerText();
+        out.identity = {
+          held, loggedOut, auditWhileHeld, fulfilError, requests: JSON.parse(JSON.stringify(reqs)),
+          denied: await tid(s.page, 'pfr-denied').count(), rows: (await rowIds(s.page)).length,
+          noStaleData: !body.includes('P2A-PR-') && !/12345678\.91|99999999\.99/.test(body),
+          storage: (await s.page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }))).includes('P2A-PR-'),
+        };
+        await shot(s.page, 'p2c-stale-identity-en');
+      } finally { release(); await s.ctx.close(); }
+    }
+    const b = out['before-server']; const a = out['after-server']; const id = out.identity;
+    const settled = (r) => Object.keys(r.started).every((k) => r.started[k] === (r.finished[k] || 0) + (r.failed[k] || 0));
+    check('P2CBR-03-STALE-DELAY-SIDES', 'a late conflict-only answer never replaces the reset view (rows, counts and per-currency totals unchanged after it arrives), whether the delay is before the server (no audit entry until released) or after it (already processed and audited while held); every started request settles, none is cancelled by the page; after an identity change the held answer shows nothing to the new user',
+      b.held && a.held && b.lateStatus === 200 && a.lateStatus === 200
+        && b.resetEqualsInitial && a.resetEqualsInitial && b.unchangedAfterArrival && a.unchangedAfterArrival && b.rows === 25 && a.rows === 25 && b.conflictRows < 25
+        && !b.auditWhileHeld['ALLOWED:CONFLICT'] && b.auditAfter['ALLOWED:CONFLICT'] === 1
+        && a.auditWhileHeld['ALLOWED:CONFLICT'] === 1 && a.auditAfter['ALLOWED:CONFLICT'] === 1
+        && settled(b.requests) && settled(a.requests) && !b.requests.failed.CONFLICT && !a.requests.failed.CONFLICT
+        && (b.requests.finished.CONFLICT ?? 0) === 1 && (a.requests.finished.CONFLICT ?? 0) === 1
+        && (b.auditAfter['ALLOWED:ALL'] ?? 0) === (b.requests.finished.ALL ?? 0) - 1 && (a.auditAfter['ALLOWED:ALL'] ?? 0) === (a.requests.finished.ALL ?? 0) - 1
+        && id.held && id.loggedOut && id.auditWhileHeld['ALLOWED:CONFLICT'] === 1 && id.denied === 1 && id.rows === 0 && id.noStaleData && !id.storage,
+      out);
+  });
+
 } finally {
   await browser.close().catch(() => {});
   await removePhase2aFixture(M).catch((e) => console.log(`fixture cleanup: ${e.message}`));

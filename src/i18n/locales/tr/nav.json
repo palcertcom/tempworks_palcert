@@ -1,4 +1,7 @@
 {
+  "navigationMenu": "Gezinme",
+  "expandNavigation": "Menüyü aç",
+  "closeNavigation": "Menüyü kapat",
   "dashboard": "Gösterge Paneli",
   "applicants": "Başvuranlar",
   "candidates": "Adaylar",

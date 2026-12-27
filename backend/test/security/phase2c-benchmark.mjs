@@ -130,8 +130,23 @@ try {
     }
     prior = size;
     const reps = size === 100000 ? 3 : 20;
-    async function measure(label, exec, check, n = reps) {
+    // REV-01 (doc 112): data reads vs audit writes. Every review call writes
+    // one PLATFORM_FINANCIAL_REVIEW_READ entry before it returns (inside the
+    // timed call); the tenant-scoped report calls write none.
+    const auditCount = async () => Number((await pool.query(`SELECT count(*)::int AS n FROM platform_audit_logs
+      WHERE action LIKE 'PLATFORM_FINANCIAL_REVIEW_%' OR action LIKE 'PLATFORM_FINANCE_REPORT_%'`)).rows[0].n);
+    async function measure(label, exec, check, n = reps, callsPerExec = 1) {
       statements.length = 0;
+      const audit0 = await auditCount();
+      let execs = 0;
+      const run = exec;
+      exec = async () => { execs++; return run(); };
+      const auditCheck = async () => {
+        const auditRows = (await auditCount()) - audit0;
+        const expectedAudit = label.startsWith('review-') || label.startsWith('parallel-') ? execs * callsPerExec : 0;
+        assert.equal(auditRows, expectedAudit, `${label}: ${auditRows} audit entries for ${execs * callsPerExec} calls`);
+        return { calls: execs * callsPerExec, auditRows };
+      };
       const warm = await exec();
       check(warm);
       if (plansOnly) {
@@ -156,7 +171,7 @@ try {
         }
         assert.ok(metrics.length > 0, 'no financial query captured');
         if (label.startsWith('review-')) assert.equal(metrics.length, 1, 'one shared financial read');
-        log({ label, size, metrics });
+        log({ label, size, metrics, audit: await auditCheck() });
         return warm;
       }
       const timings = [];
@@ -169,7 +184,7 @@ try {
       timings.sort((a,b) => a-b);
       const percentile = p => +timings[Math.ceil(n*p)-1].toFixed(2);
       log({ size, label, n, medianMs: percentile(.5), p95Ms: percentile(.95), rows: warm.rows.length,
-        visible, rssMiB: Math.round(process.memoryUsage().rss / 1048576), errors: 0 });
+        visible, rssMiB: Math.round(process.memoryUsage().rss / 1048576), errors: 0, audit: await auditCheck() });
       return warm;
     }
     for (const shape of ['first','deep','group','EUR']) {
@@ -225,7 +240,7 @@ try {
           const responses = await Promise.all(Array.from({ length: 3 }, () => review.review(query, actor)));
           for (const response of responses) assert.deepEqual(response, baseline);
           return responses[0];
-        }, r => assert.deepEqual(r, baseline), 5);
+        }, r => assert.deepEqual(r, baseline), 5, 3);
       }
     }
   }

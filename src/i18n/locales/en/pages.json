@@ -2656,7 +2656,19 @@
       "unableToLoad": "Unable to load document",
       "owner": "Owner",
       "noFile": "No file is attached to this document.",
-      "fileLoadFailed": "The file could not be loaded."
+      "fileLoadFailed": "The file could not be loaded.",
+      "docId": "Document ID",
+      "notes": "Notes",
+      "approve": "Approve Document",
+      "reject": "Reject Document",
+      "processing": "Processing…",
+      "rejecting": "Rejecting",
+      "reason": "Rejection Reason",
+      "explain": "Explain why this document is being rejected…",
+      "confirmReject": "Confirm Rejection",
+      "previousPage": "Previous page",
+      "nextPage": "Next page",
+      "renderHere": "View pages in the app"
     },
     "compliancePage": {
       "deleteSuccess": "Document deleted",
@@ -2729,7 +2741,8 @@
       "updateFailed": "Failed to update document",
       "previewTitle": "Original document",
       "showPreview": "Show document preview",
-      "hidePreview": "Hide document preview"
+      "hidePreview": "Hide document preview",
+      "noExpiry": "No expiry date (open-ended)"
     },
     "list": {
       "cols": {
