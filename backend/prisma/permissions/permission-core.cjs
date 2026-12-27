@@ -137,11 +137,13 @@ async function targetIdentity(c) {
   const r = (await c.query(`SELECT current_database() AS database, (SELECT oid::text FROM pg_database WHERE datname = current_database()) AS "databaseOid"`)).rows[0];
   return { database: r.database, databaseOid: r.databaseOid };
 }
+// These timestamp-without-zone columns are read as UTC by Prisma. Use the
+// database clock after taking the lock, independent of the CLI session zone.
 async function insertHistory(c, rows) {
   for (const h of rows) {
     await c.query(
-      `INSERT INTO "role_permission_changes" ("id","roleId","roleName","permissionId","permissionName","operation","previousState","newState","source","actorId","approvalRef","changeSetId","changeSetChecksum","releaseSha","scope")
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'GLOBAL_ROLE')`,
+      `INSERT INTO "role_permission_changes" ("id","roleId","roleName","permissionId","permissionName","operation","previousState","newState","source","actorId","approvalRef","changeSetId","changeSetChecksum","releaseSha","scope","createdAt")
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'GLOBAL_ROLE',statement_timestamp() AT TIME ZONE 'UTC')`,
       [randomUUID(), h.roleId, h.roleName, h.permissionId, h.permissionName, h.operation,
         h.operation === 'GRANT' ? 'ABSENT' : 'GRANTED', h.operation === 'GRANT' ? 'GRANTED' : 'ABSENT',
         h.source, h.actorId ?? null, h.approvalRef ?? null, h.changeSetId ?? null, h.changeSetChecksum ?? null, h.releaseSha ?? null]);
@@ -150,7 +152,7 @@ async function insertHistory(c, rows) {
 async function insertAudit(c, row, hooks) {
   let a = { id: randomUUID(), userId: null, action: row.action, entity: row.entity, entityId: row.entityId, changes: row.changes };
   if (hooks?.auditRow) a = hooks.auditRow(a); // test-only fault injection (A7 test 11)
-  await c.query(`INSERT INTO "audit_logs" ("id","userId","action","entity","entityId","changes") VALUES ($1,$2,$3,$4,$5,$6::jsonb)`,
+  await c.query(`INSERT INTO "audit_logs" ("id","userId","action","entity","entityId","changes","createdAt") VALUES ($1,$2,$3,$4,$5,$6::jsonb,statement_timestamp() AT TIME ZONE 'UTC')`,
     [a.id, a.userId ?? null, a.action, a.entity, a.entityId, JSON.stringify(a.changes)]);
 }
 async function permissionIds(c) {

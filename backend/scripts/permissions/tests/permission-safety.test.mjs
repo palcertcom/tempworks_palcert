@@ -232,6 +232,25 @@ test('A7-11 an audit-write failure rolls back the permission changes', async () 
   assert.ok((await withDb(db, (c) => grantsOf(c, 'Recruiter'))).includes('logs:read'));
 });
 
+test('A7-UTC permission history and audit use UTC even when the session uses a different zone', async () => {
+  await withDb(copyOf(TPL), async (c) => {
+    await c.query("SET TIME ZONE 'Asia/Hebron'");
+    const before = (await c.query("SELECT (clock_timestamp() AT TIME ZONE 'UTC')::text AS t")).rows[0].t;
+    await core.freshInstall(c);
+    const { rows } = await c.query(`
+      SELECT source, count(*)::int AS n,
+             bool_and(t BETWEEN $1::timestamp AND (clock_timestamp() AT TIME ZONE 'UTC') + interval '1 millisecond') AS ok
+      FROM (
+        SELECT 'history' AS source, "createdAt" AS t FROM role_permission_changes WHERE source='FRESH_INSTALL'
+        UNION ALL
+        SELECT 'audit', "createdAt" FROM audit_logs WHERE action='PERMISSIONS_FRESH_INSTALL'
+      ) entries GROUP BY source ORDER BY source`, [before]);
+    assert.deepEqual(rows.map(r => r.source), ['audit', 'history']);
+    for (const row of rows) assert.ok(row.n > 0 && row.ok, row.source + ' must use UTC');
+    assert.equal((await c.query('SHOW TIME ZONE')).rows[0].TimeZone, 'Asia/Hebron');
+  });
+});
+
 test('A7-12 concurrent Roles UI edits (real RolesService) and change sets stay consistent; no request sees an empty role', async () => {
   const db = copyOf(TPL_FI);
   // Load the real service with ts-node (transpile only) and a real Prisma client.

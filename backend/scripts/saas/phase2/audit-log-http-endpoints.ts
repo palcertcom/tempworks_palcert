@@ -97,10 +97,10 @@ async function seed(url: string): Promise<Seed> {
     const ins = await c.query<{ id: string; t: string }>(`
       WITH ins AS (
         INSERT INTO audit_logs (id, action, entity, "entityId", "tenantId", "userAgent", "createdAt") VALUES
-          (gen_random_uuid()::text, 'HTTP_A1', 'Phase257HTTP', '00000000-0000-0000-0000-000000000aa1', $1, $3, now() - interval '5 days'),
-          (gen_random_uuid()::text, 'HTTP_A2', 'Phase257HTTP', '00000000-0000-0000-0000-000000000aa2', $1, $3, now()),
-          (gen_random_uuid()::text, 'HTTP_B1', 'Phase257HTTP', '00000000-0000-0000-0000-000000000bb1', $2, $3, now()),
-          (gen_random_uuid()::text, 'HTTP_NULL', 'Phase257HTTP', '00000000-0000-0000-0000-000000000n01', NULL, $3, now())
+          (gen_random_uuid()::text, 'HTTP_A1', 'Phase257HTTP', '00000000-0000-0000-0000-000000000aa1', $1, $3, (now() AT TIME ZONE 'UTC') - interval '5 days'),
+          (gen_random_uuid()::text, 'HTTP_A2', 'Phase257HTTP', '00000000-0000-0000-0000-000000000aa2', $1, $3, (now() AT TIME ZONE 'UTC')),
+          (gen_random_uuid()::text, 'HTTP_B1', 'Phase257HTTP', '00000000-0000-0000-0000-000000000bb1', $2, $3, (now() AT TIME ZONE 'UTC')),
+          (gen_random_uuid()::text, 'HTTP_NULL', 'Phase257HTTP', '00000000-0000-0000-0000-000000000n01', NULL, $3, (now() AT TIME ZONE 'UTC'))
         RETURNING id, COALESCE("tenantId", 'NULL') AS t
       )
       SELECT * FROM ins`, [tA, tB, SEED_TAG]);
@@ -191,7 +191,7 @@ async function main(): Promise<void> {
         attach(tA, 'a');
         return ctrl.list(pagination, adminA, 'Phase257HTTP', undefined, undefined, undefined, fromIso, toIso);
       });
-      out.push({ name: '6. list endpoint preserves date range filter', ok: r.data.length >= 1 && r.data.length <= 2, detail: `count=${r.data.length}` });
+      out.push({ name: '6. list endpoint preserves date range filter', ok: r.data.length === 1 && r.data[0].action === 'HTTP_A2', detail: `count=${r.data.length}` });
     } finally { await close(); }
   });
 

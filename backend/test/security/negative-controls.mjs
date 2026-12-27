@@ -83,7 +83,7 @@ export const CONTROLS = [
     id: 'NC-05', priority: 'conversion rollback',
     gate: 'candidate-to-employee conversion runs in one transaction (REV-054)',
     mutation: 'conversion statements run on the non-transactional client (each statement autocommits)',
-    edits: [{ file: 'applicants/applicants.service.js', find: 'await this.legacyPrisma.$transaction(async (tx) => {', replace: 'await ((fn) => fn(this.legacyPrisma))(async (tx) => {' }],
+    edits: [{ file: 'applicants/applicants.service.js', find: 'stageNotesCarried } = await this.legacyPrisma.$transaction(async (tx) => {', replace: 'stageNotesCarried } = await ((fn) => fn(this.legacyPrisma))(async (tx) => {' }],
     files: ['43-phase4-conversion.test.mjs'],
     expect: ['P4-CONVERT-ROLLBACK-01'],
   },
@@ -92,7 +92,7 @@ export const CONTROLS = [
     gate: 'a tenant-wide lock (employeeId NULL) blocks every employee of that tenant (BD-41-B)',
     mutation: 'tenant-wide clause removed from the lock lookups',
     edits: [
-      { file: 'attendance/payroll-lock.enforcement.js', find: '[{ employeeId: null, tenantId: ownerTenantId }]', replace: '[]' },
+      { file: 'attendance/payroll-lock.enforcement.js', find: 'tenants.map((t) => ({ employeeId: null, tenantId: t }))', replace: '[]' },
       { file: 'attendance/attendance.service.js', find: '[{ employeeId: null, tenantId: owner }]', replace: '[]' },
     ],
     files: ['41-phase4-tenant-payroll-lock.test.mjs'],
@@ -103,7 +103,7 @@ export const CONTROLS = [
     gate: 'a tenant-wide lock of one tenant never blocks another tenant (BD-41-B / SEC-35)',
     mutation: 'tenant restriction dropped from the tenant-wide clause',
     edits: [
-      { file: 'attendance/payroll-lock.enforcement.js', find: '[{ employeeId: null, tenantId: ownerTenantId }]', replace: '[{ employeeId: null }]' },
+      { file: 'attendance/payroll-lock.enforcement.js', find: 'tenants.map((t) => ({ employeeId: null, tenantId: t }))', replace: '[{ employeeId: null }]' },
       { file: 'attendance/attendance.service.js', find: '[{ employeeId: null, tenantId: owner }]', replace: '[{ employeeId: null }]' },
     ],
     files: ['41-phase4-tenant-payroll-lock.test.mjs'],
