@@ -21,13 +21,13 @@ export function validateCalendar(p: Calendar) {
     throw new BadRequestException('Invalid calendar');
   return { ...p, holidays: [...new Set(p.holidays)].sort() };
 }
-// Security and transactional messages are not passed to the deferred queue.
+// Only critical security alerts bypass the company calendar.
 export function nextWindow(
   time: Date,
   p: Calendar,
   kind: 'SECURITY' | 'URGENT' | 'EMAIL' | 'DIGEST' | 'IN_APP',
 ) {
-  if (!['EMAIL', 'DIGEST'].includes(kind)) return time;
+  if (kind === 'SECURITY') return time;
   let d = DateTime.fromJSDate(time, { zone: p.zone });
   const open = { hour: +p.from.slice(0, 2), minute: +p.from.slice(3), second: 0, millisecond: 0 };
   for (let step = 0; step < 740; step++) {

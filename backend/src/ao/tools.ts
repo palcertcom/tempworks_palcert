@@ -1,3 +1,4 @@
+import { archiveLock, purgeArchive } from './archive';
 import { review, fileChoices, requests, visitTypes, cycles } from './choices';
 import {
   BadRequestException,
@@ -127,6 +128,7 @@ const routes = new Map<string, Route>([
       },
     ],
   ],
+  ['purge-archive', [true, 'documents:delete', admins, purgeArchive]],
   ['expiry', [false, 'documents:read', hr, expiry]],
   ['retention', [false, 'documents:read', hr, (tx, u, d) => retention(tx, u, d, false)]],
   ['reopen', [true, 'workflow:update', hr, reopen]],
@@ -172,14 +174,18 @@ export class ToolsRoutes {
     if (!route) throw new NotFoundException();
     const [write, permission, roles, execute] = route;
     if (roles && !roles.includes(u.role)) throw new ForbiddenException();
+    const archive = ['hold','purge-archive'].includes(action) || (action==='configure' && body.data?.kind==='RETENTION');
     try {
       return await this.access.run(
         u,
         write,
         permission,
-        (tx) => execute(tx, u, body.data),
+        async (tx) => {
+          if (archive) await archiveLock(tx,u);
+          return execute(tx, u, body.data);
+        },
         roles,
-        ['confirm', 'preview'].includes(action) ? 'ReadCommitted' : 'Serializable',
+        archive || ['confirm', 'preview'].includes(action) ? 'ReadCommitted' : 'Serializable',
       );
     } catch (e) {
       if (['P2002', 'P2034'].includes(e?.code) || ['23505', '40001'].includes(e?.meta?.code))

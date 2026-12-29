@@ -26,7 +26,9 @@ export function aoLab() {
   return import.meta.env.VITE_AO_LAB === '1' && ['localhost', '127.0.0.1'].includes(location.hostname);
 }
 export function ScreenTools(props: Props) {
-  if (!aoLab())
+  const standalone = import.meta.env.VITE_PILOT_MODE === '1' && import.meta.env.VITE_PILOT_COMPANY_TOOLS === '1'
+    && location.origin === 'http://127.0.0.1:5173';
+  if (!aoLab() && !standalone)
     return null;
   return <Bound {...props} />;
 }

@@ -9,6 +9,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 // Only the command implementation, inside its locked transaction, may use
 // the corresponding UPDATE. The general AO allowlist stays unchanged.
 type NamedWrite =
+  | 'storage_purge_queue'
+  | 'purge-document'
   | 'employees'
   | 'agencies'
   | 'applicants'
@@ -26,7 +28,7 @@ class AuthorizedCommands extends Set<string> {
     if (!permit) return super.has(command);
     if (
       permit.used ||
-      command !== (permit.table === 'audit_logs' ? 'INSERT INTO ' : 'UPDATE ') + permit.table
+      command !== (permit.table === 'purge-document' ? 'DELETE FROM documents' : (['storage_purge_queue','audit_logs'].includes(permit.table) ? 'INSERT INTO ' : 'UPDATE ') + permit.table)
     )
       return false;
     permit.used = true;

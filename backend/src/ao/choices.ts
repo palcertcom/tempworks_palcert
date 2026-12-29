@@ -1,4 +1,5 @@
 import { Actor, Tx, actor } from './access';
+import { pilotLayout, terminations } from './pilot-layout';
 import { catalog, exact, Fields, person, str } from './options';
 import { checkTransition } from './scheduling';
 
@@ -12,9 +13,10 @@ export async function fileChoices(tx: Tx, u: Actor, d: Fields) {
   return tx.$queryRaw`SELECT d.id,d.name,t.name AS type FROM documents d JOIN document_types t ON t.id=d."documentTypeId"
  WHERE d."tenantId"=${u.tenantId} AND d."entityId"=${id} AND d."entityType"='EMPLOYEE' AND d."deletedAt" IS NULL AND d."archivedAt" IS NULL AND d.status='VERIFIED'
  AND NOT EXISTS(SELECT 1 FROM document_type_permissions p WHERE p."documentTypeId"=t.id AND p."roleId"=${u.roleId} AND (NOT p."canView" OR NOT p."canEdit"))
+ AND (NOT ${pilotLayout(tx)} OR lower(t.name) IN ('employment contract','work contract','contract termination','termination letter'))
  AND NOT EXISTS(SELECT 1 FROM ao_contract_files a WHERE a.document=d.id)
  AND NOT EXISTS(SELECT 1 FROM employment_contracts c WHERE c."documentId"=d.id)
- AND NOT EXISTS(SELECT 1 FROM employment_contract_termination_links l WHERE l."documentId"=d.id AND l."unlinkedAt" IS NULL)
+ AND NOT EXISTS(SELECT 1 FROM ${terminations(tx)} l WHERE l."documentId"=d.id AND l."unlinkedAt" IS NULL)
  ORDER BY d.name,d.id`;
 }
 export async function requests(tx: Tx, u: Actor, d: Fields) {
@@ -55,9 +57,9 @@ export async function cycles(tx: Tx, u: Actor, d: Fields) {
  FROM candidate_workflow_assignments a JOIN workflows w ON w.id=a."workflowId" AND w."tenantId"=a."tenantId" AND w."deletedAt" IS NULL
  JOIN LATERAL (SELECT p.id, p."stageId",p.status FROM candidate_stage_progress p WHERE p."assignmentId"=a.id AND
  ((a.status='ACTIVE' AND p.status IN ('ACTIVE','IN_PROGRESS')) OR a.status='COMPLETED') ORDER BY p."enteredAt" DESC,p.id LIMIT 1) last ON TRUE
- JOIN workflow_stages now ON now.id=last."stageId" AND now."workflowId"=w.id AND now."tenantId"=w."tenantId"
+ JOIN workflow_stages now ON now.id=last."stageId" AND now."workflowId"=w.id AND (now."tenantId"=w."tenantId" OR (${pilotLayout(tx)} AND now."tenantId" IS NULL))
  JOIN candidate_stage_progress older ON older."assignmentId"=a.id AND older.status='COMPLETED'
- JOIN workflow_stages s ON s.id=older."stageId" AND s."tenantId"=w."tenantId" AND s."workflowId"=w.id AND s."isActive"
+ JOIN workflow_stages s ON s.id=older."stageId" AND (s."tenantId"=w."tenantId" OR (${pilotLayout(tx)} AND s."tenantId" IS NULL)) AND s."workflowId"=w.id AND s."isActive"
  WHERE a."candidateId"=${id} AND a."tenantId"=${u.tenantId} AND (s."order"<now."order" OR (a.status='COMPLETED' AND s."order"=now."order"))
  ORDER BY workflow,s.name`;
 }

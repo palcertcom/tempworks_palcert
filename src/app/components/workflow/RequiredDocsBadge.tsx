@@ -38,7 +38,7 @@ export function RequiredDocsBadge({ summary }: { summary: RequiredDocsSummary | 
   const Icon = tone === 'green' ? CheckCircle2 : tone === 'amber' ? Clock : XCircle;
   const pending = (summary?.pending ?? []).map((p) => `${p.name} — ${t(`pipelines.requirements.state.${p.state === 'MISSING' ? `MISSING_${p.reason ?? 'NONE'}` : p.state}`)}`);
   return (
-    <span
+    <span className="inline-flex flex-col items-start gap-1"><span
       className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${cls}`}
       title={pending.join('\n') || undefined}
       data-testid="required-docs-badge"
@@ -46,6 +46,8 @@ export function RequiredDocsBadge({ summary }: { summary: RequiredDocsSummary | 
     >
       <Icon className="w-3.5 h-3.5" />
       {t('pipelines.requirements.countSatisfied', { satisfied: summary!.satisfied, total: summary!.total })}
+    </span>
+      {pending.map((label, index) => <span key={index} className="text-xs text-muted-foreground">{label}</span>)}
     </span>
   );
 }

@@ -482,6 +482,12 @@ async function execute(cluster, major, exceptions, NativeClient, readerSpec) {
     assert.equal(events.length, 9);
     for (const ev of events) assert.equal(await side.vehicle(actor, 'car', ev, '1'), 1);
     assert.equal(await side.vehicle(actor, 'car', events[0], '1'), 0);
+    // Spring DST change. Saturday and Sunday rows become visible together on Monday at 08:00 CEST.
+    await c.query(`UPDATE vehicle_notifications SET "createdAt"='2026-03-28 11:00Z' WHERE "recipientUserId"='alice'`);
+    for (const [at, expected] of [['2026-03-28T13:00Z',0],['2026-03-29T10:00Z',0],
+      ['2026-03-30T05:59Z',0],['2026-03-30T06:00Z',9]]) {
+      assert.equal((await side.notifications(actor,0,20,new Date(at))).length,expected);
+    }
     const notices = await http('alice', 'GET', '/notifications', 200);
     assert.equal(notices.length, 9);
     assert.equal((await http('bob', 'GET', '/notifications', 200)).length, 0);
@@ -552,7 +558,24 @@ async function execute(cluster, major, exceptions, NativeClient, readerSpec) {
     await runR2(integrated, async (server) => {
       live = server;
       try {
-        results.customer = await customer(c, http, ids, note.id);
+        // Inject a late failure after the real authorized deletion, before commit.
+        // The customer test then reads from an independent connection.
+        const rollbackArchive = async (data) => {
+          const { archiveLock, purgeArchive } = require('../../dist/src/ao/archive');
+          const principal = await live.app.get(JwtStrategy).validate(
+            verify(tokens.admin, conf.accessSecret, { algorithms: ['HS256'] }),
+          );
+          const abort = new Error('R4 injected failure after archive removal');
+          await assert.rejects(live.app.get(AoAccess).run(principal, true, 'documents:delete', async tx => {
+            await archiveLock(tx, principal);
+            const result = await purgeArchive(tx, principal, data);
+            assert.equal(result.deleted, true);
+            const [row] = await tx.$queryRaw`SELECT count(*)::int AS total FROM documents WHERE id=${data.document}`;
+            assert.equal(row.total, 0);
+            throw abort;
+          }, ['System Admin'], 'ReadCommitted'), (e) => e === abort);
+        };
+        results.customer = await customer(c, http, ids, note.id, rollbackArchive);
         results.customer.host = 'AppModule';
         if (process.env.AO_BROWSER === '1')
           results.customer.browser = await customerBrowser(live.origin, tokens, path, ids);

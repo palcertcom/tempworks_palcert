@@ -11,11 +11,9 @@
  *                 1–6 distinct integers between 1 and 365, kept strictly
  *                 descending. The closest reached interval is the only one
  *                 emitted (no burst of every missed tier).
- *   Event class   every event is classified; SECURITY and TRANSACTIONAL email
- *                 is never deferred (BD-36 exemption), SCHEDULED, EXPIRY and
- *                 INFORMATIONAL email due on a Saturday or Sunday in
- *                 Europe/Bratislava is deferred to Monday 08:00 there. In-app
- *                 notifications are never deferred. No public holidays.
+ *   TW-021        defer weekend business mail and bell notifications to
+ *                 Monday 08:00 Europe/Bratislava. Only critical audit
+ *                 alerts bypass the restriction.
  */
 import { EXPIRY_TIME_ZONE, zonedDate, zoneOffsetMs } from '../documents/document-expiry';
 import { NOTIF_EVENTS, type NotifEventKey } from './notification-events';
@@ -123,8 +121,8 @@ export const EVENT_CLASSES: readonly EventClass[] = ['SECURITY', 'TRANSACTIONAL'
  * email (password reset, 2FA, invitations) does not go through the
  * notification outbox at all and is never deferred; it is listed as
  * SECURITY here for completeness of the rule. An event missing from this
- * table is classified TRANSACTIONAL (never deferred) — the conservative
- * choice for an unknown event is "deliver as before", not "delay".
+ * table is classified TRANSACTIONAL (deferred on weekends) — the conservative
+ * default is to wait.
  */
 export const EVENT_CLASS: Readonly<Record<NotifEventKey, EventClass>> = {
   [NOTIF_EVENTS.DOCUMENT_UPLOADED]: 'INFORMATIONAL',
@@ -158,8 +156,8 @@ export const EVENT_CLASS: Readonly<Record<NotifEventKey, EventClass>> = {
   [NOTIF_EVENTS.PIPELINE_STAGE_REJECTED]: 'TRANSACTIONAL',
   [NOTIF_EVENTS.PIPELINE_DEADLINE_NEAR]: 'SCHEDULED',
   [NOTIF_EVENTS.PIPELINE_FLAGGED]: 'TRANSACTIONAL',
-  [NOTIF_EVENTS.PIPELINE_ACCESS_CHANGED]: 'SECURITY',
-  // Phase 6 (TW-019): a user-scheduled reminder — weekend email deferred (BD-36), in-app immediate.
+  [NOTIF_EVENTS.PIPELINE_ACCESS_CHANGED]: 'TRANSACTIONAL',
+  // Phase 6 (TW-019): a user-scheduled reminder — weekend email deferred (BD-36), in-app deferred.
   [NOTIF_EVENTS.NOTE_REMINDER_DUE]: 'SCHEDULED',
   [NOTIF_EVENTS.APPOINTMENT_REMINDER_DUE]: 'SCHEDULED',
   [NOTIF_EVENTS.SYSTEM_MAINTENANCE]: 'INFORMATIONAL',
@@ -172,9 +170,36 @@ export function eventClassOf(event: string): EventClass {
   return (EVENT_CLASS as Record<string, EventClass>)[event] ?? 'TRANSACTIONAL';
 }
 
-/** BD-36: only these classes are deferred over the weekend. */
+// TW-021. Keep old messages visible. The original row is the durable pending
+// item, so delivery needs no inserts, backfills or changes to the read flag.
+// Compute the two midnights separately across the DST boundary.
+export function weekendEmbargo(now: Date) {
+  const wd = bratislavaWeekday(now);
+  if (wd > 1 && wd < 6) return null;
+  const today = dayNumber(bratislavaDate(now));
+  const monday = today + (wd === 1 ? 0 : 8 - wd);
+  const ymd = (day: number) => new Date(day * 86400000).toISOString().slice(0, 10);
+  if (now >= bratislavaInstant(ymd(monday), DEFERRAL_HOUR)) return null;
+  return { start: bratislavaInstant(ymd(monday - 2), 0), end: bratislavaInstant(ymd(monday), 0) };
+}
+
+export function visibleInApp(now: Date) {
+  const period = weekendEmbargo(now);
+  if (!period) return {};
+  return { OR: [
+    { eventType: NOTIF_EVENTS.SYSTEM_AUDIT_ALERT },
+    { createdAt: { lt: period.start } },
+    { createdAt: { gte: period.end, lte: now } },
+  ] };
+}
+
+export function visibleAlarm(due: Date, now: Date) {
+  const release = weekendDeferralUntil(due);
+  return due <= now && (!release || release <= now) && !weekendDeferralUntil(now);
+}
+
 export function isWeekendDeferrable(cls: EventClass): boolean {
-  return cls === 'SCHEDULED' || cls === 'EXPIRY' || cls === 'INFORMATIONAL';
+  return cls !== 'SECURITY';
 }
 
 /** The `notBefore` an email of `cls` created at `now` must carry (null = deliver now). */

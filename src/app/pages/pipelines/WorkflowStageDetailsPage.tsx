@@ -69,6 +69,7 @@ function ApproveModal({
 
         <p className="text-sm text-muted-foreground mb-5">
           {t('pipelines.stage.submittingApprovalFor')} <span className="font-medium text-foreground">{person.firstName} {person.lastName}</span>
+          {person.requiredDocsComplete === false && <span role="alert" className="block mt-2 text-amber-800">{t('pipelines.stage.approvalWarning')} {person.requirements?.filter((r:any) => r.state !== 'SATISFIED').map((r:any) => r.name).join(', ')}</span>}
         </p>
 
         {person.personType !== 'EMPLOYEE' && (
@@ -254,14 +255,19 @@ function CandidateCardCorridor({
               ? t('pipelines.stage.pendingReview')
               : candidate.documentStatus === 'REJECTED'
               ? t('pipelines.stage.rejected')
-              : t('pipelines.stage.notStarted')}
+              : candidate.requiredDocsTotal === 0 ? t('pipelines.requirements.none')
+              : candidate.requirements?.some((r:any) => ['REQUESTED','APPLIED','IN_PROGRESS','RECEIVED'].includes(r.procurement?.status))
+              ? t('pipelines.stage.awaitingFile') : t('pipelines.stage.notStarted')}
           </span>
           <span className="text-sm ms-auto">
             {t('pipelines.stage.docsCount', { uploaded: candidate.requiredDocsUploaded, total: candidate.requiredDocsTotal })}
+            {' · '}{t('pipelines.requirements.countSatisfied', {satisfied: candidate.requiredDocsVerified, total: candidate.requiredDocsTotal})}
           </span>
         </div>
       </div>
 
+      {candidate.latestApproval?.decision === 'APPROVED' && candidate.requiredDocsComplete === false &&
+        <p role="status" className="text-sm text-amber-800">{t('pipelines.stage.approvalOnly')}</p>}
       {/* Phase 4 (BD-20 / TW-005): each mandatory document with its source and state */}
       <div className="space-y-2">
         <label className="block text-sm font-medium text-foreground">{t('pipelines.requirements.title')}</label>

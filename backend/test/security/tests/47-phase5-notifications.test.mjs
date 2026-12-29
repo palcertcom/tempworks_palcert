@@ -35,7 +35,7 @@ const SAT_SUMMER = new Date('2027-07-10T10:00:00Z');   // Sat 12:00 CEST
 const MON_SUMMER_0800 = new Date('2027-07-12T06:00:00Z');
 const day = (ymd) => new Date(`${ymd}T00:00:00Z`);      // date-only storage of an expiry date
 
-let prisma, pool, Notifications, Worker, Cron, Email, policy;
+let prisma, pool, Pilot, Notifications, Worker, Cron, Email, policy;
 const P = {};
 let seeded;
 
@@ -43,6 +43,7 @@ async function seed() {
   if (seeded) return seeded;
   seeded = (async () => {
     const dist = (p) => import(pathToFileURL(join(DIST_DIR, 'src', p)).href);
+    ({ PilotPrismaAccessor: Pilot } = await dist('saas/prisma/pilot-prisma.accessor.js'));
     ({ NotificationsService: Notifications } = await dist('notifications/notifications.service.js'));
     ({ NotificationEmailWorker: Worker } = await dist('notifications/notification-email-worker.service.js'));
     ({ DocumentDigestCron: Cron } = await dist('notifications/document-digest.cron.js'));
@@ -98,7 +99,7 @@ function mailer({ accept = true } = {}) {
 }
 function services(at, opts = {}) {
   const { email, sent } = mailer(opts);
-  const notifications = new Notifications(prisma, undefined);
+  const notifications = new Notifications(prisma, new Pilot(prisma, undefined, {tenantPrismaPilotEnabled: () => false}));
   notifications.clock = policy.fixedClock(at);
   const cron = new Cron(prisma, email, notifications, { deleteCronJob() {}, addCronJob() {} });
   cron.clock = policy.fixedClock(at);
@@ -163,8 +164,8 @@ secTest('P5-POLICY-CLASSES-01', { area: 'notifications', sec: ['TW-021', 'BD-36'
   const { NOTIF_EVENTS } = await import(pathToFileURL(join(DIST_DIR, 'src', 'notifications', 'notification-events.js')).href);
   const missing = Object.values(NOTIF_EVENTS).filter((e) => !policy.EVENT_CLASS[e]);
   violation('ALL_CLASSIFIED', missing.length === 0, `unclassified: ${missing.join(', ')}`);
-  violation('EXEMPT_NOT_DEFERRED', policy.emailNotBefore('SECURITY', SAT) === null && policy.emailNotBefore('TRANSACTIONAL', SAT) === null, 'an exempt class was deferred');
-  for (const c of ['SCHEDULED', 'EXPIRY', 'INFORMATIONAL']) violation('DEFERRED', policy.emailNotBefore(c, SAT)?.toISOString() === MON_0800.toISOString(), `${c} not deferred`);
+  violation('EXEMPT_NOT_DEFERRED', policy.emailNotBefore('SECURITY', SAT) === null, 'an exempt class was deferred');
+  for (const c of ['SCHEDULED', 'EXPIRY', 'INFORMATIONAL','TRANSACTIONAL']) violation('DEFERRED', policy.emailNotBefore(c, SAT)?.toISOString() === MON_0800.toISOString(), `${c} not deferred`);
   violation('UNKNOWN_IS_TRANSACTIONAL', policy.eventClassOf('NOT_AN_EVENT') === 'TRANSACTIONAL', 'an unknown event would be delayed');
 });
 
@@ -385,7 +386,7 @@ secTest('P5-MUTE-RENEWAL-01', { area: 'documents', sec: ['TW-023', 'BD-38'], tit
 });
 
 // ── E: outbox — classification, weekend deferral, claim, revalidation ──────
-secTest('P5-OUTBOX-CLASSIFY-01', { area: 'notifications', sec: ['TW-021', 'BD-36'], title: 'an e-mail enqueued on Saturday is deferred to Monday 08:00 Bratislava when deferrable (informational), not when transactional; the in-app row is immediate' }, async () => {
+secTest('P5-OUTBOX-CLASSIFY-01', { area: 'notifications', sec: ['TW-021', 'BD-36'], title: 'an e-mail enqueued on Saturday is deferred to Monday 08:00 Bratislava for operational messages, including transactions; the in-app row is stored immediately' }, async () => {
   await seed();
   const { notifications } = services(SAT);
   const rel = await doc('P5N_ENQ', { expiry: day('2028-01-01') });
@@ -396,9 +397,22 @@ secTest('P5-OUTBOX-CLASSIFY-01', { area: 'notifications', sec: ['TW-021', 'BD-36
   const inf = rows.find((x) => x.eventType === 'DOCUMENT_UPLOADED');
   const trx = rows.find((x) => x.eventType === 'SYSTEM_BULK_JOB_RESULT');
   violation('INFORMATIONAL_DEFERRED', inf?.eventClass === 'INFORMATIONAL' && inf.notBefore?.toISOString() === MON_0800.toISOString() && inf.deferredReason === 'WEEKEND' && inf.documentId === rel, JSON.stringify(inf));
-  violation('TRANSACTIONAL_IMMEDIATE', trx?.eventClass === 'TRANSACTIONAL' && trx.notBefore === null && trx.deferredReason === null, JSON.stringify(trx));
+  violation('TRANSACTIONAL_DEFERRED', trx?.eventClass === 'TRANSACTIONAL' && trx.notBefore?.toISOString() === MON_0800.toISOString() && trx.deferredReason === 'WEEKEND', JSON.stringify(trx));
   const inapp = await one(`SELECT count(*)::int n FROM notifications WHERE "userId" = $1 AND title = 'P5N synthetic upload'`, [P.U_OK]);
-  violation('IN_APP_IMMEDIATE', inapp.n === 1, `in-app rows: ${inapp.n}`);
+  const job = 'P5N synthetic job', upload = 'P5N synthetic upload';
+  await q(`UPDATE notifications SET "createdAt"=$2 WHERE "userId"=$1 AND title IN ($3,$4)`,[P.U_OK,SAT,job,upload]);
+  const list = async at => (await services(at).notifications.getUserNotifications(P.U_OK,0,200)).data;
+  for (const at of [SAT,new Date(+SAT+86400000),MON_0759]) {
+    violation('IN_APP_DELAYED', !(await list(at)).some(n=>[job,upload].includes(n.title)), at.toISOString());
+  }
+  await notifications.markAllAsRead(P.U_OK);
+  violation('HIDDEN_BADGE', (await notifications.getUnreadCount(P.U_OK))===0, 'badge during weekend');
+  const released=(await list(MON_0800)).filter(n=>[job,upload].includes(n.title) && !n.isRead);
+  violation('IN_APP_RELEASE', released.length===2 && await services(MON_0800).notifications.getUnreadCount(P.U_OK)>=2, JSON.stringify(released.map(n=>n.title)));
+  await q(`UPDATE notifications SET "eventType"='SYSTEM_AUDIT_ALERT' WHERE "userId"=$1 AND title=$2`,[P.U_OK,job]);
+  await q(`UPDATE notifications SET "createdAt"=$3 WHERE "userId"=$1 AND title=$2`,[P.U_OK,upload,new Date(+SAT-86400000)]);
+  violation('HISTORY_SECURITY', (await list(SAT)).filter(n=>[job,upload].includes(n.title)).length===2, 'Friday history and Saturday security');
+  violation('IN_APP_STORED_ONCE', inapp.n === 1, `in-app rows: ${inapp.n}`);
   await q(`DELETE FROM notification_email_outbox WHERE "userId" = $1`, [P.U_OK]);
 });
 

@@ -201,7 +201,8 @@ export class NotificationEmailWorker implements OnModuleInit, OnModuleDestroy {
           }
           const cls: EventClass = (EVENT_CLASSES as readonly string[]).includes(row.eventClass ?? '') ? (row.eventClass as EventClass) : eventClassOf(row.eventType);
           // BD-36 at delivery time: a deferrable email never goes out on a weekend.
-          const until = isWeekendDeferrable(cls) ? weekendDeferralUntil(now) : null;
+          // An old or inconsistent outbox class cannot exempt a business event.
+          const until = isWeekendDeferrable(eventClassOf(row.eventType)) ? weekendDeferralUntil(opts.now ?? this.clock.now()) : null;
           if (until) {
             if (await settle(row.id, `"status" = 'PENDING', "notBefore" = $3, "deferredReason" = 'WEEKEND'`, [until])) out.deferred += 1;
             continue;

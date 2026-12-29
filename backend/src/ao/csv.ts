@@ -1,5 +1,6 @@
 import { TRANSACTION_TYPES } from '../finance/constants';
 import { BadRequestException, ConflictException } from '@nestjs/common';
+import { pilotLayout } from './pilot-layout';
 import { Prisma } from '@prisma/client';
 import { BulkFinancialService } from '../finance/bulk-financial.service';
 import { BulkFinancialConfirmDto, MAX_BULK_FINANCE_EMPLOYEES } from '../finance/dto/bulk-financial.dto';
@@ -67,6 +68,8 @@ export async function csv(tx: Tx, u: Actor, d: Fields, confirm: boolean) {
   await parent(tx, u, 'financial_batches.tenantId', u.tenantId);
   await takeFinanceKeys(tx, u.tenantId, batch.employeeIds, [month]);
   const locks = await tx.$queryRaw<any[]>(
+    pilotLayout(tx) ? Prisma.sql`SELECT id FROM attendance_locked_periods WHERE year=${month.year} AND month=${month.month}
+     AND (("tenantId"=${u.tenantId} AND "employeeId" IS NULL) OR "employeeId" IN (${Prisma.join(batch.employeeIds)})) FOR SHARE` :
     Prisma.sql`SELECT id FROM attendance_period_locks WHERE "releasedAt" IS NULL AND year=${month.year} AND month=${month.month} AND ((scope='TENANT' AND "tenantId"=${u.tenantId}) OR (scope='EMPLOYEE' AND "employeeId" IN (${Prisma.join(batch.employeeIds)}))) FOR SHARE`,
   );
   if (locks.length) throw new ConflictException('Period locked');

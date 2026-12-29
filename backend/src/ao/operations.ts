@@ -1,3 +1,5 @@
+import { archiveState } from './archive';
+import { pilotLayout, terminations, contractKey } from './pilot-layout';
 import { checkDocumentRole } from './options';
 import { dueDocumentReminder } from '../notifications/document-reminder-eligibility';
 import { expiryPolicy } from './options';
@@ -61,7 +63,7 @@ async function documentRow(tx: Tx, u: Actor, id: string, edit = false) {
   const doc = requireOne(
     await tx.$queryRaw<
       any[]
-    >`SELECT id,"entityId","entityType","documentTypeId","archivedAt","notificationsMutedAt","expiryDate",status FROM documents
+    >`SELECT id,"entityId","entityType","documentTypeId","fileUrl","renewedFromId","updatedAt","archivedAt","notificationsMutedAt","expiryDate",status FROM documents
  WHERE id=${id} AND "tenantId"=${u.tenantId} AND "deletedAt" IS NULL FOR SHARE`,
   );
   await person(tx, u, doc.entityType, doc.entityId);
@@ -87,17 +89,7 @@ export async function retention(tx: Tx, u: Actor, d: Fields, write: boolean) {
   const id = str(d.document),
     doc = await documentRow(tx, u, id, write);
   if (write) return savePreference(tx, u, 'HOLD', id, yes(d.active), numberIn(d.revision));
-  const hold = await preference(tx, u, 'HOLD', id);
-  const days =
-    (await preference(tx, u, 'RETENTION', doc.documentTypeId)).value ??
-    (await preference(tx, u, 'RETENTION')).value;
-  return {
-    days,
-    hold: hold.value === true,
-    revision: hold.revision,
-    reviewAt: days && doc.archivedAt ? new Date(+doc.archivedAt + days * 86400000) : null,
-    mayDestroy: false,
-  };
+  return archiveState(tx,u,doc);
 }
 export async function contracts(tx: Tx, u: Actor, employee: string) {
   await person(tx, u, 'EMPLOYEE', employee);
@@ -106,10 +98,10 @@ export async function contracts(tx: Tx, u: Actor, employee: string) {
  (c."endDate" IS NOT NULL AND terminating.document IS NULL AND orig."contractId" IS NULL) AS "needsTermination",
  doc.id AS "contractDocumentId",td.id AS "terminationDocumentId",
  ((coalesce(c."documentId",regular.document) IS NOT NULL AND doc.id IS NULL) OR (coalesce(orig."documentId",terminating.document) IS NOT NULL AND td.id IS NULL)) AS "linkUnavailable"
- FROM employment_contracts c LEFT JOIN ao_contract_files regular ON regular.tenant=c."tenantId" AND regular.contract=c.id AND regular.kind='CONTRACT'
+ FROM employment_contracts c LEFT JOIN ao_contract_files regular ON regular.tenant=c."tenantId" AND regular.contract::text=c.id::text AND regular.kind='CONTRACT'
  LEFT JOIN documents doc ON doc.id=coalesce(c."documentId",regular.document) AND doc.status='VERIFIED' AND doc."archivedAt" IS NULL AND doc."tenantId"=c."tenantId" AND doc."entityType"='EMPLOYEE' AND doc."entityId"=c."employeeId" AND doc."deletedAt" IS NULL AND NOT EXISTS(SELECT 1 FROM document_type_permissions p WHERE p."documentTypeId"=doc."documentTypeId" AND p."roleId"=${u.roleId} AND NOT p."canView")
- LEFT JOIN ao_contract_files terminating ON terminating.tenant=c."tenantId" AND terminating.contract=c.id AND terminating.kind='TERMINATION'
- LEFT JOIN employment_contract_termination_links orig ON orig."contractId"=c.id AND orig."tenantId"=c."tenantId" AND orig."unlinkedAt" IS NULL
+ LEFT JOIN ao_contract_files terminating ON terminating.tenant=c."tenantId" AND terminating.contract::text=c.id::text AND terminating.kind='TERMINATION'
+ LEFT JOIN ${terminations(tx)} orig ON orig."contractId"=c.id AND orig."tenantId"=c."tenantId" AND orig."unlinkedAt" IS NULL
  LEFT JOIN documents td ON td.id=coalesce(orig."documentId",terminating.document) AND td.status='VERIFIED' AND td."archivedAt" IS NULL AND td."tenantId"=c."tenantId" AND td."entityType"='EMPLOYEE' AND td."entityId"=c."employeeId" AND td."deletedAt" IS NULL AND NOT EXISTS(SELECT 1 FROM document_type_permissions p WHERE p."documentTypeId"=td."documentTypeId" AND p."roleId"=${u.roleId} AND NOT p."canView")
  WHERE c."tenantId"=${u.tenantId} AND c."employeeId"=${employee} AND c."deletedAt" IS NULL ORDER BY c.id`;
 }
@@ -128,14 +120,19 @@ export async function linkFile(tx: Tx, u: Actor, d: Fields) {
   if (file.entityType !== 'EMPLOYEE' || file.archivedAt || file.status !== 'VERIFIED')
     throw new ConflictException('Select a verified current document');
   await person(tx, u, 'EMPLOYEE', file.entityId, 'update');
+  if (pilotLayout(tx)) {
+    const [type] = await tx.$queryRaw<{name:string}[]>`SELECT lower(name) AS name FROM document_types WHERE id=${file.documentTypeId} AND "deletedAt" IS NULL AND "isActive" FOR SHARE`;
+    const names = kind === 'CONTRACT' ? ['employment contract','work contract'] : ['contract termination','termination letter'];
+    if (!type || !names.includes(type.name)) throw new ConflictException('Document type does not match contract');
+  }
   const contract = requireOne(
     await tx.$queryRaw<
       any[]
-    >`SELECT id,"documentId","endDate" FROM employment_contracts WHERE id=${id}::uuid AND "employeeId"=${file.entityId} AND "tenantId"=${u.tenantId} AND "deletedAt" IS NULL FOR UPDATE`,
+    >`SELECT id,"documentId","endDate" FROM employment_contracts WHERE id=${contractKey(tx,id)} AND "employeeId"=${file.entityId} AND "tenantId"=${u.tenantId} AND "deletedAt" IS NULL FOR UPDATE`,
   );
   const used = await tx.$queryRaw<
     any[]
-  >`SELECT 1 FROM employment_contract_termination_links WHERE ("documentId"=${doc} OR ("contractId"=${id}::uuid AND ${kind}='TERMINATION')) AND "unlinkedAt" IS NULL`;
+  >`SELECT 1 FROM ${terminations(tx)} WHERE ("documentId"=${doc} OR ("contractId"=${contractKey(tx,id)} AND ${kind}='TERMINATION')) AND "unlinkedAt" IS NULL`;
   const existing = await tx.$queryRaw<
     any[]
   >`SELECT id FROM employment_contracts WHERE "documentId"=${doc} LIMIT 1 FOR SHARE`;
@@ -186,7 +183,7 @@ export async function reopen(tx: Tx, u: Actor, d: Fields) {
     any[]
   >`SELECT p.id,p.status,p."stageId",s."order",s."isActive",s."requiresApproval",s."tenantId",s."workflowId"
  FROM candidate_stage_progress p JOIN workflow_stages s ON s.id=p."stageId" WHERE p."assignmentId"=${assignment} ORDER BY p."enteredAt" DESC,p.id FOR UPDATE OF p FOR SHARE OF s`;
-  if (stages.some((s) => s.tenantId !== u.tenantId || s.workflowId !== a.workflowId))
+  if (stages.some((s) => (s.tenantId !== u.tenantId && !(pilotLayout(tx) && s.tenantId === null)) || s.workflowId !== a.workflowId))
     throw new ConflictException('Ambiguous stage ownership');
   const active = stages.filter((s) => ['ACTIVE', 'IN_PROGRESS'].includes(s.status));
   const now = a.status === 'ACTIVE' ? requireOne(active) : stages[0];

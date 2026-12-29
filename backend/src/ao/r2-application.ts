@@ -121,7 +121,7 @@ export async function prepareR2(
         !/^\/api\/v1\/(?:agencies\/[\w-]+\/manager|applicants\/[\w-]+\/owner|employees\/[\w-]+\/profile-lock|documents\/[\w-]+\/notifications\/mute|auth\/(?:logout|login-v2))$/.test(
           req.path,
         ) &&
-        !/^\/api\/v1\/(company-tools\/[a-z]+|attendance(?:\/[a-zA-Z0-9-]+)*|workflows\/stages\/[a-zA-Z0-9-]+|profile-notes(?:\/[a-zA-Z0-9-]+)?)$/.test(
+        !/^\/api\/v1\/(company-tools\/(?:[a-z]+|purge-archive)|attendance(?:\/[a-zA-Z0-9-]+)*|workflows\/stages\/[a-zA-Z0-9-]+|profile-notes(?:\/[a-zA-Z0-9-]+)?)$/.test(
           req.path,
         )
       ) {

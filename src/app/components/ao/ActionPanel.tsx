@@ -105,6 +105,11 @@ export default function ActionPanel({
       if (action) {
         await post(action, data);
         committed = true;
+        if (action === 'purge-archive') {
+          window.alert('حُذف السجل وأُدرج الملف في قائمة الإزالة المؤجلة.');
+          window.location.replace('/dashboard/documents');
+          return;
+        }
       }
       await load();
       setOpened(true);
@@ -198,7 +203,7 @@ export default function ActionPanel({
             <article>
               <div>
                 <p>
-                  {state.retention.hold ? 'تعليق قانوني ساري' : 'لا يوجد تعليق قانوني'} · الإتلاف غير متاح
+                  {state.retention.hold ? 'تعليق قانوني ساري' : 'لا يوجد تعليق قانوني'} · {state.retention.mayDestroy ? 'مؤهل للحذف النهائي' : 'الإتلاف غير متاح'}
                 </p>
                 <p>
                   مدة الاحتفاظ بالأيام {state.retention.days ?? 'غير محددة'}{' '}
@@ -209,6 +214,17 @@ export default function ActionPanel({
                   {state.expiry.due ? 'تنبيه مستحق' : 'لا تنبيه مستحق'}
                 </p>
               </div>
+              {admin && state.retention.mayDestroy && (
+                <form key={state.retention.version} onSubmit={submit((get) => {
+                  if (get('reason').trim().length < 8) return setMessage('اكتب سبباً من 8 أحرف على الأقل.');
+                  if (window.confirm('حذف سجل هذه الوثيقة نهائياً وإدراج ملفها للإزالة؟ لا يمكن التراجع عن هذا الإجراء.'))
+                    run('purge-archive', {document:id,reason:get('reason'),confirmation:get('confirmation'),version:state.retention.version});
+                })}>
+                  <label>سبب الحذف النهائي<input name="reason" minLength={8} maxLength={300} required /></label>
+                  <label>للتأكيد اكتب DELETE<input autoComplete="off" name="confirmation" dir="ltr" pattern="DELETE" required /></label>
+                  <button type="submit" style={{background:'#a51e29'}}>حذف الوثيقة نهائياً</button>
+                </form>
+              )}
               {admin && (
                 <button
                   type="button"

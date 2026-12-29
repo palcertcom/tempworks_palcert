@@ -12,7 +12,7 @@ import { assertRecycleRecordReachable } from './recycle-tenant-scope';
 import { lockEmployeeForPermanentDelete } from '../employees/employee-history-protection';
 import { assertDestructiveOperationsAllowed } from '../common/destructive-operations-freeze';
 import { foreignKeyViolationOf, referencedRecordsConflict } from '../common/errors/referential-integrity';
-
+import { protectArchive } from '../documents/archive-guard';
 export interface HardDeleteResult {
   success: boolean;
   entityType: string;
@@ -129,11 +129,11 @@ export class HardDeleteService {
       // Delete compliance alerts first (FK to documents)
       deleted.complianceAlerts = (await tx.complianceAlert.deleteMany({ where: { entityId: id } })).count;
 
-      // Delete documents and their alerts
       const docs = await tx.document.findMany({ where: { entityId: id, entityType: 'APPLICANT' }, select: { id: true } });
+      await protectArchive(tx, docs.map(d => d.id));
       if (docs.length) {
         await tx.complianceAlert.deleteMany({ where: { documentId: { in: docs.map(d => d.id) } } });
-        deleted.documents = (await tx.document.deleteMany({ where: { entityId: id, entityType: 'APPLICANT' } })).count;
+        deleted.documents = (await tx.document.deleteMany({ where: { entityId: id, entityType: 'APPLICANT', id: { in: docs.map(d => d.id) } } })).count;
       }
 
       // Delete financial attachments then records
@@ -172,11 +172,11 @@ export class HardDeleteService {
       // Compliance alerts for this entity
       deleted.complianceAlerts = (await tx.complianceAlert.deleteMany({ where: { entityId: id } })).count;
 
-      // Documents and their alerts
       const docs = await tx.document.findMany({ where: { entityId: id, entityType: 'EMPLOYEE' }, select: { id: true } });
+      await protectArchive(tx, docs.map(d => d.id));
       if (docs.length) {
         await tx.complianceAlert.deleteMany({ where: { documentId: { in: docs.map(d => d.id) } } });
-        deleted.documents = (await tx.document.deleteMany({ where: { entityId: id, entityType: 'EMPLOYEE' } })).count;
+        deleted.documents = (await tx.document.deleteMany({ where: { entityId: id, entityType: 'EMPLOYEE', id: { in: docs.map(d => d.id) } } })).count;
       }
 
       // Financial records and attachments
@@ -271,7 +271,7 @@ export class HardDeleteService {
     // delete itself happen under one lock. Storage purge and contract
     // references are still not handled here (SEC-24 remainder, doc 20).
     await this.documentAccess.withLockedDocument(caller, id, 'hard-delete', async (tx) => {
-      // Null out renewedFromId references on other documents
+      await protectArchive(tx, [id]);
       await tx.document.updateMany({ where: { renewedFromId: id }, data: { renewedFromId: null } });
       deleted.complianceAlerts = (await tx.complianceAlert.deleteMany({ where: { documentId: id } })).count;
       deleted.document = (await tx.document.deleteMany({ where: { id, deletedAt: { not: null } } })).count;
@@ -294,11 +294,11 @@ export class HardDeleteService {
 
     const deleted: Record<string, number> = {};
     await this.legacyPrisma.$transaction(async tx => { // @tenant-reviewed: phase211-pilot-scope (ownership pre-checked)
-      // Delete soft-deleted documents of this type
       const docs = await tx.document.findMany({ where: { documentTypeId: id }, select: { id: true } });
+      await protectArchive(tx, docs.map(d => d.id));
       if (docs.length) {
         await tx.complianceAlert.deleteMany({ where: { documentId: { in: docs.map(d => d.id) } } });
-        deleted.documents = (await tx.document.deleteMany({ where: { documentTypeId: id } })).count;
+        deleted.documents = (await tx.document.deleteMany({ where: { documentTypeId: id, id: { in: docs.map(d => d.id) } } })).count;
       }
       deleted.typePermissions = (await tx.documentTypePermission.deleteMany({ where: { documentTypeId: id } })).count;
       deleted.documentType = (await tx.documentType.delete({ where: { id } })).id ? 1 : 0;

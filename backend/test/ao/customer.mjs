@@ -4,7 +4,7 @@ const require = createRequire(import.meta.url);
 const { attribution } = require('../../dist/src/ao/attribution');
 const { nextOccurrence } = require('../../dist/src/ao/scheduling');
 
-export async function customer(c, http, ids, note) {
+export async function customer(c, http, ids, note, rollbackArchive) {
   const evidence = {};
   let req;
   function test(key) {
@@ -66,6 +66,50 @@ export async function customer(c, http, ids, note) {
   assert.equal(retention.hold, true);
   assert.equal(retention.mayDestroy, false);
   await req('destroy', { document: 'attach' }, 404);
+  const old = 'synthetic-archive';
+  const key = 'documents/EMPLOYEE/' + ids.A + '/term/synthetic.pdf';
+  await c.query(`INSERT INTO documents(id,name,"documentTypeId","entityType","entityId","fileUrl","mimeType","fileSize","uploadedById","updatedAt","tenantId","archivedAt")
+ VALUES ($1,'T','term','EMPLOYEE',$2,$3,'application/pdf',1,'alice',now(),'A',now()-interval '30 days')`,[old,ids.A,'/uploads/'+key]);
+  const archiveCheck = () => req('retention',{document:old});
+  assert.equal((await archiveCheck()).mayDestroy,false);
+  await c.query(`UPDATE documents SET "archivedAt"=now()-interval '400 days' WHERE id=$1`,[old]);
+  const destroy={document:old,reason:'Fixture retention elapsed',confirmation:'DELETE',version:'expired'};
+  await req('purge-archive',destroy,403,'alice');
+  await req('purge-archive',destroy,403,'other');
+  assert.equal((await archiveCheck()).mayDestroy,false);
+  for (const p of ['documents:delete','recycle-bin:delete']) {
+    await c.query('INSERT INTO permissions(id,name,module,action) VALUES($1,$1,$2,$3) ON CONFLICT (name) DO NOTHING',[p,...p.split(':')]);
+    await c.query(`INSERT INTO role_permissions("roleId","permissionId") SELECT 'System Admin',id FROM permissions WHERE name=$1`,[p]);
+  }
+  const eligible=await archiveCheck();
+  assert.equal(eligible.mayDestroy,true);
+  destroy.version=eligible.version;
+  await req('purge-archive',{...destroy,confirmation:'yes'},400);
+  await req('purge-archive',{...destroy,reason:'x'},400);
+  await req('purge-archive',{...destroy,document:'bad'},404);
+  await req('hold',{document:old,active:true,revision:0});
+  await req('purge-archive',destroy,409);
+  await req('hold',{document:old,active:false,revision:1});
+  await req('purge-archive',destroy,409);
+  destroy.version=(await archiveCheck()).version;
+  await c.query(`UPDATE documents SET "renewedFromId"=$1 WHERE id='attach'`,[old]);
+  await req('purge-archive',destroy,409);
+  await c.query(`UPDATE documents SET "renewedFromId"=NULL WHERE id='attach'`);
+  const queue=async()=> (await c.query('SELECT 1 FROM storage_purge_queue WHERE "objectKey"=$1',[key])).rowCount;
+  const audits=async()=> (await c.query(`SELECT actor,subject FROM ao_events WHERE operation='ARCHIVE_PURGE' AND tenant='A'`)).rows;
+  await rollbackArchive(destroy);
+  evidence['TW-008'].push(['purge-archive rollback after delete', 'rolled back', 'admin']);
+  assert.equal((await c.query('SELECT 1 FROM documents WHERE id=$1',[old])).rowCount,1);
+  assert.equal(await queue(),0);
+  assert.equal((await audits()).length,0);
+  assert.deepEqual(await req('purge-archive',destroy),{deleted:true,storage:'QUEUED'});
+  await req('purge-archive',destroy,404);
+  assert.equal(await queue(),1);
+  const auditRows=await audits();
+  assert.equal(auditRows.length,1);
+  assert.equal(auditRows[0].actor,'admin');
+  assert.equal(JSON.parse(auditRows[0].subject).reason,destroy.reason);
+  assert.equal((await c.query('SELECT 1 FROM documents WHERE id=$1',[old])).rowCount,0);
   test('TW-013');
   const job = { kind: 'JOB', code: 'TECH', label: 'Technical', revision: 0, active: true };
   await req('configure', job, 403, 'alice');
@@ -163,7 +207,9 @@ export async function customer(c, http, ids, note) {
   await req('configure', { kind: 'CALENDAR', value: { ...cal, zone: 'Wrong/Nowhere' }, revision: 0 }, 400);
   await configure('CALENDAR', cal);
   assert.equal((await req('policy', policy)).sendAt, '2026-12-22T07:00:00.000Z');
-  for (const channel of ['SECURITY', 'IN_APP', 'URGENT'])
+  for (const channel of ['IN_APP', 'URGENT','DIGEST'])
+    assert.equal((await req('policy', { ...policy, channel })).sendAt, '2026-12-22T07:00:00.000Z');
+  for (const channel of ['SECURITY'])
     assert.equal((await req('policy', { ...policy, channel })).sendAt, '2026-12-19T11:00:00.000Z');
   test('TW-022');
   assert.equal((await req('policy', policy)).source, 'SYSTEM');

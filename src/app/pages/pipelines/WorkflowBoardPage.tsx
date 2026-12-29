@@ -474,6 +474,8 @@ export function WorkflowBoardPage() {
   const columns: any[] = board?.columns ?? [];
   const totalStages    = columns.length;
   const totalActive    = stats?.totalActive ?? 0;
+  const boardCandidates = columns.reduce((sum: number, col: any) => sum + (col.candidates?.length ?? 0), 0);
+  const boardPeople = columns.reduce((sum: number, col: any) => sum + (col.count ?? 0), 0);
   const totalCompleted = stats?.totalCompleted ?? 0;
 
   return (
@@ -507,6 +509,9 @@ export function WorkflowBoardPage() {
             <span className="flex items-center gap-1.5">
               <BarChart2 className="w-4 h-4" />
               <strong className="text-foreground">{totalActive}</strong> {t('pipelines.board.active')}
+              {boardPeople === totalActive && boardPeople > boardCandidates && (
+                <span className="text-xs ms-1">{t('pipelines.board.breakdown', {candidates: boardCandidates, employees: boardPeople - boardCandidates})}</span>
+              )}
             </span>
             <span className="flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4" />

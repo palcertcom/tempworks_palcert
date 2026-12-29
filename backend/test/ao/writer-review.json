@@ -1156,7 +1156,7 @@
     "member": "hardDeleteApplicant",
     "table": "documents",
     "op": "deleteMany",
-    "digest": "192a53c6312fa5409ffa4fbb59db3b0a19776ad600b5074bb3e646403048b434",
+    "digest": "f5cf9652de7f661064444315785b121665dd0a9a511d1a7b01284f4318674d72",
     "policy": "retain-history"
   },
   {
@@ -1164,7 +1164,7 @@
     "member": "hardDeleteApplicant",
     "table": "applicants",
     "op": "delete",
-    "digest": "192a53c6312fa5409ffa4fbb59db3b0a19776ad600b5074bb3e646403048b434",
+    "digest": "f5cf9652de7f661064444315785b121665dd0a9a511d1a7b01284f4318674d72",
     "policy": "retain-history"
   },
   {
@@ -1172,7 +1172,7 @@
     "member": "hardDeleteEmployee",
     "table": "documents",
     "op": "deleteMany",
-    "digest": "99196f733369fa6eb954d1f45bf09a7741dbfd8725989ba858e610eaef3071b1",
+    "digest": "bf54088d3b5291a71fac4701d293b0e833997cec75f7d1a9eb02a2117e8fcc0f",
     "policy": "retain-history"
   },
   {
@@ -1180,7 +1180,7 @@
     "member": "hardDeleteEmployee",
     "table": "employees",
     "op": "delete",
-    "digest": "99196f733369fa6eb954d1f45bf09a7741dbfd8725989ba858e610eaef3071b1",
+    "digest": "bf54088d3b5291a71fac4701d293b0e833997cec75f7d1a9eb02a2117e8fcc0f",
     "policy": "retain-history"
   },
   {
@@ -1212,7 +1212,7 @@
     "member": "hardDeleteDocument",
     "table": "documents",
     "op": "updateMany",
-    "digest": "65eef237a3c27fb615a7adba3465b144dcfc7b458348a1dfc5a3c751142df3cd",
+    "digest": "7d08b18f635d135dec1b055dd79eb49f4806a7c8b7746d414282dd51bbd82058",
     "policy": "retain-history"
   },
   {
@@ -1220,7 +1220,7 @@
     "member": "hardDeleteDocument",
     "table": "documents",
     "op": "deleteMany",
-    "digest": "65eef237a3c27fb615a7adba3465b144dcfc7b458348a1dfc5a3c751142df3cd",
+    "digest": "7d08b18f635d135dec1b055dd79eb49f4806a7c8b7746d414282dd51bbd82058",
     "policy": "retain-history"
   },
   {
@@ -1228,7 +1228,7 @@
     "member": "hardDeleteDocumentType",
     "table": "documents",
     "op": "deleteMany",
-    "digest": "8a2c2f431b06ce1e0d795677f42c9a2f62a77381744b9c4f9dc4ffb3b91b5856",
+    "digest": "9122d2fda3a9cc2b8d5b5c55c51fbf4173e4693870a9cb4f99f40a1dbe0a42c5",
     "policy": "retain-history"
   },
   {
@@ -1236,7 +1236,7 @@
     "member": "hardDeleteDocumentType",
     "table": "document_types",
     "op": "delete",
-    "digest": "8a2c2f431b06ce1e0d795677f42c9a2f62a77381744b9c4f9dc4ffb3b91b5856",
+    "digest": "9122d2fda3a9cc2b8d5b5c55c51fbf4173e4693870a9cb4f99f40a1dbe0a42c5",
     "policy": "retain-history"
   },
   {

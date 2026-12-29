@@ -90,6 +90,14 @@ export function ContractsTimeline({ employeeId, canWrite }: { employeeId: string
   // document under a non-contract type; 'auto' lets the server pick the
   // configured termination type.
   const [endTypes, setEndTypes] = useState<Array<{ id: string; name: string }>>([]);
+  useEffect(() => {
+    if (!rows.some(c => c.document?.documentTypeId)) return;
+    let current = true;
+    settingsApi.getDocumentTypes().then(types => {
+      if (current) setEndTypes((types ?? []).filter((r:any) => r.isActive !== false));
+    }).catch(() => { if (current) setEndTypes([]); });
+    return () => { current = false; };
+  }, [rows]);
   const [endTypeId, setEndTypeId] = useState<string>('auto');
 
   const load = () => {
@@ -224,6 +232,8 @@ export function ContractsTimeline({ employeeId, canWrite }: { employeeId: string
         )}
       </CardHeader>
       <CardContent>
+        {!loading && rows.filter(row => row.status === 'ACTIVE').length > 1 &&
+          <p role="status" className="text-sm text-amber-800 mb-3">{t('employees.contracts.checkOverlap',{ defaultValue:'Multiple active contracts. Review the dates before adding another contract.' })}</p>}
         {loading ? (
           <div className="space-y-2">
             {Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-16 rounded-lg bg-muted/40 animate-pulse" />)}
@@ -286,6 +296,8 @@ export function ContractsTimeline({ employeeId, canWrite }: { employeeId: string
                                 >
                                   <Link2 className="w-3 h-3" />
                                   {c.document.name}
+                                  {endTypes.find(type => type.id === c.document?.documentTypeId)?.name.toLowerCase() === 'passport' &&
+                                    <span className="ms-1 text-amber-800">{t('employees.contracts.wrongType',{ defaultValue:'Passport linked as contract. Review this attachment.' })}</span>}
                                 </Link>
                               </div>
                             )}

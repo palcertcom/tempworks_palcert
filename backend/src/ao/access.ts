@@ -1,5 +1,5 @@
 import { inAuthorizedWrite } from './fence';
-import { ConflictException, ForbiddenException, NotFoundException, Injectable } from '@nestjs/common';
+import { ConflictException, ForbiddenException, NotFoundException, Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { revalidateActorInTx, RevalidationCaller } from '../auth/actor-revalidation';
@@ -65,7 +65,7 @@ export async function owner(tx: Tx, type: string, id: string, tenant: string) {
 export class AoAccess {
   constructor(
     private readonly db: PrismaService,
-    readonly lease: AoAdmission,
+    @Inject(AoAdmission) readonly lease: Pick<AoAdmission, "kind" | "guard">,
   ) {}
   run<T>(
     user: Actor,

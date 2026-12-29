@@ -1,3 +1,5 @@
+import { visibleAlarm } from '../notifications/delivery-policy';
+import { pilotLayout } from './pilot-layout';
 import { checkDocumentRole } from './options';
 import {
   BadRequestException,
@@ -46,6 +48,13 @@ export async function enqueue(
   return { id, due };
 }
 async function visibleNote(tx: Tx, u: Actor, id: string) {
+  if (pilotLayout(tx)) {
+    const note = requireOne(await tx.$queryRaw<any[]>`SELECT "ownerType"::text AS kind, "ownerId" AS owner FROM profile_notes
+      WHERE id=${id} AND "tenantId"=${u.tenantId} AND "deletedAt" IS NULL AND coalesce("sourceType",'PROFILE')='PROFILE'
+      AND ("isPrivate"=false OR "createdById"=${u.id}) FOR SHARE`);
+    await person(tx,u,note.kind==='CANDIDATE'?'APPLICANT':note.kind,note.owner);
+    return;
+  }
   const row = requireOne(
     await tx.$queryRaw<any[]>`SELECT "ownerType"::text AS kind,"ownerId" AS owner FROM profile_notes
  WHERE id=${id} AND "tenantId"=${u.tenantId} AND "deletedAt" IS NULL AND coalesce("sourceType",'PROFILE')='PROFILE'
@@ -121,7 +130,7 @@ export async function inbox(tx: Tx, u: Actor) {
   for (const row of rows) {
     try {
       await eligible(tx, u, row);
-      items.push({ ...row, due: +row.due_at <= Date.now() });
+      items.push({ ...row, due: visibleAlarm(row.due_at, new Date()) });
     } catch (e) {
       if (!(e instanceof ForbiddenException || e instanceof NotFoundException)) throw e;
     }
@@ -141,7 +150,7 @@ export async function handleReminder(tx: Tx, u: Actor, d: Fields) {
   let next: Date | null = null;
   if (action === 'DONE') {
     await eligible(tx, u, r);
-    if (+r.due_at > Date.now()) throw new ConflictException('Not due');
+    if (!visibleAlarm(r.due_at, new Date())) throw new ConflictException('Not due');
     next = nextOccurrence(r.due_at, r.interval_days, r.monthly, r.anchor_day, zone);
     if (next && r.ends_at && next > r.ends_at) next = null;
   }

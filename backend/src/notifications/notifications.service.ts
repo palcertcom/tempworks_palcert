@@ -23,7 +23,7 @@ import { platformRecipientIds, resolveSubject, tenantAudience } from './notifica
 import { resolveEffectivePermissions } from '../auth/tenant-authority';
 import {
   type Clock, systemClock, bratislavaDate, calendarDaysUntil, dueInterval, effectiveReminderDays,
-  parseStoredReminderDays, GLOBAL_REMINDER_DAYS_KEY, MAX_REMINDER_DAY, eventClassOf, emailNotBefore,
+  parseStoredReminderDays, GLOBAL_REMINDER_DAYS_KEY, MAX_REMINDER_DAY, eventClassOf, emailNotBefore, visibleInApp,
 } from './delivery-policy';
 import { zonedDayStart } from '../documents/document-expiry';
 import { documentReminderSubject, dueDocumentReminder, lifecycleOf } from './document-reminder-eligibility';
@@ -241,6 +241,7 @@ export class NotificationsService {
       ...tenantScope,
       ...entityFilter,
     };
+    where.AND = [...(where.AND ?? []), visibleInApp(this.clock.now())];
     if (superTenantPredicate) where.AND = [...(where.AND ?? []), superTenantPredicate];
 
     // Spec §4.11.4 — server-side filters / search. All optional;
@@ -392,7 +393,7 @@ export class NotificationsService {
       where: {
         userId, isRead: false, deletedAt: null, ...t,
         ...tenantScope,
-        ...entityFilter,
+        AND: [entityFilter, visibleInApp(this.clock.now())],
       },
     });
   }
@@ -470,7 +471,7 @@ export class NotificationsService {
     // read state. A foreign, deleted or unknown id is the same 404 (no
     // existence oracle). The tenant spread still applies with the pilot on.
     const existing = await this.prisma.notification.findFirst({ // @tenant-reviewed: phase210-pilot-scope
-      where: { id: notificationId, userId, deletedAt: null, ...this.scope().tenantWhere() },
+      where: { id: notificationId, userId, deletedAt: null, ...this.scope().tenantWhere(), AND: [visibleInApp(this.clock.now())] },
       select: { id: true },
     });
     if (!existing) throw new NotFoundException('Notification not found');
@@ -484,7 +485,7 @@ export class NotificationsService {
   async markAllAsRead(userId: string) {
     const t = this.scope().tenantWhere();
     return this.prisma.notification.updateMany({ // @tenant-reviewed: phase210-pilot-scope
-      where: { userId, isRead: false, deletedAt: null, ...t },
+      where: { userId, isRead: false, deletedAt: null, ...t, AND: [visibleInApp(this.clock.now())] },
       data: { isRead: true, readAt: new Date() },
     });
   }
@@ -494,7 +495,7 @@ export class NotificationsService {
     const t = this.scope().tenantWhere();
     // Phase 1.3 (SEC-29): recipient-only, like markAsRead / softDelete.
     const existing = await this.prisma.notification.findFirst({ // @tenant-reviewed: phase210-pilot-scope
-      where: { id: notificationId, userId, deletedAt: null, ...t },
+      where: { id: notificationId, userId, deletedAt: null, ...t, AND: [visibleInApp(this.clock.now())] },
     });
     if (!existing) throw new NotFoundException('Notification not found');
     return this.prisma.notification.update({ // @tenant-reviewed: phase210-pilot-scope
@@ -514,7 +515,7 @@ export class NotificationsService {
     // Ownership gate so user A can't dismiss user B's notification by
     // guessing an id. Tenant scope is applied by the spread.
     const existing = await this.prisma.notification.findFirst({ // @tenant-reviewed: phase210-pilot-scope
-      where: { id: notificationId, userId, deletedAt: null, ...t },
+      where: { id: notificationId, userId, deletedAt: null, ...t, AND: [visibleInApp(this.clock.now())] },
     });
     if (!existing) throw new NotFoundException('Notification not found');
     await this.prisma.notification.update({ // @tenant-reviewed: phase210-pilot-scope
@@ -532,7 +533,7 @@ export class NotificationsService {
     if (!notificationIds?.length) return { updated: 0 };
     const t = this.scope().tenantWhere();
     const res = await this.prisma.notification.updateMany({ // @tenant-reviewed: phase210-pilot-scope
-      where: { id: { in: notificationIds }, userId, isRead: false, deletedAt: null, ...t },
+      where: { id: { in: notificationIds }, userId, isRead: false, deletedAt: null, ...t, AND: [visibleInApp(this.clock.now())] },
       data: { isRead: true, readAt: new Date() },
     });
     return { updated: res.count };
@@ -547,7 +548,7 @@ export class NotificationsService {
     if (!notificationIds?.length) return { updated: 0 };
     const t = this.scope().tenantWhere();
     const res = await this.prisma.notification.updateMany({ // @tenant-reviewed: phase210-pilot-scope
-      where: { id: { in: notificationIds }, userId, isRead: true, deletedAt: null, ...t },
+      where: { id: { in: notificationIds }, userId, isRead: true, deletedAt: null, ...t, AND: [visibleInApp(this.clock.now())] },
       data: { isRead: false, readAt: null },
     });
     return { updated: res.count };
@@ -560,7 +561,7 @@ export class NotificationsService {
     if (!notificationIds?.length) return { deleted: 0 };
     const t = this.scope().tenantWhere();
     const res = await this.prisma.notification.updateMany({ // @tenant-reviewed: phase210-pilot-scope
-      where: { id: { in: notificationIds }, userId, deletedAt: null, ...t },
+      where: { id: { in: notificationIds }, userId, deletedAt: null, ...t, AND: [visibleInApp(this.clock.now())] },
       data: { deletedAt: new Date() },
     });
     return { deleted: res.count };
@@ -924,7 +925,7 @@ export class NotificationsService {
       // a critical notification because of a registry mismatch.
     }
     // Phase 5 (BD-36): the event class decides whether a weekend email is
-    // deferred to Monday 08:00 Europe/Bratislava (the in-app row is not).
+    // deferred to Monday 08:00 Europe/Bratislava (weekend in-app rows follow the same release time).
     const eventClass = eventClassOf(event);
     const notBefore = emailNotBefore(eventClass, this.clock.now());
     const documentId = typeof i18n?.params?.documentId === 'string' ? (i18n.params.documentId as string) : null;

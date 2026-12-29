@@ -1,3 +1,4 @@
+import { notificationWindow } from './notification-window';
 import { fenced } from './fence';
 
 import {
@@ -113,7 +114,7 @@ class RecoveryRoutes {
       false,
       null,
       (tx) => tx.$queryRaw`SELECT id,title,message,type::text,"isRead","createdAt" FROM notifications
-  WHERE "tenantId"=${u.tenantId} AND "userId"=${u.id} AND "deletedAt" IS NULL ORDER BY "createdAt" DESC,id DESC LIMIT 20`,
+  WHERE "tenantId"=${u.tenantId} AND "userId"=${u.id} AND "deletedAt" IS NULL ${notificationWindow(new Date()).bell} ORDER BY "createdAt" DESC,id DESC LIMIT 20`,
     );
   }
   @Get('employees/:employeeId/contracts')
