@@ -1,8 +1,15 @@
+import { saveEmployee } from './employee-write';
+import { CreateEmployeeDto } from '../employees/dto/create-employee.dto';
+import { UpdateEmployeeDto } from '../employees/dto/update-employee.dto';
 import { Public } from '../common/decorators/public.decorator';
 import { ModuleRef } from '@nestjs/core';
 import { LoginV2Dto } from '../auth/dto/login-v2.dto';
 import { ForbiddenException, UnauthorizedException, Header } from '@nestjs/common';
-import { loginUnderLocks } from './write-session';
+import { LoginDto } from '../auth/dto/login.dto';
+import { RefreshTokenDto } from '../auth/dto/refresh-token.dto';
+import { TwoFactorVerifyDto, TwoFactorResendDto } from '../auth/dto/session.dto';
+import { ServiceUnavailableException } from '@nestjs/common';
+import { loginUnderLocks, type SessionCommand } from './write-session';
 // The lab admits specific operations, never a writable general-purpose client.
 import {
   Body,
@@ -255,10 +262,20 @@ export class R2Writes {
       };
     });
   }
-  async login(dto: LoginV2Dto, modules: ModuleRef) {
+  employee(u: Actor, dto: Partial<CreateEmployeeDto>, id?: string) {
+    return this.transaction((tx) => saveEmployee(tx, u, dto, id));
+  }
+  async login(dto: SessionCommand, modules: ModuleRef) {
     const outcome = await this.transaction((tx) => loginUnderLocks(tx, dto, modules));
     if (!outcome) throw new UnauthorizedException('Invalid credentials');
-    return outcome;
+    // No outbound effect before commit or on a transaction retry.
+    if (outcome.deliver)
+      try {
+        await outcome.deliver();
+      } catch {
+        throw new ServiceUnavailableException('AO_SECOND_FACTOR_DELIVERY');
+      }
+    return outcome.result;
   }
   logout(u: Actor) {
     return this.transaction(async (tx) => {
@@ -289,7 +306,47 @@ export class R2WriteRoutes {
   @Header('Cache-Control', 'no-store')
   @HttpCode(200)
   login(@Body() dto: LoginV2Dto) {
-    return this.writes.login(dto, this.modules);
+    return this.writes.login({ kind: 'company', dto }, this.modules);
+  }
+  @Public()
+  @Post('auth/login')
+  @Header('Cache-Control', 'no-store')
+  @HttpCode(200)
+  legacy(@Body() dto: LoginDto) {
+    return this.writes.login({ kind: 'legacy', dto }, this.modules);
+  }
+  @Public()
+  @Post('auth/refresh')
+  @Header('Cache-Control', 'no-store')
+  @HttpCode(200)
+  refresh(@Body() dto: RefreshTokenDto) {
+    return this.writes.login({ kind: 'refresh', refreshToken: dto.refreshToken }, this.modules);
+  }
+  @Public()
+  @Post('auth/2fa/verify')
+  @Header('Cache-Control', 'no-store')
+  @HttpCode(200)
+  verify(@Body() dto: TwoFactorVerifyDto) {
+    return this.writes.login({ kind: 'verify', challengeId: dto.challengeId, code: dto.code }, this.modules);
+  }
+  @Public()
+  @Post('auth/2fa/resend')
+  @Header('Cache-Control', 'no-store')
+  @HttpCode(200)
+  resend(@Body() dto: TwoFactorResendDto) {
+    return this.writes.login({ kind: 'resend', challengeId: dto.challengeId }, this.modules);
+  }
+  @Post('employees')
+  @Roles('System Admin', 'HR Manager')
+  @RequirePermission('employees:create')
+  createEmployee(@CurrentUser() u: Actor, @Body() dto: CreateEmployeeDto) {
+    return this.writes.employee(u, dto);
+  }
+  @Patch('employees/:id')
+  @Roles('System Admin', 'HR Manager')
+  @RequirePermission('employees:update')
+  patchEmployee(@CurrentUser() u: Actor, @Param('id') id: string, @Body() dto: UpdateEmployeeDto) {
+    return this.writes.employee(u, dto, str(id));
   }
   @Patch('agencies/:id/manager')
   @Roles('System Admin')

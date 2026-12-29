@@ -87,7 +87,11 @@ export async function runR2(
       await call('/company-tools/catalog', 'admin', 200, { data: {} });
       const pref = { data: { kind: 'JOB', code: 'LAB', label: 'Lab test', active: true, revision: 0 } };
       await call('/company-tools/configure', 'admin', 503, pref);
-      await call('/employees', 'admin', 503, {});
+      await call('/employees', 'admin', 400, {});
+      await call('/employees', 'admin', 503, {
+        firstName: 'No', lastName: 'Writes', email: 'closed@example.invalid', phone: '+12025550123',
+        nationality: 'XX', dateOfBirth: '1991-01-01', addressLine1: 'Lab', city: 'Lab', country: 'XX', postalCode: '000',
+      });
       assert.deepEqual(await capture(), before);
       await writes('one', true);
       await call('/company-tools/configure', 'reader', 403, pref);

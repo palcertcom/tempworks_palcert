@@ -11,11 +11,16 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 type NamedWrite =
   | 'storage_purge_queue'
   | 'purge-document'
+  | 'create-employee'
+  | 'employee_stages'
+  | 'employee_agency_access'
   | 'employees'
   | 'agencies'
   | 'applicants'
   | 'documents'
   | 'notification_email_outbox'
+  | 'two_factor_challenges'
+  | 'issue-challenge'
   | 'users'
   | 'audit_logs';
 const ticket = new AsyncLocalStorage<{ table: NamedWrite; used: boolean }>();
@@ -29,10 +34,17 @@ class AuthorizedCommands extends Set<string> {
     if (
       permit.used ||
       command !==
-        (permit.table === 'purge-document'
-          ? 'DELETE FROM documents'
-          : (['storage_purge_queue', 'audit_logs'].includes(permit.table) ? 'INSERT INTO ' : 'UPDATE ') +
-            permit.table)
+        (permit.table === 'create-employee'
+          ? 'INSERT INTO employees'
+          : permit.table === 'issue-challenge'
+            ? 'INSERT INTO two_factor_challenges'
+            : permit.table === 'purge-document'
+              ? 'DELETE FROM documents'
+              : (['storage_purge_queue', 'audit_logs', 'employee_stages', 'employee_agency_access'].includes(
+                  permit.table,
+                )
+                  ? 'INSERT INTO '
+                  : 'UPDATE ') + permit.table)
     )
       return false;
     permit.used = true;
