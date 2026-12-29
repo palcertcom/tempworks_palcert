@@ -1,3 +1,4 @@
+import { inboxLocale } from './inbox-locale.mjs';
 import { toolsLocale } from './tools-locale.mjs';
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
@@ -94,7 +95,7 @@ export async function customerBrowser(origin, tokens, path, ids) {
     await click('التذكيرات');
     await check('موعد ·');
     assert.deepEqual(errors, []);
-    return { checks, version: browser.version(), locales: await toolsLocale(browser) };
+    return { checks, version: browser.version(), locales: await toolsLocale(browser), inbox: await inboxLocale(browser) };
   } finally {
     await browser.close();
   }
