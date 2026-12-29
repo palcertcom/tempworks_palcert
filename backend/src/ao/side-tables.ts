@@ -1,4 +1,4 @@
-import { notificationWindow } from './notification-window';
+import { readInbox, InboxQuery } from './inbox-query';
 import { checkDocumentRole } from './options';
 import { preference } from './options';
 import { nextWindow } from './scheduling';
@@ -105,21 +105,14 @@ export class AoSideTables {
           ${JSON.stringify([u.tenantId, u.id, id, event, key])},now()) ON CONFLICT ("dedupeKey") DO NOTHING`;
     });
   }
-  async notifications(u: Actor, skip: number, take: number, now = new Date()) {
-    if (!Number.isSafeInteger(skip) || skip < 0 || !Number.isSafeInteger(take) || take < 1 || take > 100)
-      throw new BadRequestException();
-    return this.access.run(u, false, null, async (tx) => {
-      const window = notificationWindow(now);
-      const vehicles =
-        this.access.lease.kind === 'NEW' && (await resolveEffectivePermissions(tx, u)).has('vehicles:read')
-          ? Prisma.sql`
-     UNION ALL SELECT v.id,v.title,v.message,v."eventCode",v."readAt" IS NOT NULL,v."createdAt" AT TIME ZONE 'UTC'
-     FROM vehicle_notifications v WHERE v."tenantId"=${u.tenantId} AND v."recipientUserId"=${u.id} ${window.vehicle}`
-          : Prisma.empty;
-      return tx.$queryRaw(Prisma.sql`SELECT id,title,message,type::text,"isRead","createdAt" FROM notifications
-     WHERE "tenantId"=${u.tenantId} AND "userId"=${u.id} AND "deletedAt" IS NULL
-     ${window.bell} ${vehicles} ORDER BY "createdAt" DESC,id DESC LIMIT ${take} OFFSET ${skip}`);
-    });
+  notifications(u: Actor, skip: number, take: number, now = new Date()) {
+    return readInbox(this.access, u, { skip: String(skip), take: String(take) }, undefined, false, now);
+  }
+  inbox(u: Actor, query: InboxQuery, language?: string) {
+    return readInbox(this.access, u, query, language);
+  }
+  unreadCount(u: Actor) {
+    return readInbox(this.access, u, { isRead: 'false' }, undefined, true);
   }
   // Scheduled reminder only. Neither transport nor cron is registered in the lab.
   async defer(u: Actor, now: Date) {
