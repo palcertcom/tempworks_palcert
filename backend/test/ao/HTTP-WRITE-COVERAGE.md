@@ -22,7 +22,7 @@
 | `document-procurements` | 1 | 1 | 0 |
 | `documents` | 13 | 13 | 0 |
 | `employees/:employeeId/work-history` | 5 | 5 | 0 |
-| `employees` | 9 | 3 | 6 |
+| `employees` | 9 | 9 | 0 |
 | `finance` | 10 | 10 | 0 |
 | `job-ads` | 3 | 3 | 0 |
 | `logs` | 2 | 0 | 2 |
@@ -40,7 +40,7 @@
 | `users` | 15 | 3 | 12 |
 | `vehicles` | 19 | 19 | 0 |
 | `workflow` | 6 | 0 | 6 |
-| **المجموع** | **267** | **141** | **126** |
+| **المجموع** | **267** | **147** | **120** |
 
 ## التفاصيل
 
@@ -147,15 +147,15 @@
 | `DELETE /employees/:employeeId/work-history/:entryId` | [`EmployeeWorkHistoryController.remove`](../../src/employee-work-history/employee-work-history.controller.ts#L58) | [`HistoryRoutes.remove`](../../src/ao/history-routes.ts#L185) |
 | `POST /employees/:employeeId/work-history/:entryId/attachments` | [`EmployeeWorkHistoryController.addAttachment`](../../src/employee-work-history/employee-work-history.controller.ts#L71) | [`HistoryRoutes.addFile`](../../src/ao/history-routes.ts#L191) |
 | `DELETE /employees/:employeeId/work-history/:entryId/attachments/:attachmentId` | [`EmployeeWorkHistoryController.removeAttachment`](../../src/employee-work-history/employee-work-history.controller.ts#L106) | [`HistoryRoutes.removeFile`](../../src/ao/history-routes.ts#L218) |
-| `POST /employees/:id/agency-access` | [`EmployeesController.grantAgencyAccess`](../../src/employees/employees.controller.ts#L147) | للمراجعة |
-| `PATCH /employees/:id/agency-access/:agencyId` | [`EmployeesController.updateAgencyAccess`](../../src/employees/employees.controller.ts#L164) | للمراجعة |
-| `DELETE /employees/:id/agency-access/:agencyId` | [`EmployeesController.revokeAgencyAccess`](../../src/employees/employees.controller.ts#L177) | للمراجعة |
+| `POST /employees/:id/agency-access` | [`EmployeesController.grantAgencyAccess`](../../src/employees/employees.controller.ts#L147) | [`StaffRoutes.grant`](../../src/ao/staff-routes.ts#L127) |
+| `PATCH /employees/:id/agency-access/:agencyId` | [`EmployeesController.updateAgencyAccess`](../../src/employees/employees.controller.ts#L164) | [`StaffRoutes.edit`](../../src/ao/staff-routes.ts#L132) |
+| `DELETE /employees/:id/agency-access/:agencyId` | [`EmployeesController.revokeAgencyAccess`](../../src/employees/employees.controller.ts#L177) | [`StaffRoutes.revoke`](../../src/ao/staff-routes.ts#L137) |
 | `POST /employees` | [`EmployeesController.create`](../../src/employees/employees.controller.ts#L236) | [`R2WriteRoutes.createEmployee`](../../src/ao/write-routes.ts#L486) |
 | `PATCH /employees/:id` | [`EmployeesController.update`](../../src/employees/employees.controller.ts#L251) | [`R2WriteRoutes.patchEmployee`](../../src/ao/write-routes.ts#L492) |
-| `PATCH /employees/:id/photo` | [`EmployeesController.uploadPhoto`](../../src/employees/employees.controller.ts#L263) | للمراجعة |
-| `PATCH /employees/:id/status` | [`EmployeesController.updateStatus`](../../src/employees/employees.controller.ts#L277) | للمراجعة |
+| `PATCH /employees/:id/photo` | [`EmployeesController.uploadPhoto`](../../src/employees/employees.controller.ts#L263) | [`StaffRoutes.photo`](../../src/ao/staff-routes.ts#L155) |
+| `PATCH /employees/:id/status` | [`EmployeesController.updateStatus`](../../src/employees/employees.controller.ts#L277) | [`StaffRoutes.status`](../../src/ao/staff-routes.ts#L142) |
 | `PATCH /employees/:id/profile-lock` | [`EmployeesController.setProfileLock`](../../src/employees/employees.controller.ts#L287) | [`R2WriteRoutes.profile`](../../src/ao/write-routes.ts#L512) |
-| `DELETE /employees/:id` | [`EmployeesController.remove`](../../src/employees/employees.controller.ts#L304) | للمراجعة |
+| `DELETE /employees/:id` | [`EmployeesController.remove`](../../src/employees/employees.controller.ts#L304) | [`StaffRoutes.remove`](../../src/ao/staff-routes.ts#L178) |
 | `POST /finance/bulk/preview` | [`FinanceController.bulkPreview`](../../src/finance/finance.controller.ts#L136) | [`OperationsRoutes.preview`](../../src/ao/operations-routes.ts#L32) |
 | `POST /finance/bulk` | [`FinanceController.bulkConfirm`](../../src/finance/finance.controller.ts#L144) | [`OperationsRoutes.confirm`](../../src/ao/operations-routes.ts#L45) |
 | `POST /finance` | [`FinanceController.create`](../../src/finance/finance.controller.ts#L182) | [`MoneyRoutes.create`](../../src/ao/money-routes.ts#L161) |

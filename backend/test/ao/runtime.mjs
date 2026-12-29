@@ -62,6 +62,7 @@ async function fixture(c, config) {
     'company-profiles:create',
     'company-profiles:update',
     'company-profiles:delete',
+    'employees:delete', 'employees:manage-agency-access',
     'employees:create',
     'employees:read',
     'employees:update',
@@ -384,6 +385,7 @@ async function execute(cluster, major, exceptions, NativeClient, readerSpec) {
       Object.assign(results.guardedWrites, await (await import('./operations-http.mjs')).operationWrites(c, http, ids));
       Object.assign(results.guardedWrites, await (await import('./settings-http.mjs')).settingsWrites(c, http));
       Object.assign(results.guardedWrites, await (await import('./requirements-http.mjs')).requirementWrites(c, http));
+      Object.assign(results.guardedWrites, await (await import('./staff-http.mjs')).staffWrites(c, http, ids, live, tokens));
       Object.assign(results.guardedWrites, await (await import('./money-http.mjs')).moneyWrites(c, http, ids, live, tokens));
       Object.assign(results.guardedWrites, await (await import('./document-http.mjs')).documentWrites(c, http, ids, live, tokens));
       Object.assign(results.guardedWrites, await (await import('./contract-http.mjs')).contractWrites(c, http, ids, live, tokens));
