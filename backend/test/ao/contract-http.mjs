@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+export async function contractWrites(c, http, ids, live, tokens) {
+  const storage = live.app.get(require('../../dist/src/common/storage/storage.service').StorageService);
+  const original = storage.uploadFile,
+    uploads = [];
+  storage.uploadFile = async (buffer, options) => {
+    uploads.push(options.keyPrefix);
+    return { url: options.keyPrefix + '/private.pdf' };
+  };
+  const send = async (who, method, path, status, values) => {
+    const body = new FormData();
+    for (const [k, v] of Object.entries(values)) body.append(k, v);
+    body.append('file', new Blob(['%PDF-1.4\n%%EOF'], { type: 'application/pdf' }), 'test.pdf');
+    const res = await fetch(live.origin + '/api/v1' + path, {
+      method,
+      body,
+      headers: { Authorization: 'Bearer ' + tokens[who] },
+    });
+    const result = await res.json();
+    assert.equal(res.status, status, path + JSON.stringify(result).slice(0, 160));
+    assert.ok(!JSON.stringify(result).includes('private.pdf'));
+    return result;
+  };
+  const base = '/employees/' + ids.A + '/contracts',
+    settings = '/contracts/settings/',
+    types = settings + 'document-types',
+    sweep = settings + 'run-status-sweep';
+  const data = { startDate: '2040-03-01', contractType: 'Test' };
+  try {
+    await http('admin', 'POST', sweep, 403);
+    await http('admin', 'PUT', types, 403, { documentTypeIds: [] });
+    await c.query(`INSERT INTO platform_admins(id,"userId",level) VALUES ('platform-ct','admin','OPERATOR');
+ INSERT INTO document_types(id,name,category,"updatedAt") VALUES ('ct-agreement','Employment contract AO','test',now())`);
+    await http('admin', 'PUT', types, 400, { documentTypeIds: ['unknown'] });
+    await http('admin', 'PUT', types, 200, { documentTypeIds: ['ct-agreement'] });
+    const evaluated = await http('admin', 'POST', sweep, 201, {});
+    assert.equal(evaluated.tenantId, 'A');
+    await http('reader', 'POST', base, 403, data);
+    await http('other', 'POST', base, 404, data);
+    await http('alice', 'POST', base, 400, { ...data, endDate: '2039-01-01' });
+    const item = await http('alice', 'POST', base, 201, data);
+    assert.equal(item.tenantId, 'A');
+    const path = base + '/' + item.id;
+    await http('other', 'PATCH', path, 404, { notes: 'foreign' });
+    await http('alice', 'PATCH', path, 200, { notes: 'Edited' });
+    await http('other', 'DELETE', path, 404);
+    await http('alice', 'DELETE', path, 200);
+    await http('alice', 'DELETE', path, 404);
+    await send('other', 'POST', base + '/with-document', 404, data);
+    assert.equal(uploads.length, 0);
+    const signed = await send('alice', 'POST', base + '/with-document', 201, data);
+    const route = base + '/' + signed.id;
+    const edited = await send('alice', 'PATCH', route + '/with-document', 200, { notes: 'replacement' });
+    assert.ok(edited.documentId && signed.documentId !== edited.documentId);
+    const end = { endDate: '2041-03-01' };
+    await send('other', 'POST', route + '/end', 404, end);
+    const closed = await send('alice', 'POST', route + '/end', 200, end);
+    assert.ok(closed.terminationDocumentId && closed.terminationDocumentId !== edited.documentId);
+    const result = await c.query(
+      `SELECT t."documentId" AS term,c."documentId" AS original FROM employment_contracts c JOIN employment_contract_termination_links t ON t."contractId"=c.id WHERE c.id=$1`,
+      [signed.id],
+    );
+    assert.deepEqual(result.rows, [{ term: closed.terminationDocumentId, original: edited.documentId }]);
+    await send('alice', 'POST', route + '/end', 409, end);
+    assert.equal(uploads.length, 3);
+    await http('alice', 'DELETE', route, 200);
+    return { contractRoutes: 8 };
+  } finally {
+    storage.uploadFile = original;
+    await c.query("DELETE FROM platform_admins WHERE id='platform-ct'");
+  }
+}

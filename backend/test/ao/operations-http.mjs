@@ -17,8 +17,14 @@ export async function operationWrites(c, http, ids) {
   await put(403, doc, 'reader');
   await put(404, { ...doc, ownerId: ids.B });
   await put(400, { ...doc, tenantId: 'B' });
-  await put(400, { ...doc, status: 'RECEIVED' });
+  await put(400, { ...doc, status: 'INVALID' });
+  const received = await put(200, { ...doc, status: 'RECEIVED' });
+  assert.equal(received.status, 'RECEIVED');
+  const edited = await put(200, { ...doc, status: 'RECEIVED', note: 'corrected' });
+  assert.equal(edited.note, 'corrected');
   const result = await put(200, doc);
+  assert.equal(result.id, received.id);
+  assert.equal(result.status, 'REQUESTED');
   assert.equal(result.note, doc.note);
   assert.equal(result.documentType.id, docType);
   assert.equal(result.tenantId, 'A');

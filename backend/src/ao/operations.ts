@@ -1,3 +1,4 @@
+import { PROCUREMENT_STATUSES } from '../document-procurement/dto/set-procurement.dto';
 import { archiveState } from './archive';
 import { pilotLayout, terminations, contractKey } from './pilot-layout';
 import { checkDocumentRole } from './options';
@@ -44,7 +45,10 @@ export async function procurement(tx: Tx, u: Actor, d: Fields, details?: { note:
     any[]
   >`SELECT id,status,"tenantId" FROM document_procurements WHERE "ownerType"=${kind}::"EntityType" AND "ownerId"=${id} AND "documentTypeId"=${type} FOR UPDATE`;
   if (row && row.tenantId !== u.tenantId) throw new NotFoundException();
-  checkTransition(row?.status, next);
+  // The direct PUT allows corrections and same-status notes. Only the
+  // guided company-tools command requires the next sequential state.
+  if (!details) checkTransition(row?.status, next);
+  else if (!PROCUREMENT_STATUSES.some((s) => s === next)) throw new BadRequestException();
   await parent(tx,u,row ? 'document_procurements.updatedById' : 'document_procurements.createdById',u.id);
   const key = row?.id ?? randomUUID();
   if (!row)

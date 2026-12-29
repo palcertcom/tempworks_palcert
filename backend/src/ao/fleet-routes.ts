@@ -305,14 +305,21 @@ export class FleetRoutes {
             object[]
           >`SELECT id FROM maintenance_types WHERE id=${final.maintenanceTypeId} AND "deletedAt" IS NULL FOR SHARE`,
         );
-      for (const k of ['driverId', 'dropOffDriverId', 'pickUpDriverId'])
-        if (final[k]) await driver(tx, u, final[k]);
-      if (final.approvedById)
+      // Maintenance records reference users. Vehicle driver assignments
+      // use employee IDs instead and retain their employee/agency check.
+      for (const k of ['driverId', 'dropOffDriverId', 'pickUpDriverId', 'approvedById']) {
+        if (!final[k]) continue;
         requireOne(
           await tx.$queryRaw<
             object[]
-          >`SELECT m.id FROM tenant_memberships m JOIN users s ON s.id=m."userId" WHERE m."userId"=${final.approvedById} AND m."tenantId"=${u.tenantId} AND m.status='ACTIVE' AND s."deletedAt" IS NULL AND s.status='ACTIVE' FOR SHARE OF m,s`,
+          >`SELECT m.id FROM tenant_memberships m JOIN users s ON s.id=m."userId"
+             JOIN agencies a ON a.id=s."agencyId"
+             WHERE m."userId"=${final[k]} AND m."tenantId"=${u.tenantId} AND m.status='ACTIVE'
+               AND s."deletedAt" IS NULL AND s.status='ACTIVE' AND a."deletedAt" IS NULL
+               AND a."tenantId"=${u.tenantId} AND (${!!u.agencyIsSystem} OR a.id=${u.agencyId})
+             FOR SHARE OF m,s,a`,
         );
+      }
       const parts = data.spareParts;
       delete data.spareParts;
       if (parts !== undefined) {

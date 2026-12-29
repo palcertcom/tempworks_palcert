@@ -86,7 +86,17 @@ export async function fleetWrites(c, http, ids, live, tokens) {
     };
     await call('POST', records, 404, item, 'other');
     await call('POST', records, 404, { ...item, driverId: ids.B });
-    const record = await call('POST', records, 201, item);
+    const driverId = '86c2f16c-87fc-4fba-b70c-e1461a03f138';
+    await c.query(
+      `INSERT INTO users(id,email,"passwordHash","firstName","lastName","roleId","agencyId","updatedAt")
+       VALUES ($1,'mt-driver@example.invalid','locked','Test','Driver','HR Manager','agA',now())`, [driverId],
+    );
+    await c.query(`INSERT INTO tenant_memberships(id,"userId","tenantId") VALUES ('mt-user',$1,'A')`, [driverId]);
+    await call('POST', records, 404, { ...item, driverId: ids.A });
+    const record = await call('POST', records, 201, {
+      ...item, driverId, dropOffDriverId: driverId, pickUpDriverId: driverId,
+    });
+    assert.equal(record.driverId, driverId);
     assert.equal(record.partsCost, 7);
     const path = records + '/' + record.id;
     await call('PATCH', path, 404, { notes: 'Foreign' }, 'other');

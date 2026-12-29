@@ -103,7 +103,11 @@ export function settingCommand(
     } else if (
       op !== 'upsert' ||
       args.create?.key !== key ||
-      !(key === 'notifications.expiryReminderDays' || /^vehicle\.[a-zA-Z]+$/.test(key)) ||
+      !(
+        key === 'notifications.expiryReminderDays' ||
+        key === 'contracts.documentTypeIds' ||
+        /^vehicle\.[a-zA-Z]+$/.test(key)
+      ) ||
       'key' in args.update
     )
       reject();
