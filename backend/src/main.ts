@@ -1,3 +1,4 @@
+import { rehearsalClients } from './ao/entry-context';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ValidationPipe, Catch, ArgumentsHost, ExceptionFilter, HttpException, HttpStatus, Logger } from '@nestjs/common';
@@ -95,7 +96,7 @@ class AllExceptionsFilter implements ExceptionFilter {
   }
 }
 
-async function bootstrap() {
+async function bootstrap(rehearsal?: import('./ao/startup').RehearsalClients) {
   // Phase 1.1-A (SEC-23): refuse to start without valid, independent JWT
   // secrets — before any database work. There is no bypass. The .env file
   // (if any) is loaded by ConfigModule first; values are never printed.
@@ -109,6 +110,13 @@ async function bootstrap() {
       return;
     }
     throw err;
+  }
+
+  // The standalone entry never supplies these clients. The isolated entry
+  // has its own strict physical catalog and per-diagnostic admission checks.
+  if (rehearsal) {
+    const { startRehearsal } = await import('./ao/startup');
+    return startRehearsal(rehearsal, getAuthConfig());
   }
 
   if (!(await assertSchemaReady())) {
@@ -247,4 +255,4 @@ async function bootstrap() {
   console.log(`🚀 TempWorks API running on: http://localhost:${port}/api/v1`);
   console.log(`📚 Swagger docs: http://localhost:${port}/api/docs`);
 }
-bootstrap();
+export const ready = bootstrap(rehearsalClients());

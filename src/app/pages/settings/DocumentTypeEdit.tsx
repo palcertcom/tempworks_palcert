@@ -1,3 +1,4 @@
+import { ScreenTools } from '../../components/ao/ScreenTools';
 import { useState, useEffect } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -136,6 +137,7 @@ export function DocumentTypeEdit() {
           <p className="text-muted-foreground mt-1">{t('settings.documentTypes.edit.subtitle')}</p>
         </div>
       </div>
+      <ScreenTools scope="type" id={id} />
 
       <form onSubmit={handleSubmit}>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

@@ -1,3 +1,4 @@
+import { ScreenTools } from '../../components/ao/ScreenTools';
 import { Link } from 'react-router';
 import { FileType, Bell, Shield, Activity, Layers, Briefcase, Palette, Trash2, Database, Server, Building2, Star, Truck, Tag, GitBranch, DollarSign } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -161,6 +162,7 @@ export function Settings() {
         <h1 className="text-3xl font-semibold text-foreground">{t('settings.index.title')}</h1>
         <p className="text-muted-foreground mt-1">{t('settings.index.subtitle')}</p>
       </div>
+      <ScreenTools scope="settings" />
 
       {/* Settings Menu */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

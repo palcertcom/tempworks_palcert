@@ -1,3 +1,4 @@
+import { ScreenTools } from '../../components/ao/ScreenTools';
 /**
  * Phase 6 (TW-020 / BD-35) — the appointment list of the selected
  * organisation. The server applies the tenant scope and the caller's
@@ -78,6 +79,7 @@ export function AppointmentsList() {
         <h1 className="text-3xl font-semibold text-[#0F172A] inline-flex items-center gap-2"><CalendarClock className="w-7 h-7" />{t('appointments.listTitle')}</h1>
         <p className="text-muted-foreground mt-1">{t('appointments.listSubtitle')}</p>
       </div>
+      <ScreenTools scope="appointments" />
 
       <Card>
         <CardContent className="pt-6 grid gap-3 md:grid-cols-3 lg:grid-cols-6">

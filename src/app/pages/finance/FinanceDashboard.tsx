@@ -1,3 +1,4 @@
+import { ScreenTools } from '../../components/ao/ScreenTools';
 /**
  * FinanceDashboard — Global Financial Records View
  *
@@ -442,6 +443,7 @@ export function FinanceDashboard() {
           )}
         </div>
       </div>
+      {can('finance', 'bulk-create') && <ScreenTools scope="finance" />}
 
       {/* Totals summary */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">

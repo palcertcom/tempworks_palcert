@@ -327,7 +327,7 @@ export class AttendanceService {
    * attendance write — employee lock (any stamp) or a tenant-wide lock of
    * the employee's authoritative tenant. See payroll-lock.enforcement.ts.
    */
-  private async assertEmployeeMonthUnlocked(db: any, employeeId: string, ownerTenantId: string | null, year: number, month: number): Promise<void> {
+  protected async assertEmployeeMonthUnlocked(db: any, employeeId: string, ownerTenantId: string | null, year: number, month: number, _caller?: any): Promise<void> {
     await assertAttendanceMonthWritable(db, employeeId, ownerTenantId, year, month);
   }
 
@@ -344,7 +344,7 @@ export class AttendanceService {
    *     either commits first and refuses the write, or waits for it).
    * `fn` runs inside the same transaction and must use `tx`.
    */
-  private async guardedEmployeeWrite<T>(
+  protected async guardedEmployeeWrite<T>(
     employeeId: string,
     ownerTenantId: string | null,
     months: Array<{ year: number; month: number }>,
@@ -759,7 +759,7 @@ export class AttendanceService {
     const tenantData = Object.keys(pilotTenantData).length ? pilotTenantData : (ownerTenantId ? { tenantId: ownerTenantId } : {});
 
     const record = await this.guardedEmployeeWrite(dto.employeeId, ownerTenantId ?? null, [{ year: lockYear, month: lockMonth }], caller, 'shared', async (tx) => {
-      await this.assertEmployeeMonthUnlocked(tx, dto.employeeId, ownerTenantId ?? null, lockYear, lockMonth);
+      await this.assertEmployeeMonthUnlocked(tx, dto.employeeId, ownerTenantId ?? null, lockYear, lockMonth, caller);
       return tx.attendanceRecord.upsert({ // @tenant-reviewed: phase248-attendance-mutation-pilot (tenantData stamped via pilot scope)
       where: {
         employeeId_date: { employeeId: dto.employeeId, date },

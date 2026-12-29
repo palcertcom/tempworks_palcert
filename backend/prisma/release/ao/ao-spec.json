@@ -1,0 +1,1247 @@
+{
+  "tier": "S",
+  "tables": {
+    "private_profile_notes": [
+      "id",
+      "tenantId",
+      "ownerType",
+      "ownerId",
+      "authorId",
+      "visibility",
+      "text",
+      "category",
+      "priority",
+      "status",
+      "sourceType",
+      "workflowProgressId",
+      "workflowStageId",
+      "workflowStageName",
+      "sourceStageNoteId",
+      "createdAt",
+      "updatedAt",
+      "deletedAt",
+      "deletedById"
+    ],
+    "private_profile_note_attachments": [
+      "id",
+      "noteId",
+      "tenantId",
+      "storageKey",
+      "fileName",
+      "mimeType",
+      "size",
+      "sha256",
+      "createdAt",
+      "createdById",
+      "deletedAt",
+      "deletedById"
+    ],
+    "private_profile_note_events": [
+      "id",
+      "noteId",
+      "tenantId",
+      "action",
+      "actorId",
+      "at",
+      "publishedProfileNoteId"
+    ],
+    "employment_contract_termination_links": [
+      "id",
+      "contractId",
+      "documentId",
+      "tenantId",
+      "linkedById",
+      "linkedAt",
+      "unlinkedAt",
+      "unlinkedById",
+      "documentTypeNameSnapshot",
+      "documentSha256Snapshot",
+      "documentCreatedAtSnapshot"
+    ],
+    "notification_email_deferrals": [
+      "id",
+      "tenantId",
+      "userId",
+      "email",
+      "name",
+      "locale",
+      "eventType",
+      "eventClass",
+      "title",
+      "message",
+      "params",
+      "relatedEntity",
+      "relatedEntityId",
+      "documentId",
+      "notBefore",
+      "reason",
+      "createdAt",
+      "releasedAt",
+      "outboxId",
+      "cancelledAt"
+    ],
+    "vehicle_notifications": [
+      "id",
+      "tenantId",
+      "vehicleId",
+      "recipientUserId",
+      "eventCode",
+      "title",
+      "message",
+      "priority",
+      "dedupeKey",
+      "readAt",
+      "createdAt"
+    ],
+    "attendance_period_locks": [
+      "id",
+      "scope",
+      "tenantId",
+      "employeeId",
+      "year",
+      "month",
+      "lockedById",
+      "lockedAt",
+      "reason",
+      "releasedAt",
+      "releasedById",
+      "createdAt"
+    ],
+    "attendance_period_lock_events": [
+      "id",
+      "lockId",
+      "action",
+      "actorId",
+      "at",
+      "reason"
+    ],
+    "release_migration_history": [
+      "id",
+      "releaseId",
+      "migrationName",
+      "sqlSha256",
+      "specSha256",
+      "gateEvidenceSha256",
+      "executedBy",
+      "startedAt",
+      "finishedAt",
+      "status",
+      "statementCount"
+    ],
+    "release_compatibility_epochs": [
+      "epoch",
+      "schemaReleaseId",
+      "approvedBuildRevisions",
+      "buildKinds",
+      "manifestSha256",
+      "approvedAt",
+      "approvedBy"
+    ],
+    "release_control_events": [
+      "id",
+      "epoch",
+      "action",
+      "actor",
+      "at",
+      "evidenceSha256",
+      "detail"
+    ],
+    "application_instances": [
+      "instanceId",
+      "epoch",
+      "buildRevision",
+      "buildKind",
+      "applicationName",
+      "startedAt",
+      "lastSeenAt",
+      "stoppedAt"
+    ],
+    "role_permission_changes": [
+      "id",
+      "roleId",
+      "roleName",
+      "permissionId",
+      "permissionName",
+      "operation",
+      "previousState",
+      "newState",
+      "source",
+      "actorId",
+      "approvalRef",
+      "changeSetId",
+      "changeSetChecksum",
+      "releaseSha",
+      "scope",
+      "createdAt"
+    ],
+    "document_procurements": [
+      "id",
+      "tenantId",
+      "ownerType",
+      "ownerId",
+      "documentTypeId",
+      "status",
+      "note",
+      "createdById",
+      "updatedById",
+      "createdAt",
+      "updatedAt",
+      "documentTypeNameSnapshot"
+    ],
+    "notification_dedup_ledger": [
+      "id",
+      "tenantKey",
+      "recipientUserId",
+      "documentId",
+      "expiryLifecycle",
+      "eventType",
+      "intervalDays",
+      "channel",
+      "createdAt"
+    ],
+    "notification_digest_runs": [
+      "id",
+      "slotKey",
+      "scheduledFor",
+      "eligibleAt",
+      "status",
+      "phase",
+      "scanCursor",
+      "flushCursor",
+      "claimToken",
+      "claimedAt",
+      "leaseUntil",
+      "attemptCount",
+      "counters",
+      "lastError",
+      "createdAt",
+      "startedAt",
+      "completedAt"
+    ],
+    "notification_digest_items": [
+      "id",
+      "ledgerId",
+      "runId",
+      "tenantId",
+      "recipientUserId",
+      "documentId",
+      "eventType",
+      "intervalDays",
+      "expiryLifecycle",
+      "status",
+      "outboxId",
+      "cancelReason",
+      "createdAt",
+      "settledAt"
+    ],
+    "notification_subject_ledger": [
+      "id",
+      "tenantKey",
+      "recipientUserId",
+      "subjectType",
+      "subjectId",
+      "lifecycle",
+      "eventType",
+      "interval",
+      "channel",
+      "outboxId",
+      "createdAt"
+    ],
+    "document_requirement_refs": [
+      "id",
+      "sourceKind",
+      "sourceId",
+      "jobTypeId",
+      "jobAdId",
+      "stageTemplateId",
+      "documentTypeId",
+      "resolution",
+      "unresolvedKey",
+      "legacyValue",
+      "origin",
+      "position",
+      "createdById",
+      "createdAt",
+      "documentTypeNameSnapshot"
+    ],
+    "profile_note_reminders": [
+      "id",
+      "noteId",
+      "tenantId",
+      "assigneeId",
+      "remindAt",
+      "localDate",
+      "localTime",
+      "timeZone",
+      "status",
+      "version",
+      "dispatchedVersion",
+      "deliveredAt",
+      "suppressedAt",
+      "suppressedReason",
+      "createdById",
+      "createdAt",
+      "updatedById",
+      "updatedAt",
+      "completedById",
+      "completedAt",
+      "cancelledById",
+      "cancelledAt",
+      "cancelReason",
+      "privateNoteId"
+    ],
+    "profile_note_reminder_events": [
+      "id",
+      "reminderId",
+      "action",
+      "actorId",
+      "version",
+      "details",
+      "createdAt"
+    ],
+    "appointments": [
+      "id",
+      "tenantId",
+      "ownerType",
+      "applicantId",
+      "employeeId",
+      "type",
+      "typeDetail",
+      "startsAt",
+      "localDate",
+      "localTime",
+      "timeZone",
+      "location",
+      "notes",
+      "responsibleUserId",
+      "status",
+      "version",
+      "reminderAt",
+      "reminderLocalDate",
+      "reminderLocalTime",
+      "reminderVersion",
+      "reminderDispatchedVersion",
+      "reminderDeliveredAt",
+      "reminderSuppressedAt",
+      "reminderSuppressedReason",
+      "idempotencyKey",
+      "createdById",
+      "createdAt",
+      "updatedById",
+      "updatedAt",
+      "completedById",
+      "completedAt",
+      "cancelledById",
+      "cancelledAt",
+      "cancelReason",
+      "convertedAt",
+      "subjectRefSnapshot"
+    ],
+    "appointment_events": [
+      "id",
+      "appointmentId",
+      "action",
+      "actorId",
+      "version",
+      "details",
+      "createdAt"
+    ],
+    "financial_batches": [
+      "id",
+      "tenantId",
+      "actorId",
+      "idempotencyKey",
+      "requestHash",
+      "transactionType",
+      "transactionDate",
+      "currency",
+      "amountPerEmployee",
+      "employeeCount",
+      "totalAmount",
+      "description",
+      "createdAt"
+    ]
+  },
+  "additions": {
+    "document_types": [
+      "expiryReminderDays"
+    ],
+    "documents": [
+      "notificationsMuteReason",
+      "notificationsMutedAt",
+      "notificationsMutedById"
+    ],
+    "financial_records": [
+      "batchId"
+    ],
+    "notification_email_outbox": [
+      "claimToken",
+      "claimedAt",
+      "documentId",
+      "eventClass"
+    ],
+    "profile_note_attachments": [
+      "deletedAt",
+      "deletedById"
+    ],
+    "profile_notes": [
+      "deletedById",
+      "originalOwnerId",
+      "originalOwnerType",
+      "sourceStageNoteId",
+      "sourceType",
+      "workflowAssignmentId",
+      "workflowProgressId",
+      "workflowStageId",
+      "workflowStageName"
+    ]
+  },
+  "relationships": [
+    {
+      "child": "appointments",
+      "col": "tenantId",
+      "parent": "tenants",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "itself (immutable)",
+      "tests": "T-18, T-22"
+    },
+    {
+      "child": "appointments",
+      "col": "applicantId",
+      "parent": "applicants",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "row `tenantId`",
+      "tests": "T-18, T-22, T-23"
+    },
+    {
+      "child": "appointments",
+      "col": "employeeId",
+      "parent": "employees",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "row `tenantId`",
+      "tests": "T-18, T-22, T-23"
+    },
+    {
+      "child": "appointments",
+      "col": "responsibleUserId",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "row `tenantId`; responsible user must be a member at write",
+      "tests": "T-18, T-22"
+    },
+    {
+      "child": "appointments",
+      "col": "createdById",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3-actor",
+      "tenant": "row `tenantId`",
+      "tests": "T-22"
+    },
+    {
+      "child": "appointments",
+      "col": "updatedById",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3-actor",
+      "tenant": "row `tenantId`",
+      "tests": "T-22"
+    },
+    {
+      "child": "appointments",
+      "col": "completedById",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3-actor",
+      "tenant": "row `tenantId`",
+      "tests": "T-22"
+    },
+    {
+      "child": "appointments",
+      "col": "cancelledById",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3-actor",
+      "tenant": "row `tenantId`",
+      "tests": "T-22"
+    },
+    {
+      "child": "appointment_events",
+      "col": "appointmentId",
+      "parent": "appointments",
+      "pcol": "id",
+      "mech": "FK",
+      "tenant": "parent appointment (immutable)",
+      "tests": "T-18"
+    },
+    {
+      "child": "appointment_events",
+      "col": "actorId",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3-actor",
+      "tenant": "row `tenantId`",
+      "tests": "T-22"
+    },
+    {
+      "child": "document_procurements",
+      "col": "tenantId",
+      "parent": "tenants",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "itself (immutable)",
+      "tests": "T-18, T-22"
+    },
+    {
+      "child": "document_procurements",
+      "col": "ownerType/ownerId",
+      "parent": "applicants | employees",
+      "pcol": "id",
+      "mech": "O3-poly",
+      "tenant": "row `tenantId`",
+      "tests": "T-18, T-22, T-23"
+    },
+    {
+      "child": "document_procurements",
+      "col": "documentTypeId",
+      "parent": "document_types",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "row `tenantId`",
+      "tests": "T-18, T-22"
+    },
+    {
+      "child": "document_procurements",
+      "col": "createdById",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3-actor",
+      "tenant": "row `tenantId`",
+      "tests": "T-22"
+    },
+    {
+      "child": "document_procurements",
+      "col": "updatedById",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3-actor",
+      "tenant": "row `tenantId`",
+      "tests": "T-22"
+    },
+    {
+      "child": "document_requirement_refs",
+      "col": "sourceKind/sourceId",
+      "parent": "job_types | job_ads | stage_templates",
+      "pcol": "id",
+      "mech": "O3-poly",
+      "tenant": "source row (job ad tenant; job types and templates are global)",
+      "tests": "T-18, T-22"
+    },
+    {
+      "child": "document_requirement_refs",
+      "col": "jobTypeId",
+      "parent": "job_types",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "global configuration",
+      "tests": "T-18, T-22"
+    },
+    {
+      "child": "document_requirement_refs",
+      "col": "jobAdId",
+      "parent": "job_ads",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "job ad `tenantId`",
+      "tests": "T-18, T-22"
+    },
+    {
+      "child": "document_requirement_refs",
+      "col": "stageTemplateId",
+      "parent": "stage_templates",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "global configuration",
+      "tests": "T-18, T-22"
+    },
+    {
+      "child": "document_requirement_refs",
+      "col": "documentTypeId",
+      "parent": "document_types",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "global configuration",
+      "tests": "T-18, T-22"
+    },
+    {
+      "child": "document_requirement_refs",
+      "col": "createdById",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3-actor",
+      "tenant": "row `tenantId`",
+      "tests": "T-22"
+    },
+    {
+      "child": "financial_batches",
+      "col": "tenantId",
+      "parent": "tenants",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "itself (immutable)",
+      "tests": "T-18, T-22"
+    },
+    {
+      "child": "financial_batches",
+      "col": "actorId",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3-actor",
+      "tenant": "row `tenantId`",
+      "tests": "T-22"
+    },
+    {
+      "child": "financial_records",
+      "col": "batchId",
+      "parent": "financial_batches",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "record `tenantId` = batch `tenantId` at write",
+      "tests": "T-14, T-18"
+    },
+    {
+      "child": "notification_dedup_ledger",
+      "col": "tenantKey",
+      "parent": "tenants",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "itself (tenant id or the documented platform sentinel)",
+      "tests": "T-17"
+    },
+    {
+      "child": "notification_dedup_ledger",
+      "col": "recipientUserId",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "recipient revalidated at send",
+      "tests": "T-17"
+    },
+    {
+      "child": "notification_dedup_ledger",
+      "col": "documentId",
+      "parent": "documents",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "document owner at send",
+      "tests": "T-17"
+    },
+    {
+      "child": "notification_digest_items",
+      "col": "ledgerId",
+      "parent": "notification_dedup_ledger",
+      "pcol": "id",
+      "mech": "FK",
+      "tenant": "row `tenantId`",
+      "tests": "T-17"
+    },
+    {
+      "child": "notification_digest_items",
+      "col": "runId",
+      "parent": "notification_digest_runs",
+      "pcol": "id",
+      "mech": "FK",
+      "tenant": "row `tenantId`",
+      "tests": "T-17"
+    },
+    {
+      "child": "notification_digest_items",
+      "col": "tenantId",
+      "parent": "tenants",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "itself",
+      "tests": "T-17"
+    },
+    {
+      "child": "notification_digest_items",
+      "col": "recipientUserId",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "recipient revalidated at send",
+      "tests": "T-17"
+    },
+    {
+      "child": "notification_digest_items",
+      "col": "documentId",
+      "parent": "documents",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "document owner at send",
+      "tests": "T-17"
+    },
+    {
+      "child": "notification_digest_items",
+      "col": "outboxId",
+      "parent": "notification_email_outbox",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "row `tenantId`",
+      "tests": "T-17"
+    },
+    {
+      "child": "notification_subject_ledger",
+      "col": "tenantKey",
+      "parent": "tenants",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "itself",
+      "tests": "T-17"
+    },
+    {
+      "child": "notification_subject_ledger",
+      "col": "recipientUserId",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "recipient revalidated at send",
+      "tests": "T-17"
+    },
+    {
+      "child": "notification_subject_ledger",
+      "col": "subjectType/subjectId",
+      "parent": "employment_contracts | candidate_stage_progress | profile_note_reminders | appointments",
+      "pcol": "id",
+      "mech": "O3-poly",
+      "tenant": "subject row",
+      "tests": "T-17"
+    },
+    {
+      "child": "notification_subject_ledger",
+      "col": "outboxId",
+      "parent": "notification_email_outbox",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "row `tenantKey`",
+      "tests": "T-17"
+    },
+    {
+      "child": "profile_note_reminders",
+      "col": "noteId",
+      "parent": "profile_notes",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "row `tenantId` = note owner tenant at write",
+      "tests": "T-18, T-22"
+    },
+    {
+      "child": "profile_note_reminders",
+      "col": "privateNoteId",
+      "parent": "private_profile_notes",
+      "pcol": "id",
+      "mech": "FK",
+      "tenant": "row `tenantId` = note `tenantId` (composite FK)",
+      "tests": "T-13, T-18"
+    },
+    {
+      "child": "profile_note_reminders",
+      "col": "tenantId",
+      "parent": "tenants",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "itself (immutable)",
+      "tests": "T-18, T-22"
+    },
+    {
+      "child": "profile_note_reminders",
+      "col": "assigneeId",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "assignee must be a member at write",
+      "tests": "T-18, T-22"
+    },
+    {
+      "child": "profile_note_reminders",
+      "col": "createdById",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3-actor",
+      "tenant": "row `tenantId`",
+      "tests": "T-22"
+    },
+    {
+      "child": "profile_note_reminders",
+      "col": "updatedById",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3-actor",
+      "tenant": "row `tenantId`",
+      "tests": "T-22"
+    },
+    {
+      "child": "profile_note_reminders",
+      "col": "completedById",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3-actor",
+      "tenant": "row `tenantId`",
+      "tests": "T-22"
+    },
+    {
+      "child": "profile_note_reminders",
+      "col": "cancelledById",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3-actor",
+      "tenant": "row `tenantId`",
+      "tests": "T-22"
+    },
+    {
+      "child": "profile_note_reminder_events",
+      "col": "reminderId",
+      "parent": "profile_note_reminders",
+      "pcol": "id",
+      "mech": "FK",
+      "tenant": "parent reminder",
+      "tests": "T-18"
+    },
+    {
+      "child": "profile_note_reminder_events",
+      "col": "actorId",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3-actor",
+      "tenant": "row `tenantId`",
+      "tests": "T-22"
+    },
+    {
+      "child": "role_permission_changes",
+      "col": "roleId",
+      "parent": "roles",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "role scope (global roles: platform)",
+      "tests": "T-22"
+    },
+    {
+      "child": "role_permission_changes",
+      "col": "permissionId",
+      "parent": "permissions",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "global catalogue",
+      "tests": "T-22"
+    },
+    {
+      "child": "role_permission_changes",
+      "col": "actorId",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3-actor",
+      "tenant": "row `tenantId`",
+      "tests": "T-22"
+    },
+    {
+      "child": "private_profile_notes",
+      "col": "tenantId",
+      "parent": "tenants",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "itself (immutable)",
+      "tests": "T-13, T-18"
+    },
+    {
+      "child": "private_profile_notes",
+      "col": "ownerType/ownerId",
+      "parent": "employees | applicants",
+      "pcol": "id",
+      "mech": "O3-poly",
+      "tenant": "owner at write (CANDIDATE and APPLICANT → applicants); row `tenantId` afterwards",
+      "tests": "T-13, T-18, T-23"
+    },
+    {
+      "child": "private_profile_notes",
+      "col": "authorId",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3-actor",
+      "tenant": "row `tenantId`",
+      "tests": "T-13"
+    },
+    {
+      "child": "private_profile_notes",
+      "col": "workflowProgressId",
+      "parent": "candidate_stage_progress",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "row `tenantId`",
+      "tests": "T-13"
+    },
+    {
+      "child": "private_profile_notes",
+      "col": "workflowStageId",
+      "parent": "workflow_stages",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "row `tenantId`",
+      "tests": "T-13"
+    },
+    {
+      "child": "private_profile_notes",
+      "col": "sourceStageNoteId",
+      "parent": "candidate_stage_notes",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "row `tenantId`",
+      "tests": "T-13, T-24"
+    },
+    {
+      "child": "private_profile_notes",
+      "col": "deletedById",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3-actor",
+      "tenant": "row `tenantId`",
+      "tests": "T-22"
+    },
+    {
+      "child": "private_profile_note_attachments",
+      "col": "noteId",
+      "parent": "private_profile_notes",
+      "pcol": "id",
+      "mech": "FK",
+      "tenant": "composite FK (`noteId`, `tenantId`)",
+      "tests": "T-13"
+    },
+    {
+      "child": "private_profile_note_attachments",
+      "col": "tenantId",
+      "parent": "tenants",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "itself = note tenant",
+      "tests": "T-13"
+    },
+    {
+      "child": "private_profile_note_attachments",
+      "col": "createdById",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3-actor",
+      "tenant": "row `tenantId`",
+      "tests": "T-22"
+    },
+    {
+      "child": "private_profile_note_attachments",
+      "col": "deletedById",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3-actor",
+      "tenant": "row `tenantId`",
+      "tests": "T-22"
+    },
+    {
+      "child": "private_profile_note_events",
+      "col": "noteId",
+      "parent": "private_profile_notes",
+      "pcol": "id",
+      "mech": "FK",
+      "tenant": "composite FK (`noteId`, `tenantId`)",
+      "tests": "T-13"
+    },
+    {
+      "child": "private_profile_note_events",
+      "col": "tenantId",
+      "parent": "tenants",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "itself = note tenant",
+      "tests": "T-13"
+    },
+    {
+      "child": "private_profile_note_events",
+      "col": "actorId",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3-actor",
+      "tenant": "row `tenantId`",
+      "tests": "T-22"
+    },
+    {
+      "child": "private_profile_note_events",
+      "col": "publishedProfileNoteId",
+      "parent": "profile_notes",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "same tenant as the private note",
+      "tests": "T-13"
+    },
+    {
+      "child": "employment_contract_termination_links",
+      "col": "contractId",
+      "parent": "employment_contracts",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "contract → employee at write; row `tenantId` afterwards",
+      "tests": "T-19"
+    },
+    {
+      "child": "employment_contract_termination_links",
+      "col": "documentId",
+      "parent": "documents",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "same employee and tenant as the contract at write",
+      "tests": "T-19"
+    },
+    {
+      "child": "employment_contract_termination_links",
+      "col": "tenantId",
+      "parent": "tenants",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "itself (immutable)",
+      "tests": "T-19"
+    },
+    {
+      "child": "employment_contract_termination_links",
+      "col": "linkedById",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3-actor",
+      "tenant": "row `tenantId`",
+      "tests": "T-22"
+    },
+    {
+      "child": "employment_contract_termination_links",
+      "col": "unlinkedById",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3-actor",
+      "tenant": "row `tenantId`",
+      "tests": "T-22"
+    },
+    {
+      "child": "notification_email_deferrals",
+      "col": "tenantId",
+      "parent": "tenants",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "itself",
+      "tests": "T-17"
+    },
+    {
+      "child": "notification_email_deferrals",
+      "col": "userId",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "recipient revalidated at release",
+      "tests": "T-17"
+    },
+    {
+      "child": "notification_email_deferrals",
+      "col": "documentId",
+      "parent": "documents",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "document owner at release",
+      "tests": "T-17"
+    },
+    {
+      "child": "notification_email_deferrals",
+      "col": "outboxId",
+      "parent": "notification_email_outbox",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "row `tenantId`",
+      "tests": "T-17"
+    },
+    {
+      "child": "vehicle_notifications",
+      "col": "tenantId",
+      "parent": "tenants",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "itself",
+      "tests": "T-25"
+    },
+    {
+      "child": "vehicle_notifications",
+      "col": "vehicleId",
+      "parent": "vehicles",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "vehicle tenant at write",
+      "tests": "T-25"
+    },
+    {
+      "child": "vehicle_notifications",
+      "col": "recipientUserId",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "recipient member of the tenant at write and at read",
+      "tests": "T-25"
+    },
+    {
+      "child": "attendance_period_locks",
+      "col": "tenantId",
+      "parent": "tenants",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "itself (authoritative owner tenant)",
+      "tests": "T-14, T-15"
+    },
+    {
+      "child": "attendance_period_locks",
+      "col": "employeeId",
+      "parent": "employees",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "employee tenant at write; row `tenantId` afterwards",
+      "tests": "T-14, T-15"
+    },
+    {
+      "child": "attendance_period_locks",
+      "col": "lockedById",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3-actor",
+      "tenant": "row `tenantId`",
+      "tests": "T-22"
+    },
+    {
+      "child": "attendance_period_locks",
+      "col": "releasedById",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3-actor",
+      "tenant": "row `tenantId`",
+      "tests": "T-22"
+    },
+    {
+      "child": "attendance_period_lock_events",
+      "col": "lockId",
+      "parent": "attendance_period_locks",
+      "pcol": "id",
+      "mech": "FK",
+      "tenant": "parent lock",
+      "tests": "T-14"
+    },
+    {
+      "child": "attendance_period_lock_events",
+      "col": "actorId",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3-actor",
+      "tenant": "row `tenantId`",
+      "tests": "T-22"
+    },
+    {
+      "child": "release_control_events",
+      "col": "epoch",
+      "parent": "release_compatibility_epochs",
+      "pcol": "epoch",
+      "mech": "FK",
+      "tenant": "platform (no tenant)",
+      "tests": "T-26"
+    },
+    {
+      "child": "application_instances",
+      "col": "epoch",
+      "parent": "release_compatibility_epochs",
+      "pcol": "epoch",
+      "mech": "FK",
+      "tenant": "platform (no tenant)",
+      "tests": "T-26"
+    },
+    {
+      "child": "documents",
+      "col": "notificationsMutedById",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3-actor",
+      "tenant": "document owner tenant",
+      "tests": "T-22"
+    },
+    {
+      "child": "notification_email_outbox",
+      "col": "documentId",
+      "parent": "documents",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "row `tenantId`",
+      "tests": "T-17"
+    },
+    {
+      "child": "profile_notes",
+      "col": "deletedById",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3-actor",
+      "tenant": "note owner",
+      "tests": "T-22"
+    },
+    {
+      "child": "profile_notes",
+      "col": "sourceStageNoteId",
+      "parent": "candidate_stage_notes",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "note owner",
+      "tests": "T-24"
+    },
+    {
+      "child": "profile_notes",
+      "col": "workflowAssignmentId",
+      "parent": "candidate_workflow_assignments",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "assignment / workflow tenant (`note-attribution.ts`)",
+      "tests": "T-24"
+    },
+    {
+      "child": "profile_notes",
+      "col": "workflowProgressId",
+      "parent": "candidate_stage_progress",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "note owner",
+      "tests": "T-24"
+    },
+    {
+      "child": "profile_notes",
+      "col": "workflowStageId",
+      "parent": "workflow_stages",
+      "pcol": "id",
+      "mech": "O3",
+      "tenant": "note owner",
+      "tests": "T-24"
+    },
+    {
+      "child": "profile_notes",
+      "col": "originalOwnerType/originalOwnerId",
+      "parent": "applicants | employees",
+      "pcol": "id",
+      "mech": "O3-poly",
+      "tenant": "note owner",
+      "tests": "T-24"
+    },
+    {
+      "child": "profile_note_attachments",
+      "col": "deletedById",
+      "parent": "users",
+      "pcol": "id",
+      "mech": "O3-actor",
+      "tenant": "note owner",
+      "tests": "T-22"
+    }
+  ]
+}

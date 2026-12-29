@@ -1,3 +1,4 @@
+import { aoLab, ScreenTools } from '../ao/ScreenTools';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
@@ -338,11 +339,12 @@ export function ProfileNotesList({ ownerType, ownerId, canWrite = true }: Props)
                       </Button>
                     </div>
                   )}
+                  {!note.legacyStageNote && <ScreenTools scope="note" id={note.id} />}
                   {!note.legacyStageNote && (
                     <NoteReminders
                       noteId={note.id}
                       reminders={remindersByNote.get(note.id) ?? []}
-                      canCreate={canWrite}
+                      canCreate={canWrite && !aoLab()}
                       onChanged={refreshReminders}
                     />
                   )}

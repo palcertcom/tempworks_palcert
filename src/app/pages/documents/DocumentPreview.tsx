@@ -1,3 +1,4 @@
+import { ScreenTools } from '../../components/ao/ScreenTools';
 import { useState, useEffect, useCallback } from 'react';
 import { Link, useParams, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -181,6 +182,7 @@ export function DocumentPreview() {
           )}
         </div>
       </div>
+      <ScreenTools scope="document" id={id} />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Preview pane */}

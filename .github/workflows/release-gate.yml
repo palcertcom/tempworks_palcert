@@ -62,6 +62,9 @@ jobs:
       - name: 3 backend build
         timeout-minutes: 10
         run: bash backend/scripts/ci/release-gate.sh backend-build
+      - name: 3b AO-1 isolated database compatibility (Tier S)
+        timeout-minutes: 10
+        run: bash backend/scripts/ci/release-gate.sh additive-compat
       - name: 4 frontend type check
         timeout-minutes: 10
         run: bash backend/scripts/ci/release-gate.sh frontend-tsc

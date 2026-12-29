@@ -1,0 +1,105 @@
+import { fenced } from './fence';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { Prisma } from '@prisma/client';
+
+// Use the AO client generated from application.prisma. Its membership table
+// has no FK, so load both status values in one statement on the caller's
+// own transaction. An orphan has no tenant and never passes either check.
+import { AsyncLocalStorage } from 'node:async_hooks';
+// Only the command implementation, inside its locked transaction, may use
+// the corresponding UPDATE. The general AO allowlist stays unchanged.
+type NamedWrite =
+  | 'employees'
+  | 'agencies'
+  | 'applicants'
+  | 'documents'
+  | 'notification_email_outbox'
+  | 'users'
+  | 'audit_logs';
+const ticket = new AsyncLocalStorage<{ table: NamedWrite; used: boolean }>();
+export function namedWrite(table: NamedWrite, work: () => Promise<number>) {
+  return ticket.run({ table, used: false }, async () => await work());
+}
+class AuthorizedCommands extends Set<string> {
+  override has(command: string) {
+    const permit = ticket.getStore();
+    if (!permit) return super.has(command);
+    if (
+      permit.used ||
+      command !== (permit.table === 'audit_logs' ? 'INSERT INTO ' : 'UPDATE ') + permit.table
+    )
+      return false;
+    permit.used = true;
+    return true;
+  }
+}
+const rawTables = new AuthorizedCommands([
+  'INSERT INTO ao_catalog',
+  'INSERT INTO ao_preferences',
+  'INSERT INTO ao_contract_files',
+  'INSERT INTO ao_reopenings',
+  'INSERT INTO ao_agenda',
+  'INSERT INTO ao_events',
+  'INSERT INTO document_procurements',
+  'INSERT INTO candidate_stage_progress',
+  'INSERT INTO appointments',
+  'INSERT INTO appointment_events',
+  'UPDATE ao_catalog',
+  'UPDATE ao_preferences',
+  'UPDATE ao_agenda',
+  'UPDATE document_procurements',
+  'UPDATE candidate_stage_progress',
+  'UPDATE candidate_workflow_assignments',
+  'INSERT INTO profile_notes',
+  'INSERT INTO private_profile_notes',
+  'INSERT INTO private_profile_note_events',
+  'UPDATE private_profile_notes',
+  'UPDATE profile_notes',
+  'INSERT INTO employment_contract_termination_links',
+  'INSERT INTO vehicle_notifications',
+  'INSERT INTO notification_email_deferrals',
+  'INSERT INTO notification_email_outbox',
+  'UPDATE notification_email_deferrals',
+  'UPDATE employee_workflow_assignments',
+  'DELETE FROM employee_stage_approvals',
+  'DELETE FROM workflow_stage_users',
+  'DELETE FROM workflow_stage_required_docs',
+  'DELETE FROM workflow_stages',
+]);
+export function applicationClient(NativeClient: any, url: string, epoch: string) {
+  const source = new URL(url);
+  if (
+    !/^postgres(ql)?:$/.test(source.protocol) ||
+    source.search !== '?sslmode=disable' ||
+    !source.port ||
+    !/^[a-z0-9-]+$/.test(epoch) ||
+    source.hostname !== '127.0.0.1' ||
+    !/^\/ao_lab_(16|18)$/.test(source.pathname)
+  )
+    throw new Error('AO_DATABASE');
+  const db = new NativeClient({
+    adapter: new PrismaPg({
+      connectionString: url,
+      application_name: 'tw:' + epoch + ':pool',
+      options: '-c timezone=UTC',
+    }),
+  });
+  return withMemberships(fenced(db, rawTables));
+}
+export function withMemberships(db: any) {
+  return db.$extends({
+    client: {
+      async $aoMemberships(this: any, key: { id: string } | { userId: string }) {
+        const scope = 'id' in key ? Prisma.sql`m.id=${key.id}` : Prisma.sql`m."userId"=${key.userId}`;
+        const rows = await this.$queryRaw(Prisma.sql`
+      SELECT m.id,m."userId",m."tenantId",m.status::text,t.status::text AS "tenantStatus"
+      FROM tenant_memberships m LEFT JOIN tenants t ON t.id=m."tenantId"
+      WHERE ${scope} ORDER BY m."tenantId"`);
+        return rows.map(({ tenantStatus, ...m }) => ({
+          ...m,
+          tenant: tenantStatus ? { status: tenantStatus } : null,
+        }));
+      },
+    },
+  });
+}

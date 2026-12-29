@@ -1,3 +1,4 @@
+import { ScreenTools } from '../../components/ao/ScreenTools';
 import { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTenantSyncVersion } from '../../contexts/TenantSyncContext';
@@ -469,6 +470,7 @@ export function NotificationCenter() {
           </Button>
         </div>
       </div>
+      <ScreenTools scope="inbox" />
 
       {/* Search bar — spec §4.11.4 keyword search across title + message. */}
       <div className="relative">

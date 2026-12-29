@@ -465,7 +465,9 @@ secTest('P6-INAPP-OWNERSHIP-01', { area: 'notifications', sec: ['REV-070'], titl
   await seed();
   const T = at('2027-03-10T08:00:00Z');
   const foreign = await doc('P6N_INAPP_FOREIGN', { tenant: 'B', owner: P.E_A, expiry: plusDays(day('2027-03-10'), 3) }); // stamped B, owned by an A employee
-  const racing = await doc('P6N_INAPP_RACE', { expiry: plusDays(day('2027-03-10'), 3) });
+  // The scanner pages by ascending id. Reach the contested row before
+  // unrelated overdue fixtures consume the 30 s synchronization window.
+  const racing = await doc('P6N_INAPP_RACE', { extra: { id: '00000000-0000-4000-8000-000000000048' }, expiry: plusDays(day('2027-03-10'), 3) });
   const tx = await txClient();
   let pending;
   try {

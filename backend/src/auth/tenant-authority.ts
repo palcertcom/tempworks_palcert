@@ -357,11 +357,13 @@ export async function authorizedTenantRoles(db: Db, userId: string): Promise<Aut
   const homeTenantId: string | null = user.agency?.tenantId ?? null;
   const globalRole = user.role ? { id: user.role.id, name: user.role.name } : null;
   const memberships: Array<{ id: string; tenantId: string; status: string; tenant: { status: string } | null }> =
-    await db.tenantMembership.findMany({
-      where: { userId },
-      select: { id: true, tenantId: true, status: true, tenant: { select: { status: true } } },
-      orderBy: { tenantId: 'asc' },
-    });
+    typeof db.$aoMemberships === 'function'
+      ? await db.$aoMemberships({ userId })
+      : await db.tenantMembership.findMany({
+          where: { userId },
+          select: { id: true, tenantId: true, status: true, tenant: { select: { status: true } } },
+          orderBy: { tenantId: 'asc' },
+        });
   const out: AuthorizedTenantRole[] = [];
   const seen = new Set<string>();
   for (const m of memberships) {

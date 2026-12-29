@@ -21,6 +21,8 @@
  * reconciliation report (scripts/saas/notes/note-attribution-report.sql)
  * for a separately approved remediation (BD-09).
  */
+import { isAoProjection } from '../ao/legacy-fields';
+import { ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { authoritativeSql, consistentSql, stageNoteAttributionValues } from './note-attribution';
 
@@ -32,21 +34,26 @@ export async function carryOverStageNotes(
     ? Prisma.sql`a."candidateId" = ${by.candidateId}`
     : Prisma.sql`a."id" = ${by.assignmentId}`;
   // Serialise with a concurrent soft delete of the same stage notes.
-  await tx.$queryRaw(Prisma.sql`
-    SELECT n."id" FROM "candidate_stage_notes" n
+  const projection = isAoProjection(tx);
+  const locked = await tx.$queryRaw(Prisma.sql`
+    SELECT n."id", n."isPrivate" FROM "candidate_stage_notes" n
       JOIN "candidate_stage_progress" p ON p."id" = n."progressId"
       JOIN "candidate_workflow_assignments" a ON a."id" = p."assignmentId"
      WHERE ${filter} FOR UPDATE OF n`);
+  // Never allow a cascade to erase a private note or copy it into the public store.
+  if (projection && locked.some((row: { isPrivate: boolean }) => row.isPrivate !== false)) {
+    throw new ConflictException('AO_PRIVATE_STAGE_NOTE');
+  }
   const carried: number = await tx.$executeRaw(Prisma.sql`
     INSERT INTO "profile_notes" ("id", "ownerType", "ownerId", "text", "category", "priority", "status", "tenantId",
-      "createdById", "createdAt", "updatedAt", "deletedAt", "isPrivate", "sourceType", "sourceStageNoteId",
+      "createdById", "createdAt", "updatedAt", "deletedAt", ${projection ? Prisma.empty : Prisma.sql`"isPrivate",`} "sourceType", "sourceStageNoteId",
       "workflowAssignmentId", "workflowProgressId", "workflowStageId", "workflowStageName", "originalOwnerType", "originalOwnerId")
     SELECT gen_random_uuid()::text,
            CASE WHEN e."id" IS NOT NULL THEN 'EMPLOYEE' ELSE 'CANDIDATE' END::"ProfileNoteOwner",
            COALESCE(e."id", a."candidateId"),
            n."content", 'GENERAL', 'MEDIUM', 'OPEN',
            ${authoritativeSql(attr)},
-           n."authorId", n."createdAt", n."updatedAt", n."deletedAt", n."isPrivate", 'WORKFLOW_STAGE', n."id",
+           n."authorId", n."createdAt", n."updatedAt", n."deletedAt", ${projection ? Prisma.empty : Prisma.sql`n."isPrivate",`} 'WORKFLOW_STAGE', n."id",
            a."id", p."id", p."stageId", s."name",
            CASE WHEN e."id" IS NOT NULL THEN 'CANDIDATE'::"ProfileNoteOwner" END,
            CASE WHEN e."id" IS NOT NULL THEN a."candidateId" END

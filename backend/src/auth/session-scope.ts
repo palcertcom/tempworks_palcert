@@ -64,10 +64,12 @@ export async function checkSessionScope(
   }
 
   if (s.membershipId) {
-    const m = await db.tenantMembership.findUnique({
-      where: { id: s.membershipId },
-      select: { userId: true, tenantId: true, status: true, tenant: { select: { status: true } } },
-    });
+    const m = typeof db.$aoMemberships === 'function'
+      ? (await db.$aoMemberships({ id: s.membershipId }))[0]
+      : await db.tenantMembership.findUnique({
+          where: { id: s.membershipId },
+          select: { userId: true, tenantId: true, status: true, tenant: { select: { status: true } } },
+        });
     if (!m || m.userId !== s.userId || m.tenantId !== s.tenantId || m.status !== 'ACTIVE') return 'membership-not-valid';
     if (m.tenant?.status !== 'ACTIVE') return 'tenant-not-valid';
     return null;

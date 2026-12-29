@@ -35,7 +35,7 @@ import { CONFIGURATION_REASONS, RequirementSubject, resolveRequiredDocuments, su
 import { isExpiredAt } from '../documents/document-expiry';
 import { guardString, guardBoolean, guardInt, guardStringArray, guardObject } from '../common/validation/body-guards';
 import { missingPersonLabel, personRowVisible, workflowPersonMissingError } from './workflow-orphan';
-
+import { isAoProjection } from '../ao/legacy-fields';
 /** Every value of the CandidateProgressStatus enum (B5: PATCH progress is validated against it). */
 const PROGRESS_STATUSES = ['ACTIVE', 'IN_PROGRESS', 'COMPLETED', 'SKIPPED', 'BLOCKED'] as const;
 /** A progress row the candidate is still "in" (not yet left). */
@@ -2193,7 +2193,7 @@ export class WorkflowService {
       // Re-decided on the locked note (owner FOR SHARE first, the conversion's order).
       const count: number = await (this.legacyPrisma as any).$transaction(async (tx: any) => {
         await tx.$queryRaw`SELECT 1 FROM "applicants" WHERE "id" = ${unified.ownerId} FOR SHARE`;
-        const cur: any[] = await tx.$queryRaw`SELECT "ownerType"::text AS "ownerType", "ownerId", "isPrivate", "createdById", "tenantId" FROM "profile_notes" WHERE "id" = ${noteId} AND "deletedAt" IS NULL FOR UPDATE`;
+        const cur: any[] = await tx.$queryRaw`SELECT "ownerType"::text AS "ownerType", "ownerId", ${isAoProjection(tx) ? Prisma.sql`false AS "isPrivate"` : Prisma.sql`"isPrivate"`}, "createdById", "tenantId" FROM "profile_notes" WHERE "id" = ${noteId} AND "deletedAt" IS NULL FOR UPDATE`;
         const n = cur[0];
         if (!n || n.ownerId !== unified.ownerId || !['APPLICANT', 'CANDIDATE'].includes(n.ownerType)) throw notFound();
         if (!attributionMatches(await profileNoteAttribution(tx, noteId), tid)) throw notFound();

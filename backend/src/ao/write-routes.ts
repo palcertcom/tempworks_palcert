@@ -1,0 +1,336 @@
+import { Public } from '../common/decorators/public.decorator';
+import { ModuleRef } from '@nestjs/core';
+import { LoginV2Dto } from '../auth/dto/login-v2.dto';
+import { ForbiddenException, UnauthorizedException, Header } from '@nestjs/common';
+import { loginUnderLocks } from './write-session';
+// The lab admits specific operations, never a writable general-purpose client.
+import {
+  Body,
+  Controller,
+  Patch,
+  Post,
+  Delete,
+  HttpCode,
+  Param,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { RequirePermission } from '../auth/decorators/require-permission.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { credentialPrefix } from '../auth/session-tokens.service';
+import type { PrismaService } from '../prisma/prisma.service';
+import { Actor, Tx, actor, owner } from './access';
+import { AoAdmission } from './admission';
+import { exact, Fields, str, yes, requireOne, checkDocumentRole, hr, admins } from './options';
+import { namedWrite } from './client';
+import { inAuthorizedWrite } from './fence';
+import { agencyLock, writeParents } from './write-check';
+import { parent } from './references';
+
+class ChainMoved extends Error {}
+type Kind = 'EMPLOYEE' | 'APPLICANT';
+const changed = (n: number) => {
+  if (n !== 1) throw new ConflictException('AO_STALE_ROW');
+};
+const own = (u: Actor, agency: string) => {
+  if (!u.agencyIsSystem && agency !== u.agencyId) throw new NotFoundException();
+};
+async function record(tx: Tx, u: Actor, action: string, entity: string, id: string, details: object = {}) {
+  changed(
+    await namedWrite(
+      'audit_logs',
+      () => tx.$executeRaw`INSERT INTO audit_logs(id,"userId","tenantId",action,entity,"entityId",changes,"createdAt")
+ VALUES(${randomUUID()},${u.id},${u.tenantId},${action},${entity},${id},${JSON.stringify(details)}::jsonb,clock_timestamp())`,
+    ),
+  );
+}
+export class R2Writes {
+  constructor(
+    private readonly db: PrismaService,
+    private readonly lease: AoAdmission,
+  ) {}
+  private async transaction<T>(run: (tx: Tx) => Promise<T>): Promise<T> {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        return await this.db.$transaction(
+          async (tx) => {
+            await this.lease.guard(tx, true);
+            const result = await inAuthorizedWrite(() => run(tx));
+            await this.lease.guard(tx, true);
+            return result;
+          },
+          { isolationLevel: 'ReadCommitted', timeout: 12000 },
+        );
+      } catch (e) {
+        const retry =
+          e instanceof ChainMoved || e?.code === 'P2034' || ['40001', '40P01'].includes(e?.meta?.code);
+        if (!retry) throw e;
+        if (attempt) throw new ConflictException('AO_CONCURRENT_CHANGE');
+      }
+    }
+    throw new ConflictException();
+  }
+  private async lockPerson(tx: Tx, u: Actor, kind: Kind, id: string, write: boolean) {
+    const hint = requireOne(
+      kind === 'EMPLOYEE'
+        ? await tx.$queryRaw<any[]>`SELECT "agencyId" FROM employees WHERE id=${id}`
+        : await tx.$queryRaw<any[]>`SELECT "agencyId" FROM applicants WHERE id=${id}`,
+    );
+    own(u, hint.agencyId);
+    for (const a of [...new Set([u.agencyId, hint.agencyId].filter(Boolean))].sort())
+      await agencyLock(tx, u, a);
+    if (write) {
+      if (kind === 'EMPLOYEE')
+        requireOne(
+          await tx.$queryRaw<
+            any[]
+          >`SELECT id FROM employees WHERE id=${id} AND "tenantId"=${u.tenantId} AND "deletedAt" IS NULL FOR UPDATE`,
+        );
+      else
+        requireOne(
+          await tx.$queryRaw<
+            any[]
+          >`SELECT id FROM applicants WHERE id=${id} AND "tenantId"=${u.tenantId} AND "deletedAt" IS NULL FOR UPDATE`,
+        );
+    }
+    const current = await owner(tx, kind, id, u.tenantId);
+    if (hint.agencyId !== current.agencyId) throw new ChainMoved();
+    return current;
+  }
+  manager(u: Actor, id: string, userId: string) {
+    return this.transaction(async (tx) => {
+      own(u, id);
+      const row = requireOne(
+        await tx.$queryRaw<
+          any[]
+        >`SELECT "managerId" FROM agencies WHERE id=${id} AND "tenantId"=${u.tenantId} AND "deletedAt" IS NULL FOR UPDATE`,
+      );
+      const data = { managerId: userId };
+      await writeParents(tx, u, 'agencies', { id, tenantId: u.tenantId, ...data }, data);
+      await actor(tx, u, 'agencies:update', admins);
+      if (row.managerId !== userId) {
+        changed(
+          await namedWrite(
+            'agencies',
+            () =>
+              tx.$executeRaw`UPDATE agencies SET "managerId"=${userId},"updatedAt"=clock_timestamp() WHERE id=${id} AND "tenantId"=${u.tenantId}`,
+          ),
+        );
+        await record(tx, u, 'SET_AGENCY_MANAGER', 'Agency', id, data);
+      }
+      return { id, ...data };
+    });
+  }
+  assign(u: Actor, id: string, ownerUserId: string | null) {
+    return this.transaction(async (tx) => {
+      const source = await this.lockPerson(tx, u, 'APPLICANT', id, true);
+      const data = { ownerUserId };
+      await writeParents(tx, u, 'applicants', { ...source, ...data }, data);
+      await actor(tx, u, 'applicants:update', hr);
+      const current = requireOne(
+        await tx.$queryRaw<
+          any[]
+        >`SELECT "ownerUserId" FROM applicants WHERE id=${id} AND "tenantId"=${u.tenantId}`,
+      );
+      if (current.ownerUserId !== ownerUserId) {
+        changed(
+          await namedWrite(
+            'applicants',
+            () =>
+              tx.$executeRaw`UPDATE applicants SET "ownerUserId"=${ownerUserId},"updatedAt"=clock_timestamp() WHERE id=${id} AND "tenantId"=${u.tenantId}`,
+          ),
+        );
+        await record(tx, u, 'ASSIGN_OWNER', 'Applicant', id, {
+          previousOwnerId: current.ownerUserId,
+          ownerUserId,
+        });
+      }
+      return { id, ...data };
+    });
+  }
+  profile(u: Actor, id: string, locked: boolean) {
+    return this.transaction(async (tx) => {
+      const source = await this.lockPerson(tx, u, 'EMPLOYEE', id, true);
+      // Same-agency access grants visibility only. For an external
+      // principal an explicit edit grant must survive to commit.
+      {
+        const [grant] = await tx.$queryRaw<any[]>`SELECT "canEdit" FROM employee_agency_access
+       WHERE "employeeId"=${id} AND "agencyId"=${u.agencyId} FOR SHARE`;
+        if (!grant?.canEdit) throw new ForbiddenException();
+      }
+      const data = { profileLockedBy: locked ? u.id : null };
+      await writeParents(tx, u, 'employees', { ...source, ...data }, data);
+      await actor(tx, u, 'employees:update', hr);
+      const r = requireOne(
+        await tx.$queryRaw<
+          any[]
+        >`SELECT "profileLocked" FROM employees WHERE id=${id} AND "tenantId"=${u.tenantId}`,
+      );
+      if (r.profileLocked !== locked) {
+        changed(
+          await namedWrite(
+            'employees',
+            () => tx.$executeRaw`UPDATE employees SET "profileLocked"=${locked},"profileLockedBy"=${data.profileLockedBy},
+     "profileLockedAt"=CASE WHEN ${locked} THEN clock_timestamp() ELSE NULL END,"updatedAt"=clock_timestamp()
+     WHERE id=${id} AND "tenantId"=${u.tenantId}`,
+          ),
+        );
+        await record(tx, u, 'EMPLOYEE_PROFILE_LOCK', 'Employee', id, { locked });
+      }
+      return { id, profileLocked: locked };
+    });
+  }
+  mute(u: Actor, id: string, reason: string | null) {
+    return this.transaction(async (tx) => {
+      const hint = requireOne(
+        await tx.$queryRaw<
+          any[]
+        >`SELECT "entityType","entityId" FROM documents WHERE id=${id} AND "tenantId"=${u.tenantId} AND "deletedAt" IS NULL`,
+      );
+      if (!['EMPLOYEE', 'APPLICANT'].includes(hint.entityType)) throw new NotFoundException();
+      await this.lockPerson(tx, u, hint.entityType, hint.entityId, false);
+      const d = requireOne(
+        await tx.$queryRaw<
+          any[]
+        >`SELECT "tenantId","entityType","entityId","documentTypeId","notificationsMutedAt","notificationsMutedById","notificationsMuteReason","docId","archivedAt" FROM documents WHERE id=${id} AND "tenantId"=${u.tenantId} AND "deletedAt" IS NULL FOR UPDATE`,
+      );
+      if (hint.entityType !== d.entityType || hint.entityId !== d.entityId) throw new ChainMoved();
+      if (d.archivedAt) throw new ConflictException();
+      const data = { notificationsMutedById: reason ? u.id : null };
+      await writeParents(tx, u, 'documents', { ...d, ...data }, data);
+      await parent(tx, u, 'document_procurements.documentTypeId', d.documentTypeId);
+      await actor(tx, u, 'documents:update', hr);
+      await actor(tx, u, 'documents:read');
+      await actor(tx, u, d.entityType === 'EMPLOYEE' ? 'employees:read' : 'applicants:read');
+      await checkDocumentRole(tx, u, d.documentTypeId, true);
+      if (!reason && !d.notificationsMutedAt) return { id, muted: false, changed: false };
+      const at = reason ? new Date() : null;
+      changed(
+        await namedWrite(
+          'documents',
+          () => tx.$executeRaw`UPDATE documents SET "notificationsMutedAt"=${at},
+     "notificationsMutedById"=${data.notificationsMutedById},"notificationsMuteReason"=${reason},"updatedAt"=clock_timestamp() WHERE id=${id} AND "tenantId"=${u.tenantId}`,
+        ),
+      );
+      const pending = reason
+        ? await namedWrite(
+            'notification_email_outbox',
+            () => tx.$executeRaw`UPDATE notification_email_outbox SET status='CANCELLED',"lastError"='document notifications muted'
+      WHERE "tenantId"=${u.tenantId} AND "documentId"=${id} AND status='PENDING' AND ("eventClass"='EXPIRY' OR "eventType" IN ('DOCUMENT_EXPIRING_SOON','DOCUMENT_EXPIRED'))`,
+          )
+        : 0;
+      const [alerts] = await tx.$queryRaw<
+        any[]
+      >`SELECT count(*)::int AS n FROM compliance_alerts WHERE "documentId"=${id} AND "tenantId"=${u.tenantId} AND status IN ('OPEN','ACKNOWLEDGED')`;
+      await record(
+        tx,
+        u,
+        reason ? 'DOCUMENT_NOTIFICATIONS_MUTED' : 'DOCUMENT_NOTIFICATIONS_UNMUTED',
+        'Document',
+        id,
+        {
+          docId: d.docId ?? null,
+          previous: d.notificationsMutedAt
+            ? {
+                mutedAt: d.notificationsMutedAt,
+                mutedById: d.notificationsMutedById,
+                reason: d.notificationsMuteReason,
+              }
+            : null,
+          ...(reason
+            ? { at, pendingEmailsCancelled: pending, openAlertsKept: alerts.n, reason }
+            : { cause: 'MANUAL' }),
+        },
+      );
+      return {
+        id,
+        muted: !!reason,
+        changed: true,
+        mutedAt: at,
+        reason,
+        openAlertsKept: alerts.n,
+        pendingEmailsCancelled: pending,
+      };
+    });
+  }
+  async login(dto: LoginV2Dto, modules: ModuleRef) {
+    const outcome = await this.transaction((tx) => loginUnderLocks(tx, dto, modules));
+    if (!outcome) throw new UnauthorizedException('Invalid credentials');
+    return outcome;
+  }
+  logout(u: Actor) {
+    return this.transaction(async (tx) => {
+      await agencyLock(tx, u, u.agencyId);
+      requireOne(await tx.$queryRaw<any[]>`SELECT id FROM users WHERE id=${u.id} FOR UPDATE`);
+      await actor(tx, u);
+      changed(
+        await namedWrite(
+          'users',
+          () =>
+            tx.$executeRaw`UPDATE users SET "refreshToken"=NULL,"updatedAt"=clock_timestamp() WHERE id=${u.id} AND starts_with("refreshToken",${credentialPrefix(u.sessionId)})`,
+        ),
+      );
+      await record(tx, u, 'LOGOUT', 'User', u.id);
+      return { message: 'Logged out' };
+    });
+  }
+}
+
+@Controller()
+export class R2WriteRoutes {
+  constructor(
+    private readonly writes: R2Writes,
+    private readonly modules: ModuleRef,
+  ) {}
+  @Public()
+  @Post('auth/login-v2')
+  @Header('Cache-Control', 'no-store')
+  @HttpCode(200)
+  login(@Body() dto: LoginV2Dto) {
+    return this.writes.login(dto, this.modules);
+  }
+  @Patch('agencies/:id/manager')
+  @Roles('System Admin')
+  @RequirePermission('agencies:update')
+  manager(@CurrentUser() u: Actor, @Param('id') id: string, @Body() body: Fields) {
+    exact(body, 'userId');
+    return this.writes.manager(u, str(id), str(body.userId, 64));
+  }
+  @Patch('applicants/:id/owner')
+  @Roles('System Admin', 'HR Manager')
+  @RequirePermission('applicants:update')
+  assign(@CurrentUser() u: Actor, @Param('id') id: string, @Body() body: Fields) {
+    exact(body, 'ownerUserId');
+    return this.writes.assign(u, str(id), body.ownerUserId === null ? null : str(body.ownerUserId, 64));
+  }
+  @Patch('employees/:id/profile-lock')
+  @Roles('System Admin', 'HR Manager')
+  @RequirePermission('employees:update')
+  profile(@CurrentUser() u: Actor, @Param('id') id: string, @Body() body: Fields) {
+    exact(body, 'locked');
+    return this.writes.profile(u, str(id), yes(body.locked));
+  }
+  @Post('documents/:id/notifications/mute')
+  @HttpCode(200)
+  @Roles('System Admin', 'HR Manager')
+  @RequirePermission('documents:update')
+  mute(@CurrentUser() u: Actor, @Param('id') id: string, @Body() body: Fields) {
+    exact(body, 'reason');
+    return this.writes.mute(u, str(id), str(body.reason, 500));
+  }
+  @Delete('documents/:id/notifications/mute')
+  @Roles('System Admin', 'HR Manager')
+  @RequirePermission('documents:update')
+  unmute(@CurrentUser() u: Actor, @Param('id') id: string, @Body() body: Fields) {
+    exact(body ?? {}, '');
+    return this.writes.mute(u, str(id), null);
+  }
+  @Post('auth/logout')
+  @HttpCode(200)
+  logout(@CurrentUser() u: Actor, @Body() body: Fields) {
+    exact(body ?? {}, '');
+    return this.writes.logout(u);
+  }
+}

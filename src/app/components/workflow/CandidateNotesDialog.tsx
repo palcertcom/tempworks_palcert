@@ -1,3 +1,4 @@
+import { formatDateTime } from '../../../i18n/formatters';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Lock, X } from 'lucide-react';
@@ -6,8 +7,8 @@ import { apiError } from '../../../i18n/apiError';
 
 /** Author, time, stage and privacy of one note — shared by the board row and "View All". */
 export function NoteLine({ note, compact = false }: { note: WorkflowCandidateNote; compact?: boolean }) {
-  const { t, i18n } = useTranslation('pages');
-  const when = new Date(note.createdAt).toLocaleString(i18n.language, { dateStyle: 'short', timeStyle: 'short' });
+  const { t } = useTranslation('pages');
+  const when = formatDateTime(new Date(note.createdAt));
   const author = note.author ? `${note.author.firstName} ${note.author.lastName}`.trim() : t('pipelines.notes.unknownAuthor');
   return (
     <div className={`text-start ${compact ? 'text-xs' : 'text-sm'}`} data-testid="candidate-note">

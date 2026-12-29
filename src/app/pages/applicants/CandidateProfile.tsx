@@ -1,3 +1,4 @@
+import { ScreenTools } from '../../components/ao/ScreenTools';
 import { useState, useEffect } from 'react';
 import { Link, useParams, useNavigate } from 'react-router';
 import { useNavigationOrigin, useUrlTab } from '../../hooks/useNavigationContext';
@@ -657,6 +658,7 @@ export function CandidateProfile() {
           )}
         </div>
       </div>
+      <ScreenTools scope="applicant" id={id} />
 
       {/* Hero Card */}
       <Card>

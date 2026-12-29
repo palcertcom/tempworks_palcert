@@ -1,0 +1,2585 @@
+// Isolated AO-1 Tier S projection. No runtime or deployment wiring.
+generator client {
+  output = "./generated-lab-client"
+  provider        = "prisma-client-js"
+  previewFeatures = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model activation_tokens {
+  id        String    @id
+  userId    String
+  token     String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  users     users     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model agencies {
+  id                          String                        @id
+  name                        String
+  country                     String
+  contactPerson               String
+  contactFirstName            String?
+  contactMiddleName           String?
+  contactLastName             String?
+  email                       String
+  phone                       String
+  whatsapp                    String?
+  website                     String?
+  addressLine1                String?
+  addressLine2                String?
+  city                        String?
+  stateRegion                 String?
+  postalCode                  String?
+  status                      AgencyStatus                  @default(ACTIVE)
+  logoUrl                     String?
+  notes                       String?
+  maxUsersPerAgency           Int                           @default(10)
+  managerId                   String?
+  createdAt                   DateTime                      @default(now())
+  updatedAt                   DateTime
+  deletedAt                   DateTime?
+  deletedBy                   String?
+  deletionReason              String?
+  tenantId                    String?
+  isDefault                   Boolean                       @default(false)
+  parentId                    String?
+  agency_permission_overrides agency_permission_overrides[]
+  applicants                  applicants[]
+  employee_agency_access      employee_agency_access[]
+  employees                   employees[]
+  users                       users[]
+  vehicles                    vehicles[]
+
+  @@index([tenantId])
+}
+
+model agency_memberships {
+  id           String                @id
+  membershipId String
+  agencyId     String
+  scope        AgencyMembershipScope @default(FULL)
+
+  @@unique([membershipId, agencyId])
+  @@index([agencyId])
+}
+
+model agency_permission_overrides {
+  id         String   @id
+  agencyId   String
+  permission String
+  allow      Boolean  @default(true)
+  createdAt  DateTime @default(now()) @db.Timestamp(6)
+  updatedAt  DateTime @default(now()) @db.Timestamp(6)
+  agencies   agencies @relation(fields: [agencyId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([agencyId, permission])
+  @@index([agencyId], map: "idx_agency_permission_overrides_agency")
+}
+
+model agency_split_progress {
+  old_agency_id         String    @id
+  new_tenant_id         String
+  new_default_agency_id String
+  status                String    @default("PENDING")
+  error                 String?
+  started_at            DateTime  @default(now())
+  finished_at           DateTime?
+
+  @@index([status])
+}
+
+model agency_user_permissions {
+  id          String   @id
+  userId      String
+  permission  String
+  granted     Boolean  @default(true)
+  grantedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now())
+  users       users    @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([userId, permission])
+}
+
+model applicant_agency_history {
+  id           String     @id
+  applicantId  String
+  agencyId     String?
+  agencyName   String
+  assignedAt   DateTime   @default(now())
+  removedAt    DateTime?
+  assignedById String?
+  reason       String?
+  notes        String?
+  applicants   applicants @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+}
+
+model applicant_financial_profiles {
+  id            String     @id
+  applicantId   String     @unique
+  employeeId    String?    @unique
+  bankName      String?
+  accountHolder String?
+  accountNumber String?
+  sortCode      String?
+  iban          String?
+  bankAddress   String?
+  taxCode       String?
+  niNumber      String?
+  paymentMethod String?
+  salaryAgreed  Decimal?   @db.Decimal(10, 2)
+  currency      String     @default("GBP")
+  notes         String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime
+  applicants    applicants @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+}
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model applicants {
+  id                           String                        @id
+  tier                         ApplicantTier                 @default(LEAD)
+  firstName                    String
+  middleName                   String?
+  lastName                     String
+  email                        String
+  phone                        String
+  nationality                  String?
+  citizenship                  String?
+  gender                       Gender?
+  dateOfBirth                  DateTime?
+  countryOfBirth               String?
+  cityOfBirth                  String?
+  photoUrl                     String?
+  hasDrivingLicense            Boolean                       @default(false)
+  status                       ApplicantStatus               @default(NEW)
+  jobTypeId                    String?
+  agencyId                     String?
+  residencyStatus              String?
+  hasNationalInsurance         Boolean                       @default(false)
+  nationalInsuranceNumber      String?
+  hasWorkAuthorization         Boolean                       @default(false)
+  workAuthorizationType        String?
+  workAuthorizationExpiry      DateTime?
+  preferredStartDate           DateTime?
+  availability                 String?
+  willingToRelocate            Boolean                       @default(false)
+  preferredLocations           String?
+  salaryExpectation            String?
+  notes                        String?
+  leadNumber                   String?                       @unique(where: raw("(\"leadNumber\" IS NOT NULL)"))
+  candidateNumber              String?                       @unique(where: raw("(\"candidateNumber\" IS NOT NULL)"))
+  candidateConvertedAt         DateTime?
+  employeeConvertedAt          DateTime?
+  applicationData              Json?
+  convertedToEmployeeId        String?
+  createdById                  String?
+  source                       String                        @default("STAFF_CREATED")
+  createdAt                    DateTime                      @default(now())
+  updatedAt                    DateTime
+  deletedAt                    DateTime?
+  deletedBy                    String?
+  deletionReason               String?
+  currentWorkflowStageId       String?
+  jobAdId                      String?
+  ownerUserId                  String?
+  approvalStatus               AgencyApprovalStatus          @default(APPROVED)
+  approvedById                 String?
+  approvedAt                   DateTime?                     @db.Timestamp(6)
+  rejectionReason              String?
+  tenantId                     String?
+  applicant_agency_history     applicant_agency_history[]
+  applicant_financial_profiles applicant_financial_profiles?
+  agencies                     agencies?                     @relation(fields: [agencyId], references: [id])
+  users                        users?                        @relation(fields: [createdById], references: [id], onUpdate: NoAction)
+  stage_templates              stage_templates?              @relation(fields: [currentWorkflowStageId], references: [id])
+  job_ads                      job_ads?                      @relation(fields: [jobAdId], references: [id])
+  job_types                    job_types?                    @relation(fields: [jobTypeId], references: [id])
+  candidate_delete_requests    candidate_delete_requests[]
+
+  @@index([ownerUserId])
+  @@index([tenantId])
+  @@index([tenantId, status, createdAt(sort: Desc)])
+  @@index([approvalStatus], map: "idx_applicants_approval_status")
+  @@index([deletedAt], map: "idx_applicants_deleted_at", where: raw("(\"deletedAt\" IS NOT NULL)"))
+}
+
+model application_drafts {
+  id          String   @id
+  createdById String   @unique
+  jobAdId     String?
+  formData    Json     @default("{}")
+  photoUrl    String?
+  documents   Json     @default("[]")
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @db.Timestamptz(6)
+  users       users    @relation(fields: [createdById], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "application_drafts_createdbyid_fkey")
+
+  @@index([jobAdId], map: "application_drafts_jobadid_idx")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model application_instances {
+  instanceId                   String                       @id @db.Uuid
+  epoch                        String
+  buildRevision                String
+  buildKind                    String
+  applicationName              String
+  startedAt                    DateTime                     @db.Timestamptz(6)
+  lastSeenAt                   DateTime                     @db.Timestamptz(6)
+  stoppedAt                    DateTime?                    @db.Timestamptz(6)
+  release_compatibility_epochs release_compatibility_epochs @relation(fields: [epoch], references: [epoch], onUpdate: Restrict)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model appointment_events {
+  id            String       @id
+  appointmentId String
+  action        String
+  actorId       String?
+  version       Int
+  details       Json?
+  createdAt     DateTime     @default(now())
+  appointments  appointments @relation(fields: [appointmentId], references: [id], onUpdate: Restrict)
+
+  @@index([appointmentId, createdAt])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model appointments {
+  id                        String               @id
+  tenantId                  String
+  ownerType                 String
+  applicantId               String?
+  employeeId                String?
+  type                      String
+  typeDetail                String?
+  startsAt                  DateTime
+  localDate                 String
+  localTime                 String
+  timeZone                  String               @default("Europe/Bratislava")
+  location                  String?
+  notes                     String?
+  responsibleUserId         String
+  status                    String               @default("SCHEDULED")
+  version                   Int                  @default(1)
+  reminderAt                DateTime?
+  reminderLocalDate         String?
+  reminderLocalTime         String?
+  reminderVersion           Int                  @default(1)
+  reminderDispatchedVersion Int?
+  reminderDeliveredAt       DateTime?
+  reminderSuppressedAt      DateTime?
+  reminderSuppressedReason  String?
+  idempotencyKey            String?
+  createdById               String
+  createdAt                 DateTime             @default(now())
+  updatedById               String?
+  updatedAt                 DateTime             @default(now())
+  completedById             String?
+  completedAt               DateTime?
+  cancelledById             String?
+  cancelledAt               DateTime?
+  cancelReason              String?
+  convertedAt               DateTime?
+  subjectRefSnapshot        String?
+  appointment_events        appointment_events[]
+
+  @@unique([tenantId, createdById, idempotencyKey], map: "appointments_idempotency_key", where: raw("(\"idempotencyKey\" IS NOT NULL)"))
+  @@index([applicantId])
+  @@index([employeeId])
+  @@index([responsibleUserId, status])
+  @@index([status, reminderAt])
+  @@index([tenantId, startsAt])
+}
+
+model attendance_locked_periods {
+  id         String   @id
+  year       Int
+  month      Int
+  lockedById String?
+  lockedAt   DateTime @default(now()) @db.Timestamptz(6)
+  reason     String?
+  tenantId   String?
+  employeeId String?
+  users      users?   @relation(fields: [lockedById], references: [id], onUpdate: NoAction)
+
+  @@unique([year, month], map: "attendance_locked_periods_global_year_month_uq", where: raw("(\"tenantId\" IS NULL)"))
+  @@unique([tenantId, year, month], map: "attendance_locked_periods_tenant_year_month_key")
+  @@unique([year, month])
+  @@index([employeeId])
+  @@index([tenantId])
+  @@index([year, month])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model attendance_period_lock_events {
+  id                      String                  @id
+  lockId                  String
+  action                  String
+  actorId                 String?
+  at                      DateTime                @db.Timestamptz(6)
+  reason                  String?
+  attendance_period_locks attendance_period_locks @relation(fields: [lockId], references: [id], onUpdate: Restrict)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model attendance_period_locks {
+  id                            String                          @id
+  scope                         String
+  tenantId                      String
+  employeeId                    String?
+  year                          Int
+  month                         Int
+  lockedById                    String?
+  lockedAt                      DateTime                        @db.Timestamptz(6)
+  reason                        String?
+  releasedAt                    DateTime?                       @db.Timestamptz(6)
+  releasedById                  String?
+  createdAt                     DateTime                        @db.Timestamptz(6)
+  attendance_period_lock_events attendance_period_lock_events[]
+
+  @@unique([employeeId, year, month], map: "active_lock_employee", where: raw("((scope = 'EMPLOYEE'::text) AND (\"releasedAt\" IS NULL))"))
+  @@unique([tenantId, year, month], map: "active_lock_tenant", where: raw("((scope = 'TENANT'::text) AND (\"releasedAt\" IS NULL))"))
+  @@index([year, month], map: "active_lock_month", where: raw("(\"releasedAt\" IS NULL)"))
+}
+
+model attendance_records {
+  id                 String            @id
+  employeeId         String
+  date               DateTime          @db.Date
+  status             AttendanceStatus  @default(PRESENT)
+  checkIn            String?
+  checkOut           String?
+  breakIn            String?
+  breakOut           String?
+  interruptionIn     String?
+  interruptionOut    String?
+  interruptionStatus AttendanceStatus?
+  workingHours       Float?
+  notes              String?
+  createdById        String?
+  updatedById        String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime
+  tenantId           String?
+
+  @@unique([employeeId, date])
+  @@index([date])
+  @@index([employeeId])
+  @@index([tenantId, date])
+  @@index([tenantId])
+}
+
+model audit_logs {
+  id             String    @id
+  userId         String?
+  userEmail      String?
+  action         String
+  entity         String
+  entityId       String
+  changes        Json?
+  ipAddress      String?
+  userAgent      String?
+  createdAt      DateTime  @default(now())
+  deletedAt      DateTime?
+  deletedBy      String?
+  deletionReason String?
+  tenantId       String?
+  users          users?    @relation(fields: [userId], references: [id])
+
+  @@index([tenantId])
+}
+
+model backup_schedule_claims {
+  occurrence String   @id
+  instance   String
+  claimedAt  DateTime @default(now())
+}
+
+model candidate_delete_requests {
+  id                                                   String     @id
+  candidateId                                          String
+  requestedById                                        String
+  reason                                               String
+  status                                               String     @default("PENDING")
+  reviewedById                                         String?
+  reviewedAt                                           DateTime?
+  reviewNotes                                          String?
+  createdAt                                            DateTime   @default(now())
+  updatedAt                                            DateTime   @default(now())
+  applicants                                           applicants @relation(fields: [candidateId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users_candidate_delete_requests_requestedByIdTousers users      @relation("candidate_delete_requests_requestedByIdTousers", fields: [requestedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users_candidate_delete_requests_reviewedByIdTousers  users?     @relation("candidate_delete_requests_reviewedByIdTousers", fields: [reviewedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model candidate_stage_approvals {
+  id           String           @id
+  progressId   String
+  decision     ApprovalDecision @default(PENDING)
+  approvedById String?
+  notes        String?
+  decidedAt    DateTime?
+  createdAt    DateTime         @default(now())
+
+  @@index([progressId])
+}
+
+model candidate_stage_notes {
+  id         String    @id
+  progressId String
+  content    String
+  isPrivate  Boolean   @default(false)
+  authorId   String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime
+  deletedAt  DateTime?
+
+  @@index([progressId])
+}
+
+model candidate_stage_progress {
+  id           String                  @id
+  assignmentId String
+  stageId      String
+  status       CandidateProgressStatus @default(ACTIVE)
+  enteredAt    DateTime                @default(now())
+  completedAt  DateTime?
+  slaDeadline  DateTime?
+  flagged      Boolean                 @default(false)
+  flagReason   String?
+  createdAt    DateTime                @default(now())
+  updatedAt    DateTime
+
+  @@index([assignmentId])
+  @@index([stageId])
+  @@index([status])
+}
+
+model candidate_workflow_assignments {
+  id           String                   @id(map: "candidate_pipeline_assignments_pkey")
+  candidateId  String
+  workflowId   String
+  status       WorkflowAssignmentStatus @default(ACTIVE)
+  assignedAt   DateTime                 @default(now()) @db.Timestamptz(6)
+  completedAt  DateTime?                @db.Timestamptz(6)
+  assignedById String?
+  notes        String?
+  tenantId     String?
+
+  @@index([candidateId], map: "candidate_pipeline_assignments_candidateId_idx")
+  @@index([workflowId], map: "candidate_pipeline_assignments_pipelineId_idx")
+  @@index([tenantId])
+}
+
+model company_export_profiles {
+  id                 String    @id
+  name               String
+  legalName          String?
+  addressLine1       String?
+  addressLine2       String?
+  city               String?
+  postalCode         String?
+  country            String?
+  phone              String?
+  email              String?
+  vatNumber          String?
+  registrationNumber String?
+  logoUrl            String?
+  footer             String?
+  isDefault          Boolean   @default(false)
+  deletedAt          DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @default(now())
+  tenantId           String?
+
+  @@index([deletedAt])
+  @@index([tenantId])
+}
+
+model compliance_alerts {
+  id           String        @id
+  entityType   EntityType
+  entityId     String
+  documentId   String?
+  alertType    String
+  severity     AlertSeverity @default(MEDIUM)
+  message      String
+  status       AlertStatus   @default(OPEN)
+  dueDate      DateTime?
+  resolvedAt   DateTime?
+  resolvedById String?
+  notes        String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime
+  tenantId     String?
+  documents    documents?    @relation(fields: [documentId], references: [id])
+  users        users?        @relation(fields: [resolvedById], references: [id])
+
+  @@index([tenantId])
+  @@index([tenantId, status])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model document_procurements {
+  id                       String                    @id
+  tenantId                 String
+  ownerType                EntityType
+  ownerId                  String
+  documentTypeId           String
+  status                   DocumentProcurementStatus
+  note                     String?
+  createdById              String
+  updatedById              String?
+  createdAt                DateTime                  @default(now())
+  updatedAt                DateTime
+  documentTypeNameSnapshot String?
+
+  @@unique([ownerType, ownerId, documentTypeId])
+  @@index([tenantId])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model document_requirement_refs {
+  id                       String   @id
+  sourceKind               String
+  sourceId                 String
+  jobTypeId                String?
+  jobAdId                  String?
+  stageTemplateId          String?
+  documentTypeId           String?
+  resolution               String
+  unresolvedKey            String?
+  legacyValue              String?
+  origin                   String
+  position                 Int      @default(0)
+  createdById              String?
+  createdAt                DateTime @default(now())
+  documentTypeNameSnapshot String?
+
+  @@unique([sourceKind, sourceId, documentTypeId], map: "document_requirement_refs_source_type_key")
+  @@unique([sourceKind, sourceId, unresolvedKey], map: "document_requirement_refs_source_unresolved_key")
+  @@index([documentTypeId])
+}
+
+model document_type_permissions {
+  id             String         @id
+  documentTypeId String
+  roleId         String
+  canUpload      Boolean        @default(true)
+  canView        Boolean        @default(true)
+  canEdit        Boolean        @default(false)
+  canDelete      Boolean        @default(false)
+  canRenew       Boolean        @default(false)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime
+  document_types document_types @relation(fields: [documentTypeId], references: [id], onDelete: Cascade)
+  roles          roles          @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([documentTypeId, roleId])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model document_types {
+  id                        String                      @id
+  name                      String                      @unique
+  code                      String?
+  description               String?
+  category                  String
+  required                  Boolean                     @default(false)
+  trackExpiry               Boolean                     @default(true)
+  renewalPeriodDays         Int?
+  isActive                  Boolean                     @default(true)
+  translations              Json?
+  createdAt                 DateTime                    @default(now())
+  updatedAt                 DateTime
+  deletedAt                 DateTime?
+  deletedBy                 String?
+  deletionReason            String?
+  expiryReminderDays        Int[]
+  document_type_permissions document_type_permissions[]
+  documents                 documents[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model documents {
+  id                                  String              @id
+  docId                               String?             @unique
+  name                                String
+  documentTypeId                      String
+  entityType                          EntityType
+  entityId                            String
+  fileUrl                             String
+  mimeType                            String
+  fileSize                            Int
+  status                              DocumentStatus      @default(PENDING)
+  issueDate                           DateTime?
+  expiryDate                          DateTime?
+  issueCountry                        String?
+  issuer                              String?
+  documentNumber                      String?
+  notes                               String?
+  rejectionReason                     String?
+  uploadedById                        String
+  verifiedById                        String?
+  verifiedAt                          DateTime?
+  renewedFromId                       String?
+  createdAt                           DateTime            @default(now())
+  updatedAt                           DateTime
+  deletedAt                           DateTime?
+  deletedBy                           String?
+  deletionReason                      String?
+  archivedAt                          DateTime?
+  archivedBy                          String?
+  tenantId                            String?
+  notificationsMuteReason             String?
+  notificationsMutedAt                DateTime?
+  notificationsMutedById              String?
+  compliance_alerts                   compliance_alerts[]
+  document_types                      document_types      @relation(fields: [documentTypeId], references: [id])
+  documents                           documents?          @relation("documentsTodocuments", fields: [renewedFromId], references: [id])
+  other_documents                     documents[]         @relation("documentsTodocuments")
+  users_documents_uploadedByIdTousers users               @relation("documents_uploadedByIdTousers", fields: [uploadedById], references: [id])
+  users_documents_verifiedByIdTousers users?              @relation("documents_verifiedByIdTousers", fields: [verifiedById], references: [id])
+
+  @@index([archivedAt], where: raw("(\"archivedAt\" IS NULL)"))
+  @@index([documentTypeId])
+  @@index([entityType, entityId])
+  @@index([expiryDate])
+  @@index([notificationsMutedAt])
+  @@index([status])
+  @@index([tenantId])
+  @@index([tenantId, status])
+  @@index([deletedAt], map: "idx_documents_deleted_at", where: raw("(\"deletedAt\" IS NOT NULL)"))
+  @@index([entityType, entityId], map: "idx_documents_entity")
+  @@index([expiryDate], map: "idx_documents_expiry", where: raw("(\"deletedAt\" IS NULL)"))
+  @@index([issueDate], map: "idx_documents_issue_date", where: raw("(\"deletedAt\" IS NULL)"))
+  @@index([status], map: "idx_documents_status", where: raw("(\"deletedAt\" IS NULL)"))
+  @@index([documentTypeId], map: "idx_documents_type", where: raw("(\"deletedAt\" IS NULL)"))
+  @@unique([docId], map: "documents_docid_unique", where: raw("(\"docId\" IS NOT NULL)"))
+}
+
+model employee_agency_access {
+  id          String    @id
+  employeeId  String
+  agencyId    String
+  grantedById String?
+  grantedAt   DateTime  @default(now()) @db.Timestamp(6)
+  notes       String?
+  canView     Boolean   @default(true)
+  canEdit     Boolean   @default(true)
+  agencies    agencies  @relation(fields: [agencyId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  employees   employees @relation(fields: [employeeId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users       users?    @relation(fields: [grantedById], references: [id], onUpdate: NoAction)
+
+  @@unique([employeeId, agencyId])
+  @@index([agencyId], map: "idx_employee_agency_access_agency")
+  @@index([employeeId], map: "idx_employee_agency_access_employee")
+}
+
+model employee_stage_approvals {
+  id           String   @id
+  employeeId   String
+  stageId      String
+  approvedById String
+  approvedAt   DateTime @default(now())
+  notes        String?
+
+  @@unique([employeeId, stageId])
+  @@index([employeeId])
+}
+
+model employee_stages {
+  id              String              @id
+  employeeId      String
+  stageId         String
+  status          WorkflowStageStatus @default(PENDING)
+  startedAt       DateTime?
+  completedAt     DateTime?
+  notes           String?
+  assignedToId    String?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime
+  users           users?              @relation(fields: [assignedToId], references: [id], map: "employee_workflow_stages_assignedToId_fkey")
+  employees       employees           @relation(fields: [employeeId], references: [id], onDelete: Cascade, map: "employee_workflow_stages_employeeId_fkey")
+  stage_templates stage_templates     @relation(fields: [stageId], references: [id], map: "employee_workflow_stages_stageId_fkey")
+
+  @@unique([employeeId, stageId])
+}
+
+model employee_work_history {
+  id                                              String                              @id
+  employeeId                                      String
+  date                                            DateTime                            @db.Date
+  eventType                                       String
+  description                                     String?
+  effectiveDate                                   DateTime?                           @db.Date
+  createdById                                     String?
+  approvedById                                    String?
+  createdAt                                       DateTime                            @default(now()) @db.Timestamptz(6)
+  updatedAt                                       DateTime                            @default(now()) @db.Timestamptz(6)
+  deletedAt                                       DateTime?                           @db.Timestamptz(6)
+  deletedBy                                       String?
+  tenantId                                        String?
+  users_employee_work_history_approvedByIdTousers users?                              @relation("employee_work_history_approvedByIdTousers", fields: [approvedById], references: [id], onUpdate: NoAction)
+  users_employee_work_history_createdByIdTousers  users?                              @relation("employee_work_history_createdByIdTousers", fields: [createdById], references: [id], onUpdate: NoAction)
+  employees                                       employees                           @relation(fields: [employeeId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  employee_work_history_attachments               employee_work_history_attachments[]
+
+  @@index([employeeId, date])
+  @@index([eventType])
+  @@index([tenantId])
+}
+
+model employee_work_history_attachments {
+  id                    String                @id
+  workHistoryId         String
+  name                  String
+  fileUrl               String
+  mimeType              String?
+  fileSize              Int?
+  uploadedById          String?
+  createdAt             DateTime              @default(now()) @db.Timestamptz(6)
+  deletedAt             DateTime?             @db.Timestamptz(6)
+  tenantId              String?
+  users                 users?                @relation(fields: [uploadedById], references: [id], onUpdate: NoAction)
+  employee_work_history employee_work_history @relation(fields: [workHistoryId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([tenantId])
+  @@index([workHistoryId])
+}
+
+model employee_workflow_assignments {
+  id             String    @id
+  employeeId     String    @unique
+  workflowId     String
+  currentStageId String?
+  status         String    @default("ACTIVE")
+  assignedAt     DateTime  @default(now()) @db.Timestamptz(6)
+  completedAt    DateTime? @db.Timestamptz(6)
+  assignedById   String?
+  notes          String?
+  tenantId       String?
+
+  @@index([tenantId])
+  @@index([workflowId])
+}
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model employees {
+  id                         String                       @id
+  employeeNumber             String?
+  leadNumber                 String?
+  candidateNumber            String?
+  candidateConvertedAt       DateTime?
+  employeeConvertedAt        DateTime?
+  firstName                  String
+  lastName                   String
+  email                      String
+  phone                      String
+  nationality                String
+  status                     EmployeeStatus               @default(PENDING)
+  dateOfBirth                DateTime
+  licenseNumber              String?
+  licenseCategory            String?
+  yearsExperience            Int                          @default(0)
+  jobTypeId                  String?
+  agencyId                   String?
+  photoUrl                   String?
+  addressLine1               String
+  addressLine2               String?
+  city                       String
+  country                    String
+  postalCode                 String
+  emergencyContact           String?
+  emergencyPhone             String?
+  notes                      String?
+  applicationData            Json?
+  createdById                String?
+  source                     String                       @default("STAFF_CREATED")
+  contractStartDate          DateTime?
+  contractEndDate            DateTime?
+  profileLocked              Boolean                      @default(false)
+  profileLockedAt            DateTime?
+  profileLockedBy            String?
+  createdAt                  DateTime                     @default(now())
+  updatedAt                  DateTime
+  deletedAt                  DateTime?
+  deletedBy                  String?
+  deletionReason             String?
+  tenantId                   String?
+  employee_agency_access     employee_agency_access[]
+  employee_stages            employee_stages[]
+  employee_work_history      employee_work_history[]
+  agencies                   agencies?                    @relation(fields: [agencyId], references: [id])
+  users                      users?                       @relation(fields: [createdById], references: [id], onUpdate: NoAction)
+  job_types                  job_types?                   @relation(fields: [jobTypeId], references: [id], onUpdate: NoAction)
+  vehicle_driver_assignments vehicle_driver_assignments[]
+  work_permits               work_permits[]
+
+  @@unique([tenantId, employeeNumber], map: "employees_tenant_employee_number_unique", where: raw("((\"tenantId\" IS NOT NULL) AND (\"employeeNumber\" IS NOT NULL) AND (\"deletedAt\" IS NULL))"))
+  @@index([contractEndDate], where: raw("(\"contractEndDate\" IS NOT NULL)"))
+  @@index([jobTypeId])
+  @@index([tenantId])
+  @@index([tenantId, status])
+  @@index([deletedAt], map: "idx_employees_deleted_at", where: raw("(\"deletedAt\" IS NOT NULL)"))
+}
+
+model employment_contract_termination_links {
+  id                        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  contractId                String    @unique(map: "termination_active_contract", where: raw("(\"unlinkedAt\" IS NULL)")) @db.Uuid
+  documentId                String    @unique(map: "termination_active_document", where: raw("(\"unlinkedAt\" IS NULL)"))
+  tenantId                  String
+  linkedById                String
+  linkedAt                  DateTime  @db.Timestamptz(6)
+  unlinkedAt                DateTime? @db.Timestamptz(6)
+  unlinkedById              String?
+  documentTypeNameSnapshot  String?
+  documentSha256Snapshot    String?
+  documentCreatedAtSnapshot DateTime? @db.Timestamptz(6)
+}
+
+model employment_contracts {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  employeeId   String
+  startDate    DateTime
+  endDate      DateTime?
+  contractType String    @default("Full-time")
+  status       String    @default("ACTIVE")
+  documentId   String?
+  notes        String?
+  source       String    @default("MANUAL")
+  tenantId     String?
+  createdById  String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @default(now())
+  deletedAt    DateTime?
+  deletedBy    String?
+
+  @@index([documentId])
+  @@index([employeeId])
+  @@index([tenantId])
+}
+
+model finance_transaction_types {
+  id        String   @id
+  name      String   @unique
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(100)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @db.Timestamptz(6)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model financial_batches {
+  id                String   @id
+  tenantId          String
+  actorId           String
+  idempotencyKey    String
+  requestHash       String
+  transactionType   String
+  transactionDate   DateTime
+  currency          String
+  amountPerEmployee Decimal  @db.Decimal(10, 2)
+  employeeCount     Int
+  totalAmount       Decimal  @db.Decimal(14, 2)
+  description       String?
+  createdAt         DateTime @default(now())
+
+  @@unique([actorId, idempotencyKey], map: "financial_batches_idempotency_key")
+  @@index([tenantId, createdAt])
+}
+
+model financial_record_attachments {
+  id                String            @id
+  financialRecordId String
+  name              String
+  fileUrl           String
+  mimeType          String?
+  fileSize          Int?
+  uploadedById      String?
+  createdAt         DateTime          @default(now())
+  deletedAt         DateTime?
+  deletedBy         String?
+  deletionReason    String?
+  tenantId          String?
+  financial_records financial_records @relation(fields: [financialRecordId], references: [id], onDelete: Cascade)
+  users             users?            @relation(fields: [uploadedById], references: [id])
+
+  @@index([tenantId])
+}
+
+model financial_record_deductions {
+  id                String            @id
+  financialRecordId String
+  amount            Decimal           @db.Decimal(10, 2)
+  deductionDate     DateTime          @db.Timestamptz(6)
+  payrollReference  String?
+  notes             String?
+  createdById       String?
+  createdAt         DateTime          @default(now()) @db.Timestamptz(6)
+  tenantId          String?
+  financial_records financial_records @relation(fields: [financialRecordId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([financialRecordId])
+  @@index([tenantId])
+}
+
+model financial_records {
+  id                                         String                         @id
+  entityType                                 String
+  entityId                                   String
+  applicantId                                String?
+  stageAtCreation                            String?
+  transactionDate                            DateTime
+  currency                                   String                         @default("EUR")
+  transactionType                            String
+  description                                String?
+  paymentMethod                              String?
+  paidByName                                 String?
+  paidById                                   String?
+  companyDisbursedAmount                     Decimal                        @default(0) @db.Decimal(10, 2)
+  employeeOrAgencyPaidAmount                 Decimal                        @default(0) @db.Decimal(10, 2)
+  status                                     String                         @default("PENDING")
+  deductionAmount                            Decimal?                       @db.Decimal(10, 2)
+  deductionDate                              DateTime?
+  payrollReference                           String?
+  notes                                      String?
+  createdById                                String?
+  createdAt                                  DateTime                       @default(now())
+  updatedAt                                  DateTime
+  deletedAt                                  DateTime?
+  deletedBy                                  String?
+  deletionReason                             String?
+  tenantId                                   String?
+  batchId                                    String?
+  financial_record_attachments               financial_record_attachments[]
+  financial_record_deductions                financial_record_deductions[]
+  users_financial_records_createdByIdTousers users?                         @relation("financial_records_createdByIdTousers", fields: [createdById], references: [id])
+  users_financial_records_paidByIdTousers    users?                         @relation("financial_records_paidByIdTousers", fields: [paidById], references: [id])
+
+  @@index([applicantId])
+  @@index([batchId])
+  @@index([entityType, entityId])
+  @@index([status])
+  @@index([tenantId])
+  @@index([tenantId, transactionDate], map: "financial_records_tenantId_txnDate_idx")
+  @@index([transactionDate])
+  @@index([transactionType])
+  @@index([deletedAt], map: "idx_financial_records_deleted_at", where: raw("(\"deletedAt\" IS NOT NULL)"))
+}
+
+model identifier_sequences {
+  id      String @id
+  prefix  String
+  year    Int
+  month   Int
+  current Int    @default(0)
+
+  @@unique([prefix, year, month])
+}
+
+model job_ads {
+  id                String       @id
+  title             String
+  slug              String       @unique
+  category          String
+  description       String
+  city              String
+  country           String
+  contractType      String       @default("Full-time")
+  salaryMin         Decimal?     @db.Decimal(10, 2)
+  salaryMax         Decimal?     @db.Decimal(10, 2)
+  currency          String       @default("GBP")
+  status            String       @default("DRAFT")
+  publishedAt       DateTime?
+  requiredDocuments String?
+  createdById       String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime
+  deletedAt         DateTime?
+  deletedBy         String?
+  deletionReason    String?
+  tenantId          String?
+  applicants        applicants[]
+  users             users?       @relation(fields: [createdById], references: [id])
+
+  @@index([category])
+  @@index([country])
+  @@index([status])
+  @@index([tenantId])
+  @@index([tenantId, slug])
+  @@index([tenantId], map: "job_ads_tenantid_idx")
+  @@index([tenantId, slug], map: "job_ads_tenantid_slug_idx")
+}
+
+model job_types {
+  id                String       @id
+  name              String       @unique
+  description       String?
+  requiredDocuments String[]     @default([])
+  isActive          Boolean      @default(true)
+  translations      Json?
+  deletedAt         DateTime?
+  deletedBy         String?
+  deletionReason    String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime
+  applicants        applicants[]
+  employees         employees[]
+
+  @@index([deletedAt])
+}
+
+model maintenance_record_attachments {
+  id                  String              @id @db.Uuid
+  maintenanceRecordId String
+  name                String
+  fileUrl             String?
+  fileName            String?
+  fileSize            Int?
+  mimeType            String?
+  documentType        String?
+  uploadedById        String?
+  createdAt           DateTime            @default(now())
+  deletedAt           DateTime?
+  maintenance_records maintenance_records @relation(fields: [maintenanceRecordId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users               users?              @relation(fields: [uploadedById], references: [id], onUpdate: NoAction)
+
+  @@index([maintenanceRecordId])
+  @@index([uploadedById])
+}
+
+model maintenance_record_spare_parts {
+  id                  String              @id
+  maintenanceRecordId String
+  partName            String
+  partNumber          String?
+  quantity            Int                 @default(1)
+  unitCost            Float?
+  totalCost           Float?
+  supplier            String?
+  createdAt           DateTime            @default(now())
+  maintenance_records maintenance_records @relation(fields: [maintenanceRecordId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "maintenance_spare_parts_record_fkey")
+
+  @@index([maintenanceRecordId], map: "maintenance_record_spare_parts_recordId_idx")
+}
+
+model maintenance_records {
+  id                                               String                           @id
+  vehicleId                                        String
+  maintenanceTypeId                                String?
+  workshopId                                       String?
+  status                                           MaintenanceStatus                @default(SCHEDULED)
+  scheduledDate                                    DateTime?                        @db.Date
+  completedDate                                    DateTime?                        @db.Date
+  mileageAtService                                 Int?
+  nextServiceDate                                  DateTime?                        @db.Date
+  nextServiceMileage                               Int?
+  cost                                             Float?
+  laborCost                                        Float?
+  partsCost                                        Float?
+  description                                      String?
+  technicianName                                   String?
+  invoiceNumber                                    String?
+  notes                                            String?
+  createdById                                      String?
+  updatedById                                      String?
+  deletedAt                                        DateTime?
+  deletedBy                                        String?
+  createdAt                                        DateTime                         @default(now())
+  updatedAt                                        DateTime                         @default(now())
+  tenantId                                         String?
+  driverId                                         String?
+  driverNameOverride                               String?
+  dropOffDriverId                                  String?
+  dropOffDriverNameOverride                        String?
+  dropOffDateTime                                  DateTime?
+  pickUpDriverId                                   String?
+  pickUpDriverNameOverride                         String?
+  pickUpDateTime                                   DateTime?
+  approvedById                                     String?
+  approvedAt                                       DateTime?
+  workDescription                                  String?
+  maintenance_record_attachments                   maintenance_record_attachments[]
+  maintenance_record_spare_parts                   maintenance_record_spare_parts[]
+  users_maintenance_records_approvedByIdTousers    users?                           @relation("maintenance_records_approvedByIdTousers", fields: [approvedById], references: [id], onUpdate: NoAction)
+  users_maintenance_records_createdByIdTousers     users?                           @relation("maintenance_records_createdByIdTousers", fields: [createdById], references: [id], onUpdate: NoAction, map: "maintenance_records_createdBy_fkey")
+  users_maintenance_records_driverIdTousers        users?                           @relation("maintenance_records_driverIdTousers", fields: [driverId], references: [id], onUpdate: NoAction)
+  users_maintenance_records_dropOffDriverIdTousers users?                           @relation("maintenance_records_dropOffDriverIdTousers", fields: [dropOffDriverId], references: [id], onUpdate: NoAction)
+  users_maintenance_records_pickUpDriverIdTousers  users?                           @relation("maintenance_records_pickUpDriverIdTousers", fields: [pickUpDriverId], references: [id], onUpdate: NoAction)
+  maintenance_types                                maintenance_types?               @relation(fields: [maintenanceTypeId], references: [id], onUpdate: NoAction, map: "maintenance_records_type_fkey")
+  users_maintenance_records_updatedByIdTousers     users?                           @relation("maintenance_records_updatedByIdTousers", fields: [updatedById], references: [id], onUpdate: NoAction, map: "maintenance_records_updatedBy_fkey")
+  vehicles                                         vehicles                         @relation(fields: [vehicleId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "maintenance_records_vehicle_fkey")
+  workshops                                        workshops?                       @relation(fields: [workshopId], references: [id], onUpdate: NoAction, map: "maintenance_records_workshop_fkey")
+
+  @@index([approvedById])
+  @@index([completedDate(sort: Desc)])
+  @@index([deletedAt])
+  @@index([driverId])
+  @@index([dropOffDriverId])
+  @@index([pickUpDriverId])
+  @@index([scheduledDate])
+  @@index([status])
+  @@index([tenantId])
+  @@index([vehicleId])
+}
+
+model maintenance_type {
+  id                  String        @id
+  name                String
+  description         String?
+  defaultIntervalDays Int?
+  defaultIntervalKm   Int?
+  intervalMode        IntervalMode? @default(KM)
+  isActive            Boolean       @default(true)
+  deletedAt           DateTime?
+  deletedBy           String?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @default(now())
+
+  @@index([deletedAt])
+  @@index([isActive])
+  @@index([name])
+}
+
+model maintenance_types {
+  id                  String                @id
+  name                String
+  description         String?
+  defaultIntervalDays Int?
+  defaultIntervalKm   Int?
+  intervalMode        IntervalMode?         @default(KM)
+  isActive            Boolean               @default(true)
+  deletedAt           DateTime?
+  deletedBy           String?
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @default(now())
+  maintenance_records maintenance_records[]
+
+  @@index([deletedAt])
+}
+
+model membership_permission_overrides {
+  id           String  @id
+  membershipId String
+  permissionId String
+  effect       Boolean @default(true)
+
+  @@unique([membershipId, permissionId], map: "mem_perm_overrides_unique")
+  @@unique([membershipId, permissionId])
+}
+
+model membership_roles {
+  membershipId String
+  roleId       String
+
+  @@id([membershipId, roleId])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model notification_dedup_ledger {
+  id                        String                     @id
+  tenantKey                 String
+  recipientUserId           String
+  documentId                String
+  expiryLifecycle           String
+  eventType                 String
+  intervalDays              Int
+  channel                   String
+  createdAt                 DateTime                   @default(now())
+  notification_digest_items notification_digest_items?
+
+  @@unique([tenantKey, recipientUserId, documentId, expiryLifecycle, eventType, intervalDays, channel], map: "notification_dedup_ledger_key")
+  @@index([documentId])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model notification_digest_items {
+  id                        String                    @id
+  ledgerId                  String                    @unique
+  runId                     String
+  tenantId                  String
+  recipientUserId           String
+  documentId                String
+  eventType                 String
+  intervalDays              Int
+  expiryLifecycle           String
+  status                    String                    @default("PENDING")
+  outboxId                  String?
+  cancelReason              String?
+  createdAt                 DateTime                  @default(now())
+  settledAt                 DateTime?
+  notification_dedup_ledger notification_dedup_ledger @relation(fields: [ledgerId], references: [id], onUpdate: Restrict)
+  notification_digest_runs  notification_digest_runs  @relation(fields: [runId], references: [id], onUpdate: Restrict)
+
+  @@index([outboxId])
+  @@index([runId])
+  @@index([status, recipientUserId])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model notification_digest_runs {
+  id                        String                      @id
+  slotKey                   String                      @unique
+  scheduledFor              DateTime
+  eligibleAt                DateTime
+  status                    String                      @unique(map: "notification_digest_runs_one_running", where: raw("(status = 'RUNNING'::text)")) @default("PENDING")
+  phase                     String                      @default("SCAN")
+  scanCursor                String?
+  flushCursor               String?
+  claimToken                String?
+  claimedAt                 DateTime?
+  leaseUntil                DateTime?
+  attemptCount              Int                         @default(0)
+  counters                  Json                        @default("{}")
+  lastError                 String?
+  createdAt                 DateTime                    @default(now())
+  startedAt                 DateTime?
+  completedAt               DateTime?
+  notification_digest_items notification_digest_items[]
+
+  @@index([status, eligibleAt])
+}
+
+model notification_email_deferrals {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String?
+  userId          String
+  email           String
+  name            String?
+  locale          String?
+  eventType       String
+  eventClass      String?
+  title           String
+  message         String
+  params          Json?
+  relatedEntity   String?
+  relatedEntityId String?
+  documentId      String?
+  notBefore       DateTime  @db.Timestamptz(6)
+  reason          String
+  createdAt       DateTime  @db.Timestamptz(6)
+  releasedAt      DateTime? @db.Timestamptz(6)
+  outboxId        String?   @db.Uuid
+  cancelledAt     DateTime? @db.Timestamptz(6)
+
+  @@index([notBefore], map: "deferrals_due", where: raw("((\"releasedAt\" IS NULL) AND (\"cancelledAt\" IS NULL))"))
+}
+
+model notification_email_outbox {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String?
+  userId          String
+  email           String
+  name            String?
+  eventType       String
+  title           String
+  message         String
+  locale          String?
+  relatedEntity   String?
+  relatedEntityId String?
+  params          Json?
+  status          String    @default("PENDING")
+  attemptCount    Int       @default(0)
+  lastAttemptAt   DateTime?
+  lastError       String?
+  sentAt          DateTime?
+  createdAt       DateTime  @default(now())
+  claimToken      String?
+  claimedAt       DateTime?
+  documentId      String?
+  eventClass      String?
+
+  @@index([status, createdAt])
+  @@index([tenantId])
+}
+
+model notification_preferences {
+  id                       String   @id
+  userId                   String   @unique
+  complianceDaysBefore     Int      @default(30)
+  serviceKmBefore          Int      @default(500)
+  enableEmailNotifications Boolean  @default(true)
+  enableInAppNotifications Boolean  @default(true)
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @default(now())
+  preferences              Json?
+  users                    users    @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([userId])
+}
+
+model notification_rules {
+  id               String    @id
+  name             String
+  trigger          String
+  entityType       String
+  daysBeforeExpiry Int?
+  channels         String[]
+  recipientRoles   String[]
+  isActive         Boolean   @default(true)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime
+  deletedAt        DateTime?
+  deletedBy        String?
+  deletionReason   String?
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model notification_subject_ledger {
+  id              String   @id
+  tenantKey       String
+  recipientUserId String
+  subjectType     String
+  subjectId       String
+  lifecycle       String
+  eventType       String
+  interval        Int
+  channel         String
+  outboxId        String?
+  createdAt       DateTime @default(now())
+
+  @@unique([tenantKey, recipientUserId, subjectType, subjectId, lifecycle, eventType, interval, channel], map: "notification_subject_ledger_key")
+  @@index([subjectType, subjectId])
+}
+
+model notifications {
+  id              String           @id
+  userId          String
+  title           String
+  message         String
+  titleKey        String?
+  messageKey      String?
+  params          Json?
+  type            NotificationType @default(INFO)
+  eventType       String?
+  channel         String           @default("in_app")
+  isRead          Boolean          @default(false)
+  readAt          DateTime?
+  relatedEntity   String?
+  relatedEntityId String?
+  daysUntilDue    Int?
+  kmUntilDue      Int?
+  severity        String?          @default("MEDIUM")
+  priority        Int              @default(3)
+  createdAt       DateTime         @default(now())
+  deletedAt       DateTime?
+  deletedBy       String?
+  deletionReason  String?
+  tenantId        String?
+  digestedAt      DateTime?
+  users           users            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([eventType, createdAt], map: "notifications_digestedAt_eventType_idx", where: raw("(\"digestedAt\" IS NULL)"))
+  @@index([priority, createdAt(sort: Desc)])
+  @@index([tenantId])
+  @@index([tenantId, userId])
+  @@index([userId, eventType])
+  @@index([userId, isRead])
+  @@index([userId, type])
+}
+
+model password_reset_tokens {
+  id        String    @id
+  userId    String
+  token     String    @unique
+  type      String    @default("USER_INITIATED")
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  users     users     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model permissions {
+  id               String             @id
+  name             String             @unique
+  module           String
+  action           String
+  createdAt        DateTime           @default(now())
+  role_permissions role_permissions[]
+}
+
+model platform_admins {
+  id        String             @id
+  userId    String             @unique
+  level     PlatformAdminLevel @default(SUPPORT)
+  grantedBy String?
+  grantedAt DateTime           @default(now()) @db.Timestamptz(3)
+}
+
+model platform_audit_logs {
+  id        BigInt   @id @default(autoincrement())
+  actorId   String
+  tenantId  String?
+  action    String
+  reason    String
+  target    Json?
+  ip        String?
+  userAgent String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([actorId, createdAt])
+  @@index([tenantId, createdAt])
+  @@index([tenantId])
+}
+
+model private_profile_note_attachments {
+  id                    String                @id
+  noteId                String
+  tenantId              String
+  storageKey            String
+  fileName              String
+  mimeType              String
+  size                  Int
+  sha256                String
+  createdAt             DateTime              @db.Timestamptz(6)
+  createdById           String
+  deletedAt             DateTime?             @db.Timestamptz(6)
+  deletedById           String?
+  private_profile_notes private_profile_notes @relation(fields: [noteId, tenantId], references: [id, tenantId], onUpdate: Restrict)
+}
+
+model private_profile_note_events {
+  id                     String                @id
+  noteId                 String
+  tenantId               String
+  action                 String
+  actorId                String
+  at                     DateTime              @db.Timestamptz(6)
+  publishedProfileNoteId String?
+  private_profile_notes  private_profile_notes @relation(fields: [noteId, tenantId], references: [id, tenantId], onUpdate: Restrict)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model private_profile_notes {
+  id                               String                             @id
+  tenantId                         String
+  ownerType                        String
+  ownerId                          String
+  authorId                         String
+  visibility                       String
+  text                             String
+  category                         String?
+  priority                         String?
+  status                           String?
+  sourceType                       String
+  workflowProgressId               String?
+  workflowStageId                  String?
+  workflowStageName                String?
+  sourceStageNoteId                String?
+  createdAt                        DateTime                           @db.Timestamptz(6)
+  updatedAt                        DateTime                           @db.Timestamptz(6)
+  deletedAt                        DateTime?                          @db.Timestamptz(6)
+  deletedById                      String?
+  private_profile_note_attachments private_profile_note_attachments[]
+  private_profile_note_events      private_profile_note_events[]
+  profile_note_reminders           profile_note_reminders[]
+
+  @@unique([id, tenantId])
+}
+
+model profile_note_attachments {
+  id            String        @id
+  noteId        String
+  fileUrl       String
+  fileName      String
+  fileSize      Int
+  mimeType      String
+  createdAt     DateTime      @default(now())
+  deletedAt     DateTime?
+  deletedById   String?
+  profile_notes profile_notes @relation(fields: [noteId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([noteId])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model profile_note_reminder_events {
+  id                     String                 @id
+  reminderId             String
+  action                 String
+  actorId                String?
+  version                Int
+  details                Json?
+  createdAt              DateTime               @default(now())
+  profile_note_reminders profile_note_reminders @relation(fields: [reminderId], references: [id], onUpdate: Restrict)
+
+  @@index([reminderId, createdAt])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model profile_note_reminders {
+  id                           String                         @id
+  noteId                       String?
+  tenantId                     String
+  assigneeId                   String
+  remindAt                     DateTime
+  localDate                    String
+  localTime                    String
+  timeZone                     String                         @default("Europe/Bratislava")
+  status                       String                         @default("SCHEDULED")
+  version                      Int                            @default(1)
+  dispatchedVersion            Int?
+  deliveredAt                  DateTime?
+  suppressedAt                 DateTime?
+  suppressedReason             String?
+  createdById                  String
+  createdAt                    DateTime                       @default(now())
+  updatedById                  String?
+  updatedAt                    DateTime                       @default(now())
+  completedById                String?
+  completedAt                  DateTime?
+  cancelledById                String?
+  cancelledAt                  DateTime?
+  cancelReason                 String?
+  privateNoteId                String?
+  profile_note_reminder_events profile_note_reminder_events[]
+  private_profile_notes        private_profile_notes?         @relation(fields: [privateNoteId, tenantId], references: [id, tenantId], onUpdate: Restrict, map: "profile_note_reminders_privateNoteId_fkey")
+
+  @@index([assigneeId, status])
+  @@index([noteId])
+  @@index([status, remindAt])
+  @@index([tenantId])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model profile_notes {
+  id                                     String                     @id
+  ownerType                              ProfileNoteOwner
+  ownerId                                String
+  text                                   String
+  category                               ProfileNoteCategory        @default(GENERAL)
+  priority                               ProfileNotePriority        @default(MEDIUM)
+  status                                 ProfileNoteStatus          @default(OPEN)
+  tenantId                               String?
+  createdById                            String
+  updatedById                            String?
+  createdAt                              DateTime                   @default(now())
+  updatedAt                              DateTime
+  deletedAt                              DateTime?
+  deletedById                            String?
+  originalOwnerId                        String?
+  originalOwnerType                      ProfileNoteOwner?
+  sourceStageNoteId                      String?                    @unique
+  sourceType                             String?
+  workflowAssignmentId                   String?
+  workflowProgressId                     String?
+  workflowStageId                        String?
+  workflowStageName                      String?
+  profile_note_attachments               profile_note_attachments[]
+  users_profile_notes_createdByIdTousers users                      @relation("profile_notes_createdByIdTousers", fields: [createdById], references: [id], onUpdate: NoAction)
+  users_profile_notes_updatedByIdTousers users?                     @relation("profile_notes_updatedByIdTousers", fields: [updatedById], references: [id], onUpdate: NoAction)
+
+  @@index([category])
+  @@index([originalOwnerType, originalOwnerId])
+  @@index([ownerType, ownerId])
+  @@index([priority])
+  @@index([status])
+  @@index([tenantId])
+  @@index([workflowProgressId])
+}
+
+model release_compatibility_epochs {
+  epoch                  String                   @id
+  schemaReleaseId        String
+  approvedBuildRevisions String[]
+  buildKinds             String[]
+  manifestSha256         String
+  approvedAt             DateTime                 @db.Timestamptz(6)
+  approvedBy             String
+  application_instances  application_instances[]
+  release_control_events release_control_events[]
+}
+
+model release_control_events {
+  id                           String                       @id
+  epoch                        String
+  action                       String
+  actor                        String
+  at                           DateTime                     @db.Timestamptz(6)
+  evidenceSha256               String?
+  detail                       Json?
+  release_compatibility_epochs release_compatibility_epochs @relation(fields: [epoch], references: [epoch], onUpdate: Restrict)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model release_migration_history {
+  id                 String    @id
+  releaseId          String
+  migrationName      String    @unique
+  sqlSha256          String
+  specSha256         String
+  gateEvidenceSha256 String
+  executedBy         String
+  startedAt          DateTime  @db.Timestamptz(6)
+  finishedAt         DateTime? @db.Timestamptz(6)
+  status             String
+  statementCount     Int
+}
+
+model report_columns {
+  id              String  @id
+  reportId        String
+  columnName      String
+  displayName     String
+  dataType        String  @default("string")
+  isGrouped       Boolean @default(false)
+  isAggregated    Boolean @default(false)
+  aggregationType String?
+  position        Int     @default(0)
+  reports         reports @relation(fields: [reportId], references: [id], onDelete: Cascade)
+}
+
+model report_filters {
+  id        String  @id
+  reportId  String
+  fieldName String
+  operator  String
+  value     String  @default("")
+  value2    String?
+  valueType String  @default("string")
+  reports   reports @relation(fields: [reportId], references: [id], onDelete: Cascade)
+}
+
+model report_shares {
+  reportId    String
+  userId      String
+  permission  ReportSharePermission @default(VIEW)
+  grantedById String?
+  grantedAt   DateTime              @default(now())
+  reports     reports               @relation(fields: [reportId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([reportId, userId])
+  @@index([userId])
+}
+
+model report_sorting {
+  id         String  @id
+  reportId   String
+  columnName String
+  direction  String  @default("ASC")
+  position   Int     @default(0)
+  reports    reports @relation(fields: [reportId], references: [id], onDelete: Cascade)
+}
+
+model reports {
+  id             String           @id
+  name           String
+  description    String?
+  dataSource     String
+  createdById    String?
+  tenantId       String?
+  visibility     ReportVisibility @default(PRIVATE)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime
+  deletedAt      DateTime?
+  deletedBy      String?
+  deletionReason String?
+  report_columns report_columns[]
+  report_filters report_filters[]
+  report_shares  report_shares[]
+  report_sorting report_sorting[]
+
+  @@index([createdById])
+  @@index([tenantId])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model role_permission_changes {
+  id                String   @id
+  roleId            String
+  roleName          String
+  permissionId      String
+  permissionName    String
+  operation         String
+  previousState     String
+  newState          String
+  source            String
+  actorId           String?
+  approvalRef       String?
+  changeSetId       String?
+  changeSetChecksum String?
+  releaseSha        String?
+  scope             String   @default("GLOBAL_ROLE")
+  createdAt         DateTime @default(now())
+
+  @@index([changeSetId])
+  @@index([roleId, permissionId, createdAt], map: "role_permission_changes_role_permission_idx")
+}
+
+model role_permissions {
+  roleId       String
+  permissionId String
+  permissions  permissions @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  roles        roles       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model roles {
+  id                        String                      @id
+  name                      String                      @unique
+  description               String?
+  isSystem                  Boolean                     @default(false)
+  createdAt                 DateTime                    @default(now())
+  updatedAt                 DateTime
+  deletedAt                 DateTime?
+  deletedBy                 String?
+  deletionReason            String?
+  notificationDefaults      Json?
+  document_type_permissions document_type_permissions[]
+  role_permissions          role_permissions[]
+  users                     users[]
+}
+
+model saas_phase1_seq_snapshot {
+  id          BigInt   @id @default(autoincrement())
+  tenant_id   String
+  prefix      String
+  year        Int
+  month       Int
+  value       Int
+  computed_at DateTime @default(now()) @db.Timestamptz(3)
+  tenantId    String?
+
+  @@unique([tenant_id, prefix, year, month], map: "saas_phase1_seq_snapshot_unique")
+  @@index([tenantId])
+}
+
+model saas_reconciliation_queue {
+  id         BigInt    @id @default(autoincrement())
+  kind       String
+  subject    Json
+  decision   String?
+  decided_by String?
+  decided_at DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([kind])
+}
+
+model stage_templates {
+  id                    String            @id
+  name                  String            @unique(map: "workflow_stages_name_key")
+  order                 Int
+  description           String?
+  color                 String            @default("#2563EB")
+  category              WorkflowCategory  @default(INITIAL)
+  isActive              Boolean           @default(true)
+  requirementsDocuments String[]          @default([])
+  requirementsActions   String[]          @default([])
+  requirementsApprovals String[]          @default([])
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime
+  applicants            applicants[]
+  employee_stages       employee_stages[]
+}
+
+model storage_purge_queue {
+  id          String   @id
+  objectKey   String
+  originalRef String?
+  driver      String
+  legacyLocal Boolean  @default(false)
+  requestedAt DateTime @default(now())
+  attempts    Int      @default(0)
+  lastError   String?
+
+  @@index([requestedAt])
+}
+
+model system_backups {
+  id              String    @id
+  fileName        String
+  filePath        String
+  fileSize        BigInt?
+  backupType      String    @default("FULL")
+  kind            String?
+  status          String    @default("PENDING")
+  notes           String?
+  errorMessage    String?
+  checksum        String?
+  verifyResult    String?
+  verifiedAt      DateTime?
+  restoreTestedAt DateTime?
+  offsiteStatus   String?
+  offsiteLocation String?
+  fileMissing     Boolean   @default(false)
+  metadata        Json?
+  createdAt       DateTime  @default(now())
+  completedAt     DateTime?
+  createdById     String?
+  users           users?    @relation(fields: [createdById], references: [id])
+
+  @@index([createdAt])
+  @@index([kind])
+  @@index([status])
+}
+
+model system_settings {
+  id          String   @id
+  key         String   @unique
+  value       String
+  description String?
+  category    String
+  isPublic    Boolean  @default(false)
+  updatedAt   DateTime
+  updatedById String?
+  users       users?   @relation(fields: [updatedById], references: [id])
+}
+
+model tenant_domains {
+  id         String    @id
+  tenantId   String
+  host       String    @unique
+  verifiedAt DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([tenantId])
+}
+
+model tenant_memberships {
+  id        String           @id
+  userId    String
+  tenantId  String
+  status    MembershipStatus @default(ACTIVE)
+  invitedBy String?
+  invitedAt DateTime?        @db.Timestamptz(3)
+  joinedAt  DateTime?        @db.Timestamptz(3)
+  createdAt DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime         @default(now()) @db.Timestamptz(3)
+
+  @@unique([userId, tenantId])
+  @@index([tenantId, status])
+  @@index([userId])
+}
+
+model tenants {
+  id           String       @id
+  slug         String       @unique
+  name         String
+  status       TenantStatus @default(ACTIVE)
+  region       String       @default("eu")
+  customDomain String?      @unique
+  branding     Json?
+  planId       String?
+  createdAt    DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime     @default(now()) @db.Timestamptz(3)
+}
+
+model two_factor_challenges {
+  id         String    @id
+  userId     String
+  challenge  String    @unique
+  codeHash   String
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  ipAddress  String?
+  createdAt  DateTime  @default(now())
+  users      users     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([userId])
+}
+
+model user_number_sequences {
+  id      Int @id @default(autoincrement())
+  current Int @default(0)
+}
+
+model users {
+  id                                                                       String                              @id
+  userNumber                                                               String?                             @unique
+  email                                                                    String                              @unique
+  passwordHash                                                             String
+  firstName                                                                String
+  middleName                                                               String?
+  lastName                                                                 String
+  phone                                                                    String?
+  dateOfBirth                                                              DateTime?
+  gender                                                                   Gender?
+  citizenship                                                              String?
+  addressLine1                                                             String?
+  addressLine2                                                             String?
+  city                                                                     String?
+  country                                                                  String?
+  postalCode                                                               String?
+  jobTitle                                                                 String?
+  department                                                               String?
+  startDate                                                                DateTime?
+  photoUrl                                                                 String?
+  roleId                                                                   String
+  status                                                                   UserStatus                          @default(ACTIVE)
+  agencyId                                                                 String
+  lastLoginAt                                                              DateTime?
+  refreshToken                                                             String?
+  createdAt                                                                DateTime                            @default(now())
+  updatedAt                                                                DateTime
+  deletedAt                                                                DateTime?
+  deletedBy                                                                String?
+  deletionReason                                                           String?
+  failedLoginAttempts                                                      Int                                 @default(0)
+  lockedAt                                                                 DateTime?
+  passwordChangedAt                                                        DateTime?
+  passwordExpiresAt                                                        DateTime?
+  twoFactorEnabled                                                         Boolean                             @default(false)
+  preferredLanguage                                                        String                              @default("en")
+  timeZone                                                                 String                              @default("UTC")
+  notificationPrefs                                                        Json?
+  createdById                                                              String?
+  approvalStatus                                                           AgencyApprovalStatus                @default(APPROVED)
+  approvedById                                                             String?
+  approvedAt                                                               DateTime?                           @db.Timestamp(6)
+  allowManagerView                                                         Boolean                             @default(true)
+  allowManagerEdit                                                         Boolean                             @default(false)
+  allowManagerDelete                                                       Boolean                             @default(false)
+  activation_tokens                                                        activation_tokens[]
+  agency_user_permissions                                                  agency_user_permissions[]
+  applicants                                                               applicants[]
+  application_drafts                                                       application_drafts?
+  attendance_locked_periods                                                attendance_locked_periods[]
+  audit_logs                                                               audit_logs[]
+  candidate_delete_requests_candidate_delete_requests_requestedByIdTousers candidate_delete_requests[]         @relation("candidate_delete_requests_requestedByIdTousers")
+  candidate_delete_requests_candidate_delete_requests_reviewedByIdTousers  candidate_delete_requests[]         @relation("candidate_delete_requests_reviewedByIdTousers")
+  compliance_alerts                                                        compliance_alerts[]
+  documents_documents_uploadedByIdTousers                                  documents[]                         @relation("documents_uploadedByIdTousers")
+  documents_documents_verifiedByIdTousers                                  documents[]                         @relation("documents_verifiedByIdTousers")
+  employee_agency_access                                                   employee_agency_access[]
+  employee_stages                                                          employee_stages[]
+  employee_work_history_employee_work_history_approvedByIdTousers          employee_work_history[]             @relation("employee_work_history_approvedByIdTousers")
+  employee_work_history_employee_work_history_createdByIdTousers           employee_work_history[]             @relation("employee_work_history_createdByIdTousers")
+  employee_work_history_attachments                                        employee_work_history_attachments[]
+  employees                                                                employees[]
+  financial_record_attachments                                             financial_record_attachments[]
+  financial_records_financial_records_createdByIdTousers                   financial_records[]                 @relation("financial_records_createdByIdTousers")
+  financial_records_financial_records_paidByIdTousers                      financial_records[]                 @relation("financial_records_paidByIdTousers")
+  job_ads                                                                  job_ads[]
+  maintenance_record_attachments                                           maintenance_record_attachments[]
+  maintenance_records_maintenance_records_approvedByIdTousers              maintenance_records[]               @relation("maintenance_records_approvedByIdTousers")
+  maintenance_records_maintenance_records_createdByIdTousers               maintenance_records[]               @relation("maintenance_records_createdByIdTousers")
+  maintenance_records_maintenance_records_driverIdTousers                  maintenance_records[]               @relation("maintenance_records_driverIdTousers")
+  maintenance_records_maintenance_records_dropOffDriverIdTousers           maintenance_records[]               @relation("maintenance_records_dropOffDriverIdTousers")
+  maintenance_records_maintenance_records_pickUpDriverIdTousers            maintenance_records[]               @relation("maintenance_records_pickUpDriverIdTousers")
+  maintenance_records_maintenance_records_updatedByIdTousers               maintenance_records[]               @relation("maintenance_records_updatedByIdTousers")
+  notification_preferences                                                 notification_preferences?
+  notifications                                                            notifications[]
+  password_reset_tokens                                                    password_reset_tokens[]
+  profile_notes_profile_notes_createdByIdTousers                           profile_notes[]                     @relation("profile_notes_createdByIdTousers")
+  profile_notes_profile_notes_updatedByIdTousers                           profile_notes[]                     @relation("profile_notes_updatedByIdTousers")
+  system_backups                                                           system_backups[]
+  system_settings                                                          system_settings[]
+  two_factor_challenges                                                    two_factor_challenges[]
+  agencies                                                                 agencies                            @relation(fields: [agencyId], references: [id])
+  roles                                                                    roles                               @relation(fields: [roleId], references: [id])
+  vehicle_documents                                                        vehicle_documents[]
+  vehicles_vehicles_createdByIdTousers                                     vehicles[]                          @relation("vehicles_createdByIdTousers")
+  vehicles_vehicles_updatedByIdTousers                                     vehicles[]                          @relation("vehicles_updatedByIdTousers")
+
+  @@index([approvalStatus], map: "idx_users_approval_status")
+  @@index([deletedAt], map: "idx_users_deleted_at", where: raw("(\"deletedAt\" IS NOT NULL)"))
+}
+
+model vehicle_documents {
+  id           String    @id
+  vehicleId    String
+  name         String
+  documentType String
+  fileUrl      String?
+  fileName     String?
+  fileSize     Int?
+  expiryDate   DateTime? @db.Date
+  issuedDate   DateTime? @db.Date
+  issuer       String?
+  notes        String?
+  uploadedById String?
+  deletedAt    DateTime?
+  deletedBy    String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @default(now())
+  tenantId     String?
+  users        users?    @relation(fields: [uploadedById], references: [id], onUpdate: NoAction, map: "vehicle_documents_uploader_fkey")
+  vehicles     vehicles  @relation(fields: [vehicleId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "vehicle_documents_vehicle_fkey")
+
+  @@index([deletedAt])
+  @@index([tenantId])
+  @@index([vehicleId])
+}
+
+model vehicle_driver_assignments {
+  id         String    @id
+  vehicleId  String
+  employeeId String
+  startDate  DateTime  @db.Date
+  endDate    DateTime? @db.Date
+  isActive   Boolean   @default(true)
+  notes      String?
+  createdAt  DateTime  @default(now())
+  employees  employees @relation(fields: [employeeId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "vehicle_driver_assignments_employee_fkey")
+  vehicles   vehicles  @relation(fields: [vehicleId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "vehicle_driver_assignments_vehicle_fkey")
+
+  @@index([employeeId])
+  @@index([vehicleId])
+}
+
+model vehicle_notifications {
+  id              String    @id
+  tenantId        String
+  vehicleId       String
+  recipientUserId String
+  eventCode       String
+  title           String
+  message         String
+  priority        Int?
+  dedupeKey       String    @unique
+  readAt          DateTime? @db.Timestamptz(6)
+  createdAt       DateTime  @db.Timestamptz(6)
+}
+
+model vehicles {
+  id                                String                       @id
+  registrationNumber                String                       @unique
+  type                              String                       @default("Truck")
+  status                            String                       @default("ACTIVE")
+  make                              String
+  model                             String
+  year                              Int?
+  color                             String?
+  licensePlate                      String?
+  vin                               String?                      @unique
+  fuelType                          String?
+  fuelCapacity                      Float?
+  currentMileage                    Int?
+  notes                             String?
+  motExpiryDate                     DateTime?                    @db.Date
+  taxExpiryDate                     DateTime?                    @db.Date
+  insuranceExpiryDate               DateTime?                    @db.Date
+  registrationExpiryDate            DateTime?                    @db.Date
+  purchaseOrder                     String?
+  purchaseDate                      DateTime?                    @db.Date
+  purchaseCost                      Float?
+  purchaseContract                  String?
+  vendorName                        String?
+  vendorAddress                     String?
+  insurancePolicyNumber             String?
+  insuranceCompany                  String?
+  insuranceType                     String?
+  insuranceStartDate                DateTime?                    @db.Date
+  grossWeight                       Float?
+  payloadCapacity                   Float?
+  numberOfAxles                     Int?
+  tareWeight                        Float?
+  bodyType                          String?
+  hitchType                         String?
+  lengthM                           Float?
+  widthM                            Float?
+  heightM                           Float?
+  euroEmissionClass                 String?
+  tachographSerial                  String?
+  tachographCalibrationExpiry       DateTime?                    @db.Date
+  seatingCapacity                   Int?
+  loadVolume                        Float?
+  partitionFitted                   Boolean?
+  vinSubType                        String?
+  insuranceGroup                    String?
+  tankerCapacity                    Float?
+  tankMaterial                      String?
+  adrClass                          String?
+  unNumbers                         String?
+  lastPressureTestDate              DateTime?                    @db.Date
+  nextPressureTestDate              DateTime?                    @db.Date
+  trailerLength                     Float?
+  refrigerationUnit                 String?
+  refrigerationModel                String?
+  tempMin                           Float?
+  tempMax                           Float?
+  atpCertificateNumber              String?
+  atpCertificateExpiry              DateTime?                    @db.Date
+  equipmentDescription              String?
+  customAttributes                  Json?
+  agencyId                          String?
+  createdById                       String?
+  updatedById                       String?
+  deletedAt                         DateTime?
+  deletedBy                         String?
+  createdAt                         DateTime                     @default(now())
+  updatedAt                         DateTime                     @default(now())
+  tenantId                          String?
+  maintenance_records               maintenance_records[]
+  vehicle_documents                 vehicle_documents[]
+  vehicle_driver_assignments        vehicle_driver_assignments[]
+  agencies                          agencies?                    @relation(fields: [agencyId], references: [id], onUpdate: NoAction)
+  users_vehicles_createdByIdTousers users?                       @relation("vehicles_createdByIdTousers", fields: [createdById], references: [id], onUpdate: NoAction)
+  users_vehicles_updatedByIdTousers users?                       @relation("vehicles_updatedByIdTousers", fields: [updatedById], references: [id], onUpdate: NoAction)
+
+  @@index([registrationNumber])
+  @@index([status])
+  @@index([tenantId])
+  @@index([type])
+}
+
+model visas {
+  id              String     @id
+  entityType      EntityType
+  entityId        String
+  visaType        String
+  status          VisaStatus @default(PENDING)
+  visaNumber      String?
+  applicationDate DateTime
+  appointmentDate DateTime?
+  approvalDate    DateTime?
+  expiryDate      DateTime?
+  embassy         String?
+  notes           String?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime
+  tenantId        String?
+
+  @@index([tenantId])
+}
+
+model work_history_event_types {
+  id        String   @id
+  value     String   @unique
+  label     String
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(100)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @db.Timestamptz(6)
+}
+
+model work_permits {
+  id               String           @id
+  employeeId       String
+  permitType       String
+  status           WorkPermitStatus @default(PENDING)
+  permitNumber     String?
+  applicationDate  DateTime
+  approvalDate     DateTime?
+  expiryDate       DateTime
+  issuingAuthority String?
+  notes            String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime
+  tenantId         String?
+  employees        employees        @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+}
+
+model workflow_access_users {
+  workflowId String
+  userId     String
+  grantedAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([workflowId, userId], map: "pipeline_access_users_pkey")
+}
+
+model workflow_stage_required_docs {
+  id             String  @id(map: "pipeline_stage_required_docs_pkey")
+  stageId        String
+  documentTypeId String
+  isRequired     Boolean @default(true)
+
+  @@unique([stageId, documentTypeId], map: "pipeline_stage_required_docs_stageId_documentTypeId_key")
+}
+
+model workflow_stage_users {
+  stageId String
+  userId  String
+  role    String @default("REVIEWER")
+
+  @@id([stageId, userId], map: "pipeline_stage_users_pkey")
+}
+
+model workflow_stages {
+  id               String   @id(map: "pipeline_stages_pkey")
+  workflowId       String
+  name             String
+  description      String?
+  order            Int
+  color            String   @default("#6366F1")
+  slaHours         Int?
+  requiresApproval Boolean  @default(false)
+  responsibleAny   Boolean  @default(true)
+  minApprovals     Int      @default(1)
+  approvalMode     String   @default("ANY")
+  isFinal          Boolean  @default(false)
+  isActive         Boolean  @default(true)
+  translations     Json?
+  createdAt        DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime @default(now()) @db.Timestamptz(6)
+  tenantId         String?
+
+  @@unique([workflowId, order])
+  @@index([workflowId], map: "pipeline_stages_pipelineId_idx")
+  @@index([tenantId])
+}
+
+model workflows {
+  id             String         @id(map: "pipelines_pkey")
+  name           String
+  description    String?
+  status         WorkflowStatus @default(ACTIVE)
+  isDefault      Boolean        @default(false)
+  isPublic       Boolean        @default(true)
+  color          String         @default("#2563EB")
+  createdById    String?
+  createdAt      DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime       @default(now()) @db.Timestamptz(6)
+  deletedAt      DateTime?      @db.Timestamptz(6)
+  deletedBy      String?
+  deletionReason String?
+  tenantId       String?
+
+  @@index([status], map: "pipelines_status_idx")
+  @@index([tenantId])
+}
+
+model workshops {
+  id                         String                @id
+  name                       String
+  companyName                String?
+  logo                       String?
+  phone                      String?
+  telephone                  String?
+  mobile                     String?
+  telefax                    String?
+  email                      String?
+  address                    String?
+  city                       String?
+  country                    String?
+  vatNumber                  String?
+  businessRegistrationNumber String?
+  contactName                String?
+  contactPersonEmail         String?
+  contactPersonPhone         String?
+  contactPersonMobile        String?
+  contactPersonAddress       String?
+  bankName                   String?
+  iban                       String?
+  swiftBicCode               String?
+  establishmentYear          Int?
+  specializations            String[]
+  status                     String?               @default("ACTIVE")
+  notes                      String?
+  isActive                   Boolean               @default(true)
+  deletedAt                  DateTime?
+  deletedBy                  String?
+  createdAt                  DateTime              @default(now())
+  updatedAt                  DateTime              @default(now())
+  tenantId                   String?
+  maintenance_records        maintenance_records[]
+
+  @@index([businessRegistrationNumber])
+  @@index([companyName])
+  @@index([deletedAt])
+  @@index([email])
+  @@index([status])
+  @@index([tenantId])
+  @@index([vatNumber])
+}
+
+enum AgencyApprovalStatus {
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+}
+
+enum AgencyMembershipScope {
+  FULL
+  READ_ONLY
+  RECRUITER_ONLY
+}
+
+enum AgencyStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum AlertSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum AlertStatus {
+  OPEN
+  ACKNOWLEDGED
+  RESOLVED
+  DISMISSED
+}
+
+enum ApplicantStatus {
+  NEW
+  SCREENING
+  INTERVIEW
+  OFFER
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+  ONBOARDING
+}
+
+enum ApplicantTier {
+  LEAD
+  CANDIDATE
+}
+
+enum ApprovalDecision {
+  APPROVED
+  REJECTED
+  PENDING
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  ON_LEAVE
+  HALF_DAY
+  HOLIDAY
+  OFF
+  VACATION
+  SICK
+  UNPAID_LEAVE
+  PAID_LEAVE
+}
+
+enum CandidateProgressStatus {
+  ACTIVE
+  COMPLETED
+  SKIPPED
+  BLOCKED
+  IN_PROGRESS
+}
+
+enum DocumentProcurementStatus {
+  REQUESTED
+  APPLIED
+  IN_PROGRESS
+  RECEIVED
+  CANCELLED
+}
+
+enum DocumentStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+  EXPIRED
+  EXPIRING_SOON
+}
+
+enum EmployeeStatus {
+  ACTIVE
+  INACTIVE
+  PENDING
+  ONBOARDING
+  TERMINATED
+  ON_LEAVE
+}
+
+enum EntityType {
+  EMPLOYEE
+  APPLICANT
+  APPLICATION
+  AGENCY
+  USER
+  ATTENDANCE
+}
+
+enum FuelType {
+  DIESEL
+  PETROL
+  ELECTRIC
+  HYBRID
+  GAS
+  OTHER
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+  PREFER_NOT_TO_SAY
+}
+
+enum IntervalMode {
+  DAYS
+  KM
+  BOTH
+}
+
+enum MaintenanceStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum MembershipStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+  REMOVED
+}
+
+enum NotificationType {
+  INFO
+  WARNING
+  ERROR
+  SUCCESS
+  COMPLIANCE
+  DOCUMENT_EXPIRY
+  WORKFLOW
+  SYSTEM
+  FINANCIAL
+}
+
+enum PlatformAdminLevel {
+  SUPPORT
+  OPERATOR
+  SUPER
+}
+
+enum ProfileNoteCategory {
+  HR
+  PERFORMANCE
+  WARNING
+  ATTENDANCE
+  PAYROLL
+  VEHICLE
+  GENERAL
+  RECRUITMENT
+  MEDICAL
+  LEGAL
+}
+
+enum ProfileNoteOwner {
+  EMPLOYEE
+  APPLICANT
+  CANDIDATE
+}
+
+enum ProfileNotePriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum ProfileNoteStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum ReportSharePermission {
+  VIEW
+  RUN
+  EDIT
+  SHARE
+}
+
+enum ReportVisibility {
+  PRIVATE
+  SHARED
+  PUBLIC_IN_TENANT
+}
+
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+  INACTIVE
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  PENDING
+  TERMINATED
+}
+
+enum VehicleStatus {
+  ACTIVE
+  INACTIVE
+  IN_MAINTENANCE
+  SCRAPPED
+}
+
+enum VehicleType {
+  TRUCK
+  CAR
+  VAN
+  TANKER
+  TRAILER
+  REFRIGERATED_TRAILER
+  SPECIALTY
+}
+
+enum VisaStatus {
+  PENDING
+  APPLIED
+  APPOINTMENT_SCHEDULED
+  APPROVED
+  REJECTED
+  EXPIRED
+  CANCELLED
+}
+
+enum WorkHistoryEventType {
+  NEW_CONTRACT
+  PROBATION_START
+  PROBATION_END
+  END_OF_CONTRACT
+  UNPAID_LEAVE_START
+  UNPAID_LEAVE_END
+  TERMINATED
+}
+
+enum WorkPermitStatus {
+  PENDING
+  APPLIED
+  APPROVED
+  REJECTED
+  EXPIRED
+  CANCELLED
+}
+
+enum WorkflowAssignmentStatus {
+  ACTIVE
+  COMPLETED
+  WITHDRAWN
+}
+
+enum WorkflowCategory {
+  INITIAL
+  DOCUMENTATION
+  COMPLIANCE
+  TRAINING
+  DEPLOYMENT
+  ADMINISTRATIVE
+}
+
+enum WorkflowStageStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  SKIPPED
+  BLOCKED
+}
+
+enum WorkflowStatus {
+  ACTIVE
+  ARCHIVED
+}

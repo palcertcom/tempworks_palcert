@@ -11,6 +11,7 @@
 #    1 install           clean install (npm ci) — frontend and backend
 #    2 backend-tsc       backend type check (prisma generate + tsc --noEmit)
 #    3 backend-build     backend build (nest build)
+#   3b additive-compat   AO-1 synthetic schema and data safety (no runtime activation)
 #    4 frontend-tsc      frontend type check (tsc --noEmit, whole project)
 #    5 frontend-build    frontend production build (vite)
 #    6 static-checks     every check script in the root package.json
@@ -97,6 +98,7 @@ step() {
     install)          run 20 01-install bash -c "cd '$ROOT' && npm ci --no-audit --no-fund && cd '$BACKEND' && npm ci --no-audit --no-fund" ;;
     backend-tsc)      run 10 02-backend-tsc bash -c "cd '$BACKEND' && npx prisma generate && npx tsc --noEmit -p tsconfig.json" ;;
     backend-build)    run 10 03-backend-build bash -c "cd '$BACKEND' && npm run build" ;;
+    additive-compat) run 15 03b-additive-compat bash -c "cd '$BACKEND' && env -i PATH=\"\$PATH\" HOME=\"\$HOME\" NODE_PATH=\"\${NODE_PATH:-}\" PLAYWRIGHT_BROWSERS_PATH=\"\${PLAYWRIGHT_BROWSERS_PATH:-}\" TZ=UTC AO_BROWSER=1 node test/ao/check.mjs" ;;
     # The frontend manifest has no TypeScript of its own: use the backend's
     # pinned compiler (never whatever major `npx` would download).
     frontend-tsc)     run 10 04-frontend-tsc bash -c "cd '$ROOT' && '$BACKEND/node_modules/.bin/tsc' --version && '$BACKEND/node_modules/.bin/tsc' --noEmit -p tsconfig.json" ;;
@@ -111,8 +113,8 @@ step() {
     legacy-harnesses) run 90 10-legacy-harnesses bash "$BACKEND/scripts/ci/legacy-harnesses.sh" --evidence="$EVID/legacy-harnesses" ;;
     migrations)       run 30 11-migrations bash -c migrations ;;
     # Every browser acceptance suite (phases 2 – 7A), each on its own fresh
-    # fixture; the runner's default (6, 7a) alone would leave 80 checks out.
-    browser)          run 150 12-browser bash -c "cd '$BACKEND' && node test/browser/run-acceptance.mjs '$EVID/browser' --phases=2,3,4,5,6,7a,7a-rbac" ;;
+    # fixture. Phase 2b also executes the three 2c cases.
+    browser)          run 150 12-browser bash -c "cd '$BACKEND' && node test/browser/run-acceptance.mjs '$EVID/browser' --phases=2,2b,3,4,5,6,7a,7a-rbac" ;;
     backup-restore)   run 30 13-backup-restore bash -c "cd '$BACKEND' && node scripts/dr/tests/secure-restore-drill.mjs --out '$EVID/secure-restore-drill.json'" ;;
     private-storage)  run 15 14-private-storage bash -c "cd '$BACKEND' && node --test --test-reporter=spec test/security/selftest/confidential-locators.selftest.mjs && node scripts/ci/private-storage-check.mjs" ;;
     dependency-audit) run 10 15-dependency-audit bash -c "cd '$BACKEND' && node scripts/ci/dependency-audit.mjs --evidence='$EVID/dependency-audit'" ;;
@@ -121,7 +123,7 @@ step() {
   esac
 }
 
-ALL=(install backend-tsc backend-build frontend-tsc frontend-build static-checks mutation-body selftests security-suite security-suite-profile-b legacy-harnesses migrations browser backup-restore private-storage dependency-audit evidence)
+ALL=(install backend-tsc backend-build additive-compat frontend-tsc frontend-build static-checks mutation-body selftests security-suite security-suite-profile-b legacy-harnesses migrations browser backup-restore private-storage dependency-audit evidence)
 [ $# -gt 0 ] || { echo "usage: $0 all | <step> [...]   steps: ${ALL[*]}"; exit 2; }
 if [ "$1" = all ]; then set -- "${ALL[@]}"; fi
 for s in "$@"; do step "$s"; done
