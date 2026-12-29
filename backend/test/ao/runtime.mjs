@@ -354,6 +354,7 @@ async function execute(cluster, major, exceptions, NativeClient, readerSpec) {
     await http('alice', 'POST', '/profile-notes', 503, payload('closed'));
     await http(null, 'POST', '/auth/login', 503, { email: 'user@example.invalid', password: 'example' });
     await http(null, 'POST', '/auth/refresh', 503, { refreshToken: 'invalid' });
+    await http('admin', 'PATCH', '/notifications/read-all', 503);
     await writes('one', true);
     const mail = live.app.get(require('../../dist/src/email/email.service').EmailService);
     const send = mail.sendTwoFactorCode;
@@ -363,6 +364,7 @@ async function execute(cluster, major, exceptions, NativeClient, readerSpec) {
     };
     try {
       results.guardedWrites = await verifyR2Writes(c, http, ids, capture, tokens, mailbox);
+      Object.assign(results.guardedWrites, await (await import('./inbox-http.mjs')).inboxWrites(c,http));
       Object.assign(results.guardedWrites, await (await import("./public-write.mjs")).publicWrites(c, http, live));
       Object.assign(results.guardedWrites, await (await import("./assignment-http.mjs")).assignmentWrites(c,http));
     } finally {

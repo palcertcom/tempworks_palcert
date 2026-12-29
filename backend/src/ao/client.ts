@@ -9,6 +9,10 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 // Only the command implementation, inside its locked transaction, may use
 // the corresponding UPDATE. The general AO allowlist stays unchanged.
 type NamedWrite =
+  | 'notification_preferences'
+  | 'init-preferences'
+  | 'vehicle_notifications'
+  | 'notifications'
   | 'storage_purge_queue'
   | 'purge-document'
   | 'create-employee'
@@ -36,6 +40,10 @@ class AuthorizedCommands extends Set<string> {
     const permit = ticket.getStore();
     if (!permit) return super.has(command);
     const expected: Record<NamedWrite, string> = {
+      notification_preferences: 'UPDATE notification_preferences',
+      'init-preferences': 'INSERT INTO notification_preferences',
+      vehicle_notifications: 'UPDATE vehicle_notifications',
+      notifications: 'UPDATE notifications',
       'create-employee': 'INSERT INTO employees',
       candidate_workflow_assignments: 'INSERT INTO candidate_workflow_assignments',
       'create-applicant': 'INSERT INTO applicants',

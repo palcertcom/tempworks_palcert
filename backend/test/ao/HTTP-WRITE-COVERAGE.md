@@ -27,7 +27,7 @@
 | `job-ads` | 3 | 0 | 3 |
 | `logs` | 2 | 0 | 2 |
 | `notifications/admin` | 8 | 0 | 8 |
-| `notifications` | 10 | 0 | 10 |
+| `notifications` | 10 | 10 | 0 |
 | `workflows` | 25 | 2 | 23 |
 | `profile-notes` | 9 | 3 | 6 |
 | `recycle-bin` | 3 | 0 | 3 |
@@ -40,7 +40,7 @@
 | `users` | 15 | 0 | 15 |
 | `vehicles` | 19 | 0 | 19 |
 | `workflow` | 6 | 0 | 6 |
-| **المجموع** | **267** | **28** | **239** |
+| **المجموع** | **267** | **38** | **229** |
 
 ## التفاصيل
 
@@ -179,16 +179,16 @@
 | `POST /notifications/admin/audit-alert` | [`NotificationsAdminController.announceAuditAlert`](../../src/notifications/notifications-admin.controller.ts#L216) | للمراجعة |
 | `POST /notifications/admin/bulk-job-result` | [`NotificationsAdminController.announceBulkJobResult`](../../src/notifications/notifications-admin.controller.ts#L250) | للمراجعة |
 | `POST /notifications/admin/version-updated` | [`NotificationsAdminController.announceVersionUpdate`](../../src/notifications/notifications-admin.controller.ts#L293) | للمراجعة |
-| `PATCH /notifications/:notificationId/read` | [`NotificationsController.markAsRead`](../../src/notifications/notifications.controller.ts#L95) | للمراجعة |
-| `PATCH /notifications/:notificationId/unread` | [`NotificationsController.markAsUnread`](../../src/notifications/notifications.controller.ts#L100) | للمراجعة |
-| `PATCH /notifications/read-all` | [`NotificationsController.markAllAsRead`](../../src/notifications/notifications.controller.ts#L108) | للمراجعة |
-| `POST /notifications/mark-all-read` | [`NotificationsController.markAllAsReadPost`](../../src/notifications/notifications.controller.ts#L114) | للمراجعة |
-| `POST /notifications/bulk-delete` | [`NotificationsController.bulkDelete`](../../src/notifications/notifications.controller.ts#L120) | للمراجعة |
-| `POST /notifications/bulk-mark-read` | [`NotificationsController.bulkMarkRead`](../../src/notifications/notifications.controller.ts#L127) | للمراجعة |
-| `POST /notifications/bulk-mark-unread` | [`NotificationsController.bulkMarkUnread`](../../src/notifications/notifications.controller.ts#L134) | للمراجعة |
-| `DELETE /notifications/:notificationId` | [`NotificationsController.deleteOne`](../../src/notifications/notifications.controller.ts#L141) | للمراجعة |
-| `PATCH /notifications/preferences` | [`NotificationsController.updatePreferences`](../../src/notifications/notifications.controller.ts#L151) | للمراجعة |
-| `PUT /notifications/preferences` | [`NotificationsController.updatePreferencesPut`](../../src/notifications/notifications.controller.ts#L158) | للمراجعة |
+| `PATCH /notifications/:notificationId/read` | [`NotificationsController.markAsRead`](../../src/notifications/notifications.controller.ts#L95) | [`InboxRoutes.read`](../../src/ao/inbox-routes.ts#L162) |
+| `PATCH /notifications/:notificationId/unread` | [`NotificationsController.markAsUnread`](../../src/notifications/notifications.controller.ts#L100) | [`InboxRoutes.unread`](../../src/ao/inbox-routes.ts#L166) |
+| `PATCH /notifications/read-all` | [`NotificationsController.markAllAsRead`](../../src/notifications/notifications.controller.ts#L108) | [`InboxRoutes.all`](../../src/ao/inbox-routes.ts#L174) |
+| `POST /notifications/mark-all-read` | [`NotificationsController.markAllAsReadPost`](../../src/notifications/notifications.controller.ts#L114) | [`InboxRoutes.mark`](../../src/ao/inbox-routes.ts#L178) |
+| `POST /notifications/bulk-delete` | [`NotificationsController.bulkDelete`](../../src/notifications/notifications.controller.ts#L120) | [`InboxRoutes.bulkDismiss`](../../src/ao/inbox-routes.ts#L190) |
+| `POST /notifications/bulk-mark-read` | [`NotificationsController.bulkMarkRead`](../../src/notifications/notifications.controller.ts#L127) | [`InboxRoutes.bulkRead`](../../src/ao/inbox-routes.ts#L182) |
+| `POST /notifications/bulk-mark-unread` | [`NotificationsController.bulkMarkUnread`](../../src/notifications/notifications.controller.ts#L134) | [`InboxRoutes.bulkUnread`](../../src/ao/inbox-routes.ts#L186) |
+| `DELETE /notifications/:notificationId` | [`NotificationsController.deleteOne`](../../src/notifications/notifications.controller.ts#L141) | [`InboxRoutes.dismiss`](../../src/ao/inbox-routes.ts#L170) |
+| `PATCH /notifications/preferences` | [`NotificationsController.updatePreferences`](../../src/notifications/notifications.controller.ts#L151) | [`InboxRoutes.save`](../../src/ao/inbox-routes.ts#L199) |
+| `PUT /notifications/preferences` | [`NotificationsController.updatePreferencesPut`](../../src/notifications/notifications.controller.ts#L158) | [`InboxRoutes.replace`](../../src/ao/inbox-routes.ts#L211) |
 | `POST /workflows` | [`WorkflowController.createWorkflow`](../../src/pipeline/pipeline.controller.ts#L100) | للمراجعة |
 | `PATCH /workflows/:id` | [`WorkflowController.updateWorkflow`](../../src/pipeline/pipeline.controller.ts#L108) | للمراجعة |
 | `PATCH /workflows/:id/archive` | [`WorkflowController.archiveWorkflow`](../../src/pipeline/pipeline.controller.ts#L116) | للمراجعة |
