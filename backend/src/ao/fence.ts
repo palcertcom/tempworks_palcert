@@ -132,6 +132,42 @@ export function settingCommand(
     async () => await (tx as any)[name][op](args),
   );
 }
+// A write ticket binds a single validated source command, or a set of
+// references to that same source. No nested relation mutations.
+export function requirementCommand(
+  tx: Tx,
+  target: 'jobType' | 'jobAd' | 'stageTemplate' | 'documentRequirementRef',
+  operation: 'create' | 'update' | 'createMany' | 'deleteMany',
+  args: any,
+) {
+  if (!rawScope.getStore()) reject();
+  if (target === 'documentRequirementRef') {
+    if (operation === 'deleteMany') {
+      if (!args.where?.sourceId || !args.where?.sourceKind || Object.keys(args.where).length !== 2) reject();
+    } else if (operation !== 'createMany' || !args.data?.length) reject();
+  } else {
+    if (!['create', 'update'].includes(operation) || (operation === 'update' && !args.where?.id)) reject();
+    if (target === 'jobAd' && !(operation === 'create' ? args.data.tenantId : args.where.tenantId)) reject();
+    for (const v of Object.values(args.data)) {
+      if (
+        v !== null &&
+        typeof v === 'object' &&
+        !(v instanceof Date) &&
+        !(Array.isArray(v) && v.every((s) => typeof s === 'string'))
+      )
+        reject();
+    }
+  }
+  return modelTicket.run(
+    {
+      model: target[0].toUpperCase() + target.slice(1),
+      op: operation,
+      args: structuredClone(args),
+      used: false,
+    },
+    async () => await (tx as any)[target][operation](args),
+  );
+}
 function allowModel(model: string, op: string, a: any) {
   if (
     [

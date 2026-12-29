@@ -24,7 +24,7 @@
 | `employees/:employeeId/work-history` | 5 | 0 | 5 |
 | `employees` | 9 | 3 | 6 |
 | `finance` | 10 | 2 | 8 |
-| `job-ads` | 3 | 0 | 3 |
+| `job-ads` | 3 | 3 | 0 |
 | `logs` | 2 | 0 | 2 |
 | `notifications/admin` | 8 | 0 | 8 |
 | `notifications` | 10 | 10 | 0 |
@@ -34,13 +34,13 @@
 | `reports` | 9 | 0 | 9 |
 | `roles` | 3 | 0 | 3 |
 | `_platform/admin/grants` | 2 | 0 | 2 |
-| `settings` | 24 | 15 | 9 |
+| `settings` | 24 | 21 | 3 |
 | `tenants/:id/memberships` | 3 | 0 | 3 |
 | `tenants` | 6 | 0 | 6 |
 | `users` | 15 | 3 | 12 |
 | `vehicles` | 19 | 0 | 19 |
 | `workflow` | 6 | 0 | 6 |
-| **المجموع** | **267** | **71** | **196** |
+| **المجموع** | **267** | **80** | **187** |
 
 ## التفاصيل
 
@@ -166,9 +166,9 @@
 | `DELETE /finance/deductions/:deductionId` | [`FinanceController.removeDeduction`](../../src/finance/finance.controller.ts#L251) | للمراجعة |
 | `POST /finance/:id/attachments` | [`FinanceController.addAttachment`](../../src/finance/finance.controller.ts#L262) | للمراجعة |
 | `DELETE /finance/:id/attachments/:attachmentId` | [`FinanceController.removeAttachment`](../../src/finance/finance.controller.ts#L304) | للمراجعة |
-| `POST /job-ads` | [`JobAdsController.create`](../../src/job-ads/job-ads.controller.ts#L118) | للمراجعة |
-| `PATCH /job-ads/:id` | [`JobAdsController.update`](../../src/job-ads/job-ads.controller.ts#L129) | للمراجعة |
-| `DELETE /job-ads/:id` | [`JobAdsController.remove`](../../src/job-ads/job-ads.controller.ts#L144) | للمراجعة |
+| `POST /job-ads` | [`JobAdsController.create`](../../src/job-ads/job-ads.controller.ts#L118) | [`RequirementRoutes.createJobAd`](../../src/ao/requirement-routes.ts#L288) |
+| `PATCH /job-ads/:id` | [`JobAdsController.update`](../../src/job-ads/job-ads.controller.ts#L129) | [`RequirementRoutes.updateJobAd`](../../src/ao/requirement-routes.ts#L294) |
+| `DELETE /job-ads/:id` | [`JobAdsController.remove`](../../src/job-ads/job-ads.controller.ts#L144) | [`RequirementRoutes.deleteJobAd`](../../src/ao/requirement-routes.ts#L308) |
 | `DELETE /logs` | [`LogsController.clearLogs`](../../src/logs/logs.controller.ts#L59) | للمراجعة |
 | `DELETE /logs/:id` | [`LogsController.deleteOne`](../../src/logs/logs.controller.ts#L78) | للمراجعة |
 | `POST /notifications/admin/document-digest/send-me` | [`NotificationsAdminController.digestSendMe`](../../src/notifications/notifications-admin.controller.ts#L74) | للمراجعة |
@@ -242,9 +242,9 @@
 | `DELETE /_platform/admin/grants/:userId` | [`PlatformAdminController.revoke`](../../src/saas/platform-admin/platform-admin.controller.ts#L59) | للمراجعة |
 | `PATCH /settings` | [`SettingsController.batchUpdate`](../../src/settings/settings.controller.ts#L44) | للمراجعة |
 | `PATCH /settings/vehicle/:key` | [`SettingsController.updateVehicleSetting`](../../src/settings/settings.controller.ts#L70) | [`SettingsRoutes.vehicle`](../../src/ao/settings-routes.ts#L133) |
-| `POST /settings/job-types` | [`SettingsController.createJobType`](../../src/settings/settings.controller.ts#L102) | للمراجعة |
-| `PATCH /settings/job-types/:id` | [`SettingsController.updateJobType`](../../src/settings/settings.controller.ts#L112) | للمراجعة |
-| `DELETE /settings/job-types/:id` | [`SettingsController.deleteJobType`](../../src/settings/settings.controller.ts#L123) | للمراجعة |
+| `POST /settings/job-types` | [`SettingsController.createJobType`](../../src/settings/settings.controller.ts#L102) | [`RequirementRoutes.createJobType`](../../src/ao/requirement-routes.ts#L246) |
+| `PATCH /settings/job-types/:id` | [`SettingsController.updateJobType`](../../src/settings/settings.controller.ts#L112) | [`RequirementRoutes.updateJobType`](../../src/ao/requirement-routes.ts#L253) |
+| `DELETE /settings/job-types/:id` | [`SettingsController.deleteJobType`](../../src/settings/settings.controller.ts#L123) | [`RequirementRoutes.deleteJobType`](../../src/ao/requirement-routes.ts#L260) |
 | `POST /settings/transaction-types` | [`SettingsController.createTransactionType`](../../src/settings/settings.controller.ts#L145) | [`SettingsRoutes.createTransactionType`](../../src/ao/settings-routes.ts#L168) |
 | `PATCH /settings/transaction-types/:id` | [`SettingsController.updateTransactionType`](../../src/settings/settings.controller.ts#L158) | [`SettingsRoutes.updateTransactionType`](../../src/ao/settings-routes.ts#L180) |
 | `POST /settings/work-history-event-types` | [`SettingsController.createWorkHistoryEventType`](../../src/settings/settings.controller.ts#L183) | [`SettingsRoutes.createWorkHistoryEventType`](../../src/ao/settings-routes.ts#L212) |
@@ -254,10 +254,10 @@
 | `POST /settings/document-types` | [`SettingsController.createDocumentType`](../../src/settings/settings.controller.ts#L255) | [`SettingsRoutes.createDocumentType`](../../src/ao/settings-routes.ts#L101) |
 | `PATCH /settings/document-types/:id` | [`SettingsController.updateDocumentType`](../../src/settings/settings.controller.ts#L265) | [`SettingsRoutes.updateDocumentType`](../../src/ao/settings-routes.ts#L108) |
 | `DELETE /settings/document-types/:id` | [`SettingsController.deleteDocumentType`](../../src/settings/settings.controller.ts#L276) | [`SettingsRoutes.deleteDocumentType`](../../src/ao/settings-routes.ts#L127) |
-| `POST /settings/workflow-stages` | [`SettingsController.createWorkflowStage`](../../src/settings/settings.controller.ts#L293) | للمراجعة |
+| `POST /settings/workflow-stages` | [`SettingsController.createWorkflowStage`](../../src/settings/settings.controller.ts#L293) | [`RequirementRoutes.createStageTemplate`](../../src/ao/requirement-routes.ts#L267) |
 | `PATCH /settings/workflow-stages/reorder` | [`SettingsController.reorderWorkflowStages`](../../src/settings/settings.controller.ts#L303) | [`SettingsRoutes.reorder`](../../src/ao/settings-routes.ts#L152) |
-| `PATCH /settings/workflow-stages/:id` | [`SettingsController.updateWorkflowStage`](../../src/settings/settings.controller.ts#L313) | للمراجعة |
-| `DELETE /settings/workflow-stages/:id` | [`SettingsController.deleteWorkflowStage`](../../src/settings/settings.controller.ts#L324) | للمراجعة |
+| `PATCH /settings/workflow-stages/:id` | [`SettingsController.updateWorkflowStage`](../../src/settings/settings.controller.ts#L313) | [`RequirementRoutes.updateStageTemplate`](../../src/ao/requirement-routes.ts#L274) |
+| `DELETE /settings/workflow-stages/:id` | [`SettingsController.deleteWorkflowStage`](../../src/settings/settings.controller.ts#L324) | [`RequirementRoutes.deleteStageTemplate`](../../src/ao/requirement-routes.ts#L281) |
 | `POST /settings/branding/logo` | [`SettingsController.uploadLogo`](../../src/settings/settings.controller.ts#L366) | للمراجعة |
 | `PATCH /settings/system-info` | [`SettingsController.updateSystemInfo`](../../src/settings/settings.controller.ts#L396) | للمراجعة |
 | `PUT /settings/notifications/expiry-reminder-days` | [`SettingsController.setExpiryReminderDays`](../../src/settings/settings.controller.ts#L413) | [`SettingsRoutes.days`](../../src/ao/settings-routes.ts#L143) |

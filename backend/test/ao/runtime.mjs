@@ -54,6 +54,9 @@ async function fixture(c, config) {
   const ids = { A: randomUUID(), B: randomUUID(), contract: randomUUID() };
   const perms = [
     'compliance:update',
+    'job-ads:create',
+    'job-ads:update',
+    'job-ads:delete',
     'settings:create',
     'settings:delete',
     'company-profiles:create',
@@ -373,6 +376,7 @@ async function execute(cluster, major, exceptions, NativeClient, readerSpec) {
       Object.assign(results.guardedWrites, await (await import('./company-http.mjs')).companyWrites(c, http));
       Object.assign(results.guardedWrites, await (await import('./operations-http.mjs')).operationWrites(c, http, ids));
       Object.assign(results.guardedWrites, await (await import('./settings-http.mjs')).settingsWrites(c, http));
+      Object.assign(results.guardedWrites, await (await import('./requirements-http.mjs')).requirementWrites(c, http));
       Object.assign(results.guardedWrites, await (await import('./inbox-http.mjs')).inboxWrites(c,http));
       Object.assign(results.guardedWrites, await (await import("./calendar-http.mjs")).calendarWrites(c,http,ids));
       Object.assign(results.guardedWrites, await (await import("./calendar-http.mjs")).accountWrites(c,http));

@@ -1,3 +1,4 @@
+import { RequirementRoutes } from './requirement-routes';
 import { SettingsRoutes } from './settings-routes';
 import { OperationsRoutes } from './operations-routes';
 import { CompanyRoutes } from './company-routes';
@@ -72,7 +73,7 @@ export async function prepareR2(
   const root: DynamicModule = {
     module: IsolatedR2,
     imports: [AppModule],
-    controllers: [...def.controllers, R2WriteRoutes, InboxRoutes, CalendarRoutes, CompanyRoutes, OperationsRoutes, SettingsRoutes],
+    controllers: [...def.controllers, R2WriteRoutes, InboxRoutes, CalendarRoutes, CompanyRoutes, OperationsRoutes, SettingsRoutes, RequirementRoutes],
     exports: [AO_LAB_READER],
     providers: [
       { provide: AO_LAB_READER, useValue: reader },
@@ -117,7 +118,7 @@ export async function prepareR2(
     app.useGlobalFilters(new I18nExceptionFilter());
     app.useGlobalInterceptors(new ConfidentialLocatorInterceptor());
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
-    const qualified = new Set([...def.controllers, R2WriteRoutes, InboxRoutes, CalendarRoutes, CompanyRoutes, OperationsRoutes, SettingsRoutes]);
+    const qualified = new Set([...def.controllers, R2WriteRoutes, InboxRoutes, CalendarRoutes, CompanyRoutes, OperationsRoutes, SettingsRoutes, RequirementRoutes]);
     app.useGlobalGuards({
       canActivate(context) {
         const req = context.switchToHttp().getRequest<Request>();
@@ -140,6 +141,8 @@ export async function prepareR2(
         // Preflight continues only to the CORS policy. The controller guard
         // still denies unqualified operations independently of this check.
         !['GET', 'HEAD', 'OPTIONS'].includes(req.method) &&
+        !(req.method === 'POST' && /^\/api\/v1\/(job-ads|settings\/(job-types|workflow-stages))$/.test(req.path)) &&
+        !(['DELETE','PATCH'].includes(req.method) && /^\/api\/v1\/(job-ads|settings\/(job-types|workflow-stages))\/[\w-]+$/.test(req.path)) &&
         !(req.method === 'POST' && /^\/api\/v1\/settings\/(transaction-types|work-history-event-types|notification-rules|document-types)$/.test(req.path)) &&
         !(['PATCH', 'DELETE'].includes(req.method) && /^\/api\/v1\/settings\/(transaction-types|work-history-event-types|notification-rules|document-types)\/[\w-]+$/.test(req.path)) &&
         !(req.method === 'PATCH' && /^\/api\/v1\/settings\/(vehicle\/[\w-]+|workflow-stages\/reorder)$/.test(req.path)) &&
