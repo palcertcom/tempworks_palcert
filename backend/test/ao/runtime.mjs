@@ -389,6 +389,7 @@ async function execute(cluster, major, exceptions, NativeClient, readerSpec) {
       Object.assign(results.guardedWrites, await (await import('./settings-http.mjs')).settingsWrites(c, http));
       Object.assign(results.guardedWrites, await (await import('./requirements-http.mjs')).requirementWrites(c, http));
       Object.assign(results.guardedWrites, await (await import('./permit-http.mjs')).permitWrites(c, http, ids));
+      Object.assign(results.guardedWrites, await (await import('./draft-http.mjs')).draftWrites(c,http,live,tokens));
       Object.assign(results.guardedWrites, await (await import('./conversion-http.mjs')).conversionWrites(c, http, ids));
       Object.assign(results.guardedWrites, await (await import('./applicant-http.mjs')).applicantWrites(c, http, ids,live,tokens));
       Object.assign(results.guardedWrites, await (await import('./move-http.mjs')).moveWrites(c, http, ids));

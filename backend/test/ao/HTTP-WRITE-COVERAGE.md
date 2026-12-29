@@ -10,7 +10,7 @@
 | --- | ---: | ---: | ---: |
 | `agencies` | 8 | 7 | 1 |
 | `applicants` | 18 | 18 | 0 |
-| `application-drafts` | 7 | 0 | 7 |
+| `application-drafts` | 7 | 7 | 0 |
 | `appointments` | 4 | 4 | 0 |
 | `attendance` | 10 | 8 | 2 |
 | `auth` | 15 | 6 | 9 |
@@ -40,7 +40,7 @@
 | `users` | 15 | 3 | 12 |
 | `vehicles` | 19 | 19 | 0 |
 | `workflow` | 6 | 6 | 0 |
-| **المجموع** | **267** | **196** | **71** |
+| **المجموع** | **267** | **203** | **64** |
 
 ## التفاصيل
 
@@ -72,13 +72,13 @@
 | `POST /applicants/delete-requests` | [`ApplicantsController.getDeleteRequests`](../../src/applicants/applicants.controller.ts#L381) | [`ApplicantRoutes.requests`](../../src/ao/applicant-routes.ts#L208) |
 | `PATCH /applicants/delete-requests/:requestId` | [`ApplicantsController.reviewDeleteRequest`](../../src/applicants/applicants.controller.ts#L389) | [`ApplicantRoutes.review`](../../src/ao/applicant-routes.ts#L235) |
 | `POST /applicants/:id/delete-request` | [`ApplicantsController.requestDelete`](../../src/applicants/applicants.controller.ts#L404) | [`ApplicantRoutes.request`](../../src/ao/applicant-routes.ts#L187) |
-| `PUT /application-drafts/mine` | [`ApplicationDraftsController.saveMine`](../../src/application-drafts/application-drafts.controller.ts#L44) | للمراجعة |
-| `DELETE /application-drafts/mine` | [`ApplicationDraftsController.deleteMine`](../../src/application-drafts/application-drafts.controller.ts#L55) | للمراجعة |
-| `POST /application-drafts/mine/submit` | [`ApplicationDraftsController.submitMine`](../../src/application-drafts/application-drafts.controller.ts#L63) | للمراجعة |
-| `POST /application-drafts/mine/photo` | [`ApplicationDraftsController.uploadPhoto`](../../src/application-drafts/application-drafts.controller.ts#L80) | للمراجعة |
-| `DELETE /application-drafts/mine/photo` | [`ApplicationDraftsController.deletePhoto`](../../src/application-drafts/application-drafts.controller.ts#L124) | للمراجعة |
-| `POST /application-drafts/mine/documents` | [`ApplicationDraftsController.uploadDocument`](../../src/application-drafts/application-drafts.controller.ts#L133) | للمراجعة |
-| `DELETE /application-drafts/mine/documents/:docId` | [`ApplicationDraftsController.deleteDocument`](../../src/application-drafts/application-drafts.controller.ts#L169) | للمراجعة |
+| `PUT /application-drafts/mine` | [`ApplicationDraftsController.saveMine`](../../src/application-drafts/application-drafts.controller.ts#L44) | [`DraftRoutes.save`](../../src/ao/draft-routes.ts#L209) |
+| `DELETE /application-drafts/mine` | [`ApplicationDraftsController.deleteMine`](../../src/application-drafts/application-drafts.controller.ts#L55) | [`DraftRoutes.discard`](../../src/ao/draft-routes.ts#L217) |
+| `POST /application-drafts/mine/submit` | [`ApplicationDraftsController.submitMine`](../../src/application-drafts/application-drafts.controller.ts#L63) | [`DraftRoutes.submit`](../../src/ao/draft-routes.ts#L277) |
+| `POST /application-drafts/mine/photo` | [`ApplicationDraftsController.uploadPhoto`](../../src/application-drafts/application-drafts.controller.ts#L80) | [`DraftRoutes.photo`](../../src/ao/draft-routes.ts#L221) |
+| `DELETE /application-drafts/mine/photo` | [`ApplicationDraftsController.deletePhoto`](../../src/application-drafts/application-drafts.controller.ts#L124) | [`DraftRoutes.clearPhoto`](../../src/ao/draft-routes.ts#L228) |
+| `POST /application-drafts/mine/documents` | [`ApplicationDraftsController.uploadDocument`](../../src/application-drafts/application-drafts.controller.ts#L133) | [`DraftRoutes.document`](../../src/ao/draft-routes.ts#L234) |
+| `DELETE /application-drafts/mine/documents/:docId` | [`ApplicationDraftsController.deleteDocument`](../../src/application-drafts/application-drafts.controller.ts#L169) | [`DraftRoutes.remove`](../../src/ao/draft-routes.ts#L270) |
 | `POST /appointments` | [`AppointmentsController.create`](../../src/appointments/appointments.controller.ts#L51) | [`CalendarRoutes.create`](../../src/ao/calendar-routes.ts#L177) |
 | `PATCH /appointments/:id` | [`AppointmentsController.update`](../../src/appointments/appointments.controller.ts#L69) | [`CalendarRoutes.edit`](../../src/ao/calendar-routes.ts#L181) |
 | `POST /appointments/:id/complete` | [`AppointmentsController.complete`](../../src/appointments/appointments.controller.ts#L75) | [`CalendarRoutes.complete`](../../src/ao/calendar-routes.ts#L185) |
