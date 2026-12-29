@@ -3,24 +3,20 @@ import { createInterface } from 'node:readline/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
+import { predeploy, validateDestination, validateIds } from './ao1/predeploy.mjs';
 import { run, refuse } from './ao1/engine.mjs';
 
 process.chdir(resolve(dirname(fileURLToPath(import.meta.url)), '../..'));
 const require = createRequire(import.meta.url);
 const emit = (obj) => console.log(JSON.stringify(obj));
-function validateIds(backup, actor) {
-  for (const value of [backup, actor])
-    refuse(
-      /^[A-Za-z0-9][A-Za-z0-9_.-]{2,63}$/.test(value ?? '') &&
-        !/^(lab|example|none|null|undefined|backup|operator|BACKUP_ID|ACTOR_ID)$/i.test(value),
-      'ATTESTATION',
-    );
-}
 let db;
 try {
   let [mode, ticket, backup, actor, flag, ...rest] = process.argv.slice(2);
   const guided = mode === 'AO1-APPLY' && ticket === '--guided' && backup === undefined;
-  if (guided) {
+  const automatic = mode === 'PRE_DEPLOY';
+  if (automatic) {
+    refuse(ticket === undefined, 'JOB_ARGUMENTS');
+  } else if (guided) {
     refuse(process.stdin.isTTY && process.stdout.isTTY, 'INTERACTIVE_CONSOLE_REQUIRED');
   } else if (mode === 'AO1-CHECK') {
     refuse(ticket === undefined, 'CHECK_ARGUMENTS');
@@ -46,6 +42,8 @@ try {
     'TARGET_URL',
   );
   refuse(u.search === (local ? '?sslmode=disable' : '?sslmode=verify-full'), 'TLS_MODE');
+  const endpoint = [u.hostname, u.port, u.pathname];
+  if (automatic) validateDestination(endpoint, process.env);
   const { connectionFor } = require('../../dist/src/ao/release');
   const config = connectionFor(url);
   refuse(local || config.ssl?.rejectUnauthorized === true, 'TLS_REQUIRED');
@@ -60,8 +58,11 @@ try {
     process.exitCode = 1;
   });
   await db.connect();
-  const endpoint = [u.hostname, u.port, u.pathname];
   let finished = false;
+  if (automatic) {
+    emit(await predeploy(db, { local, endpoint }, process.env, emit));
+    finished = true;
+  }
   if (guided) {
     const review = await run(db, { mode: 'AO1-CHECK', local, endpoint }, emit);
     emit(review);

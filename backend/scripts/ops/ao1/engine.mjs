@@ -22,6 +22,8 @@ async function transaction(c, write, fn) {
   }
 }
 async function quiet(c) {
+  // Several checks may occur inside a single transaction. Refresh the statistics snapshot.
+  await c.query('SELECT pg_catalog.pg_stat_clear_snapshot()');
   const activity = await one(
     c,
     `SELECT EXISTS (SELECT FROM pg_stat_activity
@@ -221,6 +223,12 @@ export async function run(c, options, emit = () => {}) {
       receipt: receipt(ctx, now),
       expiresIn: 900,
     };
+  const verifyWindow = async () => {
+    if (!options.window) return;
+    const remaining = options.window.expires - (await seconds(c));
+    refuse(remaining > 0 && remaining <= 3600, 'APPROVAL_WINDOW');
+  };
+  await verifyWindow();
   const lock = await one(c, 'SELECT pg_try_advisory_lock(hashtextextended($1,0)) ok', [lease]);
   refuse(lock.ok, 'OVERLAP');
   await quiet(c);
@@ -249,6 +257,7 @@ export async function run(c, options, emit = () => {}) {
   };
   const at = async (expected) => refuse((await signature()) === expected, 'CATALOG_DRIFT');
   const guard = async (expected) => {
+    await verifyWindow();
     await quiet(c);
     await lockTables(c, columns);
     await at(expected);
@@ -263,6 +272,7 @@ export async function run(c, options, emit = () => {}) {
     await guard(ctx.signature);
     if (stage === 0) {
       evidence = await seal();
+      await verifyWindow();
       for (const i of [0, 1]) {
         const started = await clock(c);
         for (const sql of p.scripts[i].commands) {
@@ -273,6 +283,7 @@ export async function run(c, options, emit = () => {}) {
       }
       refuse((await seal()) === evidence, 'PRESERVATION');
       await quiet(c);
+      await verifyWindow();
     }
   });
   emit({ phase: 'BASE_VERIFIED', stage });
@@ -281,6 +292,7 @@ export async function run(c, options, emit = () => {}) {
     while (stage < 94) {
       await quiet(c);
       await at(profile.steps[stage - 1]);
+      await verifyWindow();
       // PostgreSQL requires one top-level statement per concurrent index.
       await c.query('SET default_transaction_read_only=off');
       try {
@@ -301,6 +313,7 @@ export async function run(c, options, emit = () => {}) {
       await diagnostics(c, p, true);
       refuse((await seal()) === evidence, 'PRESERVATION');
       await quiet(c);
+      await verifyWindow();
     });
     stage = 102;
     emit({ phase: 'EXTENSION_VERIFIED', stage });
@@ -309,6 +322,7 @@ export async function run(c, options, emit = () => {}) {
   const epoch = 'ao1_' + randomUUID().replaceAll('-', '');
   await transaction(c, true, async () => {
     await guard(profile.post);
+    await verifyWindow();
     await c.query(
       `INSERT INTO public.release_compatibility_epochs
       (epoch,"schemaReleaseId","approvedBuildRevisions","buildKinds","manifestSha256","approvedAt","approvedBy")
@@ -319,10 +333,18 @@ export async function run(c, options, emit = () => {}) {
       `INSERT INTO public.release_control_events
       (id,epoch,action,actor,"at","evidenceSha256",detail)
       VALUES ($1,$2,$3,$4,clock_timestamp(),$5,$6)`,
-      [randomUUID(), epoch, attested, options.actor, evidence, { proof, backupRef: options.backup }],
+      [
+        randomUUID(),
+        epoch,
+        attested,
+        options.actor,
+        evidence,
+        { proof, backupRef: options.backup, predeploy: options.window },
+      ],
     );
     refuse((await inspectHistory(c, p, profile, stage, options.local)).complete, 'FINAL_HISTORY');
     await quiet(c);
+    await verifyWindow();
   });
   return {
     status: 'APPLIED_WRITES_DISABLED',

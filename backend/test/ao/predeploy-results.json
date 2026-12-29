@@ -1,0 +1,88 @@
+{
+  "scope": "Disposable loopback clusters with synthetic data. PostgreSQL 18.7 used 18.3 client tools. No live deployment, provider credentials or production data.",
+  "base": "80f2771bf26152fbcdcd15e941d860914a8923bd",
+  "notes": "AO1_ error codes in checks are expected denials. Successful reruns were compared against the prior catalog and all release records including transaction IDs.",
+  "results": [
+    {
+      "server": "16.15 (Debian 16.15-1.pgdg13+2)",
+      "profile": "16",
+      "originalTables": 88,
+      "rows": 285,
+      "triggers": 324,
+      "action": "APPLY",
+      "checks": [
+        "AO1_JOB_ARGUMENTS",
+        "AO1_DEPLOY_TARGET",
+        "AO1_SERVICE_COMMIT",
+        "AO1_TLS_DISABLED",
+        "AO1_APPROVAL_REQUIRED",
+        "APPLIED_WRITES_DISABLED",
+        "VERIFIED_NOOP",
+        "VERIFIED_NOOP"
+      ],
+      "history": 4,
+      "epochs": 1,
+      "events": 1,
+      "writes": "DISABLED",
+      "verdict": "PASS_PRE_DEPLOY",
+      "operatorRegression": "PASS_OPERATOR"
+    },
+    {
+      "server": "18.3 (Debian 18.3-1.pgdg13+1)",
+      "profile": "18",
+      "originalTables": 88,
+      "rows": 285,
+      "triggers": 324,
+      "action": "RESUME-91",
+      "checks": [
+        "AO1_JOB_ARGUMENTS",
+        "AO1_DEPLOY_TARGET",
+        "AO1_SERVICE_COMMIT",
+        "AO1_TLS_DISABLED",
+        "AO1_APPROVAL_REQUIRED",
+        "AO1_STAGE_APPROVAL",
+        "AO1_STAGE_APPROVAL",
+        "AO1_PRESERVATION",
+        "APPLIED_WRITES_DISABLED",
+        "VERIFIED_NOOP",
+        "VERIFIED_NOOP"
+      ],
+      "history": 4,
+      "epochs": 1,
+      "events": 1,
+      "writes": "DISABLED",
+      "verdict": "PASS_PRE_DEPLOY",
+      "operatorRegression": "PASS_OPERATOR"
+    },
+    {
+      "server": "18.7 (Debian 18.7-1.pgdg13+5)",
+      "profile": "ordered-18",
+      "originalTables": 88,
+      "rows": 285,
+      "triggers": 324,
+      "action": "APPLY",
+      "checks": [
+        "AO1_JOB_ARGUMENTS",
+        "AO1_DEPLOY_TARGET",
+        "AO1_SERVICE_COMMIT",
+        "AO1_TLS_DISABLED",
+        "AO1_APPROVAL_REQUIRED",
+        "AO1_APPROVAL_WINDOW",
+        "AO1_APPROVAL_WINDOW",
+        "AO1_RELEASE_APPROVAL",
+        "AO1_DRAIN_REQUIRED",
+        "AO1_OVERLAP",
+        "APPLIED_WRITES_DISABLED",
+        "VERIFIED_NOOP",
+        "VERIFIED_NOOP",
+        "AO1_UNRECOGNIZED_CATALOG"
+      ],
+      "history": 4,
+      "epochs": 1,
+      "events": 1,
+      "writes": "DISABLED",
+      "verdict": "PASS_PRE_DEPLOY",
+      "operatorRegression": "PASS_OPERATOR"
+    }
+  ]
+}
