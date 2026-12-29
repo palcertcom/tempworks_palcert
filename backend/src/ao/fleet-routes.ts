@@ -290,16 +290,21 @@ export class FleetRoutes {
         data.createdById = u.id;
       }
       data.updatedById = u.id;
+      // A soft delete only depends on the authorized record and vehicle,
+      // never on a retired workshop, driver or maintenance type.
+      if (action === 'delete') return fleetCommand(tx, 'maintenanceRecord', 'update', {
+        where: { id, tenantId: u.tenantId, deletedAt: null }, data,
+      });
       const final = { ...previous, ...data };
       if (final.status && !['SCHEDULED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'].includes(final.status))
         throw new BadRequestException();
-      if (final.workshopId)
+      if (final.workshopId && final.workshopId !== previous?.workshopId)
         requireOne(
           await tx.$queryRaw<
             object[]
           >`SELECT id FROM workshops WHERE id=${final.workshopId} AND "tenantId"=${u.tenantId} AND "deletedAt" IS NULL FOR SHARE`,
         );
-      if (final.maintenanceTypeId)
+      if (final.maintenanceTypeId && final.maintenanceTypeId !== previous?.maintenanceTypeId)
         requireOne(
           await tx.$queryRaw<
             object[]
@@ -308,7 +313,7 @@ export class FleetRoutes {
       // Maintenance records reference users. Vehicle driver assignments
       // use employee IDs instead and retain their employee/agency check.
       for (const k of ['driverId', 'dropOffDriverId', 'pickUpDriverId', 'approvedById']) {
-        if (!final[k]) continue;
+        if (!final[k] || final[k] === previous?.[k]) continue;
         requireOne(
           await tx.$queryRaw<
             object[]

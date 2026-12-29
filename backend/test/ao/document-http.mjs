@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { randomUUID } from 'node:crypto';
+const require = createRequire(import.meta.url);
+export async function documentWrites(c, http, ids, live, tokens) {
+  const storage = live.app.get(require('../../dist/src/common/storage/storage.service').StorageService);
+  const original = storage.uploadFile,
+    read = storage.readStoredFile,
+    uploads = [];
+  const bytes = Buffer.from('%PDF-1.4\n%%EOF');
+  storage.uploadFile = async (buffer, options) => {
+    uploads.push(options.keyPrefix);
+    return { url: options.keyPrefix + '/private.pdf' };
+  };
+  storage.readStoredFile = async () => bytes;
+  const path = '/documents',
+    type = randomUUID(),
+    role = randomUUID();
+  const post = async (who, route, status, values, content = bytes) => {
+    const body = new FormData();
+    for (const [k, v] of Object.entries(values)) body.append(k, v);
+    body.append('file', new Blob([content], { type: 'application/pdf' }), 'test.pdf');
+    const res = await fetch(live.origin + '/api/v1' + path + route, {
+      method: 'POST',
+      body,
+      headers: { Authorization: 'Bearer ' + tokens[who] },
+    });
+    const result = await res.json();
+    assert.equal(res.status, status, route + JSON.stringify(result).slice(0, 160));
+    assert.ok(!JSON.stringify(result).includes('private.pdf'));
+    return result;
+  };
+  try {
+    await c.query(
+      `INSERT INTO document_types(id,name,category,"updatedAt") VALUES ($1,'Doc example','test',now())`,
+      [type],
+    );
+    await c.query(`INSERT INTO roles(id,name,"updatedAt") VALUES ($1,'Doc example role',now())`, [role]);
+    const data = { name: 'Document', entityType: 'EMPLOYEE', entityId: ids.A, documentTypeId: type };
+    await post('other', '/upload', 404, data);
+    await post('reader', '/upload', 403, data);
+    await post('alice', '/upload', 400, data, 'text');
+    assert.equal(uploads.length, 0);
+    const originalDoc = await post('alice', '/upload', 201, data);
+    const p = path + '/' + originalDoc.id;
+    assert.equal(originalDoc.tenantId, 'A');
+    await http('other', 'PATCH', p, 404, { name: 'Bad' });
+    await http('alice', 'PATCH', p, 400, { tenantId: 'B' });
+    await http('alice', 'PATCH', p, 200, { name: 'Changed', issueDate: '2026-01-01' });
+    await http('other', 'POST', p + '/verify', 404, { action: 'VERIFY' });
+    const approved = await http('alice', 'POST', p + '/verify', 201, { action: 'VERIFY' });
+    assert.equal(approved.status, 'VERIFIED');
+    await http('alice', 'POST', p + '/verify', 400, { action: 'VERIFY' });
+    await http('alice', 'POST', p + '/revert-verification', 400, { reason: '' });
+    const undone = await http('alice', 'POST', p + '/revert-verification', 200, { reason: 'Recheck' });
+    assert.equal(undone.status, 'PENDING');
+    await http('alice', 'POST', p + '/verify', 201, { action: 'REJECT', reason: 'Mismatch' });
+    await http('alice', 'POST', p + '/archive', 200, {});
+    await http('alice', 'POST', p + '/unarchive', 200, {});
+    await http('other', 'POST', path + '/bulk-download', 404, { ids: [originalDoc.id] });
+    const zip = await fetch(live.origin + '/api/v1/documents/bulk-download', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + tokens.alice, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: [originalDoc.id] }),
+    });
+    assert.equal(zip.status, 200);
+    assert.equal(
+      Buffer.from(await zip.arrayBuffer())
+        .subarray(0, 2)
+        .toString(),
+      'PK',
+    );
+    const renew = '/' + originalDoc.id + '/renew';
+    await post('other', renew, 404, {});
+    const fresh = await post('alice', renew, 201, { expiryDate: '2030-01-01' });
+    assert.equal(fresh.renewedFromId, originalDoc.id);
+    await post('alice', renew, 409, {});
+    assert.equal(uploads.length, 2);
+    await http('alice', 'POST', p + '/unarchive', 409, {});
+    await http('other', 'DELETE', path + '/' + fresh.id, 403);
+    await http('admin', 'DELETE', path + '/' + fresh.id, 200);
+    await http('admin', 'DELETE', p, 200);
+    const attendance = randomUUID();
+    await c.query(
+      `INSERT INTO attendance_records(id,"employeeId","tenantId",date,"updatedAt") VALUES ($1,$2,'A','2034-11-06',now())`,
+      [attendance, ids.A],
+    );
+    const proof = await post('alice', '/upload', 201, {
+      ...data, entityType: 'ATTENDANCE', entityId: attendance,
+    });
+    assert.equal(proof.entityId, attendance);
+    await http('admin', 'DELETE', path + '/' + proof.id, 200);
+    const permissions = path + '/type-permissions/' + type + '/' + role;
+    await http('admin', 'POST', permissions, 403, { canView: false });
+    await c.query(
+      `INSERT INTO platform_admins(id,"userId",level) VALUES ('platform-doc','admin','OPERATOR')`,
+    );
+    const grant = await http('admin', 'POST', permissions, 201, { canView: false });
+    assert.equal(grant.canView, false);
+    return { documentRoutes: 10 };
+  } finally {
+    storage.uploadFile = original;
+    storage.readStoredFile = read;
+    await c.query("DELETE FROM platform_admins WHERE id='platform-doc'");
+  }
+}

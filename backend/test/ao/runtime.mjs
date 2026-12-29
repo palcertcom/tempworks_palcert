@@ -67,6 +67,7 @@ async function fixture(c, config) {
     'employees:update',
     'applicants:read',
     'applicants:update',
+    'documents:delete', 'documents:revert-verification',
     'documents:create',
     'documents:read',
     'attendance:create',
@@ -382,6 +383,7 @@ async function execute(cluster, major, exceptions, NativeClient, readerSpec) {
       Object.assign(results.guardedWrites, await (await import('./operations-http.mjs')).operationWrites(c, http, ids));
       Object.assign(results.guardedWrites, await (await import('./settings-http.mjs')).settingsWrites(c, http));
       Object.assign(results.guardedWrites, await (await import('./requirements-http.mjs')).requirementWrites(c, http));
+      Object.assign(results.guardedWrites, await (await import('./document-http.mjs')).documentWrites(c, http, ids, live, tokens));
       Object.assign(results.guardedWrites, await (await import('./contract-http.mjs')).contractWrites(c, http, ids, live, tokens));
       Object.assign(results.guardedWrites, await (await import('./history-http.mjs')).historyWrites(c, http, ids, live, tokens));
       Object.assign(results.guardedWrites, await (await import('./report-http.mjs')).reportWrites(c, http, ids, live, tokens));

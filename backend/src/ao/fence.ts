@@ -468,3 +468,69 @@ export function historyCommand(
     async () => await (tx as any)[model][op](args),
   );
 }
+
+// One-shot capabilities for the document lifecycle. Never admit relations,
+// nested writes, unscoped mutations, or changes to document ownership.
+export function documentCommand(
+  tx: Tx,
+  tenant: string,
+  id: string,
+  model: 'document' | 'documentTypePermission' | 'complianceAlert',
+  op: 'create' | 'update' | 'updateMany' | 'upsert',
+  args: any,
+) {
+  if (!rawScope.getStore() || !id || !tenant) reject();
+  const { data, where } = args;
+  if (model === 'documentTypePermission') {
+    const k = where?.documentTypeId_roleId;
+    if (
+      op !== 'upsert' ||
+      !k?.roleId ||
+      k.documentTypeId !== id ||
+      args.create.documentTypeId !== id ||
+      args.create.roleId !== k.roleId ||
+      Object.keys(args.update).some(
+        (s) => !['canView', 'canEdit', 'canUpload', 'canDelete', 'canRenew'].includes(s),
+      )
+    )
+      reject();
+  } else if (model === 'document') {
+    if (op === 'create') {
+      if (
+        data.id !== id ||
+        data.tenantId !== tenant ||
+        !data.entityId ||
+        !data.entityType ||
+        !data.uploadedById ||
+        data.status !== 'PENDING'
+      )
+        reject();
+    } else if (
+      op !== 'update' ||
+      where.id !== id ||
+      where.tenantId !== tenant ||
+      where.deletedAt !== null ||
+      Object.keys(data).some((k) =>
+        ['id', 'tenantId', 'entityId', 'entityType', 'fileUrl', 'uploadedById', 'renewedFromId'].includes(k),
+      )
+    )
+      reject();
+  } else {
+    const key = op === 'create' ? data : where;
+    if (
+      !['create', 'update', 'updateMany'].includes(op) ||
+      key.documentId !== id ||
+      key.tenantId !== tenant ||
+      !key.entityId ||
+      !key.entityType
+    )
+      reject();
+  }
+  for (const d of op === 'upsert' ? [args.create, args.update] : [data])
+    for (const v of Object.values(d))
+      if (v != null && typeof v === 'object' && !(v instanceof Date)) reject();
+  return modelTicket.run(
+    { model: model[0].toUpperCase() + model.slice(1), op, args: structuredClone(args), used: false },
+    async () => await (tx as any)[model][op](args),
+  );
+}

@@ -117,8 +117,12 @@ export async function fleetWrites(c, http, ids, live, tokens) {
     await call('DELETE', attachment, 404, undefined, 'other');
     await call('DELETE', attachment, 200);
     assert.deepEqual(await call('GET', end, 200), []);
-    await call('DELETE', path, 200);
+    await c.query("UPDATE users SET \"deletedAt\"=now() WHERE id=$1", [driverId]);
     await call('DELETE', garage + '/' + shop.id, 200);
+    await call('PATCH', path, 200, { description: 'Historical service' });
+    await call('POST', records, 404, { ...item, workshopId: null, driverId });
+    await call('DELETE', path, 404, undefined, 'other');
+    await call('DELETE', path, 200);
     await call('DELETE', type + '/' + mt.id, 403);
     await c.query(`INSERT INTO platform_admins(id,"userId",level) VALUES('fleet-admin','admin','OPERATOR')`);
     await call('DELETE', type + '/' + mt.id, 200);
