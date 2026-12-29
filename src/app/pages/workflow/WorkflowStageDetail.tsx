@@ -107,7 +107,7 @@ export function WorkflowStageDetail() {
         </CardHeader>
         <CardContent>
           <div className="space-y-3">
-            {getStageRequirements(stageId).map((req, index) => (
+            {getStageRequirements(stageId, t('tools:biometrics'), t('tools:biometricAppointment')).map((req, index) => (
               <div key={index} className="flex items-start gap-3 p-3 border rounded-lg">
                 <CheckCircle2 className="w-5 h-5 text-[#22C55E] mt-0.5" />
                 <div className="flex-1">
@@ -236,7 +236,7 @@ export function WorkflowStageDetail() {
   );
 }
 
-function getStageRequirements(stageId: string) {
+function getStageRequirements(stageId: string, biometrics: string, appointment: string) {
   const requirements: Record<string, Array<{ title: string; description: string; required: boolean }>> = {
     document_verification: [
       { title: 'Valid Passport', description: 'Passport must be valid for at least 6 months', required: true },
@@ -246,7 +246,7 @@ function getStageRequirements(stageId: string) {
     ],
     visa_application: [
       { title: 'Submit Visa Application', description: 'Complete visa application form and submit to embassy', required: true },
-      { title: 'Biometric Data Collection', description: 'Schedule and complete biometric appointment', required: true },
+      { title: biometrics, description: appointment, required: true },
       { title: 'Proof of Employment', description: 'Provide employment contract or job offer letter', required: true },
       { title: 'Financial Documents', description: 'Bank statements for last 3 months', required: false },
     ],

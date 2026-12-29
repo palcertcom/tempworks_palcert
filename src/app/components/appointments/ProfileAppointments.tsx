@@ -47,7 +47,7 @@ export function useAppointmentActions(onChanged: () => void) {
 interface Props { ownerType: AppointmentOwnerType; ownerId: string }
 
 export function ProfileAppointments({ ownerType, ownerId }: Props) {
-  const { t } = useTranslation('pages');
+  const { t, i18n } = useTranslation('pages');
   const [rows, setRows] = useState<Appointment[] | null>(null);
   const [visas, setVisas] = useState<VisaAppointmentEntry[]>([]);
   const [canCreate, setCanCreate] = useState(false);
@@ -131,7 +131,7 @@ export function ProfileAppointments({ ownerType, ownerId }: Props) {
             {visas.map((v) => (
               <div key={v.visaId} className="flex flex-wrap items-center gap-2 text-xs rounded bg-muted/40 px-2 py-1" data-testid="visa-appointment-row">
                 <Plane className="w-3 h-3" />
-                <span dir="ltr">{new Date(v.appointmentDate).toLocaleString(undefined, { timeZone: 'Europe/Bratislava' })}</span>
+                <span dir="ltr">{new Date(v.appointmentDate).toLocaleString(i18n.language, { timeZone: 'Europe/Bratislava' })}</span>
                 <span>{v.visaType}</span>
                 {v.embassy && <span className="text-muted-foreground">{v.embassy}</span>}
                 <Badge variant="outline" className="ms-auto">{t('appointments.fromVisaRecord')}</Badge>

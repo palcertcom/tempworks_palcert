@@ -1,3 +1,4 @@
+import { toolsLocale } from './tools-locale.mjs';
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 const require = createRequire(import.meta.url);
@@ -11,6 +12,10 @@ export async function customerBrowser(origin, tokens, path, ids) {
         contents: `
  import {createRoot} from 'react-dom/client';
  import {CompanyTools} from './src/app/components/ao/CompanyTools';
+ import i18n from 'i18next';
+ import {initReactI18next} from 'react-i18next';
+ import tools from './src/i18n/locales/ar/tools.json';
+ i18n.use(initReactI18next).init({lng:'ar',resources:{ar:{tools,pages:{}}},initAsync:false});
  const host=document.createElement('main');document.body.replaceChildren(host);
  createRoot(host).render(<CompanyTools/>);`,
       },
@@ -89,7 +94,7 @@ export async function customerBrowser(origin, tokens, path, ids) {
     await click('التذكيرات');
     await check('موعد ·');
     assert.deepEqual(errors, []);
-    return { checks, version: browser.version() };
+    return { checks, version: browser.version(), locales: await toolsLocale(browser) };
   } finally {
     await browser.close();
   }
