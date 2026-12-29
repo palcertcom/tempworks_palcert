@@ -637,3 +637,46 @@ export function agencyCommand(tx: Tx, tenant: string, op: 'create' | 'update', a
     async () => await (tx.agency as any)[op](args),
   );
 }
+
+export function applicantCommand(
+  tx: Tx,
+  u: Actor,
+  id: string,
+  op: 'create' | 'update' | 'upsert',
+  args: any,
+) {
+  if (!id || !u.tenantId || !rawScope.getStore()) reject();
+  const finance = op === 'upsert';
+  if (finance) {
+    if (
+      args.where.applicantId !== id ||
+      args.create.applicantId !== id ||
+      args.create.employeeId !== undefined
+    )
+      reject();
+    for (const k of Object.keys(args.update))
+      if (
+        !'bankName accountHolder accountNumber sortCode iban bankAddress taxCode niNumber paymentMethod salaryAgreed currency notes'
+          .split(' ')
+          .includes(k)
+      )
+        reject();
+  } else if (op === 'create') {
+    if (args.data.id !== id || args.data.createdById !== u.id || args.data.tenantId !== u.tenantId) reject();
+  } else if (
+    args.where.id !== id ||
+    args.where.deletedAt !== null ||
+    (args.where.tenantId !== u.tenantId && !(args.where.tenantId === null && args.where.agencyId)) ||
+    ['tenantId', 'id', 'createdById', 'source', 'leadNumber'].some((k) => k in args.data)
+  )
+    reject();
+  for (const d of finance ? [args.create, args.update] : [args.data])
+    for (const [key, v] of Object.entries(d)) {
+      if (key !== 'applicationData' && v != null && typeof v === 'object' && !(v instanceof Date)) reject();
+    }
+  const model = finance ? 'ApplicantFinancialProfile' : 'Applicant';
+  return modelTicket.run(
+    { model, op, args: structuredClone(args), used: false },
+    async () => await (finance ? tx.applicantFinancialProfile : (tx.applicant as any))[op](args),
+  );
+}

@@ -66,6 +66,13 @@ export async function documentWrites(c, http, ids, live, tokens) {
     await post('reader', '/upload', 403, data);
     await post('alice', '/upload', 400, data, 'text');
     assert.equal(uploads.length, 0);
+    const expired = await post('alice', '/upload', 201, { ...data, expiryDate: '2021-01-01' });
+    const alerts = await c.query(
+      'SELECT severity,status,"tenantId" FROM compliance_alerts WHERE "documentId"=$1',
+      [expired.id],
+    );
+    assert.deepEqual(alerts.rows, [{ severity: 'CRITICAL', status: 'OPEN', tenantId: 'A' }]);
+    await http('admin', 'DELETE', path + '/' + expired.id, 200);
     const originalDoc = await post('alice', '/upload', 201, data);
     const p = path + '/' + originalDoc.id;
     assert.equal(originalDoc.tenantId, 'A');
@@ -118,7 +125,7 @@ export async function documentWrites(c, http, ids, live, tokens) {
     const fresh = await post('alice', renew, 201, { expiryDate: '2030-01-01' });
     assert.equal(fresh.renewedFromId, originalDoc.id);
     await post('alice', renew, 409, {});
-    assert.equal(uploads.length, 2);
+    assert.equal(uploads.length, 3);
     await http('alice', 'POST', p + '/unarchive', 409, {});
     await http('other', 'DELETE', path + '/' + fresh.id, 403);
     await http('admin', 'DELETE', path + '/' + fresh.id, 200);

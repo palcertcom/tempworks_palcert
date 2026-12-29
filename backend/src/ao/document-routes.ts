@@ -166,6 +166,24 @@ export class DocumentRoutes {
     };
     const result = await documentCommand(tx, tenantId, id, 'document', 'create', { data });
     await syncDocument(tx, u, result, type, data);
+    if (result.expiryDate) {
+      const days = Math.floor((result.expiryDate.getTime() - Date.now()) / 86400000);
+      if (days <= Math.max(1, type.renewalPeriodDays ?? 30)) {
+        await documentCommand(tx, tenantId, id, 'complianceAlert', 'create', {
+          data: {
+            tenantId,
+            documentId: id,
+            entityType,
+            entityId,
+            alertType: 'DOCUMENT_EXPIRY',
+            severity: days <= 7 ? 'CRITICAL' : days <= 14 ? 'HIGH' : 'MEDIUM',
+            status: 'OPEN',
+            dueDate: result.expiryDate,
+            message: 'Document ' + result.docId + ' expires in ' + days + ' days',
+          },
+        });
+      }
+    }
     if (original) {
       const at = original.archivedAt ?? new Date();
       await updateDoc(tx, u, original, {

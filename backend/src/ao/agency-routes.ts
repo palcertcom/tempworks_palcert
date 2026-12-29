@@ -148,7 +148,7 @@ export class AgencyRoutes {
         if (a.isDefault || id === u.agencyId) throw new ConflictException();
         const rows = await tx.$queryRaw<
           any[]
-        >`SELECT id FROM users WHERE "agencyId"=${id} AND "deletedAt" IS NULL UNION ALL SELECT id FROM employees WHERE "agencyId"=${id} AND "deletedAt" IS NULL UNION ALL SELECT id FROM applicants WHERE "agencyId"=${id} AND "deletedAt" IS NULL LIMIT 1`;
+        >`SELECT id FROM users WHERE "agencyId"=${id} AND "deletedAt" IS NULL UNION ALL SELECT id FROM employees WHERE "agencyId"=${id} AND "deletedAt" IS NULL UNION ALL SELECT id FROM applicants WHERE "agencyId"=${id} AND "deletedAt" IS NULL UNION ALL SELECT id FROM vehicles WHERE "agencyId"=${id} AND "deletedAt" IS NULL LIMIT 1`;
         if (rows.length) throw new ConflictException('Agency still in use');
         await update(tx, u, id, { deletedAt: new Date(), deletedBy: u.id }, 'AGENCY_DELETED');
         return { message: 'Agency deleted' };

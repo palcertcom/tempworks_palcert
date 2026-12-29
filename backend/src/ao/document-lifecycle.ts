@@ -19,7 +19,7 @@ export async function docType(tx: Tx, u: Actor, id: string, action: DocumentActi
   const t = requireOne(
     await tx.$queryRaw<
       any[]
-    >`SELECT id,name,code FROM document_types WHERE id=${id} AND "deletedAt" IS NULL AND ("isActive" OR ${historical}) FOR SHARE`,
+    >`SELECT id,name,code,"renewalPeriodDays" FROM document_types WHERE id=${id} AND "deletedAt" IS NULL AND ("isActive" OR ${historical}) FOR SHARE`,
   );
   const [rule] = await tx.$queryRaw<
     any[]

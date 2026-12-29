@@ -9,7 +9,7 @@
 | المجموعة | الإجمالي | معالج مباشر | للمراجعة |
 | --- | ---: | ---: | ---: |
 | `agencies` | 8 | 7 | 1 |
-| `applicants` | 18 | 2 | 16 |
+| `applicants` | 18 | 16 | 2 |
 | `application-drafts` | 7 | 0 | 7 |
 | `appointments` | 4 | 4 | 0 |
 | `attendance` | 10 | 8 | 2 |
@@ -40,7 +40,7 @@
 | `users` | 15 | 3 | 12 |
 | `vehicles` | 19 | 19 | 0 |
 | `workflow` | 6 | 6 | 0 |
-| **المجموع** | **267** | **180** | **87** |
+| **المجموع** | **267** | **194** | **73** |
 
 ## التفاصيل
 
@@ -55,23 +55,23 @@
 | `DELETE /agencies/:id` | [`AgenciesController.remove`](../../src/agencies/agencies.controller.ts#L173) | [`AgencyRoutes.remove`](../../src/ao/agency-routes.ts#L139) |
 | `PATCH /agencies/:id/manager` | [`AgenciesController.setManager`](../../src/agencies/agencies.controller.ts#L183) | [`R2WriteRoutes.manager`](../../src/ao/write-routes.ts#L498) |
 | `POST /applicants/public/submit` | [`ApplicantsController.publicSubmit`](../../src/applicants/applicants.controller.ts#L84) | [`R2WriteRoutes.submit`](../../src/ao/write-routes.ts#L462) |
-| `POST /applicants` | [`ApplicantsController.create`](../../src/applicants/applicants.controller.ts#L93) | للمراجعة |
-| `PATCH /applicants/:id` | [`ApplicantsController.update`](../../src/applicants/applicants.controller.ts#L105) | للمراجعة |
-| `PATCH /applicants/:id/photo` | [`ApplicantsController.uploadPhoto`](../../src/applicants/applicants.controller.ts#L115) | للمراجعة |
-| `PATCH /applicants/:id/status` | [`ApplicantsController.updateStatus`](../../src/applicants/applicants.controller.ts#L131) | للمراجعة |
-| `PATCH /applicants/:id/stage` | [`ApplicantsController.setCurrentStage`](../../src/applicants/applicants.controller.ts#L142) | للمراجعة |
+| `POST /applicants` | [`ApplicantsController.create`](../../src/applicants/applicants.controller.ts#L93) | [`ApplicantRoutes.create`](../../src/ao/applicant-routes.ts#L66) |
+| `PATCH /applicants/:id` | [`ApplicantsController.update`](../../src/applicants/applicants.controller.ts#L105) | [`ApplicantRoutes.update`](../../src/ao/applicant-routes.ts#L72) |
+| `PATCH /applicants/:id/photo` | [`ApplicantsController.uploadPhoto`](../../src/applicants/applicants.controller.ts#L115) | [`ApplicantRoutes.photo`](../../src/ao/applicant-routes.ts#L78) |
+| `PATCH /applicants/:id/status` | [`ApplicantsController.updateStatus`](../../src/applicants/applicants.controller.ts#L131) | [`ApplicantRoutes.status`](../../src/ao/applicant-routes.ts#L89) |
+| `PATCH /applicants/:id/stage` | [`ApplicantsController.setCurrentStage`](../../src/applicants/applicants.controller.ts#L142) | [`ApplicantRoutes.stage`](../../src/ao/applicant-routes.ts#L100) |
 | `PATCH /applicants/:id/owner` | [`ApplicantsController.assignOwner`](../../src/applicants/applicants.controller.ts#L155) | [`R2WriteRoutes.assign`](../../src/ao/write-routes.ts#L505) |
-| `POST /applicants/:id/approve` | [`ApplicantsController.approveApplicant`](../../src/applicants/applicants.controller.ts#L171) | للمراجعة |
-| `POST /applicants/:id/reject` | [`ApplicantsController.rejectApplicant`](../../src/applicants/applicants.controller.ts#L182) | للمراجعة |
-| `POST /applicants/:id/convert-to-candidate` | [`ApplicantsController.convertLeadToCandidate`](../../src/applicants/applicants.controller.ts#L194) | للمراجعة |
-| `PATCH /applicants/:id/agency` | [`ApplicantsController.reassignAgency`](../../src/applicants/applicants.controller.ts#L205) | للمراجعة |
-| `PATCH /applicants/:id/financial` | [`ApplicantsController.upsertFinancialProfile`](../../src/applicants/applicants.controller.ts#L225) | للمراجعة |
+| `POST /applicants/:id/approve` | [`ApplicantsController.approveApplicant`](../../src/applicants/applicants.controller.ts#L171) | [`ApplicantRoutes.approve`](../../src/ao/applicant-routes.ts#L132) |
+| `POST /applicants/:id/reject` | [`ApplicantsController.rejectApplicant`](../../src/applicants/applicants.controller.ts#L182) | [`ApplicantRoutes.reject`](../../src/ao/applicant-routes.ts#L138) |
+| `POST /applicants/:id/convert-to-candidate` | [`ApplicantsController.convertLeadToCandidate`](../../src/applicants/applicants.controller.ts#L194) | [`ApplicantRoutes.promote`](../../src/ao/applicant-routes.ts#L145) |
+| `PATCH /applicants/:id/agency` | [`ApplicantsController.reassignAgency`](../../src/applicants/applicants.controller.ts#L205) | [`ApplicantRoutes.assign`](../../src/ao/applicant-routes.ts#L151) |
+| `PATCH /applicants/:id/financial` | [`ApplicantsController.upsertFinancialProfile`](../../src/applicants/applicants.controller.ts#L225) | [`ApplicantRoutes.money`](../../src/ao/applicant-routes.ts#L157) |
 | `POST /applicants/bulk-action` | [`ApplicantsController.bulkAction`](../../src/applicants/applicants.controller.ts#L252) | للمراجعة |
 | `POST /applicants/:id/convert` | [`ApplicantsController.convertToEmployee`](../../src/applicants/applicants.controller.ts#L359) | للمراجعة |
-| `DELETE /applicants/:id` | [`ApplicantsController.remove`](../../src/applicants/applicants.controller.ts#L370) | للمراجعة |
-| `POST /applicants/delete-requests` | [`ApplicantsController.getDeleteRequests`](../../src/applicants/applicants.controller.ts#L381) | للمراجعة |
-| `PATCH /applicants/delete-requests/:requestId` | [`ApplicantsController.reviewDeleteRequest`](../../src/applicants/applicants.controller.ts#L389) | للمراجعة |
-| `POST /applicants/:id/delete-request` | [`ApplicantsController.requestDelete`](../../src/applicants/applicants.controller.ts#L404) | للمراجعة |
+| `DELETE /applicants/:id` | [`ApplicantsController.remove`](../../src/applicants/applicants.controller.ts#L370) | [`ApplicantRoutes.delete`](../../src/ao/applicant-routes.ts#L180) |
+| `POST /applicants/delete-requests` | [`ApplicantsController.getDeleteRequests`](../../src/applicants/applicants.controller.ts#L381) | [`ApplicantRoutes.requests`](../../src/ao/applicant-routes.ts#L206) |
+| `PATCH /applicants/delete-requests/:requestId` | [`ApplicantsController.reviewDeleteRequest`](../../src/applicants/applicants.controller.ts#L389) | [`ApplicantRoutes.review`](../../src/ao/applicant-routes.ts#L233) |
+| `POST /applicants/:id/delete-request` | [`ApplicantsController.requestDelete`](../../src/applicants/applicants.controller.ts#L404) | [`ApplicantRoutes.request`](../../src/ao/applicant-routes.ts#L185) |
 | `PUT /application-drafts/mine` | [`ApplicationDraftsController.saveMine`](../../src/application-drafts/application-drafts.controller.ts#L44) | للمراجعة |
 | `DELETE /application-drafts/mine` | [`ApplicationDraftsController.deleteMine`](../../src/application-drafts/application-drafts.controller.ts#L55) | للمراجعة |
 | `POST /application-drafts/mine/submit` | [`ApplicationDraftsController.submitMine`](../../src/application-drafts/application-drafts.controller.ts#L63) | للمراجعة |
@@ -131,17 +131,17 @@
 | `PUT /document-procurements` | [`DocumentProcurementController.set`](../../src/document-procurement/document-procurement.controller.ts#L37) | [`OperationsRoutes.track`](../../src/ao/operations-routes.ts#L62) |
 | `POST /documents/bulk-download` | [`DocumentsController.bulkDownload`](../../src/documents/documents.controller.ts#L164) | [`DocumentRoutes.bulk`](../../src/ao/document-routes.ts#L85) |
 | `POST /documents/public/upload` | [`DocumentsController.publicUpload`](../../src/documents/documents.controller.ts#L202) | [`R2WriteRoutes.upload`](../../src/ao/write-routes.ts#L468) |
-| `POST /documents/upload` | [`DocumentsController.upload`](../../src/documents/documents.controller.ts#L241) | [`DocumentRoutes.create`](../../src/ao/document-routes.ts#L196) |
-| `POST /documents/:id/renew` | [`DocumentsController.renew`](../../src/documents/documents.controller.ts#L276) | [`DocumentRoutes.renew`](../../src/ao/document-routes.ts#L203) |
-| `POST /documents/:id/verify` | [`DocumentsController.verify`](../../src/documents/documents.controller.ts#L296) | [`DocumentRoutes.verify`](../../src/ao/document-routes.ts#L215) |
-| `POST /documents/:id/revert-verification` | [`DocumentsController.revertVerification`](../../src/documents/documents.controller.ts#L317) | [`DocumentRoutes.undo`](../../src/ao/document-routes.ts#L241) |
-| `PATCH /documents/:id` | [`DocumentsController.update`](../../src/documents/documents.controller.ts#L327) | [`DocumentRoutes.edit`](../../src/ao/document-routes.ts#L247) |
-| `POST /documents/:id/archive` | [`DocumentsController.archive`](../../src/documents/documents.controller.ts#L338) | [`DocumentRoutes.archive`](../../src/ao/document-routes.ts#L266) |
+| `POST /documents/upload` | [`DocumentsController.upload`](../../src/documents/documents.controller.ts#L241) | [`DocumentRoutes.create`](../../src/ao/document-routes.ts#L214) |
+| `POST /documents/:id/renew` | [`DocumentsController.renew`](../../src/documents/documents.controller.ts#L276) | [`DocumentRoutes.renew`](../../src/ao/document-routes.ts#L221) |
+| `POST /documents/:id/verify` | [`DocumentsController.verify`](../../src/documents/documents.controller.ts#L296) | [`DocumentRoutes.verify`](../../src/ao/document-routes.ts#L233) |
+| `POST /documents/:id/revert-verification` | [`DocumentsController.revertVerification`](../../src/documents/documents.controller.ts#L317) | [`DocumentRoutes.undo`](../../src/ao/document-routes.ts#L259) |
+| `PATCH /documents/:id` | [`DocumentsController.update`](../../src/documents/documents.controller.ts#L327) | [`DocumentRoutes.edit`](../../src/ao/document-routes.ts#L265) |
+| `POST /documents/:id/archive` | [`DocumentsController.archive`](../../src/documents/documents.controller.ts#L338) | [`DocumentRoutes.archive`](../../src/ao/document-routes.ts#L284) |
 | `POST /documents/:id/notifications/mute` | [`DocumentsController.muteNotifications`](../../src/documents/documents.controller.ts#L349) | [`R2WriteRoutes.mute`](../../src/ao/write-routes.ts#L519) |
 | `DELETE /documents/:id/notifications/mute` | [`DocumentsController.unmuteNotifications`](../../src/documents/documents.controller.ts#L358) | [`R2WriteRoutes.unmute`](../../src/ao/write-routes.ts#L527) |
-| `POST /documents/:id/unarchive` | [`DocumentsController.unarchive`](../../src/documents/documents.controller.ts#L367) | [`DocumentRoutes.restore`](../../src/ao/document-routes.ts#L279) |
-| `DELETE /documents/:id` | [`DocumentsController.remove`](../../src/documents/documents.controller.ts#L378) | [`DocumentRoutes.remove`](../../src/ao/document-routes.ts#L300) |
-| `POST /documents/type-permissions/:documentTypeId/:roleId` | [`DocumentsController.upsertDocTypePermission`](../../src/documents/documents.controller.ts#L397) | [`DocumentRoutes.permissions`](../../src/ao/document-routes.ts#L311) |
+| `POST /documents/:id/unarchive` | [`DocumentsController.unarchive`](../../src/documents/documents.controller.ts#L367) | [`DocumentRoutes.restore`](../../src/ao/document-routes.ts#L297) |
+| `DELETE /documents/:id` | [`DocumentsController.remove`](../../src/documents/documents.controller.ts#L378) | [`DocumentRoutes.remove`](../../src/ao/document-routes.ts#L318) |
+| `POST /documents/type-permissions/:documentTypeId/:roleId` | [`DocumentsController.upsertDocTypePermission`](../../src/documents/documents.controller.ts#L397) | [`DocumentRoutes.permissions`](../../src/ao/document-routes.ts#L329) |
 | `POST /employees/:employeeId/work-history` | [`EmployeeWorkHistoryController.create`](../../src/employee-work-history/employee-work-history.controller.ts#L36) | [`HistoryRoutes.create`](../../src/ao/history-routes.ts#L172) |
 | `PATCH /employees/:employeeId/work-history/:entryId` | [`EmployeeWorkHistoryController.update`](../../src/employee-work-history/employee-work-history.controller.ts#L45) | [`HistoryRoutes.edit`](../../src/ao/history-routes.ts#L178) |
 | `DELETE /employees/:employeeId/work-history/:entryId` | [`EmployeeWorkHistoryController.remove`](../../src/employee-work-history/employee-work-history.controller.ts#L58) | [`HistoryRoutes.remove`](../../src/ao/history-routes.ts#L189) |

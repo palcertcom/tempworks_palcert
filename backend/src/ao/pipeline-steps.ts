@@ -134,7 +134,7 @@ export async function saveStep(
   if (
     v.requiresApproval &&
     (d.minApprovals !== undefined || replace) &&
-    min > [...users.values()].filter((x) => x === 'APPROVER').length
+    min > [...users.values()].filter((x) => x === 'APPROVER' || x === 'REVIEWER').length
   )
     throw new BadRequestException('Insufficient approvers');
   if (!v.responsibleAny && ![...users.values()].includes('RESPONSIBLE'))

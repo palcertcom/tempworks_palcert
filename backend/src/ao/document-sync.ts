@@ -1,4 +1,9 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  NotFoundException,
+  BadRequestException,
+  ConflictException,
+} from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { Actor, actor, Tx } from './access';
 import { audit, person } from './options';
@@ -17,21 +22,29 @@ export async function syncDocument(tx: Tx, u: Actor, row: any, type: any, fields
     fields.documentNumber?.trim() &&
     ['EMPLOYEE', 'APPLICANT'].includes(kind)
   ) {
-    await person(tx, u, kind, e, 'update');
-    const number = fields.documentNumber.trim();
-    const n =
-      kind === 'EMPLOYEE'
-        ? await namedWrite(
-            'employees',
-            () =>
-              tx.$executeRaw`UPDATE employees SET "licenseNumber"=${number},"updatedAt"=now() WHERE id=${e} AND "tenantId"=${u.tenantId} AND "deletedAt" IS NULL AND coalesce(trim("licenseNumber"),'')=''`,
-          )
-        : await namedWrite(
-            'applicants',
-            () =>
-              tx.$executeRaw`UPDATE applicants SET "applicationData"=jsonb_set(coalesce("applicationData",'{}'::jsonb),'{licenseNumber}',to_jsonb(${number}::text)),"updatedAt"=now() WHERE id=${e} AND "tenantId"=${u.tenantId} AND "deletedAt" IS NULL AND (jsonb_typeof("applicationData")='object' OR "applicationData" IS NULL) AND coalesce(trim("applicationData"->>'licenseNumber'),'')=''`,
-          );
-    if (n) await audit(tx, u, 'AUTO_FILL_LICENSE_NUMBER', e);
+    let allowed = true;
+    try {
+      await person(tx, u, kind, e, 'update');
+    } catch (error) {
+      if (!(error instanceof ForbiddenException || error instanceof NotFoundException)) throw error;
+      allowed = false;
+    }
+    if (allowed) {
+      const number = fields.documentNumber.trim();
+      const n =
+        kind === 'EMPLOYEE'
+          ? await namedWrite(
+              'employees',
+              () =>
+                tx.$executeRaw`UPDATE employees SET "licenseNumber"=${number},"updatedAt"=now() WHERE id=${e} AND "tenantId"=${u.tenantId} AND "deletedAt" IS NULL AND coalesce(trim("licenseNumber"),'')=''`,
+            )
+          : await namedWrite(
+              'applicants',
+              () =>
+                tx.$executeRaw`UPDATE applicants SET "applicationData"=jsonb_set(coalesce("applicationData",'{}'::jsonb),'{licenseNumber}',to_jsonb(${number}::text)),"updatedAt"=now() WHERE id=${e} AND "tenantId"=${u.tenantId} AND "deletedAt" IS NULL AND (jsonb_typeof("applicationData")='object' OR "applicationData" IS NULL) AND coalesce(trim("applicationData"->>'licenseNumber'),'')=''`,
+            );
+      if (n) await audit(tx, u, 'AUTO_FILL_LICENSE_NUMBER', e);
+    }
   }
   if (kind !== 'EMPLOYEE' || !['issueDate', 'expiryDate', 'documentTypeId'].some((k) => k in fields)) return;
   const [setting] = await tx.$queryRaw<
