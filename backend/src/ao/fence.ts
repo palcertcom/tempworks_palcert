@@ -381,3 +381,54 @@ export function fenced(db: any, rawTables = new Set(['INSERT INTO profile_notes'
     },
   });
 }
+
+// The enclosing route locks the report and checks the requested grant.
+// Only scalar report data or children of that exact report can be written.
+export function reportCommand(
+  tx: Tx,
+  id: string,
+  tenant: string,
+  model: 'report' | 'reportShare' | 'reportColumn' | 'reportFilter' | 'reportSorting',
+  op: 'create' | 'update' | 'createMany' | 'deleteMany' | 'upsert',
+  args: any,
+) {
+  if (!rawScope.getStore() || !id || !tenant) reject();
+  if (model === 'report') {
+    if (
+      op === 'create'
+        ? args.data.id !== id || args.data.tenantId !== tenant
+        : op !== 'update' ||
+          args.where.id !== id ||
+          args.where.tenantId !== tenant ||
+          'tenantId' in args.data ||
+          'id' in args.data
+    )
+      reject();
+  } else if (model === 'reportShare') {
+    const key = args.where.reportId_userId;
+    if (
+      op === 'upsert'
+        ? key?.reportId !== id ||
+          !key.userId ||
+          args.create.reportId !== id ||
+          args.create.userId !== key.userId ||
+          'reportId' in args.update ||
+          'userId' in args.update
+        : op !== 'deleteMany' || args.where.reportId !== id || !args.where.userId
+    )
+      reject();
+  } else if (
+    op === 'createMany'
+      ? !args.data.length || args.data.some((d: any) => d.reportId !== id)
+      : op !== 'deleteMany' || args.where.reportId !== id
+  )
+    reject();
+  const rows = op === 'upsert' ? [args.create, args.update] : op === 'deleteMany' ? [] : [].concat(args.data);
+  for (const row of rows)
+    for (const v of Object.values(row))
+      if (v != null && typeof v === 'object' && !(v instanceof Date)) reject();
+  return modelTicket.run(
+    { model: model[0].toUpperCase() + model.slice(1), op, args: structuredClone(args), used: false },
+    async () => await (tx as any)[model][op](args),
+  );
+}

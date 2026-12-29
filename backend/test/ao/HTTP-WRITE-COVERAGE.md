@@ -31,7 +31,7 @@
 | `workflows` | 25 | 2 | 23 |
 | `profile-notes` | 9 | 7 | 2 |
 | `recycle-bin` | 3 | 0 | 3 |
-| `reports` | 9 | 0 | 9 |
+| `reports` | 9 | 9 | 0 |
 | `roles` | 3 | 0 | 3 |
 | `_platform/admin/grants` | 2 | 0 | 2 |
 | `settings` | 24 | 21 | 3 |
@@ -40,7 +40,7 @@
 | `users` | 15 | 3 | 12 |
 | `vehicles` | 19 | 19 | 0 |
 | `workflow` | 6 | 0 | 6 |
-| **المجموع** | **267** | **99** | **168** |
+| **المجموع** | **267** | **108** | **159** |
 
 ## التفاصيل
 
@@ -226,15 +226,15 @@
 | `POST /recycle-bin/:entityType/:id/restore` | [`RecycleBinController.restoreRecord`](../../src/recycle-bin/recycle-bin.controller.ts#L73) | للمراجعة |
 | `DELETE /recycle-bin/:entityType/:id` | [`RecycleBinController.hardDeleteRecord`](../../src/recycle-bin/recycle-bin.controller.ts#L93) | للمراجعة |
 | `POST /recycle-bin/cleanup/execute` | [`RecycleBinController.cleanupExecute`](../../src/recycle-bin/recycle-bin.controller.ts#L119) | للمراجعة |
-| `POST /reports` | [`ReportsController.create`](../../src/reports/reports.controller.ts#L96) | للمراجعة |
-| `POST /reports/preview` | [`ReportsController.preview`](../../src/reports/reports.controller.ts#L107) | للمراجعة |
-| `PUT /reports/:id` | [`ReportsController.update`](../../src/reports/reports.controller.ts#L125) | للمراجعة |
-| `DELETE /reports/:id` | [`ReportsController.remove`](../../src/reports/reports.controller.ts#L134) | للمراجعة |
-| `PATCH /reports/:id/visibility` | [`ReportsController.setVisibility`](../../src/reports/reports.controller.ts#L146) | للمراجعة |
-| `POST /reports/:id/share` | [`ReportsController.share`](../../src/reports/reports.controller.ts#L155) | للمراجعة |
-| `DELETE /reports/:id/share/:userId` | [`ReportsController.revoke`](../../src/reports/reports.controller.ts#L164) | للمراجعة |
-| `POST /reports/:id/run` | [`ReportsController.run`](../../src/reports/reports.controller.ts#L178) | للمراجعة |
-| `POST /reports/:id/export` | [`ReportsController.exportReport`](../../src/reports/reports.controller.ts#L195) | للمراجعة |
+| `POST /reports` | [`ReportsController.create`](../../src/reports/reports.controller.ts#L96) | [`ReportRoutes.create`](../../src/ao/report-routes.ts#L142) |
+| `POST /reports/preview` | [`ReportsController.preview`](../../src/reports/reports.controller.ts#L107) | [`ReportRoutes.preview`](../../src/ao/report-routes.ts#L191) |
+| `PUT /reports/:id` | [`ReportsController.update`](../../src/reports/reports.controller.ts#L125) | [`ReportRoutes.update`](../../src/ao/report-routes.ts#L149) |
+| `DELETE /reports/:id` | [`ReportsController.remove`](../../src/reports/reports.controller.ts#L134) | [`ReportRoutes.remove`](../../src/ao/report-routes.ts#L156) |
+| `PATCH /reports/:id/visibility` | [`ReportsController.setVisibility`](../../src/reports/reports.controller.ts#L146) | [`ReportRoutes.visibility`](../../src/ao/report-routes.ts#L162) |
+| `POST /reports/:id/share` | [`ReportsController.share`](../../src/reports/reports.controller.ts#L155) | [`ReportRoutes.share`](../../src/ao/report-routes.ts#L167) |
+| `DELETE /reports/:id/share/:userId` | [`ReportsController.revoke`](../../src/reports/reports.controller.ts#L164) | [`ReportRoutes.revoke`](../../src/ao/report-routes.ts#L172) |
+| `POST /reports/:id/run` | [`ReportsController.run`](../../src/reports/reports.controller.ts#L178) | [`ReportRoutes.run`](../../src/ao/report-routes.ts#L197) |
+| `POST /reports/:id/export` | [`ReportsController.exportReport`](../../src/reports/reports.controller.ts#L195) | [`ReportRoutes.exportReport`](../../src/ao/report-routes.ts#L203) |
 | `POST /roles` | [`RolesController.create`](../../src/roles/roles.controller.ts#L43) | للمراجعة |
 | `PATCH /roles/:id` | [`RolesController.update`](../../src/roles/roles.controller.ts#L53) | للمراجعة |
 | `DELETE /roles/:id` | [`RolesController.remove`](../../src/roles/roles.controller.ts#L63) | للمراجعة |
