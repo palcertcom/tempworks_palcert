@@ -1,3 +1,14 @@
+import { Prisma } from '@prisma/client';
+import { BadRequestException } from '@nestjs/common';
+import { OwnAccount } from '../auth/decorators/own-account.decorator';
+import { UpdateProfileDto } from '../users/dto/update-profile.dto';
+import { UpdatePreferencesDto } from '../users/dto/update-preferences.dto';
+import {
+  assertIanaTimeZone,
+  normalizeOwnLanguage,
+  validateProfileNotificationPrefs,
+  OWN_LANGUAGES,
+} from '../users/own-account-preferences';
 import { assignCandidate, assignmentRoles } from './assign-candidate';
 import { AssignCandidateToWorkflowDto } from '../pipeline/dto/create-pipeline.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -298,6 +309,73 @@ export class R2Writes {
   employee(u: Actor, dto: Partial<CreateEmployeeDto>, id?: string) {
     return this.transaction((tx) => saveEmployee(tx, u, dto, id));
   }
+  ownAccount(u: Actor, profile: UpdateProfileDto | null, prefs: UpdatePreferencesDto | null) {
+    return this.transaction(async (tx) => {
+      requireOne(
+        await tx.$queryRaw<any[]>`SELECT id FROM users WHERE id=${u.id} AND "deletedAt" IS NULL FOR UPDATE`,
+      );
+      await actor(tx, u);
+      const updates: Prisma.Sql[] = [];
+      const fields: string[] = [];
+      if (profile) {
+        for (const key of [
+          'phone',
+          'citizenship',
+          'addressLine1',
+          'addressLine2',
+          'city',
+          'country',
+          'postalCode',
+        ] as const) {
+          if (profile[key] === undefined) continue;
+          updates.push(Prisma.sql`${Prisma.raw('"' + key + '"')}=${profile[key]}`);
+          fields.push(key);
+        }
+        if (profile.dateOfBirth !== undefined) {
+          updates.push(
+            Prisma.sql`"dateOfBirth"=${profile.dateOfBirth === null ? null : new Date(profile.dateOfBirth)}::timestamp`,
+          );
+          fields.push('dateOfBirth');
+        }
+        if (profile.gender !== undefined) {
+          updates.push(Prisma.sql`gender=${profile.gender}::"Gender"`);
+          fields.push('gender');
+        }
+      } else if (prefs) {
+        if (prefs.preferredLanguage !== undefined) {
+          const language = normalizeOwnLanguage(prefs.preferredLanguage);
+          if (!OWN_LANGUAGES.includes(language)) throw new BadRequestException();
+          updates.push(Prisma.sql`"preferredLanguage"=${language}`);
+          fields.push('preferredLanguage');
+        }
+        if (prefs.timeZone !== undefined) {
+          updates.push(Prisma.sql`"timeZone"=${assertIanaTimeZone(prefs.timeZone)}`);
+          fields.push('timeZone');
+        }
+        if (prefs.notificationPrefs !== undefined) {
+          updates.push(
+            Prisma.sql`"notificationPrefs"=${JSON.stringify(validateProfileNotificationPrefs(prefs.notificationPrefs))}::jsonb`,
+          );
+          fields.push('notificationPrefs');
+        }
+      }
+      if (!updates.length) throw new BadRequestException();
+      changed(
+        await namedWrite('users', () =>
+          tx.$executeRaw(Prisma.sql`UPDATE users SET ${Prisma.join(updates)},"updatedAt"=now()
+       WHERE id=${u.id} AND "deletedAt" IS NULL AND starts_with("refreshToken",${credentialPrefix(u.sessionId)})`),
+        ),
+      );
+      await record(tx, u, profile ? 'UPDATE_PROFILE' : 'UPDATE_PREFERENCES', 'User', u.id, { fields });
+      return requireOne(
+        await tx.$queryRaw<
+          any[]
+        >`SELECT id,email,"firstName","middleName","lastName",phone,"dateOfBirth",gender::text,citizenship,
+        "addressLine1","addressLine2",city,country,"postalCode","jobTitle",department,"photoUrl","preferredLanguage","timeZone","notificationPrefs","updatedAt"
+        FROM users WHERE id=${u.id} AND "deletedAt" IS NULL`,
+      );
+    });
+  }
   async login(dto: SessionCommand, modules: ModuleRef) {
     const outcome = await this.transaction((tx) => loginUnderLocks(tx, dto, modules));
     if (!outcome) throw new UnauthorizedException('Invalid credentials');
@@ -334,6 +412,18 @@ export class R2WriteRoutes {
     private readonly writes: R2Writes,
     private readonly modules: ModuleRef,
   ) {}
+  @OwnAccount()
+  @Patch(['users/profile', 'users/me/profile'])
+  @Header('Cache-Control', 'private, no-store')
+  account(@CurrentUser() u: Actor, @Body() dto: UpdateProfileDto) {
+    return this.writes.ownAccount(u, dto, null);
+  }
+  @OwnAccount()
+  @Patch('users/preferences')
+  @Header('Cache-Control', 'private, no-store')
+  preferences(@CurrentUser() u: Actor, @Body() dto: UpdatePreferencesDto) {
+    return this.writes.ownAccount(u, null, dto);
+  }
   @Public()
   @Post('auth/login-v2')
   @Header('Cache-Control', 'no-store')

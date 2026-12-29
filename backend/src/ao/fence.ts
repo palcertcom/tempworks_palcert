@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+import type { Tx } from './access';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { ForbiddenException } from '@nestjs/common';
 import type { Actor } from './access';
@@ -35,6 +37,23 @@ export const financeScope = new AsyncLocalStorage<{
   ids: string[];
   batch?: string;
 }>();
+const calendarTicket = new AsyncLocalStorage<{ model: string; op: string; args: unknown; used: boolean }>();
+export function calendarCommand(
+  tx: Tx,
+  name: 'appointment' | 'profileNoteReminder' | 'appointmentEvent' | 'profileNoteReminderEvent' | 'auditLog',
+  op: 'create' | 'updateMany',
+  args: any,
+): Promise<any> {
+  if (
+    !rawScope.getStore() ||
+    (op === 'updateMany' && name !== 'appointment' && name !== 'profileNoteReminder')
+  )
+    reject();
+  return calendarTicket.run(
+    { model: name[0].toUpperCase() + name.slice(1), op, args: structuredClone(args), used: false },
+    async () => await (tx as any)[name][op](args),
+  );
+}
 function allowModel(model: string, op: string, a: any) {
   if (
     [
@@ -49,6 +68,19 @@ function allowModel(model: string, op: string, a: any) {
     ].includes(op)
   )
     return;
+  const ticket = calendarTicket.getStore();
+  if (ticket) {
+    if (
+      !rawScope.getStore() ||
+      ticket.used ||
+      ticket.model !== model ||
+      ticket.op !== op ||
+      !isDeepStrictEqual(ticket.args, a)
+    )
+      reject();
+    ticket.used = true;
+    return;
+  }
   const finance = financeScope.getStore();
   if (finance && rawScope.getStore()) {
     const rows = Array.isArray(a.data) ? a.data : [a.data];
