@@ -38,7 +38,7 @@ async function revokeDuringAssignment(c, http, assign, who, expected) {
     await c.query(`UPDATE tenant_memberships SET status='ACTIVE' WHERE id=$1`, [membership]);
   }
 }
-export async function verifyR2Writes(c, http, ids, capture, tokens) {
+export async function verifyR2Writes(c, http, ids, capture, tokens, mailbox) {
   const path = '/employees/' + ids.A + '/profile-lock',
     manager = '/agencies/agA/manager',
     assign = '/applicants/sample/owner',
@@ -120,6 +120,44 @@ export async function verifyR2Writes(c, http, ids, capture, tokens) {
   await http('exitUser', 'POST', '/auth/logout', 200, {});
   await http('exitUser', 'GET', '/auth/me', 401);
   await http('exitUser', 'POST', '/auth/logout', 401, {});
+  const employee = {
+    firstName: 'Test',
+    lastName: 'Worker',
+    email: 'test-worker@example.invalid',
+    phone: '+12025550123',
+    nationality: 'XX',
+    dateOfBirth: '1990-01-02',
+    addressLine1: 'Example',
+    city: 'Example',
+    country: 'XX',
+    postalCode: '000',
+  };
+  await http('reader', 'POST', '/employees', 403, employee);
+  await http('admin', 'POST', '/employees', 403, { ...employee, tenantId: 'B' });
+  await http('admin', 'POST', '/employees', 400, { ...employee, createdById: 'other' });
+  const saved = await http('admin', 'POST', '/employees', 201, employee);
+  assert.equal(saved.tenantId, 'A');
+  assert.equal(saved.createdById, 'admin');
+  assert.equal(saved.agencyId, 'agA');
+  await http('admin', 'POST', '/employees', 409, employee);
+  const employeePath = '/employees/' + saved.id;
+  await http('other', 'PATCH', employeePath, 404, { firstName: 'Denied' });
+  await http('admin', 'PATCH', employeePath, 403, { agencyId: 'agB' });
+  await http('admin', 'PATCH', employeePath, 400, { deletedAt: '2020-01-01' });
+  const updated = await http('admin', 'PATCH', employeePath, 200, { firstName: 'Updated' });
+  assert.equal(updated.firstName, 'Updated');
+  assert.equal(updated.employeeNumber, saved.employeeNumber);
+  assert.equal(
+    (
+      await c.query('SELECT count(*)::int n FROM audit_logs WHERE "entityId"=$1 AND "tenantId"=$2', [
+        saved.id,
+        'A',
+      ])
+    ).rows[0].n,
+    2,
+  );
+  await c.query('UPDATE employee_agency_access SET "canEdit"=false WHERE "employeeId"=$1', [saved.id]);
+  await http('admin', 'PATCH', employeePath, 403, { lastName: 'Denied' });
   const password = randomBytes(22).toString('hex');
   const login = '/auth/login-v2',
     dto = { company: 'test-a', email: 'exituser@example.invalid', password };
@@ -138,7 +176,28 @@ export async function verifyR2Writes(c, http, ids, capture, tokens) {
   await fail();
   await c.query(`UPDATE tenant_memberships SET status='ACTIVE' WHERE id='m-exitUser'`);
   await c.query(`UPDATE users SET "twoFactorEnabled"=true WHERE id='exitUser'`);
-  await fail();
+  const first = await http(null, 'POST', login, 200, dto);
+  assert.equal(first.twoFactorRequired, true);
+  assert.equal(first.accessToken, undefined);
+  assert.equal(mailbox.length, 1);
+  assert.equal(mailbox[0].to, dto.email);
+  const verify = (challengeId, code, status) =>
+    http(null, 'POST', '/auth/2fa/verify', status, { challengeId, code });
+  await verify(first.challengeId, '000000', 401);
+  const second = await http(null, 'POST', '/auth/2fa/resend', 200, { challengeId: first.challengeId });
+  assert.equal(mailbox.length, 2);
+  await verify(first.challengeId, mailbox[0].code, 401);
+  assert.equal(
+    (await c.query('SELECT attempts FROM two_factor_challenges WHERE challenge=$1', [second.challengeId]))
+      .rows[0].attempts,
+    1,
+  );
+  const verified = await verify(second.challengeId, mailbox[1].code, 200);
+  assert.ok(verified.accessToken && verified.refreshToken);
+  await verify(second.challengeId, mailbox[1].code, 401);
+  tokens.factor = verified.accessToken;
+  await http('factor', 'POST', '/auth/logout', 200, {});
+  delete tokens.factor;
   await c.query(`UPDATE users SET "twoFactorEnabled"=false WHERE id='exitUser'`);
   const state = async () =>
     (
@@ -165,19 +224,39 @@ export async function verifyR2Writes(c, http, ids, capture, tokens) {
         `SELECT COUNT(*)::int n FROM audit_logs WHERE action='LOGIN' AND "userId"='exitUser' AND "tenantId"='A'`,
       )
     ).rows[0].n,
-    1,
+    2,
   );
   tokens.loginUser = session.accessToken;
   assert.equal((await http('loginUser', 'GET', '/auth/me', 200)).id, 'exitUser');
   await http('loginUser', 'POST', '/auth/logout', 200, {});
   await http('loginUser', 'GET', '/auth/me', 401);
+  const legacy = { email: dto.email, password };
+  await http(null, 'POST', '/auth/login', 400, { ...legacy, tenantId: 'A' });
+  await http(null, 'POST', '/auth/login', 401, { ...legacy, agencyId: 'wrong' });
+  await http(null, 'POST', '/auth/login', 401, { ...legacy, company: 'test-b' });
+  const signed = await http(null, 'POST', '/auth/login', 200, legacy);
+  const refresh = (refreshToken, status) => http(null, 'POST', '/auth/refresh', status, { refreshToken });
+  await refresh(signed.accessToken, 401);
+  const next = await refresh(signed.refreshToken, 200);
+  assert.ok(next.refreshToken && next.refreshToken !== signed.refreshToken);
+  await refresh(signed.refreshToken, 401);
+  await c.query("UPDATE tenant_memberships SET status='SUSPENDED' WHERE id='m-exitUser'");
+  await refresh(next.refreshToken, 401);
+  await c.query("UPDATE tenant_memberships SET status='ACTIVE' WHERE id='m-exitUser'");
+  tokens.loginUser = next.accessToken;
+  await http('loginUser', 'POST', '/auth/logout', 200, {});
+  await refresh(next.refreshToken, 401);
   delete tokens.loginUser;
   assert.deepEqual(await state(), { n: 0, locked: false, signed: false });
   return {
     memberRevocationRaces: 2,
     passwordLogin: true,
     lockout: true,
-    blockedSecondFactor: true,
+    secondFactorRequired: true,
+    secondFactorReplayRejected: true,
+    employeeCreateAndUpdate: true,
+    legacyLogin: true,
+    rotatedRefresh: true,
     denialsPreserved: true,
     idempotentAudit: true,
     tenantSafeMute: true,

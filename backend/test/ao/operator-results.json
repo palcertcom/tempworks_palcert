@@ -1,0 +1,130 @@
+{
+  "scope": "Local isolated synthetic data only. No production, DigitalOcean or physical phone test. Server 18.7 uses 18.3 client tools.",
+  "sourceBase": "54dd7b88b96881085ab9fc07d828126c71da9754",
+  "results": [
+    {
+      "server": "16.15 (Debian 16.15-1.pgdg13+2)",
+      "profile": 16,
+      "rows": 285,
+      "originalTables": 88,
+      "triggers": 324,
+      "legacyOrphans": 6,
+      "matched": 228,
+      "verdict": "PASS_OPERATOR",
+      "applicationGate": "PASS_SYNTHETIC_SCHEMA_AND_SCOPED_APPLICATION",
+      "build": "680d760a41264691c9c65ffe94b58f38d1926318211137e693cd24eeea4af555",
+      "recovery": "CRB",
+      "restoreTrials": [
+        {
+          "format": "custom",
+          "rows": 574,
+          "tables": 118,
+          "triggerCount": 364
+        },
+        {
+          "format": "plain",
+          "rows": 574,
+          "tables": 118,
+          "triggerCount": 364
+        }
+      ],
+      "checks": [
+        "AO1_EXPLICIT_APPLY",
+        "AO1_INTERACTIVE_CONSOLE_REQUIRED",
+        "AO1_TLS_MODE",
+        "AO1_MISSING_AO1_DATABASE_URL",
+        "AO1_TLS_DISABLED",
+        "AO1_TARGET_URL",
+        "READY_FOR_REVIEW 0",
+        "APPLIED_WRITES_DISABLED 102",
+        "VERIFIED_NOOP 102",
+        "AO1_STALE_RECEIPT"
+      ]
+    },
+    {
+      "server": "18.3 (Debian 18.3-1.pgdg13+1)",
+      "profile": 18,
+      "rows": 285,
+      "originalTables": 88,
+      "triggers": 324,
+      "legacyOrphans": 6,
+      "matched": 228,
+      "verdict": "PASS_OPERATOR",
+      "applicationGate": "PASS_SYNTHETIC_SCHEMA_AND_SCOPED_APPLICATION",
+      "build": "680d760a41264691c9c65ffe94b58f38d1926318211137e693cd24eeea4af555",
+      "recovery": "CRB",
+      "restoreTrials": [
+        {
+          "format": "custom",
+          "rows": 574,
+          "tables": 118,
+          "triggerCount": 364
+        },
+        {
+          "format": "plain",
+          "rows": 574,
+          "tables": 118,
+          "triggerCount": 364
+        }
+      ],
+      "checks": [
+        "AO1_EXPLICIT_APPLY",
+        "AO1_INTERACTIVE_CONSOLE_REQUIRED",
+        "AO1_TLS_MODE",
+        "AO1_MISSING_AO1_DATABASE_URL",
+        "AO1_TLS_DISABLED",
+        "AO1_TARGET_URL",
+        "READY_FOR_REVIEW 0",
+        "GUIDED AO1_CANCELLED",
+        "GUIDED APPLIED_WRITES_DISABLED",
+        "VERIFIED_NOOP 102",
+        "AO1_STALE_RECEIPT"
+      ]
+    },
+    {
+      "server": "18.7 (Debian 18.7-1.pgdg13+5)",
+      "profile": "ordered-18",
+      "rows": 285,
+      "originalTables": 88,
+      "triggers": 324,
+      "legacyOrphans": 6,
+      "matched": 228,
+      "verdict": "PASS_OPERATOR",
+      "applicationGate": "PASS_SYNTHETIC_SCHEMA_AND_SCOPED_APPLICATION",
+      "build": "680d760a41264691c9c65ffe94b58f38d1926318211137e693cd24eeea4af555",
+      "recovery": "CRB",
+      "restoreTrials": [
+        {
+          "format": "custom",
+          "rows": 574,
+          "tables": 118,
+          "triggerCount": 364
+        },
+        {
+          "format": "plain",
+          "rows": 574,
+          "tables": 118,
+          "triggerCount": 364
+        }
+      ],
+      "checks": [
+        "AO1_EXPLICIT_APPLY",
+        "AO1_INTERACTIVE_CONSOLE_REQUIRED",
+        "AO1_TLS_MODE",
+        "AO1_MISSING_AO1_DATABASE_URL",
+        "AO1_TLS_DISABLED",
+        "AO1_TARGET_URL",
+        "READY_FOR_REVIEW 0",
+        "AO1_STALE_RECEIPT",
+        "AO1_DRAIN_REQUIRED",
+        "AO1_OVERLAP",
+        "RESUME_REVIEW 91",
+        "RESUME_REVIEW 102",
+        "APPLIED_WRITES_DISABLED 102",
+        "VERIFIED_NOOP 102",
+        "VERIFIED_NOOP 102",
+        "AO1_UNRECOGNIZED_CATALOG"
+      ]
+    }
+  ]
+}

@@ -8,7 +8,7 @@ import { LoginV2Dto } from '../auth/dto/login-v2.dto';
 import { SessionTokensService } from '../auth/session-tokens.service';
 import { PlatformAdminAccessService } from '../saas/platform-admin/platform-admin-access.service';
 import type { PrismaService } from '../prisma/prisma.service';
-import type { EmailService } from '../email/email.service';
+import { EmailService } from '../email/email.service';
 import type { AuditLogService } from '../logs/audit-log.service';
 import { namedWrite } from './client';
 
@@ -16,29 +16,80 @@ function allow(ok: unknown): asserts ok {
   if (!ok) throw new ForbiddenException('AO_LOGIN_SCOPE');
 }
 
-// The real AuthService owns password verification, lockout, scope revalidation
-// and conditional session issuance. The adapter cannot backfill memberships,
-// deliver mail, or create a session for a user requiring a second factor.
-export async function loginUnderLocks(tx: Tx, dto: LoginV2Dto, modules: ModuleRef) {
-  const company = dto.company.trim().toLowerCase(),
-    email = dto.email.trim().toLowerCase();
-  const tenants = await tx.$queryRaw<any[]>`SELECT id FROM tenants
- WHERE slug=${company} OR "customDomain"=${company} FOR SHARE`;
-  if (tenants.length !== 1) return null;
-  const tenant = tenants[0].id;
-  const rows = await tx.$queryRaw<any[]>`SELECT u.id, m.id AS membership
+import { challengeCommands } from './session-challenge';
+import type { LoginDto } from '../auth/dto/login.dto';
+import { RefreshRejectedError } from '../auth/session-tokens.service';
+export type SessionCommand =
+  | { kind: 'legacy'; dto: LoginDto }
+  | { kind: 'company'; dto: LoginV2Dto }
+  | { kind: 'refresh'; refreshToken: string }
+  | { kind: 'verify'; challengeId: string; code: string }
+  | { kind: 'resend'; challengeId: string };
+
+// Only one active home membership, resolved and rechecked under locks. Never
+// provision missing memberships or let an unverified token select a principal.
+export async function loginUnderLocks(tx: Tx, cmd: SessionCommand, modules: ModuleRef) {
+  let expectedUser: string | null = null,
+    expectedMembership: string | null = null,
+    expectedTenant: string | null = null,
+    email: string | null = null;
+  const verifying = cmd.kind === 'verify' || cmd.kind === 'resend';
+  const tokens = modules.get(SessionTokensService, { strict: false });
+  if (cmd.kind === 'refresh') {
+    try {
+      const claims = await tokens.verifyRefreshToken(cmd.refreshToken);
+      if (!claims.tenantId || !claims.membershipId) return null;
+      expectedUser = claims.sub;
+      expectedMembership = claims.membershipId;
+      expectedTenant = claims.tenantId;
+    } catch (e) {
+      if (e instanceof RefreshRejectedError) return null;
+      throw e;
+    }
+  } else if (verifying) {
+    const challenge = await tx.twoFactorChallenge.findUnique({
+      where: { challenge: cmd.challengeId },
+      select: { userId: true },
+    });
+    if (!challenge) return null;
+    expectedUser = challenge.userId;
+  } else {
+    email = cmd.dto.email.trim().toLowerCase();
+    if (cmd.kind === 'company' || process.env.TENANT_LOGIN_REQUIRED === 'true' || cmd.dto.company != null) {
+      const company = cmd.dto.company?.trim().toLowerCase();
+      if (!company) return null;
+      const tenants = await tx.$queryRaw<
+        any[]
+      >`SELECT id FROM tenants WHERE slug=${company} OR "customDomain"=${company} FOR SHARE`;
+      if (tenants.length !== 1) return null;
+      expectedTenant = tenants[0].id;
+    }
+  }
+  const rows = await tx.$queryRaw<
+    any[]
+  >`SELECT u.id,u.email,u."twoFactorEnabled" AS second,u."agencyId" AS agency,m.id AS membership,t.id AS tenant
  FROM users u JOIN agencies a ON a.id=u."agencyId"
  JOIN tenant_memberships m ON m."userId"=u.id AND m."tenantId"=a."tenantId"
  JOIN tenants t ON t.id=m."tenantId" JOIN roles r ON r.id=u."roleId"
- WHERE u.email=${email} AND u."deletedAt" IS NULL AND a."deletedAt" IS NULL AND t.id=${tenant}
+ WHERE (u.email=${email} OR u.id=${expectedUser}) AND u."deletedAt" IS NULL AND a."deletedAt" IS NULL
  AND u.status='ACTIVE' AND m.status='ACTIVE' AND t.status='ACTIVE'
- AND u."twoFactorEnabled" IS FALSE AND (u."passwordExpiresAt" IS NULL OR u."passwordExpiresAt">clock_timestamp())
+ AND (u."passwordExpiresAt" IS NULL OR u."passwordExpiresAt">clock_timestamp())
  FOR SHARE OF a,m,t,r FOR UPDATE OF u`;
   if (rows.length !== 1) return null;
-  const { id, membership } = rows[0];
+  const { id, membership, tenant, agency, second } = rows[0];
+  if (
+    (expectedTenant && tenant !== expectedTenant) ||
+    (expectedMembership && membership !== expectedMembership) ||
+    (cmd.kind === 'legacy' && cmd.dto.agencyId && cmd.dto.agencyId !== agency) ||
+    (verifying && !second)
+  )
+    return null;
+  email = rows[0].email;
+  let deliver: (() => Promise<void>) | undefined;
   let issued = false,
     logged = false;
   const view = {
+    twoFactorChallenge: challengeCommands(tx, id, membership, verifying ? cmd.challengeId : undefined),
     tenant: { findFirst: (args: any) => tx.tenant.findFirst(args) },
     tenantMembership: {
       findUnique: async (args: any) => {
@@ -50,7 +101,7 @@ export async function loginUnderLocks(tx: Tx, dto: LoginV2Dto, modules: ModuleRe
     systemSetting: { findUnique: (args: any) => tx.systemSetting.findUnique(args) },
     user: {
       findFirst: async (args: any) => {
-        allow(args.where.email === email);
+        allow(cmd.kind === 'refresh' ? args.where.id === id : args.where.email === email);
         const user = await tx.user.findFirst(args);
         allow(user?.id === id);
         return user;
@@ -78,6 +129,26 @@ export async function loginUnderLocks(tx: Tx, dto: LoginV2Dto, modules: ModuleRe
         return { id };
       },
       updateMany: async ({ where, data }: any) => {
+        if (cmd.kind === 'refresh') {
+          allow(
+            !issued &&
+              where.id === id &&
+              where.status === 'ACTIVE' &&
+              where.deletedAt === null &&
+              Object.keys(where).length === 4 &&
+              typeof where.refreshToken === 'string' &&
+              Object.keys(data).length === 1 &&
+              typeof data.refreshToken === 'string',
+          );
+          const count = await namedWrite(
+            'users',
+            () => tx.$executeRaw`UPDATE users SET "refreshToken"=${data.refreshToken},"updatedAt"=clock_timestamp()
+             WHERE id=${id} AND "refreshToken"=${where.refreshToken} AND "deletedAt" IS NULL AND status='ACTIVE'`,
+          );
+          issued = count === 1;
+          return { count };
+        }
+        allow(second ? cmd.kind === 'verify' : cmd.kind === 'legacy' || cmd.kind === 'company');
         allow(
           !issued &&
             where.id === id &&
@@ -93,7 +164,7 @@ export async function loginUnderLocks(tx: Tx, dto: LoginV2Dto, modules: ModuleRe
           'users',
           () => tx.$executeRaw`UPDATE users SET "lastLoginAt"=${data.lastLoginAt},
        "refreshToken"=${data.refreshToken},"updatedAt"=clock_timestamp()
-       WHERE id=${id} AND "passwordHash"=${where.passwordHash} AND "deletedAt" IS NULL AND status='ACTIVE' AND "twoFactorEnabled" IS FALSE`,
+       WHERE id=${id} AND "passwordHash"=${where.passwordHash} AND "deletedAt" IS NULL AND status='ACTIVE' AND "twoFactorEnabled"=${cmd.kind === 'verify'}`,
         );
         issued = count === 1;
         return { count };
@@ -108,7 +179,18 @@ export async function loginUnderLocks(tx: Tx, dto: LoginV2Dto, modules: ModuleRe
   };
   const audit = {
     log: async (event: any) => {
-      allow(event.entityId === id && ['LOGIN_FAILED', 'LOGIN', 'ACCOUNT_LOCKED'].includes(event.action));
+      allow(
+        event.entityId === id &&
+          [
+            'LOGIN_FAILED',
+            'LOGIN',
+            'ACCOUNT_LOCKED',
+            'REFRESH_REJECTED',
+            'TWO_FACTOR_FAILED',
+            'TWO_FACTOR_VERIFIED',
+            'TWO_FACTOR_CHALLENGE_SENT',
+          ].includes(event.action),
+      );
       if (event.action === 'LOGIN') allow(issued && event.tenantId === tenant);
       const count = await namedWrite(
         'audit_logs',
@@ -120,20 +202,45 @@ export async function loginUnderLocks(tx: Tx, dto: LoginV2Dto, modules: ModuleRe
       if (event.action === 'LOGIN') logged = true;
     },
   };
-  const noDelivery = { sendAccountLockedEmail: async () => undefined };
+  const mail = {
+    sendAccountLockedEmail: async () => undefined,
+    sendTwoFactorCode: async (...args: Parameters<EmailService['sendTwoFactorCode']>) => {
+      allow(second && !deliver && args[0] === email);
+      deliver = () => modules.get(EmailService, { strict: false }).sendTwoFactorCode(...args);
+    },
+  };
   const service = new AuthService(
     view as unknown as PrismaService,
     modules.get(JwtService, { strict: false }),
     modules.get(ConfigService, { strict: false }),
     audit as unknown as AuditLogService,
-    noDelivery as unknown as EmailService,
+    mail as unknown as EmailService,
     modules.get(PlatformAdminAccessService, { strict: false }),
     modules.get(SessionTokensService, { strict: false }),
   );
   try {
-    const result = await service.loginV2(dto);
-    allow(issued && logged && 'accessToken' in result && !result.passwordExpired);
-    return result;
+    const result =
+      cmd.kind === 'refresh'
+        ? await service.refreshTokens(cmd.refreshToken)
+        : cmd.kind === 'verify'
+          ? await service.verifyTwoFactor(cmd.challengeId, cmd.code)
+          : cmd.kind === 'resend'
+            ? await service.resendTwoFactor(cmd.challengeId)
+            : cmd.kind === 'company'
+              ? await service.loginV2(cmd.dto)
+              : expectedTenant
+                ? await service.loginV2({ ...cmd.dto, company: cmd.dto.company! })
+                : await service.login(cmd.dto);
+    if ('challengeId' in result) allow(second && deliver && !issued && !('accessToken' in result));
+    else
+      allow(
+        issued &&
+          !deliver &&
+          (logged || cmd.kind === 'refresh') &&
+          'accessToken' in result &&
+          !('passwordExpired' in result && result.passwordExpired),
+      );
+    return { result, deliver };
   } catch (e) {
     // A failed password must commit its counter and audit, never a session.
     if (!issued && e instanceof UnauthorizedException) return null;

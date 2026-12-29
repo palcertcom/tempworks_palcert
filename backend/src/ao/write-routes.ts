@@ -1,8 +1,24 @@
+import { assignCandidate, assignmentRoles } from './assign-candidate';
+import { AssignCandidateToWorkflowDto } from '../pipeline/dto/create-pipeline.dto';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { UseInterceptors, UploadedFile } from '@nestjs/common';
+import { StorageService } from '../common/storage/storage.service';
+import { EmailService } from '../email/email.service';
+import { DocumentIdService } from '../documents/document-id.service';
+import { memoryUpload, DOCUMENT_MIME } from '../common/storage/multer.config';
+import { captcha, PublicApplication, submit, upload, type Attachment } from './public-application';
+import { saveEmployee } from './employee-write';
+import { CreateEmployeeDto } from '../employees/dto/create-employee.dto';
+import { UpdateEmployeeDto } from '../employees/dto/update-employee.dto';
 import { Public } from '../common/decorators/public.decorator';
 import { ModuleRef } from '@nestjs/core';
 import { LoginV2Dto } from '../auth/dto/login-v2.dto';
 import { ForbiddenException, UnauthorizedException, Header } from '@nestjs/common';
-import { loginUnderLocks } from './write-session';
+import { LoginDto } from '../auth/dto/login.dto';
+import { RefreshTokenDto } from '../auth/dto/refresh-token.dto';
+import { TwoFactorVerifyDto, TwoFactorResendDto } from '../auth/dto/session.dto';
+import { ServiceUnavailableException } from '@nestjs/common';
+import { loginUnderLocks, type SessionCommand } from './write-session';
 // The lab admits specific operations, never a writable general-purpose client.
 import {
   Body,
@@ -51,7 +67,7 @@ export class R2Writes {
     private readonly db: PrismaService,
     private readonly lease: AoAdmission,
   ) {}
-  private async transaction<T>(run: (tx: Tx) => Promise<T>): Promise<T> {
+  private async transaction<T>(run: (tx: Tx) => Promise<T>, retrySafe = true): Promise<T> {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         return await this.db.$transaction(
@@ -66,7 +82,7 @@ export class R2Writes {
       } catch (e) {
         const retry =
           e instanceof ChainMoved || e?.code === 'P2034' || ['40001', '40P01'].includes(e?.meta?.code);
-        if (!retry) throw e;
+        if (!retry || !retrySafe) throw e;
         if (attempt) throw new ConflictException('AO_CONCURRENT_CHANGE');
       }
     }
@@ -255,10 +271,44 @@ export class R2Writes {
       };
     });
   }
-  async login(dto: LoginV2Dto, modules: ModuleRef) {
+  async publicSubmit(dto: PublicApplication, modules: ModuleRef) {
+    await this.transaction(async () => undefined);
+    await captcha(dto.recaptchaToken);
+    const saved = await this.transaction((tx) => submit(tx, dto));
+    const email = modules.get(EmailService, { strict: false });
+    if (process.env.RESEND_API_KEY)
+      void email
+        .sendApplicationConfirmation(
+          dto.email,
+          dto.firstName + ' ' + dto.lastName,
+          saved.leadNumber,
+          dto.applicationData ?? {},
+        )
+        .catch(() => undefined);
+    return saved;
+  }
+  publicUpload(file: Express.Multer.File, d: Attachment, modules: ModuleRef) {
+    const storage = modules.get(StorageService, { strict: false });
+    const ids = modules.get(DocumentIdService, { strict: false });
+    return this.transaction((tx) => upload(tx, file, d, storage, ids), false);
+  }
+  workflow(u: Actor, dto: AssignCandidateToWorkflowDto) {
+    return this.transaction((tx) => assignCandidate(tx, u, dto));
+  }
+  employee(u: Actor, dto: Partial<CreateEmployeeDto>, id?: string) {
+    return this.transaction((tx) => saveEmployee(tx, u, dto, id));
+  }
+  async login(dto: SessionCommand, modules: ModuleRef) {
     const outcome = await this.transaction((tx) => loginUnderLocks(tx, dto, modules));
     if (!outcome) throw new UnauthorizedException('Invalid credentials');
-    return outcome;
+    // No outbound effect before commit or on a transaction retry.
+    if (outcome.deliver)
+      try {
+        await outcome.deliver();
+      } catch {
+        throw new ServiceUnavailableException('AO_SECOND_FACTOR_DELIVERY');
+      }
+    return outcome.result;
   }
   logout(u: Actor) {
     return this.transaction(async (tx) => {
@@ -289,7 +339,71 @@ export class R2WriteRoutes {
   @Header('Cache-Control', 'no-store')
   @HttpCode(200)
   login(@Body() dto: LoginV2Dto) {
-    return this.writes.login(dto, this.modules);
+    return this.writes.login({ kind: 'company', dto }, this.modules);
+  }
+  @Public()
+  @Post('auth/login')
+  @Header('Cache-Control', 'no-store')
+  @HttpCode(200)
+  legacy(@Body() dto: LoginDto) {
+    return this.writes.login({ kind: 'legacy', dto }, this.modules);
+  }
+  @Public()
+  @Post('auth/refresh')
+  @Header('Cache-Control', 'no-store')
+  @HttpCode(200)
+  refresh(@Body() dto: RefreshTokenDto) {
+    return this.writes.login({ kind: 'refresh', refreshToken: dto.refreshToken }, this.modules);
+  }
+  @Public()
+  @Post('auth/2fa/verify')
+  @Header('Cache-Control', 'no-store')
+  @HttpCode(200)
+  verify(@Body() dto: TwoFactorVerifyDto) {
+    return this.writes.login({ kind: 'verify', challengeId: dto.challengeId, code: dto.code }, this.modules);
+  }
+  @Public()
+  @Post('auth/2fa/resend')
+  @Header('Cache-Control', 'no-store')
+  @HttpCode(200)
+  resend(@Body() dto: TwoFactorResendDto) {
+    return this.writes.login({ kind: 'resend', challengeId: dto.challengeId }, this.modules);
+  }
+  @Public()
+  @Post('applicants/public/submit')
+  @Header('Cache-Control', 'no-store')
+  submit(@Body() dto: PublicApplication) {
+    return this.writes.publicSubmit(dto, this.modules);
+  }
+  @Public()
+  @Post('documents/public/upload')
+  @Header('Cache-Control', 'no-store')
+  @UseInterceptors(
+    FileInterceptor(
+      'file',
+      memoryUpload({ mimeTypes: DOCUMENT_MIME, maxBytes: parseInt(process.env.MAX_FILE_SIZE || '10485760') }),
+    ),
+  )
+  upload(@UploadedFile() file: Express.Multer.File, @Body() d: Attachment) {
+    return this.writes.publicUpload(file, d, this.modules);
+  }
+  @Post('workflows/assign')
+  @Roles(...assignmentRoles)
+  @RequirePermission('workflow:create')
+  workflow(@CurrentUser() u: Actor, @Body() dto: AssignCandidateToWorkflowDto) {
+    return this.writes.workflow(u, dto);
+  }
+  @Post('employees')
+  @Roles('System Admin', 'HR Manager')
+  @RequirePermission('employees:create')
+  createEmployee(@CurrentUser() u: Actor, @Body() dto: CreateEmployeeDto) {
+    return this.writes.employee(u, dto);
+  }
+  @Patch('employees/:id')
+  @Roles('System Admin', 'HR Manager')
+  @RequirePermission('employees:update')
+  patchEmployee(@CurrentUser() u: Actor, @Param('id') id: string, @Body() dto: UpdateEmployeeDto) {
+    return this.writes.employee(u, dto, str(id));
   }
   @Patch('agencies/:id/manager')
   @Roles('System Admin')

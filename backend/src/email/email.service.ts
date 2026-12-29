@@ -51,11 +51,14 @@ export class EmailService {
     locale?: EmailLocale,
   ): Promise<void> {
     const t = tEmail(locale, 'twoFactor');
-    await this.sendMail(
+    // A verification code must never reach the development preview log.
+    if (!this.apiKey) throw new Error('SECOND_FACTOR_UNAVAILABLE');
+    const accepted = await this.sendMail(
       to,
       interpolate(t.subject, { name }),
       this.buildTwoFactorTemplate(name, code, expiresInMinutes, context, locale),
     );
+    if (!accepted) throw new Error('SECOND_FACTOR_UNAVAILABLE');
   }
 
   async sendPasswordChangedConfirmation(

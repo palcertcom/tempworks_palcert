@@ -53,6 +53,7 @@ async function fixture(c, config) {
   };
   const ids = { A: randomUUID(), B: randomUUID(), contract: randomUUID() };
   const perms = [
+    'employees:create',
     'employees:read',
     'employees:update',
     'applicants:read',
@@ -60,6 +61,7 @@ async function fixture(c, config) {
     'documents:read',
     'attendance:create',
     'attendance:update',
+    'workflow:create',
     'workflow:delete',
     'workflow:update',
     'documents:update',
@@ -350,8 +352,22 @@ async function execute(cluster, major, exceptions, NativeClient, readerSpec) {
     await http(null, 'GET', path, 401);
     await http('alice', 'GET', path, 200);
     await http('alice', 'POST', '/profile-notes', 503, payload('closed'));
+    await http(null, 'POST', '/auth/login', 503, { email: 'user@example.invalid', password: 'example' });
+    await http(null, 'POST', '/auth/refresh', 503, { refreshToken: 'invalid' });
     await writes('one', true);
-    results.guardedWrites = await verifyR2Writes(c, http, ids, capture, tokens);
+    const mail = live.app.get(require('../../dist/src/email/email.service').EmailService);
+    const send = mail.sendTwoFactorCode;
+    const mailbox = [];
+    mail.sendTwoFactorCode = async (to, name, code) => {
+      mailbox.push({ to, code });
+    };
+    try {
+      results.guardedWrites = await verifyR2Writes(c, http, ids, capture, tokens, mailbox);
+      Object.assign(results.guardedWrites, await (await import("./public-write.mjs")).publicWrites(c, http, live));
+      Object.assign(results.guardedWrites, await (await import("./assignment-http.mjs")).assignmentWrites(c,http));
+    } finally {
+      mail.sendTwoFactorCode = send;
+    }
     // Historical workflow notes keep the legacy storage and visibility policy.
     await c.query(`INSERT INTO workflows (id,name,"tenantId") VALUES ('flow','Test historical notes','A');
        INSERT INTO workflow_stages (id,"workflowId",name,"order","tenantId") VALUES ('stage','flow','Test',1,'A');

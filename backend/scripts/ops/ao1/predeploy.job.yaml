@@ -1,0 +1,38 @@
+# INERT EXAMPLE. A single fragment of the existing backend App Spec.
+# Merge this list item into jobs, preserving every other component.
+# Use only after separate authorization. Saving a spec can start deployment.
+jobs:
+  - name: ao1-predeploy
+    kind: PRE_DEPLOY
+    instance_count: 1
+    github:
+      repo: palcertcom/tempworks_palcert
+      branch: ops/ao1-mobile
+      deploy_on_push: false
+    source_dir: /backend
+    dockerfile_path: backend/Dockerfile
+    run_command: node /app/scripts/ops/ao1.mjs PRE_DEPLOY
+    envs:
+      # Replace "backend" with the name of the candidate web service.
+      - key: AO1_SERVICE_COMMIT
+        scope: RUN_TIME
+        type: GENERAL
+        value: '${backend.COMMIT_HASH}'
+      # Configure values only in DigitalOcean. Never commit completed settings.
+      - key: AO1_EXPECTED_TARGET
+        scope: RUN_TIME
+        type: SECRET
+        value: ''
+      - key: AO1_DATABASE_URL
+        scope: RUN_TIME
+        type: SECRET
+        value: ''
+      - key: DATABASE_CA_CERT
+        scope: RUN_TIME
+        type: SECRET
+        value: ''
+      # Leave unset for verification only. A pending change will block rollout.
+      - key: AO1_APPROVAL
+        scope: RUN_TIME
+        type: SECRET
+        value: ''

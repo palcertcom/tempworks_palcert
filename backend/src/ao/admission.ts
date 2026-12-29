@@ -42,7 +42,15 @@ export const ordered18 = Object.freeze({
   base: '3ad950d3c2a5090a6b395d56e42906cd570ee8e86fba3703f1d4284fad02f528',
   post: '1afab6a96d70b742e787e9158c580692b2b946cf54b3bbcea0d4b4818bede7c2',
 });
+// Independent PG18 synthetic layout with the managed owner, one legacy gap
+// and six fast defaults. No catalog attributes are normalized or ignored.
+export const managed18 = Object.freeze({
+  pre: '085b25b4f9501b22203e647d12c9a1b2dd5d0ad4ca7af3b3fd5bbb152104c2ea',
+  base: '66ea6a8bcc0827d3d666ec87375438b652f877e74eda8870820ee1b12619909a',
+  post: '816477f8573aafcc1425824f436d0e28a3967efbb1ad49f76cff2c2168a1aa70',
+});
 export function layoutManifest(signature: string): string {
+  if (signature === managed18.post) return hash(JSON.stringify([manifestHash, 'managed-18', managed18]));
   if (signature === ordered18.post) return hash(JSON.stringify([manifestHash, 'ordered-18', ordered18]));
   if (signature === extension['16'].post || signature === extension['18'].post) return manifestHash;
   throw new Error('AO_REFUSED_CATALOG');
@@ -72,9 +80,9 @@ export async function verifyAoSchema(c: Client, release = false) {
       'SPEC',
     );
     const actual = catalogDigest(await catalog(c));
-    const ordered = major === 18 && actual === ordered18.post;
-    check(ordered || actual === extension[major].post, 'CATALOG');
-    const expectedBase = ordered ? ordered18.base : lock[major].post;
+    const layout = major === 18 ? [ordered18, managed18].find((entry) => entry.post === actual) : undefined;
+    check(layout || actual === extension[major].post, 'CATALOG');
+    const expectedBase = layout?.base ?? lock[major].post;
     check(hash(read('ao/extensions/004-customer.sql')) === extension[major].sql, 'EXTENSION');
     const history = (
       await c.query('SELECT migration_name,checksum,finished_at,rolled_back_at FROM _prisma_migrations')
