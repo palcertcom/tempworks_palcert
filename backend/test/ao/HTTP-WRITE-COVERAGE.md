@@ -15,7 +15,7 @@
 | `attendance` | 10 | 8 | 2 |
 | `auth` | 15 | 6 | 9 |
 | `backup` | 8 | 0 | 8 |
-| `company-profiles` | 3 | 0 | 3 |
+| `company-profiles` | 3 | 3 | 0 |
 | `compliance` | 1 | 0 | 1 |
 | `contracts/settings` | 2 | 0 | 2 |
 | `employees/:employeeId/contracts` | 6 | 0 | 6 |
@@ -40,7 +40,7 @@
 | `users` | 15 | 3 | 12 |
 | `vehicles` | 19 | 0 | 19 |
 | `workflow` | 6 | 0 | 6 |
-| **المجموع** | **267** | **49** | **218** |
+| **المجموع** | **267** | **52** | **215** |
 
 ## التفاصيل
 
@@ -116,9 +116,9 @@
 | `POST /backup/:id/verify` | [`BackupController.verify`](../../src/backup/backup.controller.ts#L155) | للمراجعة |
 | `POST /backup/:id/restore` | [`BackupController.restore`](../../src/backup/backup.controller.ts#L192) | للمراجعة |
 | `DELETE /backup/:id` | [`BackupController.deleteBackup`](../../src/backup/backup.controller.ts#L205) | للمراجعة |
-| `POST /company-profiles` | [`CompanyProfilesController.create`](../../src/company-profiles/company-profiles.controller.ts#L46) | للمراجعة |
-| `PATCH /company-profiles/:id` | [`CompanyProfilesController.update`](../../src/company-profiles/company-profiles.controller.ts#L53) | للمراجعة |
-| `DELETE /company-profiles/:id` | [`CompanyProfilesController.remove`](../../src/company-profiles/company-profiles.controller.ts#L60) | للمراجعة |
+| `POST /company-profiles` | [`CompanyProfilesController.create`](../../src/company-profiles/company-profiles.controller.ts#L46) | [`CompanyRoutes.create`](../../src/ao/company-routes.ts#L34) |
+| `PATCH /company-profiles/:id` | [`CompanyProfilesController.update`](../../src/company-profiles/company-profiles.controller.ts#L53) | [`CompanyRoutes.update`](../../src/ao/company-routes.ts#L39) |
+| `DELETE /company-profiles/:id` | [`CompanyProfilesController.remove`](../../src/company-profiles/company-profiles.controller.ts#L60) | [`CompanyRoutes.remove`](../../src/ao/company-routes.ts#L44) |
 | `PATCH /compliance/alerts/:id` | [`ComplianceController.updateAlert`](../../src/compliance/compliance.controller.ts#L74) | للمراجعة |
 | `PUT /contracts/settings/document-types` | [`ContractsAdminController.setDocumentTypes`](../../src/contracts/contracts-admin.controller.ts#L29) | للمراجعة |
 | `POST /contracts/settings/run-status-sweep` | [`ContractsAdminController.runStatusSweep`](../../src/contracts/contracts-admin.controller.ts#L47) | للمراجعة |
