@@ -1,3 +1,4 @@
+import { readDrain } from './drain.mjs';
 import { inventory } from './inventory.mjs';
 import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
@@ -20,17 +21,6 @@ async function transaction(c, write, fn) {
     await c.query('ROLLBACK').catch(() => {});
     throw e;
   }
-}
-async function quiet(c) {
-  // Several checks may occur inside a single transaction. Refresh the statistics snapshot.
-  await c.query('SELECT pg_catalog.pg_stat_clear_snapshot()');
-  const activity = await one(
-    c,
-    `SELECT EXISTS (SELECT FROM pg_stat_activity
-    WHERE datname=current_database() AND pid<>pg_backend_pid() AND backend_type IS DISTINCT FROM 'autovacuum worker') other,
-    EXISTS (SELECT FROM pg_prepared_xacts WHERE database=current_database()) prepared`,
-  );
-  refuse(!activity.other && !activity.prepared, 'DRAIN_REQUIRED');
 }
 async function identity(c, options, emit) {
   const info = await one(
@@ -231,7 +221,11 @@ export async function run(c, options, emit = () => {}) {
   await verifyWindow();
   const lock = await one(c, 'SELECT pg_try_advisory_lock(hashtextextended($1,0)) ok', [lease]);
   refuse(lock.ok, 'OVERLAP');
-  await quiet(c);
+  const quiet = async () => {
+    const activity = await readDrain(c, profile.label);
+    refuse(activity.clear, 'DRAIN_REQUIRED');
+  };
+  await quiet();
   const privilege = await one(
     c,
     `SELECT has_schema_privilege('public','CREATE') AND
@@ -258,7 +252,7 @@ export async function run(c, options, emit = () => {}) {
   const at = async (expected) => refuse((await signature()) === expected, 'CATALOG_DRIFT');
   const guard = async (expected) => {
     await verifyWindow();
-    await quiet(c);
+    await quiet();
     await lockTables(c, columns);
     await at(expected);
     const h = await inspectHistory(c, p, profile, stage, options.local);
@@ -282,7 +276,7 @@ export async function run(c, options, emit = () => {}) {
         await writeHistory(c, p, i, evidence, started, options.local);
       }
       refuse((await seal()) === evidence, 'PRESERVATION');
-      await quiet(c);
+      await quiet();
       await verifyWindow();
     }
   });
@@ -290,7 +284,7 @@ export async function run(c, options, emit = () => {}) {
   if (stage < 102) {
     const start = await clock(c);
     while (stage < 94) {
-      await quiet(c);
+      await quiet();
       await at(profile.steps[stage - 1]);
       await verifyWindow();
       // PostgreSQL requires one top-level statement per concurrent index.
@@ -312,7 +306,7 @@ export async function run(c, options, emit = () => {}) {
       await writeHistory(c, p, 3, profile.steps[93], started, options.local);
       await diagnostics(c, p, true);
       refuse((await seal()) === evidence, 'PRESERVATION');
-      await quiet(c);
+      await quiet();
       await verifyWindow();
     });
     stage = 102;
@@ -343,7 +337,7 @@ export async function run(c, options, emit = () => {}) {
       ],
     );
     refuse((await inspectHistory(c, p, profile, stage, options.local)).complete, 'FINAL_HISTORY');
-    await quiet(c);
+    await quiet();
     await verifyWindow();
   });
   return {
