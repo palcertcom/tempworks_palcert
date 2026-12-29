@@ -28,6 +28,10 @@ export async function contractWrites(c, http, ids, live, tokens) {
     types = settings + 'document-types',
     sweep = settings + 'run-status-sweep';
   const data = { startDate: '2040-03-01', contractType: 'Test' };
+  // This fixture starts with no custom contract types. Leave the following
+  // default-type synchronization check in exactly the same state.
+  const config = "SELECT id FROM system_settings WHERE key='contracts.documentTypeIds'";
+  assert.equal((await c.query(config)).rowCount, 0);
   try {
     await http('admin', 'POST', sweep, 403);
     await http('admin', 'PUT', types, 403, { documentTypeIds: [] });
@@ -69,6 +73,7 @@ export async function contractWrites(c, http, ids, live, tokens) {
     return { contractRoutes: 8 };
   } finally {
     storage.uploadFile = original;
+    await c.query("DELETE FROM system_settings WHERE key='contracts.documentTypeIds' AND \"updatedById\"='admin'");
     await c.query("DELETE FROM platform_admins WHERE id='platform-ct'");
   }
 }
