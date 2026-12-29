@@ -81,7 +81,16 @@ export async function documentWrites(c, http, ids, live, tokens) {
     await http('alice', 'POST', p + '/revert-verification', 400, { reason: '' });
     const undone = await http('alice', 'POST', p + '/revert-verification', 200, { reason: 'Recheck' });
     assert.equal(undone.status, 'PENDING');
+    const legacyAlert = await c.query(
+      'UPDATE compliance_alerts SET "tenantId"=NULL WHERE "documentId"=$1 RETURNING id',
+      [originalDoc.id],
+    );
+    assert.equal(legacyAlert.rowCount, 1);
     await http('alice', 'POST', p + '/verify', 201, { action: 'REJECT', reason: 'Mismatch' });
+    const resolved = await c.query('SELECT status,"tenantId" FROM compliance_alerts WHERE id=$1', [
+      legacyAlert.rows[0].id,
+    ]);
+    assert.deepEqual(resolved.rows, [{ status: 'RESOLVED', tenantId: null }]);
     await http('alice', 'POST', p + '/archive', 200, {});
     await http('alice', 'POST', p + '/unarchive', 200, {});
     await http('other', 'POST', path + '/bulk-download', 404, { ids: [originalDoc.id] });

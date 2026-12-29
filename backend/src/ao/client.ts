@@ -9,6 +9,16 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 // Only the command implementation, inside its locked transaction, may use
 // the corresponding UPDATE. The general AO allowlist stays unchanged.
 type NamedWrite =
+  | 'change-requirement'
+  | 'new-requirement'
+  | 'change-assignee'
+  | 'new-assignee'
+  | 'change-member'
+  | 'new-member'
+  | 'change-step'
+  | 'new-step'
+  | 'change-flow'
+  | 'new-flow'
   | 'agency-remove-override'
   | 'agency-override'
   | 'stage-change'
@@ -50,6 +60,16 @@ class AuthorizedCommands extends Set<string> {
     const permit = ticket.getStore();
     if (!permit) return super.has(command);
     const expected: Record<NamedWrite, string> = {
+      'change-requirement': 'DELETE FROM workflow_stage_required_docs',
+      'new-requirement': 'INSERT INTO workflow_stage_required_docs',
+      'change-assignee': 'DELETE FROM workflow_stage_users',
+      'new-assignee': 'INSERT INTO workflow_stage_users',
+      'change-member': 'DELETE FROM workflow_access_users',
+      'new-member': 'INSERT INTO workflow_access_users',
+      'change-step': 'UPDATE workflow_stages',
+      'new-step': 'INSERT INTO workflow_stages',
+      'change-flow': 'UPDATE workflows',
+      'new-flow': 'INSERT INTO workflows',
       'agency-remove-override': 'DELETE FROM agency_permission_overrides',
       'agency-override': 'INSERT INTO agency_permission_overrides',
       'stage-change': 'UPDATE employee_stages',

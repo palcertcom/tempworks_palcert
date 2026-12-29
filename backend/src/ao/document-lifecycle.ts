@@ -109,7 +109,7 @@ export async function updateDoc(tx: Tx, u: Actor, d: any, data: object) {
     },
     data,
   });
-  row.hasFile=!!row.fileUrl;
+  row.hasFile = !!row.fileUrl;
   delete row.fileUrl;
   return row;
 }
@@ -144,10 +144,14 @@ export async function closeAlerts(
           { alertType: 'DOCUMENT_VERIFICATION_REVERTED', status: { in: ['OPEN', 'ACKNOWLEDGED'] } },
         ],
       };
-  const { count } = await documentCommand(tx, u.tenantId, d.id, 'complianceAlert', 'updateMany', {
-    where: { ...target(u, d), ...where },
-    data: { status: 'RESOLVED', resolvedAt: new Date(), resolvedById: u.id },
-  });
+  let count = 0;
+  for (const tenantId of [u.tenantId, null]) {
+    const changed = await documentCommand(tx, u.tenantId, d.id, 'complianceAlert', 'updateMany', {
+      where: { ...target(u, d), tenantId, ...where },
+      data: { status: 'RESOLVED', resolvedAt: new Date(), resolvedById: u.id },
+    });
+    count += changed.count;
+  }
   if (archive)
     await namedWrite(
       'notification_email_outbox',
@@ -193,7 +197,7 @@ export async function revert(tx: Tx, u: Actor, d: any, reason: string) {
   });
   const scope = { ...target(u, d), alertType: 'DOCUMENT_VERIFICATION_REVERTED' };
   const existing = await tx.complianceAlert.findFirst({
-    where: { ...scope, status: { in: ['OPEN', 'ACKNOWLEDGED'] } },
+    where: { OR: [scope, { ...scope, tenantId: null }], status: { in: ['OPEN', 'ACKNOWLEDGED'] } },
     orderBy: { createdAt: 'desc' },
   });
   const data = {
@@ -213,7 +217,9 @@ export async function revert(tx: Tx, u: Actor, d: any, reason: string) {
     d.id,
     'complianceAlert',
     existing ? 'update' : 'create',
-    existing ? { where: { ...scope, id: existing.id }, data } : { data: { ...data, ...scope } },
+    existing
+      ? { where: { ...scope, id: existing.id, tenantId: existing.tenantId }, data }
+      : { data: { ...data, ...scope } },
   );
   const info = { previousStatus: d.status, workflowReview, affectedStageCount: affectedStages.length };
   await recordDoc(tx, u, d.id, 'REVERT_DOCUMENT_VERIFICATION', {

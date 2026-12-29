@@ -368,7 +368,7 @@ export class ContractRoutes {
         const today = contractToday();
         const rows = await tx.$queryRaw<
           { id: string }[]
-        >`SELECT e.id FROM employees e JOIN agencies a ON a.id=e."agencyId" WHERE e."tenantId"=${u.tenantId} AND a."tenantId"=${u.tenantId} AND a."deletedAt" IS NULL AND e."deletedAt" IS NULL AND e.status<>'TERMINATED' AND e."contractEndDate"<${today} ORDER BY e.id LIMIT 10000 FOR UPDATE OF e`;
+        >`SELECT e.id FROM employees e JOIN agencies a ON a.id=e."agencyId" WHERE (e."tenantId"=${u.tenantId} OR e."tenantId" IS NULL) AND a."tenantId"=${u.tenantId} AND a."deletedAt" IS NULL AND e."deletedAt" IS NULL AND e.status<>'TERMINATED' AND e."contractEndDate"<${today} ORDER BY e.id LIMIT 10000 FOR UPDATE OF e FOR SHARE OF a`;
         let terminated = 0;
         for (const r of rows) {
           const [latest] = await contractScope(tx, u, r.id);

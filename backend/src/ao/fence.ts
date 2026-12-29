@@ -520,7 +520,7 @@ export function documentCommand(
     if (
       !['create', 'update', 'updateMany'].includes(op) ||
       key.documentId !== id ||
-      key.tenantId !== tenant ||
+      (key.tenantId !== tenant && !(key.tenantId === null && (op === 'updateMany' || op === 'update'))) ||
       !key.entityId ||
       !key.entityType
     )

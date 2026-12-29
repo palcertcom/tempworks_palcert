@@ -28,7 +28,7 @@
 | `logs` | 2 | 0 | 2 |
 | `notifications/admin` | 8 | 0 | 8 |
 | `notifications` | 10 | 10 | 0 |
-| `workflows` | 25 | 2 | 23 |
+| `workflows` | 25 | 12 | 13 |
 | `profile-notes` | 9 | 9 | 0 |
 | `recycle-bin` | 3 | 0 | 3 |
 | `reports` | 9 | 9 | 0 |
@@ -40,7 +40,7 @@
 | `users` | 15 | 3 | 12 |
 | `vehicles` | 19 | 19 | 0 |
 | `workflow` | 6 | 6 | 0 |
-| **المجموع** | **267** | **159** | **108** |
+| **المجموع** | **267** | **169** | **98** |
 
 ## التفاصيل
 
@@ -189,16 +189,16 @@
 | `DELETE /notifications/:notificationId` | [`NotificationsController.deleteOne`](../../src/notifications/notifications.controller.ts#L141) | [`InboxRoutes.dismiss`](../../src/ao/inbox-routes.ts#L170) |
 | `PATCH /notifications/preferences` | [`NotificationsController.updatePreferences`](../../src/notifications/notifications.controller.ts#L151) | [`InboxRoutes.save`](../../src/ao/inbox-routes.ts#L199) |
 | `PUT /notifications/preferences` | [`NotificationsController.updatePreferencesPut`](../../src/notifications/notifications.controller.ts#L158) | [`InboxRoutes.replace`](../../src/ao/inbox-routes.ts#L211) |
-| `POST /workflows` | [`WorkflowController.createWorkflow`](../../src/pipeline/pipeline.controller.ts#L100) | للمراجعة |
-| `PATCH /workflows/:id` | [`WorkflowController.updateWorkflow`](../../src/pipeline/pipeline.controller.ts#L108) | للمراجعة |
-| `PATCH /workflows/:id/archive` | [`WorkflowController.archiveWorkflow`](../../src/pipeline/pipeline.controller.ts#L116) | للمراجعة |
-| `POST /workflows/:id/copy` | [`WorkflowController.copyWorkflow`](../../src/pipeline/pipeline.controller.ts#L124) | للمراجعة |
-| `DELETE /workflows/:id` | [`WorkflowController.deleteWorkflow`](../../src/pipeline/pipeline.controller.ts#L132) | للمراجعة |
-| `POST /workflows/:id/access-users/:userId` | [`WorkflowController.addAccessUser`](../../src/pipeline/pipeline.controller.ts#L150) | للمراجعة |
-| `DELETE /workflows/:id/access-users/:userId` | [`WorkflowController.removeAccessUser`](../../src/pipeline/pipeline.controller.ts#L158) | للمراجعة |
-| `POST /workflows/:id/stages` | [`WorkflowController.addStage`](../../src/pipeline/pipeline.controller.ts#L168) | للمراجعة |
-| `PATCH /workflows/:id/stages/reorder` | [`WorkflowController.reorderStages`](../../src/pipeline/pipeline.controller.ts#L176) | للمراجعة |
-| `PATCH /workflows/stages/:stageId` | [`WorkflowController.updateStage`](../../src/pipeline/pipeline.controller.ts#L192) | للمراجعة |
+| `POST /workflows` | [`WorkflowController.createWorkflow`](../../src/pipeline/pipeline.controller.ts#L100) | [`PipelineRoutes.create`](../../src/ao/pipeline-routes.ts#L89) |
+| `PATCH /workflows/:id` | [`WorkflowController.updateWorkflow`](../../src/pipeline/pipeline.controller.ts#L108) | [`PipelineRoutes.update`](../../src/ao/pipeline-routes.ts#L94) |
+| `PATCH /workflows/:id/archive` | [`WorkflowController.archiveWorkflow`](../../src/pipeline/pipeline.controller.ts#L116) | [`PipelineRoutes.archive`](../../src/ao/pipeline-routes.ts#L105) |
+| `POST /workflows/:id/copy` | [`WorkflowController.copyWorkflow`](../../src/pipeline/pipeline.controller.ts#L124) | [`PipelineRoutes.copy`](../../src/ao/pipeline-routes.ts#L128) |
+| `DELETE /workflows/:id` | [`WorkflowController.deleteWorkflow`](../../src/pipeline/pipeline.controller.ts#L132) | [`PipelineRoutes.delete`](../../src/ao/pipeline-routes.ts#L168) |
+| `POST /workflows/:id/access-users/:userId` | [`WorkflowController.addAccessUser`](../../src/pipeline/pipeline.controller.ts#L150) | [`PipelineRoutes.grant`](../../src/ao/pipeline-routes.ts#L192) |
+| `DELETE /workflows/:id/access-users/:userId` | [`WorkflowController.removeAccessUser`](../../src/pipeline/pipeline.controller.ts#L158) | [`PipelineRoutes.revoke`](../../src/ao/pipeline-routes.ts#L206) |
+| `POST /workflows/:id/stages` | [`WorkflowController.addStage`](../../src/pipeline/pipeline.controller.ts#L168) | [`PipelineRoutes.add`](../../src/ao/pipeline-routes.ts#L220) |
+| `PATCH /workflows/:id/stages/reorder` | [`WorkflowController.reorderStages`](../../src/pipeline/pipeline.controller.ts#L176) | [`PipelineRoutes.order`](../../src/ao/pipeline-routes.ts#L225) |
+| `PATCH /workflows/stages/:stageId` | [`WorkflowController.updateStage`](../../src/pipeline/pipeline.controller.ts#L192) | [`PipelineRoutes.stage`](../../src/ao/pipeline-routes.ts#L242) |
 | `DELETE /workflows/stages/:stageId` | [`WorkflowController.deleteStage`](../../src/pipeline/pipeline.controller.ts#L200) | [`StageRoutes.remove`](../../src/ao/workflow.ts#L14) |
 | `POST /workflows/assign` | [`WorkflowController.assignCandidate`](../../src/pipeline/pipeline.controller.ts#L210) | [`R2WriteRoutes.workflow`](../../src/ao/write-routes.ts#L480) |
 | `POST /workflows/assign-bulk` | [`WorkflowController.assignCandidatesBulk`](../../src/pipeline/pipeline.controller.ts#L222) | للمراجعة |
