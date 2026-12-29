@@ -508,7 +508,7 @@ export function documentCommand(
     } else if (
       op !== 'update' ||
       where.id !== id ||
-      where.tenantId !== tenant ||
+      (where.tenantId !== tenant && !(where.tenantId === null && where.entityType && where.entityId)) ||
       where.deletedAt !== null ||
       Object.keys(data).some((k) =>
         ['id', 'tenantId', 'entityId', 'entityType', 'fileUrl', 'uploadedById', 'renewedFromId'].includes(k),

@@ -30,6 +30,12 @@ export async function documentWrites(c, http, ids, live, tokens) {
     assert.ok(!JSON.stringify(result).includes('private.pdf'));
     return result;
   };
+  await c.query(
+    `INSERT INTO permissions(id,name,module,action) VALUES('documents:delete','documents:delete','documents','delete') ON CONFLICT(name) DO NOTHING`,
+  );
+  await c.query(
+    `INSERT INTO role_permissions("roleId","permissionId") SELECT 'System Admin',id FROM permissions WHERE name='documents:delete'`,
+  );
   try {
     await c.query(
       `INSERT INTO document_types(id,name,category,"updatedAt") VALUES ($1,'Doc example','test',now())`,
@@ -58,6 +64,12 @@ export async function documentWrites(c, http, ids, live, tokens) {
     await http('alice', 'POST', p + '/archive', 200, {});
     await http('alice', 'POST', p + '/unarchive', 200, {});
     await http('other', 'POST', path + '/bulk-download', 404, { ids: [originalDoc.id] });
+    await c.query('UPDATE documents SET "tenantId"=NULL WHERE id=$1', [originalDoc.id]);
+    await c.query('UPDATE document_types SET "isActive"=false WHERE id=$1', [type]);
+    await post('alice', '/upload', 404, data);
+    await http('other', 'PATCH', p, 404, { name: 'Foreign' });
+    const retained = await http('alice', 'PATCH', p, 200, { name: 'Archived type', documentTypeId: type });
+    assert.equal(retained.tenantId, null);
     const zip = await fetch(live.origin + '/api/v1/documents/bulk-download', {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + tokens.alice, 'Content-Type': 'application/json' },
@@ -70,6 +82,7 @@ export async function documentWrites(c, http, ids, live, tokens) {
         .toString(),
       'PK',
     );
+    await c.query('UPDATE document_types SET "isActive"=true WHERE id=$1', [type]);
     const renew = '/' + originalDoc.id + '/renew';
     await post('other', renew, 404, {});
     const fresh = await post('alice', renew, 201, { expiryDate: '2030-01-01' });
@@ -86,7 +99,9 @@ export async function documentWrites(c, http, ids, live, tokens) {
       [attendance, ids.A],
     );
     const proof = await post('alice', '/upload', 201, {
-      ...data, entityType: 'ATTENDANCE', entityId: attendance,
+      ...data,
+      entityType: 'ATTENDANCE',
+      entityId: attendance,
     });
     assert.equal(proof.entityId, attendance);
     await http('admin', 'DELETE', path + '/' + proof.id, 200);
@@ -100,6 +115,9 @@ export async function documentWrites(c, http, ids, live, tokens) {
     return { documentRoutes: 10 };
   } finally {
     storage.uploadFile = original;
+    await c.query(
+      `DELETE FROM role_permissions WHERE "roleId"='System Admin' AND "permissionId"=(SELECT id FROM permissions WHERE name='documents:delete')`,
+    );
     storage.readStoredFile = read;
     await c.query("DELETE FROM platform_admins WHERE id='platform-doc'");
   }

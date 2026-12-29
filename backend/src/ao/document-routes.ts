@@ -1,3 +1,4 @@
+import { syncDocument } from './document-sync';
 import {
   Controller,
   Post,
@@ -163,6 +164,7 @@ export class DocumentRoutes {
       renewedFromId: original?.id ?? null,
     };
     const result = await documentCommand(tx, tenantId, id, 'document', 'create', { data });
+    await syncDocument(tx, u, result, type, data);
     if (original) {
       const at = original.archivedAt ?? new Date();
       await updateDoc(tx, u, original, {
@@ -246,11 +248,15 @@ export class DocumentRoutes {
   edit(@CurrentUser() u: Actor, @Param('id') id: string, @Body() d: UpdateDocumentMetadataDto) {
     return this.run(u, 'update', id, async (tx, doc) => {
       if (d.documentTypeId === null) throw new BadRequestException();
-      const type = d.documentTypeId ? await docType(tx, u, d.documentTypeId, 'update') : doc.documentType;
+      const type =
+        d.documentTypeId && d.documentTypeId !== doc.documentTypeId
+          ? await docType(tx, u, d.documentTypeId, 'update')
+          : doc.documentType;
       const data = metadata(type, d, doc);
       if (d.documentTypeId) data.documentTypeId = d.documentTypeId;
       if (!Object.keys(data).length) throw new BadRequestException();
       const row = await updateDoc(tx, u, doc, data);
+      await syncDocument(tx, u, row, type, data);
       await recordDoc(tx, u, id, 'UPDATE_DOCUMENT', { fields: Object.keys(data) });
       return row;
     });

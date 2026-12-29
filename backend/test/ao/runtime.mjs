@@ -67,7 +67,7 @@ async function fixture(c, config) {
     'employees:update',
     'applicants:read',
     'applicants:update',
-    'documents:delete', 'documents:revert-verification',
+    'documents:revert-verification',
     'documents:create',
     'documents:read',
     'attendance:create',
