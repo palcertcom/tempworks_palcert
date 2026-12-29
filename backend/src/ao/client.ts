@@ -9,6 +9,10 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 // Only the command implementation, inside its locked transaction, may use
 // the corresponding UPDATE. The general AO allowlist stays unchanged.
 type NamedWrite =
+  | 'end-employee-assignment'
+  | 'employee-decision'
+  | 'revise-decision'
+  | 'decision'
   | 'change-requirement'
   | 'new-requirement'
   | 'change-assignee'
@@ -60,6 +64,10 @@ class AuthorizedCommands extends Set<string> {
     const permit = ticket.getStore();
     if (!permit) return super.has(command);
     const expected: Record<NamedWrite, string> = {
+      'end-employee-assignment': 'DELETE FROM employee_workflow_assignments',
+      'employee-decision': 'INSERT INTO employee_stage_approvals',
+      'revise-decision': 'UPDATE candidate_stage_approvals',
+      'decision': 'INSERT INTO candidate_stage_approvals',
       'change-requirement': 'DELETE FROM workflow_stage_required_docs',
       'new-requirement': 'INSERT INTO workflow_stage_required_docs',
       'change-assignee': 'DELETE FROM workflow_stage_users',

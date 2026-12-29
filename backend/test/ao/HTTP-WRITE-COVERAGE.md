@@ -28,7 +28,7 @@
 | `logs` | 2 | 0 | 2 |
 | `notifications/admin` | 8 | 0 | 8 |
 | `notifications` | 10 | 10 | 0 |
-| `workflows` | 25 | 12 | 13 |
+| `workflows` | 25 | 23 | 2 |
 | `profile-notes` | 9 | 9 | 0 |
 | `recycle-bin` | 3 | 0 | 3 |
 | `reports` | 9 | 9 | 0 |
@@ -40,7 +40,7 @@
 | `users` | 15 | 3 | 12 |
 | `vehicles` | 19 | 19 | 0 |
 | `workflow` | 6 | 6 | 0 |
-| **المجموع** | **267** | **169** | **98** |
+| **المجموع** | **267** | **180** | **87** |
 
 ## التفاصيل
 
@@ -201,19 +201,19 @@
 | `PATCH /workflows/stages/:stageId` | [`WorkflowController.updateStage`](../../src/pipeline/pipeline.controller.ts#L192) | [`PipelineRoutes.stage`](../../src/ao/pipeline-routes.ts#L242) |
 | `DELETE /workflows/stages/:stageId` | [`WorkflowController.deleteStage`](../../src/pipeline/pipeline.controller.ts#L200) | [`StageRoutes.remove`](../../src/ao/workflow.ts#L14) |
 | `POST /workflows/assign` | [`WorkflowController.assignCandidate`](../../src/pipeline/pipeline.controller.ts#L210) | [`R2WriteRoutes.workflow`](../../src/ao/write-routes.ts#L480) |
-| `POST /workflows/assign-bulk` | [`WorkflowController.assignCandidatesBulk`](../../src/pipeline/pipeline.controller.ts#L222) | للمراجعة |
-| `DELETE /workflows/candidate/:candidateId/assignments/:assignmentId` | [`WorkflowController.removeCandidateAssignment`](../../src/pipeline/pipeline.controller.ts#L254) | للمراجعة |
+| `POST /workflows/assign-bulk` | [`WorkflowController.assignCandidatesBulk`](../../src/pipeline/pipeline.controller.ts#L222) | [`MoveRoutes.bulk`](../../src/ao/move-routes.ts#L43) |
+| `DELETE /workflows/candidate/:candidateId/assignments/:assignmentId` | [`WorkflowController.removeCandidateAssignment`](../../src/pipeline/pipeline.controller.ts#L254) | [`MoveRoutes.withdraw`](../../src/ao/move-routes.ts#L88) |
 | `POST /workflows/assign-employee` | [`WorkflowController.assignEmployee`](../../src/pipeline/pipeline.controller.ts#L264) | للمراجعة |
 | `PATCH /workflows/employee/:employeeId/current-stage` | [`WorkflowController.setEmployeeCurrentStage`](../../src/pipeline/pipeline.controller.ts#L280) | للمراجعة |
-| `POST /workflows/employee/:employeeId/stages/:stageId/approve` | [`WorkflowController.approveEmployeeStage`](../../src/pipeline/pipeline.controller.ts#L289) | للمراجعة |
-| `DELETE /workflows/employee/:employeeId/assignments/:workflowId` | [`WorkflowController.removeEmployeeWorkflow`](../../src/pipeline/pipeline.controller.ts#L298) | للمراجعة |
-| `POST /workflows/assignments/:assignmentId/advance` | [`WorkflowController.advanceToStage`](../../src/pipeline/pipeline.controller.ts#L308) | للمراجعة |
-| `PATCH /workflows/progress/:progressId` | [`WorkflowController.updateProgress`](../../src/pipeline/pipeline.controller.ts#L316) | للمراجعة |
-| `POST /workflows/progress/:progressId/complete` | [`WorkflowController.completeStage`](../../src/pipeline/pipeline.controller.ts#L324) | للمراجعة |
-| `POST /workflows/progress/:progressId/notes` | [`WorkflowController.addNote`](../../src/pipeline/pipeline.controller.ts#L334) | للمراجعة |
-| `DELETE /workflows/notes/:noteId` | [`WorkflowController.deleteNote`](../../src/pipeline/pipeline.controller.ts#L342) | للمراجعة |
-| `PATCH /workflows/progress/:progressId/flag` | [`WorkflowController.toggleFlag`](../../src/pipeline/pipeline.controller.ts#L352) | للمراجعة |
-| `POST /workflows/progress/:progressId/approve` | [`WorkflowController.submitApproval`](../../src/pipeline/pipeline.controller.ts#L370) | للمراجعة |
+| `POST /workflows/employee/:employeeId/stages/:stageId/approve` | [`WorkflowController.approveEmployeeStage`](../../src/pipeline/pipeline.controller.ts#L289) | [`MoveRoutes.sign`](../../src/ao/move-routes.ts#L242) |
+| `DELETE /workflows/employee/:employeeId/assignments/:workflowId` | [`WorkflowController.removeEmployeeWorkflow`](../../src/pipeline/pipeline.controller.ts#L298) | [`MoveRoutes.detach`](../../src/ao/move-routes.ts#L271) |
+| `POST /workflows/assignments/:assignmentId/advance` | [`WorkflowController.advanceToStage`](../../src/pipeline/pipeline.controller.ts#L308) | [`MoveRoutes.advance`](../../src/ao/move-routes.ts#L104) |
+| `PATCH /workflows/progress/:progressId` | [`WorkflowController.updateProgress`](../../src/pipeline/pipeline.controller.ts#L316) | [`MoveRoutes.update`](../../src/ao/move-routes.ts#L112) |
+| `POST /workflows/progress/:progressId/complete` | [`WorkflowController.completeStage`](../../src/pipeline/pipeline.controller.ts#L324) | [`MoveRoutes.complete`](../../src/ao/move-routes.ts#L121) |
+| `POST /workflows/progress/:progressId/notes` | [`WorkflowController.addNote`](../../src/pipeline/pipeline.controller.ts#L334) | [`MoveRoutes.note`](../../src/ao/move-routes.ts#L182) |
+| `DELETE /workflows/notes/:noteId` | [`WorkflowController.deleteNote`](../../src/pipeline/pipeline.controller.ts#L342) | [`MoveRoutes.deleteNote`](../../src/ao/move-routes.ts#L209) |
+| `PATCH /workflows/progress/:progressId/flag` | [`WorkflowController.toggleFlag`](../../src/pipeline/pipeline.controller.ts#L352) | [`MoveRoutes.flag`](../../src/ao/move-routes.ts#L136) |
+| `POST /workflows/progress/:progressId/approve` | [`WorkflowController.submitApproval`](../../src/pipeline/pipeline.controller.ts#L370) | [`MoveRoutes.approve`](../../src/ao/move-routes.ts#L147) |
 | `PATCH /profile-notes/reminders/:id` | [`NoteRemindersController.update`](../../src/profile-notes/note-reminders.controller.ts#L35) | [`CalendarRoutes.editReminder`](../../src/ao/calendar-routes.ts#L197) |
 | `POST /profile-notes/reminders/:id/complete` | [`NoteRemindersController.complete`](../../src/profile-notes/note-reminders.controller.ts#L41) | [`CalendarRoutes.completeReminder`](../../src/ao/calendar-routes.ts#L201) |
 | `POST /profile-notes/reminders/:id/cancel` | [`NoteRemindersController.cancel`](../../src/profile-notes/note-reminders.controller.ts#L47) | [`CalendarRoutes.cancelReminder`](../../src/ao/calendar-routes.ts#L205) |

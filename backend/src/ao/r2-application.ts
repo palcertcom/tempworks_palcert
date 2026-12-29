@@ -1,3 +1,4 @@
+import { MoveRoutes } from './move-routes';
 import { PipelineRoutes } from './pipeline-routes';
 import { AgencyRoutes } from './agency-routes';
 import { PermitRoutes } from './permit-routes';
@@ -83,7 +84,7 @@ export async function prepareR2(
   const root: DynamicModule = {
     module: IsolatedR2,
     imports: [AppModule],
-    controllers: [...def.controllers, R2WriteRoutes, InboxRoutes, CalendarRoutes, CompanyRoutes, OperationsRoutes, SettingsRoutes, RequirementRoutes, FleetRoutes, ReportRoutes, HistoryRoutes, ContractRoutes, DocumentRoutes, MoneyRoutes, StaffRoutes, PermitRoutes, AgencyRoutes, PipelineRoutes],
+    controllers: [...def.controllers, R2WriteRoutes, InboxRoutes, CalendarRoutes, CompanyRoutes, OperationsRoutes, SettingsRoutes, RequirementRoutes, FleetRoutes, ReportRoutes, HistoryRoutes, ContractRoutes, DocumentRoutes, MoneyRoutes, StaffRoutes, PermitRoutes, AgencyRoutes, PipelineRoutes, MoveRoutes],
     exports: [AO_LAB_READER],
     providers: [
       { provide: AO_LAB_READER, useValue: reader },
@@ -128,7 +129,7 @@ export async function prepareR2(
     app.useGlobalFilters(new I18nExceptionFilter());
     app.useGlobalInterceptors(new ConfidentialLocatorInterceptor());
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
-    const qualified = new Set([...def.controllers, R2WriteRoutes, InboxRoutes, CalendarRoutes, CompanyRoutes, OperationsRoutes, SettingsRoutes, RequirementRoutes, FleetRoutes, ReportRoutes, HistoryRoutes, ContractRoutes, DocumentRoutes, MoneyRoutes, StaffRoutes, PermitRoutes, AgencyRoutes, PipelineRoutes]);
+    const qualified = new Set([...def.controllers, R2WriteRoutes, InboxRoutes, CalendarRoutes, CompanyRoutes, OperationsRoutes, SettingsRoutes, RequirementRoutes, FleetRoutes, ReportRoutes, HistoryRoutes, ContractRoutes, DocumentRoutes, MoneyRoutes, StaffRoutes, PermitRoutes, AgencyRoutes, PipelineRoutes, MoveRoutes]);
     app.useGlobalGuards({
       canActivate(context) {
         const req = context.switchToHttp().getRequest<Request>();
@@ -151,6 +152,9 @@ export async function prepareR2(
         // Preflight continues only to the CORS policy. The controller guard
         // still denies unqualified operations independently of this check.
         !['GET', 'HEAD', 'OPTIONS'].includes(req.method) &&
+        !(req.method==='POST' && /^\/api\/v1\/workflows\/(?:assign-bulk|employee\/[^/]+\/stages\/[^/]+\/approve|assignments\/[^/]+\/advance|progress\/[^/]+\/(?:complete|notes|approve))$/.test(req.path)) &&
+        !(req.method==='PATCH' && /^\/api\/v1\/workflows\/progress\/[^/]+(?:\/flag)?$/.test(req.path)) &&
+        !(req.method==='DELETE' && /^\/api\/v1\/workflows\/(?:(?:candidate|employee)\/[^/]+\/assignments\/[^/]+|notes\/[^/]+)$/.test(req.path)) &&
         !(req.method==='POST' && /^\/api\/v1\/workflows(?:\/[^/]+\/(?:copy|access-users\/[^/]+|stages))?$/.test(req.path)) &&
         !(req.method==='PATCH' && /^\/api\/v1\/workflows\/(?:[^/]+(?:\/archive|\/stages\/reorder)?|stages\/[^/]+)$/.test(req.path)) &&
         !(req.method==='DELETE' && /^\/api\/v1\/workflows\/[^/]+(?:\/access-users\/[^/]+)?$/.test(req.path)) &&
