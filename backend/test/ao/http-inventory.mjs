@@ -53,7 +53,7 @@ function scan(path, out) {
 }
 for (const f of readdirSync('src', { recursive: true }).sort())
   if (f.endsWith('.controller.ts') && !f.startsWith('ao/')) scan('src/' + f, conventional);
-for (const f of ['application', 'attendance', 'workflow', 'write-routes', 'inbox-routes', 'calendar-routes', 'company-routes'])
+for (const f of ['application', 'attendance', 'workflow', 'write-routes', 'inbox-routes', 'calendar-routes', 'operations-routes', 'company-routes'])
   scan('src/ao/' + f + '.ts', qualified);
 const map = new Map(qualified.map((item) => [item.key, item]));
 assert.equal(map.size, qualified.length);

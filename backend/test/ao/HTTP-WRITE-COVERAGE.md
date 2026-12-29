@@ -16,14 +16,14 @@
 | `auth` | 15 | 6 | 9 |
 | `backup` | 8 | 0 | 8 |
 | `company-profiles` | 3 | 3 | 0 |
-| `compliance` | 1 | 0 | 1 |
+| `compliance` | 1 | 1 | 0 |
 | `contracts/settings` | 2 | 0 | 2 |
 | `employees/:employeeId/contracts` | 6 | 0 | 6 |
-| `document-procurements` | 1 | 0 | 1 |
+| `document-procurements` | 1 | 1 | 0 |
 | `documents` | 13 | 3 | 10 |
 | `employees/:employeeId/work-history` | 5 | 0 | 5 |
 | `employees` | 9 | 3 | 6 |
-| `finance` | 10 | 0 | 10 |
+| `finance` | 10 | 2 | 8 |
 | `job-ads` | 3 | 0 | 3 |
 | `logs` | 2 | 0 | 2 |
 | `notifications/admin` | 8 | 0 | 8 |
@@ -40,7 +40,7 @@
 | `users` | 15 | 3 | 12 |
 | `vehicles` | 19 | 0 | 19 |
 | `workflow` | 6 | 0 | 6 |
-| **المجموع** | **267** | **52** | **215** |
+| **المجموع** | **267** | **56** | **211** |
 
 ## التفاصيل
 
@@ -116,10 +116,10 @@
 | `POST /backup/:id/verify` | [`BackupController.verify`](../../src/backup/backup.controller.ts#L155) | للمراجعة |
 | `POST /backup/:id/restore` | [`BackupController.restore`](../../src/backup/backup.controller.ts#L192) | للمراجعة |
 | `DELETE /backup/:id` | [`BackupController.deleteBackup`](../../src/backup/backup.controller.ts#L205) | للمراجعة |
-| `POST /company-profiles` | [`CompanyProfilesController.create`](../../src/company-profiles/company-profiles.controller.ts#L46) | [`CompanyRoutes.create`](../../src/ao/company-routes.ts#L34) |
-| `PATCH /company-profiles/:id` | [`CompanyProfilesController.update`](../../src/company-profiles/company-profiles.controller.ts#L53) | [`CompanyRoutes.update`](../../src/ao/company-routes.ts#L39) |
-| `DELETE /company-profiles/:id` | [`CompanyProfilesController.remove`](../../src/company-profiles/company-profiles.controller.ts#L60) | [`CompanyRoutes.remove`](../../src/ao/company-routes.ts#L44) |
-| `PATCH /compliance/alerts/:id` | [`ComplianceController.updateAlert`](../../src/compliance/compliance.controller.ts#L74) | للمراجعة |
+| `POST /company-profiles` | [`CompanyProfilesController.create`](../../src/company-profiles/company-profiles.controller.ts#L46) | [`CompanyRoutes.create`](../../src/ao/company-routes.ts#L61) |
+| `PATCH /company-profiles/:id` | [`CompanyProfilesController.update`](../../src/company-profiles/company-profiles.controller.ts#L53) | [`CompanyRoutes.update`](../../src/ao/company-routes.ts#L66) |
+| `DELETE /company-profiles/:id` | [`CompanyProfilesController.remove`](../../src/company-profiles/company-profiles.controller.ts#L60) | [`CompanyRoutes.remove`](../../src/ao/company-routes.ts#L71) |
+| `PATCH /compliance/alerts/:id` | [`ComplianceController.updateAlert`](../../src/compliance/compliance.controller.ts#L74) | [`OperationsRoutes.updateAlert`](../../src/ao/operations-routes.ts#L88) |
 | `PUT /contracts/settings/document-types` | [`ContractsAdminController.setDocumentTypes`](../../src/contracts/contracts-admin.controller.ts#L29) | للمراجعة |
 | `POST /contracts/settings/run-status-sweep` | [`ContractsAdminController.runStatusSweep`](../../src/contracts/contracts-admin.controller.ts#L47) | للمراجعة |
 | `POST /employees/:employeeId/contracts` | [`ContractsController.create`](../../src/contracts/contracts.controller.ts#L35) | للمراجعة |
@@ -128,7 +128,7 @@
 | `PATCH /employees/:employeeId/contracts/:contractId/with-document` | [`ContractsController.updateWithDocument`](../../src/contracts/contracts.controller.ts#L72) | للمراجعة |
 | `POST /employees/:employeeId/contracts/:contractId/end` | [`ContractsController.endContract`](../../src/contracts/contracts.controller.ts#L92) | للمراجعة |
 | `DELETE /employees/:employeeId/contracts/:contractId` | [`ContractsController.remove`](../../src/contracts/contracts.controller.ts#L109) | للمراجعة |
-| `PUT /document-procurements` | [`DocumentProcurementController.set`](../../src/document-procurement/document-procurement.controller.ts#L37) | للمراجعة |
+| `PUT /document-procurements` | [`DocumentProcurementController.set`](../../src/document-procurement/document-procurement.controller.ts#L37) | [`OperationsRoutes.track`](../../src/ao/operations-routes.ts#L62) |
 | `POST /documents/bulk-download` | [`DocumentsController.bulkDownload`](../../src/documents/documents.controller.ts#L164) | للمراجعة |
 | `POST /documents/public/upload` | [`DocumentsController.publicUpload`](../../src/documents/documents.controller.ts#L202) | [`R2WriteRoutes.upload`](../../src/ao/write-routes.ts#L468) |
 | `POST /documents/upload` | [`DocumentsController.upload`](../../src/documents/documents.controller.ts#L241) | للمراجعة |
@@ -156,8 +156,8 @@
 | `PATCH /employees/:id/status` | [`EmployeesController.updateStatus`](../../src/employees/employees.controller.ts#L277) | للمراجعة |
 | `PATCH /employees/:id/profile-lock` | [`EmployeesController.setProfileLock`](../../src/employees/employees.controller.ts#L287) | [`R2WriteRoutes.profile`](../../src/ao/write-routes.ts#L512) |
 | `DELETE /employees/:id` | [`EmployeesController.remove`](../../src/employees/employees.controller.ts#L304) | للمراجعة |
-| `POST /finance/bulk/preview` | [`FinanceController.bulkPreview`](../../src/finance/finance.controller.ts#L136) | للمراجعة |
-| `POST /finance/bulk` | [`FinanceController.bulkConfirm`](../../src/finance/finance.controller.ts#L144) | للمراجعة |
+| `POST /finance/bulk/preview` | [`FinanceController.bulkPreview`](../../src/finance/finance.controller.ts#L136) | [`OperationsRoutes.preview`](../../src/ao/operations-routes.ts#L32) |
+| `POST /finance/bulk` | [`FinanceController.bulkConfirm`](../../src/finance/finance.controller.ts#L144) | [`OperationsRoutes.confirm`](../../src/ao/operations-routes.ts#L45) |
 | `POST /finance` | [`FinanceController.create`](../../src/finance/finance.controller.ts#L182) | للمراجعة |
 | `PATCH /finance/:id` | [`FinanceController.update`](../../src/finance/finance.controller.ts#L196) | للمراجعة |
 | `PATCH /finance/:id/status` | [`FinanceController.updateStatus`](../../src/finance/finance.controller.ts#L211) | للمراجعة |

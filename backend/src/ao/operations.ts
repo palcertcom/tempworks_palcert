@@ -30,7 +30,7 @@ import {
 import { checkTransition } from './scheduling';
 import { enqueue } from './agenda';
 
-export async function procurement(tx: Tx, u: Actor, d: Fields) {
+export async function procurement(tx: Tx, u: Actor, d: Fields, details?: { note: string | null }) {
   exact(d, 'ownerType ownerId type status deadline');
   const type = str(d.type),
     id = str(d.ownerId),
@@ -45,6 +45,7 @@ export async function procurement(tx: Tx, u: Actor, d: Fields) {
   >`SELECT id,status,"tenantId" FROM document_procurements WHERE "ownerType"=${kind}::"EntityType" AND "ownerId"=${id} AND "documentTypeId"=${type} FOR UPDATE`;
   if (row && row.tenantId !== u.tenantId) throw new NotFoundException();
   checkTransition(row?.status, next);
+  await parent(tx,u,row ? 'document_procurements.updatedById' : 'document_procurements.createdById',u.id);
   const key = row?.id ?? randomUUID();
   if (!row)
     await tx.$executeRaw`INSERT INTO document_procurements(id,"ownerType","ownerId","documentTypeId","tenantId",status,"createdById","updatedAt")
@@ -55,6 +56,10 @@ export async function procurement(tx: Tx, u: Actor, d: Fields) {
     await tx.$executeRaw`UPDATE ao_agenda SET active=false WHERE tenant=${u.tenantId} AND kind='PROCUREMENT' AND subject=${key} AND active`;
     if (d.deadline && !['RECEIVED', 'CANCELLED'].includes(next))
       await enqueue(tx, u, 'PROCUREMENT', key, dateOf(d.deadline));
+  }
+  if (details) {
+    const changed=await tx.$executeRaw`UPDATE document_procurements SET note=${details.note} WHERE id=${key} AND "tenantId"=${u.tenantId}`;
+    if(changed!==1) throw new ConflictException();
   }
   await audit(tx, u, 'PROCUREMENT_' + next, key);
   return { id: key, status: next };

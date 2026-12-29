@@ -1,3 +1,4 @@
+import { OperationsRoutes } from './operations-routes';
 import { CompanyRoutes } from './company-routes';
 import { CalendarRoutes } from './calendar-routes';
 import { InboxRoutes } from './inbox-routes';
@@ -70,7 +71,7 @@ export async function prepareR2(
   const root: DynamicModule = {
     module: IsolatedR2,
     imports: [AppModule],
-    controllers: [...def.controllers, R2WriteRoutes, InboxRoutes, CalendarRoutes, CompanyRoutes],
+    controllers: [...def.controllers, R2WriteRoutes, InboxRoutes, CalendarRoutes, CompanyRoutes, OperationsRoutes],
     exports: [AO_LAB_READER],
     providers: [
       { provide: AO_LAB_READER, useValue: reader },
@@ -115,7 +116,7 @@ export async function prepareR2(
     app.useGlobalFilters(new I18nExceptionFilter());
     app.useGlobalInterceptors(new ConfidentialLocatorInterceptor());
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
-    const qualified = new Set([...def.controllers, R2WriteRoutes, InboxRoutes, CalendarRoutes, CompanyRoutes]);
+    const qualified = new Set([...def.controllers, R2WriteRoutes, InboxRoutes, CalendarRoutes, CompanyRoutes, OperationsRoutes]);
     app.useGlobalGuards({
       canActivate(context) {
         const req = context.switchToHttp().getRequest<Request>();
@@ -138,6 +139,9 @@ export async function prepareR2(
         // Preflight continues only to the CORS policy. The controller guard
         // still denies unqualified operations independently of this check.
         !['GET', 'HEAD', 'OPTIONS'].includes(req.method) &&
+        !(req.method === 'POST' && ['/api/v1/finance/bulk', '/api/v1/finance/bulk/preview'].includes(req.path)) &&
+        !(req.method === 'PUT' && req.path === '/api/v1/document-procurements') &&
+        !(req.method === 'PATCH' && /^\/api\/v1\/compliance\/alerts\/[\w-]+$/.test(req.path)) &&
         !(req.method === 'POST' && req.path === '/api/v1/company-profiles') &&
         !(['PATCH', 'DELETE'].includes(req.method) && /^\/api\/v1\/company-profiles\/[\w-]+$/.test(req.path)) &&
         !(
