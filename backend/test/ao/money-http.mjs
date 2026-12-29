@@ -64,6 +64,9 @@ export async function moneyWrites(c, http, ids, live, tokens) {
     const second = await http('admin', 'POST', ded, 201, { ...d, amount: 100 });
     assert.equal(second.status, 'DEDUCTED');
     assert.equal(second.deductions.length, 2);
+    await c.query('UPDATE financial_record_deductions SET "tenantId"=NULL WHERE id=$1', [
+      first.deductions[0].id,
+    ]);
     const undo = path + '/deductions/' + first.deductions[0].id;
     await http('alice', 'DELETE', undo, 403);
     const back = await http('admin', 'DELETE', undo, 200);

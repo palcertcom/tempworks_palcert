@@ -508,7 +508,7 @@ export function documentCommand(
     } else if (
       op !== 'update' ||
       where.id !== id ||
-      where.tenantId !== tenant ||
+      (where.tenantId !== tenant && !(where.tenantId === null && where.entityType && where.entityId)) ||
       where.deletedAt !== null ||
       Object.keys(data).some((k) =>
         ['id', 'tenantId', 'entityId', 'entityType', 'fileUrl', 'uploadedById', 'renewedFromId'].includes(k),
@@ -546,7 +546,8 @@ export function moneyCommand(
   if (!rawScope.getStore() || !record || !u.tenantId) reject();
   const key = op === 'create' ? args.data : args.where;
   if (
-    key.tenantId !== u.tenantId ||
+    (key.tenantId !== u.tenantId &&
+      !(op === 'delete' && model === 'financialRecordDeduction' && key.tenantId === null)) ||
     !key.id ||
     (model === 'financialRecord' ? key.id !== record : key.financialRecordId !== record)
   )

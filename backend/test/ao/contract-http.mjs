@@ -56,6 +56,13 @@ export async function contractWrites(c, http, ids, live, tokens) {
     assert.equal(uploads.length, 0);
     const signed = await send('alice', 'POST', base + '/with-document', 201, data);
     const route = base + '/' + signed.id;
+    await http('alice', 'PATCH', '/documents/' + signed.documentId, 200, { expiryDate: '2042-03-01' });
+    const dates = await c.query(
+      'SELECT c."endDate",e."contractEndDate" FROM employment_contracts c JOIN employees e ON e.id=c."employeeId" WHERE c.id=$1',
+      [signed.id],
+    );
+    for (const date of Object.values(dates.rows[0]))
+      assert.equal(new Date(date).toISOString().slice(0, 10), '2042-03-01');
     const edited = await send('alice', 'PATCH', route + '/with-document', 200, { notes: 'replacement' });
     assert.ok(edited.documentId && signed.documentId !== edited.documentId);
     const end = { endDate: '2041-03-01' };
@@ -73,7 +80,9 @@ export async function contractWrites(c, http, ids, live, tokens) {
     return { contractRoutes: 8 };
   } finally {
     storage.uploadFile = original;
-    await c.query("DELETE FROM system_settings WHERE key='contracts.documentTypeIds' AND \"updatedById\"='admin'");
+    await c.query(
+      "DELETE FROM system_settings WHERE key='contracts.documentTypeIds' AND \"updatedById\"='admin'",
+    );
     await c.query("DELETE FROM platform_admins WHERE id='platform-ct'");
   }
 }

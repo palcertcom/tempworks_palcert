@@ -217,7 +217,9 @@ export class MoneyRoutes {
       const data = await fields(
         tx,
         u,
-        Object.fromEntries(Object.entries(dto).filter(([k]) => Object.prototype.hasOwnProperty.call(req.body, k))),
+        Object.fromEntries(
+          Object.entries(dto).filter(([k]) => Object.prototype.hasOwnProperty.call(req.body, k)),
+        ),
       );
       await months(tx, u, r, [data.transactionDate, ...r.children.map((x) => x.deductionDate)]);
       if (data.companyDisbursedAmount !== undefined) {
@@ -332,7 +334,7 @@ export class MoneyRoutes {
     return this.run(u, 'status', async (tx) => {
       const { financialRecordId: id } = requireOne(
         await tx.financialRecordDeduction.findMany({
-          where: { id: deductionId, tenantId: u.tenantId },
+          where: { id: deductionId, OR: [{ tenantId: u.tenantId }, { tenantId: null }] },
           select: { financialRecordId: true },
         }),
       );
@@ -343,7 +345,7 @@ export class MoneyRoutes {
       const remaining = r.children.filter((x) => x.id !== deductionId),
         total = sum(remaining);
       await moneyCommand(tx, u, id, 'financialRecordDeduction', 'delete', {
-        where: { id: deductionId, financialRecordId: id, tenantId: u.tenantId },
+        where: { id: deductionId, financialRecordId: id, tenantId: old.tenantId },
       });
       const latest = remaining[0];
       return write(
@@ -383,14 +385,12 @@ export class MoneyRoutes {
       await months(tx, u, r);
       const name = decodeUploadFilename(file.originalname),
         attachmentId = randomUUID();
-      const obj = await this.modules
-        .get(StorageService, { strict: false })
-        .uploadFile(file.buffer, {
-          originalName: name,
-          keyPrefix: 'finance/' + id + '/attachments',
-          contentType: file.mimetype,
-          inline: false,
-        });
+      const obj = await this.modules.get(StorageService, { strict: false }).uploadFile(file.buffer, {
+        originalName: name,
+        keyPrefix: 'finance/' + id + '/attachments',
+        contentType: file.mimetype,
+        inline: false,
+      });
       const row = await moneyCommand(tx, u, id, 'financialRecordAttachment', 'create', {
         data: {
           id: attachmentId,

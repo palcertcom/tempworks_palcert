@@ -15,11 +15,11 @@ import { documentCommand } from './fence';
 import { namedWrite } from './client';
 import { day } from './contract-dates';
 
-export async function docType(tx: Tx, u: Actor, id: string, action: DocumentAction) {
+export async function docType(tx: Tx, u: Actor, id: string, action: DocumentAction, historical = false) {
   const t = requireOne(
     await tx.$queryRaw<
       any[]
-    >`SELECT id,name,code FROM document_types WHERE id=${id} AND "deletedAt" IS NULL AND "isActive" FOR SHARE`,
+    >`SELECT id,name,code FROM document_types WHERE id=${id} AND "deletedAt" IS NULL AND ("isActive" OR ${historical}) FOR SHARE`,
   );
   const [rule] = await tx.$queryRaw<
     any[]
@@ -42,7 +42,12 @@ export async function authorize(tx: Tx, u: Actor, doc: any, action: DocumentActi
     caller = documentPrincipal(u);
   await policy.assertCapability(caller, action, doc.entityType);
   const who = await policy.assertCanAttach(caller, doc.entityType, doc.entityId, tx, true);
-  if (!who.exists || who.conflict || who.tenantId !== u.tenantId || doc.tenantId !== u.tenantId)
+  if (
+    !who.exists ||
+    who.conflict ||
+    who.tenantId !== u.tenantId ||
+    (doc.tenantId !== null && doc.tenantId !== u.tenantId)
+  )
     throw new NotFoundException();
   if (['EMPLOYEE', 'APPLICANT'].includes(doc.entityType)) {
     const row = await owner(tx, doc.entityType, doc.entityId, u.tenantId);
@@ -69,13 +74,13 @@ export async function authorize(tx: Tx, u: Actor, doc: any, action: DocumentActi
       >`SELECT x.id FROM users x JOIN agencies a ON x."agencyId"=a.id WHERE x.id=${doc.entityId} AND x."deletedAt" IS NULL AND a."tenantId"=${u.tenantId} AND a."deletedAt" IS NULL FOR SHARE OF x,a`,
     );
   } else throw new NotFoundException();
-  return docType(tx, u, doc.documentTypeId, action);
+  return docType(tx, u, doc.documentTypeId, action, action !== 'upload' && action !== 'renew');
 }
 export async function lockDocument(tx: Tx, u: Actor, id: string, action: DocumentAction) {
   const d = requireOne(
     await tx.$queryRaw<
       any[]
-    >`SELECT * FROM documents WHERE id=${id} AND "tenantId"=${u.tenantId} AND "deletedAt" IS NULL FOR UPDATE`,
+    >`SELECT * FROM documents WHERE id=${id} AND ("tenantId"=${u.tenantId} OR "tenantId" IS NULL) AND "deletedAt" IS NULL FOR UPDATE`,
   );
   const type = await authorize(tx, u, d, action);
   return { ...d, documentType: type };
@@ -95,7 +100,13 @@ export function metadata(t: any, d: any, base: any = {}) {
 }
 export async function updateDoc(tx: Tx, u: Actor, d: any, data: object) {
   const row = await documentCommand(tx, u.tenantId, d.id, 'document', 'update', {
-    where: { id: d.id, tenantId: u.tenantId, deletedAt: null },
+    where: {
+      id: d.id,
+      tenantId: d.tenantId,
+      deletedAt: null,
+      entityType: d.entityType,
+      entityId: d.entityId,
+    },
     data,
   });
   delete row.fileUrl;
