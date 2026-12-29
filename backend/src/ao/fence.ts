@@ -56,6 +56,8 @@ export function calendarCommand(
 }
 // The platform settings adapter gives one scalar mutation to a known
 // model. NO arbitrary model name, nested writes or unrestricted delete.
+export const globalSetting=(key:string)=>['MAX_LOGIN_ATTEMPTS','SESSION_IDLE_TIMEOUT_MINUTES','logs.retentionDays','form.skills','form.truckBrands','form.transportTypes','form.trailerTypes'].includes(key);
+export const systemKey=(key:string)=>/^system\.(version|organizationName|contactEmail|supportPhone|address|website|lastUpdated)$/.test(key);
 export function settingCommand(
   tx: Tx,
   name:
@@ -105,7 +107,7 @@ export function settingCommand(
       args.create?.key !== key ||
       !(
         key === 'notifications.expiryReminderDays' ||
-        key === 'contracts.documentTypeIds' ||
+        key === 'contracts.documentTypeIds' || globalSetting(key) || systemKey(key) ||
         /^vehicle\.[a-zA-Z]+$/.test(key)
       ) ||
       'key' in args.update

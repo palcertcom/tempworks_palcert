@@ -1,5 +1,7 @@
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 import assert from 'node:assert/strict';
-export async function settingsWrites(c, http) {
+export async function settingsWrites(c, http, live, tokens) {
   const call = (method, path, status, body, who = 'admin') =>
     http(who, method, '/settings/' + path, status, body);
   const finance = { name: 'AO expense', sortOrder: 10 };
@@ -11,6 +13,40 @@ export async function settingsWrites(c, http) {
     await call('POST', 'transaction-types', 403, finance);
     await call('POST', 'transaction-types', 403, finance, 'reader');
     await c.query(`UPDATE platform_admins SET level='OPERATOR' WHERE id='platform-A'`);
+    const patch = { settings: { 'branding.tagline': 'Fixture', 'form.skills': '["One"]' } };
+    await http('alice', 'PATCH', '/settings', 403, patch);
+    await http('admin', 'PATCH', '/settings', 400, { settings: { 'branding.logoUrl': 'private' } });
+    await http('admin', 'PATCH', '/settings', 400, { settings: { MAX_LOGIN_ATTEMPTS: '0' } });
+    await http('admin', 'PATCH', '/settings', 200, patch);
+    assert.equal(
+      (await call('PATCH', 'system-info', 200, { organizationName: 'Example' })).organizationName,
+      'Example',
+    );
+    const storage = live.app.get(require('../../dist/src/common/storage/storage.service').StorageService),
+      original = storage.uploadFile;
+    storage.uploadFile = async (b, o) => ({ url: o.keyPrefix + '/sample.png' });
+    try {
+      const body = new FormData();
+      body.append(
+        'logo',
+        new Blob([Buffer.from('89504e470d0a1a0a00000000000000000000000000000000', 'hex')], {
+          type: 'image/png',
+        }),
+        'logo.png',
+      );
+      const r = await fetch(live.origin + '/api/v1/settings/branding/logo', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + tokens.admin },
+        body,
+      });
+      assert.equal(r.status, 201, await r.text());
+      const { rows } = await c.query("SELECT branding FROM tenants WHERE id IN ('A','B') ORDER BY id");
+      assert.equal(rows[0].branding.tagline, 'Fixture');
+      assert.equal(rows[0].branding.logoUrl, 'tenants/A/branding/sample.png');
+      assert.ok(!rows[1].branding?.logoUrl);
+    } finally {
+      storage.uploadFile = original;
+    }
     const records = [
       [
         'document-types',

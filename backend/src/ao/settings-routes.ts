@@ -26,15 +26,35 @@ import {
   UpdateNotificationRuleDto,
 } from '../settings/dto/create-notification-rule.dto';
 import { Actor, AoAccess, Tx } from './access';
-import { settingCommand } from './fence';
+import { ModuleRef } from '@nestjs/core';
+import { UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { BatchUpdateSettingsDto } from '../settings/dto/update-settings.dto';
+import { StorageService } from '../common/storage/storage.service';
+import { photoMimeOf } from '../common/storage/content-sniff';
+import { LOGO_IMAGE_MIME, memoryUpload } from '../common/storage/multer.config';
+import { namedWrite } from './client';
+import { trackedUpload } from './upload-transaction';
+import { settingCommand, globalSetting, systemKey } from './fence';
 import { audit, admins, exact, hr } from './options';
 
+async function applyBrand(tx: Tx, u: Actor, patch: Record<string, string>) {
+  const { companyName, ...fields } = patch;
+  const n = await namedWrite(
+    'brand-tenant',
+    () =>
+      tx.$executeRaw`UPDATE tenants SET name=coalesce(${companyName?.trim() ?? null},name),branding=coalesce(nullif(branding,'null'::jsonb),'{}'::jsonb)||${JSON.stringify(fields)}::jsonb,"updatedAt"=now() WHERE id=${u.tenantId} AND status='ACTIVE' AND (branding IS NULL OR jsonb_typeof(branding) IN ('null','object'))`,
+  );
+  if (n !== 1) throw new ConflictException();
+  await audit(tx, u, 'UPDATE_BRANDING', u.tenantId);
+}
 // Keep all validation in the ordinary SettingsService. Give it only the
 // selected delegate, backed by the caller's existing serializable transaction.
 type Target = Parameters<typeof settingCommand>[1];
 function settings(tx: Tx, user: Actor, target: Target) {
   const model = tx[target] as any;
   const delegate = {
+    findMany: (args: any) => model.findMany(args),
     findUnique: (args: any) => model.findUnique(args),
     create: (args: any) => settingCommand(tx, target, 'create', args),
     update: (args: any) => settingCommand(tx, target, 'update', args),
@@ -56,13 +76,95 @@ const deleteFinance = [...admins, 'Finance'];
 @Controller('settings')
 @PlatformOnly('OPERATOR')
 export class SettingsRoutes {
-  constructor(private readonly access: AoAccess) {}
+  constructor(
+    private readonly access: AoAccess,
+    private readonly modules: ModuleRef,
+  ) {}
+  @Patch()
+  @Roles(...admins)
+  @RequirePermission('settings:update')
+  batch(@CurrentUser() u: Actor, @Body() dto: BatchUpdateSettingsDto) {
+    const branding: Record<string, string> = {};
+    const global: Record<string, string> = {};
+    for (const [k, v] of Object.entries(dto.settings)) {
+      if (typeof v !== 'string' || v.length > 65536 || v.includes('\0')) throw new BadRequestException();
+      if (k.startsWith('branding.')) {
+        const key = k.slice(9);
+        if (
+          !'companyName tagline heroBadge heroHeadline heroDescription statPlacements statPartners statCountries address phone1 phone2 emailInfo emailRecruitment emailSupport linkedIn facebook footerTagline vatInfo'
+            .split(' ')
+            .includes(key) ||
+          v.length > 2048
+        )
+          throw new BadRequestException();
+        if (key === 'companyName' && !v.trim()) throw new BadRequestException();
+        if (['linkedIn', 'facebook'].includes(key) && v && !/^https?:\/\/[^\s]+$/i.test(v))
+          throw new BadRequestException();
+        branding[key] = v;
+      } else {
+        if (!globalSetting(k)) throw new BadRequestException();
+        if (k.startsWith('form.')) {
+          try {
+            const list = JSON.parse(v);
+            if (!Array.isArray(list) || !list.every((x: any) => typeof x === 'string' && x.trim()))
+              throw new Error();
+          } catch {
+            throw new BadRequestException();
+          }
+        } else if (
+          !/^[1-9]\d{0,3}$/.test(v) ||
+          (k === 'logs.retentionDays'
+            ? ![30, 90, 180, 365].includes(+v)
+            : +v > (k === 'MAX_LOGIN_ATTEMPTS' ? 20 : 1440))
+        )
+          throw new BadRequestException();
+        global[k] = v;
+      }
+    }
+    return this.run(u, 'settings:update', admins, 'systemSetting', async (s, tx) => {
+      if (Object.keys(branding).length) await applyBrand(tx, u, branding);
+      return Object.keys(global).length ? s.batchUpdate({ settings: global }, u.id) : [];
+    });
+  }
+  @Patch('system-info')
+  @Roles(...admins)
+  @RequirePermission('settings:update')
+  information(@CurrentUser() u: Actor, @Body() body: Record<string, string>) {
+    if (
+      !body ||
+      !Object.keys(body).length ||
+      Object.entries(body).some(
+        ([key, v]) => !systemKey('system.' + key) || typeof v !== 'string' || v.length > 4096,
+      )
+    )
+      throw new BadRequestException();
+    return this.run(u, 'settings:update', admins, 'systemSetting', (s) => s.updateSystemInfo(body, u.id));
+  }
+  @Post('branding/logo')
+  @Roles(...admins)
+  @RequirePermission('settings:create')
+  @UseInterceptors(FileInterceptor('logo', memoryUpload({ mimeTypes: LOGO_IMAGE_MIME, maxBytes: 2097152 })))
+  logo(@CurrentUser() u: Actor, @UploadedFile() file: Express.Multer.File) {
+    if (!file?.size || photoMimeOf(file.buffer) !== file.mimetype || !/^[\w-]+$/.test(u.tenantId))
+      throw new BadRequestException();
+    return this.run(u, 'settings:create', admins, 'systemSetting', async (s, tx) => {
+      const saved = await trackedUpload(this.modules.get(StorageService, { strict: false }), file.buffer, {
+        keyPrefix: 'tenants/' + u.tenantId + '/branding',
+        contentType: file.mimetype,
+        originalName: file.originalname,
+        inline: true,
+      });
+      await applyBrand(tx, u, { logoUrl: saved.url });
+      return { logoUrl: saved.url, tenantId: u.tenantId };
+    });
+  }
+
   private async run(
     user: Actor,
     permission: string,
     roles: string[],
     target: Target,
-    operation: (svc: SettingsService) => Promise<unknown>,
+    operation: (svc: SettingsService, tx: Tx) => Promise<unknown>,
     id?: string,
   ) {
     if (!hasPlatformLevel(user, 'OPERATOR')) throw new ForbiddenException();
@@ -88,7 +190,7 @@ export class SettingsRoutes {
             !(await tx.documentType.findFirst({ where: { id, deletedAt: null }, select: { id: true } }))
           )
             throw new NotFoundException();
-          return operation(settings(tx, user, target));
+          return operation(settings(tx, user, target), tx);
         },
         roles,
       );

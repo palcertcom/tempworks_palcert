@@ -386,7 +386,7 @@ async function execute(cluster, major, exceptions, NativeClient, readerSpec) {
       results.guardedWrites = await verifyR2Writes(c, http, ids, capture, tokens, mailbox);
       Object.assign(results.guardedWrites, await (await import('./company-http.mjs')).companyWrites(c, http));
       Object.assign(results.guardedWrites, await (await import('./operations-http.mjs')).operationWrites(c, http, ids));
-      Object.assign(results.guardedWrites, await (await import('./settings-http.mjs')).settingsWrites(c, http));
+      Object.assign(results.guardedWrites, await (await import('./settings-http.mjs')).settingsWrites(c, http,live,tokens));
       Object.assign(results.guardedWrites, await (await import('./requirements-http.mjs')).requirementWrites(c, http));
       Object.assign(results.guardedWrites, await (await import('./permit-http.mjs')).permitWrites(c, http, ids));
       Object.assign(results.guardedWrites, await (await import('./draft-http.mjs')).draftWrites(c,http,live,tokens));

@@ -156,6 +156,8 @@ export async function prepareR2(
         // Preflight continues only to the CORS policy. The controller guard
         // still denies unqualified operations independently of this check.
         !['GET', 'HEAD', 'OPTIONS'].includes(req.method) &&
+        !(req.method==='PATCH' && ['/api/v1/settings','/api/v1/settings/system-info'].includes(req.path)) &&
+        !(req.method==='POST' && req.path==='/api/v1/settings/branding/logo') &&
         !(req.method==='PUT' && req.path==='/api/v1/application-drafts/mine') &&
         !(req.method==='POST' && /^\/api\/v1\/application-drafts\/mine\/(submit|photo|documents)$/.test(req.path)) &&
         !(req.method==='DELETE' && /^\/api\/v1\/application-drafts\/mine(?:\/photo|\/documents\/[^/]+)?$/.test(req.path)) &&
