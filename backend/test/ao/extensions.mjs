@@ -3,6 +3,7 @@ import { strict as assert } from 'node:assert';
 import { createRequire } from 'node:module';
 import { layout, fingerprint, sha } from './identity.mjs';
 const require = createRequire(import.meta.url);
+const { ordered18 } = require('../../dist/src/ao/admission');
 const { catalog, catalogDigest } = require('../../dist/src/ao/catalog');
 const read = (name) => readFileSync('prisma/release/ao/' + name, 'utf8');
 const tables = [
@@ -18,7 +19,9 @@ export async function installExtensions(c, major, exceptions) {
     rows: [target],
   } = await c.query("SELECT current_database() AS db, inet_server_addr()=inet '127.0.0.1' AS local");
   assert.ok(target.local && target.db === 'ao_lab_' + major);
-  const base = JSON.parse(read('tier-s.lock.json'))[major].post;
+  const current = catalogDigest(await catalog(c));
+  const ordered = major === '18' && [ordered18.base, ordered18.post].includes(current);
+  const base = ordered ? ordered18.base : JSON.parse(read('tier-s.lock.json'))[major].post;
   const before = await catalog(c);
   const fn = 'extensions/004-customer.sql',
     sql = read(fn);
@@ -39,6 +42,7 @@ export async function installExtensions(c, major, exceptions) {
     ),
   );
   const expected = JSON.parse(read('extensions/lock.json'))[major];
+  if (ordered) expected.post = ordered18.post;
   assert.equal(expected.sql, sha(sql));
   const history = await c.query(
     `SELECT "sqlSha256", "specSha256", "statementCount",status FROM release_migration_history WHERE id=$1 AND "releaseId"='AO1-S'`,
@@ -70,8 +74,7 @@ export async function installExtensions(c, major, exceptions) {
     const post = catalogDigest(await catalog(c));
     const details = { sql: sha(sql), post, count: cmds.length };
 
-    const lock = JSON.parse(read('extensions/lock.json'));
-    assert.deepEqual(details, lock[major]);
+    assert.deepEqual(details, expected);
     await c.query(
       `INSERT INTO release_migration_history(id,"releaseId","migrationName","sqlSha256","specSha256","gateEvidenceSha256","executedBy","startedAt","finishedAt",status,"statementCount")
     VALUES($1,'AO1-S',$1,$2,$3,$4,'lab',transaction_timestamp(),clock_timestamp(),'APPLIED',$5)`,

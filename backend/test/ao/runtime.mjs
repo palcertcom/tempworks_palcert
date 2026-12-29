@@ -1,3 +1,4 @@
+import { checkOrderProof } from './ordered-layout.mjs';
 import { fixtureReader } from './service-context.mjs';
 import { writeMatrix } from './write-matrix.mjs';
 import { verifyR2Writes } from './write-http.mjs';
@@ -31,7 +32,7 @@ const { JwtService } = require('@nestjs/jwt');
 const { loadAuthConfig } = require('../../dist/src/auth/auth-config');
 const { SessionTokensService } = require('../../dist/src/auth/session-tokens.service');
 const { JwtStrategy } = require('../../dist/src/auth/strategies/jwt.strategy');
-const { AoAdmission, manifestHash } = require('../../dist/src/ao/admission');
+const { AoAdmission } = require('../../dist/src/ao/admission');
 const { AoSideTables } = require('../../dist/src/ao/side-tables');
 const { AoNotes } = require('../../dist/src/ao/notes');
 const { verify } = require('jsonwebtoken');
@@ -182,6 +183,7 @@ async function execute(cluster, major, exceptions, NativeClient, readerSpec) {
   let live;
   const dir = mkdtempSync(join(process.cwd(), '.ao-recovery-'));
   const build = await buildCrb(dir);
+  let manifestHash;
   const version = 'ao1-lab-' + major;
   async function control(epoch, kind) {
     await c.query(
@@ -251,6 +253,9 @@ async function execute(cluster, major, exceptions, NativeClient, readerSpec) {
     results.extensions = await installExtensions(c, major, exceptions);
     results.extensions.replay = (await installExtensions(c, major, exceptions)).replay;
     assert.equal(results.extensions.replay, 'verified-no-op');
+    const ordered = process.argv[2] === '--ordered-18';
+    manifestHash = checkOrderProof(await restored.catalog(c), major, ordered);
+    results.catalogProfile = { ordered, manifestHash, rejected: ['permutation', 'owner', 'type'] };
     // Exercise the actual R2 entry point with only disposable credentials.
     // A fully matching AO catalog without an approved epoch must still stop.
     assert.equal(require('../../package.json').scripts['start:prod'], 'node dist/src/main.js');

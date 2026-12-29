@@ -66,3 +66,7 @@ The new path and its return from CRB use the integrated module graph. The old on
 ## Review of relationship-sensitive writers
 
 [117](../../../docs/software2-improvements/117-AO1-WRITE-QUALIFICATION.md) defines the evidence levels and command restrictions. The same `additive-compat` step checks the pinned source inventory, representative native writes under rollback, blocked unscoped calls, lock waits during authorization revocation and real tenant login. With browser checks enabled, the integrated SPA starts at the company login form. Do not store credentials in the evidence or replace the normal readiness check with this lab runner.
+
+## Additional PG18 layout
+
+Run `bash backend/scripts/ci/release-gate.sh additive-ordered-18` from the repository root in addition to the reference gates. The command rebuilds the synthetic tables in the reviewed order and repeats the acceptance and independent recovery exercises. See [120](../../../docs/software2-improvements/120-AO1-ORDERED-18.md) for the expected profiles, preflight limits and mandatory holds.
