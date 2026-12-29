@@ -582,3 +582,14 @@ export function moneyCommand(
     async () => await (tx as any)[model][op](args),
   );
 }
+
+export function permitCommand(tx:Tx,tenant:string,model:'workPermit'|'visa',op:'create'|'update',args:any){
+ const key=op==='create'?args.data:args.where;
+ if(!rawScope.getStore()||!tenant||!key.id||(key.tenantId!==tenant&&!(op==='update'&&key.tenantId===null))||
+ (model==='visa'?(!key.entityId||!['EMPLOYEE','APPLICANT'].includes(key.entityType)):!key.employeeId))reject();
+ for(const [name,v] of Object.entries(args.data)){
+ if(op==='update'&&['entityType','entityId','employeeId','tenantId','id'].includes(name))reject();
+ if(v!=null&&typeof v==='object'&&!(v instanceof Date))reject();
+ }
+ return modelTicket.run({model:model==='visa'?'Visa':'WorkPermit',op,args:structuredClone(args),used:false},async()=>await (tx as any)[model][op](args));
+}

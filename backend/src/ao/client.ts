@@ -9,6 +9,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 // Only the command implementation, inside its locked transaction, may use
 // the corresponding UPDATE. The general AO allowlist stays unchanged.
 type NamedWrite =
+  | 'stage-change'
   | 'employee-agency-change'
   | 'employee-agency-revoke'
   | 'contract-create'
@@ -47,6 +48,7 @@ class AuthorizedCommands extends Set<string> {
     const permit = ticket.getStore();
     if (!permit) return super.has(command);
     const expected: Record<NamedWrite, string> = {
+      'stage-change': 'UPDATE employee_stages',
       'employee-agency-change': 'UPDATE employee_agency_access',
       'employee-agency-revoke': 'DELETE FROM employee_agency_access',
       'contract-create': 'INSERT INTO employment_contracts',

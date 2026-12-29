@@ -39,8 +39,8 @@
 | `tenants` | 6 | 0 | 6 |
 | `users` | 15 | 3 | 12 |
 | `vehicles` | 19 | 19 | 0 |
-| `workflow` | 6 | 0 | 6 |
-| **المجموع** | **267** | **147** | **120** |
+| `workflow` | 6 | 6 | 0 |
+| **المجموع** | **267** | **153** | **114** |
 
 ## التفاصيل
 
@@ -307,9 +307,9 @@
 | `POST /vehicles/:vehicleId/documents` | [`VehiclesController.addDocument`](../../src/vehicles/vehicles.controller.ts#L396) | [`FleetRoutes.addDocument`](../../src/ao/fleet-routes.ts#L233) |
 | `PATCH /vehicles/:vehicleId/documents/:docId` | [`VehiclesController.updateDocument`](../../src/vehicles/vehicles.controller.ts#L430) | [`FleetRoutes.editDoc`](../../src/ao/fleet-routes.ts#L267) |
 | `DELETE /vehicles/:vehicleId/documents/:docId` | [`VehiclesController.deleteDocument`](../../src/vehicles/vehicles.controller.ts#L444) | [`FleetRoutes.removeDoc`](../../src/ao/fleet-routes.ts#L277) |
-| `PATCH /workflow/employees/:id/workflow-stage/:stageId` | [`WorkflowController.updateEmployeeWorkflowStage`](../../src/workflow/workflow.controller.ts#L68) | للمراجعة |
-| `PATCH /workflow/employees/:id/current-stage` | [`WorkflowController.setEmployeeCurrentStage`](../../src/workflow/workflow.controller.ts#L83) | للمراجعة |
-| `POST /workflow/work-permits` | [`WorkflowController.createWorkPermit`](../../src/workflow/workflow.controller.ts#L107) | للمراجعة |
-| `PATCH /workflow/work-permits/:id` | [`WorkflowController.updateWorkPermit`](../../src/workflow/workflow.controller.ts#L115) | للمراجعة |
-| `POST /workflow/visas` | [`WorkflowController.createVisa`](../../src/workflow/workflow.controller.ts#L138) | للمراجعة |
-| `PATCH /workflow/visas/:id` | [`WorkflowController.updateVisa`](../../src/workflow/workflow.controller.ts#L146) | للمراجعة |
+| `PATCH /workflow/employees/:id/workflow-stage/:stageId` | [`WorkflowController.updateEmployeeWorkflowStage`](../../src/workflow/workflow.controller.ts#L68) | [`PermitRoutes.progress`](../../src/ao/permit-routes.ts#L81) |
+| `PATCH /workflow/employees/:id/current-stage` | [`WorkflowController.setEmployeeCurrentStage`](../../src/workflow/workflow.controller.ts#L83) | [`PermitRoutes.current`](../../src/ao/permit-routes.ts#L77) |
+| `POST /workflow/work-permits` | [`WorkflowController.createWorkPermit`](../../src/workflow/workflow.controller.ts#L107) | [`PermitRoutes.permit`](../../src/ao/permit-routes.ts#L53) |
+| `PATCH /workflow/work-permits/:id` | [`WorkflowController.updateWorkPermit`](../../src/workflow/workflow.controller.ts#L115) | [`PermitRoutes.editPermit`](../../src/ao/permit-routes.ts#L55) |
+| `POST /workflow/visas` | [`WorkflowController.createVisa`](../../src/workflow/workflow.controller.ts#L138) | [`PermitRoutes.visa`](../../src/ao/permit-routes.ts#L49) |
+| `PATCH /workflow/visas/:id` | [`WorkflowController.updateVisa`](../../src/workflow/workflow.controller.ts#L146) | [`PermitRoutes.editVisa`](../../src/ao/permit-routes.ts#L51) |
