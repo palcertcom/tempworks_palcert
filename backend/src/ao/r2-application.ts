@@ -1,3 +1,4 @@
+import { InboxRoutes } from './inbox-routes';
 import { R2WriteRoutes, R2Writes } from './write-routes';
 // Both AO entry paths require validated physical clients. The ordinary Prisma pool never becomes
 // writable here. Only the existing authorized writers get a second pool.
@@ -67,7 +68,7 @@ export async function prepareR2(
   const root: DynamicModule = {
     module: IsolatedR2,
     imports: [AppModule],
-    controllers: [...def.controllers, R2WriteRoutes],
+    controllers: [...def.controllers, R2WriteRoutes, InboxRoutes],
     exports: [AO_LAB_READER],
     providers: [
       { provide: AO_LAB_READER, useValue: reader },
@@ -112,7 +113,7 @@ export async function prepareR2(
     app.useGlobalFilters(new I18nExceptionFilter());
     app.useGlobalInterceptors(new ConfidentialLocatorInterceptor());
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
-    const qualified = new Set([...def.controllers, R2WriteRoutes]);
+    const qualified = new Set([...def.controllers, R2WriteRoutes, InboxRoutes]);
     app.useGlobalGuards({
       canActivate(context) {
         const req = context.switchToHttp().getRequest<Request>();
@@ -135,6 +136,16 @@ export async function prepareR2(
         // Preflight continues only to the CORS policy. The controller guard
         // still denies unqualified operations independently of this check.
         !['GET', 'HEAD', 'OPTIONS'].includes(req.method) &&
+        !(
+          req.method === 'POST' &&
+          /^\/api\/v1\/notifications\/(mark-all-read|bulk-(delete|mark-read|mark-unread))$/.test(req.path)
+        ) &&
+        !(
+          req.method === 'PATCH' &&
+          /^\/api\/v1\/notifications\/(read-all|[\w-]+\/(read|unread))$/.test(req.path)
+        ) &&
+        !(req.method === 'DELETE' && /^\/api\/v1\/notifications\/[\w-]+$/.test(req.path)) &&
+        !(['PATCH', 'PUT'].includes(req.method) && req.path === '/api/v1/notifications/preferences') &&
         !(
           req.method === 'POST' &&
           [
