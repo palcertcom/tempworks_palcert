@@ -20,6 +20,9 @@ export async function applicantWrites(c, http, ids, live, tokens) {
   await http('alice', 'PATCH', p, 200, { notes: 'Yes' });
   await http('alice', 'PATCH', p + '/status', 400, { status: 'bad' });
   await http('alice', 'PATCH', p + '/status', 200, { status: 'SCREENING' });
+  await c.query(`UPDATE applicants SET "approvalStatus"='PENDING_APPROVAL' WHERE id=$1`, [saved.id]);
+  await http('alice', 'PATCH', p + '/stage', 400, { stageId: 's-one' });
+  await http('alice', 'POST', p + '/approve', 201, {});
   await http('alice', 'PATCH', p + '/stage', 200, { stageId: 's-one' });
   await http('alice', 'PATCH', p + '/financial', 403, { bankName: 'Test' });
   await http('alice', 'POST', p + '/reject', 201, { reason: 'Check' });

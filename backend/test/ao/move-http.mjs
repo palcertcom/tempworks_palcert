@@ -43,6 +43,19 @@ export async function moveWrites(c, http, ids) {
   await http('bob', 'POST', path + '/approve', 403, { decision: 'APPROVED' });
   const vote = await http('alice', 'POST', path + '/approve', 201, { decision: 'REJECTED' });
   assert.equal((await http('alice', 'POST', path + '/approve', 201, { decision: 'APPROVED' })).id, vote.id);
+  const job = randomUUID();
+  await c.query(`INSERT INTO job_types(id,name,"updatedAt") VALUES($1,'Stable role',now())`, [job]);
+  await c.query(
+    `INSERT INTO document_requirement_refs(id,"sourceKind","sourceId","jobTypeId","documentTypeId",resolution,origin) VALUES($1,'JOB_TYPE',$2,$2,'term','RESOLVED','CONFIGURATION')`,
+    [randomUUID(), job],
+  );
+  await c.query('UPDATE applicants SET "jobTypeId"=$1 WHERE id=$2', [job, candidateId]);
+  await http('alice', 'PATCH', path, 409, { status: 'COMPLETED' });
+  await c.query(
+    `INSERT INTO documents(id,name,"documentTypeId","entityType","entityId","fileUrl","mimeType","fileSize","uploadedById","updatedAt","tenantId",status,"expiryDate") VALUES($1,'Term','term','APPLICANT',$2,'term.pdf','application/pdf',1,'alice',now(),'A','VERIFIED',(now() at time zone 'Europe/Bratislava')::date)`,
+    [randomUUID(), candidateId],
+  );
+  await http('alice', 'PATCH', path, 200, { status: 'COMPLETED' });
   const next = await http('alice', 'POST', advance, 201, { stageId: t });
   await http('alice', 'POST', path + '/complete', 409, {});
   const done = await http('alice', 'POST', base + 'progress/' + next.id + '/complete', 201, {});

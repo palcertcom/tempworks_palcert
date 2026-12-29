@@ -104,6 +104,8 @@ export class ApplicantRoutes {
     exact(d, 'stageId');
     const currentWorkflowStageId = d.stageId === null ? null : str(d.stageId);
     return this.run(u, id, edit, stageRoles, async (tx, a) => {
+      if (currentWorkflowStageId && a.approvalStatus === 'PENDING_APPROVAL')
+        throw new BadRequestException('Applicant pending approval');
       if (currentWorkflowStageId)
         requireOne(
           await tx.$queryRaw<

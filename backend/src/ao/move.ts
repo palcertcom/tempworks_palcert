@@ -1,3 +1,4 @@
+import { isExpiredAt } from '../documents/document-expiry';
 import {
   BadRequestException,
   ConflictException,
@@ -39,7 +40,9 @@ export async function assignment(tx: Tx, u: Actor, id: string, progress = false)
     >`SELECT * FROM candidate_stage_progress WHERE "assignmentId"=${a.id} ORDER BY "enteredAt" DESC,id FOR UPDATE`;
   if (history.some((p) => !list.some((s) => s.id === p.stageId)) || history.filter(open).length > 1)
     throw new ConflictException();
-  const current = progress ? requireOne(history.filter((p) => p.id === id)) : history.find(open);
+  const current = progress
+    ? requireOne(history.filter((p) => p.id === id))
+    : (history.find(open) ?? history.find((p) => p.status === 'COMPLETED'));
   const stage = current
     ? await detailed(
         tx,
@@ -81,6 +84,20 @@ async function documents(tx: Tx, u: Actor, a: any, s: any) {
   if (required.length !== s.requiredDocs.filter((r: any) => r.isRequired).length)
     throw new ConflictException();
   const db = {
+    documentRequirementRef: {
+      findMany: async ({ where, select, orderBy }: any) => {
+        const { documentType, ...scalars } = select;
+        const refs = await tx.documentRequirementRef.findMany({ where, select: scalars, orderBy });
+        const types = await tx.documentType.findMany({
+          where: { id: { in: refs.map((r: any) => r.documentTypeId).filter(Boolean) } },
+          select: documentType.select,
+        });
+        return refs.map((r: any) => ({
+          ...r,
+          documentType: types.find((t: any) => t.id === r.documentTypeId) ?? null,
+        }));
+      },
+    },
     jobType: tx.jobType,
     jobAd: tx.jobAd,
     documentType: tx.documentType,
@@ -98,8 +115,8 @@ async function documents(tx: Tx, u: Actor, a: any, s: any) {
     if (!r.documentId || !r.documentTypeId) throw new ConflictException();
     const [locked] = await tx.$queryRaw<
       any[]
-    >`SELECT d.id FROM documents d JOIN document_types t ON t.id=d."documentTypeId" WHERE d.id=${r.documentId} AND t.id=${r.documentTypeId} AND t."deletedAt" IS NULL AND d."entityType"='APPLICANT' AND d."entityId"=${a.candidateId} AND (d."tenantId"=${u.tenantId} OR d."tenantId" IS NULL) AND d.status='VERIFIED' AND d."archivedAt" IS NULL AND d."deletedAt" IS NULL AND (d."expiryDate" IS NULL OR d."expiryDate">=now()) FOR SHARE OF d,t`;
-    if (!locked) throw new ConflictException();
+    >`SELECT d.id,d."expiryDate" FROM documents d JOIN document_types t ON t.id=d."documentTypeId" WHERE d.id=${r.documentId} AND t.id=${r.documentTypeId} AND t."deletedAt" IS NULL AND d."entityType"='APPLICANT' AND d."entityId"=${a.candidateId} AND (d."tenantId"=${u.tenantId} OR d."tenantId" IS NULL) AND d.status='VERIFIED' AND d."archivedAt" IS NULL AND d."deletedAt" IS NULL FOR SHARE OF d,t`;
+    if (!locked || isExpiredAt(locked.expiryDate)) throw new ConflictException();
   }
 }
 async function leave(tx: Tx, u: Actor, state: State, forward: boolean) {
@@ -135,7 +152,14 @@ export async function changeProgress(
   d: { status?: string; flagged?: boolean; flagReason?: string | null },
   target?: string,
 ) {
-  active(state);
+  const resumed =
+    target &&
+    !state.history.some(open) &&
+    state.current?.status === 'COMPLETED' &&
+    !state.stage?.isFinal &&
+    state.a.status === 'ACTIVE' &&
+    state.w.status === 'ACTIVE';
+  if (!resumed) active(state);
   const { a, current: p, stage: s, history, list } = state;
   const next = target ? requireOne(list.filter((x) => x.id === target && x.isActive)) : null;
   if (next?.id === s.id) throw new ConflictException();
@@ -156,8 +180,9 @@ export async function changeProgress(
     throw new ConflictException('Cannot skip stages');
   if (status === 'COMPLETED') await leave(tx, u, state, !next || next.order > s.order);
   if (
+    !resumed &&
     (await tx.$executeRaw`UPDATE candidate_stage_progress SET status=${status}::"CandidateProgressStatus","completedAt"=CASE WHEN ${status === 'COMPLETED'} THEN now() ELSE NULL END, flagged=${d.flagged ?? p.flagged},"flagReason"=${d.flagged === false ? null : d.flagReason === undefined ? p.flagReason : d.flagReason},"updatedAt"=now() WHERE id=${p.id} AND "assignmentId"=${a.id} AND "stageId"=${s.id}`) !==
-    1
+      1
   )
     throw new ConflictException();
   let id = p.id;

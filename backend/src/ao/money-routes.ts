@@ -64,7 +64,13 @@ async function locked(tx: Tx, u: Actor, id: string) {
     >`SELECT * FROM financial_records WHERE id=${id} AND "tenantId"=${u.tenantId} AND "deletedAt" IS NULL FOR UPDATE`,
   );
   await checkedOwner(tx, u, row.entityType, row.entityId);
-  if (row.applicantId) await owner(tx, 'APPLICANT', row.applicantId, u.tenantId);
+  if (row.applicantId && row.entityType === 'EMPLOYEE') {
+    requireOne(
+      await tx.$queryRaw<
+        any[]
+      >`SELECT a.id FROM applicants a LEFT JOIN agencies g ON g.id=a."agencyId" WHERE a.id=${row.applicantId} AND a."convertedToEmployeeId"=${row.entityId} AND coalesce(a."tenantId",g."tenantId")=${u.tenantId} AND (g."tenantId" IS NULL OR g."tenantId"=${u.tenantId}) FOR SHARE OF a`,
+    );
+  } else if (row.applicantId) await owner(tx, 'APPLICANT', row.applicantId, u.tenantId);
   const children = await tx.$queryRaw<
     any[]
   >`SELECT id,"tenantId",amount,"deductionDate","payrollReference" FROM financial_record_deductions WHERE "financialRecordId"=${id} ORDER BY "deductionDate" DESC,"createdAt" DESC,id FOR UPDATE`;

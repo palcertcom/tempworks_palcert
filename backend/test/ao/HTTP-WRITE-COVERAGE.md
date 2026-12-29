@@ -9,7 +9,7 @@
 | المجموعة | الإجمالي | معالج مباشر | للمراجعة |
 | --- | ---: | ---: | ---: |
 | `agencies` | 8 | 7 | 1 |
-| `applicants` | 18 | 16 | 2 |
+| `applicants` | 18 | 18 | 0 |
 | `application-drafts` | 7 | 0 | 7 |
 | `appointments` | 4 | 4 | 0 |
 | `attendance` | 10 | 8 | 2 |
@@ -40,7 +40,7 @@
 | `users` | 15 | 3 | 12 |
 | `vehicles` | 19 | 19 | 0 |
 | `workflow` | 6 | 6 | 0 |
-| **المجموع** | **267** | **194** | **73** |
+| **المجموع** | **267** | **196** | **71** |
 
 ## التفاصيل
 
@@ -61,17 +61,17 @@
 | `PATCH /applicants/:id/status` | [`ApplicantsController.updateStatus`](../../src/applicants/applicants.controller.ts#L131) | [`ApplicantRoutes.status`](../../src/ao/applicant-routes.ts#L89) |
 | `PATCH /applicants/:id/stage` | [`ApplicantsController.setCurrentStage`](../../src/applicants/applicants.controller.ts#L142) | [`ApplicantRoutes.stage`](../../src/ao/applicant-routes.ts#L100) |
 | `PATCH /applicants/:id/owner` | [`ApplicantsController.assignOwner`](../../src/applicants/applicants.controller.ts#L155) | [`R2WriteRoutes.assign`](../../src/ao/write-routes.ts#L505) |
-| `POST /applicants/:id/approve` | [`ApplicantsController.approveApplicant`](../../src/applicants/applicants.controller.ts#L171) | [`ApplicantRoutes.approve`](../../src/ao/applicant-routes.ts#L132) |
-| `POST /applicants/:id/reject` | [`ApplicantsController.rejectApplicant`](../../src/applicants/applicants.controller.ts#L182) | [`ApplicantRoutes.reject`](../../src/ao/applicant-routes.ts#L138) |
-| `POST /applicants/:id/convert-to-candidate` | [`ApplicantsController.convertLeadToCandidate`](../../src/applicants/applicants.controller.ts#L194) | [`ApplicantRoutes.promote`](../../src/ao/applicant-routes.ts#L145) |
-| `PATCH /applicants/:id/agency` | [`ApplicantsController.reassignAgency`](../../src/applicants/applicants.controller.ts#L205) | [`ApplicantRoutes.assign`](../../src/ao/applicant-routes.ts#L151) |
-| `PATCH /applicants/:id/financial` | [`ApplicantsController.upsertFinancialProfile`](../../src/applicants/applicants.controller.ts#L225) | [`ApplicantRoutes.money`](../../src/ao/applicant-routes.ts#L157) |
-| `POST /applicants/bulk-action` | [`ApplicantsController.bulkAction`](../../src/applicants/applicants.controller.ts#L252) | للمراجعة |
-| `POST /applicants/:id/convert` | [`ApplicantsController.convertToEmployee`](../../src/applicants/applicants.controller.ts#L359) | للمراجعة |
-| `DELETE /applicants/:id` | [`ApplicantsController.remove`](../../src/applicants/applicants.controller.ts#L370) | [`ApplicantRoutes.delete`](../../src/ao/applicant-routes.ts#L180) |
-| `POST /applicants/delete-requests` | [`ApplicantsController.getDeleteRequests`](../../src/applicants/applicants.controller.ts#L381) | [`ApplicantRoutes.requests`](../../src/ao/applicant-routes.ts#L206) |
-| `PATCH /applicants/delete-requests/:requestId` | [`ApplicantsController.reviewDeleteRequest`](../../src/applicants/applicants.controller.ts#L389) | [`ApplicantRoutes.review`](../../src/ao/applicant-routes.ts#L233) |
-| `POST /applicants/:id/delete-request` | [`ApplicantsController.requestDelete`](../../src/applicants/applicants.controller.ts#L404) | [`ApplicantRoutes.request`](../../src/ao/applicant-routes.ts#L185) |
+| `POST /applicants/:id/approve` | [`ApplicantsController.approveApplicant`](../../src/applicants/applicants.controller.ts#L171) | [`ApplicantRoutes.approve`](../../src/ao/applicant-routes.ts#L134) |
+| `POST /applicants/:id/reject` | [`ApplicantsController.rejectApplicant`](../../src/applicants/applicants.controller.ts#L182) | [`ApplicantRoutes.reject`](../../src/ao/applicant-routes.ts#L140) |
+| `POST /applicants/:id/convert-to-candidate` | [`ApplicantsController.convertLeadToCandidate`](../../src/applicants/applicants.controller.ts#L194) | [`ApplicantRoutes.promote`](../../src/ao/applicant-routes.ts#L147) |
+| `PATCH /applicants/:id/agency` | [`ApplicantsController.reassignAgency`](../../src/applicants/applicants.controller.ts#L205) | [`ApplicantRoutes.assign`](../../src/ao/applicant-routes.ts#L153) |
+| `PATCH /applicants/:id/financial` | [`ApplicantsController.upsertFinancialProfile`](../../src/applicants/applicants.controller.ts#L225) | [`ApplicantRoutes.money`](../../src/ao/applicant-routes.ts#L159) |
+| `POST /applicants/bulk-action` | [`ApplicantsController.bulkAction`](../../src/applicants/applicants.controller.ts#L252) | [`ConversionRoutes.bulk`](../../src/ao/conversion-routes.ts#L38) |
+| `POST /applicants/:id/convert` | [`ApplicantsController.convertToEmployee`](../../src/applicants/applicants.controller.ts#L359) | [`ConversionRoutes.one`](../../src/ao/conversion-routes.ts#L26) |
+| `DELETE /applicants/:id` | [`ApplicantsController.remove`](../../src/applicants/applicants.controller.ts#L370) | [`ApplicantRoutes.delete`](../../src/ao/applicant-routes.ts#L182) |
+| `POST /applicants/delete-requests` | [`ApplicantsController.getDeleteRequests`](../../src/applicants/applicants.controller.ts#L381) | [`ApplicantRoutes.requests`](../../src/ao/applicant-routes.ts#L208) |
+| `PATCH /applicants/delete-requests/:requestId` | [`ApplicantsController.reviewDeleteRequest`](../../src/applicants/applicants.controller.ts#L389) | [`ApplicantRoutes.review`](../../src/ao/applicant-routes.ts#L235) |
+| `POST /applicants/:id/delete-request` | [`ApplicantsController.requestDelete`](../../src/applicants/applicants.controller.ts#L404) | [`ApplicantRoutes.request`](../../src/ao/applicant-routes.ts#L187) |
 | `PUT /application-drafts/mine` | [`ApplicationDraftsController.saveMine`](../../src/application-drafts/application-drafts.controller.ts#L44) | للمراجعة |
 | `DELETE /application-drafts/mine` | [`ApplicationDraftsController.deleteMine`](../../src/application-drafts/application-drafts.controller.ts#L55) | للمراجعة |
 | `POST /application-drafts/mine/submit` | [`ApplicationDraftsController.submitMine`](../../src/application-drafts/application-drafts.controller.ts#L63) | للمراجعة |
@@ -158,14 +158,14 @@
 | `DELETE /employees/:id` | [`EmployeesController.remove`](../../src/employees/employees.controller.ts#L304) | [`StaffRoutes.remove`](../../src/ao/staff-routes.ts#L177) |
 | `POST /finance/bulk/preview` | [`FinanceController.bulkPreview`](../../src/finance/finance.controller.ts#L136) | [`OperationsRoutes.preview`](../../src/ao/operations-routes.ts#L32) |
 | `POST /finance/bulk` | [`FinanceController.bulkConfirm`](../../src/finance/finance.controller.ts#L144) | [`OperationsRoutes.confirm`](../../src/ao/operations-routes.ts#L45) |
-| `POST /finance` | [`FinanceController.create`](../../src/finance/finance.controller.ts#L182) | [`MoneyRoutes.create`](../../src/ao/money-routes.ts#L162) |
-| `PATCH /finance/:id` | [`FinanceController.update`](../../src/finance/finance.controller.ts#L196) | [`MoneyRoutes.edit`](../../src/ao/money-routes.ts#L207) |
-| `PATCH /finance/:id/status` | [`FinanceController.updateStatus`](../../src/finance/finance.controller.ts#L211) | [`MoneyRoutes.status`](../../src/ao/money-routes.ts#L240) |
-| `DELETE /finance/:id` | [`FinanceController.remove`](../../src/finance/finance.controller.ts#L226) | [`MoneyRoutes.remove`](../../src/ao/money-routes.ts#L264) |
-| `POST /finance/:id/deductions` | [`FinanceController.addDeduction`](../../src/finance/finance.controller.ts#L238) | [`MoneyRoutes.add`](../../src/ao/money-routes.ts#L279) |
-| `DELETE /finance/deductions/:deductionId` | [`FinanceController.removeDeduction`](../../src/finance/finance.controller.ts#L251) | [`MoneyRoutes.undo`](../../src/ao/money-routes.ts#L331) |
-| `POST /finance/:id/attachments` | [`FinanceController.addAttachment`](../../src/finance/finance.controller.ts#L262) | [`MoneyRoutes.attach`](../../src/ao/money-routes.ts#L376) |
-| `DELETE /finance/:id/attachments/:attachmentId` | [`FinanceController.removeAttachment`](../../src/finance/finance.controller.ts#L304) | [`MoneyRoutes.detach`](../../src/ao/money-routes.ts#L412) |
+| `POST /finance` | [`FinanceController.create`](../../src/finance/finance.controller.ts#L182) | [`MoneyRoutes.create`](../../src/ao/money-routes.ts#L168) |
+| `PATCH /finance/:id` | [`FinanceController.update`](../../src/finance/finance.controller.ts#L196) | [`MoneyRoutes.edit`](../../src/ao/money-routes.ts#L213) |
+| `PATCH /finance/:id/status` | [`FinanceController.updateStatus`](../../src/finance/finance.controller.ts#L211) | [`MoneyRoutes.status`](../../src/ao/money-routes.ts#L246) |
+| `DELETE /finance/:id` | [`FinanceController.remove`](../../src/finance/finance.controller.ts#L226) | [`MoneyRoutes.remove`](../../src/ao/money-routes.ts#L270) |
+| `POST /finance/:id/deductions` | [`FinanceController.addDeduction`](../../src/finance/finance.controller.ts#L238) | [`MoneyRoutes.add`](../../src/ao/money-routes.ts#L285) |
+| `DELETE /finance/deductions/:deductionId` | [`FinanceController.removeDeduction`](../../src/finance/finance.controller.ts#L251) | [`MoneyRoutes.undo`](../../src/ao/money-routes.ts#L337) |
+| `POST /finance/:id/attachments` | [`FinanceController.addAttachment`](../../src/finance/finance.controller.ts#L262) | [`MoneyRoutes.attach`](../../src/ao/money-routes.ts#L382) |
+| `DELETE /finance/:id/attachments/:attachmentId` | [`FinanceController.removeAttachment`](../../src/finance/finance.controller.ts#L304) | [`MoneyRoutes.detach`](../../src/ao/money-routes.ts#L418) |
 | `POST /job-ads` | [`JobAdsController.create`](../../src/job-ads/job-ads.controller.ts#L118) | [`RequirementRoutes.createJobAd`](../../src/ao/requirement-routes.ts#L288) |
 | `PATCH /job-ads/:id` | [`JobAdsController.update`](../../src/job-ads/job-ads.controller.ts#L129) | [`RequirementRoutes.updateJobAd`](../../src/ao/requirement-routes.ts#L294) |
 | `DELETE /job-ads/:id` | [`JobAdsController.remove`](../../src/job-ads/job-ads.controller.ts#L144) | [`RequirementRoutes.deleteJobAd`](../../src/ao/requirement-routes.ts#L308) |
