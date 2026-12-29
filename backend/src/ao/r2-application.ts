@@ -1,3 +1,11 @@
+import { DocumentRoutes } from './document-routes';
+import { ContractRoutes } from './contract-routes';
+import { HistoryRoutes } from './history-routes';
+import { ReportRoutes } from './report-routes';
+import { FleetRoutes } from './fleet-routes';
+import { RequirementRoutes } from './requirement-routes';
+import { SettingsRoutes } from './settings-routes';
+import { OperationsRoutes } from './operations-routes';
 import { CompanyRoutes } from './company-routes';
 import { CalendarRoutes } from './calendar-routes';
 import { InboxRoutes } from './inbox-routes';
@@ -70,7 +78,7 @@ export async function prepareR2(
   const root: DynamicModule = {
     module: IsolatedR2,
     imports: [AppModule],
-    controllers: [...def.controllers, R2WriteRoutes, InboxRoutes, CalendarRoutes, CompanyRoutes],
+    controllers: [...def.controllers, R2WriteRoutes, InboxRoutes, CalendarRoutes, CompanyRoutes, OperationsRoutes, SettingsRoutes, RequirementRoutes, FleetRoutes, ReportRoutes, HistoryRoutes, ContractRoutes, DocumentRoutes],
     exports: [AO_LAB_READER],
     providers: [
       { provide: AO_LAB_READER, useValue: reader },
@@ -115,7 +123,7 @@ export async function prepareR2(
     app.useGlobalFilters(new I18nExceptionFilter());
     app.useGlobalInterceptors(new ConfidentialLocatorInterceptor());
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
-    const qualified = new Set([...def.controllers, R2WriteRoutes, InboxRoutes, CalendarRoutes, CompanyRoutes]);
+    const qualified = new Set([...def.controllers, R2WriteRoutes, InboxRoutes, CalendarRoutes, CompanyRoutes, OperationsRoutes, SettingsRoutes, RequirementRoutes, FleetRoutes, ReportRoutes, HistoryRoutes, ContractRoutes, DocumentRoutes]);
     app.useGlobalGuards({
       canActivate(context) {
         const req = context.switchToHttp().getRequest<Request>();
@@ -138,6 +146,31 @@ export async function prepareR2(
         // Preflight continues only to the CORS policy. The controller guard
         // still denies unqualified operations independently of this check.
         !['GET', 'HEAD', 'OPTIONS'].includes(req.method) &&
+        !(req.method === 'POST' && /^\/api\/v1\/documents\/(?:upload|bulk-download|type-permissions\/[^/]+\/[^/]+|[^/]+\/(?:renew|verify|revert-verification|archive|unarchive))$/.test(req.path)) &&
+        !(['DELETE','PATCH'].includes(req.method) && /^\/api\/v1\/documents\/[^/]+$/.test(req.path)) &&
+        !(req.method === 'POST' && /^\/api\/v1\/(?:employees\/[^/]+\/contracts(?:\/with-document|\/[^/]+\/end)?|contracts\/settings\/run-status-sweep)$/.test(req.path)) &&
+        !(req.method === 'PATCH' && /^\/api\/v1\/employees\/[^/]+\/contracts\/[^/]+(?:\/with-document)?$/.test(req.path)) &&
+        !(req.method === 'DELETE' && /^\/api\/v1\/employees\/[^/]+\/contracts\/[^/]+$/.test(req.path)) &&
+        !(req.method === 'PUT' && req.path==='/api/v1/contracts/settings/document-types') &&
+        !(req.method === 'POST' && /^\/api\/v1\/(?:employees\/[^/]+\/work-history(?:\/[^/]+\/attachments)?|profile-notes\/[^/]+\/attachments)$/.test(req.path)) &&
+        !(['PATCH','DELETE'].includes(req.method) && /^\/api\/v1\/employees\/[^/]+\/work-history\/[^/]+$/.test(req.path)) &&
+        !(req.method === 'DELETE' && /^\/api\/v1\/(?:employees\/[^/]+\/work-history\/[^/]+|profile-notes)\/attachments\/[^/]+$/.test(req.path)) &&
+        !(req.method === 'POST' && /^\/api\/v1\/reports(?:\/preview|\/[^/]+\/(?:run|export|share))?$/.test(req.path)) &&
+        !(['PUT','DELETE'].includes(req.method) && /^\/api\/v1\/reports\/[^/]+$/.test(req.path)) &&
+        !(req.method === 'DELETE' && /^\/api\/v1\/reports\/[^/]+\/share\/[^/]+$/.test(req.path)) &&
+        !(req.method === 'PATCH' && /^\/api\/v1\/reports\/[^/]+\/visibility$/.test(req.path)) &&
+        !(req.method === 'POST' && /^\/api\/v1\/vehicles(?:\/(?:workshops|maintenance\/(?:types|records|records\/[\w-]+\/attachments)|[\w-]+\/(?:drivers|documents)))?$/.test(req.path)) &&
+        !(['PATCH','DELETE'].includes(req.method) && /^\/api\/v1\/vehicles\/(?:(?:workshops|maintenance\/(?:types|records)|[\w-]+\/documents)\/)?[\w-]+$/.test(req.path)) &&
+        !(req.method === 'DELETE' && /^\/api\/v1\/vehicles\/(?:maintenance\/attachments|[\w-]+\/drivers)\/[\w-]+$/.test(req.path)) &&
+        !(req.method === 'POST' && /^\/api\/v1\/(job-ads|settings\/(job-types|workflow-stages))$/.test(req.path)) &&
+        !(['DELETE','PATCH'].includes(req.method) && /^\/api\/v1\/(job-ads|settings\/(job-types|workflow-stages))\/[\w-]+$/.test(req.path)) &&
+        !(req.method === 'POST' && /^\/api\/v1\/settings\/(transaction-types|work-history-event-types|notification-rules|document-types)$/.test(req.path)) &&
+        !(['PATCH', 'DELETE'].includes(req.method) && /^\/api\/v1\/settings\/(transaction-types|work-history-event-types|notification-rules|document-types)\/[\w-]+$/.test(req.path)) &&
+        !(req.method === 'PATCH' && /^\/api\/v1\/settings\/(vehicle\/[\w-]+|workflow-stages\/reorder)$/.test(req.path)) &&
+        !(req.method === 'PUT' && req.path === '/api/v1/settings/notifications/expiry-reminder-days') &&
+        !(req.method === 'POST' && ['/api/v1/finance/bulk', '/api/v1/finance/bulk/preview'].includes(req.path)) &&
+        !(req.method === 'PUT' && req.path === '/api/v1/document-procurements') &&
+        !(req.method === 'PATCH' && /^\/api\/v1\/compliance\/alerts\/[\w-]+$/.test(req.path)) &&
         !(req.method === 'POST' && req.path === '/api/v1/company-profiles') &&
         !(['PATCH', 'DELETE'].includes(req.method) && /^\/api\/v1\/company-profiles\/[\w-]+$/.test(req.path)) &&
         !(

@@ -53,6 +53,12 @@ async function fixture(c, config) {
   };
   const ids = { A: randomUUID(), B: randomUUID(), contract: randomUUID() };
   const perms = [
+    'compliance:update',
+    'job-ads:create',
+    'job-ads:update',
+    'job-ads:delete',
+    'settings:create',
+    'settings:delete',
     'company-profiles:create',
     'company-profiles:update',
     'company-profiles:delete',
@@ -61,6 +67,8 @@ async function fixture(c, config) {
     'employees:update',
     'applicants:read',
     'applicants:update',
+    'documents:revert-verification',
+    'documents:create',
     'documents:read',
     'attendance:create',
     'attendance:update',
@@ -76,6 +84,10 @@ async function fixture(c, config) {
     'agencies:update',
     'workflow:read',
     'attendance:delete',
+    'reports:read', 'reports:export', 'reports:create', 'reports:delete',
+    'vehicles:create',
+    'vehicles:update',
+    'vehicles:delete',
     'vehicles:read',
   ];
   for (const tenant of ['A', 'B']) {
@@ -368,6 +380,14 @@ async function execute(cluster, major, exceptions, NativeClient, readerSpec) {
     try {
       results.guardedWrites = await verifyR2Writes(c, http, ids, capture, tokens, mailbox);
       Object.assign(results.guardedWrites, await (await import('./company-http.mjs')).companyWrites(c, http));
+      Object.assign(results.guardedWrites, await (await import('./operations-http.mjs')).operationWrites(c, http, ids));
+      Object.assign(results.guardedWrites, await (await import('./settings-http.mjs')).settingsWrites(c, http));
+      Object.assign(results.guardedWrites, await (await import('./requirements-http.mjs')).requirementWrites(c, http));
+      Object.assign(results.guardedWrites, await (await import('./document-http.mjs')).documentWrites(c, http, ids, live, tokens));
+      Object.assign(results.guardedWrites, await (await import('./contract-http.mjs')).contractWrites(c, http, ids, live, tokens));
+      Object.assign(results.guardedWrites, await (await import('./history-http.mjs')).historyWrites(c, http, ids, live, tokens));
+      Object.assign(results.guardedWrites, await (await import('./report-http.mjs')).reportWrites(c, http, ids, live, tokens));
+      Object.assign(results.guardedWrites, await (await import('./fleet-http.mjs')).fleetWrites(c, http, ids, live, tokens));
       Object.assign(results.guardedWrites, await (await import('./inbox-http.mjs')).inboxWrites(c,http));
       Object.assign(results.guardedWrites, await (await import("./calendar-http.mjs")).calendarWrites(c,http,ids));
       Object.assign(results.guardedWrites, await (await import("./calendar-http.mjs")).accountWrites(c,http));

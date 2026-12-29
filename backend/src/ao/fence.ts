@@ -37,7 +37,7 @@ export const financeScope = new AsyncLocalStorage<{
   ids: string[];
   batch?: string;
 }>();
-const calendarTicket = new AsyncLocalStorage<{ model: string; op: string; args: unknown; used: boolean }>();
+const modelTicket = new AsyncLocalStorage<{ model: string; op: string; args: unknown; used: boolean }>();
 export function calendarCommand(
   tx: Tx,
   name: 'appointment' | 'profileNoteReminder' | 'appointmentEvent' | 'profileNoteReminderEvent' | 'auditLog',
@@ -49,9 +49,173 @@ export function calendarCommand(
     (op === 'updateMany' && name !== 'appointment' && name !== 'profileNoteReminder')
   )
     reject();
-  return calendarTicket.run(
+  return modelTicket.run(
     { model: name[0].toUpperCase() + name.slice(1), op, args: structuredClone(args), used: false },
     async () => await (tx as any)[name][op](args),
+  );
+}
+// The platform settings adapter gives one scalar mutation to a known
+// model. NO arbitrary model name, nested writes or unrestricted delete.
+export function settingCommand(
+  tx: Tx,
+  name:
+    | 'financeTransactionType'
+    | 'workHistoryEventTypeSetting'
+    | 'documentType'
+    | 'notificationRule'
+    | 'systemSetting'
+    | 'stageTemplate',
+  op: 'create' | 'update' | 'upsert' | 'deleteMany',
+  args: any,
+) {
+  if (!rawScope.getStore()) reject();
+  const fields = {
+    financeTransactionType: ['name', 'sortOrder', 'isActive'],
+    workHistoryEventTypeSetting: ['value', 'label', 'sortOrder', 'isActive'],
+    documentType: [
+      'name',
+      'category',
+      'description',
+      'required',
+      'trackExpiry',
+      'renewalPeriodDays',
+      'isActive',
+      'expiryReminderDays',
+    ],
+    notificationRule: [
+      'name',
+      'trigger',
+      'entityType',
+      'daysBeforeExpiry',
+      'channels',
+      'recipientRoles',
+      'isActive',
+      'deletedAt',
+    ],
+    stageTemplate: ['order'],
+    systemSetting: ['key', 'value', 'category', 'description', 'isPublic', 'updatedById'],
+  };
+  if (name === 'systemSetting') {
+    const key = args.where?.key;
+    if (!key || Object.keys(args.where).length !== 1) reject();
+    if (op === 'deleteMany') {
+      if (key !== 'notifications.expiryReminderDays') reject();
+    } else if (
+      op !== 'upsert' ||
+      args.create?.key !== key ||
+      !(
+        key === 'notifications.expiryReminderDays' ||
+        key === 'contracts.documentTypeIds' ||
+        /^vehicle\.[a-zA-Z]+$/.test(key)
+      ) ||
+      'key' in args.update
+    )
+      reject();
+  } else {
+    if (op !== 'create' && op !== 'update') reject();
+    if (op === 'update' && (!args.where?.id || typeof args.where.id !== 'string')) reject();
+    if (name === 'stageTemplate' && op !== 'update') reject();
+  }
+  for (const data of op === 'upsert' ? [args.create, args.update] : op === 'deleteMany' ? [] : [args.data]) {
+    if (!data || Object.keys(data).some((k) => !fields[name].includes(k))) reject();
+    for (const value of Object.values(data)) {
+      if (
+        value != null &&
+        typeof value === 'object' &&
+        !(value instanceof Date) &&
+        !(
+          Array.isArray(value) &&
+          value.every((v) => (name === 'documentType' ? Number.isInteger(v) : typeof v === 'string'))
+        )
+      )
+        reject();
+    }
+  }
+  return modelTicket.run(
+    { model: name[0].toUpperCase() + name.slice(1), op, args: structuredClone(args), used: false },
+    async () => await (tx as any)[name][op](args),
+  );
+}
+// A write ticket binds a single validated source command, or a set of
+// references to that same source. No nested relation mutations.
+export function requirementCommand(
+  tx: Tx,
+  target: 'jobType' | 'jobAd' | 'stageTemplate' | 'documentRequirementRef',
+  operation: 'create' | 'update' | 'createMany' | 'deleteMany',
+  args: any,
+) {
+  if (!rawScope.getStore()) reject();
+  if (target === 'documentRequirementRef') {
+    if (operation === 'deleteMany') {
+      if (!args.where?.sourceId || !args.where?.sourceKind || Object.keys(args.where).length !== 2) reject();
+    } else if (operation !== 'createMany' || !args.data?.length) reject();
+  } else {
+    if (!['create', 'update'].includes(operation) || (operation === 'update' && !args.where?.id)) reject();
+    if (target === 'jobAd' && !(operation === 'create' ? args.data.tenantId : args.where.tenantId)) reject();
+    for (const v of Object.values(args.data)) {
+      if (
+        v !== null &&
+        typeof v === 'object' &&
+        !(v instanceof Date) &&
+        !(Array.isArray(v) && v.every((s) => typeof s === 'string'))
+      )
+        reject();
+    }
+  }
+  return modelTicket.run(
+    {
+      model: target[0].toUpperCase() + target.slice(1),
+      op: operation,
+      args: structuredClone(args),
+      used: false,
+    },
+    async () => await (tx as any)[target][operation](args),
+  );
+}
+export type FleetModel =
+  | 'vehicle'
+  | 'workshop'
+  | 'maintenanceType'
+  | 'vehicleDriverAssignment'
+  | 'vehicleDocument'
+  | 'maintenanceRecord'
+  | 'maintenanceRecordSparePart'
+  | 'maintenanceRecordAttachments';
+export function fleetCommand(tx: Tx, model: FleetModel, op: 'create' | 'update' | 'deleteMany', args: any) {
+  if (!rawScope.getStore()) reject();
+  if (op === 'deleteMany') {
+    if (
+      model !== 'maintenanceRecordSparePart' ||
+      typeof args.where?.maintenanceRecordId !== 'string' ||
+      !args.where.maintenanceRecordId
+    )
+      reject();
+  } else {
+    if (op === 'update' && (!args.where?.id || typeof args.where.id !== 'string')) reject();
+    if (
+      ['vehicle', 'workshop', 'maintenanceRecord', 'vehicleDocument'].includes(model) &&
+      !(op === 'create'
+        ? args.data.tenantId
+        : args.where.tenantId ||
+          (model === 'vehicleDocument' && args.where.vehicleId && args.where.tenantId === null))
+    )
+      reject();
+    for (const [k, v] of Object.entries(args.data)) {
+      if (v == null || typeof v !== 'object' || v instanceof Date) continue;
+      if (
+        model === 'vehicle' &&
+        k === 'customAttributes' &&
+        !Array.isArray(v) &&
+        Object.values(v).every((x) => typeof x === 'string')
+      )
+        continue;
+      if (Array.isArray(v) && v.every((x) => typeof x === 'string')) continue;
+      reject();
+    }
+  }
+  return modelTicket.run(
+    { model: model[0].toUpperCase() + model.slice(1), op, args: structuredClone(args), used: false },
+    async () => await (tx as any)[model][op](args),
   );
 }
 function allowModel(model: string, op: string, a: any) {
@@ -68,7 +232,7 @@ function allowModel(model: string, op: string, a: any) {
     ].includes(op)
   )
     return;
-  const ticket = calendarTicket.getStore();
+  const ticket = modelTicket.getStore();
   if (ticket) {
     if (
       !rawScope.getStore() ||
@@ -220,4 +384,153 @@ export function fenced(db: any, rawTables = new Set(['INSERT INTO profile_notes'
       },
     },
   });
+}
+
+// The enclosing route locks the report and checks the requested grant.
+// Only scalar report data or children of that exact report can be written.
+export function reportCommand(
+  tx: Tx,
+  id: string,
+  tenant: string,
+  model: 'report' | 'reportShare' | 'reportColumn' | 'reportFilter' | 'reportSorting',
+  op: 'create' | 'update' | 'createMany' | 'deleteMany' | 'upsert',
+  args: any,
+) {
+  if (!rawScope.getStore() || !id || !tenant) reject();
+  if (model === 'report') {
+    if (
+      op === 'create'
+        ? args.data.id !== id || args.data.tenantId !== tenant
+        : op !== 'update' ||
+          args.where.id !== id ||
+          args.where.tenantId !== tenant ||
+          'tenantId' in args.data ||
+          'id' in args.data
+    )
+      reject();
+  } else if (model === 'reportShare') {
+    const key = args.where.reportId_userId;
+    if (
+      op === 'upsert'
+        ? key?.reportId !== id ||
+          !key.userId ||
+          args.create.reportId !== id ||
+          args.create.userId !== key.userId ||
+          'reportId' in args.update ||
+          'userId' in args.update
+        : op !== 'deleteMany' || args.where.reportId !== id || !args.where.userId
+    )
+      reject();
+  } else if (
+    op === 'createMany'
+      ? !args.data.length || args.data.some((d: any) => d.reportId !== id)
+      : op !== 'deleteMany' || args.where.reportId !== id
+  )
+    reject();
+  const rows = op === 'upsert' ? [args.create, args.update] : op === 'deleteMany' ? [] : [].concat(args.data);
+  for (const row of rows)
+    for (const v of Object.values(row))
+      if (v != null && typeof v === 'object' && !(v instanceof Date)) reject();
+  return modelTicket.run(
+    { model: model[0].toUpperCase() + model.slice(1), op, args: structuredClone(args), used: false },
+    async () => await (tx as any)[model][op](args),
+  );
+}
+
+export function historyCommand(
+  tx: Tx,
+  model:
+    | 'employeeWorkHistory'
+    | 'employeeWorkHistoryAttachment'
+    | 'profileNoteAttachment'
+    | 'privateProfileNoteAttachments',
+  op: 'create' | 'update',
+  args: any,
+) {
+  if (!rawScope.getStore()) reject();
+  const parent = {
+    employeeWorkHistory: 'employeeId',
+    employeeWorkHistoryAttachment: 'workHistoryId',
+    profileNoteAttachment: 'noteId',
+    privateProfileNoteAttachments: 'noteId',
+  }[model];
+  const key = op === 'create' ? args.data : args.where;
+  if (
+    !key?.[parent] ||
+    (op === 'update' && (!key.id || key.deletedAt !== null || parent in args.data || 'tenantId' in args.data))
+  )
+    reject();
+  if (model !== 'profileNoteAttachment' && !key.tenantId) reject();
+  for (const v of Object.values(args.data))
+    if (v != null && typeof v === 'object' && !(v instanceof Date)) reject();
+  return modelTicket.run(
+    { model: model[0].toUpperCase() + model.slice(1), op, args: structuredClone(args), used: false },
+    async () => await (tx as any)[model][op](args),
+  );
+}
+
+// One-shot capabilities for the document lifecycle. Never admit relations,
+// nested writes, unscoped mutations, or changes to document ownership.
+export function documentCommand(
+  tx: Tx,
+  tenant: string,
+  id: string,
+  model: 'document' | 'documentTypePermission' | 'complianceAlert',
+  op: 'create' | 'update' | 'updateMany' | 'upsert',
+  args: any,
+) {
+  if (!rawScope.getStore() || !id || !tenant) reject();
+  const { data, where } = args;
+  if (model === 'documentTypePermission') {
+    const k = where?.documentTypeId_roleId;
+    if (
+      op !== 'upsert' ||
+      !k?.roleId ||
+      k.documentTypeId !== id ||
+      args.create.documentTypeId !== id ||
+      args.create.roleId !== k.roleId ||
+      Object.keys(args.update).some(
+        (s) => !['canView', 'canEdit', 'canUpload', 'canDelete', 'canRenew'].includes(s),
+      )
+    )
+      reject();
+  } else if (model === 'document') {
+    if (op === 'create') {
+      if (
+        data.id !== id ||
+        data.tenantId !== tenant ||
+        !data.entityId ||
+        !data.entityType ||
+        !data.uploadedById ||
+        data.status !== 'PENDING'
+      )
+        reject();
+    } else if (
+      op !== 'update' ||
+      where.id !== id ||
+      (where.tenantId !== tenant && !(where.tenantId === null && where.entityType && where.entityId)) ||
+      where.deletedAt !== null ||
+      Object.keys(data).some((k) =>
+        ['id', 'tenantId', 'entityId', 'entityType', 'fileUrl', 'uploadedById', 'renewedFromId'].includes(k),
+      )
+    )
+      reject();
+  } else {
+    const key = op === 'create' ? data : where;
+    if (
+      !['create', 'update', 'updateMany'].includes(op) ||
+      key.documentId !== id ||
+      key.tenantId !== tenant ||
+      !key.entityId ||
+      !key.entityType
+    )
+      reject();
+  }
+  for (const d of op === 'upsert' ? [args.create, args.update] : [data])
+    for (const v of Object.values(d))
+      if (v != null && typeof v === 'object' && !(v instanceof Date)) reject();
+  return modelTicket.run(
+    { model: model[0].toUpperCase() + model.slice(1), op, args: structuredClone(args), used: false },
+    async () => await (tx as any)[model][op](args),
+  );
 }

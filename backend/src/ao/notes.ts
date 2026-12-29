@@ -28,7 +28,7 @@ const permission = (kind: string, action: string) =>
 const validate = (kind: NoteOwner, id: string) => {
   if (!NOTE_OWNERS.includes(kind) || !id) throw new BadRequestException();
 };
-async function event(tx: Tx, note: string, u: Actor, action: string) {
+export async function event(tx: Tx, note: string, u: Actor, action: string) {
   await parent(tx, u, 'private_profile_note_events.tenantId', u.tenantId);
   await parent(tx, u, 'private_profile_note_events.actorId', u.id);
   await tx.$executeRaw`INSERT INTO private_profile_note_events(id,"noteId","tenantId",action,"actorId","at")
@@ -71,11 +71,42 @@ export class AoNotes {
         FROM profile_notes pn WHERE pn."ownerType"::text=${kind} AND pn."ownerId"=${id} AND pn."deletedAt" IS NULL
         AND ${attributedToSql(profileNoteAttributionValues(), u.tenantId)}
         ${privatePart} ${historical} ORDER BY "createdAt" DESC,id DESC`);
+      // Keep public and private attachments separate. A private or
+      // historical note can have the same id, never join it by id alone.
+      const eligible = rows
+        .filter((row) => !row.isPrivate && row.sourceType === 'PROFILE')
+        .map((r) => String(r.id));
+      const files = eligible.length
+        ? await tx.profileNoteAttachment.findMany({
+            where: { noteId: { in: eligible }, deletedAt: null },
+            select: {
+              id: true,
+              noteId: true,
+              fileName: true,
+              fileSize: true,
+              mimeType: true,
+              createdAt: true,
+            },
+            orderBy: { createdAt: 'asc' },
+          })
+        : [];
+      const privateIds = rows
+        .filter((r) => r.isPrivate && r.sourceType === 'PROFILE')
+        .map((r) => String(r.id));
+      const hidden =
+        privateIds.length && this.access.lease.kind !== 'CRB'
+          ? await tx.$queryRaw<any[]>(
+              Prisma.sql`SELECT id,"noteId","fileName",size AS "fileSize","mimeType","createdAt" FROM private_profile_note_attachments WHERE "tenantId"=${u.tenantId} AND "deletedAt" IS NULL AND "noteId" IN (${Prisma.join(privateIds)}) ORDER BY "createdAt"`,
+            )
+          : [];
       return rows.map((row) => ({
         ...row,
         legacyStageNote: row.sourceType === 'WORKFLOW_STAGE',
-        attachments: [],
-        attachmentsAvailable: false,
+        attachments:
+          row.sourceType === 'PROFILE'
+            ? (row.isPrivate ? hidden : files).filter((f) => f.noteId === row.id)
+            : [],
+        attachmentsAvailable: row.sourceType === 'PROFILE' && this.access.lease.kind !== 'CRB',
         editable: false,
       }));
     });
