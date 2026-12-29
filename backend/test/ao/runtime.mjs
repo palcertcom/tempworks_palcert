@@ -61,6 +61,7 @@ async function fixture(c, config) {
     'documents:read',
     'attendance:create',
     'attendance:update',
+    'workflow:create',
     'workflow:delete',
     'workflow:update',
     'documents:update',
@@ -362,6 +363,8 @@ async function execute(cluster, major, exceptions, NativeClient, readerSpec) {
     };
     try {
       results.guardedWrites = await verifyR2Writes(c, http, ids, capture, tokens, mailbox);
+      Object.assign(results.guardedWrites, await (await import("./public-write.mjs")).publicWrites(c, http, live));
+      Object.assign(results.guardedWrites, await (await import("./assignment-http.mjs")).assignmentWrites(c,http));
     } finally {
       mail.sendTwoFactorCode = send;
     }

@@ -1,3 +1,12 @@
+import { assignCandidate, assignmentRoles } from './assign-candidate';
+import { AssignCandidateToWorkflowDto } from '../pipeline/dto/create-pipeline.dto';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { UseInterceptors, UploadedFile } from '@nestjs/common';
+import { StorageService } from '../common/storage/storage.service';
+import { EmailService } from '../email/email.service';
+import { DocumentIdService } from '../documents/document-id.service';
+import { memoryUpload, DOCUMENT_MIME } from '../common/storage/multer.config';
+import { captcha, PublicApplication, submit, upload, type Attachment } from './public-application';
 import { saveEmployee } from './employee-write';
 import { CreateEmployeeDto } from '../employees/dto/create-employee.dto';
 import { UpdateEmployeeDto } from '../employees/dto/update-employee.dto';
@@ -58,7 +67,7 @@ export class R2Writes {
     private readonly db: PrismaService,
     private readonly lease: AoAdmission,
   ) {}
-  private async transaction<T>(run: (tx: Tx) => Promise<T>): Promise<T> {
+  private async transaction<T>(run: (tx: Tx) => Promise<T>, retrySafe = true): Promise<T> {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         return await this.db.$transaction(
@@ -73,7 +82,7 @@ export class R2Writes {
       } catch (e) {
         const retry =
           e instanceof ChainMoved || e?.code === 'P2034' || ['40001', '40P01'].includes(e?.meta?.code);
-        if (!retry) throw e;
+        if (!retry || !retrySafe) throw e;
         if (attempt) throw new ConflictException('AO_CONCURRENT_CHANGE');
       }
     }
@@ -262,6 +271,30 @@ export class R2Writes {
       };
     });
   }
+  async publicSubmit(dto: PublicApplication, modules: ModuleRef) {
+    await this.transaction(async () => undefined);
+    await captcha(dto.recaptchaToken);
+    const saved = await this.transaction((tx) => submit(tx, dto));
+    const email = modules.get(EmailService, { strict: false });
+    if (process.env.RESEND_API_KEY)
+      void email
+        .sendApplicationConfirmation(
+          dto.email,
+          dto.firstName + ' ' + dto.lastName,
+          saved.leadNumber,
+          dto.applicationData ?? {},
+        )
+        .catch(() => undefined);
+    return saved;
+  }
+  publicUpload(file: Express.Multer.File, d: Attachment, modules: ModuleRef) {
+    const storage = modules.get(StorageService, { strict: false });
+    const ids = modules.get(DocumentIdService, { strict: false });
+    return this.transaction((tx) => upload(tx, file, d, storage, ids), false);
+  }
+  workflow(u: Actor, dto: AssignCandidateToWorkflowDto) {
+    return this.transaction((tx) => assignCandidate(tx, u, dto));
+  }
   employee(u: Actor, dto: Partial<CreateEmployeeDto>, id?: string) {
     return this.transaction((tx) => saveEmployee(tx, u, dto, id));
   }
@@ -335,6 +368,30 @@ export class R2WriteRoutes {
   @HttpCode(200)
   resend(@Body() dto: TwoFactorResendDto) {
     return this.writes.login({ kind: 'resend', challengeId: dto.challengeId }, this.modules);
+  }
+  @Public()
+  @Post('applicants/public/submit')
+  @Header('Cache-Control', 'no-store')
+  submit(@Body() dto: PublicApplication) {
+    return this.writes.publicSubmit(dto, this.modules);
+  }
+  @Public()
+  @Post('documents/public/upload')
+  @Header('Cache-Control', 'no-store')
+  @UseInterceptors(
+    FileInterceptor(
+      'file',
+      memoryUpload({ mimeTypes: DOCUMENT_MIME, maxBytes: parseInt(process.env.MAX_FILE_SIZE || '10485760') }),
+    ),
+  )
+  upload(@UploadedFile() file: Express.Multer.File, @Body() d: Attachment) {
+    return this.writes.publicUpload(file, d, this.modules);
+  }
+  @Post('workflows/assign')
+  @Roles(...assignmentRoles)
+  @RequirePermission('workflow:create')
+  workflow(@CurrentUser() u: Actor, @Body() dto: AssignCandidateToWorkflowDto) {
+    return this.writes.workflow(u, dto);
   }
   @Post('employees')
   @Roles('System Admin', 'HR Manager')

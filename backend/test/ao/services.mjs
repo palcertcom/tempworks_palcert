@@ -210,7 +210,9 @@ export async function exerciseServices(app, Client, url, u, ids, capture, cleanU
             create: { name: permission, module, action },
             update: {},
           });
-          await tx.rolePermission.create({ data: { roleId: u.roleId, permissionId: item.id } });
+          // The HTTP fixtures may already hold this grant. Never duplicate a role/permission pair.
+          if (!(await tx.rolePermission.findFirst({ where: { roleId: u.roleId, permissionId: item.id } })))
+            await tx.rolePermission.create({ data: { roleId: u.roleId, permissionId: item.id } });
         }
         const run = async (name, fn) => {
           const seen = [];

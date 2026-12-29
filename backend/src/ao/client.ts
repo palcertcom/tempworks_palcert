@@ -14,6 +14,10 @@ type NamedWrite =
   | 'create-employee'
   | 'employee_stages'
   | 'employee_agency_access'
+  | 'candidate_workflow_assignments'
+  | 'create-applicant'
+  | 'create-document'
+  | 'identifier_sequences'
   | 'employees'
   | 'agencies'
   | 'applicants'
@@ -24,29 +28,34 @@ type NamedWrite =
   | 'users'
   | 'audit_logs';
 const ticket = new AsyncLocalStorage<{ table: NamedWrite; used: boolean }>();
-export function namedWrite(table: NamedWrite, work: () => Promise<number>) {
+export function namedWrite<T>(table: NamedWrite, work: () => Promise<T>) {
   return ticket.run({ table, used: false }, async () => await work());
 }
 class AuthorizedCommands extends Set<string> {
   override has(command: string) {
     const permit = ticket.getStore();
     if (!permit) return super.has(command);
-    if (
-      permit.used ||
-      command !==
-        (permit.table === 'create-employee'
-          ? 'INSERT INTO employees'
-          : permit.table === 'issue-challenge'
-            ? 'INSERT INTO two_factor_challenges'
-            : permit.table === 'purge-document'
-              ? 'DELETE FROM documents'
-              : (['storage_purge_queue', 'audit_logs', 'employee_stages', 'employee_agency_access'].includes(
-                  permit.table,
-                )
-                  ? 'INSERT INTO '
-                  : 'UPDATE ') + permit.table)
-    )
-      return false;
+    const expected: Record<NamedWrite, string> = {
+      'create-employee': 'INSERT INTO employees',
+      candidate_workflow_assignments: 'INSERT INTO candidate_workflow_assignments',
+      'create-applicant': 'INSERT INTO applicants',
+      'create-document': 'INSERT INTO documents',
+      'issue-challenge': 'INSERT INTO two_factor_challenges',
+      'purge-document': 'DELETE FROM documents',
+      identifier_sequences: 'INSERT INTO identifier_sequences',
+      audit_logs: 'INSERT INTO audit_logs',
+      employee_stages: 'INSERT INTO employee_stages',
+      employee_agency_access: 'INSERT INTO employee_agency_access',
+      storage_purge_queue: 'INSERT INTO storage_purge_queue',
+      users: 'UPDATE users',
+      employees: 'UPDATE employees',
+      agencies: 'UPDATE agencies',
+      documents: 'UPDATE documents',
+      applicants: 'UPDATE applicants',
+      notification_email_outbox: 'UPDATE notification_email_outbox',
+      two_factor_challenges: 'UPDATE two_factor_challenges',
+    };
+    if (permit.used || command !== expected[permit.table]) return false;
     permit.used = true;
     return true;
   }
