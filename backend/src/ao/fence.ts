@@ -432,3 +432,35 @@ export function reportCommand(
     async () => await (tx as any)[model][op](args),
   );
 }
+
+export function historyCommand(
+  tx: Tx,
+  model:
+    | 'employeeWorkHistory'
+    | 'employeeWorkHistoryAttachment'
+    | 'profileNoteAttachment'
+    | 'privateProfileNoteAttachments',
+  op: 'create' | 'update',
+  args: any,
+) {
+  if (!rawScope.getStore()) reject();
+  const parent = {
+    employeeWorkHistory: 'employeeId',
+    employeeWorkHistoryAttachment: 'workHistoryId',
+    profileNoteAttachment: 'noteId',
+    privateProfileNoteAttachments: 'noteId',
+  }[model];
+  const key = op === 'create' ? args.data : args.where;
+  if (
+    !key?.[parent] ||
+    (op === 'update' && (!key.id || key.deletedAt !== null || parent in args.data || 'tenantId' in args.data))
+  )
+    reject();
+  if (model !== 'profileNoteAttachment' && !key.tenantId) reject();
+  for (const v of Object.values(args.data))
+    if (v != null && typeof v === 'object' && !(v instanceof Date)) reject();
+  return modelTicket.run(
+    { model: model[0].toUpperCase() + model.slice(1), op, args: structuredClone(args), used: false },
+    async () => await (tx as any)[model][op](args),
+  );
+}

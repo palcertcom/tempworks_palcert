@@ -21,7 +21,7 @@
 | `employees/:employeeId/contracts` | 6 | 0 | 6 |
 | `document-procurements` | 1 | 1 | 0 |
 | `documents` | 13 | 3 | 10 |
-| `employees/:employeeId/work-history` | 5 | 0 | 5 |
+| `employees/:employeeId/work-history` | 5 | 5 | 0 |
 | `employees` | 9 | 3 | 6 |
 | `finance` | 10 | 2 | 8 |
 | `job-ads` | 3 | 3 | 0 |
@@ -29,7 +29,7 @@
 | `notifications/admin` | 8 | 0 | 8 |
 | `notifications` | 10 | 10 | 0 |
 | `workflows` | 25 | 2 | 23 |
-| `profile-notes` | 9 | 7 | 2 |
+| `profile-notes` | 9 | 9 | 0 |
 | `recycle-bin` | 3 | 0 | 3 |
 | `reports` | 9 | 9 | 0 |
 | `roles` | 3 | 0 | 3 |
@@ -40,7 +40,7 @@
 | `users` | 15 | 3 | 12 |
 | `vehicles` | 19 | 19 | 0 |
 | `workflow` | 6 | 0 | 6 |
-| **المجموع** | **267** | **108** | **159** |
+| **المجموع** | **267** | **115** | **152** |
 
 ## التفاصيل
 
@@ -142,11 +142,11 @@
 | `POST /documents/:id/unarchive` | [`DocumentsController.unarchive`](../../src/documents/documents.controller.ts#L367) | للمراجعة |
 | `DELETE /documents/:id` | [`DocumentsController.remove`](../../src/documents/documents.controller.ts#L378) | للمراجعة |
 | `POST /documents/type-permissions/:documentTypeId/:roleId` | [`DocumentsController.upsertDocTypePermission`](../../src/documents/documents.controller.ts#L397) | للمراجعة |
-| `POST /employees/:employeeId/work-history` | [`EmployeeWorkHistoryController.create`](../../src/employee-work-history/employee-work-history.controller.ts#L36) | للمراجعة |
-| `PATCH /employees/:employeeId/work-history/:entryId` | [`EmployeeWorkHistoryController.update`](../../src/employee-work-history/employee-work-history.controller.ts#L45) | للمراجعة |
-| `DELETE /employees/:employeeId/work-history/:entryId` | [`EmployeeWorkHistoryController.remove`](../../src/employee-work-history/employee-work-history.controller.ts#L58) | للمراجعة |
-| `POST /employees/:employeeId/work-history/:entryId/attachments` | [`EmployeeWorkHistoryController.addAttachment`](../../src/employee-work-history/employee-work-history.controller.ts#L71) | للمراجعة |
-| `DELETE /employees/:employeeId/work-history/:entryId/attachments/:attachmentId` | [`EmployeeWorkHistoryController.removeAttachment`](../../src/employee-work-history/employee-work-history.controller.ts#L106) | للمراجعة |
+| `POST /employees/:employeeId/work-history` | [`EmployeeWorkHistoryController.create`](../../src/employee-work-history/employee-work-history.controller.ts#L36) | [`HistoryRoutes.create`](../../src/ao/history-routes.ts#L168) |
+| `PATCH /employees/:employeeId/work-history/:entryId` | [`EmployeeWorkHistoryController.update`](../../src/employee-work-history/employee-work-history.controller.ts#L45) | [`HistoryRoutes.edit`](../../src/ao/history-routes.ts#L174) |
+| `DELETE /employees/:employeeId/work-history/:entryId` | [`EmployeeWorkHistoryController.remove`](../../src/employee-work-history/employee-work-history.controller.ts#L58) | [`HistoryRoutes.remove`](../../src/ao/history-routes.ts#L185) |
+| `POST /employees/:employeeId/work-history/:entryId/attachments` | [`EmployeeWorkHistoryController.addAttachment`](../../src/employee-work-history/employee-work-history.controller.ts#L71) | [`HistoryRoutes.addFile`](../../src/ao/history-routes.ts#L191) |
+| `DELETE /employees/:employeeId/work-history/:entryId/attachments/:attachmentId` | [`EmployeeWorkHistoryController.removeAttachment`](../../src/employee-work-history/employee-work-history.controller.ts#L106) | [`HistoryRoutes.removeFile`](../../src/ao/history-routes.ts#L218) |
 | `POST /employees/:id/agency-access` | [`EmployeesController.grantAgencyAccess`](../../src/employees/employees.controller.ts#L147) | للمراجعة |
 | `PATCH /employees/:id/agency-access/:agencyId` | [`EmployeesController.updateAgencyAccess`](../../src/employees/employees.controller.ts#L164) | للمراجعة |
 | `DELETE /employees/:id/agency-access/:agencyId` | [`EmployeesController.revokeAgencyAccess`](../../src/employees/employees.controller.ts#L177) | للمراجعة |
@@ -221,8 +221,8 @@
 | `POST /profile-notes` | [`ProfileNotesController.create`](../../src/profile-notes/profile-notes.controller.ts#L38) | [`CompatibleRoutes.add`](../../src/ao/application.ts#L62) |
 | `PATCH /profile-notes/:id` | [`ProfileNotesController.update`](../../src/profile-notes/profile-notes.controller.ts#L44) | [`CompatibleRoutes.edit`](../../src/ao/application.ts#L66) |
 | `DELETE /profile-notes/:id` | [`ProfileNotesController.remove`](../../src/profile-notes/profile-notes.controller.ts#L50) | [`CompatibleRoutes.remove`](../../src/ao/application.ts#L70) |
-| `POST /profile-notes/:id/attachments` | [`ProfileNotesController.attach`](../../src/profile-notes/profile-notes.controller.ts#L56) | للمراجعة |
-| `DELETE /profile-notes/attachments/:attachmentId` | [`ProfileNotesController.removeAttachment`](../../src/profile-notes/profile-notes.controller.ts#L81) | للمراجعة |
+| `POST /profile-notes/:id/attachments` | [`ProfileNotesController.attach`](../../src/profile-notes/profile-notes.controller.ts#L56) | [`HistoryRoutes.attach`](../../src/ao/history-routes.ts#L246) |
+| `DELETE /profile-notes/attachments/:attachmentId` | [`ProfileNotesController.removeAttachment`](../../src/profile-notes/profile-notes.controller.ts#L81) | [`HistoryRoutes.detach`](../../src/ao/history-routes.ts#L294) |
 | `POST /recycle-bin/:entityType/:id/restore` | [`RecycleBinController.restoreRecord`](../../src/recycle-bin/recycle-bin.controller.ts#L73) | للمراجعة |
 | `DELETE /recycle-bin/:entityType/:id` | [`RecycleBinController.hardDeleteRecord`](../../src/recycle-bin/recycle-bin.controller.ts#L93) | للمراجعة |
 | `POST /recycle-bin/cleanup/execute` | [`RecycleBinController.cleanupExecute`](../../src/recycle-bin/recycle-bin.controller.ts#L119) | للمراجعة |
