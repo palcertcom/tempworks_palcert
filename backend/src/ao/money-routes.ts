@@ -1,3 +1,4 @@
+import { trackedUpload } from './upload-transaction';
 import {
   Controller,
   Post,
@@ -385,7 +386,7 @@ export class MoneyRoutes {
       await months(tx, u, r);
       const name = decodeUploadFilename(file.originalname),
         attachmentId = randomUUID();
-      const obj = await this.modules.get(StorageService, { strict: false }).uploadFile(file.buffer, {
+      const obj = await trackedUpload(this.modules.get(StorageService, { strict: false }), file.buffer, {
         originalName: name,
         keyPrefix: 'finance/' + id + '/attachments',
         contentType: file.mimetype,
@@ -415,8 +416,17 @@ export class MoneyRoutes {
     return this.run(u, 'update', async (tx) => {
       const r = await locked(tx, u, id);
       await months(tx, u, r);
-      const where = { id: attachmentId, tenantId: u.tenantId, financialRecordId: id, deletedAt: null };
-      requireOne(await tx.financialRecordAttachment.findMany({ where, select: { id: true } }));
+      const attachment = requireOne(
+        await tx.$queryRaw<
+          any[]
+        >`SELECT "tenantId" FROM financial_record_attachments WHERE id=${attachmentId} AND "financialRecordId"=${id} AND ("tenantId"=${u.tenantId} OR "tenantId" IS NULL) AND "deletedAt" IS NULL FOR UPDATE`,
+      );
+      const where = {
+        id: attachmentId,
+        tenantId: attachment.tenantId,
+        financialRecordId: id,
+        deletedAt: null,
+      };
       await moneyCommand(tx, u, id, 'financialRecordAttachment', 'update', {
         where,
         data: { deletedAt: new Date(), deletedBy: u.id },

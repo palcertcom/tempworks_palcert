@@ -1,3 +1,4 @@
+import { trackedUpload } from './upload-transaction';
 import { syncDocument } from './document-sync';
 import {
   Controller,
@@ -142,7 +143,7 @@ export class DocumentRoutes {
       .get(DocumentIdService, { strict: false })
       .generate(entityId, entityType, documentTypeId, tx);
     const storage = this.modules.get(StorageService, { strict: false });
-    const saved = await storage.uploadFile(file.buffer, {
+    const saved = await trackedUpload(storage, file.buffer, {
       keyPrefix: 'documents/' + entityType + '/' + entityId + '/' + documentTypeId,
       originalName: decodeUploadFilename(file.originalname),
       contentType: file.mimetype,
@@ -188,6 +189,7 @@ export class DocumentRoutes {
       entityType,
       renewedFromId: original?.id ?? null,
     });
+    result.hasFile = !!result.fileUrl;
     delete result.fileUrl;
     return result;
   }

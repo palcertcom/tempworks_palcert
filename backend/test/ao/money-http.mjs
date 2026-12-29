@@ -76,6 +76,7 @@ export async function moneyWrites(c, http, ids, live, tokens) {
     await send('other', p, 404);
     assert.equal(uploads.length, 0);
     const att = await send('alice', p, 201);
+    await c.query('UPDATE financial_record_attachments SET "tenantId"=NULL WHERE id=$1', [att.id]);
     const drop = p + '/attachments/' + att.id;
     await http('other', 'DELETE', drop, 404);
     await http('alice', 'DELETE', drop, 200);

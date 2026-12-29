@@ -8,7 +8,7 @@
 
 | المجموعة | الإجمالي | معالج مباشر | للمراجعة |
 | --- | ---: | ---: | ---: |
-| `agencies` | 8 | 1 | 7 |
+| `agencies` | 8 | 7 | 1 |
 | `applicants` | 18 | 2 | 16 |
 | `application-drafts` | 7 | 0 | 7 |
 | `appointments` | 4 | 4 | 0 |
@@ -40,19 +40,19 @@
 | `users` | 15 | 3 | 12 |
 | `vehicles` | 19 | 19 | 0 |
 | `workflow` | 6 | 6 | 0 |
-| **المجموع** | **267** | **153** | **114** |
+| **المجموع** | **267** | **159** | **108** |
 
 ## التفاصيل
 
 | الطلب | التعريف الأصلي | معالج AO‑1 المباشر |
 | --- | --- | --- |
-| `POST /agencies` | [`AgenciesController.create`](../../src/agencies/agencies.controller.ts#L79) | للمراجعة |
-| `PATCH /agencies/:id` | [`AgenciesController.update`](../../src/agencies/agencies.controller.ts#L92) | للمراجعة |
+| `POST /agencies` | [`AgenciesController.create`](../../src/agencies/agencies.controller.ts#L79) | [`AgencyRoutes.create`](../../src/ao/agency-routes.ts#L86) |
+| `PATCH /agencies/:id` | [`AgenciesController.update`](../../src/agencies/agencies.controller.ts#L92) | [`AgencyRoutes.edit`](../../src/ao/agency-routes.ts#L104) |
 | `POST /agencies/bulk-assign-unassigned-tenant` | [`AgenciesController.bulkAssignUnassignedTenant`](../../src/agencies/agencies.controller.ts#L104) | للمراجعة |
-| `POST /agencies/:id/permission-overrides` | [`AgenciesController.setPermissionOverride`](../../src/agencies/agencies.controller.ts#L132) | للمراجعة |
-| `DELETE /agencies/:id/permission-overrides/:permission` | [`AgenciesController.removePermissionOverride`](../../src/agencies/agencies.controller.ts#L145) | للمراجعة |
-| `PATCH /agencies/:id/logo` | [`AgenciesController.uploadLogo`](../../src/agencies/agencies.controller.ts#L158) | للمراجعة |
-| `DELETE /agencies/:id` | [`AgenciesController.remove`](../../src/agencies/agencies.controller.ts#L173) | للمراجعة |
+| `POST /agencies/:id/permission-overrides` | [`AgenciesController.setPermissionOverride`](../../src/agencies/agencies.controller.ts#L132) | [`AgencyRoutes.grant`](../../src/ao/agency-routes.ts#L212) |
+| `DELETE /agencies/:id/permission-overrides/:permission` | [`AgenciesController.removePermissionOverride`](../../src/agencies/agencies.controller.ts#L145) | [`AgencyRoutes.clear`](../../src/ao/agency-routes.ts#L218) |
+| `PATCH /agencies/:id/logo` | [`AgenciesController.uploadLogo`](../../src/agencies/agencies.controller.ts#L158) | [`AgencyRoutes.logo`](../../src/ao/agency-routes.ts#L120) |
+| `DELETE /agencies/:id` | [`AgenciesController.remove`](../../src/agencies/agencies.controller.ts#L173) | [`AgencyRoutes.remove`](../../src/ao/agency-routes.ts#L139) |
 | `PATCH /agencies/:id/manager` | [`AgenciesController.setManager`](../../src/agencies/agencies.controller.ts#L183) | [`R2WriteRoutes.manager`](../../src/ao/write-routes.ts#L498) |
 | `POST /applicants/public/submit` | [`ApplicantsController.publicSubmit`](../../src/applicants/applicants.controller.ts#L84) | [`R2WriteRoutes.submit`](../../src/ao/write-routes.ts#L462) |
 | `POST /applicants` | [`ApplicantsController.create`](../../src/applicants/applicants.controller.ts#L93) | للمراجعة |
@@ -120,52 +120,52 @@
 | `PATCH /company-profiles/:id` | [`CompanyProfilesController.update`](../../src/company-profiles/company-profiles.controller.ts#L53) | [`CompanyRoutes.update`](../../src/ao/company-routes.ts#L66) |
 | `DELETE /company-profiles/:id` | [`CompanyProfilesController.remove`](../../src/company-profiles/company-profiles.controller.ts#L60) | [`CompanyRoutes.remove`](../../src/ao/company-routes.ts#L71) |
 | `PATCH /compliance/alerts/:id` | [`ComplianceController.updateAlert`](../../src/compliance/compliance.controller.ts#L74) | [`OperationsRoutes.updateAlert`](../../src/ao/operations-routes.ts#L88) |
-| `PUT /contracts/settings/document-types` | [`ContractsAdminController.setDocumentTypes`](../../src/contracts/contracts-admin.controller.ts#L29) | [`ContractRoutes.types`](../../src/ao/contract-routes.ts#L312) |
-| `POST /contracts/settings/run-status-sweep` | [`ContractsAdminController.runStatusSweep`](../../src/contracts/contracts-admin.controller.ts#L47) | [`ContractRoutes.sweep`](../../src/ao/contract-routes.ts#L356) |
-| `POST /employees/:employeeId/contracts` | [`ContractsController.create`](../../src/contracts/contracts.controller.ts#L35) | [`ContractRoutes.create`](../../src/ao/contract-routes.ts#L254) |
-| `POST /employees/:employeeId/contracts/with-document` | [`ContractsController.createWithDocument`](../../src/contracts/contracts.controller.ts#L43) | [`ContractRoutes.createFile`](../../src/ao/contract-routes.ts#L259) |
-| `PATCH /employees/:employeeId/contracts/:contractId` | [`ContractsController.update`](../../src/contracts/contracts.controller.ts#L59) | [`ContractRoutes.edit`](../../src/ao/contract-routes.ts#L271) |
-| `PATCH /employees/:employeeId/contracts/:contractId/with-document` | [`ContractsController.updateWithDocument`](../../src/contracts/contracts.controller.ts#L72) | [`ContractRoutes.editFile`](../../src/ao/contract-routes.ts#L281) |
-| `POST /employees/:employeeId/contracts/:contractId/end` | [`ContractsController.endContract`](../../src/contracts/contracts.controller.ts#L92) | [`ContractRoutes.end`](../../src/ao/contract-routes.ts#L294) |
-| `DELETE /employees/:employeeId/contracts/:contractId` | [`ContractsController.remove`](../../src/contracts/contracts.controller.ts#L109) | [`ContractRoutes.remove`](../../src/ao/contract-routes.ts#L307) |
+| `PUT /contracts/settings/document-types` | [`ContractsAdminController.setDocumentTypes`](../../src/contracts/contracts-admin.controller.ts#L29) | [`ContractRoutes.types`](../../src/ao/contract-routes.ts#L311) |
+| `POST /contracts/settings/run-status-sweep` | [`ContractsAdminController.runStatusSweep`](../../src/contracts/contracts-admin.controller.ts#L47) | [`ContractRoutes.sweep`](../../src/ao/contract-routes.ts#L355) |
+| `POST /employees/:employeeId/contracts` | [`ContractsController.create`](../../src/contracts/contracts.controller.ts#L35) | [`ContractRoutes.create`](../../src/ao/contract-routes.ts#L253) |
+| `POST /employees/:employeeId/contracts/with-document` | [`ContractsController.createWithDocument`](../../src/contracts/contracts.controller.ts#L43) | [`ContractRoutes.createFile`](../../src/ao/contract-routes.ts#L258) |
+| `PATCH /employees/:employeeId/contracts/:contractId` | [`ContractsController.update`](../../src/contracts/contracts.controller.ts#L59) | [`ContractRoutes.edit`](../../src/ao/contract-routes.ts#L270) |
+| `PATCH /employees/:employeeId/contracts/:contractId/with-document` | [`ContractsController.updateWithDocument`](../../src/contracts/contracts.controller.ts#L72) | [`ContractRoutes.editFile`](../../src/ao/contract-routes.ts#L280) |
+| `POST /employees/:employeeId/contracts/:contractId/end` | [`ContractsController.endContract`](../../src/contracts/contracts.controller.ts#L92) | [`ContractRoutes.end`](../../src/ao/contract-routes.ts#L293) |
+| `DELETE /employees/:employeeId/contracts/:contractId` | [`ContractsController.remove`](../../src/contracts/contracts.controller.ts#L109) | [`ContractRoutes.remove`](../../src/ao/contract-routes.ts#L306) |
 | `PUT /document-procurements` | [`DocumentProcurementController.set`](../../src/document-procurement/document-procurement.controller.ts#L37) | [`OperationsRoutes.track`](../../src/ao/operations-routes.ts#L62) |
-| `POST /documents/bulk-download` | [`DocumentsController.bulkDownload`](../../src/documents/documents.controller.ts#L164) | [`DocumentRoutes.bulk`](../../src/ao/document-routes.ts#L83) |
+| `POST /documents/bulk-download` | [`DocumentsController.bulkDownload`](../../src/documents/documents.controller.ts#L164) | [`DocumentRoutes.bulk`](../../src/ao/document-routes.ts#L85) |
 | `POST /documents/public/upload` | [`DocumentsController.publicUpload`](../../src/documents/documents.controller.ts#L202) | [`R2WriteRoutes.upload`](../../src/ao/write-routes.ts#L468) |
-| `POST /documents/upload` | [`DocumentsController.upload`](../../src/documents/documents.controller.ts#L241) | [`DocumentRoutes.create`](../../src/ao/document-routes.ts#L192) |
-| `POST /documents/:id/renew` | [`DocumentsController.renew`](../../src/documents/documents.controller.ts#L276) | [`DocumentRoutes.renew`](../../src/ao/document-routes.ts#L199) |
-| `POST /documents/:id/verify` | [`DocumentsController.verify`](../../src/documents/documents.controller.ts#L296) | [`DocumentRoutes.verify`](../../src/ao/document-routes.ts#L211) |
-| `POST /documents/:id/revert-verification` | [`DocumentsController.revertVerification`](../../src/documents/documents.controller.ts#L317) | [`DocumentRoutes.undo`](../../src/ao/document-routes.ts#L237) |
-| `PATCH /documents/:id` | [`DocumentsController.update`](../../src/documents/documents.controller.ts#L327) | [`DocumentRoutes.edit`](../../src/ao/document-routes.ts#L243) |
-| `POST /documents/:id/archive` | [`DocumentsController.archive`](../../src/documents/documents.controller.ts#L338) | [`DocumentRoutes.archive`](../../src/ao/document-routes.ts#L258) |
+| `POST /documents/upload` | [`DocumentsController.upload`](../../src/documents/documents.controller.ts#L241) | [`DocumentRoutes.create`](../../src/ao/document-routes.ts#L196) |
+| `POST /documents/:id/renew` | [`DocumentsController.renew`](../../src/documents/documents.controller.ts#L276) | [`DocumentRoutes.renew`](../../src/ao/document-routes.ts#L203) |
+| `POST /documents/:id/verify` | [`DocumentsController.verify`](../../src/documents/documents.controller.ts#L296) | [`DocumentRoutes.verify`](../../src/ao/document-routes.ts#L215) |
+| `POST /documents/:id/revert-verification` | [`DocumentsController.revertVerification`](../../src/documents/documents.controller.ts#L317) | [`DocumentRoutes.undo`](../../src/ao/document-routes.ts#L241) |
+| `PATCH /documents/:id` | [`DocumentsController.update`](../../src/documents/documents.controller.ts#L327) | [`DocumentRoutes.edit`](../../src/ao/document-routes.ts#L247) |
+| `POST /documents/:id/archive` | [`DocumentsController.archive`](../../src/documents/documents.controller.ts#L338) | [`DocumentRoutes.archive`](../../src/ao/document-routes.ts#L266) |
 | `POST /documents/:id/notifications/mute` | [`DocumentsController.muteNotifications`](../../src/documents/documents.controller.ts#L349) | [`R2WriteRoutes.mute`](../../src/ao/write-routes.ts#L519) |
 | `DELETE /documents/:id/notifications/mute` | [`DocumentsController.unmuteNotifications`](../../src/documents/documents.controller.ts#L358) | [`R2WriteRoutes.unmute`](../../src/ao/write-routes.ts#L527) |
-| `POST /documents/:id/unarchive` | [`DocumentsController.unarchive`](../../src/documents/documents.controller.ts#L367) | [`DocumentRoutes.restore`](../../src/ao/document-routes.ts#L271) |
-| `DELETE /documents/:id` | [`DocumentsController.remove`](../../src/documents/documents.controller.ts#L378) | [`DocumentRoutes.remove`](../../src/ao/document-routes.ts#L292) |
-| `POST /documents/type-permissions/:documentTypeId/:roleId` | [`DocumentsController.upsertDocTypePermission`](../../src/documents/documents.controller.ts#L397) | [`DocumentRoutes.permissions`](../../src/ao/document-routes.ts#L303) |
-| `POST /employees/:employeeId/work-history` | [`EmployeeWorkHistoryController.create`](../../src/employee-work-history/employee-work-history.controller.ts#L36) | [`HistoryRoutes.create`](../../src/ao/history-routes.ts#L168) |
-| `PATCH /employees/:employeeId/work-history/:entryId` | [`EmployeeWorkHistoryController.update`](../../src/employee-work-history/employee-work-history.controller.ts#L45) | [`HistoryRoutes.edit`](../../src/ao/history-routes.ts#L174) |
-| `DELETE /employees/:employeeId/work-history/:entryId` | [`EmployeeWorkHistoryController.remove`](../../src/employee-work-history/employee-work-history.controller.ts#L58) | [`HistoryRoutes.remove`](../../src/ao/history-routes.ts#L185) |
-| `POST /employees/:employeeId/work-history/:entryId/attachments` | [`EmployeeWorkHistoryController.addAttachment`](../../src/employee-work-history/employee-work-history.controller.ts#L71) | [`HistoryRoutes.addFile`](../../src/ao/history-routes.ts#L191) |
-| `DELETE /employees/:employeeId/work-history/:entryId/attachments/:attachmentId` | [`EmployeeWorkHistoryController.removeAttachment`](../../src/employee-work-history/employee-work-history.controller.ts#L106) | [`HistoryRoutes.removeFile`](../../src/ao/history-routes.ts#L218) |
-| `POST /employees/:id/agency-access` | [`EmployeesController.grantAgencyAccess`](../../src/employees/employees.controller.ts#L147) | [`StaffRoutes.grant`](../../src/ao/staff-routes.ts#L127) |
-| `PATCH /employees/:id/agency-access/:agencyId` | [`EmployeesController.updateAgencyAccess`](../../src/employees/employees.controller.ts#L164) | [`StaffRoutes.edit`](../../src/ao/staff-routes.ts#L132) |
-| `DELETE /employees/:id/agency-access/:agencyId` | [`EmployeesController.revokeAgencyAccess`](../../src/employees/employees.controller.ts#L177) | [`StaffRoutes.revoke`](../../src/ao/staff-routes.ts#L137) |
+| `POST /documents/:id/unarchive` | [`DocumentsController.unarchive`](../../src/documents/documents.controller.ts#L367) | [`DocumentRoutes.restore`](../../src/ao/document-routes.ts#L279) |
+| `DELETE /documents/:id` | [`DocumentsController.remove`](../../src/documents/documents.controller.ts#L378) | [`DocumentRoutes.remove`](../../src/ao/document-routes.ts#L300) |
+| `POST /documents/type-permissions/:documentTypeId/:roleId` | [`DocumentsController.upsertDocTypePermission`](../../src/documents/documents.controller.ts#L397) | [`DocumentRoutes.permissions`](../../src/ao/document-routes.ts#L311) |
+| `POST /employees/:employeeId/work-history` | [`EmployeeWorkHistoryController.create`](../../src/employee-work-history/employee-work-history.controller.ts#L36) | [`HistoryRoutes.create`](../../src/ao/history-routes.ts#L172) |
+| `PATCH /employees/:employeeId/work-history/:entryId` | [`EmployeeWorkHistoryController.update`](../../src/employee-work-history/employee-work-history.controller.ts#L45) | [`HistoryRoutes.edit`](../../src/ao/history-routes.ts#L178) |
+| `DELETE /employees/:employeeId/work-history/:entryId` | [`EmployeeWorkHistoryController.remove`](../../src/employee-work-history/employee-work-history.controller.ts#L58) | [`HistoryRoutes.remove`](../../src/ao/history-routes.ts#L189) |
+| `POST /employees/:employeeId/work-history/:entryId/attachments` | [`EmployeeWorkHistoryController.addAttachment`](../../src/employee-work-history/employee-work-history.controller.ts#L71) | [`HistoryRoutes.addFile`](../../src/ao/history-routes.ts#L195) |
+| `DELETE /employees/:employeeId/work-history/:entryId/attachments/:attachmentId` | [`EmployeeWorkHistoryController.removeAttachment`](../../src/employee-work-history/employee-work-history.controller.ts#L106) | [`HistoryRoutes.removeFile`](../../src/ao/history-routes.ts#L222) |
+| `POST /employees/:id/agency-access` | [`EmployeesController.grantAgencyAccess`](../../src/employees/employees.controller.ts#L147) | [`StaffRoutes.grant`](../../src/ao/staff-routes.ts#L126) |
+| `PATCH /employees/:id/agency-access/:agencyId` | [`EmployeesController.updateAgencyAccess`](../../src/employees/employees.controller.ts#L164) | [`StaffRoutes.edit`](../../src/ao/staff-routes.ts#L131) |
+| `DELETE /employees/:id/agency-access/:agencyId` | [`EmployeesController.revokeAgencyAccess`](../../src/employees/employees.controller.ts#L177) | [`StaffRoutes.revoke`](../../src/ao/staff-routes.ts#L136) |
 | `POST /employees` | [`EmployeesController.create`](../../src/employees/employees.controller.ts#L236) | [`R2WriteRoutes.createEmployee`](../../src/ao/write-routes.ts#L486) |
 | `PATCH /employees/:id` | [`EmployeesController.update`](../../src/employees/employees.controller.ts#L251) | [`R2WriteRoutes.patchEmployee`](../../src/ao/write-routes.ts#L492) |
-| `PATCH /employees/:id/photo` | [`EmployeesController.uploadPhoto`](../../src/employees/employees.controller.ts#L263) | [`StaffRoutes.photo`](../../src/ao/staff-routes.ts#L155) |
-| `PATCH /employees/:id/status` | [`EmployeesController.updateStatus`](../../src/employees/employees.controller.ts#L277) | [`StaffRoutes.status`](../../src/ao/staff-routes.ts#L142) |
+| `PATCH /employees/:id/photo` | [`EmployeesController.uploadPhoto`](../../src/employees/employees.controller.ts#L263) | [`StaffRoutes.photo`](../../src/ao/staff-routes.ts#L154) |
+| `PATCH /employees/:id/status` | [`EmployeesController.updateStatus`](../../src/employees/employees.controller.ts#L277) | [`StaffRoutes.status`](../../src/ao/staff-routes.ts#L141) |
 | `PATCH /employees/:id/profile-lock` | [`EmployeesController.setProfileLock`](../../src/employees/employees.controller.ts#L287) | [`R2WriteRoutes.profile`](../../src/ao/write-routes.ts#L512) |
-| `DELETE /employees/:id` | [`EmployeesController.remove`](../../src/employees/employees.controller.ts#L304) | [`StaffRoutes.remove`](../../src/ao/staff-routes.ts#L178) |
+| `DELETE /employees/:id` | [`EmployeesController.remove`](../../src/employees/employees.controller.ts#L304) | [`StaffRoutes.remove`](../../src/ao/staff-routes.ts#L177) |
 | `POST /finance/bulk/preview` | [`FinanceController.bulkPreview`](../../src/finance/finance.controller.ts#L136) | [`OperationsRoutes.preview`](../../src/ao/operations-routes.ts#L32) |
 | `POST /finance/bulk` | [`FinanceController.bulkConfirm`](../../src/finance/finance.controller.ts#L144) | [`OperationsRoutes.confirm`](../../src/ao/operations-routes.ts#L45) |
-| `POST /finance` | [`FinanceController.create`](../../src/finance/finance.controller.ts#L182) | [`MoneyRoutes.create`](../../src/ao/money-routes.ts#L161) |
-| `PATCH /finance/:id` | [`FinanceController.update`](../../src/finance/finance.controller.ts#L196) | [`MoneyRoutes.edit`](../../src/ao/money-routes.ts#L206) |
-| `PATCH /finance/:id/status` | [`FinanceController.updateStatus`](../../src/finance/finance.controller.ts#L211) | [`MoneyRoutes.status`](../../src/ao/money-routes.ts#L237) |
-| `DELETE /finance/:id` | [`FinanceController.remove`](../../src/finance/finance.controller.ts#L226) | [`MoneyRoutes.remove`](../../src/ao/money-routes.ts#L261) |
-| `POST /finance/:id/deductions` | [`FinanceController.addDeduction`](../../src/finance/finance.controller.ts#L238) | [`MoneyRoutes.add`](../../src/ao/money-routes.ts#L276) |
-| `DELETE /finance/deductions/:deductionId` | [`FinanceController.removeDeduction`](../../src/finance/finance.controller.ts#L251) | [`MoneyRoutes.undo`](../../src/ao/money-routes.ts#L328) |
-| `POST /finance/:id/attachments` | [`FinanceController.addAttachment`](../../src/finance/finance.controller.ts#L262) | [`MoneyRoutes.attach`](../../src/ao/money-routes.ts#L373) |
-| `DELETE /finance/:id/attachments/:attachmentId` | [`FinanceController.removeAttachment`](../../src/finance/finance.controller.ts#L304) | [`MoneyRoutes.detach`](../../src/ao/money-routes.ts#L411) |
+| `POST /finance` | [`FinanceController.create`](../../src/finance/finance.controller.ts#L182) | [`MoneyRoutes.create`](../../src/ao/money-routes.ts#L162) |
+| `PATCH /finance/:id` | [`FinanceController.update`](../../src/finance/finance.controller.ts#L196) | [`MoneyRoutes.edit`](../../src/ao/money-routes.ts#L207) |
+| `PATCH /finance/:id/status` | [`FinanceController.updateStatus`](../../src/finance/finance.controller.ts#L211) | [`MoneyRoutes.status`](../../src/ao/money-routes.ts#L240) |
+| `DELETE /finance/:id` | [`FinanceController.remove`](../../src/finance/finance.controller.ts#L226) | [`MoneyRoutes.remove`](../../src/ao/money-routes.ts#L264) |
+| `POST /finance/:id/deductions` | [`FinanceController.addDeduction`](../../src/finance/finance.controller.ts#L238) | [`MoneyRoutes.add`](../../src/ao/money-routes.ts#L279) |
+| `DELETE /finance/deductions/:deductionId` | [`FinanceController.removeDeduction`](../../src/finance/finance.controller.ts#L251) | [`MoneyRoutes.undo`](../../src/ao/money-routes.ts#L331) |
+| `POST /finance/:id/attachments` | [`FinanceController.addAttachment`](../../src/finance/finance.controller.ts#L262) | [`MoneyRoutes.attach`](../../src/ao/money-routes.ts#L376) |
+| `DELETE /finance/:id/attachments/:attachmentId` | [`FinanceController.removeAttachment`](../../src/finance/finance.controller.ts#L304) | [`MoneyRoutes.detach`](../../src/ao/money-routes.ts#L412) |
 | `POST /job-ads` | [`JobAdsController.create`](../../src/job-ads/job-ads.controller.ts#L118) | [`RequirementRoutes.createJobAd`](../../src/ao/requirement-routes.ts#L288) |
 | `PATCH /job-ads/:id` | [`JobAdsController.update`](../../src/job-ads/job-ads.controller.ts#L129) | [`RequirementRoutes.updateJobAd`](../../src/ao/requirement-routes.ts#L294) |
 | `DELETE /job-ads/:id` | [`JobAdsController.remove`](../../src/job-ads/job-ads.controller.ts#L144) | [`RequirementRoutes.deleteJobAd`](../../src/ao/requirement-routes.ts#L308) |
@@ -221,8 +221,8 @@
 | `POST /profile-notes` | [`ProfileNotesController.create`](../../src/profile-notes/profile-notes.controller.ts#L38) | [`CompatibleRoutes.add`](../../src/ao/application.ts#L62) |
 | `PATCH /profile-notes/:id` | [`ProfileNotesController.update`](../../src/profile-notes/profile-notes.controller.ts#L44) | [`CompatibleRoutes.edit`](../../src/ao/application.ts#L66) |
 | `DELETE /profile-notes/:id` | [`ProfileNotesController.remove`](../../src/profile-notes/profile-notes.controller.ts#L50) | [`CompatibleRoutes.remove`](../../src/ao/application.ts#L70) |
-| `POST /profile-notes/:id/attachments` | [`ProfileNotesController.attach`](../../src/profile-notes/profile-notes.controller.ts#L56) | [`HistoryRoutes.attach`](../../src/ao/history-routes.ts#L246) |
-| `DELETE /profile-notes/attachments/:attachmentId` | [`ProfileNotesController.removeAttachment`](../../src/profile-notes/profile-notes.controller.ts#L81) | [`HistoryRoutes.detach`](../../src/ao/history-routes.ts#L294) |
+| `POST /profile-notes/:id/attachments` | [`ProfileNotesController.attach`](../../src/profile-notes/profile-notes.controller.ts#L56) | [`HistoryRoutes.attach`](../../src/ao/history-routes.ts#L250) |
+| `DELETE /profile-notes/attachments/:attachmentId` | [`ProfileNotesController.removeAttachment`](../../src/profile-notes/profile-notes.controller.ts#L81) | [`HistoryRoutes.detach`](../../src/ao/history-routes.ts#L298) |
 | `POST /recycle-bin/:entityType/:id/restore` | [`RecycleBinController.restoreRecord`](../../src/recycle-bin/recycle-bin.controller.ts#L73) | للمراجعة |
 | `DELETE /recycle-bin/:entityType/:id` | [`RecycleBinController.hardDeleteRecord`](../../src/recycle-bin/recycle-bin.controller.ts#L93) | للمراجعة |
 | `POST /recycle-bin/cleanup/execute` | [`RecycleBinController.cleanupExecute`](../../src/recycle-bin/recycle-bin.controller.ts#L119) | للمراجعة |
@@ -288,28 +288,28 @@
 | `POST /users/:id/manager-override` | [`UsersController.setManagerOverride`](../../src/users/users.controller.ts#L238) | للمراجعة |
 | `POST /users/:id/permissions` | [`UsersController.setPermission`](../../src/users/users.controller.ts#L278) | للمراجعة |
 | `DELETE /users/:id/permissions/:permission` | [`UsersController.removePermission`](../../src/users/users.controller.ts#L292) | للمراجعة |
-| `POST /vehicles/maintenance/types` | [`VehiclesController.createMaintenanceType`](../../src/vehicles/vehicles.controller.ts#L107) | [`FleetRoutes.createMaintenanceType`](../../src/ao/fleet-routes.ts#L464) |
-| `PATCH /vehicles/maintenance/types/:id` | [`VehiclesController.updateMaintenanceType`](../../src/vehicles/vehicles.controller.ts#L116) | [`FleetRoutes.updateMaintenanceType`](../../src/ao/fleet-routes.ts#L470) |
-| `DELETE /vehicles/maintenance/types/:id` | [`VehiclesController.deleteMaintenanceType`](../../src/vehicles/vehicles.controller.ts#L125) | [`FleetRoutes.deleteMaintenanceType`](../../src/ao/fleet-routes.ts#L480) |
-| `POST /vehicles/maintenance/records` | [`VehiclesController.createMaintenance`](../../src/vehicles/vehicles.controller.ts#L205) | [`FleetRoutes.createMaintenanceRecord`](../../src/ao/fleet-routes.ts#L486) |
-| `PATCH /vehicles/maintenance/records/:id` | [`VehiclesController.updateMaintenance`](../../src/vehicles/vehicles.controller.ts#L214) | [`FleetRoutes.updateMaintenanceRecord`](../../src/ao/fleet-routes.ts#L491) |
-| `DELETE /vehicles/maintenance/records/:id` | [`VehiclesController.deleteMaintenance`](../../src/vehicles/vehicles.controller.ts#L223) | [`FleetRoutes.deleteMaintenanceRecord`](../../src/ao/fleet-routes.ts#L500) |
-| `POST /vehicles/maintenance/records/:id/attachments` | [`VehiclesController.uploadMaintenanceAttachment`](../../src/vehicles/vehicles.controller.ts#L233) | [`FleetRoutes.attach`](../../src/ao/fleet-routes.ts#L386) |
-| `DELETE /vehicles/maintenance/attachments/:id` | [`VehiclesController.deleteMaintenanceAttachment`](../../src/vehicles/vehicles.controller.ts#L269) | [`FleetRoutes.removeAttachment`](../../src/ao/fleet-routes.ts#L433) |
-| `POST /vehicles/workshops` | [`VehiclesController.createWorkshop`](../../src/vehicles/vehicles.controller.ts#L290) | [`FleetRoutes.createWorkshop`](../../src/ao/fleet-routes.ts#L449) |
-| `PATCH /vehicles/workshops/:id` | [`VehiclesController.updateWorkshop`](../../src/vehicles/vehicles.controller.ts#L308) | [`FleetRoutes.updateWorkshop`](../../src/ao/fleet-routes.ts#L454) |
-| `DELETE /vehicles/workshops/:id` | [`VehiclesController.deleteWorkshop`](../../src/vehicles/vehicles.controller.ts#L317) | [`FleetRoutes.deleteWorkshop`](../../src/ao/fleet-routes.ts#L459) |
-| `POST /vehicles` | [`VehiclesController.create`](../../src/vehicles/vehicles.controller.ts#L338) | [`FleetRoutes.createVehicle`](../../src/ao/fleet-routes.ts#L505) |
-| `PATCH /vehicles/:id` | [`VehiclesController.update`](../../src/vehicles/vehicles.controller.ts#L347) | [`FleetRoutes.updateVehicle`](../../src/ao/fleet-routes.ts#L510) |
-| `DELETE /vehicles/:id` | [`VehiclesController.remove`](../../src/vehicles/vehicles.controller.ts#L356) | [`FleetRoutes.deleteVehicle`](../../src/ao/fleet-routes.ts#L515) |
-| `POST /vehicles/:vehicleId/drivers` | [`VehiclesController.assignDriver`](../../src/vehicles/vehicles.controller.ts#L377) | [`FleetRoutes.assign`](../../src/ao/fleet-routes.ts#L172) |
-| `DELETE /vehicles/:vehicleId/drivers/:assignmentId` | [`VehiclesController.unassignDriver`](../../src/vehicles/vehicles.controller.ts#L386) | [`FleetRoutes.unassign`](../../src/ao/fleet-routes.ts#L199) |
-| `POST /vehicles/:vehicleId/documents` | [`VehiclesController.addDocument`](../../src/vehicles/vehicles.controller.ts#L396) | [`FleetRoutes.addDocument`](../../src/ao/fleet-routes.ts#L233) |
-| `PATCH /vehicles/:vehicleId/documents/:docId` | [`VehiclesController.updateDocument`](../../src/vehicles/vehicles.controller.ts#L430) | [`FleetRoutes.editDoc`](../../src/ao/fleet-routes.ts#L267) |
-| `DELETE /vehicles/:vehicleId/documents/:docId` | [`VehiclesController.deleteDocument`](../../src/vehicles/vehicles.controller.ts#L444) | [`FleetRoutes.removeDoc`](../../src/ao/fleet-routes.ts#L277) |
-| `PATCH /workflow/employees/:id/workflow-stage/:stageId` | [`WorkflowController.updateEmployeeWorkflowStage`](../../src/workflow/workflow.controller.ts#L68) | [`PermitRoutes.progress`](../../src/ao/permit-routes.ts#L81) |
-| `PATCH /workflow/employees/:id/current-stage` | [`WorkflowController.setEmployeeCurrentStage`](../../src/workflow/workflow.controller.ts#L83) | [`PermitRoutes.current`](../../src/ao/permit-routes.ts#L77) |
-| `POST /workflow/work-permits` | [`WorkflowController.createWorkPermit`](../../src/workflow/workflow.controller.ts#L107) | [`PermitRoutes.permit`](../../src/ao/permit-routes.ts#L53) |
-| `PATCH /workflow/work-permits/:id` | [`WorkflowController.updateWorkPermit`](../../src/workflow/workflow.controller.ts#L115) | [`PermitRoutes.editPermit`](../../src/ao/permit-routes.ts#L55) |
-| `POST /workflow/visas` | [`WorkflowController.createVisa`](../../src/workflow/workflow.controller.ts#L138) | [`PermitRoutes.visa`](../../src/ao/permit-routes.ts#L49) |
-| `PATCH /workflow/visas/:id` | [`WorkflowController.updateVisa`](../../src/workflow/workflow.controller.ts#L146) | [`PermitRoutes.editVisa`](../../src/ao/permit-routes.ts#L51) |
+| `POST /vehicles/maintenance/types` | [`VehiclesController.createMaintenanceType`](../../src/vehicles/vehicles.controller.ts#L107) | [`FleetRoutes.createMaintenanceType`](../../src/ao/fleet-routes.ts#L467) |
+| `PATCH /vehicles/maintenance/types/:id` | [`VehiclesController.updateMaintenanceType`](../../src/vehicles/vehicles.controller.ts#L116) | [`FleetRoutes.updateMaintenanceType`](../../src/ao/fleet-routes.ts#L473) |
+| `DELETE /vehicles/maintenance/types/:id` | [`VehiclesController.deleteMaintenanceType`](../../src/vehicles/vehicles.controller.ts#L125) | [`FleetRoutes.deleteMaintenanceType`](../../src/ao/fleet-routes.ts#L483) |
+| `POST /vehicles/maintenance/records` | [`VehiclesController.createMaintenance`](../../src/vehicles/vehicles.controller.ts#L205) | [`FleetRoutes.createMaintenanceRecord`](../../src/ao/fleet-routes.ts#L489) |
+| `PATCH /vehicles/maintenance/records/:id` | [`VehiclesController.updateMaintenance`](../../src/vehicles/vehicles.controller.ts#L214) | [`FleetRoutes.updateMaintenanceRecord`](../../src/ao/fleet-routes.ts#L494) |
+| `DELETE /vehicles/maintenance/records/:id` | [`VehiclesController.deleteMaintenance`](../../src/vehicles/vehicles.controller.ts#L223) | [`FleetRoutes.deleteMaintenanceRecord`](../../src/ao/fleet-routes.ts#L503) |
+| `POST /vehicles/maintenance/records/:id/attachments` | [`VehiclesController.uploadMaintenanceAttachment`](../../src/vehicles/vehicles.controller.ts#L233) | [`FleetRoutes.attach`](../../src/ao/fleet-routes.ts#L387) |
+| `DELETE /vehicles/maintenance/attachments/:id` | [`VehiclesController.deleteMaintenanceAttachment`](../../src/vehicles/vehicles.controller.ts#L269) | [`FleetRoutes.removeAttachment`](../../src/ao/fleet-routes.ts#L436) |
+| `POST /vehicles/workshops` | [`VehiclesController.createWorkshop`](../../src/vehicles/vehicles.controller.ts#L290) | [`FleetRoutes.createWorkshop`](../../src/ao/fleet-routes.ts#L452) |
+| `PATCH /vehicles/workshops/:id` | [`VehiclesController.updateWorkshop`](../../src/vehicles/vehicles.controller.ts#L308) | [`FleetRoutes.updateWorkshop`](../../src/ao/fleet-routes.ts#L457) |
+| `DELETE /vehicles/workshops/:id` | [`VehiclesController.deleteWorkshop`](../../src/vehicles/vehicles.controller.ts#L317) | [`FleetRoutes.deleteWorkshop`](../../src/ao/fleet-routes.ts#L462) |
+| `POST /vehicles` | [`VehiclesController.create`](../../src/vehicles/vehicles.controller.ts#L338) | [`FleetRoutes.createVehicle`](../../src/ao/fleet-routes.ts#L508) |
+| `PATCH /vehicles/:id` | [`VehiclesController.update`](../../src/vehicles/vehicles.controller.ts#L347) | [`FleetRoutes.updateVehicle`](../../src/ao/fleet-routes.ts#L513) |
+| `DELETE /vehicles/:id` | [`VehiclesController.remove`](../../src/vehicles/vehicles.controller.ts#L356) | [`FleetRoutes.deleteVehicle`](../../src/ao/fleet-routes.ts#L518) |
+| `POST /vehicles/:vehicleId/drivers` | [`VehiclesController.assignDriver`](../../src/vehicles/vehicles.controller.ts#L377) | [`FleetRoutes.assign`](../../src/ao/fleet-routes.ts#L173) |
+| `DELETE /vehicles/:vehicleId/drivers/:assignmentId` | [`VehiclesController.unassignDriver`](../../src/vehicles/vehicles.controller.ts#L386) | [`FleetRoutes.unassign`](../../src/ao/fleet-routes.ts#L200) |
+| `POST /vehicles/:vehicleId/documents` | [`VehiclesController.addDocument`](../../src/vehicles/vehicles.controller.ts#L396) | [`FleetRoutes.addDocument`](../../src/ao/fleet-routes.ts#L234) |
+| `PATCH /vehicles/:vehicleId/documents/:docId` | [`VehiclesController.updateDocument`](../../src/vehicles/vehicles.controller.ts#L430) | [`FleetRoutes.editDoc`](../../src/ao/fleet-routes.ts#L268) |
+| `DELETE /vehicles/:vehicleId/documents/:docId` | [`VehiclesController.deleteDocument`](../../src/vehicles/vehicles.controller.ts#L444) | [`FleetRoutes.removeDoc`](../../src/ao/fleet-routes.ts#L278) |
+| `PATCH /workflow/employees/:id/workflow-stage/:stageId` | [`WorkflowController.updateEmployeeWorkflowStage`](../../src/workflow/workflow.controller.ts#L68) | [`PermitRoutes.progress`](../../src/ao/permit-routes.ts#L170) |
+| `PATCH /workflow/employees/:id/current-stage` | [`WorkflowController.setEmployeeCurrentStage`](../../src/workflow/workflow.controller.ts#L83) | [`PermitRoutes.current`](../../src/ao/permit-routes.ts#L163) |
+| `POST /workflow/work-permits` | [`WorkflowController.createWorkPermit`](../../src/workflow/workflow.controller.ts#L107) | [`PermitRoutes.permit`](../../src/ao/permit-routes.ts#L102) |
+| `PATCH /workflow/work-permits/:id` | [`WorkflowController.updateWorkPermit`](../../src/workflow/workflow.controller.ts#L115) | [`PermitRoutes.editPermit`](../../src/ao/permit-routes.ts#L107) |
+| `POST /workflow/visas` | [`WorkflowController.createVisa`](../../src/workflow/workflow.controller.ts#L138) | [`PermitRoutes.visa`](../../src/ao/permit-routes.ts#L92) |
+| `PATCH /workflow/visas/:id` | [`WorkflowController.updateVisa`](../../src/workflow/workflow.controller.ts#L146) | [`PermitRoutes.editVisa`](../../src/ao/permit-routes.ts#L97) |

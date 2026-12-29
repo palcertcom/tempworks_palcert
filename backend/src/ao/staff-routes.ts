@@ -1,3 +1,4 @@
+import { trackedUpload } from './upload-transaction';
 import {
   Controller,
   Post,
@@ -52,14 +53,12 @@ export const privatePhoto = FileInterceptor(
 export async function storePhoto(modules: ModuleRef, file: Express.Multer.File, prefix: string) {
   const mime = photoMimeOf(file?.buffer);
   if (!mime || mime !== file.mimetype || !file?.size) throw new BadRequestException();
-  const result = await modules
-    .get(StorageService, { strict: false })
-    .uploadFile(file.buffer, {
-      keyPrefix: prefix,
-      originalName: decodeUploadFilename(file.originalname),
-      contentType: mime,
-      inline: false,
-    });
+  const result = await trackedUpload(modules.get(StorageService, { strict: false }), file.buffer, {
+    keyPrefix: prefix,
+    originalName: decodeUploadFilename(file.originalname),
+    contentType: mime,
+    inline: false,
+  });
   return result.url;
 }
 @Controller('employees')

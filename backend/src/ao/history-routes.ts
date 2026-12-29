@@ -1,3 +1,4 @@
+import { trackedUpload } from './upload-transaction';
 import { Get, Res, Query, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Response } from 'express';
@@ -105,9 +106,12 @@ export class HistoryRoutes {
     if (!file?.size || !file.buffer?.length || !DOCUMENT_MIME.includes(file.mimetype))
       throw new BadRequestException();
     const name = decodeUploadFilename(file.originalname);
-    const stored = await this.modules
-      .get(StorageService, { strict: false })
-      .uploadFile(file.buffer, { keyPrefix, originalName: name, contentType: file.mimetype, inline: false });
+    const stored = await trackedUpload(this.modules.get(StorageService, { strict: false }), file.buffer, {
+      keyPrefix,
+      originalName: name,
+      contentType: file.mimetype,
+      inline: false,
+    });
     return { name, mimeType: file.mimetype, fileSize: file.size, fileUrl: stored.url };
   }
   private change(u: Actor, e: string, id: string | null, d: UpdateWorkHistoryDto | null) {
@@ -260,7 +264,7 @@ export class HistoryRoutes {
         const fileName = decodeUploadFilename(file.originalname),
           mimeType = file.mimetype,
           id = randomUUID();
-        const saved = await storage.uploadFile(file.buffer, {
+        const saved = await trackedUpload(storage, file.buffer, {
           keyPrefix: prefix(u),
           originalName: fileName,
           contentType: mimeType,

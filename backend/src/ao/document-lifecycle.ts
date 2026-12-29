@@ -109,6 +109,7 @@ export async function updateDoc(tx: Tx, u: Actor, d: any, data: object) {
     },
     data,
   });
+  row.hasFile=!!row.fileUrl;
   delete row.fileUrl;
   return row;
 }

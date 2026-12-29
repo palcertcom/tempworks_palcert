@@ -82,6 +82,7 @@ async function fixture(c, config) {
     'finance:create', 'finance:update', 'finance:delete', 'finance:status',
     'finance:read',
     'settings:read',
+    'agencies:create', 'agencies:delete','agencies:manage-permissions',
     'agencies:read',
     'agencies:update',
     'workflow:read',
@@ -386,6 +387,7 @@ async function execute(cluster, major, exceptions, NativeClient, readerSpec) {
       Object.assign(results.guardedWrites, await (await import('./settings-http.mjs')).settingsWrites(c, http));
       Object.assign(results.guardedWrites, await (await import('./requirements-http.mjs')).requirementWrites(c, http));
       Object.assign(results.guardedWrites, await (await import('./permit-http.mjs')).permitWrites(c, http, ids));
+      Object.assign(results.guardedWrites, await (await import('./agency-http.mjs')).agencyWrites(c, http, ids, live, tokens));
       Object.assign(results.guardedWrites, await (await import('./staff-http.mjs')).staffWrites(c, http, ids, live, tokens));
       Object.assign(results.guardedWrites, await (await import('./money-http.mjs')).moneyWrites(c, http, ids, live, tokens));
       Object.assign(results.guardedWrites, await (await import('./document-http.mjs')).documentWrites(c, http, ids, live, tokens));

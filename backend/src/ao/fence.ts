@@ -547,7 +547,14 @@ export function moneyCommand(
   const key = op === 'create' ? args.data : args.where;
   if (
     (key.tenantId !== u.tenantId &&
-      !(op === 'delete' && model === 'financialRecordDeduction' && key.tenantId === null)) ||
+      !(op === 'delete' && model === 'financialRecordDeduction' && key.tenantId === null) &&
+      !(
+        op === 'update' &&
+        model === 'financialRecordAttachment' &&
+        key.tenantId === null &&
+        args.data.deletedAt instanceof Date &&
+        args.data.deletedBy === u.id
+      )) ||
     !key.id ||
     (model === 'financialRecord' ? key.id !== record : key.financialRecordId !== record)
   )
@@ -583,13 +590,50 @@ export function moneyCommand(
   );
 }
 
-export function permitCommand(tx:Tx,tenant:string,model:'workPermit'|'visa',op:'create'|'update',args:any){
- const key=op==='create'?args.data:args.where;
- if(!rawScope.getStore()||!tenant||!key.id||(key.tenantId!==tenant&&!(op==='update'&&key.tenantId===null))||
- (model==='visa'?(!key.entityId||!['EMPLOYEE','APPLICANT'].includes(key.entityType)):!key.employeeId))reject();
- for(const [name,v] of Object.entries(args.data)){
- if(op==='update'&&['entityType','entityId','employeeId','tenantId','id'].includes(name))reject();
- if(v!=null&&typeof v==='object'&&!(v instanceof Date))reject();
- }
- return modelTicket.run({model:model==='visa'?'Visa':'WorkPermit',op,args:structuredClone(args),used:false},async()=>await (tx as any)[model][op](args));
+export function permitCommand(
+  tx: Tx,
+  tenant: string,
+  model: 'workPermit' | 'visa',
+  op: 'create' | 'update',
+  args: any,
+) {
+  const key = op === 'create' ? args.data : args.where;
+  if (
+    !rawScope.getStore() ||
+    !tenant ||
+    !key.id ||
+    (key.tenantId !== tenant && !(op === 'update' && key.tenantId === null)) ||
+    (model === 'visa'
+      ? !key.entityId || !['EMPLOYEE', 'APPLICANT'].includes(key.entityType)
+      : !key.employeeId)
+  )
+    reject();
+  for (const [name, v] of Object.entries(args.data)) {
+    if (op === 'update' && ['entityType', 'entityId', 'employeeId', 'tenantId', 'id'].includes(name))
+      reject();
+    if (v != null && typeof v === 'object' && !(v instanceof Date)) reject();
+  }
+  return modelTicket.run(
+    { model: model === 'visa' ? 'Visa' : 'WorkPermit', op, args: structuredClone(args), used: false },
+    async () => await (tx as any)[model][op](args),
+  );
+}
+
+export function agencyCommand(tx: Tx, tenant: string, op: 'create' | 'update', args: any) {
+  if (!rawScope.getStore() || !tenant) reject();
+  const fields =
+    'name country contactPerson contactFirstName contactMiddleName contactLastName email phone whatsapp website addressLine1 addressLine2 city stateRegion postalCode status notes maxUsersPerAgency logoUrl deletedAt deletedBy'.split(
+      ' ',
+    );
+  if (op === 'create') {
+    if (args.data.tenantId !== tenant || !args.data.id) reject();
+    fields.push('tenantId', 'id');
+  } else if (!args.where.id || args.where.tenantId !== tenant || args.where.deletedAt !== null) reject();
+  for (const [k, v] of Object.entries(args.data)) {
+    if (!fields.includes(k) || (v != null && typeof v === 'object' && !(v instanceof Date))) reject();
+  }
+  return modelTicket.run(
+    { model: 'Agency', op, args: structuredClone(args), used: false },
+    async () => await (tx.agency as any)[op](args),
+  );
 }

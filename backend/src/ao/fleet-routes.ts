@@ -1,3 +1,4 @@
+import { trackedUpload } from './upload-transaction';
 import {
   BadRequestException,
   Body,
@@ -222,7 +223,7 @@ export class FleetRoutes {
       throw new BadRequestException();
     const storage = this.modules.get(StorageService, { strict: false });
     const fileName = decodeUploadFilename(file.originalname);
-    const result = await storage.uploadFile(file.buffer, {
+    const result = await trackedUpload(storage, file.buffer, {
       keyPrefix,
       contentType: file.mimetype,
       originalName: fileName,
@@ -292,9 +293,11 @@ export class FleetRoutes {
       data.updatedById = u.id;
       // A soft delete only depends on the authorized record and vehicle,
       // never on a retired workshop, driver or maintenance type.
-      if (action === 'delete') return fleetCommand(tx, 'maintenanceRecord', 'update', {
-        where: { id, tenantId: u.tenantId, deletedAt: null }, data,
-      });
+      if (action === 'delete')
+        return fleetCommand(tx, 'maintenanceRecord', 'update', {
+          where: { id, tenantId: u.tenantId, deletedAt: null },
+          data,
+        });
       const final = { ...previous, ...data };
       if (final.status && !['SCHEDULED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'].includes(final.status))
         throw new BadRequestException();
@@ -315,9 +318,7 @@ export class FleetRoutes {
       for (const k of ['driverId', 'dropOffDriverId', 'pickUpDriverId', 'approvedById']) {
         if (!final[k] || final[k] === previous?.[k]) continue;
         requireOne(
-          await tx.$queryRaw<
-            object[]
-          >`SELECT m.id FROM tenant_memberships m JOIN users s ON s.id=m."userId"
+          await tx.$queryRaw<object[]>`SELECT m.id FROM tenant_memberships m JOIN users s ON s.id=m."userId"
              JOIN agencies a ON a.id=s."agencyId"
              WHERE m."userId"=${final[k]} AND m."tenantId"=${u.tenantId} AND m.status='ACTIVE'
                AND s."deletedAt" IS NULL AND s.status='ACTIVE' AND a."deletedAt" IS NULL
@@ -423,7 +424,9 @@ export class FleetRoutes {
       'vehicles:read',
       async (tx) => {
         await record(tx, u, id);
-        return tx.$queryRaw<object[]>`SELECT id,name,"mimeType","documentType","fileName","fileSize","createdAt"
+        return tx.$queryRaw<
+          object[]
+        >`SELECT id,name,"mimeType","documentType","fileName","fileSize","createdAt"
           FROM maintenance_record_attachments WHERE "maintenanceRecordId"=${id}
           AND "deletedAt" IS NULL ORDER BY "createdAt",id`;
       },

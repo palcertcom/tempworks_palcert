@@ -1,3 +1,4 @@
+import { trackedUpload } from './upload-transaction';
 import {
   Controller,
   Post,
@@ -109,14 +110,12 @@ async function saveFile(
   const id = randomUUID(),
     name = decodeUploadFilename(file.originalname);
   const docId = await modules.get(DocumentIdService, { strict: false }).generate(e, 'EMPLOYEE', type.id, tx);
-  const saved = await modules
-    .get(StorageService, { strict: false })
-    .uploadFile(file.buffer, {
-      keyPrefix: 'documents/EMPLOYEE/' + e + '/' + type.id,
-      originalName: name,
-      contentType: file.mimetype,
-      inline: false,
-    });
+  const saved = await trackedUpload(modules.get(StorageService, { strict: false }), file.buffer, {
+    keyPrefix: 'documents/EMPLOYEE/' + e + '/' + type.id,
+    originalName: name,
+    contentType: file.mimetype,
+    inline: false,
+  });
   const n = await namedWrite(
     'create-document',
     () =>

@@ -3,6 +3,25 @@ import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
 const require = createRequire(import.meta.url);
 export async function documentWrites(c, http, ids, live, tokens) {
+  const { trackedUpload, withUploads } = require('../../dist/src/ao/upload-transaction');
+  const removed = [];
+  let count = 0;
+  const fake = {
+    uploadFile: async () => ({ key: 'generated-' + ++count }),
+    deleteFileByUrlOrKey: async (key) => removed.push(key),
+  };
+  await withUploads(async (done) => {
+    await trackedUpload(fake, Buffer.from('ok'), {});
+    done();
+  });
+  await assert.rejects(
+    withUploads(async () => {
+      await trackedUpload(fake, Buffer.from('fail'), {});
+      throw Error('rollback');
+    }),
+    /rollback/,
+  );
+  assert.deepEqual(removed, ['generated-2']);
   const storage = live.app.get(require('../../dist/src/common/storage/storage.service').StorageService);
   const original = storage.uploadFile,
     read = storage.readStoredFile,
@@ -56,6 +75,8 @@ export async function documentWrites(c, http, ids, live, tokens) {
     await http('other', 'POST', p + '/verify', 404, { action: 'VERIFY' });
     const approved = await http('alice', 'POST', p + '/verify', 201, { action: 'VERIFY' });
     assert.equal(approved.status, 'VERIFIED');
+    assert.equal(approved.hasFile, true);
+    assert.ok(!('fileUrl' in approved));
     await http('alice', 'POST', p + '/verify', 400, { action: 'VERIFY' });
     await http('alice', 'POST', p + '/revert-verification', 400, { reason: '' });
     const undone = await http('alice', 'POST', p + '/revert-verification', 200, { reason: 'Recheck' });
