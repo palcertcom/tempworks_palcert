@@ -51,7 +51,13 @@ export function plan() {
     'dist/ao-clients/read-client/schema.prisma',
     'b3613621664efe839e37094c3813f1119b20ccba90b8793fc7f819962368d46d',
   );
-  const { ordered18, layoutManifest } = require('../../../dist/src/ao/admission');
+  const managed = JSON.parse(
+    pinned(
+      new URL('managed-18.json', import.meta.url),
+      '716377c43b9367dcc273bd1d17f54cee2a5db41671c6c2f1d818fb117e546d09',
+    ),
+  );
+  const { ordered18, managed18, layoutManifest } = require('../../../dist/src/ao/admission');
   const { releaseRevision } = require('../../../dist/src/ao/release');
   const scripts = [
     ...lock.descriptors,
@@ -70,14 +76,15 @@ export function plan() {
     );
     return { ...s, commands, spec: i === 3 ? extensionLock : lock.spec };
   });
-  const profiles = [16, 18, 'ordered-18'].map((label) => {
-    const alt = label === 'ordered-18',
-      major = alt ? 18 : label;
-    const p = alt ? ordered18 : lock[major],
-      post = alt ? p.post : extra[major].post;
-    const steps = alt ? ordered.steps : p.steps;
+  refuse(managed.pre === managed18.pre && managed.post === managed18.post, 'MANAGED_LAYOUT');
+  const profiles = [16, 18, 'ordered-18', 'managed-18'].map((label) => {
+    const major = typeof label === 'number' ? label : 18;
+    const variant = label === 'managed-18' ? managed18 : label === 'ordered-18' ? ordered18 : null;
+    const p = variant ?? lock[major];
+    const post = variant?.post ?? extra[major].post;
+    const steps = label === 'managed-18' ? managed.steps : label === 'ordered-18' ? ordered.steps : p.steps;
     refuse(
-      steps.length === 94 && steps[93] === (alt ? p.base : p.post) && scripts[3].hash === extra[major].sql,
+      steps.length === 94 && steps[93] === (variant?.base ?? p.post) && scripts[3].hash === extra[major].sql,
       'PLAN',
     );
     return { label, major, pre: p.pre, steps, post, manifest: layoutManifest(post) };

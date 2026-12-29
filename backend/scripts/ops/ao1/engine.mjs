@@ -6,7 +6,7 @@ import { fingerprint, lockTables, projection } from './preserve.mjs';
 export { refuse };
 const require = createRequire(import.meta.url);
 const one = async (c, q, args) => (await c.query(q, args)).rows[0];
-const build = '680d760a41264691c9c65ffe94b58f38d1926318211137e693cd24eeea4af555';
+const build = 'c3f33b3824cc8795d8cac02463bed5f40f2e0cff95436f6878bd6047e1936279';
 const proof = '526a5acd536e3a92fabcc7337e4964ae94f218a0b3052952f51e767e22e474aa';
 const lease = 'tw:ao1:writer-generation';
 const attested = 'WRITES_DISABLED';

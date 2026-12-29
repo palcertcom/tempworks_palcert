@@ -84,5 +84,42 @@
       "verdict": "PASS_PRE_DEPLOY",
       "operatorRegression": "PASS_OPERATOR"
     }
-  ]
+  ],
+  "managedLayoutRun": {
+    "scope": "Disposable synthetic PG 18.7 with PG 18.3 client tools. No live target. Independent build of the owner, dropped slot and six fast defaults.",
+    "revision": "c3f33b3824cc8795d8cac02463bed5f40f2e0cff95436f6878bd6047e1936279",
+    "command": "node test/ao/predeploy.mjs --managed-18",
+    "entry": "ordinary server started, 228 resolved, anonymous /auth/me returned 401",
+    "result": {
+      "server": "18.7 (Debian 18.7-1.pgdg13+5)",
+      "profile": "managed-18",
+      "originalTables": 88,
+      "rows": 285,
+      "triggers": 324,
+      "action": "APPLY",
+      "checks": [
+        "AO1_JOB_ARGUMENTS",
+        "AO1_DEPLOY_TARGET",
+        "AO1_SERVICE_COMMIT",
+        "AO1_TLS_DISABLED",
+        "AO1_APPROVAL_REQUIRED",
+        "AO1_RELEASE_APPROVAL",
+        "AO1_OPERATOR_ROLE",
+        "AO1_APPROVAL_WINDOW",
+        "AO1_APPROVAL_WINDOW",
+        "AO1_RELEASE_APPROVAL",
+        "AO1_DRAIN_REQUIRED",
+        "AO1_OVERLAP",
+        "APPLIED_WRITES_DISABLED",
+        "VERIFIED_NOOP",
+        "VERIFIED_NOOP",
+        "AO1_UNRECOGNIZED_CATALOG"
+      ],
+      "history": 4,
+      "epochs": 1,
+      "events": 1,
+      "writes": "DISABLED",
+      "verdict": "PASS_PRE_DEPLOY"
+    }
+  }
 }
